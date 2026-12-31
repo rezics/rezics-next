@@ -1,3 +1,4 @@
+import type { VideoOccurrence } from '@rezics/definitions/video';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
@@ -59,22 +60,37 @@ export function AddGalleryVideo({
   );
 }
 
-export function studioVideoHref(locale: string, subjectId?: string) {
-  return '/' + locale + '/studio/video' + (subjectId ? '?' + new URLSearchParams({ subjectId }) : '');
+export function studioVideoHref(locale: string, subjectId?: string, occurrence?: VideoOccurrence) {
+  const path = '/' + locale + '/studio/video';
+  if (!subjectId) return path;
+  return (
+    path +
+    '?' +
+    new URLSearchParams({
+      subjectId,
+      ...(occurrence && { galleryId: occurrence.subjectId, statementId: occurrence.statementId }),
+    })
+  );
 }
 
-/** The original tab keeps the selected appearance. Only an admitted work ID goes to Studio. */
+/** Keep the original selection. A public placement lets Studio check eligibility but never opts the uploader in. */
 export function StudioVideoLink({
   subjectId,
   locale,
   statement,
+  galleryId,
 }: {
   subjectId?: string | undefined;
   locale: string;
   statement?: string | undefined;
+  galleryId?: string | undefined;
 }) {
   const options = { locale: locale as never };
-  const href = studioVideoHref(locale, subjectId);
+  const href = studioVideoHref(
+    locale,
+    subjectId,
+    galleryId && statement ? { subjectId: galleryId, statementId: statement } : undefined,
+  );
   function retainSelection() {
     if (!statement) return;
     const address = galleryItemHref(window.location.href, statement);

@@ -23,10 +23,11 @@ export function useDrive() {
   return value;
 }
 
+const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB', 'ZiB', 'YiB'];
 export function bytes(count: number) {
-  const magnitude = Math.min(4, Math.floor(Math.log(Math.max(1, count)) / Math.log(1024)));
+  const magnitude = Math.min(units.length - 1, Math.floor(Math.log2(Math.max(1, count)) / 10));
   const amount = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }).format(count / 1024 ** magnitude);
-  return amount + ' ' + ['B', 'KiB', 'MiB', 'GiB', 'TiB'][magnitude];
+  return amount + ' ' + units[magnitude];
 }
 
 export function date(value: string, time = false) {
@@ -46,6 +47,7 @@ export function category(value: DriveCategory) {
     wiki: m.drive_wiki,
     music: m.studio_music_title,
     video: m.discover_videos,
+    gallery_pending: m.drive_gallery_pending,
     save: m.game_bridge_title,
     drive: m.drive_title,
     game: m.discover_games,
@@ -202,7 +204,10 @@ function Window<K extends Paged>({
 // Preserve a write's identity across uncertain responses, while a changed payload starts a fresh intent.
 export function useCommand() {
   const { call, refresh } = useDrive();
-  const [issue, report] = useState<string>();
+  const [issue, setIssue] = useState<{ message: string; conflict: boolean }>();
+  function report(message: string | undefined) {
+    setIssue(message ? { message, conflict: false } : undefined);
+  }
   const [busy, setBusy] = useState(false);
   const active = useRef(false);
   const alive = useRef(false);
@@ -231,7 +236,11 @@ export function useCommand() {
       if (alive.current) done?.(value);
     } catch (error) {
       if (error instanceof DriveError && error.status > 0 && error.status < 500) attempt.current = null;
-      if (alive.current) report(failure(error, true));
+      if (alive.current)
+        setIssue({
+          message: failure(error, true),
+          conflict: error instanceof DriveError && (error.status === 409 || error.status === 412),
+        });
     } finally {
       active.current = false;
       if (alive.current) setBusy(false);
@@ -241,9 +250,10 @@ export function useCommand() {
     run,
     busy,
     report,
+    conflict: issue?.conflict ?? false,
     feedback: issue ? (
       <p className="text-destructive text-sm" role="alert">
-        {issue}
+        {issue.message}
       </p>
     ) : null,
   };

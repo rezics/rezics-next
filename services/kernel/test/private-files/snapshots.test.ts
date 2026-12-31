@@ -295,6 +295,7 @@ test('withdrawal hides every chunk, reserves its quota and retains the entire sn
   }
   expect(await listPrivateFiles(client, owner)).toMatchObject({
     usedBytes: 0,
+    chargedBytes: 0,
     reservedBytes: item.bytes,
     snapshots: [],
   });
@@ -383,13 +384,19 @@ test('account paging and reservations survive observing, warning and tightening 
     SELECT route,account_id,snapshot_id,generation,'test','vn-save',1,$3,now(),'uploading' FROM reserved`,
     [routeOf(owner), owner, sha256(Buffer.from('x'))],
   );
+  // A discounted generation must still reconcile with its full archive size across pages.
+  await db.admin.query(
+    `SELECT content.set_charge_rule('save',$1,NULL,$2,'0','0','0',
+      '{"currentPercent":40,"historyPercent":40,"allowanceBytes":0,"releaseTarget":"owner","historyTarget":"owner"}')`,
+    [owner, routeOf(owner)],
+  );
   const payload = Buffer.from('ab');
   const first = await beginPrivateFile(client, owner, vn(payload));
   const page = await listPrivateFiles(client, owner);
   expect(page.snapshots).toHaveLength(129);
   expect(page.snapshots[0]).toEqual(first);
   expect(page.snapshots.at(-1)?.generation).toBe(1);
-  expect(page).toMatchObject({ usedBytes: 0, reservedBytes: 130, quotaBytes: null });
+  expect(page).toMatchObject({ usedBytes: 0, chargedBytes: 0, reservedBytes: 130, quotaBytes: null });
   const change = (mode: string) =>
     db.admin.query("UPDATE content.file_policy_rule SET mode=$2 WHERE category='save' AND account_id=$1", [
       owner,
@@ -401,5 +408,10 @@ test('account paging and reservations survive observing, warning and tightening 
   await expect(beginPrivateFile(client, owner, vn(payload))).rejects.toMatchObject({ status: 413 });
   await uploadPrivateFileChunk(client, owner, first.snapshotId, 0, payload);
   await completePrivateFile(client, owner, first.snapshotId);
-  expect(await listPrivateFiles(client, owner)).toMatchObject({ usedBytes: 2, reservedBytes: 130, quotaBytes: 1 });
+  expect(await listPrivateFiles(client, owner)).toMatchObject({
+    usedBytes: 2,
+    chargedBytes: 1,
+    reservedBytes: 130,
+    quotaBytes: 1,
+  });
 }, 60_000);

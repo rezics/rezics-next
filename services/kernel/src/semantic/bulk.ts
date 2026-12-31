@@ -41,6 +41,8 @@ import { SubjectInputError } from './item.ts';
 import { redirectOf } from './subject-redirect.ts';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { writeSubject, type SubjectComponent } from './subject.ts';
+import { isArtworkProperty } from './subject-artwork.ts';
+import { reconcileWikiArtwork } from './wiki-storage.ts';
 import updateSubjectRelease from './update-subject-release.sql';
 import deleteSourceCandidate from './bulk-delete-source-candidate.sql';
 import insertClaim from './bulk-insert-claim.sql';
@@ -401,6 +403,8 @@ export async function batchCommand(
         field_group: source.field_group,
         candidate_id: command.candidate,
       });
+      if (isArtworkProperty(proposed.property))
+        await reconcileWikiArtwork(tx, command.subject, subject.type, options.release.release);
       const publicationEvents: { type: string; subject: string; data: unknown }[] = [];
       await recordSubjectPageDiff(
         tx,

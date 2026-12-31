@@ -3,12 +3,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ReviewCut } from './cut-picker';
+import { size } from './format';
+import { GalleryLink } from './gallery';
 import { Publication, Release, isReleaseIntent, type ReleaseIntent } from './publication';
 import { Reason, WorkRestriction, useWorkPolicy } from './restriction';
 import { Reading, useRead, useStudio, type Command } from './session';
 
 type Decision =
-  | { kind: 'approve' | 'reject' | 'appeal' | 'cancelUpload' | 'delete' }
+  | { kind: 'approve' | 'reject' | 'appeal' | 'cancelUpload' | 'delete' | 'retire' }
   | { kind: 'suspend' | 'restoreDelivery' }
   | { kind: 'withdraw'; release: VideoPublication };
 
@@ -53,16 +55,18 @@ function Preview({ record }: { record: VideoSubmission }) {
 
 function DecisionForm({
   record,
+  galleryTitle,
   intent,
   command,
   close,
 }: {
   record: VideoSubmission;
+  galleryTitle: string | undefined;
   intent: Decision;
   command: Command;
   close: () => void;
 }) {
-  const { copy, client, producer, accountId } = useStudio();
+  const { copy, client, producer, accountId, locale } = useStudio();
   const { id, revision, digest, subjectId } = record;
   const { kind } = intent;
   const change = { id, revision };
@@ -104,6 +108,9 @@ function DecisionForm({
         return command.run((options) =>
           client.moderate({ ...change, subjectId, reason, suspended: intent.kind === 'suspend' }, options),
         );
+      case 'retire':
+        if (!subjectId || !digest || !record.galleryStorage || !record.actions.includes('retire')) return;
+        return command.run((options) => client.retire({ ...change, subjectId, digest, reason }, options));
       case 'delete':
       case 'cancelUpload':
         return command.run(async (options) => {
@@ -123,6 +130,15 @@ function DecisionForm({
           {action} · <bdi>{record.title}</bdi>
         </h2>
         {intent.kind === 'suspend' && <p className="video-warning">{copy.suspendPackage}</p>}
+        {record.galleryStorage && (kind === 'retire' || kind === 'approve') && (
+          <div>
+            <div className="video-row">
+              <GalleryLink occurrence={record.galleryStorage} title={galleryTitle} />
+              <span>{size(record.confirmedBytes, locale)}</span>
+            </div>
+            <p>{kind === 'retire' ? copy.retireGallery : copy.approveGallery}</p>
+          </div>
+        )}
         {(kind === 'delete' || kind === 'cancelUpload') && <p className="video-warning">{copy.trashWarning}</p>}
         {intent.kind === 'withdraw' && <Release release={intent.release} />}
         <p className="video-row">
@@ -144,7 +160,9 @@ function DecisionForm({
           <Button
             type="submit"
             className="ui-control"
-            variant={['delete', 'withdraw', 'suspend', 'cancelUpload'].includes(kind) ? 'destructive' : 'default'}
+            variant={
+              ['delete', 'retire', 'withdraw', 'suspend', 'cancelUpload'].includes(kind) ? 'destructive' : 'default'
+            }
           >
             {copy.confirm} · {action}
           </Button>
@@ -161,11 +179,13 @@ type ManagementIntent = Decision | ReleaseIntent | { kind: 'work' };
 
 export function Management({
   record,
+  galleryTitle,
   command,
   managed,
   canModerate,
 }: {
   record: VideoSubmission;
+  galleryTitle: string | undefined;
   command: Command;
   managed: boolean;
   canModerate: boolean;
@@ -291,7 +311,10 @@ export function Management({
             (record.suspended ? copy.restore : copy.suspend) + ' · ' + copy.package,
           )}
         {canModerate && linked && action({ kind: 'work' }, copy.workRestrictions)}
-        {allowed.includes('trash') && action({ kind: 'delete' }, copy.delete)}
+        {allowed.includes('trash') &&
+          (!record.galleryStorage || record.review !== 'approved') &&
+          action({ kind: 'delete' }, copy.delete)}
+        {linked && record.galleryStorage && allowed.includes('retire') && action({ kind: 'retire' }, copy.retire)}
       </div>
       {intent && (
         <div
@@ -310,7 +333,7 @@ export function Management({
           ) : isReleaseIntent(intent) ? (
             <Publication intent={intent} record={record} command={command} close={close} />
           ) : (
-            <DecisionForm intent={intent} record={record} command={command} close={close} />
+            <DecisionForm intent={intent} record={record} galleryTitle={galleryTitle} command={command} close={close} />
           )}
         </div>
       )}

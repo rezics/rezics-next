@@ -1,5 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
-import type { VideoQueue, VideoWorkScope } from '@rezics/definitions/video';
+import type { VideoWorkScope } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus } from 'lucide-react';
@@ -7,7 +7,7 @@ import type { FormEvent } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import { WorkLink, useWorkPreview } from './draft';
-import { Reading, useCommand, useRead, useStudio, type Command } from './session';
+import { Reading, useCommand, useRead, useStudio, type Command, type VideoAddress } from './session';
 
 export function Reason() {
   const { copy, dirty } = useStudio();
@@ -97,12 +97,12 @@ export function WorkRestriction({
 
 export function SelectedWork({
   subjectId,
-  queue,
+  create,
   canCreate,
   back,
 }: {
   subjectId: string;
-  queue: VideoQueue | undefined;
+  create: VideoAddress;
   canCreate: boolean;
   back: () => void;
 }) {
@@ -117,12 +117,7 @@ export function SelectedWork({
         <div className="video-row justify-between">
           <WorkLink id={subjectId} title={preview.value?.title} />
           {canCreate && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={command.locked}
-              onClick={() => go({ create: '1', subjectId, ...(queue ? { queue } : {}) })}
-            >
+            <Button type="button" variant="outline" disabled={command.locked} onClick={() => go(create)}>
               <Plus aria-hidden />
               {copy.new}
             </Button>

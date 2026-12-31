@@ -128,10 +128,20 @@ export function driveRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
     .post(...write('transfer', 'drive:transfer', 'Offer ownership of a settled file or project'))
     .post(...write('decide', 'drive:transfer', 'Accept or decline a transfer after checking receiving capacity'))
     .post(
-      ...read('usage', 'account:read', 'Read ownership totals, reservations, policy and separate contributor credits'),
+      ...read('usage', 'account:read', 'Read measured and charged totals, reservations, policies and separate credits'),
     )
     .post(...read('resources', 'account:read', 'Page resources in an authorized ownership category'))
     .post(...read('changes', 'drive:read', 'Resume synchronization from a committed sequence'))
-    .post(...write('policy', 'drive:admin', 'Configure category defaults or an account quota override'))
+    .post(...read('quotaRule', 'drive:admin', 'Read the current quota and inherited limits for a category or account'))
+    .post(...write('policy', 'drive:admin', 'Configure a category quota or set or clear an account override'))
+    .post(...read('subjectCapacity', 'account:read', 'Read the shared display capacity of a visible Subject'))
+    .post(...read('subjectRules', 'drive:admin', 'Inspect display allowances for one supported Subject type'))
+    .post(...write('subjectPolicy', 'drive:admin', 'Set a type allowance or change an exact Subject override'))
+    .post(
+      ...read('chargeRule', 'drive:admin', 'Inspect a category, account or resource charge rule and its inheritance'),
+    )
+    .post(...write('chargePolicy', 'drive:admin', 'Publish or reset a calculation rule for new resources'))
+    .post(...read('chargeReview', 'drive:admin', 'Preview a bounded window of repricing or reversal effects'))
+    .post(...write('reprice', 'drive:admin', 'Apply one reviewed charge change to an unchanged resource'))
     .post(...read('traffic', 'drive:admin', 'Read daily storage and delivery totals by category'));
 }

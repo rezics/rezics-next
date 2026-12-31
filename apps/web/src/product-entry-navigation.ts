@@ -19,6 +19,7 @@ import { publicNoteStart, sharedPublicationSources } from './knowledge/public-re
 import { seriesEntries, seriesSearch } from './knowledge/series/address';
 import { ficAddress } from './library/fic/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
+import { videoIntake } from './studio/video/address';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
 import { replyReference, replySelector } from './threads/exact-revision-href';
@@ -185,10 +186,11 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
     }
   } else if (path === '/studio/video') {
     // A catalogue work may start intake on Main. Private submissions and queue positions stay on their site.
-    const { subjectId } = select(url, 'subjectId');
-    if (subjectId !== undefined) {
-      if (url.searchParams.size !== 1 || !routedId.test(subjectId)) return;
-      target.searchParams.set('subjectId', subjectId);
+    const intake = select(url, 'subjectId', 'galleryId', 'statementId');
+    const fields = Object.keys(intake).length;
+    if (fields) {
+      if (url.searchParams.size !== fields || !is(videoIntake, intake)) return;
+      target.search = new URLSearchParams(intake).toString();
     }
   } else if (
     path === '/catalogue/new' &&

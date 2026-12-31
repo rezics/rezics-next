@@ -33,7 +33,7 @@ CREATE FUNCTION content.adjust_file_credit(p_contributor uuid, p_category text, 
 BEGIN
   IF p_contributor IS NULL OR (p_files=0 AND p_used=0) THEN RETURN; END IF;
   INSERT INTO content.file_contribution(contributor_id,category) VALUES(p_contributor,p_category)
-    ON CONFLICT (contributor_id,category) DO UPDATE SET category=EXCLUDED.category;
+    ON CONFLICT (contributor_id,category) DO NOTHING;
   UPDATE content.file_contribution SET files=files+p_files,used_bytes=used_bytes+p_used
    WHERE contributor_id=p_contributor AND category=p_category;
   DELETE FROM content.file_contribution WHERE contributor_id=p_contributor AND category=p_category AND files=0 AND used_bytes=0;
@@ -61,66 +61,171 @@ BEGIN
 END $$;
 
 
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
 --
--- Name: adjust_file_resource(integer, text, uuid, text, uuid, bigint, bigint, bigint, integer, integer); Type: FUNCTION; Schema: content; Owner: -
+-- Name: file_binding; Type: TABLE; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.adjust_file_resource(p_route integer, p_category text, p_id uuid, p_kind text, p_owner uuid, p_used bigint, p_physical bigint, p_reserved bigint, p_files integer, p_held integer) RETURNS void
+CREATE TABLE content.file_binding (
+    route integer NOT NULL,
+    source text NOT NULL,
+    id uuid NOT NULL,
+    category text NOT NULL,
+    resource_id uuid NOT NULL,
+    contributor_id uuid,
+    used_bytes bigint NOT NULL,
+    physical_bytes bigint NOT NULL,
+    reserved_bytes bigint NOT NULL,
+    files integer NOT NULL,
+    reserved_files integer NOT NULL,
+    head_bytes bigint DEFAULT 0 NOT NULL,
+    released_bytes bigint DEFAULT 0 NOT NULL,
+    released_head_bytes bigint DEFAULT 0 NOT NULL,
+    release_generation bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT file_binding_check CHECK (((head_bytes >= 0) AND (head_bytes <= used_bytes))),
+    CONSTRAINT file_binding_check1 CHECK (((released_bytes >= 0) AND (released_bytes <= used_bytes))),
+    CONSTRAINT file_binding_check2 CHECK (((released_head_bytes >= 0) AND (released_head_bytes <= LEAST(head_bytes, released_bytes)))),
+    CONSTRAINT file_binding_check3 CHECK (((released_bytes - released_head_bytes) <= (used_bytes - head_bytes))),
+    CONSTRAINT file_binding_files_check CHECK ((files >= 0)),
+    CONSTRAINT file_binding_physical_bytes_check CHECK ((physical_bytes >= 0)),
+    CONSTRAINT file_binding_reserved_bytes_check CHECK ((reserved_bytes >= 0)),
+    CONSTRAINT file_binding_reserved_files_check CHECK ((reserved_files >= 0)),
+    CONSTRAINT file_binding_used_bytes_check CHECK ((used_bytes >= 0))
+);
+
+
+--
+-- Name: adjust_file_resource(content.file_binding, content.file_binding, text, uuid, text, text, boolean); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.adjust_file_resource(b content.file_binding, m content.file_binding, p_kind text, p_owner uuid, p_type text, p_purpose text, p_enforce boolean) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE r content.file_resource;
+DECLARE k content.file_binding; prior content.file_resource; r content.file_resource;
 BEGIN
-  IF p_kind IS NOT NULL THEN
-    INSERT INTO content.file_resource(route,category,resource_id,owner_kind,owner_id)
-      VALUES(p_route,p_category,p_id,p_kind,p_owner) ON CONFLICT (route,category,resource_id)
-        DO UPDATE SET category=EXCLUDED.category;
+  IF m.id IS NOT NULL THEN k:=m; ELSE k:=b; END IF;
+  SELECT * INTO prior FROM content.file_resource WHERE route=k.route AND category=k.category AND resource_id=k.resource_id FOR UPDATE;
+  IF NOT FOUND THEN
+    IF b.id IS NOT NULL THEN RAISE EXCEPTION 'Missing file resource'; END IF;
+    INSERT INTO content.file_resource(route,category,resource_id,owner_kind,owner_id,subject_type,purpose,
+      release_generation,rule_revision)
+    VALUES(k.route,k.category,k.resource_id,p_kind,p_owner,p_type,p_purpose,m.release_generation,
+      CASE WHEN p_kind='account' AND k.category<>'gallery_pending'
+        THEN content.file_effective_rule(k.category,p_owner,k.resource_id) ELSE 0 END)
+    ON CONFLICT DO NOTHING RETURNING * INTO prior;
+    IF NOT FOUND THEN
+      SELECT * INTO STRICT prior FROM content.file_resource WHERE route=k.route AND category=k.category
+        AND resource_id=k.resource_id FOR UPDATE;
+    END IF;
   END IF;
-  UPDATE content.file_resource SET used_bytes=used_bytes+p_used,physical_bytes=physical_bytes+p_physical,
-    reserved_bytes=reserved_bytes+p_reserved,files=files+p_files,reserved_files=reserved_files+p_held
-    WHERE route=p_route AND category=p_category AND resource_id=p_id RETURNING * INTO STRICT r;
-  PERFORM content.adjust_file_usage(r.owner_kind,r.owner_id,r.category,r.route,
-    CASE WHEN r.visible THEN p_used ELSE 0 END,p_physical,p_reserved,
-    CASE WHEN r.visible THEN p_files ELSE 0 END,p_held,
-    CASE WHEN r.visible THEN (r.files>0)::int-(r.files-p_files>0)::int ELSE 0 END);
-  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0 THEN
-    DELETE FROM content.file_resource WHERE route=p_route AND category=p_category AND resource_id=p_id;
+  r:=prior;
+  IF b.id IS NOT NULL THEN
+    r.used_bytes:=r.used_bytes-b.used_bytes; r.physical_bytes:=r.physical_bytes-b.physical_bytes;
+    r.reserved_bytes:=r.reserved_bytes-b.reserved_bytes; r.files:=r.files-b.files;
+    r.reserved_files:=r.reserved_files-b.reserved_files; r.head_bytes:=r.head_bytes-b.head_bytes;
+    IF b.release_generation=r.release_generation THEN
+      r.released_bytes:=r.released_bytes-b.released_bytes;
+      r.released_head_bytes:=r.released_head_bytes-b.released_head_bytes;
+    END IF;
+  END IF;
+  IF m.id IS NOT NULL THEN
+    IF m.release_generation<>r.release_generation THEN
+      IF r.released_bytes<>0 OR r.released_head_bytes<>0 THEN RAISE EXCEPTION 'Stale release generation'; END IF;
+      r.release_generation:=m.release_generation;
+    END IF;
+    IF p_kind='subject' OR prior.owner_kind IN ('subject','staging') OR p_kind='staging' THEN
+      r.owner_kind:=p_kind; r.owner_id:=p_owner; r.subject_type:=p_type; r.purpose:=p_purpose;
+    END IF;
+    r.used_bytes:=r.used_bytes+m.used_bytes; r.physical_bytes:=r.physical_bytes+m.physical_bytes;
+    r.reserved_bytes:=r.reserved_bytes+m.reserved_bytes; r.files:=r.files+m.files;
+    r.reserved_files:=r.reserved_files+m.reserved_files; r.head_bytes:=r.head_bytes+m.head_bytes;
+    r.released_bytes:=r.released_bytes+m.released_bytes;
+    r.released_head_bytes:=r.released_head_bytes+m.released_head_bytes;
+  END IF;
+  IF r IS DISTINCT FROM prior THEN PERFORM content.settle_file_resource(prior,r,p_enforce); END IF;
+END $$;
+
+
+--
+-- Name: adjust_file_usage(text, uuid, text, integer, bigint, bigint, bigint, bigint, bigint, integer, bigint, bigint, bigint, boolean); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.adjust_file_usage(p_kind text, p_owner uuid, p_category text, p_route integer, p_used bigint, p_physical bigint, p_reserved bigint, p_files bigint, p_held bigint, p_resources integer, p_charged bigint, p_distribution bigint, p_archive bigint, p_enforce boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE u content.file_usage; rule record;
+  shard int:=CASE WHEN p_kind IN ('platform','staging') THEN p_route%128 ELSE 0 END;
+BEGIN
+  IF (p_used,p_physical,p_reserved,p_files,p_held,p_resources,p_charged,p_distribution,p_archive)=(0,0,0,0,0,0,0,0,0)
+    THEN RETURN;
+  END IF;
+  INSERT INTO content.file_usage(owner_kind,owner_id,category,stripe)
+    VALUES(p_kind,p_owner,p_category,shard)
+    ON CONFLICT(owner_kind,owner_id,category,stripe) DO NOTHING;
+  UPDATE content.file_usage SET used_bytes=used_bytes+p_used,physical_bytes=physical_bytes+p_physical,
+    reserved_bytes=reserved_bytes+p_reserved,files=files+p_files,reserved_files=reserved_files+p_held,
+    charged_bytes=charged_bytes+p_charged,distribution_bytes=distribution_bytes+p_distribution,
+    archive_bytes=archive_bytes+p_archive,resources=resources+p_resources
+    WHERE owner_kind=p_kind AND owner_id=p_owner AND category=p_category AND stripe=shard RETURNING * INTO STRICT u;
+  IF u.used_bytes=0 AND u.physical_bytes=0 AND u.reserved_bytes=0 AND u.files=0 AND u.reserved_files=0 AND u.resources=0 THEN
+    DELETE FROM content.file_usage WHERE owner_kind=p_kind AND owner_id=p_owner AND category=p_category AND stripe=shard;
+    RETURN;
+  END IF;
+  IF p_enforce AND p_kind='account' AND (p_charged+p_reserved>0 OR p_files+p_held>0) THEN
+    SELECT * INTO STRICT rule FROM content.file_policy(p_owner,p_category);
+    -- Trashed proposals release live quota but continue to consume protected storage.
+    -- Apply a separate retained-byte backstop only to new reservations, never to review or erasure.
+    IF p_category='gallery_pending' AND p_reserved>0 AND rule.mode='enforce'
+       AND u.physical_bytes+u.reserved_bytes>rule.limit_bytes*4 THEN
+      RAISE EXCEPTION 'Pending display storage exceeded' USING ERRCODE='RZ413';
+    END IF;
+    IF rule.mode='enforce' AND
+      ((p_charged+p_reserved>0 AND u.charged_bytes+u.reserved_bytes>rule.limit_bytes) OR
+       (p_files+p_held>0 AND u.files+u.reserved_files>rule.limit_files)) THEN
+      RAISE EXCEPTION 'File quota exceeded' USING ERRCODE='RZ413';
+    END IF;
   END IF;
 END $$;
 
 
 --
--- Name: adjust_file_usage(text, uuid, text, integer, bigint, bigint, bigint, bigint, bigint, integer); Type: FUNCTION; Schema: content; Owner: -
+-- Name: adjust_subject_balance(uuid, text, text, bigint, bigint, bigint, bigint, bigint, boolean, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.adjust_file_usage(p_kind text, p_owner uuid, p_category text, p_route integer, p_used bigint, p_physical bigint, p_reserved bigint, p_files bigint, p_held bigint, p_resources integer) RETURNS void
+CREATE FUNCTION content.adjust_subject_balance(p_id uuid, p_type text, p_purpose text, p_used bigint, p_reserved bigint, p_files bigint, p_held bigint, p_size bigint, p_enforce boolean, p_check_total boolean DEFAULT true) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE u content.file_usage; rule record;
-  -- Non-account scopes observe only. Shard the public catalogue's update path.
-  shard integer := CASE WHEN p_kind IN ('platform','staging') THEN p_route%128 ELSE 0 END;
+DECLARE k text; b content.file_subject_balance; policy record; rule jsonb;
+  growth boolean := p_enforce AND (p_used+p_reserved>0 OR p_files+p_held>0);
 BEGIN
-  IF p_used=0 AND p_physical=0 AND p_reserved=0 AND p_files=0 AND p_held=0 AND p_resources=0 THEN RETURN; END IF;
-  INSERT INTO content.file_usage(owner_kind,owner_id,category,stripe)
-   VALUES(p_kind,p_owner,p_category,shard) ON CONFLICT (owner_kind,owner_id,category,stripe)
-    DO UPDATE SET category=EXCLUDED.category;
-  UPDATE content.file_usage SET used_bytes=used_bytes+p_used,physical_bytes=physical_bytes+p_physical,
-    reserved_bytes=reserved_bytes+p_reserved,files=files+p_files,reserved_files=reserved_files+p_held,
-    resources=resources+p_resources
-   WHERE owner_kind=p_kind AND owner_id=p_owner AND category=p_category AND stripe=shard RETURNING * INTO STRICT u;
-  IF p_kind='account' AND u.used_bytes=0 AND u.physical_bytes=0 AND u.reserved_bytes=0
-     AND u.files=0 AND u.reserved_files=0 AND u.resources=0 THEN
-    DELETE FROM content.file_usage WHERE owner_kind=p_kind AND owner_id=p_owner AND category=p_category AND stripe=shard;
-    RETURN;
-  END IF;
-  -- Settlement of a reservation and deletion must still work after a policy reduction.
-  IF p_kind='account' AND (p_used+p_reserved>0 OR p_files+p_held>0) THEN
-    SELECT * INTO rule FROM content.file_policy(p_owner,p_category);
-    IF rule.mode='enforce' AND
-      ((p_used+p_reserved>0 AND u.used_bytes+u.reserved_bytes>rule.limit_bytes) OR
-       (p_files+p_held>0 AND u.files+u.reserved_files>rule.limit_files)) THEN
-      RAISE EXCEPTION 'File quota exceeded' USING ERRCODE='RZ413';
+  IF (p_used,p_reserved,p_files,p_held)=(0,0,0,0) THEN RETURN; END IF;
+  IF growth THEN
+    SELECT * INTO policy FROM content.file_subject_limits(p_type,p_id);
+    IF NOT FOUND OR policy.limits->p_purpose IS NULL THEN
+      RAISE EXCEPTION 'Unsupported display use' USING ERRCODE='RZ400';
     END IF;
+    rule:=policy.limits->p_purpose;
   END IF;
+  FOREACH k IN ARRAY ARRAY['total',p_purpose] LOOP
+    INSERT INTO content.file_subject_balance(subject_id,purpose) VALUES(p_id,k)
+      ON CONFLICT(subject_id,purpose) DO NOTHING;
+    UPDATE content.file_subject_balance SET used_bytes=used_bytes+p_used,reserved_bytes=reserved_bytes+p_reserved,
+      files=files+p_files,reserved_files=reserved_files+p_held
+      WHERE subject_id=p_id AND purpose=k RETURNING * INTO STRICT b;
+    IF growth THEN
+      IF (k='total' AND p_check_total AND b.used_bytes+b.reserved_bytes>policy.limit_bytes) OR
+        (k<>'total' AND (b.used_bytes+b.reserved_bytes>(rule->>'limitBytes')::bigint
+          OR b.files+b.reserved_files>(rule->>'limitFiles')::bigint OR p_size>(rule->>'maxFileBytes')::bigint)) THEN
+        RAISE EXCEPTION 'Subject display allowance exceeded' USING ERRCODE='RZ413';
+      END IF;
+    END IF;
+    IF b.used_bytes=0 AND b.reserved_bytes=0 AND b.files=0 AND b.reserved_files=0 THEN
+      DELETE FROM content.file_subject_balance WHERE subject_id=p_id AND purpose=k;
+    END IF;
+  END LOOP;
 END $$;
 
 
@@ -397,7 +502,7 @@ BEGIN
   IF p_op='review' THEN
     IF l.state<>'pending' OR l.kind<>'release' OR p_principal=l.owner_id OR p_principal=l.principal_id
        OR content.drive_link_json(l,p_actor,'review',p_at) IS NULL
-       OR NOT EXISTS(SELECT FROM content.drive_version WHERE id=l.version_id AND sha256=p_data->>'sha256' AND state='ready' FOR SHARE)
+       OR NOT EXISTS(SELECT FROM content.drive_version WHERE id=l.version_id AND sha256=p_data->>'sha256' AND state='ready' FOR UPDATE)
     THEN RAISE EXCEPTION 'Unavailable proposal' USING ERRCODE='RZ404'; END IF;
     UPDATE content.drive_link SET state=CASE WHEN (p_data->>'approve')::boolean THEN 'active' ELSE 'rejected' END,
       reviewer_id=p_actor,reviewed_at=p_at WHERE id=l.id;
@@ -416,7 +521,7 @@ BEGIN
     IF accepted THEN
       -- One aggregate moves with the root even for a large game. Generation fences
       -- all prior links, including links issued before an eventual return transfer.
-      PERFORM content.set_file_resource(n.route,n.category,n.id,'account',p_actor,true);
+      PERFORM content.set_file_resource(n.route,n.category,n.id,'account',p_actor,true,n.generation+1);
       UPDATE content.drive_node SET workspace=p_actor,parent_id=NULL,generation=generation+1 WHERE id=n.id;
       PERFORM content.drive_record(p_actor,n.id,'reset');
     END IF;
@@ -427,10 +532,6 @@ BEGIN
   RETURN l.id;
 END $$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
 
 --
 -- Name: drive_node; Type: TABLE; Schema: content; Owner: -
@@ -534,6 +635,8 @@ BEGIN
     PERFORM content.drive_dispose_version(v,p_owner,p_at);
     RETURN false;
   END IF;
+  DELETE FROM content.file_charge_policy WHERE scope='resource' AND scope_id=p_id
+    AND category IN ('game','model','package','drive');
   DELETE FROM content.drive_node WHERE id=p_id;
   RETURN true;
 END $$;
@@ -624,7 +727,11 @@ BEGIN
         withdrawn_by=CASE WHEN p_op='trash' THEN p_owner END,deletion_id=episode,
         generation=generation+1,modified_at=p_at,revision=revision+1 WHERE id=target;
       IF n.kind='file' THEN
-        PERFORM content.drive_meter(n.id,COALESCE(n.project_id,n.id),n.category,p_owner,n.route,p_op='trash');
+        SELECT * INTO STRICT n FROM content.drive_owned WHERE id=target;
+        PERFORM content.drive_meter(n,false,p_op='restore');
+      ELSIF n.kind='project' THEN
+        -- Cancelled transfers can still carry physical scratch under an otherwise empty project.
+        PERFORM content.set_file_resource(n.route,n.category,n.id,'account',p_owner,true,n.generation+1);
       END IF;
     END IF;
   END IF;
@@ -680,6 +787,8 @@ BEGIN
   IF FOUND THEN RETURN true; END IF;
   DELETE FROM content.drive_clock WHERE owner_id=p_account;
   IF FOUND THEN RETURN true; END IF;
+  DELETE FROM content.file_charge_policy WHERE scope='account' AND scope_id=p_account;
+  IF FOUND THEN RETURN true; END IF;
   DELETE FROM content.file_policy_rule WHERE account_id=p_account;
   RETURN FOUND;
 END $$;
@@ -700,6 +809,7 @@ BEGIN
     n:=content.drive_require(p_owner,v.file_id);
     IF v.state<>'ready' OR n.head_id=v.id OR n.trashed_at IS NOT NULL THEN RAISE EXCEPTION 'Cannot retire this version' USING ERRCODE='RZ409'; END IF;
     UPDATE content.drive_version SET state='withdrawn',owner_id=p_owner,delivery_generation=delivery_generation+1,
+      release_count=0,release_file_generation=0,release_project_generation=0,
       deletion_id=core.register_trash(get_byte(uuid_send(p_owner),10)*256+get_byte(uuid_send(p_owner),11),
         p_owner,'drive_version',p_id::text,n.id::text,p_at,NULL) WHERE id=p_id;
     PERFORM content.drive_record(p_owner,n.id,'update');
@@ -775,6 +885,7 @@ CREATE TABLE content.drive_link (
     CONSTRAINT drive_link_check1 CHECK (((kind = 'transfer'::text) OR (version_id IS NOT NULL))),
     CONSTRAINT drive_link_check2 CHECK (((kind = 'release'::text) = (release IS NOT NULL))),
     CONSTRAINT drive_link_check3 CHECK (((NOT anonymous) OR (kind = 'release'::text))),
+    CONSTRAINT drive_link_check4 CHECK (((expires_at IS NULL) OR (kind = 'share'::text))),
     CONSTRAINT drive_link_kind_check CHECK ((kind = ANY (ARRAY['share'::text, 'transfer'::text, 'release'::text]))),
     CONSTRAINT drive_link_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'active'::text, 'revoked'::text, 'accepted'::text, 'rejected'::text])))
 );
@@ -870,7 +981,8 @@ CREATE FUNCTION content.drive_measure() RETURNS trigger
 DECLARE
   v content.drive_version; prev bigint:=0; after_size bigint:=0; phys bigint:=0;
   before_ready int:=0; after_ready int:=0; before_held int:=0; after_held int:=0;
-  custodian uuid; in_trash boolean;
+  n content.drive_owned;
+  release_delta bigint:=0;
   was_private boolean:=TG_OP<>'INSERT' AND OLD.state='withdrawn';
   now_private boolean:=TG_OP<>'DELETE' AND NEW.state='withdrawn';
 BEGIN
@@ -880,54 +992,105 @@ BEGIN
     IF now_private THEN v:=NEW; ELSE v:=OLD; END IF;
     PERFORM content.set_file_usage(v.route,'drive_version',v.id,'account',v.owner_id,v.category,v.id,NULL,0,
       CASE WHEN now_private THEN least(v.size_bytes,v.next_index::bigint*1048576) ELSE 0 END,
-      0,0,0,was_private AND (now_private OR TG_OP='DELETE'));
+      0,0,0,was_private AND (now_private OR TG_OP='DELETE'),p_enforce=>false);
     IF was_private AND (now_private OR TG_OP='DELETE') THEN RETURN NULL; END IF;
   END IF;
   IF TG_OP<>'INSERT' AND NOT was_private THEN
-    v:=OLD; prev:=OLD.size_bytes; before_ready:=(OLD.state='ready')::int; before_held:=1-before_ready;
+    v:=OLD; prev:=OLD.size_bytes; before_ready:=(OLD.state='ready')::int; before_held:=(OLD.state='staged')::int;
     phys:=-least(OLD.size_bytes,OLD.next_index::bigint*1048576);
-    IF OLD.state='ready' AND OLD.contributor_id IS NOT NULL THEN
-      PERFORM content.adjust_file_credit(OLD.contributor_id,OLD.category,-1,-prev);
-    END IF;
   END IF;
   IF TG_OP<>'DELETE' AND NOT now_private THEN
-    v:=NEW; after_size:=NEW.size_bytes; after_ready:=(NEW.state='ready')::int; after_held:=1-after_ready;
+    v:=NEW; after_size:=NEW.size_bytes; after_ready:=(NEW.state='ready')::int; after_held:=(NEW.state='staged')::int;
     phys:=phys+least(NEW.size_bytes,NEW.next_index::bigint*1048576);
-    IF NEW.state='ready' AND NEW.contributor_id IS NOT NULL THEN
+  END IF;
+  IF before_ready<>after_ready OR OLD.contributor_id IS DISTINCT FROM NEW.contributor_id THEN
+    IF before_ready=1 AND OLD.contributor_id IS NOT NULL THEN
+      PERFORM content.adjust_file_credit(OLD.contributor_id,OLD.category,-1,-prev);
+    END IF;
+    IF after_ready=1 AND NEW.contributor_id IS NOT NULL THEN
       PERFORM content.adjust_file_credit(NEW.contributor_id,NEW.category,1,after_size);
     END IF;
   END IF;
-  SELECT owner_id,trashed_at IS NOT NULL INTO custodian,in_trash FROM content.drive_owned WHERE id=v.file_id;
-  custodian:=COALESCE(custodian,v.owner_id);
-  IF custodian IS NULL THEN RAISE EXCEPTION 'Missing drive custody'; END IF;
+  -- Scrubbing credit or adding another release of the same version cannot change usage.
+  IF TG_OP='UPDATE' AND OLD.state=NEW.state AND OLD.next_index=NEW.next_index AND
+     (OLD.release_count>0,OLD.release_file_generation,OLD.release_project_generation)=
+     (NEW.release_count>0,NEW.release_file_generation,NEW.release_project_generation) THEN RETURN NULL; END IF;
+
+  -- Appending and disposing scratch do not pass through drive_require. Protect
+  -- a replacement's head against a concurrent completion or release decision.
+  -- A staged upload already fences transfer and trash at its destination.
+  IF TG_OP<>'INSERT' AND OLD.state IN ('staged','removing') AND (TG_OP='DELETE' OR NEW.state<>'ready') THEN
+    IF OLD.state='removing' AND v.resource_id<>v.file_id THEN
+      PERFORM 1 FROM content.drive_node WHERE id=v.resource_id FOR SHARE;
+    END IF;
+    IF v.replacing IS NOT NULL THEN
+      PERFORM 1 FROM content.drive_node WHERE id=v.file_id FOR SHARE;
+    END IF;
+  END IF;
+  SELECT * INTO n FROM content.drive_owned WHERE id=v.file_id;
+  IF NOT FOUND THEN
+    -- A new file has a reservation before the first head creates a node.
+    IF v.owner_id IS NULL THEN RAISE EXCEPTION 'Missing drive custody'; END IF;
+    n.id:=v.file_id; n.route:=v.route; n.owner_id:=v.owner_id; n.category:=v.category;
+    n.generation:=1; n.project_generation:=0; n.project_id:=NULLIF(v.resource_id,v.file_id);
+    IF n.project_id IS NOT NULL THEN
+      SELECT generation INTO STRICT n.project_generation FROM content.drive_node WHERE id=n.project_id;
+    END IF;
+  END IF;
+  IF before_ready=1 AND OLD.release_count>0 AND OLD.release_file_generation=n.generation AND
+     OLD.release_project_generation=n.project_generation THEN release_delta:=-prev; END IF;
+  IF after_ready=1 AND NEW.release_count>0 AND NEW.release_file_generation=n.generation AND
+     NEW.release_project_generation=n.project_generation THEN release_delta:=release_delta+after_size; END IF;
   INSERT INTO content.drive_balance(file_id) VALUES(v.file_id) ON CONFLICT DO NOTHING;
   UPDATE content.drive_balance SET bytes=bytes+after_size*after_ready-prev*before_ready,physical=physical+phys,
     held=held+after_size*after_held-prev*before_held,versions=versions+after_ready-before_ready,
+    released_bytes=release_delta+CASE WHEN release_file_generation=n.generation AND release_project_generation=n.project_generation
+                                      THEN released_bytes ELSE 0 END,
+    release_file_generation=n.generation,release_project_generation=n.project_generation,
     uploads=uploads+after_held-before_held WHERE file_id=v.file_id;
-  PERFORM content.drive_meter(v.file_id,v.resource_id,v.category,custodian,v.route,COALESCE(in_trash,false),NOT (was_private OR now_private));
+  -- Reserving, restoring, approving and selecting a new head can change
+  -- the charge. A reduced limit must never block revocation or cleanup.
+  PERFORM content.drive_meter(n,NOT (was_private OR now_private),
+    TG_OP='INSERT' OR (TG_OP='UPDATE' AND (
+      (NEW.state='ready' AND (OLD.state<>'ready' OR release_delta>0)) OR
+      (OLD.state='staged' AND NEW.state='removing' AND NEW.replacing IS NOT NULL AND NEW.next_index=OLD.next_index))));
   RETURN NULL;
 END $$;
 
 
 --
--- Name: drive_meter(uuid, uuid, text, uuid, integer, boolean, boolean); Type: FUNCTION; Schema: content; Owner: -
+-- Name: drive_meter(content.drive_owned, boolean, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.drive_meter(p_file uuid, p_resource uuid, p_category text, p_owner uuid, p_route integer, p_trash boolean, p_track_traffic boolean DEFAULT true) RETURNS void
+CREATE FUNCTION content.drive_meter(n content.drive_owned, p_track_traffic boolean, p_enforce boolean) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE b content.drive_balance;
+DECLARE
+  b content.drive_balance;
+  h content.drive_version;
+  live boolean:=n.trashed_at IS NULL;
+  project boolean:=live AND n.project_id IS NOT NULL;
 BEGIN
-  SELECT * INTO b FROM content.drive_balance WHERE file_id=p_file FOR UPDATE;
+  SELECT * INTO b FROM content.drive_balance WHERE file_id=n.id FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
+  -- Reselecting a retained digest changes the head without creating a ready version.
+  -- During terminal erasure the head itself may already be gone.
+  IF live AND n.head_id IS NOT NULL THEN
+    SELECT * INTO h FROM content.drive_version WHERE id=n.head_id AND file_id=n.id AND state='ready';
+  END IF;
   -- Detach private bytes from a transferable project. Restore reacquires current quota.
-  PERFORM content.set_file_usage(p_route,'drive',p_file,'account',p_owner,p_category,
-    CASE WHEN p_trash THEN p_file ELSE p_resource END,NULL,
-    CASE WHEN p_trash THEN 0 ELSE b.bytes END,b.physical,
-    CASE WHEN p_trash THEN 0 ELSE b.held END,
-    (NOT p_trash AND b.versions>0)::int,
-    (NOT p_trash AND b.versions=0 AND b.uploads>0)::int,p_track_traffic);
-  IF b.uploads=0 AND b.versions=0 THEN DELETE FROM content.drive_balance WHERE file_id=p_file; END IF;
+  PERFORM content.set_file_usage(n.route,'drive',n.id,'account',n.owner_id,n.category,
+    CASE WHEN project THEN n.project_id ELSE n.id END,NULL,
+    CASE WHEN live THEN b.bytes ELSE 0 END,b.physical,
+    CASE WHEN live THEN b.held ELSE 0 END,
+    (live AND b.versions>0)::int,(live AND b.versions=0 AND b.uploads>0)::int,p_track_traffic,
+    COALESCE(h.size_bytes,0),
+    CASE WHEN live AND b.release_file_generation=n.generation AND b.release_project_generation=n.project_generation
+         THEN b.released_bytes ELSE 0 END,
+    CASE WHEN h.release_count>0 AND h.release_file_generation=n.generation AND h.release_project_generation=n.project_generation
+         THEN h.size_bytes ELSE 0 END,
+    CASE WHEN project THEN n.project_generation ELSE n.generation END,p_enforce);
+  IF b.uploads=0 AND b.versions=0 AND b.physical=0 THEN DELETE FROM content.drive_balance WHERE file_id=n.id; END IF;
 END $$;
 
 
@@ -1106,7 +1269,9 @@ BEGIN
   ELSIF p_op='resources' THEN
     RETURN QUERY SELECT jsonb_build_object('category',r.category,'resourceId',r.resource_id,
         'name',CASE WHEN r.category IN ('drive','game','model','package') THEN n.name END,
-        'usedBytes',r.used_bytes,'physicalBytes',r.physical_bytes,'reservedBytes',r.reserved_bytes,'files',r.files,'reservedFiles',r.reserved_files),
+        'usedBytes',r.used_bytes,'physicalBytes',r.physical_bytes,'reservedBytes',r.reserved_bytes,
+        'chargedBytes',r.charged_bytes,'distributionBytes',r.distribution_bytes,'archiveBytes',r.archive_bytes,
+        'ruleRevision',r.rule_revision::text,'purpose',r.purpose,'files',r.files,'reservedFiles',r.reserved_files),
         jsonb_build_object('id',r.resource_id,'route',r.route)
       FROM content.file_resource r LEFT JOIN content.drive_owned n ON n.id=r.resource_id AND n.owner_id=r.owner_id
        WHERE r.owner_kind=scope AND r.owner_id=target AND r.category=p_data->>'category'
@@ -1130,6 +1295,43 @@ BEGIN
    ON CONFLICT(owner_id) DO UPDATE SET seq=content.drive_clock.seq+1 RETURNING seq INTO s;
  INSERT INTO content.drive_change VALUES(p_owner,s,p_node,p_op);
  DELETE FROM content.drive_change WHERE owner_id=p_owner AND seq=s-4096;
+END $$;
+
+
+--
+-- Name: drive_release_change(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.drive_release_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  root uuid;
+  activating boolean:=TG_OP='UPDATE' AND NEW.state='active';
+BEGIN
+  IF (OLD.state='active')=activating THEN RETURN NULL; END IF;
+  SELECT resource_id INTO root FROM content.drive_version WHERE id=OLD.version_id AND file_id=OLD.node_id
+    AND delivery_generation=OLD.version_generation AND state='ready' AND
+      (activating OR (release_count>0 AND release_file_generation=OLD.generation
+        AND release_project_generation=OLD.project_generation)) FOR UPDATE;
+  IF FOUND AND root<>OLD.node_id THEN
+    PERFORM 1 FROM content.drive_node WHERE id=root AND kind='project' AND workspace=OLD.owner_id
+      AND generation=OLD.project_generation FOR SHARE;
+  END IF;
+  IF FOUND THEN
+    PERFORM 1 FROM content.drive_node WHERE id=OLD.node_id AND trashed_at IS NULL AND generation=OLD.generation
+      AND workspace=CASE WHEN root=OLD.node_id THEN OLD.owner_id ELSE root END FOR UPDATE;
+  END IF;
+  IF NOT FOUND THEN
+    IF activating THEN RAISE EXCEPTION 'Stale release' USING ERRCODE='RZ404'; END IF;
+    RETURN NULL;
+  END IF;
+  UPDATE content.drive_version SET release_count=
+      CASE WHEN release_file_generation=OLD.generation AND release_project_generation=OLD.project_generation
+        THEN release_count ELSE 0 END + CASE WHEN activating THEN 1 ELSE -1 END,
+    release_file_generation=OLD.generation,release_project_generation=OLD.project_generation
+    WHERE id=OLD.version_id;
+  RETURN NULL;
 END $$;
 
 
@@ -1208,13 +1410,18 @@ CREATE TABLE content.drive_version (
     state text NOT NULL,
     deletion_id uuid,
     delivery_generation bigint DEFAULT 1 NOT NULL,
+    release_count bigint DEFAULT 0 NOT NULL,
+    release_file_generation bigint DEFAULT 0 NOT NULL,
+    release_project_generation bigint DEFAULT 0 NOT NULL,
     next_index integer DEFAULT 0 NOT NULL,
     hash_state bytea,
     due timestamp with time zone,
-    CONSTRAINT drive_version_check CHECK (((state = 'withdrawn'::text) = (deletion_id IS NOT NULL))),
-    CONSTRAINT drive_version_check1 CHECK (((state = ANY (ARRAY['ready'::text, 'withdrawn'::text])) = (due IS NULL))),
-    CONSTRAINT drive_version_check2 CHECK (((state = 'ready'::text) = (owner_id IS NULL))),
-    CONSTRAINT drive_version_check3 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT drive_version_check CHECK (((release_count = 0) OR (state = 'ready'::text))),
+    CONSTRAINT drive_version_check1 CHECK (((state = 'withdrawn'::text) = (deletion_id IS NOT NULL))),
+    CONSTRAINT drive_version_check2 CHECK (((state = ANY (ARRAY['ready'::text, 'withdrawn'::text])) = (due IS NULL))),
+    CONSTRAINT drive_version_check3 CHECK (((state = 'ready'::text) = (owner_id IS NULL))),
+    CONSTRAINT drive_version_check4 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT drive_version_release_count_check CHECK ((release_count >= 0)),
     CONSTRAINT drive_version_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT drive_version_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '137438953472'::bigint))),
     CONSTRAINT drive_version_state_check CHECK ((state = ANY (ARRAY['staged'::text, 'ready'::text, 'removing'::text, 'withdrawn'::text])))
@@ -1269,15 +1476,171 @@ $$;
 
 
 --
+-- Name: file_effective_rule(text, uuid, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.file_effective_rule(p_category text, p_owner uuid, p_id uuid) RETURNS bigint
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT COALESCE(
+    (SELECT rule_revision FROM content.file_charge_policy WHERE category=p_category AND scope='resource' AND scope_id=p_id),
+    (SELECT rule_revision FROM content.file_charge_policy WHERE category=p_category AND scope='account' AND scope_id=p_owner),
+    (SELECT rule_revision FROM content.file_charge_policy WHERE category=p_category AND scope='default'
+      AND scope_id='00000000-0000-0000-0000-000000000000'),0)
+$$;
+
+
+--
 -- Name: file_policy(uuid, text); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.file_policy(p_account uuid, p_category text) RETURNS TABLE(mode text, limit_bytes bigint, limit_files integer)
+CREATE FUNCTION content.file_policy(p_account uuid, p_category text) RETURNS TABLE(mode text, limit_bytes bigint, limit_files integer, revision bigint, default_revision bigint, overridden boolean)
     LANGUAGE sql STABLE
     AS $$
- SELECT COALESCE(r.mode,'observe'),r.limit_bytes,r.limit_files FROM (VALUES(1)) d(dummy)
- LEFT JOIN LATERAL (SELECT * FROM content.file_policy_rule f WHERE f.category=p_category
-   AND (f.account_id=p_account OR f.account_id IS NULL) ORDER BY f.account_id NULLS LAST LIMIT 1) r ON true
+ SELECT COALESCE(s.mode,d.mode,'observe'),
+        CASE WHEN s.revision IS NOT NULL THEN s.limit_bytes ELSE d.limit_bytes END,
+        CASE WHEN s.revision IS NOT NULL THEN s.limit_files ELSE d.limit_files END,
+        COALESCE(s.revision,d.revision),d.revision,s.revision IS NOT NULL
+ FROM (VALUES (1)) AS seed(dummy)
+ LEFT JOIN content.file_policy_rule d ON d.category=p_category AND d.account_id IS NULL
+ LEFT JOIN content.file_policy_rule s ON s.category=p_category AND s.account_id=p_account
+$$;
+
+
+--
+-- Name: file_resource; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.file_resource (
+    route integer NOT NULL,
+    category text NOT NULL,
+    resource_id uuid NOT NULL,
+    owner_kind text NOT NULL,
+    owner_id uuid NOT NULL,
+    visible boolean DEFAULT true NOT NULL,
+    used_bytes bigint DEFAULT 0 NOT NULL,
+    physical_bytes bigint DEFAULT 0 NOT NULL,
+    reserved_bytes bigint DEFAULT 0 NOT NULL,
+    files bigint DEFAULT 0 NOT NULL,
+    reserved_files bigint DEFAULT 0 NOT NULL,
+    head_bytes bigint DEFAULT 0 NOT NULL,
+    released_bytes bigint DEFAULT 0 NOT NULL,
+    released_head_bytes bigint DEFAULT 0 NOT NULL,
+    release_generation bigint DEFAULT 0 NOT NULL,
+    charged_bytes bigint DEFAULT 0 NOT NULL,
+    distribution_bytes bigint DEFAULT 0 NOT NULL,
+    archive_bytes bigint DEFAULT 0 NOT NULL,
+    serial_id bigint NOT NULL,
+    pricing_epoch bigint DEFAULT 0 NOT NULL,
+    rule_revision bigint DEFAULT 0 NOT NULL,
+    undo_batch uuid,
+    undo_revision bigint,
+    subject_type text,
+    purpose text,
+    CONSTRAINT file_resource_archive_bytes_check CHECK ((archive_bytes >= 0)),
+    CONSTRAINT file_resource_charged_bytes_check CHECK ((charged_bytes >= 0)),
+    CONSTRAINT file_resource_check CHECK (((head_bytes >= 0) AND (head_bytes <= used_bytes))),
+    CONSTRAINT file_resource_check1 CHECK (((released_bytes >= 0) AND (released_bytes <= used_bytes))),
+    CONSTRAINT file_resource_check2 CHECK (((released_head_bytes >= 0) AND (released_head_bytes <= LEAST(head_bytes, released_bytes)))),
+    CONSTRAINT file_resource_check3 CHECK (((released_bytes - released_head_bytes) <= (used_bytes - head_bytes))),
+    CONSTRAINT file_resource_check4 CHECK ((((charged_bytes + distribution_bytes) + archive_bytes) <= used_bytes)),
+    CONSTRAINT file_resource_check5 CHECK (((undo_batch IS NULL) = (undo_revision IS NULL))),
+    CONSTRAINT file_resource_check6 CHECK (
+CASE
+    WHEN (owner_kind = 'subject'::text) THEN ((subject_type IS NOT NULL) AND (purpose IS NOT NULL) AND (((category = 'wiki'::text) AND (purpose = ANY (ARRAY['cover'::text, 'screenshot'::text]))) OR ((category = 'video'::text) AND (purpose = ANY (ARRAY['trailer'::text, 'gameplay'::text])))))
+    ELSE ((subject_type IS NULL) AND (purpose IS NULL))
+END),
+    CONSTRAINT file_resource_distribution_bytes_check CHECK ((distribution_bytes >= 0)),
+    CONSTRAINT file_resource_files_check CHECK ((files >= 0)),
+    CONSTRAINT file_resource_owner_kind_check CHECK ((owner_kind = ANY (ARRAY['account'::text, 'realm'::text, 'zone'::text, 'subject'::text, 'platform'::text, 'staging'::text]))),
+    CONSTRAINT file_resource_physical_bytes_check CHECK ((physical_bytes >= 0)),
+    CONSTRAINT file_resource_reserved_bytes_check CHECK ((reserved_bytes >= 0)),
+    CONSTRAINT file_resource_reserved_files_check CHECK ((reserved_files >= 0)),
+    CONSTRAINT file_resource_used_bytes_check CHECK ((used_bytes >= 0))
+);
+
+
+--
+-- Name: file_quote(content.file_resource, bigint); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.file_quote(r content.file_resource, p_revision bigint) RETURNS TABLE(charged bigint, distribution bigint, archive bigint)
+    LANGUAGE plpgsql STABLE
+    AS $$
+DECLARE p content.file_charge_rule; h bigint; past bigint; published_history bigint;
+BEGIN
+  IF p_revision=0 THEN RETURN QUERY SELECT r.used_bytes,0::bigint,0::bigint; RETURN; END IF;
+  SELECT * INTO STRICT p FROM content.file_charge_rule WHERE revision=p_revision;
+  h:=r.head_bytes; past:=r.used_bytes-h; published_history:=r.released_bytes-r.released_head_bytes;
+  distribution:=0; archive:=0;
+  IF p.release_target='distribution' THEN
+    distribution:=r.released_head_bytes; h:=h-r.released_head_bytes;
+  END IF;
+  IF p.history_target='archive' THEN
+    archive:=published_history; past:=past-published_history;
+  ELSIF p.history_target='distribution' THEN
+    distribution:=distribution+published_history; past:=past-published_history;
+  END IF;
+  charged:=greatest(0,ceil((h::numeric*p.current_percent+past::numeric*p.history_percent)/100)::bigint-p.allowance_bytes);
+  RETURN NEXT;
+END $$;
+
+
+--
+-- Name: file_charge_rule; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.file_charge_rule (
+    revision bigint NOT NULL,
+    current_percent smallint NOT NULL,
+    history_percent smallint NOT NULL,
+    allowance_bytes bigint NOT NULL,
+    release_target text NOT NULL,
+    history_target text NOT NULL,
+    CONSTRAINT file_charge_rule_allowance_bytes_check CHECK (((allowance_bytes >= 0) AND (allowance_bytes <= '9007199254740991'::bigint))),
+    CONSTRAINT file_charge_rule_current_percent_check CHECK (((current_percent >= 0) AND (current_percent <= 100))),
+    CONSTRAINT file_charge_rule_history_percent_check CHECK (((history_percent >= 0) AND (history_percent <= 100))),
+    CONSTRAINT file_charge_rule_history_target_check CHECK ((history_target = ANY (ARRAY['owner'::text, 'distribution'::text, 'archive'::text]))),
+    CONSTRAINT file_charge_rule_release_target_check CHECK ((release_target = ANY (ARRAY['owner'::text, 'distribution'::text])))
+);
+
+
+--
+-- Name: file_rule_json(content.file_charge_rule); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.file_rule_json(p content.file_charge_rule) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE STRICT
+    AS $$
+  SELECT jsonb_build_object('currentPercent',(p).current_percent,'historyPercent',(p).history_percent,
+    'allowanceBytes',(p).allowance_bytes,'releaseTarget',(p).release_target,'historyTarget',(p).history_target)
+$$;
+
+
+--
+-- Name: file_subject_limits(text, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.file_subject_limits(p_type text, p_id uuid) RETURNS TABLE(revision bigint, default_revision bigint, overridden boolean, limit_bytes bigint, limits jsonb)
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT COALESCE(s.revision,d.revision),d.revision,s.revision IS NOT NULL,
+    COALESCE(s.limit_bytes,d.limit_bytes),COALESCE(s.limits,d.limits)
+  FROM content.file_subject_policy d LEFT JOIN content.file_subject_policy s
+    ON s.subject_type=d.subject_type AND s.subject_id=p_id
+  WHERE d.subject_type=p_type AND d.subject_id='00000000-0000-0000-0000-000000000000'
+$$;
+
+
+--
+-- Name: file_subject_supported(text); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.file_subject_supported(p_type text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT EXISTS(SELECT FROM content.file_subject_policy
+     WHERE subject_type=p_type AND subject_id='00000000-0000-0000-0000-000000000000')
 $$;
 
 
@@ -3138,6 +3501,20 @@ $$;
 
 
 --
+-- Name: lock_charge_policy(text); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.lock_charge_policy(p_category text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM 1 FROM content.file_charge_policy WHERE category=p_category AND scope='default'
+    AND scope_id='00000000-0000-0000-0000-000000000000' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unsupported charge policy' USING ERRCODE='RZ400'; END IF;
+END $$;
+
+
+--
 -- Name: lock_hosted_language_opening(integer, uuid, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -3406,6 +3783,9 @@ CREATE TABLE content.media (
     reservation_subject_id uuid,
     claimed_document_id uuid,
     wiki_adopted boolean DEFAULT false NOT NULL,
+    wiki_subject_type text,
+    wiki_purpose text,
+    wiki_active boolean DEFAULT false NOT NULL,
     wiki_credit_erased boolean DEFAULT false NOT NULL,
     storage_purged boolean DEFAULT false NOT NULL,
     CONSTRAINT media_actual_byte_count_check CHECK (((actual_byte_count IS NULL) OR (actual_byte_count > 0))),
@@ -3449,15 +3829,17 @@ END),
     CONSTRAINT media_security_revision_check CHECK ((security_revision >= 0)),
     CONSTRAINT media_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT media_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'uploaded'::text, 'available'::text, 'rejected'::text]))),
-    CONSTRAINT media_trashed_check CHECK (((NOT trashed) OR (erased AND (state = ANY (ARRAY['uploaded'::text, 'available'::text])))))
+    CONSTRAINT media_trashed_check CHECK (((NOT trashed) OR (erased AND (state = ANY (ARRAY['uploaded'::text, 'available'::text]))))),
+    CONSTRAINT media_wiki_purpose_check CHECK ((wiki_purpose = ANY (ARRAY['cover'::text, 'screenshot'::text]))),
+    CONSTRAINT wiki_subject_use CHECK ((((wiki_subject_type IS NULL) AND (wiki_purpose IS NULL) AND (NOT wiki_active)) OR ((wiki_subject_type IS NOT NULL) AND (wiki_purpose IS NOT NULL) AND wiki_adopted)))
 );
 
 
 --
--- Name: project_image_storage(content.media); Type: FUNCTION; Schema: content; Owner: -
+-- Name: project_image_storage(content.media, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.project_image_storage(m content.media) RETURNS void
+CREATE FUNCTION content.project_image_storage(m content.media, p_enforce boolean DEFAULT true) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -3512,8 +3894,18 @@ BEGIN
         WHEN 'zone' THEN kind := 'zone'; owner_id := m.container_id;
         WHEN 'wiki' THEN
           IF m.wiki_adopted THEN
-            owner_id := platform;
             IF NOT m.wiki_credit_erased THEN contributor := m.uploader_id; END IF;
+            IF m.wiki_subject_type IS NOT NULL THEN
+              -- A crop, a language variant and a gallery entry may all select one native image.
+              -- Withdrawn images still have physical custody, but consume no logical allowance.
+              active := m.wiki_active AND NOT m.taken_down;
+              PERFORM content.set_file_usage(m.route,'image',m.media_id,'subject',m.container_id,'wiki',
+                m.media_id,contributor,CASE WHEN active THEN m.actual_byte_count ELSE 0 END,
+                physical,0,active::int,p_subject_type=>m.wiki_subject_type,p_purpose=>m.wiki_purpose,
+                p_enforce=>active AND p_enforce);
+              RETURN;
+            END IF;
+            owner_id := platform;
           END IF;
       END CASE;
       IF owner_id=platform THEN kind := 'platform'; END IF;
@@ -3573,7 +3965,10 @@ BEGIN
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
-    CASE WHEN complete THEN 0 ELSE NEW.size_bytes END,complete::int,(NOT complete)::int);
+    -- Private recovery retains the declared reservation. Withdrawing a discounted
+    -- save must still work if this exceeds the current ceiling.
+    CASE WHEN complete THEN 0 ELSE NEW.size_bytes END,complete::int,(NOT complete)::int,
+    p_enforce=>NOT NEW.trashed AND NEW.state<>'expiring');
   RETURN NEW;
 END;
 $$;
@@ -3586,26 +3981,34 @@ $$;
 CREATE FUNCTION content.project_video_storage() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE accepted boolean;
+DECLARE ready boolean; proposal boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
-    PERFORM content.set_file_usage(OLD.route,'video',OLD.id,'account',OLD.owner_id,'video',OLD.id,NULL,0,0,0,0);
+    PERFORM content.set_file_usage(OLD.route,'video',OLD.id,NULL,NULL,'video',OLD.id,NULL,0,0,0,0);
     RETURN OLD;
   END IF;
-  IF NEW.owner_id IS NULL THEN
+  IF NEW.state='erased' THEN
     -- Transfer existing physical bytes to the cleanup queue without recording a new upload.
-    PERFORM content.set_file_resource(NEW.route,'video',NEW.id,'staging','00000000-0000-0000-0000-000000000000',true);
     PERFORM content.set_file_usage(NEW.route,'video',NEW.id,NULL,NULL,'video',NEW.id,NULL,
       0,NEW.confirmed_bytes+NEW.playlist_bytes,0,0);
     RETURN NEW;
   END IF;
-  accepted := NEW.state='ready' AND NEW.deleted_at IS NULL;
-  PERFORM content.set_file_usage(NEW.route,'video',NEW.id,'account',NEW.owner_id,'video',NEW.id,
-    NEW.contributor_principal,
-    CASE WHEN accepted THEN NEW.confirmed_bytes ELSE 0 END,
+  IF NEW.gallery_purpose IS NOT NULL THEN
+    PERFORM content.set_file_usage(NEW.route,'video',NEW.id,'subject',
+      (NEW.draft#>>'{galleryStorage,subjectId}')::uuid,'video',NEW.id,NEW.contributor_principal,
+      NEW.confirmed_bytes,NEW.confirmed_bytes+NEW.playlist_bytes,0,1,
+      p_subject_type=>NEW.gallery_holder_type,p_purpose=>NEW.gallery_purpose);
+    RETURN NEW;
+  END IF;
+  ready := NEW.state='ready' AND NEW.deleted_at IS NULL;
+  proposal := NEW.draft ? 'galleryStorage';
+  PERFORM content.set_file_usage(NEW.route,'video',NEW.id,'account',NEW.owner_id,
+    CASE WHEN proposal THEN 'gallery_pending' ELSE 'video' END,NEW.id,
+    CASE WHEN NOT proposal THEN NEW.contributor_principal END,
+    CASE WHEN ready THEN NEW.confirmed_bytes ELSE 0 END,
     NEW.confirmed_bytes+NEW.playlist_bytes,
-    CASE WHEN accepted OR NEW.deleted_at IS NOT NULL THEN 0 ELSE NEW.reserved_bytes END,
-    accepted::int,(NEW.deleted_at IS NULL AND NOT accepted AND NEW.reserved_bytes>0)::int);
+    CASE WHEN ready OR NEW.deleted_at IS NOT NULL THEN 0 ELSE NEW.reserved_bytes END,
+    ready::int,(NEW.deleted_at IS NULL AND NOT ready AND NEW.reserved_bytes>0)::int);
   RETURN NEW;
 END;
 $$;
@@ -3711,6 +4114,33 @@ BEGIN
   RETURN NULL;
 END;
 $$;
+
+
+--
+-- Name: read_charge_rule(text, uuid, uuid, integer); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.read_charge_rule(p_category text, p_owner uuid, p_id uuid, p_route integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    AS $$
+DECLARE k text:=CASE WHEN p_id IS NOT NULL THEN 'resource' WHEN p_owner IS NOT NULL THEN 'account' ELSE 'default' END;
+  target uuid:=COALESCE(p_id,p_owner,'00000000-0000-0000-0000-000000000000');
+  selector content.file_charge_policy; effective content.file_charge_rule; inherited content.file_charge_rule;
+BEGIN
+  IF p_id IS NOT NULL AND NOT EXISTS (
+    SELECT FROM content.file_resource WHERE route=p_route AND category=p_category AND resource_id=p_id
+      AND owner_kind='account' AND owner_id=p_owner
+  ) THEN RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='RZ404'; END IF;
+  SELECT * INTO selector FROM content.file_charge_policy WHERE category=p_category AND scope=k AND scope_id=target;
+  SELECT * INTO STRICT effective FROM content.file_charge_rule
+    WHERE revision=content.file_effective_rule(p_category,p_owner,p_id);
+  SELECT * INTO STRICT inherited FROM content.file_charge_rule WHERE revision=CASE WHEN k='default' THEN 0
+    ELSE content.file_effective_rule(p_category,CASE WHEN k='resource' THEN p_owner END,NULL) END;
+  RETURN jsonb_build_object('revision',COALESCE(selector.revision,0)::text,
+    'effectiveRevision',effective.revision::text,'effective',content.file_rule_json(effective),
+    'inheritedRevision',inherited.revision::text,'inherited',content.file_rule_json(inherited),
+    'settings',CASE WHEN selector.rule_revision IS NOT NULL THEN content.file_rule_json(effective) END);
+END $$;
 
 
 --
@@ -4012,6 +4442,26 @@ $$;
 
 
 --
+-- Name: reprice_file_resource(integer, text, uuid, bigint, uuid); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.reprice_file_resource(p_route integer, p_category text, p_id uuid, p_revision bigint, p_batch uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE b content.file_resource; r content.file_resource;
+BEGIN
+  SELECT * INTO STRICT b FROM content.file_resource WHERE route=p_route AND category=p_category AND resource_id=p_id FOR UPDATE;
+  IF b.owner_kind<>'account' OR NOT b.visible OR b.files=0 OR b.reserved_bytes>0 OR b.reserved_files>0 THEN
+    RAISE EXCEPTION 'Resource is not settled' USING ERRCODE='RZ409';
+  END IF;
+  r:=b; r.rule_revision:=p_revision; r.undo_batch:=p_batch;
+  r.undo_revision:=CASE WHEN p_batch IS NOT NULL THEN b.rule_revision END;
+  -- As with lowering a limit, preserve the accepted data. Only subsequent growth is restricted.
+  PERFORM content.settle_file_resource(b,r,false);
+END $$;
+
+
+--
 -- Name: retain_manuscript_title(integer, uuid, uuid); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -4145,73 +4595,259 @@ $$;
 
 
 --
--- Name: set_file_resource(integer, text, uuid, text, uuid, boolean); Type: FUNCTION; Schema: content; Owner: -
+-- Name: set_charge_rule(text, uuid, uuid, integer, text, text, text, jsonb); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.set_file_resource(p_route integer, p_category text, p_id uuid, p_kind text, p_owner uuid, p_visible boolean) RETURNS void
+CREATE FUNCTION content.set_charge_rule(p_category text, p_owner uuid, p_id uuid, p_route integer, p_expected text, p_effective text, p_inherited text, p_settings jsonb) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE r content.file_resource;
+DECLARE k text:=CASE WHEN p_id IS NOT NULL THEN 'resource' WHEN p_owner IS NOT NULL THEN 'account' ELSE 'default' END;
+  target uuid:=COALESCE(p_id,p_owner,'00000000-0000-0000-0000-000000000000');
+  next_rule bigint; current_rule jsonb;
 BEGIN
-  SELECT * INTO r FROM content.file_resource WHERE route=p_route AND category=p_category AND resource_id=p_id FOR UPDATE;
-  IF NOT FOUND OR (r.owner_kind,r.owner_id,r.visible) IS NOT DISTINCT FROM (p_kind,p_owner,p_visible) THEN RETURN; END IF;
-  PERFORM content.adjust_file_usage(r.owner_kind,r.owner_id,r.category,r.route,
-    CASE WHEN r.visible THEN -r.used_bytes ELSE 0 END,-r.physical_bytes,-r.reserved_bytes,
-    CASE WHEN r.visible THEN -r.files ELSE 0 END,-r.reserved_files,-(r.visible AND r.files>0)::int);
-  PERFORM content.adjust_file_usage(p_kind,p_owner,r.category,r.route,
-    CASE WHEN p_visible THEN r.used_bytes ELSE 0 END,r.physical_bytes,r.reserved_bytes,
-    CASE WHEN p_visible THEN r.files ELSE 0 END,r.reserved_files,(p_visible AND r.files>0)::int);
-  UPDATE content.file_resource SET owner_kind=p_kind,owner_id=p_owner,visible=p_visible
-    WHERE route=p_route AND category=p_category AND resource_id=p_id;
+  -- Advance the category tuple even for an exception, fencing concurrent stale repricing snapshots.
+  UPDATE content.file_charge_policy SET rule_revision=rule_revision WHERE category=p_category AND scope='default'
+    AND scope_id='00000000-0000-0000-0000-000000000000';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unsupported charge policy' USING ERRCODE='RZ400'; END IF;
+  IF p_id IS NOT NULL THEN
+    PERFORM 1 FROM content.file_resource WHERE route=p_route AND category=p_category AND resource_id=p_id
+      AND owner_kind='account' AND owner_id=p_owner FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='RZ404'; END IF;
+  END IF;
+  current_rule:=content.read_charge_rule(p_category,p_owner,p_id,p_route);
+  IF (current_rule->>'revision',current_rule->>'effectiveRevision',current_rule->>'inheritedRevision')
+     IS DISTINCT FROM (p_expected,p_effective,p_inherited) THEN
+    RAISE EXCEPTION 'Charge policy changed' USING ERRCODE='RZ409';
+  END IF;
+  IF p_settings IS NOT NULL THEN
+    IF p_category NOT IN ('drive','game','model','package') AND
+       (p_settings->>'releaseTarget'<>'owner' OR p_settings->>'historyTarget'<>'owner'
+         OR p_settings->>'historyPercent'<>p_settings->>'currentPercent') THEN
+      RAISE EXCEPTION 'This product has no release or version pricing' USING ERRCODE='RZ400';
+    END IF;
+    INSERT INTO content.file_charge_rule(current_percent,history_percent,allowance_bytes,release_target,history_target)
+    VALUES((p_settings->>'currentPercent')::smallint,(p_settings->>'historyPercent')::smallint,
+      (p_settings->>'allowanceBytes')::bigint,p_settings->>'releaseTarget',p_settings->>'historyTarget')
+    RETURNING revision INTO next_rule;
+  END IF;
+  INSERT INTO content.file_charge_policy(category,scope,scope_id,rule_revision)
+    VALUES(p_category,k,target,next_rule)
+    ON CONFLICT(category,scope,scope_id) DO UPDATE SET revision=DEFAULT,rule_revision=EXCLUDED.rule_revision;
 END $$;
 
 
 --
--- Name: set_file_usage(integer, text, uuid, text, uuid, text, uuid, uuid, bigint, bigint, bigint, integer, integer, boolean); Type: FUNCTION; Schema: content; Owner: -
+-- Name: set_file_policy(uuid, text, text, text, text, bigint, integer); Type: FUNCTION; Schema: content; Owner: -
 --
 
-CREATE FUNCTION content.set_file_usage(p_route integer, p_source text, p_id uuid, p_kind text, p_owner uuid, p_category text, p_resource uuid, p_contributor uuid, p_used bigint, p_physical bigint, p_reserved bigint, p_files integer, p_held integer DEFAULT 0, p_track_traffic boolean DEFAULT true) RETURNS void
+CREATE FUNCTION content.set_file_policy(p_account uuid, p_category text, p_expected text, p_default text, p_mode text, p_limit bigint, p_files integer) RETURNS void
     LANGUAGE plpgsql
     AS $$
-DECLARE b content.file_binding; prior boolean; same_resource boolean; same_credit boolean;
-  empty boolean := p_used=0 AND p_physical=0 AND p_reserved=0 AND p_files=0 AND p_held=0;
+DECLARE prior record;
+BEGIN
+  PERFORM 1 FROM content.file_policy_rule WHERE category=p_category AND account_id IS NULL FOR UPDATE;
+  IF NOT FOUND OR (p_account IS NULL AND p_mode IS NULL) THEN
+    RAISE EXCEPTION 'Invalid quota target' USING ERRCODE='RZ400';
+  END IF;
+  SELECT * INTO STRICT prior FROM content.file_policy(p_account,p_category);
+  IF prior.revision::text IS DISTINCT FROM p_expected OR prior.default_revision::text IS DISTINCT FROM p_default THEN
+    RAISE EXCEPTION 'Quota policy changed' USING ERRCODE='RZ409';
+  END IF;
+  IF p_mode IS NULL THEN
+    DELETE FROM content.file_policy_rule WHERE category=p_category AND account_id=p_account;
+    RETURN;
+  END IF;
+  INSERT INTO content.file_policy_rule(category,account_id,mode,limit_bytes,limit_files)
+    VALUES(p_category,p_account,p_mode,p_limit,p_files)
+    ON CONFLICT(category,account_id) DO UPDATE SET revision=DEFAULT,
+      mode=EXCLUDED.mode,limit_bytes=EXCLUDED.limit_bytes,limit_files=EXCLUDED.limit_files;
+END $$;
+
+
+--
+-- Name: set_file_resource(integer, text, uuid, text, uuid, boolean, bigint); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.set_file_resource(p_route integer, p_category text, p_id uuid, p_kind text, p_owner uuid, p_visible boolean, p_generation bigint DEFAULT NULL::bigint) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE b content.file_resource; r content.file_resource;
+BEGIN
+  SELECT * INTO b FROM content.file_resource WHERE route=p_route AND category=p_category AND resource_id=p_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF (b.owner_kind,b.owner_id,b.visible,b.release_generation) IS NOT DISTINCT FROM
+    (p_kind,p_owner,p_visible,COALESCE(p_generation,b.release_generation)) THEN RETURN; END IF;
+  r:=b; r.owner_kind:=p_kind; r.owner_id:=p_owner; r.visible:=p_visible;
+  IF p_kind<>'subject' THEN r.subject_type:=NULL; r.purpose:=NULL; END IF;
+  -- The former owner's releases cannot survive a transfer or revive on a later return.
+  IF p_generation IS NOT NULL AND p_generation<>b.release_generation THEN
+    r.released_bytes:=0; r.released_head_bytes:=0; r.release_generation:=p_generation;
+  END IF;
+  PERFORM content.settle_file_resource(b,r,true);
+END $$;
+
+
+--
+-- Name: set_file_usage(integer, text, uuid, text, uuid, text, uuid, uuid, bigint, bigint, bigint, integer, integer, boolean, bigint, bigint, bigint, bigint, boolean, text, text); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.set_file_usage(p_route integer, p_source text, p_id uuid, p_kind text, p_owner uuid, p_category text, p_resource uuid, p_contributor uuid, p_used bigint, p_physical bigint, p_reserved bigint, p_files integer, p_held integer DEFAULT 0, p_track_traffic boolean DEFAULT true, p_head bigint DEFAULT NULL::bigint, p_released bigint DEFAULT 0, p_released_head bigint DEFAULT 0, p_generation bigint DEFAULT 0, p_enforce boolean DEFAULT true, p_subject_type text DEFAULT NULL::text, p_purpose text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE b content.file_binding; m content.file_binding; same_resource boolean; same_credit boolean;
+  empty boolean:=(p_used,p_physical,p_reserved,p_files,p_held)=(0,0,0,0,0);
 BEGIN
   SELECT * INTO b FROM content.file_binding WHERE route=p_route AND source=p_source AND id=p_id FOR UPDATE;
-  prior:=FOUND;
+  IF NOT FOUND AND empty THEN RETURN; END IF;
   IF p_owner IS NULL THEN
     p_kind:='staging'; p_owner:='00000000-0000-0000-0000-000000000000'; p_resource:=p_id;
   END IF;
   IF p_files=0 THEN p_contributor:=NULL; END IF;
-  same_resource:=prior AND NOT empty AND b.resource_id=p_resource AND b.category=p_category;
-  same_credit:=prior AND NOT empty AND b.category=p_category AND b.contributor_id IS NOT DISTINCT FROM p_contributor;
-  IF prior AND NOT same_resource THEN
-    PERFORM content.adjust_file_resource(p_route,b.category,b.resource_id,NULL,NULL,
-      -b.used_bytes,-b.physical_bytes,-b.reserved_bytes,-b.files,-b.reserved_files);
+  IF NOT empty THEN
+    m:=ROW(p_route,p_source,p_id,p_category,p_resource,p_contributor,p_used,p_physical,p_reserved,p_files,p_held,
+      COALESCE(p_head,p_used),p_released,p_released_head,p_generation)::content.file_binding;
   END IF;
-  IF prior AND NOT same_credit THEN
+  same_resource:=b.id IS NOT NULL AND NOT empty AND b.resource_id=p_resource AND b.category=p_category;
+  same_credit:=b.id IS NOT NULL AND NOT empty AND b.category=p_category AND b.contributor_id IS NOT DISTINCT FROM p_contributor;
+  IF b.id IS NOT NULL AND NOT same_resource THEN
+    PERFORM content.adjust_file_resource(b,NULL,NULL,NULL,NULL,NULL,false);
+  END IF;
+  IF b.id IS NOT NULL AND NOT same_credit THEN
     PERFORM content.adjust_file_credit(b.contributor_id,b.category,-b.files,-b.used_bytes);
   END IF;
   IF empty THEN
     DELETE FROM content.file_binding WHERE route=p_route AND source=p_source AND id=p_id;
   ELSE
-    PERFORM content.adjust_file_resource(p_route,p_category,p_resource,p_kind,p_owner,
-      p_used-CASE WHEN same_resource THEN b.used_bytes ELSE 0 END,
-      p_physical-CASE WHEN same_resource THEN b.physical_bytes ELSE 0 END,
-      p_reserved-CASE WHEN same_resource THEN b.reserved_bytes ELSE 0 END,
-      p_files-CASE WHEN same_resource THEN b.files ELSE 0 END,
-      p_held-CASE WHEN same_resource THEN b.reserved_files ELSE 0 END);
+    PERFORM content.adjust_file_resource(CASE WHEN same_resource THEN b END,m,p_kind,p_owner,p_subject_type,p_purpose,p_enforce);
     PERFORM content.adjust_file_credit(p_contributor,p_category,
       p_files-CASE WHEN same_credit THEN b.files ELSE 0 END,p_used-CASE WHEN same_credit THEN b.used_bytes ELSE 0 END);
-    INSERT INTO content.file_binding VALUES(p_route,p_source,p_id,p_category,p_resource,p_contributor,
-      p_used,p_physical,p_reserved,p_files,p_held)
-    ON CONFLICT(route,source,id) DO UPDATE SET category=p_category,resource_id=p_resource,contributor_id=p_contributor,
-      used_bytes=p_used,physical_bytes=p_physical,reserved_bytes=p_reserved,files=p_files,reserved_files=p_held;
+    IF b IS DISTINCT FROM m THEN
+      INSERT INTO content.file_binding SELECT m.*
+      ON CONFLICT(route,source,id) DO UPDATE SET category=EXCLUDED.category,resource_id=EXCLUDED.resource_id,
+        contributor_id=EXCLUDED.contributor_id,used_bytes=EXCLUDED.used_bytes,physical_bytes=EXCLUDED.physical_bytes,
+        reserved_bytes=EXCLUDED.reserved_bytes,files=EXCLUDED.files,reserved_files=EXCLUDED.reserved_files,
+        head_bytes=EXCLUDED.head_bytes,released_bytes=EXCLUDED.released_bytes,
+        released_head_bytes=EXCLUDED.released_head_bytes,release_generation=EXCLUDED.release_generation;
+    END IF;
   END IF;
   IF p_track_traffic AND p_physical<>COALESCE(b.physical_bytes,0) THEN
     PERFORM content.record_file_traffic(COALESCE(p_category,b.category),
       CASE WHEN p_physical>COALESCE(b.physical_bytes,0) THEN 'stored' ELSE 'removed' END,
       abs(p_physical-COALESCE(b.physical_bytes,0)),p_route);
   END IF;
+END $$;
+
+
+--
+-- Name: set_subject_limits(text, uuid, text, text, jsonb); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.set_subject_limits(p_type text, p_id uuid, p_expected text, p_default text, p_settings jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE prior record; rules jsonb;
+BEGIN
+  IF p_id='00000000-0000-0000-0000-000000000000' OR (p_id IS NULL AND p_settings IS NULL) THEN
+    RAISE EXCEPTION 'Invalid quota target' USING ERRCODE='RZ400';
+  END IF;
+  -- Lock the type only while editing policies. No shared write on the admission path.
+  PERFORM 1 FROM content.file_subject_policy WHERE subject_type=p_type AND
+    subject_id='00000000-0000-0000-0000-000000000000' FOR UPDATE;
+  SELECT * INTO prior FROM content.file_subject_limits(p_type,p_id);
+  IF NOT FOUND OR prior.revision::text IS DISTINCT FROM p_expected OR prior.default_revision::text IS DISTINCT FROM p_default THEN
+    RAISE EXCEPTION 'Display allowance changed' USING ERRCODE='RZ409';
+  END IF;
+  IF p_settings IS NULL THEN
+    DELETE FROM content.file_subject_policy WHERE subject_type=p_type AND subject_id=p_id;
+    RETURN;
+  END IF;
+  SELECT jsonb_object_agg(e->>'purpose',e-'purpose') INTO rules FROM jsonb_array_elements(p_settings->'purposes') e;
+  IF NOT (rules ?& ARRAY['cover','screenshot','trailer','gameplay']) THEN
+    RAISE EXCEPTION 'Each purpose must occur exactly once' USING ERRCODE='RZ400';
+  END IF;
+  INSERT INTO content.file_subject_policy(subject_type,subject_id,limit_bytes,limits)
+    VALUES(p_type,COALESCE(p_id,'00000000-0000-0000-0000-000000000000'),(p_settings->>'limitBytes')::bigint,rules)
+    ON CONFLICT(subject_type,subject_id) DO UPDATE
+    SET revision=DEFAULT,limit_bytes=EXCLUDED.limit_bytes,limits=EXCLUDED.limits;
+END $$;
+
+
+--
+-- Name: settle_file_resource(content.file_resource, content.file_resource, boolean); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.settle_file_resource(b content.file_resource, r content.file_resource, p_enforce boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE changed boolean:=(b.owner_kind,b.owner_id) IS DISTINCT FROM (r.owner_kind,r.owner_id);
+  was int:=b.visible::int; now_live int:=r.visible::int;
+  prev bigint:=b.used_bytes*was; amount bigint:=r.used_bytes*now_live;
+  old_files bigint:=b.files*was; live_files bigint:=r.files*now_live;
+  old_count int:=(old_files>0)::int; live_count int:=(live_files>0)::int;
+  d bigint; a bigint;
+BEGIN
+  IF changed THEN
+    r.rule_revision:=CASE WHEN r.owner_kind='account' THEN content.file_effective_rule(r.category,r.owner_id,r.resource_id) ELSE 0 END;
+    r.undo_batch:=NULL; r.undo_revision:=NULL;
+  END IF;
+  IF NOT r.visible THEN
+    r.charged_bytes:=0; r.distribution_bytes:=0; r.archive_bytes:=0;
+  ELSIF r.rule_revision=0 THEN
+    r.charged_bytes:=r.used_bytes; r.distribution_bytes:=0; r.archive_bytes:=0;
+  ELSIF (b.visible,b.rule_revision,b.used_bytes,b.head_bytes,b.released_bytes,b.released_head_bytes)
+        IS DISTINCT FROM (r.visible,r.rule_revision,r.used_bytes,r.head_bytes,r.released_bytes,r.released_head_bytes) THEN
+    SELECT charged,distribution,archive INTO STRICT r.charged_bytes,r.distribution_bytes,r.archive_bytes
+      FROM content.file_quote(r,r.rule_revision);
+  END IF;
+  IF r.owner_kind='subject' AND NOT changed AND b.purpose=r.purpose THEN
+    PERFORM content.adjust_subject_balance(r.owner_id,r.subject_type,r.purpose,amount-prev,r.reserved_bytes-b.reserved_bytes,
+      live_files-old_files,r.reserved_files-b.reserved_files,amount+r.reserved_bytes,p_enforce);
+  ELSE
+    IF b.owner_kind='subject' THEN
+      PERFORM content.adjust_subject_balance(b.owner_id,b.subject_type,b.purpose,-prev,-b.reserved_bytes,
+        -old_files,-b.reserved_files,0,false);
+    END IF;
+    IF r.owner_kind='subject' THEN
+      PERFORM content.adjust_subject_balance(r.owner_id,r.subject_type,r.purpose,amount,r.reserved_bytes,
+        live_files,r.reserved_files,amount+r.reserved_bytes,p_enforce,
+        changed OR amount+r.reserved_bytes>prev+b.reserved_bytes);
+    END IF;
+  END IF;
+
+  IF changed THEN
+    PERFORM content.adjust_file_usage(b.owner_kind,b.owner_id,b.category,b.route,
+      -prev,-b.physical_bytes,-b.reserved_bytes,-old_files,-b.reserved_files,-old_count,
+      -b.charged_bytes,-b.distribution_bytes,-b.archive_bytes,false);
+    PERFORM content.adjust_file_usage(r.owner_kind,r.owner_id,r.category,r.route,
+      amount,r.physical_bytes,r.reserved_bytes,live_files,r.reserved_files,live_count,
+      r.charged_bytes,r.distribution_bytes,r.archive_bytes,p_enforce);
+  ELSE
+    PERFORM content.adjust_file_usage(r.owner_kind,r.owner_id,r.category,r.route,
+      amount-prev,r.physical_bytes-b.physical_bytes,r.reserved_bytes-b.reserved_bytes,
+      live_files-old_files,r.reserved_files-b.reserved_files,live_count-old_count,
+      r.charged_bytes-b.charged_bytes,r.distribution_bytes-b.distribution_bytes,r.archive_bytes-b.archive_bytes,p_enforce);
+  END IF;
+  d:=r.distribution_bytes-b.distribution_bytes; a:=r.archive_bytes-b.archive_bytes;
+  IF d<>0 OR a<>0 THEN
+    INSERT INTO content.file_public_cost(stripe) VALUES(r.route%128) ON CONFLICT DO NOTHING;
+    UPDATE content.file_public_cost SET distribution_bytes=distribution_bytes+d,archive_bytes=archive_bytes+a
+      WHERE stripe=r.route%128;
+  END IF;
+  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0 THEN
+    DELETE FROM content.file_resource WHERE route=r.route AND category=r.category AND resource_id=r.resource_id;
+    IF r.category NOT IN ('game','model','package','drive') THEN
+      DELETE FROM content.file_charge_policy WHERE category=r.category AND scope='resource' AND scope_id=r.resource_id;
+    END IF;
+    RETURN;
+  END IF;
+  UPDATE content.file_resource SET owner_kind=r.owner_kind,owner_id=r.owner_id,visible=r.visible,
+    subject_type=r.subject_type,purpose=r.purpose,used_bytes=r.used_bytes,physical_bytes=r.physical_bytes,
+    reserved_bytes=r.reserved_bytes,files=r.files,reserved_files=r.reserved_files,
+    head_bytes=r.head_bytes,released_bytes=r.released_bytes,released_head_bytes=r.released_head_bytes,
+    release_generation=r.release_generation,rule_revision=r.rule_revision,charged_bytes=r.charged_bytes,
+    distribution_bytes=r.distribution_bytes,archive_bytes=r.archive_bytes,pricing_epoch=pricing_epoch+1,
+    undo_batch=r.undo_batch,undo_revision=r.undo_revision
+    WHERE route=r.route AND category=r.category AND resource_id=r.resource_id;
 END $$;
 
 
@@ -4293,7 +4929,13 @@ BEGIN
       OR (OLD.wiki_credit_erased AND NOT NEW.wiki_credit_erased)) THEN
       RAISE EXCEPTION 'Adoption, credit erasure and storage purge are permanent' USING ERRCODE='23514';
     END IF;
-    PERFORM content.project_image_storage(NEW);
+    -- A type correction or the loss of a cover does not add bytes to this holder.
+    -- A new cover wins over an existing gallery use and must pass the cover limits.
+    PERFORM content.project_image_storage(NEW, TG_OP='INSERT' OR NOT (
+      OLD.wiki_active AND NOT OLD.taken_down AND OLD.container_id=NEW.container_id
+      AND OLD.actual_byte_count=NEW.actual_byte_count
+      AND (OLD.wiki_purpose=NEW.wiki_purpose OR NEW.wiki_purpose='screenshot')
+    ));
   END IF;
   RETURN NULL;
 END $$;
@@ -5211,9 +5853,13 @@ CREATE TABLE content.drive_balance (
     bytes bigint DEFAULT 0 NOT NULL,
     physical bigint DEFAULT 0 NOT NULL,
     held bigint DEFAULT 0 NOT NULL,
+    released_bytes bigint DEFAULT 0 NOT NULL,
+    release_file_generation bigint DEFAULT 0 NOT NULL,
+    release_project_generation bigint DEFAULT 0 NOT NULL,
     versions integer DEFAULT 0 NOT NULL,
     uploads integer DEFAULT 0 NOT NULL,
     CONSTRAINT drive_balance_bytes_check CHECK ((bytes >= 0)),
+    CONSTRAINT drive_balance_check CHECK (((released_bytes >= 0) AND (released_bytes <= bytes))),
     CONSTRAINT drive_balance_held_check CHECK ((held >= 0)),
     CONSTRAINT drive_balance_physical_check CHECK ((physical >= 0)),
     CONSTRAINT drive_balance_uploads_check CHECK ((uploads >= 0)),
@@ -5475,26 +6121,46 @@ COMMENT ON TABLE content.feed_inbox IS 'Private recent candidate inbox, capped a
 
 
 --
--- Name: file_binding; Type: TABLE; Schema: content; Owner: -
+-- Name: file_charge_policy; Type: TABLE; Schema: content; Owner: -
 --
 
-CREATE TABLE content.file_binding (
-    route integer NOT NULL,
-    source text NOT NULL,
-    id uuid NOT NULL,
+CREATE TABLE content.file_charge_policy (
     category text NOT NULL,
-    resource_id uuid NOT NULL,
-    contributor_id uuid,
-    used_bytes bigint NOT NULL,
-    physical_bytes bigint NOT NULL,
-    reserved_bytes bigint NOT NULL,
-    files integer NOT NULL,
-    reserved_files integer NOT NULL,
-    CONSTRAINT file_binding_files_check CHECK ((files >= 0)),
-    CONSTRAINT file_binding_physical_bytes_check CHECK ((physical_bytes >= 0)),
-    CONSTRAINT file_binding_reserved_bytes_check CHECK ((reserved_bytes >= 0)),
-    CONSTRAINT file_binding_reserved_files_check CHECK ((reserved_files >= 0)),
-    CONSTRAINT file_binding_used_bytes_check CHECK ((used_bytes >= 0))
+    scope text NOT NULL,
+    scope_id uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    revision bigint NOT NULL,
+    rule_revision bigint,
+    CONSTRAINT file_charge_policy_category_check CHECK ((category = ANY (ARRAY['post'::text, 'book'::text, 'knowledge'::text, 'avatar'::text, 'music'::text, 'video'::text, 'save'::text, 'drive'::text, 'game'::text, 'model'::text, 'package'::text]))),
+    CONSTRAINT file_charge_policy_check CHECK (((scope = 'default'::text) = (scope_id = '00000000-0000-0000-0000-000000000000'::uuid))),
+    CONSTRAINT file_charge_policy_scope_check CHECK ((scope = ANY (ARRAY['default'::text, 'account'::text, 'resource'::text])))
+);
+
+
+--
+-- Name: file_charge_policy_revision_seq; Type: SEQUENCE; Schema: content; Owner: -
+--
+
+ALTER TABLE content.file_charge_policy ALTER COLUMN revision ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME content.file_charge_policy_revision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: file_charge_rule_revision_seq; Type: SEQUENCE; Schema: content; Owner: -
+--
+
+ALTER TABLE content.file_charge_rule ALTER COLUMN revision ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME content.file_charge_rule_revision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -5557,7 +6223,11 @@ CREATE TABLE content.file_policy_rule (
     mode text NOT NULL,
     limit_bytes bigint,
     limit_files integer,
+    revision bigint NOT NULL,
+    CONSTRAINT file_policy_rule_category_check CHECK ((category = ANY (ARRAY['drive'::text, 'game'::text, 'model'::text, 'package'::text, 'video'::text, 'music'::text, 'save'::text, 'gallery_pending'::text, 'avatar'::text, 'book'::text, 'knowledge'::text, 'post'::text]))),
     CONSTRAINT file_policy_rule_check CHECK (((mode = 'observe'::text) OR (limit_bytes IS NOT NULL) OR (limit_files IS NOT NULL))),
+    CONSTRAINT file_policy_rule_check1 CHECK (((category <> 'gallery_pending'::text) OR ((mode = 'enforce'::text) AND (limit_bytes IS NOT NULL) AND (limit_files IS NOT NULL)))),
+    CONSTRAINT file_policy_rule_check2 CHECK (((category <> ALL (ARRAY['avatar'::text, 'book'::text, 'knowledge'::text, 'post'::text])) OR (mode <> 'enforce'::text))),
     CONSTRAINT file_policy_rule_limit_bytes_check CHECK (((limit_bytes >= 0) AND (limit_bytes <= '9007199254740991'::bigint))),
     CONSTRAINT file_policy_rule_limit_files_check CHECK ((limit_files >= 0)),
     CONSTRAINT file_policy_rule_mode_check CHECK ((mode = ANY (ARRAY['observe'::text, 'warn'::text, 'enforce'::text])))
@@ -5565,26 +6235,93 @@ CREATE TABLE content.file_policy_rule (
 
 
 --
--- Name: file_resource; Type: TABLE; Schema: content; Owner: -
+-- Name: file_policy_rule_revision_seq; Type: SEQUENCE; Schema: content; Owner: -
 --
 
-CREATE TABLE content.file_resource (
-    route integer NOT NULL,
-    category text NOT NULL,
-    resource_id uuid NOT NULL,
-    owner_kind text NOT NULL,
-    owner_id uuid NOT NULL,
-    visible boolean DEFAULT true NOT NULL,
+ALTER TABLE content.file_policy_rule ALTER COLUMN revision ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME content.file_policy_rule_revision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: file_public_cost; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.file_public_cost (
+    stripe integer NOT NULL,
+    distribution_bytes bigint DEFAULT 0 NOT NULL,
+    archive_bytes bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT file_public_cost_archive_bytes_check CHECK ((archive_bytes >= 0)),
+    CONSTRAINT file_public_cost_distribution_bytes_check CHECK ((distribution_bytes >= 0)),
+    CONSTRAINT file_public_cost_stripe_check CHECK (((stripe >= 0) AND (stripe <= 127)))
+);
+
+
+--
+-- Name: file_resource_serial_id_seq; Type: SEQUENCE; Schema: content; Owner: -
+--
+
+ALTER TABLE content.file_resource ALTER COLUMN serial_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME content.file_resource_serial_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: file_subject_balance; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.file_subject_balance (
+    subject_id uuid NOT NULL,
+    purpose text NOT NULL,
     used_bytes bigint DEFAULT 0 NOT NULL,
-    physical_bytes bigint DEFAULT 0 NOT NULL,
     reserved_bytes bigint DEFAULT 0 NOT NULL,
     files bigint DEFAULT 0 NOT NULL,
     reserved_files bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT file_resource_files_check CHECK ((files >= 0)),
-    CONSTRAINT file_resource_physical_bytes_check CHECK ((physical_bytes >= 0)),
-    CONSTRAINT file_resource_reserved_bytes_check CHECK ((reserved_bytes >= 0)),
-    CONSTRAINT file_resource_reserved_files_check CHECK ((reserved_files >= 0)),
-    CONSTRAINT file_resource_used_bytes_check CHECK ((used_bytes >= 0))
+    CONSTRAINT file_subject_balance_files_check CHECK ((files >= 0)),
+    CONSTRAINT file_subject_balance_purpose_check CHECK ((purpose = ANY (ARRAY['total'::text, 'cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]))),
+    CONSTRAINT file_subject_balance_reserved_bytes_check CHECK ((reserved_bytes >= 0)),
+    CONSTRAINT file_subject_balance_reserved_files_check CHECK ((reserved_files >= 0)),
+    CONSTRAINT file_subject_balance_used_bytes_check CHECK ((used_bytes >= 0))
+);
+
+
+--
+-- Name: file_subject_policy; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.file_subject_policy (
+    subject_type text NOT NULL,
+    subject_id uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    revision bigint NOT NULL,
+    limit_bytes bigint NOT NULL,
+    limits jsonb NOT NULL,
+    CONSTRAINT file_subject_policy_limit_bytes_check CHECK (((limit_bytes >= 0) AND (limit_bytes <= '9007199254740991'::bigint))),
+    CONSTRAINT file_subject_policy_limits_check CHECK (((jsonb_typeof(limits) = 'object'::text) AND (limits ?& ARRAY['cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]) AND ((limits - ARRAY['cover'::text, 'screenshot'::text, 'trailer'::text, 'gameplay'::text]) = '{}'::jsonb))),
+    CONSTRAINT file_subject_policy_subject_type_check CHECK ((subject_type = ANY (ARRAY['schema:VideoGame'::text, 'wd:Q689445'::text])))
+);
+
+
+--
+-- Name: file_subject_policy_revision_seq; Type: SEQUENCE; Schema: content; Owner: -
+--
+
+ALTER TABLE content.file_subject_policy ALTER COLUMN revision ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME content.file_subject_policy_revision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -5616,7 +6353,14 @@ CREATE TABLE content.file_usage (
     reserved_bytes bigint DEFAULT 0 NOT NULL,
     files bigint DEFAULT 0 NOT NULL,
     reserved_files bigint DEFAULT 0 NOT NULL,
+    charged_bytes bigint DEFAULT 0 NOT NULL,
+    distribution_bytes bigint DEFAULT 0 NOT NULL,
+    archive_bytes bigint DEFAULT 0 NOT NULL,
     resources bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT file_usage_archive_bytes_check CHECK ((archive_bytes >= 0)),
+    CONSTRAINT file_usage_charged_bytes_check CHECK ((charged_bytes >= 0)),
+    CONSTRAINT file_usage_check CHECK ((((charged_bytes + distribution_bytes) + archive_bytes) <= used_bytes)),
+    CONSTRAINT file_usage_distribution_bytes_check CHECK ((distribution_bytes >= 0)),
     CONSTRAINT file_usage_files_check CHECK ((files >= 0)),
     CONSTRAINT file_usage_physical_bytes_check CHECK ((physical_bytes >= 0)),
     CONSTRAINT file_usage_reserved_bytes_check CHECK ((reserved_bytes >= 0)),
@@ -9498,6 +10242,8 @@ CREATE TABLE content.video_submission (
     route integer NOT NULL,
     owner_id uuid,
     contributor_principal uuid,
+    gallery_holder_type text,
+    gallery_purpose text,
     playlist_bytes bigint DEFAULT 0 NOT NULL,
     subject_id uuid,
     timeline_id uuid NOT NULL,
@@ -9524,12 +10270,18 @@ CREATE TABLE content.video_submission (
     expires_at timestamp with time zone,
     CONSTRAINT video_submission_check CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
     CONSTRAINT video_submission_check1 CHECK (((confirmed_parts >= 0) AND (confirmed_parts <= reserved_parts))),
+    CONSTRAINT video_submission_check10 CHECK (((state <> 'ready'::text) OR ((subject_id IS NOT NULL) AND (verified_parts = reserved_parts) AND (verified_parts > 0) AND (digest IS NOT NULL)))),
+    CONSTRAINT video_submission_check11 CHECK (((review <> 'approved'::text) OR ((state = 'ready'::text) AND (reviewed_at IS NOT NULL)))),
+    CONSTRAINT video_submission_check12 CHECK ((((state = ANY (ARRAY['draft'::text, 'uploading'::text])) OR ((state = 'ready'::text) AND (draft ? 'galleryStorage'::text) AND (review <> 'approved'::text))) = (expires_at IS NOT NULL))),
     CONSTRAINT video_submission_check2 CHECK (((verified_parts >= 0) AND (verified_parts <= confirmed_parts))),
     CONSTRAINT video_submission_check3 CHECK (((confirmed_bytes >= 0) AND (confirmed_bytes <= reserved_bytes))),
-    CONSTRAINT video_submission_check4 CHECK (((state = 'erased'::text) OR ((owner_id IS NOT NULL) AND (route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))))),
-    CONSTRAINT video_submission_check5 CHECK (((state <> 'ready'::text) OR ((subject_id IS NOT NULL) AND (verified_parts = reserved_parts) AND (verified_parts > 0) AND (digest IS NOT NULL)))),
-    CONSTRAINT video_submission_check6 CHECK (((review <> 'approved'::text) OR ((state = 'ready'::text) AND (reviewed_at IS NOT NULL)))),
-    CONSTRAINT video_submission_check7 CHECK (((state = ANY (ARRAY['draft'::text, 'uploading'::text])) = (expires_at IS NOT NULL))),
+    CONSTRAINT video_submission_check4 CHECK (((owner_id IS NOT NULL) OR (state = 'erased'::text) OR (gallery_purpose IS NOT NULL))),
+    CONSTRAINT video_submission_check5 CHECK (((owner_id IS NULL) OR (route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11))))),
+    CONSTRAINT video_submission_check6 CHECK (((gallery_holder_type IS NULL) = (gallery_purpose IS NULL))),
+    CONSTRAINT video_submission_check7 CHECK (((gallery_purpose IS NULL) OR (deleted_at IS NULL))),
+    CONSTRAINT video_submission_check8 CHECK (((state = 'erased'::text) OR ((gallery_purpose IS NOT NULL) = ((review = 'approved'::text) AND (draft ? 'galleryStorage'::text))))),
+    CONSTRAINT video_submission_check9 CHECK (((NOT (draft ? 'galleryStorage'::text)) OR (((subject_id IS NOT NULL) AND ((draft ->> 'subjectId'::text) = (subject_id)::text) AND ((draft ->> 'context'::text) = '00000000-0000-8000-8000-000000000000'::text) AND ((draft #>> '{galleryStorage,subjectId}'::text[]) IS NOT NULL) AND ((draft #>> '{galleryStorage,statementId}'::text[]) IS NOT NULL) AND (draft @> '{"rights": {"allowEmbed": true, "retainMaster": false}}'::jsonb) AND (NOT COALESCE(((plan -> 'tracks'::text) @> '[{"kind": "master"}]'::jsonb), false))) IS TRUE))),
+    CONSTRAINT video_submission_gallery_purpose_check CHECK ((gallery_purpose = ANY (ARRAY['trailer'::text, 'gameplay'::text]))),
     CONSTRAINT video_submission_playlist_bytes_check CHECK ((playlist_bytes >= 0)),
     CONSTRAINT video_submission_reserved_bytes_check CHECK (((reserved_bytes >= 0) AND (reserved_bytes <= '68719476736'::bigint))),
     CONSTRAINT video_submission_reserved_parts_check CHECK (((reserved_parts >= 0) AND (reserved_parts <= 32768))),
@@ -10141,6 +10893,22 @@ ALTER TABLE ONLY content.file_binding
 
 
 --
+-- Name: file_charge_policy file_charge_policy_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.file_charge_policy
+    ADD CONSTRAINT file_charge_policy_pkey PRIMARY KEY (category, scope, scope_id);
+
+
+--
+-- Name: file_charge_rule file_charge_rule_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.file_charge_rule
+    ADD CONSTRAINT file_charge_rule_pkey PRIMARY KEY (revision);
+
+
+--
 -- Name: file_contribution file_contribution_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -10173,11 +10941,35 @@ ALTER TABLE ONLY content.file_policy_rule
 
 
 --
+-- Name: file_public_cost file_public_cost_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.file_public_cost
+    ADD CONSTRAINT file_public_cost_pkey PRIMARY KEY (stripe);
+
+
+--
 -- Name: file_resource file_resource_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
 ALTER TABLE ONLY content.file_resource
     ADD CONSTRAINT file_resource_pkey PRIMARY KEY (route, category, resource_id);
+
+
+--
+-- Name: file_subject_balance file_subject_balance_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.file_subject_balance
+    ADD CONSTRAINT file_subject_balance_pkey PRIMARY KEY (subject_id, purpose);
+
+
+--
+-- Name: file_subject_policy file_subject_policy_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.file_subject_policy
+    ADD CONSTRAINT file_subject_policy_pkey PRIMARY KEY (subject_type, subject_id);
 
 
 --
@@ -12609,6 +13401,13 @@ CREATE INDEX file_binding_resource ON content.file_binding USING btree (route, c
 
 
 --
+-- Name: file_charge_account; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX file_charge_account ON content.file_charge_policy USING btree (scope_id) WHERE (scope = 'account'::text);
+
+
+--
 -- Name: file_object_due; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -12634,6 +13433,34 @@ CREATE INDEX file_object_owner ON content.file_object USING btree (owner_id, id)
 --
 
 CREATE INDEX file_policy_account ON content.file_policy_rule USING btree (account_id, category) WHERE (account_id IS NOT NULL);
+
+
+--
+-- Name: file_reprice_account; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX file_reprice_account ON content.file_resource USING btree (owner_id, category, serial_id) WHERE (owner_kind = 'account'::text);
+
+
+--
+-- Name: file_reprice_batch; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX file_reprice_batch ON content.file_resource USING btree (undo_batch, category, serial_id) WHERE ((owner_kind = 'account'::text) AND (undo_batch IS NOT NULL));
+
+
+--
+-- Name: file_reprice_batch_account; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX file_reprice_batch_account ON content.file_resource USING btree (undo_batch, owner_id, category, serial_id) WHERE ((owner_kind = 'account'::text) AND (undo_batch IS NOT NULL));
+
+
+--
+-- Name: file_reprice_category; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX file_reprice_category ON content.file_resource USING btree (category, serial_id) WHERE (owner_kind = 'account'::text);
 
 
 --
@@ -13199,6 +14026,13 @@ CASE
     WHEN (width < 320) THEN 1
     ELSE array_position(ARRAY[320, 640, 960, 1280, 1920, 2560], width)
 END)));
+
+
+--
+-- Name: media_wiki_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX media_wiki_active ON content.media USING btree (route, container_id, media_id) WHERE wiki_active;
 
 
 --
@@ -14350,7 +15184,14 @@ CREATE TRIGGER drive_inventory AFTER INSERT OR DELETE OR UPDATE OF workspace, tr
 -- Name: drive_version drive_measure; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER drive_measure AFTER INSERT OR DELETE OR UPDATE OF state, next_index, contributor_id ON content.drive_version FOR EACH ROW EXECUTE FUNCTION content.drive_measure();
+CREATE TRIGGER drive_measure AFTER INSERT OR DELETE OR UPDATE OF state, next_index, contributor_id, release_count ON content.drive_version FOR EACH ROW EXECUTE FUNCTION content.drive_measure();
+
+
+--
+-- Name: drive_link drive_release_change; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER drive_release_change AFTER DELETE OR UPDATE OF state ON content.drive_link FOR EACH ROW WHEN ((old.kind = 'release'::text)) EXECUTE FUNCTION content.drive_release_change();
 
 
 --
@@ -15099,7 +15940,7 @@ CREATE TRIGGER sync_book_storage AFTER INSERT OR DELETE OR UPDATE OF author_acco
 -- Name: media sync_image_storage; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER sync_image_storage AFTER INSERT OR DELETE OR UPDATE OF purpose, state, byte_count, actual_byte_count, claimed_at, claimed_item_id, claimed_document_id, claimed_realm_id, erased, collection_pending, wiki_adopted, wiki_credit_erased, storage_purged ON content.media FOR EACH ROW EXECUTE FUNCTION content.sync_image_storage();
+CREATE TRIGGER sync_image_storage AFTER INSERT OR DELETE OR UPDATE OF purpose, state, byte_count, actual_byte_count, claimed_at, claimed_item_id, claimed_document_id, claimed_realm_id, erased, collection_pending, taken_down, wiki_adopted, wiki_subject_type, wiki_purpose, wiki_active, wiki_credit_erased, storage_purged ON content.media FOR EACH ROW EXECUTE FUNCTION content.sync_image_storage();
 
 
 --
@@ -15183,7 +16024,7 @@ CREATE TRIGGER video_playlist_storage AFTER INSERT ON content.video_playlist FOR
 -- Name: video_submission video_storage; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER video_storage AFTER INSERT OR DELETE OR UPDATE OF state, owner_id, contributor_principal, deleted_at, reserved_bytes, confirmed_bytes, playlist_bytes ON content.video_submission FOR EACH ROW EXECUTE FUNCTION content.project_video_storage();
+CREATE TRIGGER video_storage AFTER INSERT OR DELETE OR UPDATE OF state, owner_id, contributor_principal, gallery_purpose, deleted_at, reserved_bytes, confirmed_bytes, playlist_bytes ON content.video_submission FOR EACH ROW EXECUTE FUNCTION content.project_video_storage();
 
 
 --
@@ -15336,6 +16177,14 @@ ALTER TABLE ONLY content.drive_part
 
 ALTER TABLE ONLY content.edition_publication
     ADD CONSTRAINT edition_publication_route_edition_id_fkey FOREIGN KEY (route, edition_id) REFERENCES content.edition(route, edition_id);
+
+
+--
+-- Name: file_charge_policy file_charge_policy_rule_revision_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.file_charge_policy
+    ADD CONSTRAINT file_charge_policy_rule_revision_fkey FOREIGN KEY (rule_revision) REFERENCES content.file_charge_rule(revision);
 
 
 --

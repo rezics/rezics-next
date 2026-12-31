@@ -31,6 +31,30 @@ operation. Review and publication require an actor independent of the uploader.
    the package. A changed cut, subtitle or source requires a new package. Check verification
    separately from the editorial decision. After rejection, read the reason before appealing.
 
+## Offer a game gallery copy
+
+Open the specific trailer or gameplay entry in a Game or Visual novel’s Global gallery.
+Choose **More actions → Open in Studio**. The original tab keeps the selected appearance.
+The title in Studio identifies the Video work. **Game gallery** links to the exact placement
+and shows the space available for that purpose and the limit per package. Another appearance
+of the same work can have a different holder. The estimate does not reserve space.
+
+1. Leave the box empty for ordinary personal video storage. To offer a public copy, choose
+   **Contribute a public copy to this game**. The package uses Global, allows embedding and keeps
+   the source on your device. Give evidence that permits this use. You can change the choice in
+   the draft before transfer. Starting transfer fixes the work and gallery entry for an offer.
+2. Check **Pending gallery uploads** in Drive for the separate allowance used during transfer
+   and review. A rejection or appeal keeps the package there. Studio shows when a ready package
+   will move to Trash. Restoring it gives another review window. The package never moves into
+   personal video storage automatically.
+3. An independent reviewer verifies the exact work, gallery entry, rights and digest.
+   Approval checks the current placement and capacity again. It transfers the package to the
+   game’s storage. The contributor can no longer delete it from personal storage.
+   Publication is still a separate action, limited to Global public playback without a Realm.
+4. To remove the game’s copy, withdraw all active and scheduled releases. A moderator can then
+   select **Retire gallery copy**, check the package and digest, give a reason and confirm.
+   This permanently removes the hosted copy. The catalogue entry and gallery placement remain.
+
 ## Choose a cut
 
 A cut identifies one edit of a work. Timed references and playback positions follow that
@@ -102,7 +126,9 @@ submission for verification, Studio clears its upload checkpoint. Refresh to see
 
 The [workspace](workspace.tsx) reads one account grant, then a queue page or a single
 submission. A direct work visit reads one Subject preview and one policy without listing
-submissions. A work action from a submission reads the policy only when opened and refreshes
+submissions. A gallery intake reads one additional holder preview and checks the named placement
+and its current limits once per selection. The queue never looks up individual gallery placements.
+A work action from a submission reads the policy only when opened and refreshes
 the submission on success. Queue and replacement pages scan up to 12 records. The part
 inventory reads up to 128 rows. A cut comparison reads one resolver page per action, including
 the disclosed external destinations on the first page and up to 12 hosted releases per page.
@@ -118,7 +144,7 @@ Leaving the visit retires local work and preview requests. Only identifiers and 
 selection appear in the URL. A direct `?submissionId=…` always needs a fresh authorized read.
 
 [Studio examples](../../stories/content/studio/studio-video.stories.tsx) provide local records
-for external and hosted cuts, transfer readback failure, an interrupted transfer, a lost
-approval reply, a loss of retention permission, release replacement and work restrictions
-after the last package is erased. Conversion uses the browser worker. The examples discard
-output bytes and grant no protected playback.
+for eligible and full galleries, review, retirement, external and hosted cuts, transfer readback
+failure, an interrupted transfer, a lost approval reply, a loss of retention permission,
+release replacement and work restrictions after the last package is erased. Conversion uses
+the browser worker. The examples discard output bytes and grant no protected playback.

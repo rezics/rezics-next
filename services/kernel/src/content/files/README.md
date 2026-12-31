@@ -14,8 +14,10 @@ Receipts retain an opaque identity. A retry reads the current record under curre
 | Book | Current catalogue author | One available opening, including all chapter images |
 | Knowledge | Current notebook owner | Claimed images of active documents |
 | Avatar, Realm or Zone | Displayed account, Realm or Zone | Native claim |
-| Wiki | Platform | Adoption into Global. Contributor credit follows the uploader until erasure |
-| Music and video | Hosting account | Submitted or published music and ready video |
+| Game or visual novel artwork | The display Subject | Each native image selected in Global, once |
+| Other Wiki artwork | Platform | Adoption into Global |
+| Display video | The display Subject | One approved package for an exact Gallery occurrence |
+| Music and ordinary video | Hosting account | Submitted or published music and ready video |
 | Game, model or package | Current project owner | One root including every child file and retained version |
 | Personal Drive | Current file owner | One file regardless of retained versions |
 | Cloud save | Selected account | Verified snapshot |
@@ -35,10 +37,14 @@ only to the contributor. An administrator sees usage across scopes. The platform
 
 ## Measurement and policy
 
+Read [storage responsibility and calculation](capacity.md) for Subject eligibility, shared limits,
+approval, public sponsorship and versioned calculation rules. See the [release measurements](releases.md)
+and [review and recovery workflow](repricing.md) before changing the payer on existing resources.
+
 - Used bytes include every available version of a file. Reusing the same digest on that file reselects
   the available version. Separate files have independent ownership and retention.
 - Reserved bytes and file slots cover outstanding uploads. Available capacity
-  subtracts both used and reserved amounts. Adding a version reserves its full size with no additional file slot.
+  subtracts charged bytes and reservations. `usedBytes` preserves the original logical amount. Adding a version reserves its full size with no additional file slot.
   Image variants and generated playlists contribute to physical bytes only.
 - Physical bytes reflect the objects tracked by retained content. Retired chunks can still be waiting for a
   provider delete. The private object table records that separate obligation. Daily UTC traffic records
@@ -47,16 +53,19 @@ only to the contributor. An administrator sees usage across scopes. The platform
 - `observe` measures, `warn` adds a warning at the limit and `enforce` rejects growth above the limit.
   Byte and file ceilings are independently nullable. Changing a mode preserves measurement history and existing
   data. Settlement, withdrawal and disposal remain possible after reducing a limit.
-- The default is observation for pictures. Post, book, knowledge, avatar, Realm, Zone and Wiki images can
-  have warning thresholds. Shared scopes always observe. Music starts at 128 submissions, video at 512 GiB,
+- Post, book, knowledge and avatar images start in observe mode and support warnings.
+  Realm, Zone and platform usage is observational. Subject display allowances have their own
+  limits. Music starts at 128 submissions, video at 512 GiB,
   saves at 8 GiB and 128 snapshots, personal files at 20 GiB, games at 100 GiB and models and packages at
   50 GiB each. These apply per account and category. A rule with null accountId is the default.
   An account rule replaces the entire default. Choose observe with null limits for unlimited storage.
   Request size, per-file format limits, upload rate and admission are independent controls.
-- `usage` returns the category totals, policy and contributions. `resources` pages a single category.
-  `policy` sets one rule. `traffic` reads one day. An administrator can check a proposed limit in warn
-  mode before switching to enforce. For example, to lift the music ceiling for accounts using the default,
-  submit `{"accountId":null,"category":"music","mode":"observe","limitBytes":null,"limitFiles":null}`.
+- `usage` returns category totals, policies and contributions. `resources` pages one category and
+  `traffic` reads one day. Use `quotaRule` to read the effective and inherited ceilings. Send `policy`
+  with the same account and category, the two observed revisions as `expectedRevision` and
+  `expectedDefaultRevision`, and `settings` containing mode, limitBytes and limitFiles. For one account,
+  null settings restores inheritance. Review new values after a 409. An administrator can preview a
+  limit with warn mode before switching to enforce.
 
 ## Operations and recovery
 

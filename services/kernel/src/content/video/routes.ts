@@ -20,6 +20,7 @@ import { VideoObjectConflict, VideoStorageError } from './storage/index.ts';
 type Verb = keyof VideoOperationRequest;
 type Read =
   | 'capabilities'
+  | 'eligibility'
   | 'list'
   | 'read'
   | 'inventory'
@@ -118,6 +119,7 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
 
   return app
     .post(...read('capabilities', 'account:read', 'Discover available video actions and queues for this account'))
+    .post(...read('eligibility', 'video:upload', 'Check display storage for an exact Global Gallery placement'))
     .post(...read('list', 'account:read', 'Page through an authorized submission queue, optionally by Subject'))
     .post(...read('read', 'account:read', 'Read one submission, its current revisions, progress and permitted actions'))
     .post(...write('create', 'video:upload', 'Open a private video submission with rights evidence'))
@@ -145,6 +147,7 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
     .post(...write('moderate', 'video:moderate', 'Suspend or restore this hosted package'))
     .post(...read('master', 'video:master', 'Recover a retained master as its authorized owner by digest'))
     .post(...write('trash', 'video:upload', 'Move the selected submission revision to Trash'))
+    .post(...write('retire', 'video:moderate', 'Retire an approved Gallery package after its last release closes'))
     .post(...read('appearances', 'subject:read', 'Find current visible citations of this work in published Posts'))
     .post(...read('summaries', 'video:view', 'Get up to eight authorized video durations and protected posters'))
     .post(...read('resolve', 'subject:read', 'Check this target and page through eligible hosted sources'))

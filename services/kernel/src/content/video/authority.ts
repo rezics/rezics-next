@@ -209,6 +209,35 @@ async function selection(
   deadline: number,
   supplied?: AuthoritativeTime,
 ): Promise<VideoSelection | true | null> {
+  return withTime(deps, deadline, supplied, async (time) => {
+    const evaluate = await prepareSelection(deps, actor, scope, target, includeWatch, deadline, time);
+    return evaluate ? withReadTransaction(deps.pool, evaluate, deadline) : null;
+  });
+}
+
+/** Prepare remote access decisions before any write transaction. The callback
+ * checks them and the selected placement on the caller's current snapshot. */
+export function prepareVideoGallery(
+  deps: VideoAuthorityDependencies,
+  actor: AccountActor,
+  subjectId: string,
+  occurrence: VideoOccurrence,
+  deadline: number,
+  time: AuthoritativeTime,
+) {
+  const target = { subjectId, occurrence, context: globalContextAnchor.resource.id, audience: 'public' as const };
+  return prepareSelection(deps, actor, target, target, false, deadline, time);
+}
+
+async function prepareSelection(
+  deps: VideoAuthorityDependencies,
+  actor: Actor,
+  scope: Scope,
+  target: Target | undefined,
+  includeWatch: boolean,
+  deadline: number,
+  time: AuthoritativeTime,
+): Promise<((client: AccessClient) => Promise<VideoSelection | true | null>) | null> {
   const { context, realmId, audience } = scope;
   const subjectId = target?.subjectId;
   const occurrence = target?.occurrence === undefined ? undefined : { ...target.occurrence };
@@ -230,73 +259,65 @@ async function selection(
   );
   const readers: Actor[] = [actor];
   if (audience === 'public' && actor.kind === 'account') readers.push({ kind: 'anonymous' });
-  return withTime(deps, deadline, supplied, async (time) => {
-    const checks: AccessCheck[] = [];
-    const access = { pool: deps.pool, deadline, time };
-    const realm = realmId ? { route: routeOf(realmId)!, id: realmId } : undefined;
-    const realmChecks: Awaited<ReturnType<typeof prepareRealmHeadRead>>[] = [];
-    for (const reader of readers) {
-      const point = { route: routeOf(context)!, id: context };
+  const checks: AccessCheck[] = [];
+  const access = { pool: deps.pool, deadline, time };
+  const realm = realmId ? { route: routeOf(realmId)!, id: realmId } : undefined;
+  const realmChecks: Awaited<ReturnType<typeof prepareRealmHeadRead>>[] = [];
+  for (const reader of readers) {
+    const point = { route: routeOf(context)!, id: context };
+    checks.push(
+      await accessCheck(
+        deps.access,
+        reader,
+        'context:read',
+        {
+          ...point,
+          eligibility: publicContextEligibility(point),
+        },
+        access,
+      ),
+    );
+    for (const id of ids) {
+      const subject = { route: routeOf(id)!, id };
       checks.push(
         await accessCheck(
           deps.access,
           reader,
-          'context:read',
+          'subject:read',
           {
-            ...point,
-            eligibility: publicContextEligibility(point),
+            ...subject,
+            eligibility: subjectReadEligibility(subject),
           },
           access,
         ),
       );
-      for (const id of ids) {
-        const subject = { route: routeOf(id)!, id };
-        checks.push(
-          await accessCheck(
-            deps.access,
-            reader,
-            'subject:read',
-            {
-              ...subject,
-              eligibility: subjectReadEligibility(subject),
-            },
-            access,
-          ),
-        );
-      }
-      if (realm) realmChecks.push(await prepareRealmHeadRead(deps, reader, realm, deadline, time));
     }
-    return withReadTransaction(
-      deps.pool,
-      async (client) => {
-        const partitions = await readSnapshotPartitions(client, homes);
-        for (const check of checks) if (!(await check(client, time))) return null;
-        if (context === globalContextAnchor.resource.id && !(await globalContextAnchor.validate(client, time)))
-          return null;
-        const defaults = await readContextDefaultsSnapshot(client, context);
-        if (!defaults) return null;
-        for (const readRealm of realmChecks) {
-          const head = await readRealm(client, time);
-          if (!head || head.realm_id !== realmId || head.context_id !== context) return null;
-          if (audience === 'public' && head.visibility !== 'public') return null;
-        }
-        if (audience === 'members' && (!realmId || !(await currentRealmMembers(client, actor, realmId, time))))
-          return null;
-        if (!subjectId) return true as const;
-        return readVideoSelection(client, {
-          subjectId,
-          context,
-          defaults,
-          partitions,
-          includeWatch,
-          spoilerLevel: target?.spoilerLevel ?? 0,
-          routeKey: deps.routeKey,
-          ...(occurrence ? { occurrence } : {}),
-        });
-      },
-      deadline,
-    );
-  });
+    if (realm) realmChecks.push(await prepareRealmHeadRead(deps, reader, realm, deadline, time));
+  }
+  return async (client) => {
+    const partitions = await readSnapshotPartitions(client, homes);
+    for (const check of checks) if (!(await check(client, time))) return null;
+    if (context === globalContextAnchor.resource.id && !(await globalContextAnchor.validate(client, time))) return null;
+    const defaults = await readContextDefaultsSnapshot(client, context);
+    if (!defaults) return null;
+    for (const readRealm of realmChecks) {
+      const head = await readRealm(client, time);
+      if (!head || head.realm_id !== realmId || head.context_id !== context) return null;
+      if (audience === 'public' && head.visibility !== 'public') return null;
+    }
+    if (audience === 'members' && (!realmId || !(await currentRealmMembers(client, actor, realmId, time)))) return null;
+    if (!subjectId) return true as const;
+    return readVideoSelection(client, {
+      subjectId,
+      context,
+      defaults,
+      partitions,
+      includeWatch,
+      spoilerLevel: target?.spoilerLevel ?? 0,
+      routeKey: deps.routeKey,
+      ...(occurrence ? { occurrence } : {}),
+    });
+  };
 }
 
 export async function canReadVideoScope(

@@ -39,6 +39,9 @@ import { publishCandidateVisibility } from './candidate-visibility-publication.t
 import { candidateVisibilityStart, expandSlot, hiddenCandidateKeys, slotView, type CreditVisibility } from './slots.ts';
 import { readContextDefaults, type ContextRecord } from './context.ts';
 import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adoption-reservation.ts';
+import { isArtworkProperty } from './subject-artwork.ts';
+import { reconcileWikiArtwork } from './wiki-storage.ts';
+import { redirectOf } from './subject-redirect.ts';
 
 export type SubjectVisibility = 'visible' | 'hidden' | 'taken_down';
 export type SubjectVisibilityState = { visibility: SubjectVisibility; securityRevision: string };
@@ -135,7 +138,7 @@ export async function readSubjectVisibility(pool: Pool, id: string): Promise<Sub
   });
 }
 
-type ModeratedSubject = SubjectVisibilityState & { revision: number; release: string };
+type ModeratedSubject = SubjectVisibilityState & { type: string; revision: number; release: string };
 
 async function readModeratedSubject(
   tx: CommandTransaction,
@@ -474,6 +477,10 @@ export async function moderateStatement(
         });
       }
       await finishFollowsReservation?.();
+      if (isArtworkProperty(property) && !(await redirectOf(tx, options.subject)))
+        await reconcileWikiArtwork(tx, options.subject, current.type, publicationRelease, {
+          visible: current.visibility === 'visible',
+        });
       const securityRevision = Number(revision);
       const after = current.visibility === 'visible' ? await shownFacts(tx, options.subject, property, slot) : [];
       for (const [context, facts] of contexts)

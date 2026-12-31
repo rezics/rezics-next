@@ -1,8 +1,11 @@
+import { videoGalleryPurpose } from '@rezics/definitions/video';
 import type { GalleryExpansion } from '@rezics/ui/gallery';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { is } from 'valibot';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { routedIdSchema } from '../../../kernel/routed-id';
 import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import type { Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
@@ -21,6 +24,8 @@ import { StatementCorrectionLink } from '../statement-editor-link';
 import { galleryPurpose } from './copy';
 import { VideoCaption, VideoView } from '../../../video/view';
 import { CopyLink } from '../../../media/copy-link';
+
+const routed = routedIdSchema();
 
 type Props = {
   member: Extract<SubjectGalleryEntry, { kind: 'work' }>;
@@ -128,7 +133,16 @@ export function GalleryMember({
     const tools = (editing || copyHref) && (
       <GalleryTools locale={locale}>
         {copyHref && <CopyLink key={copyHref} href={copyHref} />}
-        {editing && <StudioVideoLink subjectId={id} statement={member.id} locale={locale} />}
+        {editing && (
+          <StudioVideoLink
+            subjectId={id}
+            galleryId={
+              is(routed, member.id) && videoGalleryPurpose(subject.type, member.purpose) ? holder.id : undefined
+            }
+            statement={member.id}
+            locale={locale}
+          />
+        )}
         {editing && canPlaceVideo && member.placement && (
           <StatementCorrectionLink
             gallery

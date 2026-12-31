@@ -3,6 +3,7 @@ import { AppliedCommandResponseError } from '../../command/command.ts';
 import { AuthenticationError, type AccountActor, type Actor } from '../../request/access.ts';
 import { changeVideo, type VideoCommand } from './commands.ts';
 import { authorizeVideoResource, beginVideo, masterVideo } from './delivery.ts';
+import { galleryEligibility } from './gallery.ts';
 import { resolveVideo, videoSummaries, videoAppearances, videoWorkPolicy } from './resolution.ts';
 import type { RequestContext, VideoDependencies } from './model.ts';
 import { listVideos, readVideoSubmission, videoCapabilities } from './studio.ts';
@@ -50,6 +51,7 @@ function accountOperations(deps: VideoDependencies, actor: Actor, context: Reque
     apply(cmd, ({ id }) => readVideoSubmission(deps, account(), id, deadline));
   return {
     capabilities: () => videoCapabilities(deps, account(), deadline),
+    eligibility: (body) => galleryEligibility(deps, account(), body, deadline),
     list: (body) => listVideos(deps, account(), body, deadline),
     read: (body) => readVideoSubmission(deps, account(), body.id, deadline),
     inventory: (body) => inventoryPage(deps, account(), body, deadline),
@@ -62,6 +64,7 @@ function accountOperations(deps: VideoDependencies, actor: Actor, context: Reque
     confirm: (input) => apply({ op: 'confirm', input }, async () => ({ confirmed: true as const })),
     reserve: (input) => apply({ op: 'reserve', input }, () => reservationReadback(deps, account(), input, deadline)),
     trash: (input) => apply({ op: 'trash', input }, async (value) => ({ ...value, state: 'trashed' as const })),
+    retire: (input) => apply({ op: 'retire', input }, async (value) => ({ ...value, state: 'retired' as const })),
     create: (input) => change({ op: 'create', input }),
     edit: (input) => change({ op: 'edit', input }),
     start: (input) => change({ op: 'start', input }),

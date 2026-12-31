@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   DRIVE_CHUNK_BYTES,
+  ENFORCED_QUOTA_CATEGORIES,
   type DriveAction,
   type DriveOperation,
   type DriveRequest,
@@ -18,6 +19,7 @@ import { jsonObjectParameter } from '../../database/json.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import type { AccountActor } from '../../request/access.ts';
 import { newId, partitionOf } from '../../route/route.ts';
+import { prepareSubjectStorageType } from '../../semantic/references.ts';
 import { shareAccount } from '../access-port.ts';
 import { lockErasureFence } from '../erasure-fence.ts';
 import { hostedMediaAuthorization, requireHostedMedia } from '../video/authority.ts';
@@ -34,6 +36,9 @@ import {
 import { ArchiveHash } from './hash.ts';
 import { claimChunk, fetchChunk, stageChunk, type HeldChunk } from './objects.ts';
 import { chunkAt, copyPart, current, type DriveInput, type Read } from './reads.ts';
+import { chargeHome, setChargePolicy } from './charges.ts';
+import { repriceResource } from './repricing.ts';
+import { setSubjectPolicy } from './subject.ts';
 import append from './append.sql';
 import begin from './begin.sql';
 import decide from './decide.sql';
@@ -46,7 +51,6 @@ import policy from './set-policy.sql';
 export type Write = Exclude<DriveOperation, Read>;
 type Command = DriveInput<Write>;
 type Prepared = { held: HeldChunk; bytes: Buffer };
-const endUserCategories = new Set(['drive', 'game', 'model', 'package', 'video', 'music', 'save']);
 
 function target(owner: string, { op, input }: Command) {
   if (
@@ -68,11 +72,17 @@ function target(owner: string, { op, input }: Command) {
   if (op === 'publish' && [input.credit, input.license, input.label].some((s) => !s.trim() || /\p{Cc}/u.test(s)))
     invalid();
   if (op === 'policy') {
-    if (input.mode === 'enforce' && !endUserCategories.has(input.category)) invalid('This category is measured only');
-    if (input.mode !== 'observe' && input.limitBytes === null && input.limitFiles === null) invalid();
-    if (input.limitFiles !== null && input.limitFiles > 2147483647) invalid();
+    if (!input.settings) return input.accountId ?? invalid('A category default needs a policy');
+    const { mode, limitBytes, limitFiles } = input.settings;
+    if (input.category === 'gallery_pending' && (mode !== 'enforce' || limitBytes === null || limitFiles === null))
+      invalid('Pending gallery uploads require both limits');
+    if (mode === 'enforce' && !ENFORCED_QUOTA_CATEGORIES.some((value) => value === input.category))
+      invalid('This category is measured only');
+    if (mode !== 'observe' && limitBytes === null && limitFiles === null) invalid();
     return input.accountId ?? owner;
   }
+  if (op === 'subjectPolicy') return input.subjectId ?? owner;
+  if (op === 'chargePolicy' || op === 'reprice') return chargeHome(input, owner);
   if (op === 'begin') return input.replace?.id ?? input.parentId ?? owner;
   if (op === 'folder') return input.parentId ?? owner;
   return 'versionId' in input ? input.versionId : input.id;
@@ -122,6 +132,7 @@ async function addPart(
 
 async function apply(
   db: CommandTransaction,
+  deps: VideoDependencies,
   actor: AccountActor,
   home: string,
   { op, input }: Command,
@@ -132,8 +143,8 @@ async function apply(
   const principal = actor.requestedBy ?? owner;
   const accounts = new Set([owner, principal]);
   if ('recipientId' in input) accounts.add(input.recipientId);
-  if (op === 'policy' && input.accountId) accounts.add(input.accountId);
-  await videoCoverage(db);
+  if ((op === 'policy' || op === 'chargePolicy' || op === 'reprice') && input.accountId) accounts.add(input.accountId);
+  const generation = await videoCoverage(db);
   for (const account of [...accounts].sort()) {
     await requireVideoHomes(db, account, home);
     await shareAccount(db, account);
@@ -169,10 +180,21 @@ async function apply(
       await query(db)(policy, {
         account: input.accountId,
         category: input.category,
-        mode: input.mode,
-        bytes: input.limitBytes?.toString() ?? null,
-        files: input.limitFiles,
+        expected: input.expectedRevision,
+        defaultRevision: input.expectedDefaultRevision,
+        mode: input.settings?.mode ?? null,
+        bytes: input.settings?.limitBytes?.toString() ?? null,
+        files: input.settings?.limitFiles ?? null,
       });
+      return fresh;
+    case 'subjectPolicy':
+      await setSubjectPolicy(db, input);
+      return fresh;
+    case 'chargePolicy':
+      await setChargePolicy(db, owner, input);
+      return fresh;
+    case 'reprice':
+      await repriceResource(db, deps, actor, input, generation);
       return fresh;
   }
 }
@@ -189,9 +211,13 @@ export async function changeDrive(
   const owner = actor.accountId;
   const home = target(owner, command);
   const partition = partitionOf(route(home));
-  const kind = 'content.drive.' + (op === 'removeVersion' ? 'remove_version' : op);
+  const kind = 'content.drive.' + op.replace(/[A-Z]/g, (letter) => '_' + letter.toLowerCase());
   const publish = (op === 'folder' && input.project) || (op === 'publish' && input.anonymous);
   if (op === 'publish' && input.anonymous !== (action === 'drive:anonymous')) invalid();
+  const checkSubject =
+    op === 'subjectPolicy' && input.subjectId
+      ? await prepareSubjectStorageType(deps, actor, input.subjectId, deadline)
+      : null;
   let prepared: Prepared | undefined;
   const authorization = hostedMediaAuthorization(deps, actor, action, partition, deadline, async (time) => {
     if (publish) await requireHostedMedia(deps, actor, 'drive:publish', deadline, time);
@@ -248,7 +274,8 @@ export async function changeDrive(
     },
     async (db, { time }) => {
       if (op === 'begin' && !deps.fileStore) throw new ProblemError('dependency_unavailable');
-      const id = await apply(db, actor, home, command, authoritativeTimeValue(time), prepared);
+      if (checkSubject && op === 'subjectPolicy' && (await checkSubject(db, time)) !== input.subjectType) missing();
+      const id = await apply(db, deps, actor, home, command, authoritativeTimeValue(time), prepared);
       return { value: { id }, events: [{ type: 'com.rezics.content.drive.changed.v1', subject: id, data: {} }] };
     },
   );

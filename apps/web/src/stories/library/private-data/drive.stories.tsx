@@ -4,20 +4,29 @@ import {
   DRIVE_CATEGORIES,
   DRIVE_CHUNK_BYTES,
   DRIVE_PAGE_SIZE,
+  QUOTA_CATEGORIES,
   type DriveAction,
   type DriveCall,
+  type DriveCategory,
   type DriveLink,
   type DriveNode,
   type DriveRequest,
   type DriveResponse,
   type DriveVersion,
+  type SubjectCapacity,
 } from '@rezics/operations/drive';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
+import { prepareDriveSubjects } from '../../../kernel/fake/drive-subjects';
+import { game, gameStudio, gameSummary } from '../../../kernel/fixtures/game-showcase';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { DriveTransportContext } from '../../../drive/transport';
+import { chargePolicyFixture } from './charge-policy.fixture';
+import { quotaPolicyFixture } from './quota-policy.fixture';
 
 const meta = {
   title: 'Library/Private Data/Drive',
@@ -99,8 +108,55 @@ function node(name: string, index: number): DriveNode {
   };
 }
 
-function usage(input: DriveRequest['usage']): DriveResponse['usage'] {
-  const measures = {
+const gameId = game.id;
+const initial: DriveResponse['subjectRules'] = {
+  revision: '1',
+  limitBytes: 1_000_000_000,
+  purposes: [
+    { purpose: 'cover', limitBytes: 50_000_000, limitFiles: 16, maxFileBytes: 10_000_000 },
+    { purpose: 'screenshot', limitBytes: 200_000_000, limitFiles: 64, maxFileBytes: 20_000_000 },
+    { purpose: 'trailer', limitBytes: 900_000_000, limitFiles: 24, maxFileBytes: 900_000_000 },
+    { purpose: 'gameplay', limitBytes: 500_000_000, limitFiles: 16, maxFileBytes: 500_000_000 },
+  ],
+};
+function subjectCapacity(
+  defaults: DriveResponse['subjectRules'],
+  override?: DriveResponse['subjectRules'],
+): SubjectCapacity {
+  const limits = override ?? defaults;
+  const counts = {
+    cover: [2_308_408, 2],
+    screenshot: [32_034_491, 10],
+    trailer: [406_234_156, 1],
+    gameplay: [126_302_041, 1],
+  } as const;
+  const purposes = limits.purposes.map((row) => {
+    const [usedBytes, files] = counts[row.purpose];
+    return { ...row, usedBytes, files, reservedBytes: 0, reservedFiles: 0 };
+  });
+  return {
+    subjectId: gameId,
+    subjectType: 'schema:VideoGame',
+    revision: limits.revision,
+    defaultRevision: defaults.revision,
+    overridden: !!override,
+    limitBytes: limits.limitBytes,
+    usedBytes: purposes.reduce((sum, row) => sum + row.usedBytes, 0),
+    reservedBytes: purposes.reduce((sum, row) => sum + row.reservedBytes, 0),
+    purposes,
+  };
+}
+
+type Measures = Partial<Record<DriveCategory, [bytes: number, files: number, resources: number]>>;
+const totals: Record<DriveResponse['usage']['ownerKind'], Measures> = {
+  subject: {
+    wiki: [34_342_899, 12, 2],
+    video: [532_536_197, 2, 2],
+  },
+  platform: { wiki: [845_377_112, 328, 82] },
+  zone: { zone: [854_334, 8, 3] },
+  realm: { realm: [3_504_234, 12, 1] },
+  account: {
     post: [14562711, 27, 10],
     book: [129500332, 18, 2],
     game: [160032436, 12, 1],
@@ -110,27 +166,73 @@ function usage(input: DriveRequest['usage']): DriveResponse['usage'] {
     avatar: [129827, 1, 1],
     save: [1704402, 3, 1],
     model: [1062987234, 4, 1],
-  };
+    gallery_pending: [0, 0, 1],
+  },
+};
+
+function usage(
+  input: DriveRequest['usage'],
+  game: SubjectCapacity,
+  policies: ReturnType<typeof quotaPolicyFixture>,
+): DriveResponse['usage'] {
+  const scope = input.scope ?? { ownerKind: 'account', ownerId: account };
+  const subject = scope.ownerKind === 'subject' && scope.ownerId === gameId ? game : null;
+  const measures = totals[scope.ownerKind];
   return {
-    ...(input.scope ?? { ownerKind: 'account', ownerId: account }),
-    contributions: [
-      { category: 'wiki', files: 18, bytes: 37018625 },
-      { category: 'realm', files: 2, bytes: 728719 },
-    ],
-    items: DRIVE_CATEGORIES.map((category) => {
-      const [usedBytes, files, resources] = (measures as Record<string, number[]>)[category] ?? [];
+    ...scope,
+    subject,
+    platformPools:
+      scope.ownerKind === 'platform'
+        ? { distributionBytes: '73054235541258921', archiveBytes: '30252344513086409' }
+        : null,
+    contributions:
+      scope.ownerKind === 'account'
+        ? [
+            { category: 'wiki', files: 18, bytes: 37018625 },
+            { category: 'realm', files: 2, bytes: 728719 },
+          ]
+        : [],
+    items: DRIVE_CATEGORIES.filter(
+      (category) => scope.ownerKind !== 'subject' || (subject && (category === 'wiki' || category === 'video')),
+    ).map((category) => {
+      const [usedBytes = 0, files = 0, resources = 0] = measures[category] ?? [];
+      const distributionBytes = category === 'game' && usedBytes ? 80_000_000 : 0;
+      const archiveBytes = category === 'game' && usedBytes ? 20_000_000 : 0;
+      const reservedBytes =
+        scope.ownerKind !== 'account'
+          ? 0
+          : category === 'gallery_pending'
+            ? 71_205_037
+            : category === 'drive'
+              ? 83930441
+              : 0;
+      const quota = QUOTA_CATEGORIES.find((kind) => kind === category);
+      const policy =
+        scope.ownerKind === 'account' && quota
+          ? policies.read({ accountId: scope.ownerId, category: quota }).effective
+          : undefined;
+      const mode = policy?.mode ?? 'observe';
+      const limitBytes = policy?.limitBytes ?? null;
+      const limitFiles = policy?.limitFiles ?? null;
+      const chargedBytes = usedBytes - distributionBytes - archiveBytes;
       return {
         category,
-        usedBytes: usedBytes ?? 0,
-        files: files ?? 0,
-        resources: resources ?? 0,
-        physicalBytes: Math.floor((usedBytes ?? 0) * 1.2),
-        reservedBytes: category === 'drive' ? 83930441 : 0,
-        reservedFiles: category === 'drive' ? 1 : 0,
-        mode: category === 'video' ? 'enforce' : category === 'music' ? 'warn' : 'observe',
-        warning: category === 'music',
-        limitBytes: category === 'video' ? 4294967296 : category === 'music' ? 524288000 : null,
-        limitFiles: null,
+        usedBytes,
+        files,
+        resources,
+        distributionBytes,
+        archiveBytes,
+        chargedBytes,
+        physicalBytes: Math.floor(usedBytes * 1.2),
+        reservedBytes,
+        reservedFiles: reservedBytes ? 1 : 0,
+        mode,
+        limitBytes,
+        warning:
+          mode !== 'observe' &&
+          ((limitBytes !== null && chargedBytes + reservedBytes >= limitBytes) ||
+            (limitFiles !== null && files + Number(!!reservedBytes) >= limitFiles)),
+        limitFiles,
       };
     }),
   };
@@ -138,7 +240,11 @@ function usage(input: DriveRequest['usage']): DriveResponse['usage'] {
 
 function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCall {
   const nodes = names.map(node);
+  const charges = chargePolicyFixture();
   const uploads = new Map<string, DriveResponse['begin']>();
+  const policies = quotaPolicyFixture();
+  let defaults = initial;
+  let override: DriveResponse['subjectRules'] | undefined;
   let fresh = 600;
   const proposal: DriveLink = {
     ...release,
@@ -211,10 +317,86 @@ function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCal
         };
       }
       case 'usage':
-        return usage(input as DriveRequest['usage']);
+        if (read.scope && !grants.includes('admin')) throw new DriveError(403);
+        return usage(input as DriveRequest['usage'], subjectCapacity(defaults, override), policies);
+      case 'subjectCapacity':
+        return {
+          subject:
+            (input as DriveRequest['subjectCapacity']).subjectId === gameId
+              ? subjectCapacity(defaults, override)
+              : null,
+        };
+      case 'chargeRule':
+      case 'chargePolicy':
+        return charges(operation, input as DriveRequest[typeof operation]);
+      case 'quotaRule':
+        return policies.read(input as DriveRequest['quotaRule']);
+      case 'policy':
+        return policies.apply(input as DriveRequest['policy']);
+      case 'subjectRules':
+        return defaults;
+      case 'subjectPolicy': {
+        const policy = input as DriveRequest['subjectPolicy'];
+        const current = policy.subjectId ? (override ?? defaults) : defaults;
+        if (policy.expectedRevision !== current.revision || policy.expectedDefaultRevision !== defaults.revision)
+          throw new DriveError(409);
+        if (policy.subjectType !== 'schema:VideoGame' || (policy.subjectId !== null && policy.subjectId !== gameId))
+          throw new DriveError(400);
+        if (!policy.settings) {
+          if (!policy.subjectId) throw new DriveError(400);
+          override = undefined;
+        } else {
+          const updated = { ...policy.settings, revision: String(++fresh) };
+          if (policy.subjectId) override = updated;
+          else defaults = updated;
+        }
+        return { done: true };
+      }
       case 'resources': {
-        const row = usage({}).items.find((row) => row.category === read.category)!;
-        return { items: row.files ? [{ ...row, resourceId: id(411), name: 'Atlas of Night' }] : [], next: null };
+        if (read.scope && !grants.includes('admin')) throw new DriveError(403);
+        const owner = usage(read, subjectCapacity(defaults, override), policies);
+        const row = owner.items.find((row) => row.category === read.category)!;
+        if (owner.subject)
+          return {
+            items: owner.subject.purposes.flatMap(
+              ({ purpose, files, usedBytes, reservedBytes, reservedFiles }, index) => {
+                const image = purpose === 'cover' || purpose === 'screenshot';
+                if (image !== (read.category === 'wiki')) return [];
+                return [
+                  {
+                    ...row,
+                    resourceId: id(420 + index),
+                    purpose,
+                    files,
+                    usedBytes,
+                    chargedBytes: usedBytes,
+                    physicalBytes: Math.floor(usedBytes * 1.2),
+                    reservedBytes,
+                    reservedFiles,
+                    ruleRevision: '0',
+                    name: null,
+                  },
+                ];
+              },
+            ),
+            next: null,
+          };
+        const owned = !read.scope && nodes.find((node) => node.category === read.category);
+        return {
+          items:
+            row.files || row.reservedFiles
+              ? [
+                  {
+                    ...row,
+                    resourceId: owned ? owned.id : id(411),
+                    purpose: null,
+                    ruleRevision: '3',
+                    name: owned ? owned.name : null,
+                  },
+                ]
+              : [],
+          next: null,
+        };
       }
       case 'traffic':
         return { items: [{ category: 'book', operation: 'upload', requests: 7, bytes: 7020531 }] };
@@ -376,6 +558,7 @@ function Entry({
         path={path}
         visitor={guest ? 'Signed Out' : 'Signed In'}
         accountId={guest ? undefined : account}
+        {...(path.startsWith('/drive?view=storage') ? { prepareFixture: prepareDriveSubjects } : {})}
         prepareSessionOnEntry
       />
     </DriveTransportContext>
@@ -389,8 +572,37 @@ export const Browse: Story = {
     await within(canvasElement).findByText(names[7]!, {}, { timeout: 15000 });
   },
 };
-export const Storage: Story = { render: () => <Entry path="/drive?view=storage" /> };
-export const AdminPolicy: Story = { render: () => <Entry grants={DRIVE_ACTIONS} path="/drive?view=storage" /> };
+export const Storage: Story = {
+  parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
+  render: () => <Entry path="/drive?view=storage" />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.drive_owner_help(), {}, { timeout: 15000 });
+  },
+};
+export const AdminPolicy: Story = {
+  ...Storage,
+  render: () => <Entry grants={DRIVE_ACTIONS} path="/drive?view=storage" />,
+};
+export const SubjectPolicy: Story = {
+  parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
+  render: () => <Entry grants={DRIVE_ACTIONS} path={'/drive?view=storage&subject=' + gameId} />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.drive_display_help(), {}, { timeout: 15000 });
+    await within(canvasElement).findByText(gameSummary(gameId, getLocale()).label.value, {}, { timeout: 15000 });
+  },
+};
+export const SubjectAllowance: Story = {
+  ...SubjectPolicy,
+  render: () => <Entry path={'/drive?view=storage&subject=' + gameId} />,
+};
+export const SubjectIneligible: Story = {
+  parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
+  render: () => <Entry grants={DRIVE_ACTIONS} path={'/drive?view=storage&subject=' + gameStudio.id} />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.drive_display_none(), {}, { timeout: 15000 });
+    await within(canvasElement).findByText(gameSummary(gameStudio.id, getLocale()).label.value, {}, { timeout: 15000 });
+  },
+};
 export const Versions: Story = { render: () => <Entry path={'/drive?item=' + id(8)} /> };
 export const EmptyProject: Story = { render: () => <Entry path={'/drive?folder=' + id(1)} /> };
 export const Resume: Story = { render: () => <Entry path="/drive?view=uploads" /> };

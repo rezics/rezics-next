@@ -4,6 +4,7 @@ import { videoLanguageKey, type VideoOccurrence, type VideoWatchSource } from '@
 import { readNativeSpoilerLevel } from '@rezics/filter';
 import { AccessUnavailableError } from '../access/contract/index.ts';
 import type { CommandTransaction } from '../command/command.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import type { Partition } from '../partition/partition.ts';
 import { routeOf } from '../route/route.ts';
 import type { ContextRecord } from './context.ts';
@@ -17,6 +18,7 @@ import { readItemTypes } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { effectiveSlotFacts, slotId } from './slots.ts';
 import { withPublicStatementReader } from './statement-reader.ts';
+import lockSubject from './video-subject-lock.sql';
 
 const WORK_TYPES = new Set(['rezics:VideoWork', 'schema:Movie', 'schema:Episode']);
 const GALLERY = 'rezics:galleryVideo';
@@ -37,9 +39,22 @@ type Input = {
 
 export type VideoSelection = {
   type: string;
+  holderType?: string;
   purpose: string | null;
   watch: VideoWatchSource[];
 };
+
+/** Serialize a storage decision with edits, visibility changes and redirects
+ * on the two named subjects. Re-read the actual placement after both locks. */
+export async function lockVideoSubjects(client: CommandTransaction, work: string, holder: string) {
+  for (const subject of [work, holder].sort()) {
+    const route = routeOf(subject);
+    if (route === null) return false;
+    const result = await client.query(lockSubject.sql, nativeQueryValues(lockSubject, { route, subject }));
+    if (!result.rowCount) return false;
+  }
+  return true;
+}
 
 type StoredPart = { property: string; value: Value };
 type StoredStatement = {
@@ -282,7 +297,7 @@ export async function readVideoSelection(client: CommandTransaction, input: Inpu
         input.includeWatch && admitsWatch(active.release, type)
           ? await readWatch(client, input, type, active.release, recorded)
           : [];
-      return { type, purpose, watch };
+      return { type, purpose, watch, ...(occurrence ? { holderType: types.get(occurrence.subjectId)! } : {}) };
     } catch (error) {
       if (error instanceof FencePending) throw new AccessUnavailableError('contention');
       throw error;

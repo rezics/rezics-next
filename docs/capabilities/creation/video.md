@@ -87,6 +87,12 @@ Open **Share or cite a moment** to adjust a separate time, copy a link or start 
 
 ## Add hosting to an existing work
 
+For a game trailer or gameplay video, start from the exact Global gallery entry and choose
+**More actions → Open in Studio** to [offer a public copy](../../../apps/web/src/studio/video/README.md#offer-a-game-gallery-copy).
+The Video work keeps its identity across appearances. A contribution uses a separate pending
+allowance until approval moves the package to the specified game’s storage. Linking a work or
+adding another appearance leaves storage unchanged.
+
 1. Open [Studio → Videos](../../../apps/web/src/studio/video/README.md). A private draft can wait
    for the catalogue decision. Identify the work before sealing the package. Choose a previously
    published cut or a cited external cut only after checking the same edit and timing. Leave the

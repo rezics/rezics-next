@@ -35,6 +35,7 @@ import { Archive } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
+import type { SaveUsage } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 import { RestoreSetup, sessionSetupName } from '../plugins/visual-novel/presets';
@@ -938,18 +939,22 @@ export function formatSize(bytes: number): string {
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(bytes / 1024 ** unit)} ${units[unit]}`;
 }
 
-export function formatSaveUsage({
-  usedBytes,
-  reservedBytes,
-  quotaBytes,
-}: {
-  usedBytes: number;
-  reservedBytes: number;
-  quotaBytes: number | null;
-}) {
-  return [
-    formatSize(usedBytes) + ' used',
+export function SaveUsageLine({ usage }: { usage: SaveUsage }) {
+  const { usedBytes, chargedBytes, reservedBytes, quotaBytes } = usage;
+  const discounted = chargedBytes !== usedBytes;
+  const facts = [
+    formatSize(chargedBytes) + (discounted ? ' counted' : ' used'),
     ...(reservedBytes ? [formatSize(reservedBytes) + ' reserved'] : []),
     ...(quotaBytes === null ? [] : [formatSize(quotaBytes) + ' limit']),
-  ].join(' · ');
+    ...(discounted ? [formatSize(usedBytes) + ' in backups'] : []),
+  ];
+  return (
+    <MetaLine
+      items={facts.map((fact) => (
+        <span key={fact} className="inline-block">
+          {fact}
+        </span>
+      ))}
+    />
+  );
 }

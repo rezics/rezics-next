@@ -8,7 +8,7 @@ Locate [the uploader’s record](own-media.ts), then check the claim, parent and
 A reservation with a known length counts as staged capacity. Completion moves the measured original to
 staged physical storage. Publication adds the actual bytes of at most twelve derivatives. The first effective
 claim records one file and its original length against the owning resource. An image that appears in successive
-revisions of the same resource still occupies one binding. Image policies support observation and warnings.
+revisions of the same resource still occupies one binding.
 
 | Native action | Storage owner | Resource |
 | --- | --- | --- |
@@ -18,7 +18,8 @@ revisions of the same resource still occupies one binding. Image policies suppor
 | Select a profile image | Account | Profile |
 | Claim a Realm icon or banner | Realm | Realm |
 | Claim a Zone avatar or header | Zone | Zone |
-| Adopt a Wiki image or gallery entry in Global | Platform | Subject |
+| Select a Game or Visual Novel image in Global | The eligible Subject | Native image |
+| Adopt a Wiki image for any other Subject in Global | Platform | Subject |
 
 The [native projection](../../db/content/schema.sql) updates each image binding, resource total and owner
 total in the same transaction. The independent post and book counts include text-only resources, including
@@ -26,10 +27,31 @@ drafts. A chapter belongs to its book. A soft deletion hides the resource's logi
 while physical storage stays measurable. Ownership changes move the resource total once regardless of
 revision count. Permanent image erasure keeps measured bytes in staging until prefix deletion succeeds.
 
-A Wiki proposal reserves its native reference against collection. Global adoption of an accepted selection
-establishes shared custody and one separate contribution for the uploader. Replacement preserves historical
-custody. Contributor erasure drops the personal credit and retains the adopted image. Read and moderation
-decisions continue to use the original source, publication, rights and access checks.
+### Wiki images
+
+A proposal protects a claimed native image against collection. Only an accepted Global selection can
+establish shared custody. A citation, a local Context selection, an uploader or a studio role grants no
+Subject capacity. The media must be available, claimed and bound to that exact Subject and route.
+
+For the exact types `schema:VideoGame` and `wd:Q689445`, the current Global `schema:image` and
+`rezics:galleryImage` entries share the holder's display allowance with approved video. These properties
+charge the cover and screenshot limits respectively. One image counts once across crops, statements and
+slots. Cover takes precedence and adding a cover use must satisfy the cover limits. The Subject command
+[reads both public selections](../semantic/wiki-storage.ts) under its write lock, at most 32 entries per
+slot. Content [releases lost uses](release-wiki-media.sql) through an active-only index before
+[charging additions](adopt-wiki-media.sql). A replacement can spend the bytes it releases in the same
+transaction. Exceeding a limit returns 413 and rolls back the entire adoption or restoration.
+
+Removing the last use, retracting or deleting its statement, taking down the native image or merging
+away the holder removes its logical bytes, file count and uploader contribution. The original and
+derivatives remain in measured custody. A surviving gallery use keeps one charge if its cover is removed.
+Withdrawal still works after a limit reduction. A type correction reclassifies current eligible images
+under the same holder ID. A redirect grants no allowance and transfers no images to the survivor.
+
+Hiding a Subject, masking a field or fencing a source controls disclosure and preserves the underlying
+selection. A statement takedown withdraws its use. While the Subject is hidden, a statement restoration
+that would start a new charge returns 409. Contributor erasure permanently removes personal credit
+without releasing shared custody. Source, publication, rights and reader checks remain independent.
 
 ## Private uploader inventory
 

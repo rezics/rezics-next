@@ -78817,6 +78817,11 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "chargedBytes": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "next": {
                       "maximum": 2147483647,
                       "minimum": 1,
@@ -78931,6 +78936,7 @@
                     "snapshots",
                     "next",
                     "usedBytes",
+                    "chargedBytes",
                     "reservedBytes",
                     "quotaBytes"
                   ],
@@ -136214,6 +136220,727 @@
         "x-read-only": true
       }
     },
+    "/v1/drive/chargePolicy": {
+      "post": {
+        "operationId": "drive.charge_policy",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Quoted structured field string of 1 to 255 characters.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accountId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "category": {
+                    "enum": [
+                      "post",
+                      "book",
+                      "knowledge",
+                      "avatar",
+                      "video",
+                      "music",
+                      "save",
+                      "drive",
+                      "game",
+                      "model",
+                      "package"
+                    ]
+                  },
+                  "expectedEffectiveRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "expectedInheritedRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "expectedRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "resourceId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "settings": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "allowanceBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "currentPercent": {
+                        "maximum": 100,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "historyPercent": {
+                        "maximum": 100,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "historyTarget": {
+                        "enum": [
+                          "owner",
+                          "distribution",
+                          "archive"
+                        ]
+                      },
+                      "releaseTarget": {
+                        "enum": [
+                          "owner",
+                          "distribution"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "currentPercent",
+                      "historyPercent",
+                      "allowanceBytes",
+                      "releaseTarget",
+                      "historyTarget"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "category",
+                  "accountId",
+                  "resourceId",
+                  "expectedRevision",
+                  "expectedEffectiveRevision",
+                  "expectedInheritedRevision",
+                  "settings"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "done": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "done"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_aa7f1e306f7656c4"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_671b1b638058cab3"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Publish or reset a calculation rule for new resources",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/drive/chargeReview": {
+      "post": {
+        "operationId": "drive.charge_review",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accountId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "batchId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "category": {
+                    "enum": [
+                      "post",
+                      "book",
+                      "knowledge",
+                      "avatar",
+                      "video",
+                      "music",
+                      "save",
+                      "drive",
+                      "game",
+                      "model",
+                      "package"
+                    ]
+                  },
+                  "cursor": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "apply",
+                      "undo"
+                    ]
+                  },
+                  "resourceId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "category",
+                  "mode",
+                  "batchId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "basis": {
+                            "pattern": "^[0-9a-f]{64}$",
+                            "type": "string"
+                          },
+                          "category": {
+                            "enum": [
+                              "post",
+                              "book",
+                              "knowledge",
+                              "avatar",
+                              "video",
+                              "music",
+                              "save",
+                              "drive",
+                              "game",
+                              "model",
+                              "package"
+                            ]
+                          },
+                          "current": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "archiveBytes": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              },
+                              "chargedBytes": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              },
+                              "distributionBytes": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              },
+                              "revision": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "revision",
+                              "chargedBytes",
+                              "distributionBytes",
+                              "archiveBytes"
+                            ],
+                            "type": "object"
+                          },
+                          "proposed": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "archiveBytes": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              },
+                              "chargedBytes": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              },
+                              "distributionBytes": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              },
+                              "revision": {
+                                "pattern": "^[0-9]{1,19}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "revision",
+                              "chargedBytes",
+                              "distributionBytes",
+                              "archiveBytes"
+                            ],
+                            "type": "object"
+                          },
+                          "quote": {
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "resourceId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "change",
+                              "unchanged",
+                              "pending",
+                              "withdrawn",
+                              "already_applied"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "resourceId",
+                          "category",
+                          "current",
+                          "proposed",
+                          "status",
+                          "basis",
+                          "quote"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 24,
+                      "type": "array"
+                    },
+                    "next": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_537cce42b3dfcafa"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_6545da3c72c76d2f"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Preview a bounded window of repricing or reversal effects",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
+        "x-private-response": true,
+        "x-read-only": true
+      }
+    },
+    "/v1/drive/chargeRule": {
+      "post": {
+        "operationId": "drive.charge_rule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accountId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "category": {
+                    "enum": [
+                      "post",
+                      "book",
+                      "knowledge",
+                      "avatar",
+                      "video",
+                      "music",
+                      "save",
+                      "drive",
+                      "game",
+                      "model",
+                      "package"
+                    ]
+                  },
+                  "resourceId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "category",
+                  "accountId",
+                  "resourceId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "effective": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "allowanceBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "currentPercent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "historyPercent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "historyTarget": {
+                          "enum": [
+                            "owner",
+                            "distribution",
+                            "archive"
+                          ]
+                        },
+                        "releaseTarget": {
+                          "enum": [
+                            "owner",
+                            "distribution"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "currentPercent",
+                        "historyPercent",
+                        "allowanceBytes",
+                        "releaseTarget",
+                        "historyTarget"
+                      ],
+                      "type": "object"
+                    },
+                    "effectiveRevision": {
+                      "pattern": "^[0-9]{1,19}$",
+                      "type": "string"
+                    },
+                    "inherited": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "allowanceBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "currentPercent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "historyPercent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "historyTarget": {
+                          "enum": [
+                            "owner",
+                            "distribution",
+                            "archive"
+                          ]
+                        },
+                        "releaseTarget": {
+                          "enum": [
+                            "owner",
+                            "distribution"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "currentPercent",
+                        "historyPercent",
+                        "allowanceBytes",
+                        "releaseTarget",
+                        "historyTarget"
+                      ],
+                      "type": "object"
+                    },
+                    "inheritedRevision": {
+                      "pattern": "^[0-9]{1,19}$",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "pattern": "^[0-9]{1,19}$",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "allowanceBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "currentPercent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "historyPercent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "historyTarget": {
+                          "enum": [
+                            "owner",
+                            "distribution",
+                            "archive"
+                          ]
+                        },
+                        "releaseTarget": {
+                          "enum": [
+                            "owner",
+                            "distribution"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "currentPercent",
+                        "historyPercent",
+                        "allowanceBytes",
+                        "releaseTarget",
+                        "historyTarget"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "effectiveRevision",
+                    "inheritedRevision",
+                    "settings",
+                    "effective",
+                    "inherited"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_537cce42b3dfcafa"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_6545da3c72c76d2f"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Inspect a category, account or resource charge rule and its inheritance",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
+        "x-private-response": true,
+        "x-read-only": true
+      }
+    },
     "/v1/drive/complete": {
       "post": {
         "operationId": "drive.complete",
@@ -136550,6 +137277,7 @@
                         "wiki",
                         "music",
                         "video",
+                        "gallery_pending",
                         "save",
                         "drive",
                         "game",
@@ -136792,6 +137520,7 @@
                         "wiki",
                         "music",
                         "video",
+                        "gallery_pending",
                         "save",
                         "drive",
                         "game",
@@ -137007,6 +137736,7 @@
                         "wiki",
                         "music",
                         "video",
+                        "gallery_pending",
                         "save",
                         "drive",
                         "game",
@@ -137517,6 +138247,7 @@
                               "wiki",
                               "music",
                               "video",
+                              "gallery_pending",
                               "save",
                               "drive",
                               "game",
@@ -137725,48 +138456,68 @@
                       "book",
                       "knowledge",
                       "avatar",
-                      "realm",
-                      "zone",
-                      "wiki",
-                      "music",
                       "video",
+                      "music",
                       "save",
                       "drive",
                       "game",
                       "model",
-                      "package"
+                      "package",
+                      "gallery_pending"
                     ]
                   },
-                  "limitBytes": {
-                    "maximum": 9007199254740991,
-                    "minimum": 0,
+                  "expectedDefaultRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "expectedRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "settings": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "limitBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "limitFiles": {
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "mode": {
+                        "enum": [
+                          "enforce",
+                          "warn",
+                          "observe"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "limitBytes",
+                      "limitFiles"
+                    ],
                     "type": [
-                      "integer",
+                      "object",
                       "null"
-                    ]
-                  },
-                  "limitFiles": {
-                    "maximum": 9007199254740991,
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "mode": {
-                    "enum": [
-                      "enforce",
-                      "warn",
-                      "observe"
                     ]
                   }
                 },
                 "required": [
                   "accountId",
                   "category",
-                  "mode",
-                  "limitBytes",
-                  "limitFiles"
+                  "expectedRevision",
+                  "expectedDefaultRevision",
+                  "settings"
                 ],
                 "type": "object"
               }
@@ -137844,7 +138595,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Configure category defaults or an account quota override",
+        "summary": "Configure a category quota or set or clear an account override",
         "x-action": "drive:admin",
         "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
         "x-authority-resource-types": [
@@ -138842,6 +139593,199 @@
         }
       }
     },
+    "/v1/drive/quotaRule": {
+      "post": {
+        "operationId": "drive.quota_rule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accountId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "category": {
+                    "enum": [
+                      "post",
+                      "book",
+                      "knowledge",
+                      "avatar",
+                      "video",
+                      "music",
+                      "save",
+                      "drive",
+                      "game",
+                      "model",
+                      "package",
+                      "gallery_pending"
+                    ]
+                  }
+                },
+                "required": [
+                  "accountId",
+                  "category"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "defaultRevision": {
+                      "pattern": "^[0-9]{1,19}$",
+                      "type": "string"
+                    },
+                    "effective": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "limitBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "limitFiles": {
+                          "maximum": 2147483647,
+                          "minimum": 0,
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "mode": {
+                          "enum": [
+                            "enforce",
+                            "warn",
+                            "observe"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limitBytes",
+                        "limitFiles"
+                      ],
+                      "type": "object"
+                    },
+                    "inherited": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "limitBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "limitFiles": {
+                          "maximum": 2147483647,
+                          "minimum": 0,
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "mode": {
+                          "enum": [
+                            "enforce",
+                            "warn",
+                            "observe"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "limitBytes",
+                        "limitFiles"
+                      ],
+                      "type": "object"
+                    },
+                    "overridden": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "pattern": "^[0-9]{1,19}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "defaultRevision",
+                    "overridden",
+                    "effective",
+                    "inherited"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_537cce42b3dfcafa"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_6545da3c72c76d2f"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read the current quota and inherited limits for a category or account",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
+        "x-private-response": true,
+        "x-read-only": true
+      }
+    },
     "/v1/drive/read": {
       "post": {
         "operationId": "drive.read",
@@ -139070,6 +140014,157 @@
         ],
         "x-body-limit": 32768,
         "x-exposure": "gate:drive_write",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/drive/reprice": {
+      "post": {
+        "operationId": "drive.reprice",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Quoted structured field string of 1 to 255 characters.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accountId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "basis": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "category": {
+                    "enum": [
+                      "post",
+                      "book",
+                      "knowledge",
+                      "avatar",
+                      "video",
+                      "music",
+                      "save",
+                      "drive",
+                      "game",
+                      "model",
+                      "package"
+                    ]
+                  },
+                  "quote": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "resourceId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "accountId",
+                  "resourceId",
+                  "category",
+                  "basis",
+                  "quote"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "done": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "done"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_aa7f1e306f7656c4"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_671b1b638058cab3"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Apply one reviewed charge change to an unchanged resource",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
         "x-private-response": true,
         "x-rate-limit": {
           "family": "write",
@@ -139344,6 +140439,7 @@
                       "wiki",
                       "music",
                       "video",
+                      "gallery_pending",
                       "save",
                       "drive",
                       "game",
@@ -139368,7 +140464,8 @@
                           "account",
                           "realm",
                           "zone",
-                          "platform"
+                          "platform",
+                          "subject"
                         ]
                       }
                     },
@@ -139399,6 +140496,11 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "archiveBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
                           "category": {
                             "enum": [
                               "post",
@@ -139410,12 +140512,23 @@
                               "wiki",
                               "music",
                               "video",
+                              "gallery_pending",
                               "save",
                               "drive",
                               "game",
                               "model",
                               "package"
                             ]
+                          },
+                          "chargedBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "distributionBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
                           },
                           "files": {
                             "maximum": 9007199254740991,
@@ -139435,6 +140548,21 @@
                             "minimum": 0,
                             "type": "integer"
                           },
+                          "purpose": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "cover",
+                                  "screenshot",
+                                  "trailer",
+                                  "gameplay"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "reservedBytes": {
                             "maximum": 9007199254740991,
                             "minimum": 0,
@@ -139449,6 +140577,10 @@
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                             "type": "string"
                           },
+                          "ruleRevision": {
+                            "pattern": "^[0-9]{1,19}$",
+                            "type": "string"
+                          },
                           "usedBytes": {
                             "maximum": 9007199254740991,
                             "minimum": 0,
@@ -139458,10 +140590,15 @@
                         "required": [
                           "category",
                           "usedBytes",
+                          "chargedBytes",
+                          "distributionBytes",
+                          "archiveBytes",
                           "physicalBytes",
                           "reservedBytes",
                           "files",
                           "reservedFiles",
+                          "ruleRevision",
+                          "purpose",
                           "resourceId",
                           "name"
                         ],
@@ -139595,6 +140732,7 @@
                         "wiki",
                         "music",
                         "video",
+                        "gallery_pending",
                         "save",
                         "drive",
                         "game",
@@ -140436,6 +141574,557 @@
         "x-read-only": true
       }
     },
+    "/v1/drive/subjectCapacity": {
+      "post": {
+        "operationId": "drive.subject_capacity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "subjectId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subjectId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "subject": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "defaultRevision": {
+                          "pattern": "^[0-9]{1,19}$",
+                          "type": "string"
+                        },
+                        "limitBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "overridden": {
+                          "type": "boolean"
+                        },
+                        "purposes": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "files": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "limitBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "limitFiles": {
+                                "maximum": 2147483647,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "maxFileBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "purpose": {
+                                "enum": [
+                                  "cover",
+                                  "screenshot",
+                                  "trailer",
+                                  "gameplay"
+                                ]
+                              },
+                              "reservedBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "reservedFiles": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "usedBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "purpose",
+                              "limitBytes",
+                              "limitFiles",
+                              "maxFileBytes",
+                              "usedBytes",
+                              "reservedBytes",
+                              "files",
+                              "reservedFiles"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 4,
+                          "minItems": 4,
+                          "type": "array"
+                        },
+                        "reservedBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9]{1,19}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectType": {
+                          "enum": [
+                            "schema:VideoGame",
+                            "wd:Q689445"
+                          ]
+                        },
+                        "usedBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "subjectType",
+                        "revision",
+                        "defaultRevision",
+                        "overridden",
+                        "limitBytes",
+                        "usedBytes",
+                        "reservedBytes",
+                        "purposes"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "subject"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_537cce42b3dfcafa"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_6545da3c72c76d2f"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read the shared display capacity of a visible Subject",
+        "x-account-authority": "self",
+        "x-action": "account:read",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-read-only": true
+      }
+    },
+    "/v1/drive/subjectPolicy": {
+      "post": {
+        "operationId": "drive.subject_policy",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Quoted structured field string of 1 to 255 characters.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedDefaultRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "expectedRevision": {
+                    "pattern": "^[0-9]{1,19}$",
+                    "type": "string"
+                  },
+                  "settings": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "limitBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "purposes": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "limitBytes": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "limitFiles": {
+                              "maximum": 2147483647,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "maxFileBytes": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "purpose": {
+                              "enum": [
+                                "cover",
+                                "screenshot",
+                                "trailer",
+                                "gameplay"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "purpose",
+                            "limitBytes",
+                            "limitFiles",
+                            "maxFileBytes"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "limitBytes",
+                      "purposes"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "subjectId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "subjectType": {
+                    "enum": [
+                      "schema:VideoGame",
+                      "wd:Q689445"
+                    ]
+                  }
+                },
+                "required": [
+                  "subjectType",
+                  "subjectId",
+                  "expectedRevision",
+                  "expectedDefaultRevision",
+                  "settings"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "done": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "done"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_aa7f1e306f7656c4"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_671b1b638058cab3"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Set a type allowance or change an exact Subject override",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/drive/subjectRules": {
+      "post": {
+        "operationId": "drive.subject_rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "subjectType": {
+                    "enum": [
+                      "schema:VideoGame",
+                      "wd:Q689445"
+                    ]
+                  }
+                },
+                "required": [
+                  "subjectType"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "limitBytes": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "purposes": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "limitBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "limitFiles": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxFileBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "purpose": {
+                            "enum": [
+                              "cover",
+                              "screenshot",
+                              "trailer",
+                              "gameplay"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "limitBytes",
+                          "limitFiles",
+                          "maxFileBytes"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 4,
+                      "minItems": 4,
+                      "type": "array"
+                    },
+                    "revision": {
+                      "pattern": "^[0-9]{1,19}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "limitBytes",
+                    "purposes",
+                    "revision"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_537cce42b3dfcafa"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_6545da3c72c76d2f"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Inspect display allowances for one supported Subject type",
+        "x-action": "drive:admin",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 32768,
+        "x-exposure": "gate:drive_admin",
+        "x-private-response": true,
+        "x-read-only": true
+      }
+    },
     "/v1/drive/traffic": {
       "post": {
         "operationId": "drive.traffic",
@@ -140486,6 +142175,7 @@
                               "wiki",
                               "music",
                               "video",
+                              "gallery_pending",
                               "save",
                               "drive",
                               "game",
@@ -141158,7 +142848,8 @@
                           "account",
                           "realm",
                           "zone",
-                          "platform"
+                          "platform",
+                          "subject"
                         ]
                       }
                     },
@@ -141202,6 +142893,7 @@
                               "wiki",
                               "music",
                               "video",
+                              "gallery_pending",
                               "save",
                               "drive",
                               "game",
@@ -141228,6 +142920,11 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "archiveBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
                           "category": {
                             "enum": [
                               "post",
@@ -141239,12 +142936,23 @@
                               "wiki",
                               "music",
                               "video",
+                              "gallery_pending",
                               "save",
                               "drive",
                               "game",
                               "model",
                               "package"
                             ]
+                          },
+                          "chargedBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "distributionBytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
                           },
                           "files": {
                             "maximum": 9007199254740991,
@@ -141260,7 +142968,7 @@
                             ]
                           },
                           "limitFiles": {
-                            "maximum": 9007199254740991,
+                            "maximum": 2147483647,
                             "minimum": 0,
                             "type": [
                               "integer",
@@ -141306,6 +143014,9 @@
                         "required": [
                           "category",
                           "usedBytes",
+                          "chargedBytes",
+                          "distributionBytes",
+                          "archiveBytes",
                           "physicalBytes",
                           "reservedBytes",
                           "files",
@@ -141329,7 +143040,149 @@
                         "account",
                         "realm",
                         "zone",
-                        "platform"
+                        "platform",
+                        "subject"
+                      ]
+                    },
+                    "platformPools": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "archiveBytes": {
+                          "pattern": "^[0-9]{1,22}$",
+                          "type": "string"
+                        },
+                        "distributionBytes": {
+                          "pattern": "^[0-9]{1,22}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "distributionBytes",
+                        "archiveBytes"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "subject": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "defaultRevision": {
+                          "pattern": "^[0-9]{1,19}$",
+                          "type": "string"
+                        },
+                        "limitBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "overridden": {
+                          "type": "boolean"
+                        },
+                        "purposes": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "files": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "limitBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "limitFiles": {
+                                "maximum": 2147483647,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "maxFileBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "purpose": {
+                                "enum": [
+                                  "cover",
+                                  "screenshot",
+                                  "trailer",
+                                  "gameplay"
+                                ]
+                              },
+                              "reservedBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "reservedFiles": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "usedBytes": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "purpose",
+                              "limitBytes",
+                              "limitFiles",
+                              "maxFileBytes",
+                              "usedBytes",
+                              "reservedBytes",
+                              "files",
+                              "reservedFiles"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 4,
+                          "minItems": 4,
+                          "type": "array"
+                        },
+                        "reservedBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9]{1,19}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectType": {
+                          "enum": [
+                            "schema:VideoGame",
+                            "wd:Q689445"
+                          ]
+                        },
+                        "usedBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "subjectType",
+                        "revision",
+                        "defaultRevision",
+                        "overridden",
+                        "limitBytes",
+                        "usedBytes",
+                        "reservedBytes",
+                        "purposes"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
                       ]
                     }
                   },
@@ -141337,6 +143190,8 @@
                     "ownerKind",
                     "ownerId",
                     "items",
+                    "subject",
+                    "platformPools",
                     "contributions"
                   ],
                   "type": "object"
@@ -141383,7 +143238,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Read ownership totals, reservations, policy and separate contributor credits",
+        "summary": "Read measured and charged totals, reservations, policies and separate credits",
         "x-account-authority": "self",
         "x-action": "account:read",
         "x-authority-resource-types": [
@@ -447849,11 +449704,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -447919,6 +449775,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -449261,11 +451135,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -449508,6 +451383,24 @@
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                     "type": "string"
                   },
+                  "galleryStorage": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "statementId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "subjectId",
+                      "statementId"
+                    ],
+                    "type": "object"
+                  },
                   "rights": {
                     "additionalProperties": false,
                     "properties": {
@@ -449613,11 +451506,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -449683,6 +451577,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -450152,6 +452064,24 @@
                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                         "type": "string"
                       },
+                      "galleryStorage": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "statementId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "subjectId",
+                          "statementId"
+                        ],
+                        "type": "object"
+                      },
                       "rights": {
                         "additionalProperties": false,
                         "properties": {
@@ -450274,11 +452204,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -450344,6 +452275,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -450786,6 +452735,167 @@
         }
       }
     },
+    "/v1/videos/eligibility": {
+      "post": {
+        "operationId": "video.eligibility",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "occurrence": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "statementId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "subjectId",
+                      "statementId"
+                    ],
+                    "type": "object"
+                  },
+                  "subjectId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subjectId",
+                  "occurrence"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "eligible": {
+                          "const": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "eligible"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "availableBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "availableFiles": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "eligible": {
+                          "const": true,
+                          "type": "boolean"
+                        },
+                        "limitBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "maxFileBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "purpose": {
+                          "enum": [
+                            "trailer",
+                            "gameplay"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "eligible",
+                        "purpose",
+                        "limitBytes",
+                        "availableBytes",
+                        "maxFileBytes",
+                        "availableFiles"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_537cce42b3dfcafa"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_6545da3c72c76d2f"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Check display storage for an exact Global Gallery placement",
+        "x-action": "video:upload",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 131072,
+        "x-exposure": "gate:video_upload",
+        "x-private-response": true,
+        "x-read-only": true
+      }
+    },
     "/v1/videos/inventory": {
       "post": {
         "operationId": "video.inventory",
@@ -450990,11 +453100,12 @@
                                 "withdraw",
                                 "appeal",
                                 "trash",
+                                "retire",
                                 "moderate",
                                 "master"
                               ]
                             },
-                            "maxItems": 14,
+                            "maxItems": 15,
                             "type": "array",
                             "uniqueItems": true
                           },
@@ -451060,6 +453171,24 @@
                             "maxLength": 2000,
                             "minLength": 1,
                             "type": "string"
+                          },
+                          "galleryStorage": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "statementId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "subjectId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "subjectId",
+                              "statementId"
+                            ],
+                            "type": "object"
                           },
                           "id": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -451699,11 +453828,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -451769,6 +453899,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -452901,11 +455049,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -452971,6 +455120,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -453458,11 +455625,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -453528,6 +455696,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -455108,6 +457294,159 @@
         }
       }
     },
+    "/v1/videos/retire": {
+      "post": {
+        "operationId": "video.retire",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "Quoted structured field string of 1 to 255 characters.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "id": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "revision": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "subjectId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "revision",
+                  "subjectId",
+                  "digest",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "state": {
+                      "const": "retired",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revision",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "const": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_aa7f1e306f7656c4"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_671b1b638058cab3"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Retire an approved Gallery package after its last release closes",
+        "x-action": "video:moderate",
+        "x-authority-resource-id": "00000000-0000-8000-8000-000000000000",
+        "x-authority-resource-types": [
+          "semantic.context"
+        ],
+        "x-body-limit": 131072,
+        "x-exposure": "gate:video_moderate",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
     "/v1/videos/review": {
       "post": {
         "operationId": "video.review",
@@ -455188,11 +457527,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -455258,6 +457598,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -455788,11 +458146,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -455858,6 +458217,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -456462,11 +458839,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -456532,6 +458910,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -457666,11 +460062,12 @@
                           "withdraw",
                           "appeal",
                           "trash",
+                          "retire",
                           "moderate",
                           "master"
                         ]
                       },
-                      "maxItems": 14,
+                      "maxItems": 15,
                       "type": "array",
                       "uniqueItems": true
                     },
@@ -457736,6 +460133,24 @@
                       "maxLength": 2000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "galleryStorage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "statementId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "statementId"
+                      ],
+                      "type": "object"
                     },
                     "id": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",

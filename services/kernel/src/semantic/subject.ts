@@ -65,6 +65,7 @@ import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { holderFacts } from './link-keys.ts';
 import updateIdentity from './update-subject-identity.sql';
+import { reconcileWikiArtwork } from './wiki-storage.ts';
 import readIdentitySubject from './candidates-read-adoption-subject.sql';
 import { linkChangeEvents, linkChanges } from './link-changes.ts';
 import { expandSlot, slotId } from './slots.ts';
@@ -766,7 +767,10 @@ export async function updateSubjectIdentity(
         ),
         publicationEvents,
       );
-      if (type !== before.type) await invalidateSubjectPage(tx, subject, transactionId, publicationEvents);
+      if (type !== before.type) {
+        await reconcileWikiArtwork(tx, subject, type, release.release);
+        await invalidateSubjectPage(tx, subject, transactionId, publicationEvents);
+      }
       await sealSemanticRecordSourceSet(tx, sourceSet);
       const events = [
         ...publicationEvents,

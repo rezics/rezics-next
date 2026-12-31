@@ -18,8 +18,11 @@ A return from the work or editing keeps the appearance in `#media-<statement>`.
 From a Zone overview or Gallery, following the work title also keeps one list in that Zone.
 The Zone checks that the list is still in its navigation before offering the way back.
 
-**Open in Studio** opens separate intake and review for the selected work. Studio checks each
-operation independently. Releasing media and adding a placement are separate editorial choices.
+**Open in Studio** opens separate intake and review for the selected work. In a Global Game or
+Visual novel gallery, an eligible trailer or gameplay role also carries the holder and statement
+IDs. Studio verifies the exact placement and invites the uploader to
+[offer a public copy](../../../studio/video/README.md#offer-a-game-gallery-copy).
+The link carries no storage choice. Releasing media and adding a placement are separate editorial choices.
 A cover comes from the catalogue. After reveal the selected stream can show its own authorized
 poster. A provider choice or local file never borrows another source’s image.
 

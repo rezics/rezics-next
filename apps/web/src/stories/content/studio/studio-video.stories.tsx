@@ -7,6 +7,7 @@ import { VideoServicesContext, type VideoAddress } from '../../../studio/video/s
 import { PageStory } from '../../page';
 import {
   searchWorks,
+  galleryVisit,
   realms,
   releaseRealm,
   videoExample,
@@ -36,14 +37,16 @@ function Example({
   interrupt = false,
   moderatorOnly = false,
   savedTransfer = false,
+  contributor = false,
 }: {
   start: VideoAddress;
   interrupt?: boolean;
   moderatorOnly?: boolean;
   savedTransfer?: boolean;
+  contributor?: boolean;
 }) {
   const [services] = useState(() => ({
-    client: videoExample({ interrupt, moderatorOnly, savedTransfer }),
+    client: videoExample({ interrupt, moderatorOnly, savedTransfer, contributor }),
     searchWorks,
     realms,
     releaseRealm,
@@ -63,6 +66,70 @@ function Example({
 
 export const Queue: Story = { render: () => <Example start={{}} /> };
 export const Intake: Story = { render: () => <Example start={{ create: '1' }} /> };
+async function galleryReady({ canvasElement }: { canvasElement: HTMLElement }) {
+  await within(canvasElement).findByText('Observatory Signal', {}, { timeout: 10_000 });
+}
+
+export const GalleryIntake: Story = {
+  play: galleryReady,
+  name: 'Offer a public trailer from a game gallery',
+  render: () => <Example start={galleryVisit} contributor />,
+};
+export const GalleryFull: Story = {
+  play: galleryReady,
+  name: 'Game gallery at the gameplay limit',
+  render: () => <Example start={{ ...galleryVisit, statementId: videoId(10) }} contributor />,
+};
+export const GalleryReview: Story = {
+  play: galleryReady,
+  name: 'Review a staged gallery offer',
+  render: () => <Example start={{ queue: 'review', submissionId: videoId(8) }} />,
+};
+export const GalleryApproved: Story = {
+  play: galleryReady,
+  name: 'Manage an approved gallery copy',
+  render: () => <Example start={{ queue: 'managed', submissionId: videoId(9) }} />,
+};
+export const GalleryRejected: Story = {
+  play: galleryReady,
+  name: 'Gallery offer awaiting correction',
+  render: () => <Example start={{ queue: 'mine', submissionId: videoId(10) }} />,
+};
+export const ChangeGalleryOffer: Story = {
+  render: () => <Example start={galleryVisit} contributor />,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const copy = videoCopy(getLocale());
+    const page = within(canvasElement);
+    const button = (name: string) => page.findByRole('button', { name });
+    const checkbox = (name: string) => page.getByRole('checkbox', { name });
+    await galleryReady({ canvasElement });
+    const offer = checkbox(copy.contribute);
+    await waitFor(() => expect(offer).toBeEnabled());
+    await expect(offer).not.toBeChecked();
+    await userEvent.click(checkbox(copy.master));
+    await expect(offer).toBeDisabled();
+    await userEvent.click(checkbox(copy.master));
+    await userEvent.click(offer);
+    await expect(checkbox(copy.embed)).toBeChecked();
+    await expect(checkbox(copy.embed)).toBeDisabled();
+    await expect(checkbox(copy.master)).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: copy.context })).toBeDisabled();
+    await userEvent.type(page.getByRole('textbox', { name: copy.evidence + ' *' }), 'Gallery rights, licence 36');
+    await userEvent.click(await button(copy.create));
+    await expect(await page.findByText(copy.galleryTerms)).toBeVisible();
+    await userEvent.click(await button(copy.edit));
+    const saved = await page.findByRole('checkbox', { name: copy.contribute });
+    await expect(saved).toBeChecked();
+    await userEvent.click(saved);
+    await expect(checkbox(copy.embed)).not.toBeChecked();
+    await userEvent.click(await button(copy.save));
+    await expect(await button(copy.edit)).toBeEnabled();
+    await expect(page.queryByText(copy.gameGallery)).toBeNull();
+    await userEvent.click(await button(copy.edit));
+    await expect(await page.findByRole('checkbox', { name: copy.contribute })).not.toBeChecked();
+  },
+};
 export const ExistingCuts: Story = {
   name: 'Compare hosted and external cuts',
   render: () => <Example start={{ subjectId: videoId(55), create: '1' }} />,

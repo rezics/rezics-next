@@ -1,19 +1,27 @@
-import type { DriveCategory, DriveRequest, DriveResponse } from '@rezics/operations/drive';
+import { QUOTA_CATEGORIES, type DriveCategory, type DriveRequest, type DriveResponse } from '@rezics/operations/drive';
 import { ChoiceField } from '@rezics/ui/choice-field';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronRight, Settings2, TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
+import { useSubjectLabels } from '../subject/public-labels';
+import { contentSubjectSearch } from '../threads/content-subject-search';
+import type { Address } from './address';
+import { ChargePolicy } from './charge-policy';
 import { idPattern } from './links';
-import { bytes, category, Pages, Reference, useCommand, useDrive, useRead, Waiting } from './state';
+import { QuotaPolicy, quotaMode } from './quota-policy';
+import { bytes, category, Pages, Reference, useDrive, useRead, Waiting } from './state';
+import { purposeLabel, subjectBytes, SubjectStorage } from './subject-storage';
 
 type Scope = NonNullable<DriveRequest['usage']['scope']>;
 type Usage = DriveResponse['usage'];
 type Item = Usage['items'][number];
-type Policy = DriveRequest['policy'];
 const platform = '00000000-0000-0000-0000-000000000000';
 
 function owner(kind: Scope['ownerKind']) {
@@ -22,49 +30,102 @@ function owner(kind: Scope['ownerKind']) {
     realm: m.library_following_kind_realm,
     zone: m.drive_zone,
     platform: m.drive_platform,
+    subject: m.creator_editions_subject,
   }[kind]();
 }
-function mode(value: Policy['mode']) {
-  return { observe: m.drive_observe, warn: m.drive_warn, enforce: m.drive_enforce }[value]();
-}
-
-function OwnerPicker({ account, select }: { account: string; select: (input: DriveRequest['usage']) => void }) {
-  const [kind, choose] = useState<Scope['ownerKind']>('account');
+function OwnerPicker({
+  account,
+  scope,
+  select,
+}: {
+  account: string;
+  scope: Scope | undefined;
+  select: (input: DriveRequest['usage']) => void;
+}) {
+  const [kind, choose] = useState<Scope['ownerKind']>(scope?.ownerKind ?? 'account');
+  const [subjects, pick] = useState<EntityPickerSubject[]>([]);
   const [open, toggle] = useState(false);
-  const kinds = ['account', 'realm', 'zone', 'platform'] as const;
+  const { can } = useDrive();
+  const admin = can('admin');
+  const kinds: Scope['ownerKind'][] = admin
+    ? ['account', 'subject', 'realm', 'zone', 'platform']
+    : ['account', 'subject'];
+  function close() {
+    toggle(false);
+    choose(scope?.ownerKind ?? 'account');
+    pick([]);
+  }
   function view(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const id = kind === 'platform' ? platform : String(new FormData(event.currentTarget).get('owner'));
+    if (!admin && kind !== 'subject') {
+      select({});
+      close();
+      return;
+    }
+    const id =
+      kind === 'platform'
+        ? platform
+        : kind === 'subject'
+          ? subjects[0]?.id
+          : String(new FormData(event.currentTarget).get('owner'));
+    if (!id) return;
     select(kind === 'account' && id === account ? {} : { scope: { ownerId: id, ownerKind: kind } });
-    toggle(false);
+    close();
   }
   return (
     <>
-      <ToolbarButton label={m.drive_scope()} icon={<Settings2 />} aria-expanded={open} onClick={() => toggle(!open)} />
+      <ToolbarButton
+        label={m.drive_scope()}
+        icon={<Settings2 />}
+        aria-expanded={open}
+        onClick={() => (open ? close() : toggle(true))}
+      />
       {open && (
         <form className="grid w-full min-w-0 gap-3 border-y py-3 sm:grid-cols-2" onSubmit={view}>
           <ChoiceField<Scope['ownerKind']>
             label={m.catalogue_create_type()}
             items={kinds.map((value) => ({ value, label: owner(value) }))}
             value={kind}
-            onValueChange={choose}
+            onValueChange={(next) => {
+              pick([]);
+              choose(next);
+            }}
           />
-          {kind !== 'platform' && (
-            <label className="grid gap-1 text-sm">
-              {m.drive_scope()} · ID
-              <Input
-                key={kind}
-                name="owner"
-                required
-                pattern={idPattern}
-                defaultValue={kind === 'account' ? account : ''}
-                maxLength={36}
+          {kind === 'subject' ? (
+            <div className="grid min-w-0 gap-1 text-sm">
+              <span className="font-medium">{m.creator_editions_subject()}</span>
+              <EntityPicker
+                label={m.creator_editions_subject()}
+                src={coverSrc}
+                search={contentSubjectSearch()}
+                value={subjects}
+                onValueChange={pick}
               />
-            </label>
+            </div>
+          ) : (
+            admin &&
+            kind !== 'platform' && (
+              <label className="grid gap-1 text-sm">
+                {m.drive_scope()} · ID
+                <Input
+                  key={kind}
+                  name="owner"
+                  required
+                  pattern={idPattern}
+                  defaultValue={scope?.ownerKind === kind ? scope.ownerId : kind === 'account' ? account : ''}
+                  maxLength={36}
+                />
+              </label>
+            )
           )}
           <ActionBar label={m.drive_scope()} className="sm:col-span-2">
-            <ToolbarButton label={m.editor_apply()} type="submit" variant="default" />
-            <ToolbarButton label={m.action_cancel()} onClick={() => toggle(false)} />
+            <ToolbarButton
+              label={m.editor_apply()}
+              type="submit"
+              variant="default"
+              disabled={kind === 'subject' && !subjects.length}
+            />
+            <ToolbarButton label={m.action_cancel()} onClick={close} />
           </ActionBar>
         </form>
       )}
@@ -72,29 +133,90 @@ function OwnerPicker({ account, select }: { account: string; select: (input: Dri
   );
 }
 
-export function Storage({ account }: { account: string }) {
+export function Storage({
+  account,
+  subjectId,
+  go,
+}: {
+  account: string;
+  subjectId: string | undefined;
+  go: (search: Address) => void;
+}) {
   const { can } = useDrive();
-  const [input, select] = useState<DriveRequest['usage']>({});
-  const result = useRead('usage', input);
+  const [otherScope, setOtherScope] = useState<DriveRequest['usage']>({});
+  const input: DriveRequest['usage'] = subjectId
+    ? { scope: { ownerKind: 'subject', ownerId: subjectId } }
+    : can('admin')
+      ? otherScope
+      : {};
+  function select(next: DriveRequest['usage']) {
+    if (next.scope?.ownerKind === 'subject') return go({ view: 'storage', subject: next.scope.ownerId });
+    setOtherScope(next);
+    if (subjectId) go({ view: 'storage' });
+  }
+
+  const memberView = !!subjectId && !can('admin');
+  const result = useRead('usage', memberView ? null : input);
+  const capacity = useRead('subjectCapacity', memberView ? { subjectId } : null);
   const usage = result.value;
+  const current = memberView ? capacity : result;
+  const labels = useSubjectLabels(subjectId ? [subjectId] : [], account);
+  const title = subjectId && labels.get(subjectId);
+  const scope = input.scope ?? { ownerKind: 'account', ownerId: account };
   return (
     <>
       <ActionBar
         label={m.drive_scope()}
         context={
-          usage && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              {owner(usage.ownerKind)} <Reference label={m.drive_scope()} value={usage.ownerId} full={!!input.scope} />
+          current.value && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              {owner(scope.ownerKind)}
+              {title && <bdi className="font-medium text-foreground">{title}</bdi>}
+              {scope.ownerKind !== 'platform' && (
+                <Reference label={m.drive_scope()} value={scope.ownerId} full={!!input.scope && !title} />
+              )}
             </div>
           )
         }
       >
-        {can('admin') && <OwnerPicker account={account} select={select} />}
+        <OwnerPicker key={JSON.stringify(input)} account={account} scope={input.scope} select={select} />
       </ActionBar>
-      {usage ? (
-        <Breakdown key={usage.ownerKind + usage.ownerId} usage={usage} input={input} />
+      {!current.value ? (
+        <Waiting result={current} />
+      ) : subjectId && !current.value.subject ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.drive_display_none()}
+        </p>
       ) : (
-        <Waiting result={result} />
+        <>
+          {current.value.subject && (
+            <SubjectStorage key={current.value.subject.subjectId} subject={current.value.subject} title={title} />
+          )}
+          {!memberView && usage && <Breakdown key={usage.ownerKind + usage.ownerId} usage={usage} input={input} />}
+        </>
+      )}
+    </>
+  );
+}
+
+function Sponsored({
+  value,
+  format = bytes,
+}: {
+  value: Pick<Item, 'distributionBytes' | 'archiveBytes'>;
+  format?: typeof bytes;
+}) {
+  return (
+    <>
+      {value.distributionBytes > 0 && (
+        <span>
+          {m.drive_distribution()} · {format(value.distributionBytes)}
+        </span>
+      )}
+      {value.archiveBytes > 0 && (
+        <span>
+          {m.drive_archive()} · {format(value.archiveBytes)}
+        </span>
       )}
     </>
   );
@@ -102,53 +224,106 @@ export function Storage({ account }: { account: string }) {
 
 function Breakdown({ usage, input }: { usage: Usage; input: DriveRequest['usage'] }) {
   const [opened, expand] = useState<DriveCategory>();
-  const sum = (field: 'usedBytes' | 'reservedBytes' | 'files' | 'resources') =>
-    usage.items.reduce((value, row) => value + row[field], 0);
+  const format = usage.subject ? subjectBytes : bytes;
+  const sum = (
+    field:
+      | 'chargedBytes'
+      | 'usedBytes'
+      | 'reservedBytes'
+      | 'files'
+      | 'resources'
+      | 'distributionBytes'
+      | 'archiveBytes',
+  ) => usage.items.reduce((value, row) => value + row[field], 0);
   const { can } = useDrive();
-  const sorted = [...usage.items].sort(
-    (a, b) => Number(b.warning) - Number(a.warning) || b.usedBytes + b.reservedBytes - (a.usedBytes + a.reservedBytes),
-  );
+  const sorted = usage.items
+    .filter(
+      (item) =>
+        item.category !== 'gallery_pending' ||
+        (usage.ownerKind === 'account' && can('admin')) ||
+        item.files ||
+        item.reservedFiles ||
+        item.physicalBytes ||
+        item.reservedBytes,
+    )
+    .sort(
+      (a, b) =>
+        Number(b.warning) - Number(a.warning) || b.chargedBytes + b.reservedBytes - (a.chargedBytes + a.reservedBytes),
+    );
+  const used = sum('usedBytes');
+  const counted = sum('chargedBytes');
+  const pools = {
+    distributionBytes: sum('distributionBytes'),
+    archiveBytes: sum('archiveBytes'),
+  };
   return (
     <>
-      <section className="grid gap-2">
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-10">
-          {[
-            [m.drive_used(), bytes(sum('usedBytes'))],
-            [m.drive_reserved(), bytes(sum('reservedBytes'))],
-            [m.drive_count(), sum('files')],
-            [m.drive_items(), sum('resources')],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</dd>
+      {!usage.subject && (
+        <section className="grid gap-2">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-10">
+            {[
+              [m.drive_used(), bytes(counted)],
+              [m.drive_reserved(), bytes(sum('reservedBytes'))],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+            <span>
+              {m.drive_logical()} · {bytes(used)}
+            </span>
+            <span>
+              {m.drive_count()} · {sum('files')}
+            </span>
+            <span>
+              {m.drive_items()} · {sum('resources')}
+            </span>
+          </div>
+          {usage.platformPools ? (
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+              <span>
+                {m.drive_distribution()} · {bytes(Number(usage.platformPools.distributionBytes))}
+              </span>
+              <span>
+                {m.drive_archive()} · {bytes(Number(usage.platformPools.archiveBytes))}
+              </span>
             </div>
-          ))}
-        </dl>
-        <p className="text-sm text-muted-foreground">{m.drive_owner_help()}</p>
-      </section>
+          ) : (
+            (pools.distributionBytes > 0 || pools.archiveBytes > 0) && (
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+                <Sponsored value={pools} />
+              </div>
+            )
+          )}
+          {usage.ownerKind === 'account' && <p className="text-sm text-muted-foreground">{m.drive_owner_help()}</p>}
+        </section>
+      )}
       {usage.contributions.length > 0 && (
-        <section className="grid gap-1 border-s-2 ps-3 text-sm">
-          <h2 className="font-semibold">{m.drive_contributions()}</h2>
+        <NativeDisclosure label={m.drive_contributions()}>
           <p className="text-muted-foreground">{m.drive_contribution_help()}</p>
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {usage.contributions.map((row) => (
               <li key={row.category}>
-                {category(row.category)} · {row.files} {m.drive_count()} · {bytes(row.bytes)}
+                {category(row.category)} · {m.drive_count()} · {row.files} · {format(row.bytes)}
               </li>
             ))}
           </ul>
-        </section>
+        </NativeDisclosure>
       )}
       <section>
         <div className="grid grid-cols-[1fr_6rem_1.5rem] gap-x-3 border-b px-1 py-2 text-xs font-medium text-muted-foreground sm:grid-cols-[1fr_1fr_7rem_7rem_1.5rem]">
           <h2>{m.catalogue_create_type()}</h2>
-          <span className="hidden sm:block">{m.drive_policy()}</span>
+          <span className="hidden sm:block">{usage.subject ? m.drive_reserved() : m.drive_policy()}</span>
           <span className="hidden text-end sm:block">{m.drive_count()}</span>
           <span className="text-end">{m.drive_used()}</span>
         </div>
         <ul className="divide-y">
           {sorted.map((row) => {
             const active = row.category === opened;
+            const categoryRule = QUOTA_CATEGORIES.find((kind) => kind === row.category);
             const Chevron = active ? ChevronDown : ChevronRight;
             return (
               <li key={row.category} className="min-w-0">
@@ -168,16 +343,30 @@ function Breakdown({ usage, input }: { usage: Usage; input: DriveRequest['usage'
                     )}
                   </span>
                   <span className="col-start-1 row-start-2 text-xs text-muted-foreground sm:col-auto sm:row-auto sm:text-sm">
-                    {mode(row.mode)}
+                    {usage.subject ? (
+                      <>
+                        <span className="sm:hidden">{m.drive_reserved()} · </span>
+                        {format(row.reservedBytes)}
+                      </>
+                    ) : (
+                      <>
+                        {quotaMode(row.mode)}
+                        {row.reservedBytes > 0 && (
+                          <span className="block text-xs">
+                            {m.drive_reserved()} · {format(row.reservedBytes)}
+                          </span>
+                        )}
+                      </>
+                    )}
                   </span>
                   <span className="hidden text-end tabular-nums sm:block">
                     {row.files}
                     {row.mode !== 'observe' && row.limitFiles !== null && ' / ' + row.limitFiles}
                   </span>
                   <span className="col-start-2 row-span-2 row-start-1 text-end tabular-nums sm:col-auto sm:row-auto">
-                    {bytes(row.usedBytes)}
+                    {format(row.chargedBytes)}
                     {row.mode !== 'observe' && row.limitBytes !== null && (
-                      <span className="block text-xs text-muted-foreground">/ {bytes(row.limitBytes)}</span>
+                      <span className="block text-xs text-muted-foreground">/ {format(row.limitBytes)}</span>
                     )}
                   </span>
                   <Chevron
@@ -187,22 +376,50 @@ function Breakdown({ usage, input }: { usage: Usage; input: DriveRequest['usage'
                 </button>
                 {active && (
                   <div className="grid gap-3 bg-muted/30 p-3 text-sm">
-                    <div className="flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground">
-                      <span>
-                        {m.drive_reserved()} · {bytes(row.reservedBytes)} · {row.reservedFiles} {m.drive_count()}
-                      </span>
-                      <span>
-                        {m.drive_physical()} · {bytes(row.physicalBytes)}
-                      </span>
-                      <span>
-                        {m.drive_count()} · {row.files}
-                        {row.mode !== 'observe' && row.limitFiles !== null && ' / ' + row.limitFiles}
-                      </span>
-                      <span>
-                        {m.drive_items()} · {row.resources}
-                      </span>
+                    <div
+                      className="grid scroll-mt-44 scroll-mb-24 gap-3"
+                      onFocus={(event) => {
+                        // A saved policy can reorder the list while the mobile sheet holds the scroll lock.
+                        const panel = event.currentTarget;
+                        const trigger = event.target;
+                        if (!panel.contains(trigger) || trigger.getAttribute('aria-haspopup') !== 'dialog') return;
+                        requestAnimationFrame(() => {
+                          if (document.activeElement === trigger) panel.scrollIntoView({ block: 'nearest' });
+                        });
+                      }}
+                    >
+                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground">
+                        <span>
+                          {m.drive_logical()} · {format(row.usedBytes)}
+                        </span>
+                        <Sponsored value={row} format={format} />
+                        {row.mode === 'enforce' && row.limitBytes !== null && (
+                          <span>
+                            {m.drive_available()} ·{' '}
+                            {format(Math.max(0, row.limitBytes - row.chargedBytes - row.reservedBytes))}
+                          </span>
+                        )}
+                        <span>
+                          {m.drive_reserved()} · {format(row.reservedBytes)} · {m.drive_count()} · {row.reservedFiles}
+                        </span>
+                        <span>
+                          {m.drive_physical()} · {format(row.physicalBytes)}
+                        </span>
+                        <span>
+                          {m.drive_count()} · {row.files}
+                          {row.mode !== 'observe' && row.limitFiles !== null && ' / ' + row.limitFiles}
+                        </span>
+                        <span>
+                          {m.drive_items()} · {row.resources}
+                        </span>
+                      </div>
+                      {can('admin') && usage.ownerKind === 'account' && categoryRule && (
+                        <ActionBar label={category(row.category)}>
+                          <QuotaPolicy kind={categoryRule} account={usage.ownerId} />
+                          <ChargePolicy account={usage.ownerId} category={row.category} />
+                        </ActionBar>
+                      )}
                     </div>
-                    {can('admin') && usage.ownerKind === 'account' && <PolicyForm row={row} account={usage.ownerId} />}
                     {(row.category === 'book' ||
                       row.category === 'post' ||
                       row.category === 'game' ||
@@ -229,17 +446,35 @@ function Breakdown({ usage, input }: { usage: Usage; input: DriveRequest['usage'
                                     <bdi>{resource.name}</bdi>
                                   </Link>
                                 )}
+                                {resource.purpose && (
+                                  <span className="font-medium">{purposeLabel(resource.purpose)}</span>
+                                )}
                                 <Reference
                                   value={resource.resourceId}
                                   label={(!input.scope && can('read') && resource.name) || category(row.category)}
                                 />
                               </div>
                               <div className="text-end tabular-nums">
-                                {resource.files} {m.drive_count()} · {bytes(resource.usedBytes)}
+                                {m.drive_count()} · {resource.files} · {format(resource.chargedBytes)}
+                                {resource.usedBytes !== resource.chargedBytes && (
+                                  <p className="text-muted-foreground">
+                                    {m.drive_logical()} · {format(resource.usedBytes)}
+                                  </p>
+                                )}
+                                <div className="grid text-muted-foreground">
+                                  <Sponsored value={resource} format={format} />
+                                </div>
+                                {can('admin') &&
+                                  usage.ownerKind === 'account' &&
+                                  row.category !== 'gallery_pending' && (
+                                    <p className="text-xs text-muted-foreground">
+                                      {m.drive_rule_version()} · {resource.ruleRevision}
+                                    </p>
+                                  )}
                                 {(resource.reservedBytes > 0 || resource.reservedFiles > 0) && (
                                   <p className="text-muted-foreground">
-                                    {m.drive_reserved()} · {bytes(resource.reservedBytes)} · {resource.reservedFiles}{' '}
-                                    {m.drive_count()}
+                                    {m.drive_reserved()} · {format(resource.reservedBytes)} · {m.drive_count()} ·{' '}
+                                    {resource.reservedFiles}
                                   </p>
                                 )}
                               </div>
@@ -256,126 +491,6 @@ function Breakdown({ usage, input }: { usage: Usage; input: DriveRequest['usage'
         </ul>
       </section>
     </>
-  );
-}
-
-function PolicyForm({ row, account }: { row: Item; account: string }) {
-  const command = useCommand();
-  const [editing, setEditing] = useState(false);
-  const [target, choose] = useState<'account' | 'global'>('account');
-  const [proposal, stage] = useState<Policy>();
-  const image = ['post', 'book', 'knowledge', 'avatar', 'realm', 'zone', 'wiki'].includes(row.category);
-  const modes: Policy['mode'][] = image ? ['observe', 'warn'] : ['observe', 'warn', 'enforce'];
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (proposal) {
-      void command.run('policy', proposal, close);
-      return;
-    }
-    const data = new FormData(event.currentTarget);
-    const value = (key: string) => (data.get(key) ? Number(data.get(key)) : null);
-    const limitBytes = value('bytes');
-    const limitFiles = value('files');
-    const selected = data.get('mode') as Policy['mode'];
-    if (!modes.includes(selected) || (selected !== 'observe' && limitBytes === null && limitFiles === null))
-      return command.report(m.drive_invalid());
-    command.report(undefined);
-    stage({
-      accountId: target === 'account' ? account : null,
-      category: row.category,
-      mode: selected,
-      limitBytes,
-      limitFiles,
-    });
-  }
-  function close() {
-    stage(undefined);
-    setEditing(false);
-    choose('account');
-  }
-  return !editing ? (
-    <div>
-      <ToolbarButton label={m.drive_policy()} icon={<Settings2 />} onClick={() => setEditing(true)} />
-    </div>
-  ) : (
-    <form className="grid gap-3 border-y py-3" onSubmit={submit}>
-      <div hidden={!!proposal}>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <ChoiceField<'account' | 'global'>
-            label={m.drive_scope()}
-            items={[
-              { value: 'account', label: m.access_account() },
-              { value: 'global', label: m.drive_default_policy() },
-            ]}
-            value={target}
-            onValueChange={choose}
-          />
-          <ChoiceField
-            key={target}
-            name="mode"
-            label={m.drive_policy()}
-            wrap
-            items={modes.map((value) => ({ value, label: mode(value) }))}
-            defaultValue={target === 'account' ? row.mode : 'observe'}
-          />
-          <label className="grid gap-1">
-            {m.drive_limit_bytes()}
-            <Input
-              key={target}
-              name="bytes"
-              type="number"
-              min={0}
-              max={Number.MAX_SAFE_INTEGER}
-              defaultValue={target === 'account' ? (row.limitBytes ?? '') : ''}
-            />
-          </label>
-          <label className="grid gap-1">
-            {m.drive_limit_files()}
-            <Input
-              key={target}
-              name="files"
-              type="number"
-              min={0}
-              max={2147483647}
-              defaultValue={target === 'account' ? (row.limitFiles ?? '') : ''}
-            />
-          </label>
-        </div>
-        <p className="mt-2 text-muted-foreground">{m.drive_missing_limit()}</p>
-      </div>
-      {proposal && (
-        <div className="grid gap-1">
-          <strong>
-            {proposal.accountId ? (
-              <Reference value={proposal.accountId} full label={m.drive_scope()} />
-            ) : (
-              m.drive_default_policy()
-            )}
-          </strong>
-          <p>
-            {category(proposal.category)} · {mode(proposal.mode)}
-          </p>
-          <p>
-            {m.drive_limit_bytes()} · {proposal.limitBytes ?? m.book_reader_display_none()} · {m.drive_limit_files()} ·{' '}
-            {proposal.limitFiles ?? m.book_reader_display_none()}
-          </p>
-        </div>
-      )}
-      <ActionBar label={m.drive_policy()}>
-        <ToolbarButton
-          type="submit"
-          label={proposal ? m.contribution_confirm() : m.library_continue()}
-          variant="default"
-          disabled={command.busy}
-        />
-        <ToolbarButton
-          label={m.action_cancel()}
-          disabled={command.busy}
-          onClick={proposal ? () => stage(undefined) : close}
-        />
-      </ActionBar>
-      {command.feedback}
-    </form>
   );
 }
 

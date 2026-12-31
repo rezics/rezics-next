@@ -15,6 +15,7 @@ import { viewerCredential } from '../../session/request.ts';
 
 const access = {
   capabilities: 'read',
+  eligibility: 'read',
   list: 'read',
   read: 'read',
   create: 'write',
@@ -31,6 +32,7 @@ const access = {
   withdraw: 'write',
   appeal: 'write',
   trash: 'write',
+  retire: 'write',
   moderate: 'write',
   policy: 'read',
   restrict: 'write',

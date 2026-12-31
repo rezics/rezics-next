@@ -2,6 +2,7 @@ import type { VideoChange, VideoClient, VideoSubmission } from '@rezics/definiti
 import { convert } from './media';
 import { inventory, sidecars } from './objects';
 import { jpegLimit, videoPlan } from './profile';
+import { freshVideoSession } from './session';
 import { inspectSource, openSource } from './source';
 import { transferQueue } from './transfer';
 import type { VideoChoices, VideoProgress } from './types';
@@ -91,7 +92,7 @@ export async function* submitVideoBatch(
       await sidecars(file, choices, plan, image);
       await convert(source, choices, plan, { trial: true, copyOnly: true, signal });
       const session = await client.start({ id: draft.id, revision: draft.revision, plan }, { signal });
-      if (session.id !== draft.id || session.state !== 'uploading' || session.reservedParts !== 0) {
+      if (!freshVideoSession(current, session)) {
         throw new Error('A fresh upload session is required.');
       }
       const objects = inventory(plan, queue.admit);

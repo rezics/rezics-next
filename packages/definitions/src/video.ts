@@ -23,6 +23,36 @@ export function videoLanguageKey(value: unknown): string | null {
 }
 
 export type VideoOccurrence = { subjectId: string; statementId: string };
+export type VideoGalleryPurpose = 'trailer' | 'gameplay';
+/** A display purpose is a hint until the server verifies the exact released occurrence. */
+export function videoGalleryPurpose(
+  holderType: string | undefined,
+  role: string | undefined,
+): VideoGalleryPurpose | null {
+  if (holderType !== 'schema:VideoGame' && holderType !== 'wd:Q689445') return null;
+  switch (role) {
+    case 'trailer':
+    case 'teaser':
+    case 'promo':
+      return 'trailer';
+    case 'gameplay':
+    case 'demo':
+    case 'showcase':
+      return 'gameplay';
+    default:
+      return null;
+  }
+}
+export type VideoGalleryEligibility =
+  | { eligible: false }
+  | {
+      eligible: true;
+      purpose: VideoGalleryPurpose;
+      limitBytes: number;
+      availableBytes: number;
+      maxFileBytes: number;
+      availableFiles: number;
+    };
 export type VideoPostOccurrence = { threadId: string; postId: string; revisionId: string; nodeId: string };
 export type VideoPostAppearance = {
   post: VideoPostOccurrence;
@@ -172,12 +202,15 @@ export type VideoAction =
   | 'withdraw'
   | 'appeal'
   | 'trash'
+  | 'retire'
   | 'moderate'
   | 'master';
 export type VideoDraft = {
   title: string;
   context: string;
   subjectId?: string;
+  /** The display holder is separate from the VideoWork and cannot change after upload starts. */
+  galleryStorage?: VideoOccurrence;
   timelineId?: string;
   rights: VideoRights;
 };
@@ -215,6 +248,7 @@ export type VideoCapabilities = { accountId: string; actions: VideoAction[]; que
 export type VideoWorkScope = { subjectId: string; context: string; realmId?: string };
 export type VideoWorkPolicy = { subjectId: string; workRevision: number; workSuspended: boolean };
 export type VideoRequest = {
+  eligibility: { subjectId: string; occurrence: VideoOccurrence };
   policy: VideoWorkScope;
   restrict: VideoWorkScope & { workRevision: number; suspended: boolean; reason: string };
   capabilities: Record<string, never>;
@@ -240,6 +274,7 @@ export type VideoRequest = {
   withdraw: VideoChange & { subjectId: string; publicationId: string; publicationRevision: number; reason: string };
   appeal: VideoChange & { reason: string };
   trash: VideoChange;
+  retire: VideoChange & { subjectId: string; digest: string; reason: string };
   moderate: VideoChange & { subjectId: string; reason: string; suspended: boolean };
   appearances: { subjectId: string; cursor?: string };
   summaries: { targets: VideoTarget[] };
@@ -247,6 +282,8 @@ export type VideoRequest = {
   begin: VideoTarget & { publicationId: string; revision: number };
 };
 export type VideoResponse = {
+  eligibility: VideoGalleryEligibility;
+  retire: VideoChange & { state: 'retired' };
   policy: VideoWorkPolicy;
   restrict: VideoWorkPolicy;
   trash: VideoChange & { state: 'trashed' };

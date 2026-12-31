@@ -1,6 +1,7 @@
 import type {
   VideoAction,
   VideoDraft,
+  VideoGalleryPurpose,
   VideoPlan,
   VideoPublication,
   VideoSubmissionState,
@@ -30,6 +31,8 @@ export type Submission = {
   route: number;
   owner_id: string | null;
   contributor_principal: string | null;
+  gallery_holder_type: string | null;
+  gallery_purpose: VideoGalleryPurpose | null;
   subject_id: string | null;
   timeline_id: string;
   draft: VideoDraft;

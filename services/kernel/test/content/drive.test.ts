@@ -46,8 +46,20 @@ test('Drive reserves once, pins release review and moves a complete game only af
     const bytes = a.length + b.length;
     const sha256 = digest(Buffer.concat([a, b]));
     const spec = { parentId: root.id, name: 'North.pack', bytes, sha256 };
-    const policy = { accountId: owner, category: 'game', limitBytes: bytes, limitFiles: 1, mode: 'enforce' };
-    await drive('policy', policy);
+    const policy = async (accountId: string | null, settings: DriveResponse['quotaRule']['effective'] | null) => {
+      const target = { accountId, category: 'game' };
+      const observed = await drive('quotaRule', target);
+      return {
+        ...target,
+        expectedRevision: observed.revision,
+        expectedDefaultRevision: observed.defaultRevision,
+        settings,
+      };
+    };
+    const limits = { limitBytes: bytes, limitFiles: 1, mode: 'enforce' } as const;
+    const change = await policy(owner, limits);
+    await drive('policy', change);
+    await drive('policy', change, 409);
     const { id } = await drive('begin', spec);
     expect(await game()).toMatchObject({ files: 0, usedBytes: 0, reservedBytes: bytes, reservedFiles: 1 });
     await drive('begin', spec, 413);
@@ -99,11 +111,19 @@ test('Drive reserves once, pins release review and moves a complete game only af
     const offer = await drive('transfer', { id: root.id, revision: root.revision, recipientId: recipient });
     expect(offer).toMatchObject({ senderId: owner, transferBytes: bytes, transferFiles: 1 });
     await drive('begin', spec, 409);
-    await drive('policy', { ...policy, accountId: recipient, limitBytes: 1 });
+    await drive('policy', await policy(recipient, { ...limits, limitBytes: 1 }));
     const accept = { id: offer.id, accept: true };
     await drive('decide', accept, 413, true);
     expect(await game()).toMatchObject({ resources: 1, usedBytes: bytes });
-    await drive('policy', { ...policy, accountId: recipient, mode: 'warn', limitBytes: 1 });
+    const reset = await policy(recipient, null);
+    await drive('policy', await policy(null, { ...limits, limitBytes: 1, mode: 'warn' }));
+    await drive('policy', reset, 409);
+    expect(await drive('quotaRule', { accountId: recipient, category: 'game' })).toMatchObject({
+      overridden: true,
+      effective: { mode: 'enforce' },
+      inherited: { mode: 'warn' },
+    });
+    await drive('policy', await policy(recipient, null));
     await drive('decide', accept, 200, true);
     expect(await game()).toMatchObject({ files: 0, resources: 0, usedBytes: 0 });
     expect(await game(true)).toMatchObject({ warning: true, files: 1, resources: 1, usedBytes: bytes });

@@ -38,6 +38,34 @@ client when the account changes. Keep private evidence and playback locations ou
 It uses relative paths, the mounted owner's CSRF token and same-origin cookies. A token change
 discards the reply and stops any subsequent transfer request.
 
+## Offer a Game Gallery package
+
+Keep the video work as `subjectId`. A separate occurrence identifies one game or visual novel
+and its exact selected Gallery statement. Ask for a current estimate before offering storage.
+
+```ts
+const occurrence = { subjectId: gameId, statementId };
+const offer = await client.eligibility({ subjectId: workId, occurrence }, { signal });
+if (!offer.eligible || offer.availableFiles === 0 || offer.availableBytes === 0)
+  throw new Error('No display space is available for this placement');
+const proposal = { ...draft, subjectId: workId, galleryStorage: occurrence };
+const approval = await approveAndRecord(proposal);
+const candidate = await client.create(proposal, { signal, idempotencyKey: approval.idempotencyKey });
+```
+
+Use the Global Context, cleared embedding and no retained master. Confirm the exact holder and
+public display terms before creating or editing the draft. The destination is fixed at `start`.
+The smaller of `availableBytes` and `maxFileBytes` bounds the current estimate for one package.
+The separate staging allowance covers pending transfers and review. Approval checks the current
+placement and capacity again. A full holder leaves the proposal staged until a successful decision,
+withdrawal to Trash or the review deadline in `expiresAt`.
+
+An approved contribution stays with the holder if the uploader closes their account. Releasing it
+for playback is a separate public action. To retire it, staff first withdraw all open releases,
+read the submission again, check for `retire` in `actions`, and confirm
+`{ id, revision, subjectId: workId, digest, reason }` with `client.retire`. Keep the returned
+`{ id, revision, state: 'retired' }` receipt. Retirement removes the package permanently.
+
 ## Submit a prepared batch
 
 Inspect the source locally with the [native producer](../../apps/web/src/video/producer/README.md#headless-batches).

@@ -2127,7 +2127,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { accountId: string; };
             query: { before?: string; };
             response: {
-              200: { snapshots: { snapshotId: string; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; }[]; next: number | null; usedBytes: number; reservedBytes: number; quotaBytes: number | null; };
+              200: { snapshots: { snapshotId: string; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; }[]; next: number | null; usedBytes: number; chargedBytes: number; reservedBytes: number; quotaBytes: number | null; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5649,6 +5649,70 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
       };
+      "chargePolicy": {
+        "post": { // drive.charge_policy
+          body: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId: string | null; resourceId: string | null; expectedRevision: string; expectedEffectiveRevision: string; expectedInheritedRevision: string; settings: { currentPercent: number; historyPercent: number; allowanceBytes: number; releaseTarget: 'distribution' | 'owner'; historyTarget: 'archive' | 'distribution' | 'owner'; } | null; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { done: boolean; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "chargeReview": {
+        "post": { // drive.charge_review
+          body: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId?: string; resourceId?: string; mode: 'apply' | 'undo'; batchId: string; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { accountId: string; resourceId: string; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; current: { revision: string; chargedBytes: string; distributionBytes: string; archiveBytes: string; }; proposed: { revision: string; chargedBytes: string; distributionBytes: string; archiveBytes: string; }; status: 'already_applied' | 'change' | 'pending' | 'unchanged' | 'withdrawn'; basis: string; quote: string | null; }[]; next: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "chargeRule": {
+        "post": { // drive.charge_rule
+          body: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId: string | null; resourceId: string | null; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { revision: string; effectiveRevision: string; inheritedRevision: string; settings: { currentPercent: number; historyPercent: number; allowanceBytes: number; releaseTarget: 'distribution' | 'owner'; historyTarget: 'archive' | 'distribution' | 'owner'; } | null; effective: { currentPercent: number; historyPercent: number; allowanceBytes: number; releaseTarget: 'distribution' | 'owner'; historyTarget: 'archive' | 'distribution' | 'owner'; }; inherited: { currentPercent: number; historyPercent: number; allowanceBytes: number; releaseTarget: 'distribution' | 'owner'; historyTarget: 'archive' | 'distribution' | 'owner'; }; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
       "complete": {
         "post": { // drive.complete
           body: { id: string; };
@@ -5704,7 +5768,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5728,7 +5792,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5752,7 +5816,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5792,7 +5856,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { items: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; }[]; next: string | null; };
+            200: { items: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5807,7 +5871,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "policy": {
         "post": { // drive.policy
-          body: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; accountId: string | null; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; };
+          body: { accountId: string | null; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; expectedRevision: string; expectedDefaultRevision: string; settings: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; } | null; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
@@ -5919,6 +5983,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
       };
+      "quotaRule": {
+        "post": { // drive.quota_rule
+          body: { accountId: string | null; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { revision: string; defaultRevision: string; overridden: boolean; effective: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; }; inherited: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; }; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
       "read": {
         "post": { // drive.read
           body: { versionId: string; index: number; shareId?: string; };
@@ -5963,6 +6047,30 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
       };
+      "reprice": {
+        "post": { // drive.reprice
+          body: { accountId: string; resourceId: string; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; basis: string; quote: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { done: boolean; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
       "resolve": {
         "post": { // drive.resolve
           body: { id: string; };
@@ -5985,12 +6093,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "resources": {
         "post": { // drive.resources
-          body: { cursor?: string; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; scope?: { ownerKind: 'account' | 'platform' | 'realm' | 'zone'; ownerId: string; }; };
+          body: { cursor?: string; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; scope?: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; }; };
           headers: unknown;
           params: {};
           query: unknown;
           response: {
-            200: { items: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; resourceId: string; name: string | null; }[]; next: string | null; };
+            200: { items: { category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; chargedBytes: number; distributionBytes: number; archiveBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; ruleRevision: string; purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer' | null; resourceId: string; name: string | null; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -6010,7 +6118,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -6119,6 +6227,70 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
       };
+      "subjectCapacity": {
+        "post": { // drive.subject_capacity
+          body: { subjectId: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { subject: { usedBytes: number; reservedBytes: number; subjectId: string; subjectType: 'schema:VideoGame' | 'wd:Q689445'; revision: string; defaultRevision: string; overridden: boolean; limitBytes: number; purposes: { purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer'; limitBytes: number; limitFiles: number; maxFileBytes: number; usedBytes: number; reservedBytes: number; files: number; reservedFiles: number; }[]; } | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "subjectPolicy": {
+        "post": { // drive.subject_policy
+          body: { subjectType: 'schema:VideoGame' | 'wd:Q689445'; subjectId: string | null; expectedRevision: string; expectedDefaultRevision: string; settings: { limitBytes: number; purposes: { purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer'; limitBytes: number; limitFiles: number; maxFileBytes: number; }[]; } | null; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { done: boolean; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "subjectRules": {
+        "post": { // drive.subject_rules
+          body: { subjectType: 'schema:VideoGame' | 'wd:Q689445'; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { limitBytes: number; purposes: { purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer'; limitBytes: number; limitFiles: number; maxFileBytes: number; }[]; revision: string; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
       "traffic": {
         "post": { // drive.traffic
           body: { day: string; };
@@ -6126,7 +6298,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { items: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; operation: string; requests: number; bytes: number; }[]; };
+            200: { items: { category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; operation: string; requests: number; bytes: number; }[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -6209,12 +6381,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "usage": {
         "post": { // drive.usage
-          body: { scope?: { ownerKind: 'account' | 'platform' | 'realm' | 'zone'; ownerId: string; }; };
+          body: { scope?: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; }; };
           headers: unknown;
           params: {};
           query: unknown;
           response: {
-            200: { ownerKind: 'account' | 'platform' | 'realm' | 'zone'; ownerId: string; items: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; resources: number; warning: boolean; }[]; contributions: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; files: number; bytes: number; }[]; };
+            200: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; items: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; chargedBytes: number; distributionBytes: number; archiveBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; resources: number; warning: boolean; }[]; subject: { usedBytes: number; reservedBytes: number; subjectId: string; subjectType: 'schema:VideoGame' | 'wd:Q689445'; revision: string; defaultRevision: string; overridden: boolean; limitBytes: number; purposes: { purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer'; limitBytes: number; limitFiles: number; maxFileBytes: number; usedBytes: number; reservedBytes: number; files: number; reservedFiles: number; }[]; } | null; platformPools: { distributionBytes: string; archiveBytes: string; } | null; contributions: { category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; files: number; bytes: number; }[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21172,7 +21344,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21260,7 +21432,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { accountId: string; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; queues: ('managed' | 'mine' | 'review')[]; };
+            200: { accountId: string; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; queues: ('managed' | 'mine' | 'review')[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21299,12 +21471,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "create": {
         "post": { // video.create
-          body: { title: string; context: string; subjectId?: string; timelineId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; };
+          body: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; timelineId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21323,12 +21495,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "edit": {
         "post": { // video.edit
-          body: { id: string; revision: number; draft: { title: string; context: string; subjectId?: string; timelineId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; }; };
+          body: { id: string; revision: number; draft: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; timelineId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; }; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21341,6 +21513,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             429: ProblemDocument<'rate_limited'>;
             500: ProblemDocument<'internal_error'>;
             503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "eligibility": {
+        "post": { // video.eligibility
+          body: { subjectId: string; occurrence: { subjectId: string; statementId: string; }; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { eligible: false; } | { eligible: true; purpose: 'gameplay' | 'trailer'; limitBytes: number; availableBytes: number; maxFileBytes: number; availableFiles: number; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
           };
           error: never;
         };
@@ -21372,7 +21564,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { items: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; }[]; nextCursor: string | null; };
+            200: { items: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; }[]; nextCursor: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21412,7 +21604,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21496,7 +21688,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21520,7 +21712,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21601,6 +21793,30 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
       };
+      "retire": {
+        "post": { // video.retire
+          body: { id: string; revision: number; subjectId: string; digest: string; reason: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { id: string; revision: number; state: 'retired'; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
       "review": {
         "post": { // video.review
           body: { id: string; revision: number; digest: string; decision: 'approved' | 'rejected'; reason: string; };
@@ -21608,7 +21824,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21632,7 +21848,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21656,7 +21872,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -21744,7 +21960,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            200: { title: string; context: string; subjectId?: string; galleryStorage?: { subjectId: string; statementId: string; }; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'master' | 'moderate' | 'preview' | 'publish' | 'retire' | 'review' | 'seal' | 'start' | 'trash' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;

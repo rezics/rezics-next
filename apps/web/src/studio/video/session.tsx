@@ -2,7 +2,6 @@ import type {
   VideoCallOptions,
   VideoClient,
   VideoPlayback,
-  VideoQueue,
   VideoResponse,
   VideoSubmission,
 } from '@rezics/definitions/video';
@@ -20,9 +19,10 @@ import {
 import type { RealmChoice, RealmPickerSource } from '../../community/realm-picker';
 import type { searchSubjectChoices } from '../../subject/choice-search';
 import type { Locale } from '../../paraglide/runtime.js';
+import type { VideoAddress } from './address';
 import type { VideoCopy } from './copy';
 
-export type VideoAddress = { queue?: VideoQueue; subjectId?: string; submissionId?: string; create?: '1' };
+export type { VideoAddress };
 export type Studio = {
   client: VideoClient;
   searchWorks: typeof searchSubjectChoices;
@@ -66,6 +66,7 @@ function message(copy: VideoCopy, error: unknown, writing: boolean) {
   const status = failureStatus(error);
   if (status === 401 || status === 403) return copy.noAccess;
   if (status === 404) return copy.missing;
+  if (status === 413) return copy.capacityError;
   if (status === 409 || status === 412) return copy.stale;
   if (status >= 400 && status < 500 && status !== 408 && status !== 429) return copy.invalid;
   return writing ? copy.uncertain : copy.missing;
@@ -120,7 +121,7 @@ export function Reading({ read }: { read: Pick<ReturnType<typeof useRead>, 'load
   );
 }
 
-type Receipt = VideoSubmission | VideoResponse['trash'] | VideoResponse['restrict'];
+type Receipt = VideoSubmission | VideoResponse['trash'] | VideoResponse['restrict'] | VideoResponse['retire'];
 type Intent = {
   write: (options: VideoCallOptions) => Promise<Receipt>;
   applied?: (record: VideoSubmission) => void;
@@ -183,6 +184,7 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     saved(true);
     if ('packageRevisionId' in updated) (intent.applied ?? apply ?? reload)(updated);
     else if ('workRevision' in updated) reload();
+    else if (updated.state === 'retired') go({ queue: 'managed' }, true);
     else go({}, true);
   }
   const notice = (

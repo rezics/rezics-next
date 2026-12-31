@@ -22,6 +22,7 @@ import type { Release } from '@rezics/definitions';
 import changePartitionSubjectCount from './change-partition-subject-count.sql';
 import updateSubjectRelease from './update-subject-release.sql';
 import insertRedirect from './merges-insert-redirect.sql';
+import { reconcileWikiImages } from '../content/cover-reference.ts';
 import insertRevision from './merges-insert-revision.sql';
 import readLatestRevision from './merges-read-latest-revision.sql';
 import readVisible from './merges-read-visible.sql';
@@ -307,6 +308,7 @@ export async function mergeSubjectsInCommand(
     target: options.survivor,
     transaction_id: transactionId,
   });
+  await reconcileWikiImages(tx, options.redirected, null);
   await markProjectionPending.run(tx, { route, subject_id: options.redirected });
   const events: { type: string; subject: string; data: unknown }[] = [
     { type: SUBJECT_MERGED, subject: options.redirected, data: { id: options.redirected, survivor: options.survivor } },

@@ -36,6 +36,8 @@ test('guests can discover resolution while private reads and each type of playba
     expect(catalogue.get('video.preview')?.exposure).toBe('gate:video_review');
     expect(catalogue.get('video.begin')?.exposure).toBe('gate:video_view');
     expect(catalogue.get('video.master')?.exposure).toBe('gate:video_master');
+    expect(catalogue.get('video.eligibility')).toMatchObject({ exposure: 'gate:video_upload', readOnly: true });
+    expect(catalogue.get('video.retire')).toMatchObject({ exposure: 'gate:video_moderate', action: 'video:moderate' });
     expect(catalogue.get('video.playback_admission')).toMatchObject({ action: 'account:read', readOnly: true });
     for (const op of ['video.reserve', 'video.confirm'])
       expect(catalogue.get(op)?.rateLimit?.family).toBe('video_part');

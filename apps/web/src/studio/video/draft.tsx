@@ -1,12 +1,12 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
-import type { VideoDraft, VideoRights, VideoSubmission } from '@rezics/definitions/video';
+import type { VideoDraft, VideoOccurrence, VideoRights, VideoSubmission } from '@rezics/definitions/video';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ExternalLink } from 'lucide-react';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { contextHref } from '../../features/pages/context-navigation';
 import { coverSrc } from '../../media/cover-src';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -14,6 +14,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { CutPicker } from './cut-picker';
 import { chosenCut, type CutChoice } from './cuts';
 import { dateInput, dateRange, languagesCover, listCodes, uuid, uuidValue } from './format';
+import { GalleryChoice, useGallery } from './gallery';
 import { Reading, useRead, useStudio, type Command } from './session';
 
 const workTypes = ['rezics:VideoWork', 'schema:Movie', 'schema:Episode'] as const;
@@ -22,10 +23,12 @@ export function WorkLink({
   id,
   title,
   realmId,
+  children,
 }: {
   id: string;
   title?: string | undefined;
   realmId?: string | undefined;
+  children?: ReactNode;
 }) {
   const { locale, copy } = useStudio();
   return (
@@ -40,6 +43,7 @@ export function WorkLink({
         <span className="sr-only">{copy.newTab}</span>
       </a>
       <ResourceIdentifier value={id} label={copy.subjectId} locale={locale} />
+      {children}
     </span>
   );
 }
@@ -173,12 +177,14 @@ export function useWorkPreview(id: string | undefined) {
 export function DraftForm({
   record,
   subjectId,
+  occurrence,
   master,
   command,
   close,
 }: {
   record?: VideoSubmission;
   subjectId?: string | undefined;
+  occurrence?: VideoOccurrence | undefined;
   master: boolean;
   command: Command;
   close: () => void;
@@ -198,6 +204,14 @@ export function DraftForm({
   const [invalid, setInvalid] = useState<string>();
   const rights = record?.rights;
   const [retainMaster, retain] = useState(!!rights?.retainMaster);
+  const [embed, setEmbed] = useState(!record?.galleryStorage && !!rights?.allowEmbed);
+  const [contributing, contribute] = useState(!!record?.galleryStorage);
+  const frozen = !!record && record.state !== 'draft';
+  const placement =
+    work && work.id === subjectId ? (record?.galleryStorage ?? (!frozen ? occurrence : undefined)) : undefined;
+  const gallery = useGallery(placement, frozen ? undefined : work?.id);
+  const conflict = context !== PAGE_GLOBAL_CONTEXT || retainMaster;
+  const blocked = contributing && (!placement || conflict || (!frozen && !gallery.available));
   const retentionBlocked = retainMaster && !master;
   const retentionHelp = useId();
   const lookup = useWorkPreview(work && !work.title ? work.id : undefined);
@@ -207,7 +221,7 @@ export function DraftForm({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? '').trim();
-    if (retentionBlocked || !validContext || timelineId === null || (timelineId && !work))
+    if (blocked || retentionBlocked || !validContext || timelineId === null || (timelineId && !work))
       return setInvalid(copy.invalid);
     const credit = value('credit');
     const evidence = value('evidence');
@@ -231,13 +245,14 @@ export function DraftForm({
       context,
       title: label,
       ...(work ? { subjectId: work.id } : {}),
+      ...(contributing && placement ? { galleryStorage: placement } : {}),
       ...(timelineId ? { timelineId } : {}),
       rights: {
         evidence,
         ...(credit ? { credit } : {}),
         territories,
         languages,
-        allowEmbed: form.has('embed'),
+        allowEmbed: contributing || embed,
         retainMaster,
         ...dates,
       },
@@ -258,15 +273,15 @@ export function DraftForm({
       className="video-stack"
     >
       <fieldset disabled={command.locked} className="video-stack">
-        {!record && <p className="video-muted">{copy.private}</p>}
+        {!record && !work && <p className="video-muted">{copy.private}</p>}
         <div className="video-group">
           {work ? (
             <>
-              <div className="video-row">
-                <WorkLink id={work.id} title={named} />
+              <WorkLink id={work.id} title={named}>
                 <Button
                   type="button"
                   variant="ghost"
+                  disabled={contributing}
                   onClick={() => {
                     dirty.current = true;
                     chooseCut({ kind: 'new' });
@@ -275,7 +290,7 @@ export function DraftForm({
                 >
                   {copy.remove}
                 </Button>
-              </div>
+              </WorkLink>
               <Reading read={lookup} />
             </>
           ) : (
@@ -287,6 +302,16 @@ export function DraftForm({
                 setWork({ id: choice.id, title: choice.title });
                 if (!title?.trim()) setTitle(choice.title.slice(0, 240));
               }}
+            />
+          )}
+          {placement && (
+            <GalleryChoice
+              occurrence={placement}
+              gallery={gallery}
+              checked={contributing}
+              change={contribute}
+              conflict={conflict}
+              frozen={frozen}
             />
           )}
           <label>
@@ -304,6 +329,7 @@ export function DraftForm({
             {copy.context}
             <Input
               name="context"
+              disabled={contributing}
               aria-invalid={!validContext}
               pattern={uuid}
               placeholder={copy.global}
@@ -360,7 +386,13 @@ export function DraftForm({
           <p className="video-muted">{copy.unrestricted}</p>
           <WindowFields rights={rights} />
           <label className="video-option">
-            <input type="checkbox" name="embed" defaultChecked={rights?.allowEmbed} />
+            <input
+              type="checkbox"
+              name="embed"
+              checked={contributing || embed}
+              disabled={contributing}
+              onChange={(event) => setEmbed(event.currentTarget.checked)}
+            />
             {copy.embed}
           </label>
           {(master || rights?.retainMaster) && (
@@ -369,7 +401,7 @@ export function DraftForm({
                 type="checkbox"
                 name="master"
                 aria-describedby={retentionBlocked ? retentionHelp : undefined}
-                disabled={!!record?.plan || (!master && !retainMaster)}
+                disabled={contributing || !!record?.plan || (!master && !retainMaster)}
                 checked={retainMaster}
                 onChange={(event) => {
                   if (!record?.plan && (!event.currentTarget.checked || master)) retain(event.currentTarget.checked);
@@ -383,7 +415,7 @@ export function DraftForm({
               {record?.plan ? copy.noAccess : copy.dropMaster}
             </p>
           )}
-          {!master && !retainMaster && <p className="video-muted">{copy.localSource}</p>}
+          {!master && !retainMaster && !contributing && <p className="video-muted">{copy.localSource}</p>}
         </div>
         {invalid && <p role="alert">{invalid}</p>}
         <div className="video-row">
@@ -391,7 +423,11 @@ export function DraftForm({
             className="ui-control"
             type="submit"
             disabled={
-              retentionBlocked || timelineId === null || !validContext || (!!work && !work.title && !lookup.value)
+              blocked ||
+              retentionBlocked ||
+              timelineId === null ||
+              !validContext ||
+              (!!work && !work.title && !lookup.value)
             }
           >
             {record ? copy.save : copy.create}

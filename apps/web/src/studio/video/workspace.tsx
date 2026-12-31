@@ -1,6 +1,6 @@
 import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
-import type { VideoCapabilities, VideoQueue, VideoSubmission } from '@rezics/definitions/video';
+import type { VideoCapabilities, VideoOccurrence, VideoQueue, VideoSubmission } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ChevronRight, Film, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import { SelectedWork } from './restriction';
 import { elapsed } from './format';
 import { first, Pages } from './pages';
 import { Management } from './management';
+import { GalleryReceipt, useGallery } from './gallery';
 import { Reading, Session, useCommand, useRead, useStudio, type Studio, type VideoAddress } from './session';
 import { Source, Tracks } from './source';
 import { SaveMaster, Transfer, useTransfer } from './transfer';
@@ -28,6 +29,9 @@ export function VideoStudio({ address, ...studio }: VideoVisitProps & Omit<Studi
   );
 }
 
+type Suggestion = { id: string; work: string; occurrence: VideoOccurrence };
+type Suggest = (offer: Suggestion) => void;
+
 function Workspace({ address }: { address: VideoAddress }) {
   const { client, accountId, copy, go } = useStudio();
   const access = useRead(accountId, async (signal) => {
@@ -36,6 +40,8 @@ function Workspace({ address }: { address: VideoAddress }) {
     return result;
   });
   const [last, remember] = useState({ queue: address.queue, position: first() });
+  // A declined offer can be reconsidered in this visit without storing it as consent.
+  const [suggestion, suggest] = useState<Suggestion>();
   const grants = access.value;
   const queue = address.queue ?? grants?.queues[0];
   const back = () => go(queue ? { queue } : {});
@@ -52,17 +58,25 @@ function Workspace({ address }: { address: VideoAddress }) {
   const canModerate = grants.actions.includes('moderate');
   if (detail || address.create || address.subjectId)
     return (
-      <div key={detail ?? address.subjectId ?? 'new'} className="video-stack">
+      <div
+        key={JSON.stringify([detail, address.subjectId, address.galleryId, address.statementId])}
+        className="video-stack"
+      >
         <Button type="button" className="ui-control w-fit" variant="ghost" onClick={back}>
           <ArrowLeft aria-hidden />
           {queue ? copy.queues[queue] : copy.title}
         </Button>
         {detail ? (
-          <Submission id={detail} grants={grants} />
+          <Submission id={detail} grants={grants} suggestion={suggestion} suggest={suggest} />
         ) : canModerate && address.subjectId && !address.create ? (
-          <SelectedWork subjectId={address.subjectId} queue={queue} canCreate={canCreate} back={back} />
+          <SelectedWork
+            subjectId={address.subjectId}
+            create={{ ...address, create: '1', ...(queue ? { queue } : {}) }}
+            canCreate={canCreate}
+            back={back}
+          />
         ) : canCreate ? (
-          <NewDraft address={address} master={grants.actions.includes('master')} back={back} />
+          <NewDraft address={address} master={grants.actions.includes('master')} back={back} suggest={suggest} />
         ) : (
           <p role="alert">{copy.noAccess}</p>
         )}
@@ -180,21 +194,47 @@ function Queue({ items, queue }: { items: VideoSubmission[]; queue: VideoQueue }
   );
 }
 
-function NewDraft({ address, master, back }: { address: VideoAddress; master: boolean; back: () => void }) {
+function NewDraft({
+  address,
+  master,
+  back,
+  suggest,
+}: {
+  address: VideoAddress;
+  master: boolean;
+  back: () => void;
+  suggest: Suggest;
+}) {
   const { go, copy } = useStudio();
-  const command = useCommand(back, (record) =>
-    go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true),
-  );
+  const occurrence =
+    address.galleryId && address.statementId
+      ? { subjectId: address.galleryId, statementId: address.statementId }
+      : undefined;
+  const command = useCommand(back, (record) => {
+    if (occurrence && record.subjectId && record.subjectId === address.subjectId)
+      suggest({ id: record.id, work: record.subjectId, occurrence });
+    go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true);
+  });
   return (
     <>
       <PageHeading>{copy.new}</PageHeading>
       {command.notice}
-      <DraftForm command={command} subjectId={address.subjectId} master={master} close={back} />
+      <DraftForm command={command} subjectId={address.subjectId} occurrence={occurrence} master={master} close={back} />
     </>
   );
 }
 
-function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
+function Submission({
+  id,
+  grants,
+  suggestion,
+  suggest,
+}: {
+  id: string;
+  grants: VideoCapabilities;
+  suggestion: Suggestion | undefined;
+  suggest: Suggest;
+}) {
   const { client, copy, locale, dirty, go } = useStudio();
   const [editing, edit] = useState(false);
   const read = useRead(id, async (signal) => {
@@ -203,6 +243,10 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
     return record;
   });
   const record = read.value;
+  const gallery = useGallery(
+    editing ? undefined : record?.galleryStorage,
+    record?.state === 'draft' && record.actions.includes('start') ? record.subjectId : undefined,
+  );
   function apply(next: VideoSubmission) {
     edit(false);
     if (next.id !== id || next.packageRevisionId !== id) read.refresh();
@@ -282,7 +326,10 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
               variant="outline"
               disabled={locked}
               onClick={() => {
-                if (leaveEditor()) edit(true);
+                if (!leaveEditor()) return;
+                if (record.state === 'draft' && record.galleryStorage && record.subjectId)
+                  suggest({ id, work: record.subjectId, occurrence: record.galleryStorage });
+                edit(true);
               }}
             >
               {copy.edit}
@@ -308,6 +355,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
         </div>
       </header>
       {command.notice}
+      {record.galleryStorage && !editing && <GalleryReceipt record={record} gallery={gallery} />}
       {!record.subjectId && !editing && <p className="video-warning">{copy.linkFirst}</p>}
       {editing ? (
         <DraftForm
@@ -316,6 +364,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
           master={grants.actions.includes('master')}
           record={record}
           subjectId={record.subjectId}
+          occurrence={suggestion?.id === id && suggestion.work === record.subjectId ? suggestion.occurrence : undefined}
           close={() => {
             dirty.current = false;
             edit(false);
@@ -336,7 +385,16 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
               className="ui-control w-fit"
               variant="outline"
               disabled={locked}
-              onClick={() => go({ create: '1', ...(record.subjectId ? { subjectId: record.subjectId } : {}) })}
+              onClick={() =>
+                go({
+                  create: '1',
+                  ...(record.subjectId ? { subjectId: record.subjectId } : {}),
+                  ...(record.galleryStorage && {
+                    galleryId: record.galleryStorage.subjectId,
+                    statementId: record.galleryStorage.statementId,
+                  }),
+                })
+              }
             >
               {copy.restart}
             </Button>
@@ -358,6 +416,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
               record={record}
               command={command}
               managed={grants.queues.includes('managed')}
+              galleryTitle={gallery.read.value?.title}
               canModerate={grants.actions.includes('moderate')}
             />
           )}
