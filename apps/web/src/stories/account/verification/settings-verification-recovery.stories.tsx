@@ -389,7 +389,13 @@ export const DefaultReadRecovery: StoryObj = {
       await expect(button).toBeDisabled();
     }
     await selectSettingsCategory(canvasElement, m.settings_privacy_heading());
-    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(
+      view.getByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_collections_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
     await view.findByText(m.settings_privacy_page_load_failed());
     await view.findByText(m.settings_privacy_unavailable());
     await expect(view.queryByText(m.settings_failed_title())).toBeNull();

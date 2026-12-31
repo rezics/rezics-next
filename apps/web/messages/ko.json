@@ -19675,7 +19675,6 @@
   "settings_privacy_list_load_failed": "컬렉션 목록을 불러오지 못했습니다.",
   "settings_privacy_list_restart": "이 페이지는 더 이상 사용할 수 없습니다. 목록을 새로고침하여 첫 페이지부터 불러오세요.",
   "settings_privacy_list_retry": "컬렉션을 불러오려면 다시 시도하세요. 공개 범위 변경은 전송되지 않았습니다.",
-  "settings_privacy_load_more": "더 불러오기",
   "settings_privacy_loading": "컬렉션을 불러오는 중…",
   "settings_privacy_page_load_failed": "컬렉션의 다음 페이지를 불러오지 못했습니다.",
   "settings_privacy_page_retry_wait": "이 컬렉션 페이지를 다시 시도하기 전에 잠시 기다리세요.",

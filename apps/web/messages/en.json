@@ -19675,7 +19675,6 @@
   "settings_privacy_list_load_failed": "The Collection list could not be loaded.",
   "settings_privacy_list_restart": "This page is no longer available. Refresh the list to start from the first page.",
   "settings_privacy_list_retry": "Try again to load your Collections. No visibility change was sent.",
-  "settings_privacy_load_more": "Load more",
   "settings_privacy_loading": "Loading Collections…",
   "settings_privacy_page_load_failed": "The next page of Collections could not be loaded.",
   "settings_privacy_page_retry_wait": "Wait before trying this Collection page again.",

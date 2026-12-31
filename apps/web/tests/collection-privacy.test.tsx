@@ -201,9 +201,13 @@ test('both rendered list recovery controls honor a failed continuation wait', as
     }),
     async (host) => {
       const button = (name: string) =>
-        [...host.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === name);
+        [...host.querySelectorAll('button')].find(
+          (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+        );
       await act(async () => {
-        button(m.settings_privacy_load_more())!.click();
+        button(
+          [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_collections_heading()].join(' · '),
+        )!.click();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(reads).toEqual([null, 'next']);
