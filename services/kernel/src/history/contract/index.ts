@@ -134,6 +134,7 @@ export {
 export type { CommandHistoryKind, CommandHistoryScopes, RecordHistorySourceReference } from './record-vocabulary.ts';
 export {
   HISTORY_PRODUCER_FAMILIES,
+  MAX_HISTORY_FAMILY_SOURCES,
   HistoryRegistry,
   nativeHistoryProducerFamily,
   requiredHistoryFamilies,

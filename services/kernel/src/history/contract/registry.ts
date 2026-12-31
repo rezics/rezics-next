@@ -41,6 +41,10 @@ export const HISTORY_PRODUCER_FAMILIES = Object.freeze([
 ] as const);
 export type HistoryProducerFamily = (typeof HISTORY_PRODUCER_FAMILIES)[number];
 
+/** Installed source declarations include retired names. This bound is independent
+ * of the number of copies read or enrolled by one worker page. */
+export const MAX_HISTORY_FAMILY_SOURCES = 256;
+
 const platformFamilies = Object.freeze(['access'] as const);
 
 /** Platform runs only the Account command host. A transferred producer outside
@@ -120,7 +124,7 @@ export class HistoryRegistry {
       version < 1 ||
       version > 2147483647 ||
       sources.length === 0 ||
-      sources.length > 100
+      sources.length > MAX_HISTORY_FAMILY_SOURCES
     )
       throw new TypeError('Invalid native history family definition');
     const keys = new Set<string>();
