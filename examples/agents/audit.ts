@@ -259,7 +259,7 @@ export async function audit() {
       ? { status: 'local', paths: [] }
       : !links.length
         ? { status: 'review', paths: [] }
-        : toolPairing(name, links, grants, (scopes) => visible(name, scopes));
+        : toolPairing(name, links, grants, (scopes) => visible(name, scopes), profiles.paired?.operations);
     return { name, profiles, pairing };
   });
   const pairedLinks = new Map<string, Set<string>>();
