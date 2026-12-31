@@ -373,6 +373,20 @@ Each read owns cancellation through the server request and native stages. Replac
 aborts work and prevents later stages; result fences reject ignored aborts. Retry preserves the exact selection or
 expansion under fresh native admission. Session tokens belong only to the mounted source.
 
+### Check selected relationships with a personal assistant
+
+In the Global graph, choose **Ask assistant** and select up to eight statements from the current page,
+including a continued branch. Review the selected directions and versions before sharing the question.
+The assistant sees the selected public facts and evidence counts. The original qualifiers and citations
+remain in the graph. A reply can suggest up to eight checks about direction, possible omissions, conflicting
+evidence or unanswered questions. A missing edge on a partial page proves nothing about other pages.
+
+Edit and keep only the checks worth following. **Inspect statement** returns to the exact source in the
+existing inspector. Review the evidence before choosing **Propose a correction**. The assistant cannot change
+the graph. The [checklist](../../../apps/web/src/features/pages/graph-browser/README.md#review-selected-relationships)
+lasts for this visit and applied graph. A temporary read failure offers retry. Changed evidence requires
+a fresh selection.
+
 ### Inspect or correct a selected node
 
 Selecting a node issues at most two explicit native reads (the selected subject, and one quotation, concept or music

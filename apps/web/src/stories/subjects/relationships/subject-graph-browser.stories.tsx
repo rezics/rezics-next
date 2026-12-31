@@ -9,6 +9,7 @@ import {
   type GraphBrowserRouteState,
   type GraphRead,
 } from '../../../features/pages/graph-browser';
+import { verifySelection, type GraphReview } from '../../../features/pages/graph-browser/evidence';
 import { GraphBrowserPage, type GraphBrowserTransport } from '../../../features/pages/graph-browser/view';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -23,7 +24,31 @@ const statement = '00000000-0000-4000-8000-00000000e001';
 const secondStatement = '00000000-0000-4000-8000-00000000e002';
 const property = 'wdt:P737';
 
-type StoryState = 'branch' | 'expired' | 'relations' | 'long' | 'edge' | 'sparse' | 'pending' | 'failure' | 'returned';
+type StoryState =
+  | 'branch'
+  | 'expired'
+  | 'relations'
+  | 'long'
+  | 'edge'
+  | 'sparse'
+  | 'pending'
+  | 'failure'
+  | 'returned'
+  | 'review'
+  | 'changed'
+  | 'retry';
+
+function reviewing(state: StoryState) {
+  return state === 'review' || state === 'changed' || state === 'retry';
+}
+
+const relatedBooks = [
+  ['00000000-0000-4000-8000-00000000a005', 'A Winter Crossing'],
+  ['00000000-0000-4000-8000-00000000a006', 'Saltwater Maps'],
+  ['00000000-0000-4000-8000-00000000a007', 'An Autumn Tide'],
+  ['00000000-0000-4000-8000-00000000a008', 'Winter Letters'],
+] as const;
+
 type StoryQuery = Parameters<GraphBrowserTransport['read']>[0];
 type GraphSuccess = Extract<GraphRead, { ok: true }>;
 
@@ -72,7 +97,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
           ? long
             ? longLabels[locale as keyof typeof longLabels]
             : 'The Lighthouse Keeper'
-          : 'A Winter Crossing';
+          : (relatedBooks.find(([key]) => key === id)?.[1] ?? 'A Winter Crossing');
   const selectedEdge = query.edge
     ? { from: query.from!, property: query.edgeProperty!, to: query.to!, statement: query.edge }
     : undefined;
@@ -83,7 +108,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
         property: { id: selectedEdge.property, data_type: 'wikibase-item' },
         value: { type: 'value' as const, content: selectedEdge.to },
         rank: 'normal' as const,
-        rezics: { release: 'sha256:story', revision: 1 },
+        rezics: { release: 'sha256:' + 'b'.repeat(64), revision: 1 },
         qualifiers: [
           {
             property: { id: 'schema:description', data_type: 'string' },
@@ -124,6 +149,15 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
           ...(query.depth === 1 ? [] : [{ from: neighbour, property, to: second, statement: secondStatement }]),
           ...(query.direction === 'out' ? [] : [incoming]),
         ];
+  if (reviewing(state) && !empty && query.direction !== 'in') {
+    for (const [i, [to]] of relatedBooks.entries())
+      edges.push({
+        from: anchor,
+        property,
+        to,
+        statement: '00000000-0000-4000-8000-00000000e00' + (5 + i),
+      });
+  }
   const nodeIds = new Set([anchor, ...edges.flatMap(({ from, to }) => [from, to])]);
   const node = (id: string) => ({
     id,
@@ -131,7 +165,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
     label: labelOf(id),
     summary: { id, type: 'schema:Book', label: null },
   });
-  const branching = state === 'branch' || state === 'expired';
+  const branching = state === 'branch' || state === 'expired' || reviewing(state);
   let graph: GraphPage = {
     nodes: [...nodeIds].map(node),
     edges,
@@ -214,7 +248,7 @@ function GraphBrowserFixture({ state, locale }: { state: StoryState; locale: str
     () => ({
       read: async (query) => {
         if (state === 'pending') return new Promise<GraphRead>(() => {});
-        if (state === 'branch' || state === 'expired') {
+        if (state === 'branch' || state === 'expired' || reviewing(state)) {
           const branch = query.expansion;
           if (
             branch &&
@@ -234,6 +268,41 @@ function GraphBrowserFixture({ state, locale }: { state: StoryState; locale: str
     }),
     [state, locale],
   );
+  const review = useMemo<GraphReview | undefined>(() => {
+    if (!reviewing(state)) return;
+    let attempts = 0;
+    return {
+      current: () => true,
+      verify: async (input, signal) => {
+        const attempt = ++attempts;
+        if (state === 'retry' && attempt === 2) return { ok: false, reason: 'unavailable' };
+        const page = reading({ ...input, property: input.property.join(',') }, state, locale);
+        return verifySelection(
+          page,
+          input,
+          async (id) => {
+            const label = (node: string) => page.graph.nodes.find((n) => n.id === node)!.label!;
+            const source = subject(id, label(id));
+            source.subject.statements[property] = input.edges
+              .filter((edge) => edge.from === id)
+              .map((edge) => {
+                const detail = reading(
+                  { edge: edge.statement, from: edge.from, to: edge.to, edgeProperty: edge.property },
+                  state,
+                  locale,
+                ).detail!;
+                const statement = detail.statement!;
+                if (state === 'changed' && attempt > 1) statement.rezics.revision = 2;
+                source.related[edge.to] = { labels: { en: label(edge.to) } };
+                return statement;
+              });
+            return source;
+          },
+          signal,
+        );
+      },
+    };
+  }, [state, locale]);
   const initial = useMemo(() => {
     if (state === 'pending' || state === 'returned') return undefined;
     if (state === 'failure') return { ok: false as const, reason: 'unavailable' as const };
@@ -250,6 +319,7 @@ function GraphBrowserFixture({ state, locale }: { state: StoryState; locale: str
           graphPath={`/${locale}${path}`}
           publicReturnHref={`/${locale}/subjects/${anchor}/letters-from-the-inland-sea#subject-heading`}
           transport={transport}
+          review={review}
           initial={initial}
           onNavigate={setRoute}
         />
@@ -381,3 +451,7 @@ export const ReturnedSelection: Story = {
     await expect(canvas.getByRole('heading', { name: 'The Lighthouse Keeper' })).toBeVisible();
   },
 };
+
+export const ReviewRelationships: Story = { args: { state: 'review' } };
+export const ChangedStatement: Story = { args: { state: 'changed' } };
+export const RetrySelection: Story = { args: { state: 'retry' } };
