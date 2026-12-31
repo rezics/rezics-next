@@ -69,10 +69,10 @@ rows. Existing memberships need no assignment. A full Subject has 32 effective l
 unavailable Subject supplies no reliable membership evidence. Never remove another label to
 make room without a new decision.
 
-For example, after deciding to tag just the first edition, keep its exact rule. Assigning follows
-catalogue merges to the current canonical Subject. Only approve `canonicalSubjectConfirmed:true`
-if this is acceptable. The tool compares the live name, ID and revision before dispatch.
-The native write uses the label ID, including if a concurrent rename wins during dispatch.
+For example, after deciding to tag just the first edition, keep its exact rule.
+The tool compares the live label name, ID and revision before dispatch. Kernel checks
+the approved label revision again at assignment and refuses a redirected Subject.
+After a rename or catalogue merge, inspect the exact records and review a new proposal.
 
 ```sh
 jq -e --arg subject "$FIRST" \
@@ -90,8 +90,8 @@ jq '.rules[0].exact' "$review/wanted.json" |
   REZICS_AGENT_POLICY_FILE="$review/approved.json" rezics-agent library_label_assign
 ```
 
-Check `verification` separately from the receipt. A changed or unavailable readback may reflect a
-redirect, another edit or lost access. Reopen the exact assignment before another change.
+Check `verification` separately from the receipt. A changed or unavailable readback may reflect
+a later redirect, another edit or lost access. Reopen the exact assignment before another change.
 To detach, use `action:"unassign"` and select only the wanted `library_label_unassign` rules.
 Each binds `labelId`, `subjectId`, `assignmentId` and the assignment revision. Save each receipt.
 
@@ -125,8 +125,8 @@ bindings or edit the original evidence.
 3. For each `next`, separately approve `library_label_consolidation_apply` or
    `library_label_consolidation_retry` according to `next.action`. Supply `ticket`, the zero-based
    `item` from `next`, `key` from `ticket.plan.keys[action][item]` and `confirmed:true`.
-   Apply advances one pending item in the approved plan. Use one writer. The native operation
-   chooses the next pending item under lock, so concurrent writers can change which one advances.
+   Apply binds the exact pending item to its key. Kernel checks that item under lock.
+   If another writer advances the plan, read the result before approving any further step.
    Retry resumes just the processing item using its original native receipts.
 4. To stop pending work, approve `library_label_consolidation_cancel` with `ticket`,
    `key:ticket.plan.keys.cancel` and `confirmed:true`. Completed effects remain.

@@ -188,7 +188,7 @@ async function advance(
       ? await source.$cancelConsolidation.post({ confirmationId }, command(key))
       : action === 'retry'
         ? await source.$retryConsolidation.post({ confirmationId, item: item! }, command(key))
-        : await source.$applyConsolidation.post({ confirmationId }, command(key));
+        : await source.$applyConsolidation.post({ confirmationId, item: item! }, command(key));
   const value = result(reply);
   if (reply.status !== 200 || !matches(value, expected, plan) || (action === 'cancel' && value.status === 'active'))
     uncertain();
@@ -206,7 +206,7 @@ export function consolidationResultTools(context: AgentContext): AgentTool[] {
     ),
     tool(
       'library_label_consolidation_apply',
-      'Approve advancing the complete confirmed plan by one native step. Use its ticket, next pending item number and keys.apply[item]. Kernel chooses the next pending item. Use one writer. Recheck result after uncertainty.',
+      'Approve one pending assignment with its ticket, exact next.item and keys.apply[item]. A concurrent advance cannot select a different assignment. Recheck the retained result on conflict or uncertainty.',
       step,
       (input) => advance(context, 'apply', input),
       { access: 'discard', operations: [read, 'library_label.consolidation_apply'] },
