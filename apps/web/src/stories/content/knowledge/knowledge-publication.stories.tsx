@@ -253,7 +253,7 @@ const meta = {
   component: PublicationExample,
   args: { scenario: 'Review' },
   argTypes: { scenario: { control: false } },
-  globals: { visitor: 'Signed In' },
+  globals: { visitor: 'member' },
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },
@@ -302,10 +302,10 @@ function FloodReading({ corrected }: { corrected: boolean }) {
 }
 
 export const GuestOriginal: Story = {
-  globals: { visitor: 'Signed Out' },
+  globals: { visitor: 'guest' },
   render: () => <FloodReading corrected={false} />,
 };
-export const GuestCorrection: Story = { globals: { visitor: 'Signed Out' }, render: () => <FloodReading corrected /> };
+export const GuestCorrection: Story = { globals: { visitor: 'guest' }, render: () => <FloodReading corrected /> };
 
 export const CompareCorrection: Story = { args: { scenario: 'CompareCorrection' } };
 export const CompareMetadata: Story = { args: { scenario: 'CompareMetadata' } };

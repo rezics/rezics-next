@@ -23,10 +23,8 @@ a concrete publication failure. Keep the existing checks in a requested publicat
   The [sidebar](src/navigation.ts) follows the directory tree. Section links in the repository
   homepage determine its order. Each README opens its folder. Put old published addresses
   in the [redirects](public/_redirects) when moving a page.
-- **Show a task.** [Reader journeys](../../docs/journeys/README.md) feeds Storybook, the CLI and
-  the [large collection list](src/LargeCollections.astro). Follow the
-  [authoring format](../web/.storybook/README.md#sidebar-organization). Publication checks the rendered
-  [task, owner and evidence anchors](scripts/check-journeys.ts).
+- **Show a task.** [Reader journeys](../../docs/journeys/README.md) is the directory for walkthroughs.
+  [Write the steps](#write-a-journey) beside the product guides. Link to each working Storybook example.
 - **Explain the evidence.** Put a comparison under [research](../../docs/research/README.md).
   Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.com/research/#reports).
   Use [performance guides](../../docs/development/performance/README.md) to explain how to measure a workload.
@@ -42,6 +40,37 @@ Module guides stay with their code and appear in [Engineering](../../docs/engine
 The [collection](src/content.config.ts) keeps studies, interface references and detailed acceptance
 evidence in their own directories. [Search titles](src/Title.astro) identify the owning section.
 Clear the content cache on static builds to refresh revision links across untouched articles.
+
+## Write a journey
+
+Author a task once in [Reader journeys](../../docs/journeys/README.md). The [Handbook filter](src/JourneyDirectory.astro)
+and [CLI](../../scripts/guide.ts) use the same [index](../../scripts/journeys/index.ts). Storybook
+lists the related tasks in the toolbar of each example. Keep a separate story for a distinct
+starting state. A step that depends on an earlier action needs to work inside that same story.
+
+Follow [Find books by tags](../../docs/journeys/discovery.md#try-find-books-by-tags).
+Separate these parts with a blank line.
+
+1. Keep a unique `<a id="try-task-key"></a>` across title changes. Follow it with the task’s H2.
+2. Put search terms, including local names, in `<!-- terms: alias | another alias -->`.
+3. Begin with the audience in bold, a middle dot and the reader’s goal.
+4. Number visible Storybook links from 1, one per line. Name the action or result.
+   For guest steps, include `&globals=visitor:guest` in the [example URL](../../docs/development/storybook/preview.md#visitor).
+5. Describe the expected change and return. For a [large collection](../../docs/design/README.md#research-and-capacity),
+   add a quoted paragraph beginning with `**Large collections**`. Use `**Start with this large collection**`
+   for the opening example.
+6. End with a relative link to the decision owner, a middle dot and a relative link to evidence.
+
+List each topic on one line under **Choose a topic**. Match the topic H1 to the link text.
+Use the filename without its extension for the `?topic=` filter. Include a link to the stable task
+anchor beside the relevant product decision. Keep [cross-product examples](../../docs/products/journeys.md)
+at their existing address.
+
+Try the action before recommending it. Publish a replacement story before linking to it and keep
+the previous target available through the transition. Handbook publication checks the rendered
+[task, guide and evidence anchors](scripts/check-journeys.ts). Storybook publication checks each
+[linked example](../web/scripts/storybook-handbook.ts) against the six catalogue indexes, including
+when a cached site is reused.
 
 ## Match the applications
 

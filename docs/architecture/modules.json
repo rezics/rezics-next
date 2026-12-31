@@ -556,7 +556,15 @@
       "extensions": [".ts"]
     },
     {
+      "path": "scripts/guide-search.ts",
+      "extensions": [".ts"]
+    },
+    {
       "path": "scripts/handbook.ts",
+      "extensions": [".ts"]
+    },
+    {
+      "path": "scripts/journeys/index.ts",
       "extensions": [".ts"]
     }
   ],
@@ -5136,7 +5144,13 @@
       "id": "handbook",
       "kind": "adapter",
       "owner": "platform",
-      "paths": ["apps/handbook/src/**", "scripts/docs-research.ts", "scripts/handbook.ts"],
+      "paths": [
+        "apps/handbook/src/**",
+        "scripts/docs-research.ts",
+        "scripts/guide-search.ts",
+        "scripts/handbook.ts",
+        "scripts/journeys/index.ts"
+      ],
       "publicEntries": [],
       "allowedDependencies": ["ui"],
       "capabilities": ["handbook-publishing"]

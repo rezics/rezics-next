@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { decisions, findDecisions, matches, type Choice } from '../../../../scripts/storybook/component-choices';
+import { matches } from '../../../../scripts/guide-search';
+import { decisions, findDecisions, type Choice } from '../../../../scripts/storybook/component-choices';
 import type { UiModule } from '../../../../scripts/storybook/ui-inventory';
 
 declare const __UI_MODULES__: UiModule[];

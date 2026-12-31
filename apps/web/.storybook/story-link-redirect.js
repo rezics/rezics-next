@@ -215,6 +215,14 @@
   const url = new URL(window.location.href);
   const path = /^\/(story|docs)\/([^/]+)$/.exec(url.searchParams.get('path') ?? '');
   const previous = path ? path[2] : url.searchParams.get('id');
+  // The former Docs entries were shared as both manager and standalone iframe URLs.
+  const journey = /^journeys(?:-(ratings|writing|catalogue|library|discovery|lists|capacity))?--docs$/.exec(previous);
+  if (journey && (!path || path[1] === 'docs')) {
+    const topic = journey[1];
+    const target = topic === 'capacity' ? '#large-collections' : topic ? topic + '/' : '';
+    window.location.replace('https://handbook.rezics.com/journeys/' + target);
+    return;
+  }
   // These groups moved from Web. Other pages-account-* stories still belong to the Website.
   const accountGroups = new Set([
     'account-site-data',

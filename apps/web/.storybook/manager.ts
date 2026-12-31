@@ -1,5 +1,6 @@
 import { addons } from 'storybook/manager-api';
 import './composed-globals';
+import './related-guides';
 
 // Keep all Web areas in reach before a reviewer chooses a branch.
 addons.setConfig({

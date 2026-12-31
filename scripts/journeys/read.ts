@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { childCatalogues } from '../../apps/web/.storybook/catalogues.ts';
 import { handbookRoute, slugHeading } from '../handbook.ts';
-import { managerId, storybookOrigin, type Journey, type JourneyDirectory } from './journeys.ts';
+import { handbookOrigin, journeysByStory, managerId, storybookOrigin, type JourneyDirectory } from './index.ts';
 
 const base = 'docs/journeys';
 export const journeyHome = base + '/README.md';
@@ -11,7 +11,7 @@ function handbookLink(source: string) {
   const [file, anchor] = source.split('#');
   const route = handbookRoute(file!);
   if (!route) throw new Error(`No Handbook page for ${source}`);
-  return 'https://handbook.rezics.com/' + (route === 'index' ? '' : route + '/') + (anchor ? '#' + anchor : '');
+  return handbookOrigin + '/' + (route === 'index' ? '' : route + '/') + (anchor ? '#' + anchor : '');
 }
 
 /** A child index stores the local ID. Only a composed Web manager URL carries its prefix. */
@@ -28,21 +28,24 @@ export function storybookTarget(href: string) {
     throw new Error(`Invalid Storybook catalogue or composed prefix: ${href}`);
   const catalogue = (standalone ?? composed)?.id ?? 'web';
   const story = composed ? id.slice(composed.id.length + 1) : id;
-  return { catalogue, story, kind, url: storybookOrigin + '/?path=/' + kind + '/' + managerId(catalogue, story) };
+  // Keep the authored example's visitor and other toolbar choices in every entry point.
+  if (standalone) {
+    url.pathname = '/';
+    url.searchParams.set('path', '/' + kind + '/' + managerId(catalogue, story));
+  }
+  return { catalogue, story, kind, url: url.href };
 }
 
 function oneLine(text: string) {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-// See the authoring example in apps/web/.storybook/README.md. Parse at the repository boundary.
-// Storybook gets only the resulting records and never needs filesystem access or a Markdown renderer.
-export function readJourneyDirectory(root: string, watch?: (path: string) => void): JourneyDirectory {
+// Parse the Handbook authoring format once for the site, CLI and Storybook backlinks.
+export function readJourneyDirectory(root: string): JourneyDirectory {
   const sources = new Map<string, string>();
   function read(file: string) {
     if (!sources.has(file)) {
       const path = join(root, file);
-      watch?.(path);
       sources.set(file, readFileSync(path, 'utf8').replaceAll('\r\n', '\n'));
     }
     return sources.get(file)!;
@@ -116,7 +119,7 @@ export function readJourneyDirectory(root: string, watch?: (path: string) => voi
         title,
         terms: aliases.split(' | '),
         access: context[1]!,
-        task: context[2]!,
+        task: context[2]!.replace(/\*\*([^*]+)\*\*/g, '$1'),
         steps,
         expected: oneLine(result),
         owner: { ...owner, heading: ownerHeading(owner.source) },
@@ -126,4 +129,15 @@ export function readJourneyDirectory(root: string, watch?: (path: string) => voi
     }
   }
   return { journeyTopics, journeys };
+}
+
+// Storybook needs only the names and addresses of the tasks that use each example.
+export function relatedGuides(root: string) {
+  const { journeys } = readJourneyDirectory(root);
+  return Object.fromEntries(
+    Array.from(
+      journeysByStory(journeys),
+      ([id, tasks]) => [id, Array.from(tasks, ({ title, url }) => ({ title, url }))] as const,
+    ),
+  );
 }

@@ -1,5 +1,6 @@
-import { matches } from './component-choices.ts';
+import { matches } from '../guide-search.ts';
 
+export const handbookOrigin = 'https://handbook.rezics.com';
 export const storybookOrigin = 'https://storybook.rezics.com';
 export const capacityTerms = [
   'capacity',
@@ -13,7 +14,8 @@ export const capacityTerms = [
 ];
 
 export function journeyPath(topic?: string) {
-  return topic ? `/docs/journeys-${topic}--docs` : '/docs/journeys--docs';
+  if (topic === 'capacity') return '/journeys/#large-collections';
+  return topic ? `/journeys/${topic}/` : '/journeys/';
 }
 
 type Reference = { label: string; source: string; url: string };
@@ -63,17 +65,21 @@ function storyId(word: string) {
 }
 
 // Keep the authored order, including all uses of one story in different tasks.
-export function indexJourneys(directory: JourneyDirectory) {
-  const { journeys, journeyTopics } = directory;
+export function journeysByStory(journeys: Journey[]) {
   const byStory = new Map<string, Set<Journey>>();
   for (const journey of journeys) {
     for (const { catalogue, story } of journey.steps) {
-      for (const id of [story, managerId(catalogue, story)]) {
-        if (!byStory.has(id)) byStory.set(id, new Set());
-        byStory.get(id)!.add(journey);
-      }
+      const id = managerId(catalogue, story);
+      if (!byStory.has(id)) byStory.set(id, new Set());
+      byStory.get(id)!.add(journey);
     }
   }
+  return byStory;
+}
+
+export function indexJourneys(directory: JourneyDirectory) {
+  const { journeys, journeyTopics } = directory;
+  const byStory = journeysByStory(journeys);
 
   function findJourneys(words: string[], scope?: string) {
     const candidates = scope ? journeys.filter((item) => inJourneyTopic(item, scope)) : journeys;
@@ -97,11 +103,22 @@ export function indexJourneys(directory: JourneyDirectory) {
     );
     if (headingMatches.length) return headingMatches;
 
-    const ids = words.filter((word) => word.includes('--')).map((word) => storyId(word).toLowerCase());
+    // A pasted URL identifies one catalogue entry. Allow partial IDs only while typing a bare name.
+    const ids = words
+      .filter((word) => word.includes('--'))
+      .map((word) => {
+        const id = storyId(word).toLowerCase();
+        return { id, linked: byStory.get(id), partial: !word.includes('/') };
+      });
     const text = words.filter((word) => !word.includes('--'));
     const results = candidates.filter((item) => {
       const { id, topic, title, terms, task, steps, capacity, expected, owner } = item;
-      if (!ids.every((id) => byStory.get(id)?.has(item) ?? steps.some(({ story }) => story.includes(id)))) return false;
+      if (
+        !ids.every(({ id, linked, partial }) =>
+          linked ? linked.has(item) : partial && steps.some(({ story }) => story.includes(id)),
+        )
+      )
+        return false;
       const extra = capacity ? [...capacityTerms, 'large collections', capacity] : [];
       return matches(
         [

@@ -1,10 +1,7 @@
-import directory from 'virtual:rezics-journeys';
-import { indexJourneys } from '../../../../scripts/storybook/journeys';
+import { matches } from '../../../../scripts/guide-search';
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { decisions, findDecisions, matches } from '../../../../scripts/storybook/component-choices';
-
-export const { findJourneys, journeyTopics, journeys } = indexJourneys(directory);
+import { decisions, findDecisions } from '../../../../scripts/storybook/component-choices';
 
 // The UI guide and the composed directory lead to the same comparisons.
 export function ComponentChoices() {
@@ -28,16 +25,10 @@ export function ComponentChoices() {
   ));
 }
 
-export function CatalogueSearch({
-  label,
-  placeholder,
-  query,
+function CatalogueSearch({
   count,
   onInput,
 }: {
-  label: string;
-  placeholder: string;
-  query?: string;
   count: number | undefined;
   onInput: (input: HTMLInputElement) => void;
 }) {
@@ -50,9 +41,8 @@ export function CatalogueSearch({
         type="search"
         data-catalogue-filter=""
         autoComplete="off"
-        aria-label={label}
-        defaultValue={query}
-        placeholder={placeholder}
+        aria-label="Filter examples"
+        placeholder="Filter examples by task or topic"
         onInput={(event) => onInput(event.currentTarget)}
       />
       <output>{status}</output>
@@ -77,7 +67,6 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
     const terms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const guide = input.closest('section')!;
     const tasks = new Set(findDecisions(terms).map(({ task }) => task));
-    const hasJourney = findJourneys(terms).length > 0;
     let count = 0;
     for (const nav of guide.querySelectorAll<HTMLElement>('nav[data-catalogue-links]')) {
       const before = count;
@@ -86,9 +75,7 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
         const start = count;
         for (const link of row.querySelectorAll('a')) {
           const label = `${group} ${link.getAttribute('aria-label') || link.textContent} ${link.title}`.toLowerCase();
-          const found = row.dataset.task
-            ? tasks.has(row.dataset.task)
-            : matches(label, terms) || (link.hasAttribute('data-journeys') && hasJourney);
+          const found = row.dataset.task ? tasks.has(row.dataset.task) : matches(label, terms);
           link.hidden = !found;
           if (found) count++;
         }
@@ -100,12 +87,7 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
   }
   return (
     <section ref={guideRef} data-catalogue-guide="" className="catalogue-examples" aria-label="Storybook examples">
-      <CatalogueSearch
-        label="Filter examples"
-        placeholder="Filter examples by task or topic"
-        count={matchesCount}
-        onInput={filter}
-      />
+      <CatalogueSearch count={matchesCount} onInput={filter} />
       {children}
     </section>
   );

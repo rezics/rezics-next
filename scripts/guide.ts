@@ -12,9 +12,10 @@ import {
 import { localDocumentLinks } from './docs-check.ts';
 import { sourceCallers, sourceImportReview } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
-import { capacityTerms, indexJourneys, inJourneyTopic, journeyPath, storybookOrigin } from './storybook/journeys.ts';
-import { readJourneyDirectory } from './storybook/read-journeys.ts';
-import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
+import { matches } from './guide-search.ts';
+import { capacityTerms, handbookOrigin, indexJourneys, inJourneyTopic, journeyPath } from './journeys/index.ts';
+import { readJourneyDirectory } from './journeys/read.ts';
+import { decisions, findDecisions } from './storybook/component-choices.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -201,11 +202,10 @@ async function guide(query: string, path?: string, all = false) {
   if (words[0]?.toLowerCase() === 'products') return { ...productGuide(words.slice(1)), context };
   const capacity = capacityTerms.includes(words[0]!.toLowerCase());
   if (capacity || words[0]?.toLowerCase() === 'journeys') {
-    const origin = storybookOrigin + '/?path=';
     const { findJourneys, journeyTopics } = indexJourneys(readJourneyDirectory(root));
     const results = findJourneys(words.slice(1), capacity ? 'capacity' : undefined);
     return {
-      guide: origin + journeyPath(capacity ? 'capacity' : undefined),
+      guide: handbookOrigin + journeyPath(capacity ? 'capacity' : undefined),
       ...(capacity
         ? {
             rule: 'docs/design/README.md#research-and-capacity',
@@ -214,7 +214,7 @@ async function guide(query: string, path?: string, all = false) {
         : {}),
       topics: journeyTopics
         .filter(({ id }) => !results.length || results.some((item) => inJourneyTopic(item, id)))
-        .map(({ id, title }) => ({ id, title, guide: origin + journeyPath(id) })),
+        .map(({ id, title }) => ({ id, title, guide: handbookOrigin + journeyPath(id) })),
       journeys: results.map(
         ({ id, title, topic, source, url, owner, access, task, expected, evidence, steps, capacity: boundary }) => ({
           id,

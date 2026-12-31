@@ -27,6 +27,18 @@ function resolveLink(path: string) {
   return location;
 }
 
+test('published journey bookmarks open the corresponding Handbook page without forwarding preview settings', () => {
+  const home = 'https://handbook.rezics.com/journeys/';
+  expect(resolveLink('/?path=/docs/journeys--docs&globals=theme:dark').href).toBe(home);
+  for (const topic of ['ratings', 'writing', 'catalogue', 'library', 'discovery', 'lists']) {
+    expect(resolveLink(`/?path=/docs/journeys-${topic}--docs`).href).toBe(home + topic + '/');
+  }
+  expect(resolveLink('/iframe.html?id=journeys-capacity--docs&viewMode=docs').href).toBe(home + '#large-collections');
+  for (const path of ['/story/journeys--docs', '/docs/journeys-other--docs']) {
+    expect(resolveLink('/?path=' + path).searchParams.get('path')).toBe(path);
+  }
+});
+
 test('installation bookmarks open the composed manager or the standalone REZICS Library canvas', () => {
   const id = 'hosts-launcher-package-install-review--changes-ready';
   expect(resolveLink(`/?path=/story/${id}`).searchParams.get('path')).toBe(`/story/library_${id}`);

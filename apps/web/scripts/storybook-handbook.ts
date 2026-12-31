@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseMarkdown } from '../../../scripts/docs-check.ts';
-import { storybookOrigin } from '../../../scripts/storybook/journeys.ts';
-import { storybookTarget } from '../../../scripts/storybook/read-journeys.ts';
+import { storybookOrigin } from '../../../scripts/journeys/index.ts';
+import { storybookTarget } from '../../../scripts/journeys/read.ts';
 
 type Entry = { id: string; type: string; tags: string[] };
 

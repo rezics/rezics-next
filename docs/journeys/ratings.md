@@ -1,6 +1,6 @@
 # Ratings and reviews
 
-[All journeys](README.md) · [Filter these examples in Storybook](https://storybook.rezics.com/?path=/docs/journeys-ratings--docs)
+[All journeys](README.md) · [Filter this topic](README.md?topic=ratings)
 
 Each link opens a separate sample. Stay in one example to follow a change, then use Back to return.
 The linked guides explain access and the checks needed in the product.

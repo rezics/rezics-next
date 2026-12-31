@@ -85,8 +85,8 @@ before updating [the metadata](../../src/stories/support/audio-samples.ts).
 
 ## Ratings and classification
 
-Follow [Ratings and reviews](https://storybook.rezics.com/?path=/docs/journeys-ratings--docs) for the
-question and community paths. [Tags and catalogue](https://storybook.rezics.com/?path=/docs/journeys-catalogue--docs)
+Follow [Ratings and reviews](../../../../docs/journeys/ratings.md) for the
+question and community paths. [Tags and catalogue](../../../../docs/journeys/catalogue.md#try-assess-a-tag)
 pairs the reading view with the assessment form.
 
 | Decision | Viewer | Story |

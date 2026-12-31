@@ -1,6 +1,6 @@
 # Lists and sharing
 
-[All journeys](README.md) · [Filter these examples in Storybook](https://storybook.rezics.com/?path=/docs/journeys-lists--docs)
+[All journeys](README.md) · [Filter this topic](README.md?topic=lists)
 
 Each link opens a separate sample. Stay in one example to follow a change, then use Back to return.
 The linked guides explain access and the checks needed in the product.
@@ -34,8 +34,8 @@ without exposing the contents of Mira’s list.
 use the curator’s note to identify it after a reorder.
 
 1. [Share from the grid](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--share-from-collection)
-2. [Read the shared entry](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--read-exact-occurrence)
-3. [Find it after a move](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--find-exact-occurrence-in-collection)
+2. [Read the shared entry](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--read-exact-occurrence&globals=visitor:guest)
+3. [Find it after a move](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--find-exact-occurrence-in-collection&globals=visitor:guest)
 
 Open the list again from the shared entry. The note still identifies the same appearance of The Little
 Prince even though its position changed.
@@ -113,7 +113,7 @@ Return to the latest message. The unsent note belongs to Tuesday readers and rem
 Prince. Return to the earlier note and check what a visitor sees.
 
 1. [Filter loaded favorites](https://storybook.rezics.com/?path=/story/interfaces-community-favorites--header-finder)
-2. [Check the public view](https://storybook.rezics.com/?path=/story/pages-library-saved-links--shared-links)
+2. [Check the public view](https://storybook.rezics.com/?path=/story/pages-library-saved-links--shared-links&globals=visitor:guest)
 
 Return to the earlier page and check the private match. The guest can open a shared link without
 seeing your note or search terms.
@@ -134,7 +134,7 @@ with the links a guest can open.
 
 1. [Browse Favorites](https://storybook.rezics.com/?path=/story/pages-library-saved-links--saved-items)
 2. [Review who can see each link](https://storybook.rezics.com/?path=/story/pages-library-saved-links--manage-favorites)
-3. [View the public links](https://storybook.rezics.com/?path=/story/pages-library-saved-links--shared-links)
+3. [View the public links](https://storybook.rezics.com/?path=/story/pages-library-saved-links--shared-links&globals=visitor:guest)
 
 Switch back to your list. Private notes and unshared items remain yours even when the same destination
 is visible in the guest view.

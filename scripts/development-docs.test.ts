@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { localDocumentLinks } from './docs-check.ts';
 import { handbookLinks } from './guide.ts';
+import { indexJourneys } from './journeys/index.ts';
+import { readJourneyDirectory } from './journeys/read.ts';
 
 const root = resolve(import.meta.dir, '..');
 
@@ -27,6 +29,21 @@ use [disclosure](reports.ts).
     'docs/products/model.md',
   ]);
   expect(lookup('new.ts')).toEqual(['docs/products/model.md']);
+});
+
+test('a pasted example finds every walkthrough and preserves the intended visitor for each step', () => {
+  const { findJourneys } = indexJourneys(readJourneyDirectory(root));
+  const story = 'discover-search-book-results--complete-book-list';
+  const link = 'https://storybook.rezics.com/?path=/story/' + story + '&globals=locale:zh-Hant';
+  const results = findJourneys([link]);
+  const lengths = results.find(({ id }) => id === 'choose-book-lengths');
+  const sharing = results.find(({ id }) => id === 'share-a-filtered-book-search');
+  expect(lengths?.steps[0]?.url).toBe('https://storybook.rezics.com/?path=/story/' + story + '&globals=visitor:guest');
+  expect(sharing?.steps[0]?.url).toBe('https://storybook.rezics.com/?path=/story/' + story);
+  expect(findJourneys(['字數多選'])[0]).toBe(lengths);
+  expect(findJourneys([story], 'ratings')).toHaveLength(0);
+  expect(findJourneys([link.replace('complete-book-list', 'complete-book')])).toHaveLength(0);
+  expect(findJourneys(['Find', 'a', 'long', 'book'], 'capacity')[0]?.id).toBe('find-books-by-tags');
 });
 
 function reachableFrom(start: string, pages: Set<string>) {

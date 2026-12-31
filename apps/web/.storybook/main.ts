@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig, type UserConfig } from 'vite';
-import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
+import { relatedGuides } from '../../../scripts/journeys/read.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { browserChunkName } from '../scripts/browser-chunks.ts';
 import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
@@ -55,7 +55,12 @@ if (result.error) throw result.error;
 if (result.status !== 0) throw new Error(`Could not generate the application route tree (exit ${result.status}).`);
 
 const config: StorybookConfig = {
-  managerHead: preserveStoryLinks,
+  managerHead(head) {
+    const html = preserveStoryLinks(head);
+    if (testBuild) return html;
+    const guides = JSON.stringify(relatedGuides(resolve(app, '../..'))).replaceAll('<', '\\u003c');
+    return html + `<script type="application/json" id="related-guides">${guides}</script>`;
+  },
   previewHead: preserveStoryLinks,
   framework: {
     name: '@storybook/react-vite',
@@ -87,7 +92,6 @@ const config: StorybookConfig = {
       locales: 'en',
       order: [
         'Overview',
-        'Journeys',
         'Design Foundations',
         'Zones',
         [
@@ -398,17 +402,6 @@ const config: StorybookConfig = {
     // Keep the grouped preview messages separate from the app's per-message build output.
     const previewMessages = resolve(app, '.temp/storybook-paraglide');
     config.plugins.push(
-      {
-        name: 'rezics-journeys',
-        resolveId(id) {
-          if (id === 'virtual:rezics-journeys') return '\0' + id;
-        },
-        load(id) {
-          if (id !== '\0virtual:rezics-journeys') return;
-          const directory = readJourneyDirectory(resolve(app, '../..'), (path) => this.addWatchFile(path));
-          return 'export default ' + JSON.stringify(directory);
-        },
-      },
       ...appMessagePlugin(app, {
         ...webMessages,
         project: resolve(app, 'project.inlang'),

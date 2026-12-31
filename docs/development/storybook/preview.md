@@ -41,11 +41,11 @@ Device and standalone component catalogues keep their own state.
 
 ## Agent access
 
-Use Web’s **Journeys** or [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs).
-`bun run guide journeys` searches the same ordered tasks by topic ID, task, Chinese terms, story ID or URL.
-Back restores the filtered task. Each story has its own data, so follow a write and its result in one preview.
+Use [Reader journeys](../../journeys/README.md) or `bun run guide journeys` with a task,
+heading, Chinese term, story ID or URL. **Guides** on the Web toolbar links a story to all
+its walkthroughs. Follow a write and its result in one example.
 
-[Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) and
+[Large collections](../../journeys/README.md#large-collections) and
 `bun run guide capacity` show the [first omitted item](../../design/README.md#research-and-capacity)
 and expected outcome.
 

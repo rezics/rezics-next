@@ -21,6 +21,7 @@ import {
   translationCatalogue,
 } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
+import { storyVisitor } from '../../support/visitor';
 import { bookShelfVisit } from './book-shelf-visit';
 import {
   almanacCatalogue,
@@ -172,7 +173,7 @@ export const CoastalArchives: Story = {
       scenario={browseBooks}
     />
   ),
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, globals }) => {
     await waitFor(
       () => {
         const tags = canvasElement.querySelectorAll('[data-book-tag][data-matched]');
@@ -181,6 +182,14 @@ export const CoastalArchives: Story = {
           reviewId(7603),
         ]);
         expect(tags[0]).toBeVisible();
+        const row = tags[0]!.closest('[data-search-hit]')!;
+        const shelf = row.querySelector<HTMLAnchorElement>('[data-slot="feed-library-action"]');
+        if (storyVisitor(globals) === 'Signed In') {
+          expect(shelf).toBeVisible();
+          expect(shelf?.pathname).toContain(reviewBooks[1]!.id);
+          expect(new URLSearchParams(shelf!.search).get('slot')).toBe('collections');
+          expect(shelf?.querySelector('svg')).toBeVisible();
+        } else expect(shelf).toBeNull();
       },
       { timeout: 15000 },
     );

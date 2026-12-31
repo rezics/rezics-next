@@ -1,11 +1,10 @@
 # Reader journeys
 
-Choose a task and open the example closest to your question. Each Storybook link starts with fresh
-sample data. Follow a change and its result inside one example. Back retraces your changes
-before returning to the guide.
+Each step opens a fresh Storybook example. Make a change and check its result in the same
+example. Use Back to return here.
 
-For instance, [try a long book search](discovery.md#try-find-books-by-tags). Open the filtered
-results, remove just Warfare and check which books now match.
+Try [finding a long book](discovery.md#try-find-books-by-tags). Remove just Warfare from the
+filtered results and see which books now match.
 
 ## Choose a topic
 
@@ -19,8 +18,16 @@ results, remove just Warfare and check which books now match.
 
 ## Find a task from a link
 
-Paste a story link into [Filter journeys](https://storybook.rezics.com/?path=/docs/journeys--docs)
-or use the same words in the repository. A single example can belong to several tasks.
+In **Filter journeys**, enter a task, a guide heading or a Storybook link. Choose a topic to
+narrow the matches. **Walkthrough** opens the permanent link to a task. Back returns to the
+selected step and filter.
+
+One example can belong to several tasks. For instance, the
+[book catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+lets you [choose two lengths](discovery.md#try-choose-book-lengths) or
+[share a search](discovery.md#try-share-a-filtered-book-search). Open **Guides** in the
+Storybook toolbar to see both. On a phone, tap the open book icon. The repository command
+accepts the same search terms.
 
 ```sh
 bun run guide journeys "Find a long book"
@@ -35,6 +42,6 @@ For identity and access across products, see [how product boundaries work](../pr
 ## Large collections
 
 Start with [a rating question in the last community](ratings.md#try-find-a-rating-question-across-communities).
-Try the [large collection examples](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs)
+Use [Filter large collections](README.md?topic=capacity)
 or run `bun run guide capacity` to find a case beyond the first page. Compare the
 [complete operation](../architecture/scale.md#from-a-step-to-a-complete-result) with its preview.

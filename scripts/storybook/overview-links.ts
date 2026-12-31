@@ -70,11 +70,6 @@ function catalogueReturn() {
   return { path: saved.path, occurrence: saved.occurrence, query: typeof saved.query === 'string' ? saved.query : '' };
 }
 
-// A filtered directory needs its query before React can mount the link we are returning to.
-export function catalogueQuery(): string {
-  return catalogueReturn()?.query ?? '';
-}
-
 export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query: string) => void) {
   if (!guide) return;
   const saved = catalogueReturn();
@@ -83,8 +78,6 @@ export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query:
   if (!link || !guide.contains(link)) return;
   if (saved.query) filter?.(saved.query);
   if (link.closest('[hidden]')) return;
-  const task = link.closest<HTMLDetailsElement>('details[data-journey]');
-  if (task) task.open = true;
   link.focus({ preventScroll: true });
   link.scrollIntoView({ block: 'center' });
 }
