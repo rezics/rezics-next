@@ -1,9 +1,17 @@
-import { expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { audit } from './audit.ts';
 
-test('offline paths separate optional sources, paired restrictions and extra host requirements', async () => {
-  const report = await audit();
-  const tool = (name: string) => report.tools.find((entry) => entry.name === name)!;
+let report: Awaited<ReturnType<typeof audit>>;
+beforeAll(async () => {
+  report = await audit();
+});
+
+const tool = (name: string) => report.tools.find((entry) => entry.name === name)!;
+const path = (name: string, selection: string) =>
+  tool(name).pairing.paths.find((entry) => entry.selection === selection)!;
+const scopes = (name: string) => tool(name).pairing.paths[0]?.scopes?.toSorted();
+
+test('offline paths separate optional sources, paired restrictions and extra host requirements', () => {
   const paths = tool('reading_choices').pairing.paths;
   const selected = (source: string) => paths.find((path) => path.selection === source)!.scopes;
   expect(selected('catalogue')).toEqual(['agent_subjects:read']);
@@ -39,4 +47,72 @@ test('offline paths separate optional sources, paired restrictions and extra hos
   expect(report.pairing.manualOnly).toContain('notification_preference_set');
   expect(report.pairing.guestWithoutPairing).toContain('knowledge_public_export');
   expect(report.separateHosts.some((host) => host.tools.includes('discussion_publish'))).toBe(true);
+});
+
+test('a publication watch and an exact placement can read a release without private Studio authority', () => {
+  expect(path('changes_check', 'publication')).toMatchObject({
+    operations: ['hosted_catalogue.get'],
+    scopes: ['agent_progress:read'],
+  });
+  expect(path('changes_check', 'publication with chapter')).toMatchObject({
+    operations: ['hosted_catalogue.get', 'hosted_catalogue.resolve_metadata'],
+    scopes: ['agent_progress:read'],
+  });
+  expect(path('changes_check', 'manuscript').scopes).toEqual(['agent_studio:read']);
+  expect(tool('studio_placement').pairing.status).toBe('partial');
+  expect(path('studio_placement', 'publication').scopes).toEqual(['agent_progress:read']);
+  expect(path('studio_placement', 'private manuscript structure').missingAction).toContain('manuscript:revise');
+  expect(path('studio_placement', 'private Post structure').missingAction).toContain('post:revise');
+});
+
+test('bookmark lookup, opening a passage and verifying a save have distinct native links', () => {
+  expect(path('library_hosted_bookmarks', 'directory').operations).toEqual(['passage_bookmarks.directory']);
+  expect(path('library_hosted_bookmarks', 'edition').operations).toEqual(['passage_bookmarks.list']);
+  for (const name of ['library_hosted_bookmark_open', 'library_hosted_bookmark_preview']) {
+    expect(tool(name).pairing.paths[0]).toMatchObject({
+      operations: ['hosted_catalogue.occurrence_body', 'passage_bookmarks.list'],
+      scopes: ['agent_progress:read'],
+    });
+  }
+  expect(path('library_hosted_bookmark_preview', 'prepare bookmark save')).toMatchObject({
+    operations: ['hosted_catalogue.occurrence_body', 'passage_bookmarks.list'],
+    scopes: ['agent_progress:read', 'agent_progress:write'],
+  });
+  expect(tool('library_hosted_bookmark_save').pairing.paths[0]).toMatchObject({
+    operations: ['passage_bookmarks.list', 'passage_bookmarks.save'],
+    scopes: ['agent_progress:read', 'agent_progress:write'],
+  });
+});
+
+test('an editable goal preview checks write permission without linking to a PUT request', () => {
+  const both = ['agent_progress:read', 'agent_progress:write'];
+  expect(path('library_yearly_goal', 'read target').scopes).toEqual(['agent_progress:read']);
+  expect(path('library_yearly_goal', 'prepare target change')).toMatchObject({
+    operations: ['library_yearly_goal.read'],
+    scopes: both,
+  });
+  const update = report.operations.find(({ operationId }) => operationId === 'library_yearly_goal.update')!;
+  expect(update.pairedTools).toEqual(['library_yearly_goal_clear', 'library_yearly_goal_save']);
+  expect(tool('library_yearly_goal_clear').profiles.paired?.access).toBe('discard');
+  expect(scopes('library_yearly_goal_progress')).toEqual(['agent_progress:read']);
+});
+
+test('restoring an entry checks the current Subject separately from the status audience', () => {
+  const both = ['agent_library:read', 'agent_library:write'];
+  expect(path('library_entry_restore_preview', 'public Subject').scopes).toEqual(['agent_library:read']);
+  expect(path('library_entry_restore', 'public Subject').scopes).toEqual(both);
+  expect(path('library_entry_restore', 'nonpublic Subject')).toMatchObject({
+    action: ['library_entry_state_history.review', 'subject:read'],
+    also: [['library_entry_state_history.restore', 'subject:read']],
+    scopes: [...both, 'agent_subjects:read'],
+  });
+  expect(report.pairing.manualOnly).toContain('library_operation_restore_entry');
+});
+
+test('table citations need note reads while plain table reads and a creation receipt stay independent', () => {
+  expect(scopes('knowledge_table')).toEqual(['agent_tables:read']);
+  expect(scopes('knowledge_table_prepare_create')).toEqual(['agent_notes:read']);
+  expect(scopes('knowledge_table_create')).toEqual(['agent_notes:read', 'agent_tables:create']);
+  expect(scopes('knowledge_table_prepare_revision')).toEqual(['agent_notes:read', 'agent_tables:read']);
+  expect(scopes('knowledge_table_revise')).toEqual(['agent_notes:read', 'agent_tables:read', 'agent_tables:revise']);
 });

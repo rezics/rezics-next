@@ -48,6 +48,27 @@ bun --no-env-file examples/agents/audit.ts --json |
   jq '.operations[] | select(.pairing and (.pairedTools | length == 0)) | {operationId, tools, pairing}'
 ```
 
+## Check a specific selection
+
+Start with the exact tool. Its `operations` list identifies requests that the selected branch can
+send. Each `action` check gives the operation ID followed by the native actions required there.
+`also` lists further checks that must hold together. A preview can check permission for a future
+command without sending that command. Only request links appear in the reverse lookup.
+
+```sh
+bun --no-env-file examples/agents/audit.ts --tool library_yearly_goal
+bun --no-env-file examples/agents/audit.ts --operation library_yearly_goal.update
+bun --no-env-file examples/agents/audit.ts --scope agent_tables:revise
+```
+
+| Selection | How to read the result |
+| --- | --- |
+| [Published Book](watch.md) | `changes_check` reads the current publication. A selected chapter adds exact occurrence metadata. Both use `agent_progress:read`. The manuscript branch uses `agent_studio:read`. A paired `studio_placement` or `studio_languages` can inspect a publication. For a draft use `studio_outline` with Studio access. |
+| [Passage bookmark](../../packages/client/src/agent/hosted-bookmarks.ts) | Directory and edition are alternative name lists. Opening or previewing a bookmark also checks the released chapter body. Progress read covers these checks. Preparing a save command also needs progress write. Saving verifies the result against the private list. |
+| [Yearly goal](../../packages/client/src/agent/reading-goals.ts) | Reading a target or checking progress needs `agent_progress:read`. Preparing an actionable change also checks `agent_progress:write`. Only save and clear send the update. Both need readback and clear requires discard access. |
+| [Prior Library status](library-entries.md#restore-a-prior-status) | A preview needs Library read. Restoring adds Library write. If the Subject requires private disclosure, review and restore each need `agent_subjects:read`. Independently, restoring a public status needs publish access and `publicChangeConfirmed:true`. Restoring a deleted entry uses a different operation outside pairing. |
+| [Research table](../../packages/client/src/agent/knowledge-table.ts) | Listing and opening tables use `agent_tables:read`. Preparing a new cited table reads the selected notes with `agent_notes:read`. Saving adds `agent_tables:create`. Preparing a revision needs note and table reads, and saving the full revision adds `agent_tables:revise`. |
+
 ## Interpret coverage
 
 - `topics` joins registered topics, indexed guides and skill directories. A matched skill has
@@ -63,8 +84,7 @@ bun --no-env-file examples/agents/audit.ts --json |
   `partial` means only some selections qualify. For instance, a personal grant can inspect
   a Collection designation. Inspecting a catalogue designation or issuing or withdrawing
   either endorsement requires another channel. `outside` lists operations missing from
-  the grant. An `action` array names the operation followed by the native actions this input
-  requires. A presence filter consults Library records, copies and reading sessions.
+  the grant. A presence filter consults Library records, copies and reading sessions.
   Ordered shelves and FULL assignments by label need Library and progress reads.
   Looking up label names by Subject or reading shelf totals needs only Library access.
   Ordering by personal score also needs `rating:vote`, which personal grants exclude.
