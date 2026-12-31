@@ -3,7 +3,8 @@ import type { Pool, PoolClient } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { requireJsonObject } from '../database/json.ts';
 import { withConnection } from '../database/pool.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerSemanticMaintenance } from './maintenance-work.ts';
+import advanceHome from './identity-scope-repair-home.sql';
 import type { WorkContext } from '../work/registry.ts';
 import {
   currentCommand,
@@ -1013,11 +1014,9 @@ async function receivingCustody(
 /** Retirement effects retain the exact predecessor even after a successor replaces its summary. */
 function retirementEvent(
   tx: CommandTransaction,
-  key: S.IdentityScopeKey,
   row: Head,
   phase: 'retiring' | 'directory-released' | 'dependency-removed' | 'retired',
 ): CommandEvent {
-  const address = identityScopeAddress(key);
   recordIdentityEpochNativeCommit(
     tx,
     phase === 'directory-released' ? 'identity-scope-directory-release' : 'identity-scope-retirement',
@@ -1025,8 +1024,6 @@ function retirementEvent(
   return {
     type: IDENTITY_SCOPE_RETIREMENT,
     data: {
-      sourceKey: address.source,
-      scope: address.scope,
       registration: row.registration,
       captureId: row.capture_id,
       phase,
@@ -1148,7 +1145,7 @@ async function releaseDirectory(
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [...values, currentCommand(tx).transactionId],
     );
-    return { value: 'released', events: [retirementEvent(tx, key, row, 'directory-released')] };
+    return { value: 'released', events: [retirementEvent(tx, row, 'directory-released')] };
   });
   if (!issued.value) return false;
   if (issued.value === 'released') onProgress?.(issued.transactionId);
@@ -2131,7 +2128,7 @@ export function createIdentityScopedObservations(
         )
       ).rows[0] as Dependency | undefined;
       const value = { row, active, dependency, changed };
-      return changed ? { value, events: [retirementEvent(tx, input.key, row, 'retiring')] } : noEffect(value);
+      return changed ? { value, events: [retirementEvent(tx, row, 'retiring')] } : noEffect(value);
     });
     if (!snapshot.value) return fail('summary_missing', measured);
     const { row, active, dependency, changed } = snapshot.value;
@@ -2170,7 +2167,7 @@ export function createIdentityScopedObservations(
             [...params(input.key), row.registration, dependency.dependency],
           );
           return removed.rowCount
-            ? { value: true, events: [retirementEvent(tx, input.key, locked, 'dependency-removed')] }
+            ? { value: true, events: [retirementEvent(tx, locked, 'dependency-removed')] }
             : noEffect(false);
         },
       );
@@ -2228,7 +2225,7 @@ export function createIdentityScopedObservations(
           );
           return {
             value: { status: 'retired', work: measured },
-            events: [retirementEvent(tx, input.key, locked, 'retired')],
+            events: [retirementEvent(tx, locked, 'retired')],
           };
         },
       ),
@@ -2672,20 +2669,10 @@ async function repairCursor<T>(pool: Pool, body: (client: PoolClient) => Promise
   });
 }
 
-export async function nextIdentityScopeRepairHomes(pool: Pool): Promise<number[]> {
-  return repairCursor(pool, async (tx) => {
-    const row = (
-      await tx.query<{ next_home: number }>(
-        'SELECT next_home FROM semantic.identity_scope_repair_cursor WHERE partition_no=0 FOR UPDATE',
-      )
-    ).rows[0];
-    if (!row) throw unavailable();
-    const homes = Array.from({ length: 16 }, (_, i) => (row.next_home + i) % 4096);
-    await tx.query('UPDATE semantic.identity_scope_repair_cursor SET next_home=$1 WHERE partition_no=0', [
-      (row.next_home + 16) % 4096,
-    ]);
-    return homes;
-  });
+export async function nextIdentityScopeRepairHome(pool: Pool): Promise<number> {
+  const row = await withConnection(pool, (client) => advanceHome.run(client, {}));
+  if (row?.home == null) throw unavailable();
+  return row.home;
 }
 
 export async function nextIdentityScopeRepairTarget(pool: Pool, partition: number): Promise<S.IdentityScopeKey | null> {
@@ -2715,7 +2702,7 @@ export async function nextIdentityScopeRepairTarget(pool: Pool, partition: numbe
   });
 }
 
-/** Retained fair repair shares the native maintenance queue; workflow arguments contain only a home. */
+/** The selected source and its observations stay in the native maintenance frame. */
 export async function advanceScheduledIdentityScopeRepair(
   { pool, env }: Pick<WorkContext, 'pool' | 'env'>,
   key: S.IdentityScopeKey,
@@ -2726,34 +2713,18 @@ export async function advanceScheduledIdentityScopeRepair(
   );
 }
 
-export async function registerIdentityScopedObservationWork({ pool, client, env }: WorkContext): Promise<void> {
-  const homePage = DBOS.registerStep(() => nextIdentityScopeRepairHomes(pool), {
-    name: 'semantic.identityScopes.homes',
+export async function registerIdentityScopedObservationWork(context: WorkContext): Promise<void> {
+  await registerSemanticMaintenance(context, 'identity_scopes', () => {
+    let home: number | undefined;
+    let selected: S.IdentityScopeKey | null = null;
+    return async () => {
+      home ??= await nextIdentityScopeRepairHome(context.pool);
+      selected ??= await nextIdentityScopeRepairTarget(context.pool, home);
+      // The cursor transaction is closed before capture can open another home.
+      if (selected) await advanceScheduledIdentityScopeRepair(context, selected);
+      return true;
+    };
   });
-  const step = DBOS.registerStep(
-    async (partition: number) => {
-      const selected = await nextIdentityScopeRepairTarget(pool, partition);
-      // Release the cursor transaction before native capture/enrollment opens any other home.
-      if (selected) await advanceScheduledIdentityScopeRepair({ pool, env }, selected);
-    },
-    { name: 'semantic.identityScopes.page', retriesAllowed: true, maxAttempts: 3 },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      for (const home of await homePage()) await step(home);
-    },
-    { name: 'semantic.identityScopes.repair' },
-  );
-  await client.applySchedules([
-    {
-      scheduleName: 'semantic.identityScopes.every-minute',
-      workflowName: 'semantic.identityScopes.repair',
-      schedule: '* * * * *',
-      queueName: 'maintenance',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-    },
-  ]);
 }
 
 /** Source-owned unsafe receiving, also used for exact closed-attempt cancellation reconciliation. */

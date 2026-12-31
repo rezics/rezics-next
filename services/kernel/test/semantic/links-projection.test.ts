@@ -99,6 +99,7 @@ test('coordinate delivery reads each sibling revision by its exact consumer rece
       });
       expect(await readSource.run(tx, { ...input, consumer: 'semantic_erasure_locator' })).toBeNull();
       expect(await readSource.run(tx, { ...input, source: `${source}0` })).toBeNull();
+      expect(await readSource.run(tx, { ...input, position: '0' + input.position })).toBeNull();
     }
   } finally {
     await tx.query('ROLLBACK');

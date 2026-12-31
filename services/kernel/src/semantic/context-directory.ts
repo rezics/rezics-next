@@ -1,5 +1,5 @@
 import { semanticDirectoryTypes } from './effect-types.ts';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { registerSemanticMaintenance } from './maintenance-work.ts';
 import { createHash } from 'node:crypto';
 import { noEffect, runCommand } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
@@ -439,32 +439,12 @@ export function contextDirectoryEffect(pool: Pool, clock?: () => Date, accessPor
 
 export async function registerContextDirectoryWork(context: WorkContext, accessPort?: ContextAccessPort) {
   const port = accessPort ?? contextAccess();
-  const page = DBOS.registerStep(
-    async () => {
-      // The partial index returns the next unfinished home. It is technical native progress, never a user result.
-      const home = await nextDirectoryHome(context.pool, context.clock, port);
-      if (home === undefined) return true;
-      await stepContextDirectory(context.pool, home, context.clock, port);
-      return false;
-    },
-    { name: 'semantic.contextDirectory.page', retriesAllowed: true, maxAttempts: 3 },
-  );
-  DBOS.registerWorkflow(
-    async () => {
-      for (let step = 0; step < 100; step++) if (await page()) break;
-    },
-    { name: 'semantic.contextDirectory.prepare' },
-  );
-  await context.client.applySchedules([
-    {
-      scheduleName: 'semantic.contextDirectory.prepare',
-      workflowName: 'semantic.contextDirectory.prepare',
-      schedule: '* * * * *',
-      queueName: 'maintenance',
-      cronTimezone: 'UTC',
-      automaticBackfill: false,
-    },
-  ]);
+  await registerSemanticMaintenance(context, 'context_directory', () => async () => {
+    const home = await nextDirectoryHome(context.pool, context.clock, port);
+    if (home === undefined) return false;
+    await stepContextDirectory(context.pool, home, context.clock, port);
+    return true;
+  });
 }
 
 /** The index/cursor key is a bounded prefix, never a replacement label. Native matching uses the full value. */

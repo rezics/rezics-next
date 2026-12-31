@@ -65,10 +65,11 @@ Partition summaries carry committed scoped reader revisions, never max allocated
 `createIdentityScopedObservations(pool)` publishes the native `register`, `arm`, `finish`, `revalidate`,
 `repair` and `retire` declarations in `identity-scope-types.ts`. Registration retains complete Source capture
 frontiers and inverse enrollment; pre-arm receiving commits the exact attempt obligation and reader revision
-together. The existing maintenance queue revisits one pending scope per selected home, with retained circular
-cursors so an unavailable scope does not prevent another scope's repair. Each scheduled turn opens the existing
-Source maintenance frame for that scope's native association and seal revalidation. Its Library plan and page
-keep their separate declared step allowance. Public structural capture is owned by `identity-scoped-public-source.ts`;
+together. [Native maintenance](runtime.md#worker-lifecycle) advances the circular home cursor one page at a
+time. Within each selected home a second circular cursor chooses a pending scope. The worker releases both
+cursor transactions before opening the Source maintenance frame for association and seal revalidation.
+A retry reuses the selected scope. Stopping between pages leaves the next home unclaimed. The Library plan and
+page keep their separate declared step allowance. Public structural capture is owned by `identity-scoped-public-source.ts`;
 the opaque handle only locates its committed native records. Commands that open, export, advance or complete
 the capture emit only the capture ID, version and phase. Replaying a committed page is read-only. The public
 Source locator checks the current home and native commit without acquiring the Library output adapter.
@@ -97,8 +98,11 @@ retirement. A delayed step cannot retire a newer registration. Retirement yields
 after it is retired may the ordinary registration path install the successor, with another current native fence
 check. This lifecycle preserves completed public output and grants no authority to purge the old native capture.
 
-Retirement mutations emit `identity-scope.retirement.v1` owner events for the initial transition,
-directory release, local dependency removal and final retirement; each retains its existing native commit purpose.
+The native association retains the exact source key and caller scope. Directory and association events
+carry only the native transaction ID and, for an association, its phase. Retirement mutations emit
+`identity-scope.retirement.v1` for the initial transition, directory release, local dependency removal and
+final retirement. Each event carries the registration, capture ID and phase of the original attempt.
+Each mutation retains its native commit purpose.
 Repeated, blocked and unchanged reads use `noEffect`, never a mutation. Replacement and native hold authority stay
 under their existing locks; directory release creates no bridge on a blocked read.
 

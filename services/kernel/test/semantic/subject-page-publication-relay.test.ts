@@ -640,7 +640,10 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
   expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
   const repairs = (await observed(target)).filter((e) => BigInt(e.sequence) === before + 1n);
   expect(repairs).toHaveLength(4);
-  expect(new Set(repairs.map((e) => e.subject))).toEqual(new Set([...late.subjects.values()].map((s) => s.id)));
+  expect(repairs.every((event) => event.type === repairType && event.subject === undefined)).toBe(true);
+  expect(new Set(repairs.map((event) => (event.data as { subject: SubjectKey }).subject.id))).toEqual(
+    new Set([...late.subjects.values()].map((s) => s.id)),
+  );
   expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
   expect(await position()).toBe(before + 1n);
 }, 60_000);

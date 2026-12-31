@@ -463,7 +463,7 @@ async function recordInitialComponents(
       if (row?.applied !== true) throw new IndirectSubjectBirth();
     };
   } else if ((await initializeComponents.run(tx, opening))?.applied !== true) return false;
-  appendDependencyDeltas(input.outbox, deltas);
+  appendDependencyDeltas(input.outbox, deltas, true);
   return true;
 }
 
@@ -569,22 +569,24 @@ async function dependencies(
       time: { effectiveAt: time.effectiveAt, evidence: time.evidence },
     });
   }
-  appendDependencyDeltas(outbox, deltas);
+  appendDependencyDeltas(outbox, deltas, currentCommand(tx).basis !== null);
 }
 
-function appendDependencyDeltas(outbox: CommandEvent[], deltas: readonly DependencyDelta[]) {
+function appendDependencyDeltas(outbox: CommandEvent[], deltas: readonly DependencyDelta[], attributed: boolean) {
   // Pack consecutive component deltas without spending one envelope per component.
-  // This keeps the native write cap compatible with the ordinary command event cap.
+  // Birth companions keep the original Subject. Maintenance uses the typed
+  // delta for routing and must still split groups at each Subject boundary.
   for (const delta of deltas) {
     const last = outbox.at(-1);
-    if (last?.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED && last.subject === delta.subject.id) {
+    const subject = attributed ? delta.subject.id : undefined;
+    if (last?.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED && last.subject === subject) {
       const payload = last.data as { deltas: DependencyDelta[] };
-      if (payload.deltas.length < 16) {
+      if (payload.deltas[0]?.subject.id === delta.subject.id && payload.deltas.length < 16) {
         payload.deltas.push(delta);
         continue;
       }
     }
-    outbox.push({ type: SUBJECT_PAGE_DEPENDENCIES_CHANGED, subject: delta.subject.id, data: { deltas: [delta] } });
+    outbox.push({ type: SUBJECT_PAGE_DEPENDENCIES_CHANGED, ...(subject && { subject }), data: { deltas: [delta] } });
   }
 }
 async function recordTransitions(
@@ -884,7 +886,6 @@ function repairEvent(
 ): CommandEvent {
   return {
     type: SUBJECT_PAGE_REPAIR_REQUESTED,
-    subject: subject.id,
     data: { subject, owner, changeId, eventId, time },
   };
 }
@@ -1432,9 +1433,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
           await enqueueSubjectPageRepair(tx, { subject, cause: 'missing-proof' });
           return {
             value: null,
-            events: [
-              { type: SUBJECT_PAGE_REPAIR_QUEUED, subject: subject.id, data: { subject, cause: 'missing-proof' } },
-            ],
+            events: [{ type: SUBJECT_PAGE_REPAIR_QUEUED, data: { subject, cause: 'missing-proof' } }],
           };
         });
       return result;

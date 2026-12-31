@@ -14585,6 +14585,18 @@ CREATE UNLOGGED TABLE semantic.link_read_demand (
 
 
 --
+-- Name: maintenance_slot; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.maintenance_slot (
+    task text NOT NULL,
+    slot bigint NOT NULL,
+    CONSTRAINT maintenance_slot_slot_check CHECK ((slot >= 0)),
+    CONSTRAINT maintenance_slot_task_check CHECK ((task = ANY (ARRAY['book_cards'::text, 'context_directory'::text, 'identity_scopes'::text])))
+);
+
+
+--
 -- Name: merge_member; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -17869,6 +17881,14 @@ ALTER TABLE ONLY semantic.kind_type_evidence_body
 
 ALTER TABLE ONLY semantic.link_read_demand
     ADD CONSTRAINT link_read_demand_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: maintenance_slot maintenance_slot_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.maintenance_slot
+    ADD CONSTRAINT maintenance_slot_pkey PRIMARY KEY (task);
 
 
 --

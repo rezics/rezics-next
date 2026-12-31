@@ -676,7 +676,7 @@ test('funded real initial registration commits capture and ready associations wi
       [s.evidence.native.partition, s.evidence.native.position.toString(), IDENTITY_SCOPE_NATIVE_ASSOCIATED],
     )
   ).rows[0];
-  expect(event.data).toMatchObject({ phase: 'ready', transactionId: s.evidence.native.transactionId });
+  expect(event.data).toEqual({ phase: 'ready', transactionId: s.evidence.native.transactionId });
   await frame(async (context) => {
     const replay = await s.observations.register({
       key: s.key,

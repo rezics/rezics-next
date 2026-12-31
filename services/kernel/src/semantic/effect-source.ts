@@ -20,31 +20,35 @@ export function coordinateSemanticEffect(
     coordinateInput: {
       types: effect.types,
       async run(event: EffectCoordinates) {
-        // Book creation cannot invalidate an earlier rendition.
-        if (event.type === emptyType) return;
         const workflowId = DBOS.workflowID;
         if (!workflowId) throw new TypeError('Missing Semantic delivery workflow');
-        const row = await withBoundedReadConnection(pool, deadlineFor(15_000), (client) =>
-          readSource.run(client, {
-            workflow_id: workflowId,
-            consumer: effect.name,
-            position: event.sequence,
-            event_type: event.type,
-            source: event.source,
-          }),
-        );
-        if (row?.state === 'completed' && row.coordinateOnly) return;
-        if (row?.state !== 'open' || row.payloadState !== 'present')
-          throw new TypeError('Missing original Semantic delivery slot');
-        await effect.run({
-          ...event,
-          ...(row.subject === null ? {} : { subject: row.subject }),
-          data: {
-            ...(row.target === null ? {} : { id: row.target }),
-            ...(row.kind === null ? {} : { kind: row.kind }),
-            ...(row.accountId === null ? {} : { accountId: row.accountId }),
-          },
-        });
+        try {
+          const row = await withBoundedReadConnection(pool, deadlineFor(15_000), (client) =>
+            readSource.run(client, {
+              workflow_id: workflowId,
+              consumer: effect.name,
+              position: event.sequence,
+              event_type: event.type,
+              source: event.source,
+            }),
+          );
+          if (row?.state === 'completed' && row.coordinateOnly) return;
+          if (row?.state !== 'open' || row.payloadState !== 'present') throw new Error('Missing original delivery');
+          // A birth cannot invalidate an earlier Book card. Its slot still needs the original receipt.
+          if (event.type === emptyType) return;
+          await effect.run({
+            ...event,
+            ...(row.subject === null ? {} : { subject: row.subject }),
+            data: row.continuation ?? {
+              ...(row.target === null ? {} : { id: row.target }),
+              ...(row.kind === null ? {} : { kind: row.kind }),
+              ...(row.accountId === null ? {} : { accountId: row.accountId }),
+            },
+          });
+        } catch {
+          // The SDK persists thrown values, including native query details and nested causes.
+          throw new Error('Semantic delivery did not complete');
+        }
       },
     },
   };
