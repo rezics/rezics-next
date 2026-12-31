@@ -1,7 +1,8 @@
 import { Check } from 'typebox/schema';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { checkMediaImportRequest, type MediaImportRequest } from '@rezics/definitions/media-import';
-import { createImportTransport, ImportTransportError } from '../api/import-client.ts';
+import type { BatchWriteRequest } from '@rezics/definitions/bulk';
+import type { MediaImportRequest } from '@rezics/definitions/media-import';
+import { createImportTransport, ImportTransportError, mediaBody, requestBody } from '../api/import-client.ts';
 import { OnDemandInputError, publicCitation } from './input.ts';
 import type { SubmitOptions } from './proposal.ts';
 
@@ -53,9 +54,12 @@ export async function submitImageProposal(input: ImageProposal, options: SubmitO
   if (typeof idempotencyKey !== 'string' || !/^[\x20-\x7e]{1,255}$/u.test(idempotencyKey) || !idempotencyKey.trim())
     throw new OnDemandInputError('Expected a non-empty idempotency key of at most 255 printable ASCII characters.');
   const qualifiers = frameQualifiers(input);
-  const request = structuredClone(input.request);
-  if (checkMediaImportRequest(request).length || Buffer.byteLength(JSON.stringify(request)) > 65536)
+  let request: MediaImportRequest;
+  try {
+    request = mediaBody(input.request);
+  } catch {
     throw new OnDemandInputError('Expected a credited image import request of at most 64 KiB.');
+  }
   const { containerId: subjectId, provenance } = request;
   const { references, ...source } = provenance;
   if (
@@ -69,6 +73,29 @@ export async function submitImageProposal(input: ImageProposal, options: SubmitO
     )
   )
     throw new OnDemandInputError('Include an HTTPS source URL in up to 16 references with up to 16 parts each.');
+
+  const proposal = (mediaId: string): BatchWriteRequest => ({
+    commands: [
+      {
+        op: 'propose',
+        key: idempotencyKey,
+        source,
+        subject: subjectId,
+        statement: {
+          property: { id: property },
+          value: { type: 'value', content: mediaId },
+          ...(qualifiers.length ? { qualifiers } : {}),
+          references,
+        },
+      },
+    ],
+  });
+  try {
+    // The reserved media UUID has the same encoded width as the Subject UUID.
+    requestBody(proposal(subjectId));
+  } catch {
+    throw new OnDemandInputError('Expected a valid image proposal of at most 64 KiB including key and framing.');
+  }
 
   let transport: ReturnType<typeof createImportTransport>;
   try {
@@ -90,25 +117,7 @@ export async function submitImageProposal(input: ImageProposal, options: SubmitO
         mediaId: outcome.status.media.id,
       };
     const mediaId = outcome.id;
-    const { results } = await transport.batch(
-      {
-        commands: [
-          {
-            op: 'propose',
-            key: idempotencyKey,
-            source,
-            subject: subjectId,
-            statement: {
-              property: { id: property },
-              value: { type: 'value', content: mediaId },
-              ...(qualifiers.length ? { qualifiers } : {}),
-              references,
-            },
-          },
-        ],
-      },
-      options.signal,
-    );
+    const { results } = await transport.batch(proposal(mediaId), options.signal);
     const result = results[0];
     if (!result || !('value' in result) || !('candidate' in result.value)) return failure(result?.status);
     return { kind: 'proposed-awaiting-review', subjectId, mediaId, ...result.value };

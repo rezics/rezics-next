@@ -549,19 +549,18 @@ function createBoundedGet(
         const notBefore = overload ? hint : undefined;
         const delay =
           notBefore === null ? null : notBefore === undefined ? backoff(attempt) : Math.max(0, notBefore - now());
-        const stopped = (): boolean =>
-          delay === null ||
-          delay > maxWaitMs ||
-          delay > maxTotalWaitMs - scheduledWait ||
-          (notBefore !== undefined && now() + delay >= deadline);
         if (
           attempt === maxAttempts ||
           (policy.retryProjectionOnly && !projectionPreparing) ||
           !(response.status === 429 || (response.status >= 500 && response.status <= 599)) ||
-          stopped()
-        )
-          return buffered ? response : boundedResponse(response, maxResponseBytes, signal);
-        if (delay === null) return buffered ? response : boundedResponse(response, maxResponseBytes, signal);
+          delay === null ||
+          delay > maxWaitMs ||
+          delay > maxTotalWaitMs - scheduledWait ||
+          (notBefore !== undefined && now() + delay >= deadline)
+        ) {
+          // Keep the deadline and caller cancellation active through the last byte.
+          return buffered ? response : await boundedResponse(response, maxResponseBytes, signal);
+        }
         scheduledWait += delay;
         await abortable(signal, () => cancel(response.body));
         await sleep(delay, signal);

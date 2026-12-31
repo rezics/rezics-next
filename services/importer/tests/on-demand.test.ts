@@ -265,7 +265,9 @@ test('an image import keeps each proposed frame on its statement and the origina
   const mediaId = '019a1b2c-3d4e-7f00-8a00-ed170e000004';
   const identity = { id: mediaId, containerId: edition, purpose: 'cover' };
   const writes: unknown[] = [];
+  const sent: string[] = [];
   let rejected = true;
+  let loseReply = false;
   let reservations = 0;
   const fetcher = (async (inputUrl, init) => {
     const request = new Request(inputUrl, init);
@@ -283,8 +285,11 @@ test('an image import keeps each proposed frame on its statement and the origina
       return Response.json({ media: { ...identity, ...status, credit, provenance } });
     }
     if (path !== '/v1/subjects:batchWrite') throw new Error('Unexpected request');
-    const batch = (await request.json()) as { commands: [{ key: string }] };
+    const body = await request.text();
+    sent.push(body);
+    const batch = JSON.parse(body) as { commands: [{ key: string }] };
     writes.push(batch);
+    if (loseReply) throw new Error('Lost candidate receipt');
     return Response.json({ results: [{ key: batch.commands[0].key, status: 201, value: { candidate, revision: 2 } }] });
   }) as typeof fetch;
   const destination = { apiOrigin, token, fetch: fetcher };
@@ -350,4 +355,40 @@ test('an image import keeps each proposed frame on its statement and the origina
     commands: [{ op: 'propose', subject: edition, key: banner.idempotencyKey, source, statement: proposed }],
   });
   expect(checkStatementInput(proposed, bundledRelease).violations).toEqual([]);
+
+  // Fill the actual proposal envelope with grouped citations, leaving the reservation smaller.
+  banner.idempotencyKey = 'k'.repeat(255);
+  const boundary = {
+    commands: [{ op: 'propose', subject: edition, key: banner.idempotencyKey, source, statement: proposed }],
+  };
+  const part = references[0]!.parts[0]!;
+  for (let group = 0; group < 3; group++) {
+    references.push({
+      parts: Array.from({ length: 16 }, (_, index) => ({
+        ...part,
+        value: { ...part.value, content: `${citation}-${group}-${index}-雪` },
+      })),
+    });
+  }
+  const padding = 65536 - Buffer.byteLength(JSON.stringify(boundary));
+  const parts = references.slice(1).flatMap((ref) => ref.parts);
+  parts.forEach(({ value }, index) => {
+    value.content += 'a'.repeat(Math.floor(padding / parts.length) + Number(index < padding % parts.length));
+  });
+  const previousReservations = reservations;
+  part.value.content += 'x';
+  expect(Buffer.byteLength(JSON.stringify(boundary))).toBe(65537);
+  expect(Buffer.byteLength(JSON.stringify(banner.request))).toBeLessThanOrEqual(65536);
+  await expect(submitImageProposal(banner, destination)).rejects.toThrow('image proposal');
+  expect(reservations).toBe(previousReservations);
+  expect(sent).toHaveLength(2);
+
+  part.value.content = citation;
+  loseReply = true;
+  expect((await submitImageProposal(banner, destination)).kind).toBe('delivery-unknown');
+  expect(Buffer.byteLength(sent[2]!)).toBe(65536);
+  loseReply = false;
+  expect(await submitImageProposal(banner, destination)).toMatchObject({ kind: 'proposed-awaiting-review', candidate });
+  expect(sent).toHaveLength(4);
+  expect(sent[3]).toBe(sent[2]!);
 });
