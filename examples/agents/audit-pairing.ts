@@ -6,10 +6,12 @@ import {
 } from '@rezics/client/personal-agent';
 
 export type Scopes = readonly PersonalAgentScope[];
+type ActionCheck = [operationId: string, action: string, ...more: string[]];
 type Branch = {
   selection: string;
   operations: string[];
-  action?: [string, string, ...string[]];
+  action?: ActionCheck;
+  also?: ActionCheck[];
 };
 type Operation = { operationId: string; action?: string | undefined; requiredActions?: string[] | undefined };
 type Grant = {
@@ -93,6 +95,8 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
         branch('library', 'library_entry_state_history.list'),
         branch('progress', 'progress_session.read', 'progress_session.changes'),
         branch('subject', 'subject.list_revisions'),
+        branch('publication', 'hosted_catalogue.get'),
+        branch('publication with chapter', 'hosted_catalogue.get', 'hosted_catalogue.resolve_metadata'),
         branch('manuscript', 'manuscript.list_revisions'),
         branch('knowledge', 'knowledge_document.history', 'knowledge_document.compare'),
         branch('memo_reference', 'knowledge_memo.search'),
@@ -132,6 +136,47 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
     }
     case 'library_operation_get':
       return [branch('status', 'library_operation.get'), branch('review with destination', ...links)];
+    case 'library_hosted_bookmarks':
+      return [branch('directory', 'passage_bookmarks.directory'), branch('edition', 'passage_bookmarks.list')];
+    case 'library_hosted_bookmark_preview':
+      return [
+        branch('check block and existing bookmarks', ...links),
+        {
+          ...branch('prepare bookmark save', ...links),
+          action: ['passage_bookmarks.save', 'progress_session:update'],
+        },
+      ];
+    case 'library_yearly_goal':
+      // A command preview checks viewer.actions on GET and the host's PUT grant. It sends only GET.
+      return [
+        branch('read target', 'library_yearly_goal.read'),
+        {
+          ...branch('prepare target change', 'library_yearly_goal.read'),
+          action: ['library_yearly_goal.read', 'progress_session:update'],
+          also: [['library_yearly_goal.update', 'progress_session:update']],
+        },
+      ];
+    case 'library_entry_get':
+      return [
+        branch('status or public label', ...links),
+        { ...branch('FULL with a nonpublic Subject label', ...links), action: ['library_entry.get', 'subject:read'] },
+      ];
+    case 'library_entry_put':
+      return [
+        branch('public Subject', ...links),
+        { ...branch('nonpublic Subject', ...links), action: ['library_entry.put', 'subject:read'] },
+      ];
+    case 'library_entry_history_review':
+    case 'library_entry_restore_preview':
+    case 'library_entry_restore': {
+      // The selected prior state and a fresh restore each recheck the current Subject profile.
+      // A status can be private on a public Subject. Its audience is a separate host decision.
+      const restricted = branch('nonpublic Subject', ...links);
+      restricted.action = ['library_entry_state_history.review', 'subject:read'];
+      if (name === 'library_entry_restore')
+        restricted.also = [['library_entry_state_history.restore', 'subject:read']];
+      return [branch('public Subject', ...links), restricted];
+    }
     case 'library_entry_ordered':
       return [
         {
@@ -168,14 +213,19 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
         filter('presence', 'library_entry:list', 'copy:list', 'progress_session:list'),
       ];
     }
-    case 'studio_languages':
+    case 'studio_placement':
+    case 'studio_languages': {
+      const read =
+        name === 'studio_placement' ? 'hosted_catalogue.resolve_metadata' : 'hosted_catalogue.occurrence_languages';
       return [
-        branch('publication', ...links),
+        branch('publication', read),
         {
-          ...branch('private structure', ...links),
-          action: ['hosted_catalogue.occurrence_languages', 'manuscript:revise'],
+          ...branch('private manuscript structure', read),
+          action: [read, 'manuscript:read', 'manuscript:revise'],
         },
+        { ...branch('private Post structure', read), action: [read, 'post:revise'] },
       ];
+    }
     case 'library_operation_preview':
     case 'library_operation_repreview':
     case 'library_operation_confirm':
@@ -295,14 +345,16 @@ export function toolPairing(
     return { status: 'review', paths: [], reason: 'Branch links changed' };
 
   const paths = plans.map((plan): Path => {
-    const { operations, action } = plan;
-    const unresolved = operations.filter((id) => !grants.has(id) || grants.get(id)?.missing);
+    const { operations, action, also } = plan;
+    const checks = [...(action ? [action] : []), ...(also ?? [])];
+    // A check against a different operation is a prerequisite, never a reverse link to a request.
+    const requiredIds = [...new Set([...operations, ...checks.map(([id]) => id)])];
+    const unresolved = requiredIds.filter((id) => !grants.has(id) || grants.get(id)?.missing);
     if (unresolved.length) return { ...plan, unresolved };
-    const outside = operations.filter((id) => grants.get(id) === null);
+    const outside = requiredIds.filter((id) => grants.get(id) === null);
     if (outside.length) return { ...plan, outside };
-    const needed = new Set(operations.flatMap((id) => grants.get(id)!.scopes));
-    if (action) {
-      const [id, ...required] = action;
+    const needed = new Set(requiredIds.flatMap((id) => grants.get(id)!.scopes));
+    for (const [id, ...required] of checks) {
       const extra = minimum((grant) => {
         const available = personalAgentActions(grant, id);
         return required.every((item) => available?.includes(item) === true);
