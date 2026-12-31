@@ -133,6 +133,7 @@ export function catalogueTools(context: AgentContext) {
           nextOffset: offset + limit < matches.length ? offset + limit : null,
         };
       },
+      { access: 'read', operations: ['openapi.read'] },
     ),
     tool(
       'rezics_operation',
@@ -175,6 +176,7 @@ export function catalogueTools(context: AgentContext) {
           responses: object(definition.responses) ? Object.keys(definition.responses) : [],
         };
       },
+      { access: 'read', operations: ['openapi.read'] },
     ),
   ];
 }
