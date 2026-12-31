@@ -69,7 +69,7 @@ protocol errors. Inspect `error.next` before retrying. The
 | --- | --- |
 | No `REZICS_ORIGIN` | Local guides, Web and Desktop destinations, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
-| `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
+| `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Supply one account and its access JWT. The terminal compares the JWT subject with the account before opening tools. Kernel verifies the token and checks each request. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
 | `REZICS_AGENT_TOPICS` | Comma-separated selection of `api`, `feeds`, `subjects`, `benchmarks`, `openings`, `conversations`, `publishing`, `knowledge`, `reading` and `library`. Select `reading` for model-independent book selection, `library` explicitly for private Continue, or `openings` for private venue requests. Local guides remain discoverable. |
 | `REZICS_AGENT_OPENING_SELECTION_FILE` | Private host file for one reviewed change. Use [the review example](#review-an-opening) with the `openings` topic alone and `draft` access. |

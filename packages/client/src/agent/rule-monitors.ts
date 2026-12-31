@@ -54,7 +54,22 @@ export async function checkFollowing(context: AgentContext, rule: Following, pos
     ...(position?.step && { cursor: position.step.cursor }),
   };
   const response = await context.kernel().feedItems.get({ query, headers: { 'accept-language': rule.language } });
-  const page = readFeedPage(result(response), query, true, query.limit);
+  const previous = position?.previous;
+  let page: ReturnType<typeof readFeedPage>;
+  try {
+    page = readFeedPage(result(response), query, true, query.limit);
+  } catch (error) {
+    if (!position?.step || !(error instanceof AgentError) || error.cause?.kind !== 'problem') throw error;
+    const { code } = error.cause.problem;
+    if (code !== 'invalid_cursor' && code !== 'stale_cursor') throw error;
+    // Abandon only this pass. A completed empty visit (null) must still report the first new activity.
+    const checkpoint = await keep(context, rule, {
+      kind: rule.kind,
+      criteria,
+      ...(previous !== undefined && { previous }),
+    });
+    return { kind: rule.kind, state: 'restart' as const, reason: code, end: false, items: [], filters, checkpoint };
+  }
   if (page.sources.following !== 'ready')
     throw new AgentError('Following is unavailable. Keep this position and retry the same page.', {
       code: 'following_unavailable',
@@ -64,7 +79,6 @@ export async function checkFollowing(context: AgentContext, rule: Following, pos
   if (rule.itemKind && page.items.some((item) => item.kind !== rule.itemKind)) restart();
   const markers = page.items.map(marker);
   const head = position?.head ?? markers[0] ?? null;
-  const previous = position?.previous;
   const baseline = previous === undefined;
   const boundary = previous
     ? markers.findIndex(({ id, occurredAt }) => id === previous.id && occurredAt === previous.occurredAt)

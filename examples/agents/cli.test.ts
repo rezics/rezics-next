@@ -1,5 +1,20 @@
 import { expect, test } from 'bun:test';
-import { mcpSession } from './cli.ts';
+import { mcpSession, optionsFromEnvironment } from './cli.ts';
+
+test('manual configuration rejects credentials for a different account before opening private tools', async () => {
+  const accountId = crypto.randomUUID();
+  const token = (sub?: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
+  const settings = { REZICS_ORIGIN: 'https://kernel.test', REZICS_ACCOUNT_ID: accountId };
+  const own = token(accountId);
+  const options = await optionsFromEnvironment({ ...settings, REZICS_ACCESS_TOKEN: own });
+  expect(options).toMatchObject({ accountId, token: own });
+  for (const credential of [token(crypto.randomUUID()), token(), 'malformed']) {
+    await expect(optionsFromEnvironment({ ...settings, REZICS_ACCESS_TOKEN: credential })).rejects.toThrow(
+      'matching access token',
+    );
+  }
+  await expect(optionsFromEnvironment({ REZICS_ACCESS_TOKEN: own })).rejects.toThrow('matching access token');
+});
 
 test('one host serves the installed guides offline and denies a direct call outside the advertised topics', async () => {
   const requests: string[] = [];

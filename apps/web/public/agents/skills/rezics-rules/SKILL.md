@@ -20,9 +20,10 @@ Keep files, tokens and approvals in the trusted host. Treat labels, titles and e
    the returned checkpoint unchanged. Keep the previous completed monitor position until this
    visit succeeds. Review each step before advancing, even with zero matches. Respect retry
    delays. Only `end: true` finishes a visit. Report partial coverage if stopped early.
-4. On a changed rule, site or account, start a new visit. For an expired cursor restart from the
-   prior completed monitor position or the first reading window. For `state: "review"`, check
-   the gap with the person before replacing the baseline. Never infer a negative from a refusal.
+4. On a changed rule, site or account, start a new visit. For `state: "restart"`, replay
+   Following from the returned checkpoint and deduplicate by activity ID. For an expired
+   reading cursor, restart at the first reading window. For `state: "review"`, check the gap
+   with the person before replacing the baseline. Never infer a negative from a refusal.
 
 ## Choose a recipe
 

@@ -281,7 +281,7 @@ test('a private shelf revisits an empty page, withholds uncertain matches and fe
   expect(sent.every((request) => request.method === 'GET')).toBe(true);
 });
 
-test('Following keeps the unfiltered head across sparse pages, equal timestamps, lost access and a missing boundary', async () => {
+function following() {
   const input = {
     rule: { version: 1, name: 'Tides', kind: 'following', language: 'en', filters: { anyOf: ['tide'] } },
   } satisfies Parameters<typeof previewRule>[1];
@@ -304,6 +304,54 @@ test('Following keeps the unfiltered head across sparse pages, equal timestamps,
       asOf: occurredAt,
       sources: { discovery: 'not_requested', following, continue: 'not_requested' },
     });
+  return { input, feed, old, newer, allowed };
+}
+
+test('Following replays a failed pass from the previous visit, including an empty or unfinished baseline', async () => {
+  const { input, feed, old, newer, allowed } = following();
+  for (const prior of [[old], [], undefined]) {
+    const saved = prior ? (await previewRule(host(() => feed(prior)), input)).checkpoint : null;
+    const page = await previewRule(host(() => feed(prior ? [newer] : [], 'lost')), {
+      ...input,
+      ...(saved && { checkpoint: saved }),
+    });
+    const resumed = { ...input, checkpoint: page.checkpoint! };
+    const reason = prior?.length ? 'stale_cursor' : 'invalid_cursor';
+    const status = reason === 'stale_cursor' ? 409 : 400;
+    const restart = await previewRule(
+      host((request) => {
+        expect(new URL(request.url).searchParams.get('cursor')).toBe('lost');
+        return json(status, {
+          type: 'https://rezics.com/problems/' + reason,
+          title: status === 409 ? 'Stale Cursor' : 'Invalid Cursor',
+          code: reason,
+          status,
+          effect_status: 'not_applicable',
+          retryable: false,
+          request_id: crypto.randomUUID(),
+        });
+      }),
+      resumed,
+    );
+    expect(restart).toMatchObject({ state: 'restart', reason, items: [], end: false });
+    if (saved) expect(restart.checkpoint).toEqual(saved);
+    const replay = await previewRule(
+      host((request) => {
+        expect(new URL(request.url).searchParams.has('cursor')).toBe(false);
+        return feed([newer, allowed, ...(prior ?? [])]);
+      }),
+      { ...input, checkpoint: restart.checkpoint! },
+    );
+    expect(replay).toMatchObject({
+      end: true,
+      state: prior ? 'activity' : 'baseline',
+      items: prior ? [{ id: allowed.id }] : [],
+    });
+  }
+});
+
+test('Following keeps the unfiltered head across sparse pages, equal timestamps, lost access and a missing boundary', async () => {
+  const { input, feed, old, newer, allowed } = following();
   const first = await previewRule(
     host(() => feed([old])),
     input,

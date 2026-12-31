@@ -1,4 +1,4 @@
-import { rezicsAgent } from '@rezics/client/agent';
+import { manualAgentToken, rezicsAgent } from '@rezics/client/agent';
 
 type Host = Pick<ReturnType<typeof rezicsAgent>, 'call'>;
 type Memo = { memoId: string; versionId: string; revisionId: string };
@@ -124,7 +124,7 @@ if (import.meta.main) {
       origin,
       topics: ['feeds', 'knowledge', 'subjects'],
       access: 'read',
-      ...(accountId && token ? { accountId, token } : {}),
+      ...(accountId && token ? { accountId, token: manualAgentToken(accountId, token) } : {}),
     });
     if (job === 'roundup') console.log(JSON.stringify(await roundup(host, id)));
     else if (job === 'claims' || job === 'corrections') {

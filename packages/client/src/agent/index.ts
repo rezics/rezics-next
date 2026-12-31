@@ -21,7 +21,7 @@ import { continuityTools, type ContinuitySelection } from './continuity.ts';
 import { AgentError, closed, dispatcher, tool, type AgentOptions, type AgentTool } from './runtime.ts';
 
 export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelection };
-export { reviewAgentProposal } from './runtime.ts';
+export { manualAgentToken, reviewAgentProposal } from './runtime.ts';
 export { checkChanges, type ChangeScope, type ChangeCheck } from './changes.ts';
 export { previewRule, type RulePreview, type PersonalRule, type RuleRequest } from './rules.ts';
 export {
