@@ -1374,6 +1374,52 @@ END; $$;
 
 
 --
+-- Name: history_require_writer(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.history_require_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE source bytea; kind text; producer text; actual integer;
+BEGIN
+  IF TG_TABLE_NAME='outbox' THEN
+    kind:='outbox-event/v1';
+    producer:=NEW.type;
+    IF NEW.history_roles=0 AND NEW.subject IS NULL THEN RETURN NULL; END IF;
+    IF NEW.history_roles BETWEEN 1 AND 64 AND NEW.event_seq BETWEEN 0 AND 999 THEN
+      source:=decode('0102','hex') || int2send(NEW.partition_no::smallint) || int8send(NEW.position)
+              || int2send(NEW.event_seq::smallint);
+    END IF;
+  ELSE
+    kind:='command-receipt/v1';
+    producer:=NEW.command_kind;
+    IF NEW.history_roles BETWEEN 1 AND 64 AND NEW.history_kind_id BETWEEN 1 AND 4294967295
+       AND NEW.idempotency_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$' THEN
+      source:=decode('0101','hex') || int2send(NEW.partition_no::smallint)
+       || CASE WHEN NEW.principal_kind='account' THEN decode('01','hex') ELSE decode('00','hex') END
+       || uuid_send(NEW.principal_id) || substring(int8send(NEW.history_kind_id) from 5 for 4)
+       || int2send(split_part(NEW.idempotency_key,'.',2)::smallint)
+       || decode(translate(split_part(NEW.idempotency_key,'.',3),'-_','+/') || '=', 'base64');
+    END IF;
+  END IF;
+  IF source IS NOT NULL THEN
+    SELECT count(*) INTO actual FROM (
+      SELECT FROM core.history_locator l
+        WHERE l.partition_no=NEW.partition_no AND l.artifact_type=kind AND l.locator=source
+          AND l.minimizer_version=1 AND l.roles>0 LIMIT 65
+    ) AS roles;
+    IF actual=NEW.history_roles THEN RETURN NULL; END IF;
+  END IF;
+  UPDATE core.history_writer_home SET gap=kind||':'||
+    CASE WHEN producer ~ '^[a-z][a-zA-Z0-9_.:-]{0,95}$' THEN producer ELSE 'unknown' END||':source-unverified'
+  WHERE partition_no=NEW.partition_no AND gap IS NULL;
+  IF FOUND THEN UPDATE core.history_family_domain SET generation=generation+1 WHERE singleton; END IF;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: history_retirement_irreversible(); Type: FUNCTION; Schema: core; Owner: -
 --
 
@@ -1388,6 +1434,30 @@ BEGIN
  END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: history_seal_invalidated(); Type: FUNCTION; Schema: core; Owner: -
+--
+
+CREATE FUNCTION core.history_seal_invalidated() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    PERFORM core.history_family_touch(OLD.account_route,OLD.account_id);
+  ELSIF (NEW.partition_no,NEW.account_route,NEW.account_id) IS DISTINCT FROM
+        (OLD.partition_no,OLD.account_route,OLD.account_id) THEN
+    PERFORM core.history_family_touch(OLD.account_route,OLD.account_id);
+    PERFORM core.history_family_touch(NEW.account_route,NEW.account_id);
+  ELSIF OLD.phase<>'open' AND
+      (OLD.barrier_id IS DISTINCT FROM NEW.barrier_id OR NEW.phase='open'
+        OR (OLD.phase='complete' AND NEW.phase<>'complete')) THEN
+    PERFORM core.history_family_touch(OLD.account_route,OLD.account_id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
 
 
 --
@@ -2555,7 +2625,7 @@ CREATE TABLE core.history_family_definition (
     CONSTRAINT history_family_definition_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT history_family_definition_family_check CHECK ((family = ANY (ARRAY['access'::text, 'commerce'::text, 'community'::text, 'content'::text, 'library'::text, 'rating'::text, 'semantic'::text, 'zones'::text, 'imports'::text]))),
     CONSTRAINT history_family_definition_registry_digest_check CHECK ((registry_digest ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT history_family_definition_sources_check CHECK (((jsonb_typeof(sources) = 'array'::text) AND ((jsonb_array_length(sources) >= 1) AND (jsonb_array_length(sources) <= 100)))),
+    CONSTRAINT history_family_definition_sources_check CHECK (((jsonb_typeof(sources) = 'array'::text) AND ((jsonb_array_length(sources) >= 1) AND (jsonb_array_length(sources) <= 256)))),
     CONSTRAINT history_family_definition_version_check CHECK ((version > 0))
 );
 
@@ -2763,6 +2833,51 @@ CREATE TABLE core.history_work (
     CONSTRAINT history_work_scope_check CHECK ((octet_length((scope)::text) <= 16384)),
     CONSTRAINT history_work_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
     CONSTRAINT history_work_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'ready'::text, 'retired'::text])))
+);
+
+
+--
+-- Name: history_writer_cut; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.history_writer_cut (
+    partition_no integer NOT NULL,
+    account_route integer NOT NULL,
+    account_id uuid NOT NULL,
+    barrier_version integer NOT NULL,
+    barrier_at text NOT NULL,
+    origin_id uuid NOT NULL,
+    partition_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    sdk_cut text NOT NULL,
+    registry_digest text NOT NULL,
+    domain_generation bigint NOT NULL,
+    CONSTRAINT history_writer_cut_sdk_cut_check CHECK (((octet_length(sdk_cut) >= 1) AND (octet_length(sdk_cut) <= 256)))
+);
+
+
+--
+-- Name: history_writer_home; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.history_writer_home (
+    partition_no integer NOT NULL,
+    origin_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    node text NOT NULL,
+    epoch integer NOT NULL,
+    gap text,
+    CONSTRAINT history_writer_home_gap_check CHECK (((octet_length(gap) >= 1) AND (octet_length(gap) <= 160)))
+);
+
+
+--
+-- Name: history_writer_policy; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.history_writer_policy (
+    singleton boolean NOT NULL,
+    registry_digest text NOT NULL,
+    CONSTRAINT history_writer_policy_singleton_check CHECK (singleton)
 );
 
 
@@ -3099,6 +3214,7 @@ CREATE TABLE core.outbox (
     data jsonb NOT NULL,
     recorded_at timestamp with time zone DEFAULT now() NOT NULL,
     payload_state text DEFAULT 'present'::text NOT NULL,
+    history_roles integer,
     CONSTRAINT outbox_check CHECK (((event_seq >= 0) AND (event_seq < event_count))),
     CONSTRAINT outbox_event_count_check CHECK ((event_count > 0)),
     CONSTRAINT outbox_minimized_payload CHECK (((payload_state <> 'minimized'::text) OR ((data = '{}'::jsonb) AND (subject IS NULL)))),
@@ -3252,6 +3368,8 @@ CASE
     ELSE NULL::uuid
 END) STORED,
     payload_state text DEFAULT 'present'::text NOT NULL,
+    history_kind_id bigint,
+    history_roles integer,
     CONSTRAINT receipt_anonymous_key_check CHECK (((principal_kind <> 'anonymous'::text) OR (idempotency_key ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) OR (idempotency_key ~ '^rk1\.(0|[1-9][0-9]{0,2})\.[A-Za-z0-9_-]{43}$'::text))),
     CONSTRAINT receipt_epoch_check CHECK ((epoch > 0)),
     CONSTRAINT receipt_idempotency_key_check CHECK (((char_length(idempotency_key) >= 1) AND (char_length(idempotency_key) <= 255))),
@@ -3754,6 +3872,30 @@ ALTER TABLE ONLY core.history_seal
 
 ALTER TABLE ONLY core.history_work
     ADD CONSTRAINT history_work_pkey PRIMARY KEY (partition_no, work_id);
+
+
+--
+-- Name: history_writer_cut history_writer_cut_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.history_writer_cut
+    ADD CONSTRAINT history_writer_cut_pkey PRIMARY KEY (partition_no, account_route, account_id);
+
+
+--
+-- Name: history_writer_home history_writer_home_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.history_writer_home
+    ADD CONSTRAINT history_writer_home_pkey PRIMARY KEY (partition_no);
+
+
+--
+-- Name: history_writer_policy history_writer_policy_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.history_writer_policy
+    ADD CONSTRAINT history_writer_policy_pkey PRIMARY KEY (singleton);
 
 
 --
@@ -4836,7 +4978,7 @@ CREATE TRIGGER history_family_route_changed AFTER INSERT OR DELETE OR UPDATE OF 
 -- Name: history_seal history_family_seal_changed; Type: TRIGGER; Schema: core; Owner: -
 --
 
-CREATE TRIGGER history_family_seal_changed AFTER INSERT OR DELETE OR UPDATE ON core.history_seal FOR EACH ROW EXECUTE FUNCTION core.history_family_scope_changed();
+CREATE TRIGGER history_family_seal_changed AFTER DELETE OR UPDATE ON core.history_seal FOR EACH ROW EXECUTE FUNCTION core.history_seal_invalidated();
 
 
 --
@@ -4875,10 +5017,26 @@ CREATE TRIGGER history_outbox_irreversible BEFORE UPDATE ON core.outbox FOR EACH
 
 
 --
+-- Name: outbox history_outbox_writer; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER history_outbox_writer AFTER INSERT ON core.outbox DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.history_require_writer();
+ALTER TABLE core.outbox ENABLE ALWAYS TRIGGER history_outbox_writer;
+
+
+--
 -- Name: receipt history_receipt_irreversible; Type: TRIGGER; Schema: core; Owner: -
 --
 
 CREATE TRIGGER history_receipt_irreversible BEFORE UPDATE ON core.receipt FOR EACH ROW EXECUTE FUNCTION core.history_payload_irreversible();
+
+
+--
+-- Name: receipt history_receipt_writer; Type: TRIGGER; Schema: core; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER history_receipt_writer AFTER INSERT ON core.receipt DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION core.history_require_writer();
+ALTER TABLE core.receipt ENABLE ALWAYS TRIGGER history_receipt_writer;
 
 
 --
