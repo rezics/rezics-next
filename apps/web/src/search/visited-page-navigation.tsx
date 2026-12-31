@@ -86,6 +86,7 @@ export function VisitedPageNavigation({
   href,
   onMove,
   onSelect,
+  nextLinkProps,
   busy,
   footer = false,
   allowEmptyCursor = false,
@@ -96,6 +97,8 @@ export function VisitedPageNavigation({
   section: string;
   trail?: PageTrail | undefined;
   busy?: boolean;
+  /** A native continuation may also own a live region within a larger stream. */
+  nextLinkProps?: { 'aria-describedby': string; 'data-slot': string };
   footer?: boolean;
   /** Collection readback distinguishes the empty token from a missing address. */
   allowEmptyCursor?: boolean;
@@ -145,6 +148,7 @@ export function VisitedPageNavigation({
       <PageLink
         key={number ?? move}
         {...props}
+        {...(move === 'next' ? nextLinkProps : {})}
         rel={direction === 'previous' ? 'prev' : direction}
         href={address}
         onClick={(event) => {
