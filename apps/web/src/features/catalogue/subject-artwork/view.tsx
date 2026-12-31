@@ -10,13 +10,16 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { selectDocumentImageInspectionVariant } from '../../../threads/document-image-inspection';
 import { DocumentImageGallery } from '../../../threads/document-image-gallery';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
-import { NativeDocumentImage, type DocumentImagePresentation } from '../../../threads/document-media';
+import {
+  NativeDocumentImage,
+  selectDocumentImageInspectionVariant,
+  type DocumentImagePresentation,
+} from '../../../threads/document-media';
 import type { Reader } from '../../../subject/reader';
 import type { Stmt } from '../../pages/shared';
 import { PreviewSource } from './preview-source';
