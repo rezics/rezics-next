@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { ChevronDown } from 'lucide-react';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -26,6 +28,7 @@ export function OwnClassificationsWorkspace({
   onRetry,
   onNext,
   previous,
+  trail = startTrail(frontier.cursor ?? undefined),
   focusHeading = false,
   commands,
 }: {
@@ -37,6 +40,7 @@ export function OwnClassificationsWorkspace({
   onRetry: (frontier: ClassificationFrontier) => Promise<unknown>;
   onNext: (frontier: ClassificationFrontier, keyboard?: boolean) => void;
   previous?: { cursor: string | null } | null;
+  trail?: PageTrail | undefined;
   focusHeading?: boolean;
   commands?: ClassificationCommands | undefined;
 }) {
@@ -357,25 +361,38 @@ export function OwnClassificationsWorkspace({
             })}
           </ol>
           <div key={`navigation:${generation}`} className="flex flex-wrap items-center gap-2 empty:hidden">
-            {previous ? (
-              <Button
-                variant="outline"
-                className={control}
-                onClick={(event) => void move(previous.cursor, event.detail === 0)}
-              >
-                {m.library_collections_previous({}, options)}
-              </Button>
-            ) : null}
-            {frontier.cursor !== null ? (
-              <Button variant="ghost" className={control} onClick={(event) => void move(null, event.detail === 0)}>
-                {m.library_collections_first_page({}, options)}
-              </Button>
-            ) : null}
-            {admitted.next !== null ? (
-              <Button className={control} onClick={(event) => void move(admitted.next, event.detail === 0)}>
-                {m.own_classifications_next({}, options)}
-              </Button>
-            ) : null}
+            {trail.page !== null ? (
+              <VisitedPageNavigation
+                current={frontier.cursor ?? undefined}
+                trail={trail}
+                offered={admitted.next}
+                section={m.own_classifications_title({}, options)}
+                locale={locale}
+                onSelect={(cursor, _movement, _trigger, keyboard) => void move(cursor ?? null, keyboard)}
+              />
+            ) : (
+              <>
+                {previous ? (
+                  <Button
+                    variant="outline"
+                    className={control}
+                    onClick={(event) => void move(previous.cursor, event.detail === 0)}
+                  >
+                    {m.library_collections_previous({}, options)}
+                  </Button>
+                ) : null}
+                {frontier.cursor !== null ? (
+                  <Button variant="ghost" className={control} onClick={(event) => void move(null, event.detail === 0)}>
+                    {m.library_collections_first_page({}, options)}
+                  </Button>
+                ) : null}
+                {admitted.next !== null ? (
+                  <Button className={control} onClick={(event) => void move(admitted.next, event.detail === 0)}>
+                    {m.own_classifications_next({}, options)}
+                  </Button>
+                ) : null}
+              </>
+            )}
           </div>
         </>
       )}

@@ -5,15 +5,25 @@ import type { ClassificationFrontier } from './types';
 /** Coordinates only: eight admitted predecessors, current, and one exact uncommitted target. */
 export class ClassificationWindows {
   path: (string | null)[] = [];
+  private firstPage: number | null = null;
   selected: string | null = null;
   staged: ClassificationFrontier | null = null;
   focus = false;
 
   retire() {
     this.path = [];
+    this.firstPage = null;
     this.selected = null;
     this.staged = null;
     this.focus = false;
+  }
+
+  trail(frontier: ClassificationFrontier) {
+    const index = this.path.lastIndexOf(frontier.cursor);
+    return {
+      page: this.firstPage === null || index < 0 ? (frontier.cursor === null ? 1 : null) : this.firstPage + index,
+      prior: this.path.slice(0, Math.max(0, index)).map((cursor) => cursor ?? undefined),
+    };
   }
 
   previous(frontier: ClassificationFrontier): { cursor: string | null } | null {
@@ -38,12 +48,18 @@ export class ClassificationWindows {
     if (pair !== this.selected) this.path = [];
     this.selected = pair;
     const index = this.path.lastIndexOf(frontier.cursor);
-    this.path =
-      frontier.cursor === null
-        ? [null]
-        : index < 0
-          ? [...this.path, frontier.cursor].slice(-9)
-          : this.path.slice(0, index + 1);
+    if (frontier.cursor === null) {
+      this.path = [null];
+      this.firstPage = 1;
+    } else if (index >= 0) {
+      this.path = this.path.slice(0, index + 1);
+    } else if (this.staged && this.path.length) {
+      if (this.firstPage !== null && this.path.length === 9) this.firstPage++;
+      this.path = [...this.path, frontier.cursor].slice(-9);
+    } else {
+      this.path = [frontier.cursor];
+      this.firstPage = null;
+    }
     this.staged = null;
     this.focus = false;
     return focus;
