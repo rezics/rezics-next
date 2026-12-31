@@ -945,7 +945,13 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       customMethod('/v1/collections/:collectionId', 'publish'),
       {
         params: collectionParams,
-        headers: headers(),
+        headers: t.Object({
+          [IDEMPOTENCY_HEADER]: t.String({
+            minLength: 3,
+            maxLength: 1024,
+            description: 'The decoded key cannot contain spaces.',
+          }),
+        }),
         body: strict(collectionPublishQueryRequestSchema),
         response: {
           200: strict(collectionPublicationStatusSchema),

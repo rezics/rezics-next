@@ -6,12 +6,13 @@ import {
   type SyncArea,
 } from '@rezics/operations/account-sync';
 import { t } from 'elysia';
+import { commandHeaders, commandKey } from './command-key.ts';
 import type { Pool } from 'pg';
 import { runCommand, principalCommandIdentity } from '../command/command.ts';
 import { strictContentSchema } from '../content/schema-validation.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
-import { idempotencyKeyOf, requestDigest, IDEMPOTENCY_HEADER } from '../http/request.ts';
+import { requestDigest, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -174,7 +175,7 @@ export function accountSyncRoutes(app: ReturnType<typeof createApp>, config: Con
       path,
       {
         params,
-        headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) }),
+        headers: commandHeaders(),
         body: strictContentSchema(body),
         response: {
           200: t.Object({ generation: revision }, closed),
@@ -194,9 +195,7 @@ export function accountSyncRoutes(app: ReturnType<typeof createApp>, config: Con
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
         const { actor, owner } = ownerOf(ctx.actor, ctx.params.accountId);
-        const requestKey = idempotencyKeyOf(ctx.headers[IDEMPOTENCY_HEADER]);
-        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(requestKey))
-          throw new ProblemError('invalid_request');
+        const requestKey = commandKey(ctx.headers[IDEMPOTENCY_HEADER]);
         const input = ctx.body;
         const store = syncStore(ctx.params.area);
         const authorization = await ctx.authorizeCommand(owner, () => new ProblemError('forbidden'));

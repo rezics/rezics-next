@@ -10,6 +10,7 @@ import {
 } from '@rezics/narrata';
 import { gamebookResources, listGamebooks, readGamebook, readGamebookHints, writeGamebook } from './gamebook.ts';
 import { t } from 'elysia';
+import { commandHeaders, commandKey } from './command-key.ts';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
 import { runCommand, principalCommandIdentity, type CommandTransaction } from '../command/command.ts';
@@ -17,7 +18,7 @@ import { strictContentSchema } from '../content/schema-validation.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
-import { type Admission, type JobContext, idempotencyKeyOf, requestDigest } from '../http/request.ts';
+import { type Admission, type JobContext, requestDigest } from '../http/request.ts';
 import { accessCheck, accessCommandAuthorization, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -114,8 +115,7 @@ function operations<K extends string, V>(
     write: (tx: CommandTransaction, owner: Owner) => Promise<SaveReceipt>,
   ) {
     const { actor, owner } = ownerOf(ctx, product);
-    const key = idempotencyKeyOf(ctx.headers['idempotency-key']);
-    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(key)) throw new ProblemError('invalid_request');
+    const key = commandKey(ctx.headers['idempotency-key']);
     const authorization = await accessCommandAuthorization(
       config.access(),
       actor,
@@ -186,7 +186,7 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
   const id = t.String({ minLength: 1, maxLength: 36 });
   const account = t.Object({ accountId }, closed);
   const recordParams = t.Object({ accountId, kind, id }, closed);
-  const headers = t.Object({ 'idempotency-key': t.String({ minLength: 3, maxLength: 1024 }) });
+  const headers = commandHeaders();
   const revision = t.Integer({ minimum: 0, maximum: 2147483647 });
   const expectedRevision = t.Integer({ minimum: 0, maximum: 2147483646 });
   const cursor = t.String({ minLength: 1, maxLength: 4096 });

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { toOpenAPISchema, withHeaders } from '@elysia/openapi';
 import { Elysia, t } from 'elysia';
 import { parseExposure } from '../src/access/gates/declaration.ts';
+import { idempotencyKeyOf } from '../src/http/idempotency-key.ts';
 import { MAX_BODY_LIMIT } from '../src/http/body.ts';
 import { expectClaimReview } from './community/realm-claim-review-openapi.ts';
 import type { OpenAPIV3_1 } from 'openapi-types';
@@ -103,8 +104,17 @@ test('request bodies are JSON only and hidden routes are left out', () => {
   const body = created.requestBody as OpenAPIV3_1.RequestBodyObject;
   expect(Object.keys(body.content)).toEqual(['application/json']);
   expect(created.parameters).toEqual([
-    { name: 'idempotency-key', in: 'header', required: true, schema: { type: 'string', maxLength: 255 } },
+    {
+      name: 'idempotency-key',
+      in: 'header',
+      required: true,
+      schema: { type: 'string', maxLength: 255 },
+      description: expect.stringContaining('double-quoted Structured Field string'),
+      example: expect.any(String),
+    },
   ]);
+  const { example } = created.parameters![0] as OpenAPIV3_1.ParameterObject;
+  expect(idempotencyKeyOf(example)).toBe(JSON.parse(example));
   expect(Object.keys(document.paths!)).toEqual(['/v1/things', '/v1/things/{id}']);
 });
 

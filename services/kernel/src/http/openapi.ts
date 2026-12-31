@@ -1,6 +1,8 @@
 import { toOpenAPISchema } from '@elysia/openapi';
 import { unwrapSchema } from '@elysia/openapi/openapi';
 import type { AnyElysia } from 'elysia/base';
+import { IDEMPOTENCY_HEADER } from './headers.ts';
+import { idempotencyParameter } from './idempotency-key.ts';
 import { customMethodPath } from './custom-method.ts';
 import { createHash } from 'node:crypto';
 import { isReadOnlyOperation } from './route-metadata.ts';
@@ -194,6 +196,20 @@ function validateSecurity(operation: Operation, method: string, path: string): v
         throw new Error(`${method.toUpperCase()} ${path}: unknown security scheme ${scheme}`);
     }
   }
+}
+
+/** Keep transport length bounds and append tighter decoded-key rules from the route schema. */
+function publishIdempotencyKey(operation: Operation) {
+  if (!Array.isArray(operation.parameters)) return;
+  operation.parameters = operation.parameters.map((parameter: unknown) => {
+    if (!isRecord(parameter) || parameter.in !== 'header' || parameter.name !== IDEMPOTENCY_HEADER) return parameter;
+    const constraint = isRecord(parameter.schema) && parameter.schema.description;
+    const description =
+      typeof constraint === 'string'
+        ? idempotencyParameter.description + ' ' + constraint
+        : idempotencyParameter.description;
+    return { ...parameter, description, example: idempotencyParameter.example };
+  });
 }
 
 function validateRequestBody(operation: Operation, method: string, path: string): void {
@@ -475,6 +491,7 @@ export function openApiDocument(app: AnyElysia): OpenApiDocument {
     for (const [method, operation] of operationsFor(document.paths, route)) {
       overlayAuthoredResponses(operation, route.hooks?.detail);
       validateSecurity(operation, method, route.path);
+      publishIdempotencyKey(operation);
       restoreJsonRequestBody(operation, route);
       if (route.hooks?.detail?.['x-body-mode'] !== 'raw') validateRequestBody(operation, method, route.path);
       const rate = kernelWriteRateFor(app, route) ?? route.hooks?.detail?.['x-rate-limit'];
