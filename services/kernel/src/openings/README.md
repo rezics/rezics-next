@@ -58,9 +58,14 @@ Resubmitting requires an explicit decision against the venue’s current terms.
 An operator can enable two response periods in the definition. Each is an integer from
 1 to 336 hours. A new listing starts with no demand. [Admission and changes](schedule.ts)
 coalesce work on one indexed due time per venue. The [maintenance worker](work.ts) reads
-up to 12 due venue keys per minute. At most 72 referenced Subjects need admission in that page.
+up to 12 due venue keys per minute. All replicas claim the same UTC minute in PostgreSQL. The next
+minute revisits any venue left due after a restart. At most 72 referenced Subjects need admission in that page.
 Each decision locks one expected version and due time with `SKIP LOCKED`. A racing command,
 replayed worker or earlier decision can invalidate that key. A failed decision is deferred.
+
+Automatic events carry the locked venue owner in History. Requests, replies and host decisions
+also carry the authorized actor on the original receipt and event. Standing changes use the owner
+of that request. Booking parties and private notices retain their own native erasure obligations.
 
 The [state machine](automatic.ts) takes one step per visit.
 

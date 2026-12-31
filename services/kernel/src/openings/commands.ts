@@ -20,6 +20,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, AccountActor } from '../request/access.ts';
 import { newId, routeOf } from '../route/route.ts';
 import { organize } from './lifecycle.ts';
+import { declareOpening } from './history.ts';
 import { scheduleChange } from './schedule.ts';
 import { planning, standbyChoices } from './planning.ts';
 import { writeStanding, convertStanding, indexStandingVenue } from './standing/index.ts';
@@ -160,8 +161,12 @@ async function apply(
   now: number,
   preparedVersion: number | undefined,
 ): Promise<OpeningReceipt> {
-  if (input.kind === 'saveStanding' || input.kind === 'removeStanding') return writeStanding(db, accountId, input, now);
+  if (input.kind === 'saveStanding' || input.kind === 'removeStanding') {
+    await declareOpening(db, `opening.${input.kind}`, accountId);
+    return writeStanding(db, accountId, input, now);
+  }
   if (input.kind === 'create') {
+    await declareOpening(db, 'opening.create', accountId);
     const head: Venue = {
       id: newId(0),
       owner_id: accountId,
@@ -176,6 +181,7 @@ async function apply(
     return { id: head.id, version: 1 };
   }
   const head = await venue(db, input.id, true);
+  await declareOpening(db, `opening.${input.kind}`, head.owner_id);
   if (input.kind === 'seen') return seeNotice(db, head, accountId, input.noticeId);
   if (head.retired && input.kind !== 'withdraw') missing();
   const participant =

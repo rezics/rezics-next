@@ -9,6 +9,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck, accessCommandAuthorization } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { requireReader } from './store.ts';
+import { declareOpening } from './history.ts';
 import retained from './standing/retained.sql';
 import restore from './standing/restore.sql';
 
@@ -67,6 +68,7 @@ export const openingTrash: readonly TrashAdapter[] = [
         },
         async (tx) => {
           await shareAccount(tx, owner.id);
+          await declareOpening(tx, kind, owner.id);
           try {
             const result = await tx.query<{ id: string; version: number }>(
               restore.sql,

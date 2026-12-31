@@ -163,6 +163,7 @@ function personal(...roles: AccountRole[]): EventClassification {
 /** Payload/native owner associations, never inferred from UUIDs or JSON. Command scope is added even for
  * non-personal payloads; an owner's private association overrides a public-resource disposition. */
 export const EVENT_CLASSIFICATIONS = Object.freeze({
+  'com.rezics.opening.changed.v1': personal('owner', 'actor'),
   'com.rezics.content.board.watch.changed.v1': personal('actor'),
   'com.rezics.content.watch.removed.v1': personal('actor'),
   'com.rezics.content.thread.reading-position.changed.v1': personal('owner'),
@@ -170,6 +171,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.discussion-list.changed.v1': personal('owner'),
   'com.rezics.content.discussion-view.changed.v1': personal('owner'),
   'com.rezics.content.favorite.changed.v1': personal('owner'),
+  'com.rezics.access.account-discovery-changed.v1': personal('subject'),
   'com.rezics.access.account-display-name-changed.v1': personal('subject', 'operator'),
   'com.rezics.access.account-handle-published.v1': personal('subject'),
   'com.rezics.access.account-tombstoned.v1': personal('subject', 'operator', 'owner'),

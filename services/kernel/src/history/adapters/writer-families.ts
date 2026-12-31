@@ -17,6 +17,8 @@ const artifacts = ['command-receipt/v1', 'outbox-event/v1', 'durable-work/v1'] a
 // grants no readiness. Unknown physical writers, unnamed work and all former
 // versions retain an independent obligation under the origin and SDK guards.
 const aliases = new Map<string, HistoryProducerFamily>([
+  // Access owns the venue and participant deletion inventory.
+  ['opening', 'access'],
   ['progress_session', 'library'],
   ['context', 'semantic'],
   ['context:delete', 'semantic'],
