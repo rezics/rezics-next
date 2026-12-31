@@ -31,6 +31,7 @@ const policySchema = t.Object(
     origin: t.String({ minLength: 1, maxLength: 1024 }),
     accountId: identity,
     sessionId: t.Optional(identity),
+    assignment: t.Optional(t.Object({ taskId: identity, assistantId: identity }, closed)),
     expiresAt: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
     rules,
   },
@@ -112,7 +113,6 @@ export function agentAuthority(
 
   function canUse(entry: Entry) {
     if (!paired || entry.access === 'local') return true;
-    if (entry.spec.name === 'rezics_operations' || entry.spec.name === 'rezics_operation') return true;
     if (!entry.spec.annotations.readOnlyHint && !authorize && !policy) return false;
     if (!entry.operations.length) return false;
     const allowed = (id: string) => paired.allows(id);

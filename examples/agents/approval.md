@@ -64,6 +64,26 @@ retry. After a lost reply, preserve the original selection and receipt. Read cur
 retrying. Use one of the dedicated review programs for an Opening, a personal rule or a public post.
 Keep publishing grants and ongoing review assignments separate from ordinary changes.
 
+## Review a task handover
+
+Use the owner's private [task settings](continuity.md). Choose `REZICS_AGENT_TOPICS=continuity` alone,
+with the task ID, current assistant ID and checkpoint already fixed in the host. Inspect the current
+page using `continuity_status` before allowing an exact step or proposal. For example, to review a
+single step with a known current version, run the following in the trusted terminal.
+
+```sh
+unset REZICS_AGENT_POLICY_FILE
+export REZICS_AGENT_ACCESS=draft
+jq -n --argjson version "$VERSION" \
+  '{rules:[{tool:"continuity_status",read:{}},{tool:"continuity_step",exact:{version:$version}}]}' \
+  > "$PRIVATE/step.json"
+bun examples/agents/approve.ts "$PRIVATE/step.json" "$PRIVATE/step-approved.json" 10
+```
+
+The policy names the task and assistant as well as the connection. A replacement assistant needs a
+fresh review even when the page looks the same. A successful step advances the task version. Review
+the next change against the new checkpoint. The assistant cannot approve its own suggestions.
+
 ## Stop access and check activity
 
 Remove the approval file to end this host approval. Modification or replacement also invalidates a

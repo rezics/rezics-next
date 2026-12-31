@@ -3,6 +3,42 @@ import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, wri
 import { join } from 'node:path';
 import { rezicsAgent } from '@rezics/client/agent';
 import { loadPolicy, localAgentHost, recentActivity } from './access.ts';
+import { prepareApproval } from './approve.ts';
+
+test('terminal review uses the connection identity and cannot follow an assignment into another task', () => {
+  const personalSession = {
+    origin: 'https://kernel.test',
+    accountId: crypto.randomUUID(),
+    clientId: 'fixture',
+    sessionId: crypto.randomUUID(),
+    expiresAt: Date.now() + 30_000,
+    scopes: [],
+    isActive: () => true,
+    allows: () => true,
+    fetch: (async () => {
+      throw new Error('No transport during review');
+    }) as typeof fetch,
+  };
+  const options = { personalSession, topics: ['knowledge'], access: 'draft' } as const;
+  const rule = {
+    tool: 'knowledge_create_notebook',
+    exact: {
+      key: crypto.randomUUID(),
+      subjectId: crypto.randomUUID(),
+      title: 'Reading list',
+    },
+  };
+  const { policy } = prepareApproval(options, { rules: [rule] }, '15');
+  expect(policy).toMatchObject({
+    accountId: personalSession.accountId,
+    origin: personalSession.origin,
+    sessionId: personalSession.sessionId,
+    expiresAt: personalSession.expiresAt,
+  });
+  expect(rezicsAgent({ ...options, host: { policy } }).tools.some(({ name }) => name === rule.tool)).toBe(true);
+  const assignment = { taskId: crypto.randomUUID(), assistantId: crypto.randomUUID() };
+  expect(() => rezicsAgent({ ...options, host: { policy: { ...policy, assignment } } })).toThrow('assignment');
+});
 
 test('a running host stops using a replaced approval even if the new file still matches', async () => {
   const scratch = join(import.meta.dir, '../../.temp');

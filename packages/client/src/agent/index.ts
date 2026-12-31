@@ -92,6 +92,13 @@ export interface RezicsAgentOptions extends AgentOptions {
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
 export function rezicsAgent(settings: RezicsAgentOptions = {}) {
   const paired = settings.personalSession;
+  const policy = settings.host?.policy;
+  if (
+    policy &&
+    (policy.assignment?.taskId !== settings.continuity?.taskId ||
+      policy.assignment?.assistantId !== settings.continuity?.assistantId)
+  )
+    throw new AgentError('Review the current task and assistant assignment in the host.');
   const options = paired
     ? { ...settings, origin: settings.origin ?? paired.origin, accountId: settings.accountId ?? paired.accountId }
     : settings;
