@@ -64,7 +64,12 @@ bun --no-env-file examples/agents/audit.ts --json |
   a Collection designation. Inspecting a catalogue designation or issuing or withdrawing
   either endorsement requires another channel. `outside` lists operations missing from
   the grant. An `action` array names the operation followed by the native actions this input
-  requires. For example, a presence filter consults Library records, copies and reading sessions.
+  requires. A presence filter consults Library records, copies and reading sessions.
+  Ordered shelves and FULL assignments by label need Library and progress reads.
+  Looking up label names by Subject or reading shelf totals needs only Library access.
+  Ordering by personal score also needs `rating:vote`, which personal grants exclude.
+  A guarded first reading checks progress history on start, completion and any journal update.
+  The read approval for these checks must cover progress even if a feed also shows activity.
   `missingAction` identifies requirements no personal grant can satisfy. `withheldByHost`
   marks a path the dispatcher omits even with those operation grants. For example, a personal
   sidebar grant cannot change notification settings through the same preference endpoint.

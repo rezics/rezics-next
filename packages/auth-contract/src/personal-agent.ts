@@ -395,9 +395,21 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
       actions.add('library_entry:list');
       actions.add('copy:list');
     }
-    if (operation === 'collection_member.list' && scopes.includes('agent_progress:read'))
-      actions.add('progress_session:list');
   }
+  // Ordered shelves, FULL assignments by label and session filters disclose progress.
+  // A guarded first reading checks the same history on start, completion and journal save.
+  if (
+    scopes.includes('agent_progress:read') &&
+    [
+      'collection_member.list',
+      'library_entry.list',
+      'library_label.assignment_list',
+      'progress_session.create',
+      'progress_session.complete',
+      'progress_session_journal.update',
+    ].includes(operation)
+  )
+    actions.add('progress_session:list');
   // An occurrence language page can select a private structure as well as a released chapter.
   if (operation === 'hosted_catalogue.occurrence_languages' && scopes.includes('agent_studio:read'))
     for (const action of catalogueOwner) actions.add(action);

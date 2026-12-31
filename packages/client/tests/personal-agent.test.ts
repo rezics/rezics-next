@@ -67,6 +67,36 @@ test('additional private reads and edit advice follow independent approvals on t
   expect(personalAgentActions(PERSONAL_AGENT_SCOPES, report)).not.toContain('rating:vote');
 });
 
+test('only a joint Library and progress grant can read ordered shelves and FULL assignments by label', () => {
+  const library = ['agent_library:read'];
+  const joint = [...library, 'agent_progress:read'];
+  for (const id of ['library_entry.list', 'library_label.assignment_list']) {
+    expect(personalAgentActions(library, id)).toContain('library_entry:list');
+    expect(personalAgentActions(library, id)).not.toContain('progress_session:list');
+    expect(personalAgentActions([...library, 'agent_feeds:read'], id)).not.toContain('progress_session:list');
+    expect(personalAgentActions(['agent_progress:read'], id)).toBeUndefined();
+    expect(personalAgentActions(joint, id)).toContain('progress_session:list');
+  }
+  for (const id of ['library_shelf.summary', 'library_shelf.types'])
+    expect(personalAgentActions(joint, id)).not.toContain('progress_session:list');
+  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'library_entry.list')).not.toContain('rating:vote');
+});
+
+test('first-reading history guards require a progress read on each authorized write, independent of feed access', () => {
+  const write = ['agent_progress:write'];
+  const read = ['agent_progress:read'];
+  // A catalogue may list a native action for another operation. It cannot supply the missing approval.
+  const feed = [...write, 'agent_feeds:read'];
+  expect(personalAgentActions(feed, 'openapi.read')).toContain('progress_session:list');
+  for (const id of ['progress_session.create', 'progress_session.complete', 'progress_session_journal.update']) {
+    expect(personalAgentActions(write, id)).not.toContain('progress_session:list');
+    expect(personalAgentActions(feed, id)).not.toContain('progress_session:list');
+    expect(personalAgentActions(read, id)).toBeUndefined();
+    expect(personalAgentActions([...read, ...write], id)).toContain('progress_session:list');
+  }
+  expect(personalAgentActions([...read, ...write], 'progress_session.record')).not.toContain('progress_session:list');
+});
+
 test('even all personal scopes exclude public endorsements and inbox-wide acknowledgements', () => {
   expect(personalAgentAllows(['agent_community:write'], 'notifications.mark_one_seen')).toBe(true);
   for (const id of ['notifications.mark_seen', 'subject_designation.put', 'collection_designation.put']) {

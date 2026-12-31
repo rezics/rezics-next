@@ -132,6 +132,25 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
     }
     case 'library_operation_get':
       return [branch('status', 'library_operation.get'), branch('review with destination', ...links)];
+    case 'library_entry_ordered':
+      return [
+        {
+          ...branch('date, priority or title', ...links),
+          action: ['library_entry.list', 'progress_session:list'],
+        },
+        {
+          ...branch('personalScore', ...links),
+          action: ['library_entry.list', 'progress_session:list', 'rating:vote'],
+        },
+      ];
+    case 'library_label_assignments':
+      return [
+        branch('BASIC or by Subject', ...links),
+        {
+          ...branch('FULL by label', ...links),
+          action: ['library_label.assignment_list', 'library_entry:list', 'progress_session:list'],
+        },
+      ];
     case 'collection_member_reading':
       return [
         { ...branch('private reading marker', ...links), action: ['collection_member.update', 'collection:read'] },
@@ -288,7 +307,10 @@ export function toolPairing(
         const available = personalAgentActions(grant, id);
         return required.every((item) => available?.includes(item) === true);
       });
-      if (!extra) return { ...plan, missingAction: required.join(', ') };
+      if (!extra) {
+        const available = personalAgentActions(PERSONAL_AGENT_SCOPES, id) ?? [];
+        return { ...plan, missingAction: required.filter((item) => !available.includes(item)).join(', ') };
+      }
       for (const scope of extra) needed.add(scope);
     }
     const scopes = PERSONAL_AGENT_SCOPES.filter((scope) => needed.has(scope));
