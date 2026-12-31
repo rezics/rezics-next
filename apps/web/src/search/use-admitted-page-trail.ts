@@ -14,6 +14,8 @@ type Destination =
   | 'path-roots'
   | 'path-bindings'
   | 'realm-author'
+  | 'subject-discussions'
+  | 'subject-realms'
   | 'publication-signals'
   | 'catalogue-reports';
 // Some routes key the entire editor by address. Preserve one path per independent list

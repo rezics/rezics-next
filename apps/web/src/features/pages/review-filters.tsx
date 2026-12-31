@@ -419,7 +419,7 @@ function ReviewSearch({
                   <X aria-hidden="true" className="size-4 shrink-0" />
                 </a>
               )}
-              {request?.cursor && (
+              {request?.cursor && !result && (
                 <a className={actionClass} href={queryHref(firstPage)} onClick={followFilter}>
                   {m.subject_book_review_first({}, options)}
                 </a>

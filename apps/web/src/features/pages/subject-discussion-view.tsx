@@ -13,6 +13,8 @@ import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, ListFilter, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
 import { subjectCompanionHref } from '../../subject/subject-href';
 import { SelectionSearch } from '../../threads/selection-search';
 import { subjectSelectionSearch } from '../../threads/subject-selection-search';
@@ -51,10 +53,6 @@ const linkClass =
   'w-fit max-w-full wrap-anywhere text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const destinationClass =
   'inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 text-sm font-medium wrap-anywhere text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-ring';
-const actionClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
-);
 
 function communityWindowHref(address: string, key: SubjectCommunityCursor, cursor: string | null, anchor: string) {
   const url = new URL(address, 'https://rezics.invalid');
@@ -329,14 +327,16 @@ function RealmPublicationNotice({
   );
 }
 
-function WindowStatus({
+function DiscussionWindow({
   window,
   locale,
   address,
   cursorKey,
   anchor,
   empty,
-  more,
+  section,
+  reader,
+  children,
   unavailable,
   onRetry,
 }: {
@@ -346,11 +346,26 @@ function WindowStatus({
   cursorKey: SubjectCommunityCursor;
   anchor: string;
   empty: string;
-  more: string;
+  section: string;
+  reader: string | null | undefined;
+  children: ReactNode;
   unavailable: string;
   onRetry?: (() => Promise<void>) | undefined;
 }) {
   const options = { locale: locale as never };
+  const router = useRouter({ warn: false });
+  const scope = new URL(address, 'https://rezics.invalid');
+  const current = scope.searchParams.get(cursorKey) ?? undefined;
+  // Both windows share the route. Moving in one must keep the other window's admitted positions.
+  scope.searchParams.delete('communityCursor');
+  scope.searchParams.delete('realmsCursor');
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([locale, reader, cursorKey, scope.pathname, scope.search]),
+    current,
+    window.state === 'ready' ? window.next : null,
+    window.state === 'unavailable' ? 'pending' : window.state === 'ready' ? 'ready' : 'reset',
+    cursorKey === 'communityCursor' ? 'subject-discussions' : 'subject-realms',
+  );
   if (window.state !== 'ready') {
     const expired = window.state === 'expired';
     return (
@@ -368,28 +383,37 @@ function WindowStatus({
       </p>
     );
   }
-  const continued = new URL(address, 'https://rezics.invalid').searchParams.has(cursorKey);
+  const longPage = window.items.length > 6;
+  const pager = (footer: boolean) => (
+    <VisitedPageNavigation
+      current={current}
+      offered={window.next}
+      section={section}
+      locale={locale}
+      trail={trail}
+      footer={footer}
+      href={(target) => communityWindowHref(address, cursorKey, target ?? null, anchor)}
+      onMove={({ href, trigger, keyboard }) => {
+        if (!router) return false;
+        if (keyboard) trigger.closest('section')?.focus({ preventScroll: true });
+        void router.navigate({ href });
+      }}
+    />
+  );
   return (
     <>
+      {longPage && pager(false)}
+      {children}
       {window.items.length === 0 && (
         <p role="status" className="basis-full text-sm text-muted-foreground">
           {window.next
             ? m.subject_discussion_sparse({}, options)
-            : continued
+            : current
               ? m.search_recovery_exhausted({}, options)
               : empty}
         </p>
       )}
-      {continued && window.items.length === 0 && (
-        <a className={destinationClass} href={communityWindowHref(address, cursorKey, null, anchor)}>
-          {m.subject_discussion_first_page({}, options)}
-        </a>
-      )}
-      {window.next && (
-        <a href={communityWindowHref(address, cursorKey, window.next, anchor)} rel="next" className={actionClass}>
-          {more}
-        </a>
-      )}
+      {pager(longPage)}
     </>
   );
 }
@@ -666,12 +690,6 @@ export function SubjectDiscussionView({
   const first = realmReadingSelection(origin);
   const comparison = first.node === 'works' && !first.compare ? origin : undefined;
   const comparedClubs = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const list = comparedClubs.current;
-    if (!comparison || !list || document.activeElement !== document.body) return;
-    list.focus({ preventScroll: true });
-    list.scrollIntoView?.({ block: 'start' });
-  }, [comparison, visitHref]);
   const section = useRef<HTMLElement>(null);
   const [missingFrom, setMissingFrom] = useState<{ visit: string; question: boolean }>();
   useEffect(() => {
@@ -705,6 +723,14 @@ export function SubjectDiscussionView({
     };
     const restore = (event?: HashChangeEvent) => {
       const hash = event || routeHash === undefined ? document.location.hash : '#' + routeHash.replace(/^#/, '');
+      if (hash === '#' + feedAnchor || hash === '#' + realmsAnchor) {
+        setMissingFrom(undefined);
+        const list = hash === '#' + feedAnchor ? region : comparedClubs.current;
+        if (!list || (document.activeElement !== document.body && document.activeElement !== list)) return;
+        list.focus({ preventScroll: true });
+        list.scrollIntoView?.({ block: 'start' });
+        return;
+      }
       const reply = hash.startsWith('#subject-replies-');
       const question = hash.startsWith('#subject-question-');
       if (
@@ -892,52 +918,52 @@ export function SubjectDiscussionView({
               isCurrent={rowActions.origin.isCurrent}
             />
           )}
-          {feed.state === 'ready' && feed.items.length > 0 && (
-            <FeedRows as="ol" key={JSON.stringify([locale, read.now, visitHref])}>
-              {feed.items.map((item) => {
-                const anchor = openingAnchor(item);
-                return (
-                  <DiscussionRow
-                    key={item.kind === 'quotation' ? 'quotation:' + item.id : item.thread.id}
-                    item={item}
-                    activityOrder={selection.sort === 'active'}
-                    authors={read.authors}
-                    rowActions={rowActions}
-                    now={read.now}
-                    locale={locale}
-                    rowAnchor={anchor}
-                    returnHref={discussionReturn(item)}
-                  />
-                );
-              })}
-            </FeedRows>
-          )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
-            <WindowStatus
-              window={feed}
-              locale={locale}
-              address={visitHref}
-              cursorKey="communityCursor"
-              anchor={feedAnchor}
-              empty={
-                replyStatus
-                  ? m.subject_discussion_status_empty({}, options)
-                  : questions
-                    ? m.subject_questions_empty({}, options)
-                    : selection.kind === 'discussion'
-                      ? m.board_discussion_search_empty({}, options)
-                      : m.subject_discussion_empty({}, options)
-              }
-              more={questions ? m.subject_questions_more({}, options) : m.subject_community_more({}, options)}
-              unavailable={m.subject_discussion_unavailable({}, options)}
-              onRetry={onRetry}
-            />
-            {replyStatus && (feed.state !== 'ready' || !feed.items.length) && (
-              <a className={destinationClass} href={communitySelectionHref(visitHref, 'replyStatus')}>
-                {m.subject_discussion_clear_reply({}, options)}
-              </a>
+          <DiscussionWindow
+            window={feed}
+            locale={locale}
+            address={visitHref}
+            cursorKey="communityCursor"
+            anchor={feedAnchor}
+            empty={
+              replyStatus
+                ? m.subject_discussion_status_empty({}, options)
+                : questions
+                  ? m.subject_questions_empty({}, options)
+                  : selection.kind === 'discussion'
+                    ? m.board_discussion_search_empty({}, options)
+                    : m.subject_discussion_empty({}, options)
+            }
+            section={feedTitle}
+            reader={rowActions?.reader}
+            unavailable={m.subject_discussion_unavailable({}, options)}
+            onRetry={onRetry}
+          >
+            {feed.state === 'ready' && feed.items.length > 0 && (
+              <FeedRows as="ol" key={JSON.stringify([locale, read.now, visitHref])}>
+                {feed.items.map((item) => {
+                  const anchor = openingAnchor(item);
+                  return (
+                    <DiscussionRow
+                      key={item.kind === 'quotation' ? 'quotation:' + item.id : item.thread.id}
+                      item={item}
+                      activityOrder={selection.sort === 'active'}
+                      authors={read.authors}
+                      rowActions={rowActions}
+                      now={read.now}
+                      locale={locale}
+                      rowAnchor={anchor}
+                      returnHref={discussionReturn(item)}
+                    />
+                  );
+                })}
+              </FeedRows>
             )}
-          </div>
+          </DiscussionWindow>
+          {replyStatus && (feed.state !== 'ready' || !feed.items.length) && (
+            <a className={destinationClass} href={communitySelectionHref(visitHref, 'replyStatus')}>
+              {m.subject_discussion_clear_reply({}, options)}
+            </a>
+          )}
         </section>
         {realms && (
           <section
@@ -957,27 +983,29 @@ export function SubjectDiscussionView({
                   {m.rwreading_works({}, options)}
                 </a>
               )}
-            {realms.state === 'ready' && realms.items.length > 0 && (
-              <RelatedRealms
-                realms={realms.items}
-                locale={locale}
-                subjectId={subjectId}
-                selection={selection}
-                comparison={comparison}
-                questionsHref={questionsHref}
-              />
-            )}
-            <WindowStatus
+            <DiscussionWindow
               window={realms}
               locale={locale}
               address={comparison ? withSubjectVisitReturn(visitHref, comparison, locale) : visitHref}
               cursorKey="realmsCursor"
               anchor={realmsAnchor}
               empty={m.subject_discussion_realms_empty({}, options)}
-              more={m.subject_discussion_realms_more({}, options)}
+              section={comparison ? m.rwreading_compare({}, options) : m.subject_discussion_realms({}, options)}
+              reader={rowActions?.reader}
               unavailable={m.subject_discussion_realms_unavailable({}, options)}
               onRetry={onRetry}
-            />
+            >
+              {realms.state === 'ready' && realms.items.length > 0 && (
+                <RelatedRealms
+                  realms={realms.items}
+                  locale={locale}
+                  subjectId={subjectId}
+                  selection={selection}
+                  comparison={comparison}
+                  questionsHref={questionsHref}
+                />
+              )}
+            </DiscussionWindow>
             {settings && <div className="min-w-0 wrap-anywhere [&_fieldset]:min-w-0">{settings}</div>}
           </section>
         )}
