@@ -5,6 +5,7 @@ import { openingTools, type OpeningPreview, type OpeningSelection } from './open
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
 import { catalogueTools } from './catalogue.ts';
+import { meaningTool } from './meaning.ts';
 import { readingTools } from './reading.ts';
 import { seriesTools } from './series.ts';
 import { feedTools } from './feeds.ts';
@@ -188,7 +189,12 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
         ),
       );
     if (enabled('publishing') && options.publishingAs) tools.push(...publishingTools(context, options.publishingAs));
-    if (enabled('api')) tools.push(...catalogueTools(context), ...viewTools(options.webOrigin));
+    if (enabled('api'))
+      tools.push(
+        ...catalogueTools(context),
+        ...viewTools(options.webOrigin),
+        meaningTool(() => agent.permissions),
+      );
     if (options.topics?.includes('reading')) tools.push(...readingTools(context, personal), ...seriesTools(context));
     if (enabled('subjects')) {
       // A token provider may refresh credentials for one fixed reader. Never sample it to identify a visit.

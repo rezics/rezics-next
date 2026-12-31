@@ -1,6 +1,29 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '../src/agent/index.ts';
 
+test('a shared field keeps both meanings and suggests only readers enabled in this host', async () => {
+  const local = rezicsAgent({ topics: ['api'] });
+  const lookup = 'rezics_meaning';
+  expect(await local.call(lookup, { field: 'occurrenceId' })).toMatchObject({
+    terms: [{ term: 'chapter' }, { term: 'occurrence' }],
+  });
+  expect(await local.call(lookup, { term: 'chapter' })).toMatchObject({
+    role: { kind: 'chapter', placements: { direction: 'inverse' } },
+    readers: [],
+  });
+  const agent = rezicsAgent({
+    origin: 'https://kernel.test',
+    topics: ['api', 'subjects'],
+    fetch: (async () => {
+      throw new Error('Local guidance must not fetch records');
+    }) as typeof fetch,
+  });
+  const details = await agent.call(lookup, { term: 'work' });
+  expect(details).toMatchObject({ role: { kind: 'work', editions: { direction: 'inverse' } } });
+  expect(JSON.stringify(details)).toContain('subject_inspect');
+  expect(JSON.stringify(details)).not.toContain('library_books');
+});
+
 test('exact contract reads use the current viewer and cannot retain a permission after it closes', async () => {
   const requests: Request[] = [];
   const operationId = 'library_copy_archive.progress_review';
