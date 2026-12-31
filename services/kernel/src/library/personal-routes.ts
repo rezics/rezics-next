@@ -2630,16 +2630,17 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
       {
         params: t.Object({ targetId: id }),
         headers: headers(),
+        query: t.Object({ expectedAudience: t.Optional(recordAudience) }, closed),
         response: { 200: followResponse, ...failures() },
         detail: personalDetail('follow.delete', 'follow:delete'),
       },
-      async ({ actor, params, headers, admission, job, session, set }) => {
+      async ({ actor, params, query, headers, admission, job, session, set }) => {
         set.headers['Cache-Control'] = 'private, no-store';
         account(actor);
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         return withFollowWork(job.deadline, async () => {
           const result = await admission.run('normal', job, () =>
-            command(() => follows().unfollow(actor, params.targetId, key, job.deadline)),
+            command(() => follows().unfollow(actor, params.targetId, key, job.deadline, query.expectedAudience)),
           );
           if (result.command) session.record(result.command);
           return serializeFollowResponse({ follow: followView(result.follow) });

@@ -219,6 +219,17 @@ edge with `PATCH /v1/follows/:targetId` and its observed transaction ID. This gu
 a replacement follow. The patch changes only the audience, leaves the original time and reason intact
 and emits an empty private audience event. It triggers neither follow-count replacement nor feed work.
 
+On `DELETE /v1/follows/:targetId`, send `expectedAudience=private` to keep public follows intact.
+The private condition also allows the usual explicit opt-out when no edge exists and the target is
+readable. Use `expectedAudience=public` to remove only a live public follow. An audience mismatch
+returns `409 conflict`. Omit the query field for unconditional removal.
+
+The serializable command checks the audience on its existing owner point read after receipt lookup.
+This adds no target read to stored removals. Retry with the same key and condition. Changing or
+dropping the condition on a committed key returns `422 idempotency_conflict`. A private request on
+an already unfollowed edge keeps a receipt without an event or a count update, so a lost response
+cannot remove a later refollow. The unconditional unchanged case still aborts before receipt creation.
+
 `GET /v1/followRecords` supports an optional private or public audience filter under the ordinary owner
 admission. `GET /v1/publicFollowRecords?accountId=…` always selects public rows, including when an owner
 visits their own profile. Guests and signed-in visitors receive only target links readable under their
