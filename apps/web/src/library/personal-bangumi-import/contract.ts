@@ -1,3 +1,4 @@
+import type { CursorPage } from '../../search/visited-pages';
 import type { KernelClient, PersonalEntrySourceAdmission } from '@rezics/client';
 import type { SourceAdmissionCustody } from '../rich-private-entry/admission';
 import type { SourceAdmissionOutcome, SourceAdmissionPreview } from '../rich-private-entry/admission';
@@ -266,7 +267,10 @@ export type BangumiLabelPanelState = {
   reviewedMappings: BangumiLabelMapping[] | null;
   newNames: Record<number, string>;
   queries: Record<number, string>;
-  options: Record<number, { labels: BangumiLabelOption[]; next: string | null }>;
+  options: Record<
+    number,
+    { labels: BangumiLabelOption[]; next: string | null; pages?: CursorPage[]; retry?: CursorPage[] }
+  >;
   selectedLabels: Record<number, BangumiLabelOption>;
   searchState: Record<number, 'idle' | 'loaded' | 'unavailable' | 'next-unavailable'>;
   labels: BangumiLabelState | null;
