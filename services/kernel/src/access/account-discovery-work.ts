@@ -12,11 +12,14 @@ import { registerAccountDiscoveryDelivery } from './account-discovery-delivery.t
 import { lifecycleRoles, LIFECYCLE_SERVICE_ID } from './lifecycle-history.ts';
 import { classifyUnavailability } from './unavailable.ts';
 
-const serviceIdentity = {
-  principal: { kind: 'account', id: LIFECYCLE_SERVICE_ID },
-  basis: { clientId: 'internal-access', requestedBy: null },
-} as const;
 type Intent = { route: number; accountId: string; revision: string };
+
+function serviceIdentity() {
+  return {
+    principal: { kind: 'account', id: LIFECYCLE_SERVICE_ID },
+    basis: { clientId: 'internal-access', requestedBy: null },
+  } as const;
+}
 
 /** The exact native account or intent is locked by this command. The internal
  * service has no human principal, and these events have no receipt. */
@@ -58,7 +61,7 @@ export async function consumeAccountDiscoveryClaim(deps: { pool: Pool; clock?: (
   if (!source.rowCount) return false;
   const command = await runCommand(
     deps.pool,
-    { partition: partitionOf(route), clock: deps.clock, ...serviceIdentity },
+    { partition: partitionOf(route), clock: deps.clock, ...serviceIdentity() },
     async (tx) => {
       const account = await tx.query<{ state: string }>(
         'SELECT state FROM access.account WHERE route=$1 AND account_id=$2 FOR UPDATE',
@@ -105,7 +108,7 @@ export async function deliverAccountDiscoveryIntent(
   validate(input);
   return runCommand(
     deps.pool,
-    { partition: partitionOf(input.route), clock: deps.clock, ...serviceIdentity },
+    { partition: partitionOf(input.route), clock: deps.clock, ...serviceIdentity() },
     async (tx) => {
       const table = source === 'account' ? 'account_discovery_intent' : 'account_discovery_claim_intent';
       const removed = await tx.query(

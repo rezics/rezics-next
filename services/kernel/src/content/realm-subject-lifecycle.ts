@@ -369,14 +369,6 @@ function chunks<T>(rows: readonly T[], limit: number): T[][] {
   return result;
 }
 
-const identityEnd = {
-  route: ROUTES,
-  source_partition: 0,
-  source_epoch: 0,
-  source_position: 0n,
-  event_id: '00000000-0000-0000-0000-000000000000',
-};
-
 /** A sparse page can disclose exact witnesses while the census or a repair is pending.
  * Search needs the stronger, complete observation before it can enumerate a population. */
 export async function observeRealmSubjectPopulation(
@@ -580,6 +572,13 @@ export function createRealmSubjectLifecycle(input: { pool: Pool; readIdentityMap
   // Visit each key once per descending pass, even if its home is unavailable.
   // Only the native candidate cursor records progress. Losing this local scan
   // position on restart repeats a seek without skipping any unfinished work.
+  const identityEnd = {
+    route: ROUTES,
+    source_partition: 0,
+    source_epoch: 0,
+    source_position: 0n,
+    event_id: '00000000-0000-0000-0000-000000000000',
+  };
   let beforeIdentity = identityEnd;
   async function repairIdentityPage(deadline: number): Promise<boolean> {
     const work = await withBoundedCommandConnection(pool, Math.min(deadline, Date.now() + 3_000), async (client) => {

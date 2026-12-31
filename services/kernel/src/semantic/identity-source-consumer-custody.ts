@@ -48,7 +48,7 @@ import {
 import { identityJobPartition, identityReceiptKey } from './identity-adapters/identity-epoch-contract.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { serializeIdentityValue } from './identity-core/index.ts';
-import { sourceFenceCheckpoint } from '../command/dispatch-lifetime-source-fence.ts';
+import { sourceFenceCheckpoint } from '../command/dispatch-lifetime.ts';
 import claim from './identity-source-consumer-custody-claim.sql';
 import job from './identity-source-consumer-custody-job.sql';
 import insert from './identity-source-consumer-custody-insert.sql';

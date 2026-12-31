@@ -119,11 +119,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/community/account-erasure.ts",
-          "edge": "value import \"../rating/erasure-status.ts\" #1 => services/kernel/src/rating/erasure-status.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/community/member-page.ts",
           "edge": "value import \"../access/current-resource-roles.ts\" #1 => services/kernel/src/access/current-resource-roles.ts"
         },

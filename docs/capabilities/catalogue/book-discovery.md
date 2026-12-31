@@ -419,14 +419,13 @@ returned rows `k_rows` and admitted bytes `k_bytes`.
    in fixtures with 64, 512 and 4,096 unrelated Subjects. Charge native SQL, response bytes
    and a fresh page read on each return separately.
 3. **Configure → refine → revisit.** Compare [planned slots](book-discovery-queries.md#capacity-and-maintenance)
-   with [actual Zone work](../zones/zone-membership.md#cost). The [direct name plan](../../../services/kernel/src/zones/complete-book-window.ts)
+   with [Zone work](../zones/zone-membership.md#cost). [Name order](../../../services/kernel/src/zones/complete-book-window.ts)
    excludes Collection mounts. [Search](../../../services/kernel/src/search/zone-book-window.ts)
-   must exhaust the indexed Work type before filtering. A twelve-row allocation of 75 candidates
-   permits at most 15 Books at five observations each. Larger scopes need a separate plan.
-   For an exact Edition type, [seek the published name and ID](book-discovery-queries.md#capacity-and-maintenance)
-   and recheck the displayed range plus one successor. A partial range cannot supply a total.
-   [Classification](../../../services/kernel/src/zones/book-classification.ts) can traverse the
-   whole source and its witnesses for eight terms. Count every step and final recheck.
+   filters after exhausting the Work type. At five observations per Book, a 12-row budget of 75
+   covers 15 Books. Plan larger scopes separately. For an exact Edition type, seek by published
+   name and ID, recheck the page and one successor, and omit partial totals.
+   [Classification](../../../services/kernel/src/zones/book-classification.ts) may traverse every
+   source and witness for eight terms. Count each step and final check.
 4. **Publish → rank → open → withdraw.** A six-row [ordered preview](../../../services/kernel/src/zones/book-orders.ts)
    still requires complete membership. More than 20 Works for releases or starts, or 64 for
    listing or completion orders, exceeds the current plan. A 65th Work could be newest.

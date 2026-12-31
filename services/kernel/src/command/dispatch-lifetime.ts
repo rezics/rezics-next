@@ -12,6 +12,7 @@ export {
   SOURCE_FENCE_COMMAND_DISPATCH_ALLOWANCE,
   SOURCE_FENCE_COMMAND_DISPATCH_CONTROLS,
   SOURCE_FENCE_BINDING_BYTES,
+  sourceFenceCheckpoint,
 } from './dispatch-lifetime-source-fence.ts';
 export type {
   SourceFenceCommandDispatchOwner,

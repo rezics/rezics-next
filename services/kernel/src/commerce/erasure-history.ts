@@ -100,17 +100,19 @@ export const COMMERCE_HISTORY_PRODUCER_INVENTORY = {
     durableWork: [],
   },
   nonPersonalEvents: ['com.rezics.commerce.payment_profile.updated.v1', 'com.rezics.commerce.erasure-progressed.v1'],
-  formerDurableWork: [
-    'commerce.eraseAccount',
-    STRIPE_EVENT_WORKFLOW,
-    CHECKOUT_SYNC_WORKFLOW,
-    ORDER_RECONCILE_WORKFLOW,
-    EXPIRY_SYNC_WORKFLOW,
-    KNOWN_ORDER_REPAIR_WORKFLOW,
-    'commerce.creatorSales',
-    'commerce.creatorSales.sweep',
-    'commerce.subjectOffers.identity',
-  ],
+  get formerDurableWork() {
+    return [
+      'commerce.eraseAccount',
+      STRIPE_EVENT_WORKFLOW,
+      CHECKOUT_SYNC_WORKFLOW,
+      ORDER_RECONCILE_WORKFLOW,
+      EXPIRY_SYNC_WORKFLOW,
+      KNOWN_ORDER_REPAIR_WORKFLOW,
+      'commerce.creatorSales',
+      'commerce.creatorSales.sweep',
+      'commerce.subjectOffers.identity',
+    ] as const;
+  },
 } as const;
 
 /** Converted current writers only. Shared History independently establishes

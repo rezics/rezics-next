@@ -3,7 +3,7 @@ import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { EventEmitter } from 'node:events';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../../src/database/pool.ts';
-import * as installed from '../../src/library/collection-source-work.ts';
+import * as installed from '../../src/library/identity-original-work.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import {
   assembleLibraryIdentityOriginalComponents,

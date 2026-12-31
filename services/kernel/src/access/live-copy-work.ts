@@ -16,7 +16,7 @@ import { CommandUnavailableError } from './unavailable.ts';
 const operation = 'access.liveCopy.recover';
 const pagesPerVisit = 8;
 const sweepMs = 10 * 60_000;
-const visitMs = sweepMs / PARTITIONS;
+const visitInterval = () => sweepMs / PARTITIONS;
 type Recovery = Pick<WorkContext, 'pool' | 'client'>;
 
 /** Maintained native pending index, not an account/history scan. Every result is a locator.
@@ -119,6 +119,7 @@ export function liveCopyRecoveryPages(
   if (!Number.isInteger(first) || first < 0 || first >= PARTITIONS)
     throw new TypeError('Invalid live copy recovery home');
   let partition = first;
+  const visitMs = visitInterval();
   let pages = 0;
   let nextVisit = elapsed();
   let lastWasRetry = false;
@@ -181,6 +182,7 @@ export async function registerLiveCopyRecovery(context: WorkContext, initialPart
   context.addService(() => {
     // A restart picks up at the current UTC slot. Native state alone
     // decides whether a transition is due or an inventory is covered.
+    const visitMs = visitInterval();
     const first = initialPartition ?? Math.floor((Date.now() % sweepMs) / visitMs);
     return startPageService(
       context.pool,
