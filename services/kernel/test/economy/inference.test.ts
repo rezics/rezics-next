@@ -218,7 +218,7 @@ test('spending requires an installed, exact policy and an unrouted recipient', (
   }
 });
 
-test('paid comparisons and list orders require a current individual grant at discovery, quote and reservation, including retry', async () => {
+test('paid comparisons and list orders require current grants through answer delivery and retry', async () => {
   const { binding, accountId, wallet, ledger, task: quoteTask, meter: direct, request: freshQuote } = await fixture();
   const model = 'fixture-2026-10-01';
   const meter = createNativeInferenceMeter(pool, {
@@ -267,10 +267,18 @@ test('paid comparisons and list orders require a current individual grant at dis
     kind: 'list',
     order: [100, 4].map((number) => ({ number, uncertain: true, reason: 'The titles are identical.' })),
   });
+  const revoke = (gate: string) =>
+    pool.query('DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action=$3', [
+      GLOBAL_CONTEXT.id,
+      accountId,
+      gate,
+    ]);
   const prompts: string[] = [];
+  let withdrawDuringDispatch = false;
   const transport = (async (_url, init) => {
     const prompt = JSON.parse(String(init?.body)).input;
     prompts.push(prompt);
+    if (withdrawDuringDispatch) await revoke('gate:platform_agent');
     return Response.json({
       model,
       object: 'response',
@@ -335,12 +343,6 @@ test('paid comparisons and list orders require a current individual grant at dis
       .filter((op: string) => op.startsWith('inference.'))
       .sort();
   };
-  const revoke = (gate: string) =>
-    pool.query('DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND subject_id=$2 AND action=$3', [
-      GLOBAL_CONTEXT.id,
-      accountId,
-      gate,
-    ]);
   const body = { task, promptFingerprint: await inferencePromptFingerprint(inferencePrompt(task)) };
   const reservation = await freshQuote();
   await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:any']);
@@ -400,12 +402,23 @@ test('paid comparisons and list orders require a current individual grant at dis
     receipt: { purpose: list.purpose, status: 'captured', cost: '1' },
   });
   expect(await (await pay()).json()).toEqual({ replayed: true, text: null, receipt: order.receipt });
-  await revoke('gate:platform_agent');
-  expect((await call('inference/run', approval)).status).toBe(403);
+
+  const next = await (await call('inference/quote', body)).json();
+  const pending = { ...body, quoteId: next.quoteId, authorizedMaximum: next.maximum };
+  const pendingKey = crypto.randomUUID();
+  withdrawDuringDispatch = true;
+  const withdrawn = await (await call('inference/run', pending, user, pendingKey)).json();
+  expect(withdrawn).toMatchObject({
+    replayed: false,
+    text: null,
+    receipt: { quoteId: next.quoteId, status: 'captured', cost: '1' },
+  });
+  expect((await call('inference/run', pending, user, pendingKey)).status).toBe(403);
   expect((await pay()).status).toBe(403);
-  expect(prompts).toEqual([inferencePrompt(task), inferencePrompt(list)]);
-  expect(await meter.history({ accountId, deadline: Date.now() + 5000, limit: 2 })).toEqual({
-    entries: [order.receipt, answer.receipt],
+  expect(prompts).toEqual([inferencePrompt(task), inferencePrompt(list), inferencePrompt(task)]);
+  expect(await ledger.readBalance(wallet)).toMatchObject({ value: { posted: '97', held: '0' } });
+  expect(await meter.history({ accountId, deadline: Date.now() + 5000, limit: 3 })).toEqual({
+    entries: [withdrawn.receipt, order.receipt, answer.receipt],
     next: null,
   });
 }, 90_000);

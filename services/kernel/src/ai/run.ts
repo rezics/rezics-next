@@ -116,7 +116,16 @@ export function hostedInference(meter: InferenceMeter, provider: InferenceProvid
             meter.settle({ accountId, deadline, quoteId: receipt.quoteId, outcome }),
           ),
         ).catch(() => receipt);
-        return { receipt: settled, text: settled.status === 'captured' ? text : null, replayed: false };
+        // The provider can outlive either grant. Check disclosure in a separate transaction
+        // after settlement so a denial or a failed check still returns the committed receipt.
+        const answer: Answer = { receipt: settled, text: null, replayed: false };
+        if (settled.status === 'captured' && text !== null) {
+          const allowed = await withRequestDeadline(deadline, () =>
+            admission.run('normal', { deadline }, () => meter.canReturnAnswer({ accountId, authnEpoch, deadline })),
+          ).catch(() => false);
+          if (allowed === true) answer.text = text;
+        }
+        return answer;
       } finally {
         active--;
       }

@@ -142,6 +142,7 @@ export function createNativeInferenceMeter(pool: Pool, policy: Owner & Inference
       run({ accountId, deadline, quoteId, outcome: { ...outcome } }, 'settlement', (tx, request) =>
         settleInference(tx, { ...request, bookId: config.bookId }),
       ),
+    canReturnAnswer: (input) => run(input, { authnEpoch: input.authnEpoch }, async () => true),
   };
 }
 

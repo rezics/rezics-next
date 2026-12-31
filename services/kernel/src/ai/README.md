@@ -48,8 +48,11 @@ may still settle. Verify usage independently before resolving an uncertain reser
    key or prompt cannot buy a different request. The replay check precedes current model
    limits. The stored output ceiling still governs an admitted old quote after a limit increase.
 5. A verified response can incur usage even if generation stopped or product validation
-   rejects the reply. Only a captured response with usable text can supply a proposal.
-   A replay returns billing evidence and no prior text. Use the original key on a lost response.
+   rejects the reply. After capture, Kernel rechecks the original reader's authentication
+   epoch and both [direct grants](../access/gates/README.md#platform-agent) before sending
+   usable text. If either grant is missing or access cannot be confirmed, the response
+   contains the receipt and `text: null`. A replay also returns billing evidence alone.
+   Use the original key on a lost response.
    If the old prompt is no longer supported, consult Wallet by quote ID. Never infer a
    released hold from an HTTP timeout, interrupted connection or stale approval.
 
@@ -78,10 +81,11 @@ response and 16,384 UTF-16 units for the returned text.
 The input allowance uses the encoded prompt byte count plus 512 tokens for fixed framing.
 It is an admission estimate. Out-of-range actual usage requires reconciliation.
 
-At most eight calls per listener can be in flight between reservation and settlement. The
+At most eight calls per listener can be in flight from reservation through answer delivery. The
 30-second provider deadline holds no database connection or ordinary application permit.
-The native HTTP host allows 40 seconds for this route. Settlement gets a fresh bounded
-deadline even after a caller disconnects. If a settlement acknowledgement is lost, return
+The native HTTP host allows 40 seconds for this route. Settlement gets a fresh two-second
+budget even after a caller disconnects. Returning text uses one more transaction within the
+same budget after settlement commits. If a settlement acknowledgement is lost, return
 pending evidence and no output. The recovery owner can reconcile the durable row. The
 provider receives the quote ID as a request reference and the prompt as text, with tools,
 redirects, streaming and response storage disabled. The ledger sees a request digest,

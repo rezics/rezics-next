@@ -71,6 +71,9 @@ async function approved(provider: InferenceProvider) {
       else current = { ...current, status: 'released', cost: '0' };
       return current;
     },
+    async canReturnAnswer(input) {
+      return input.accountId === viewer.accountId && input.authnEpoch === viewer.authnEpoch;
+    },
     async history() {
       throw new Error('Unexpected history query');
     },
@@ -224,4 +227,18 @@ test('a lost settlement acknowledgement yields a pending receipt, then the charg
   expect(replay).toMatchObject({ replayed: true, text: null, receipt: { status: 'captured', cost: '300' } });
   expect(f.calls).toHaveLength(1);
   expect(f.settlements).toHaveLength(1);
+});
+
+test('an access outage after capture withholds the answer and keeps the confirmed charge', async () => {
+  const f = await approved(async () => verified);
+  const settle = f.meter.settle;
+  f.meter.settle = async (input) => {
+    const receipt = await settle(input);
+    f.meter.canReturnAnswer = async () => {
+      throw new ProblemError('dependency_unavailable');
+    };
+    return receipt;
+  };
+  const result = await f.service.run(f.viewer, f.approval);
+  expect(result).toMatchObject({ replayed: false, text: null, receipt: { quoteId, status: 'captured', cost: '300' } });
 });
