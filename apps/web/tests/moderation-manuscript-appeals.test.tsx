@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
@@ -273,7 +274,7 @@ test('sparse paging, exact inspection and return retain the report and re-read o
   );
   const { ready, stop } = startVisit(visit);
   await ready;
-  await visit.next();
+  await visit.turn(visit.snapshot().generation, nextCursorPage(visit.snapshot().pages, 'after')!);
   await visit.inspect(reportId);
   expect(inputs).toHaveLength(2);
   await visit.inspect(selection.id);
@@ -286,6 +287,7 @@ test('sparse paging, exact inspection and return retain the report and re-read o
   expect(inputs).toHaveLength(3);
   visit.lock(generation, false);
   await visit.queue();
+  expect(visit.snapshot().pages.at(-1)?.page).toBe(2);
   expect(inputs).toEqual([
     { documentId },
     { documentId, cursor: 'after' },

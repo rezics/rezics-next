@@ -1,5 +1,7 @@
+import { cursorPageNavigation } from '../search/visited-pages';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { ResourceIdentifier } from '../resource-identifier';
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -33,7 +35,11 @@ export default function ManuscriptAppealPanel({
       ),
     [cache, reportId, documentId, readerOrigin, onUnresolvedChange],
   );
-  const { page, generation, address, locked } = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  const { page, generation, address, pages, locked } = useSyncExternalStore(
+    visit.subscribe,
+    visit.snapshot,
+    visit.snapshot,
+  );
   useLayoutEffect(() => visit.start(), [visit]);
   const inspecting = page.state === 'selected';
   useLayoutEffect(() => {
@@ -44,9 +50,9 @@ export default function ManuscriptAppealPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef<string | undefined>(undefined);
   const rowButton = useRef<HTMLButtonElement>(null);
-  function navigate(event: MouseEvent<HTMLButtonElement>, run: () => unknown, returnId?: string) {
+  function navigate(trigger: HTMLButtonElement, keyboard: boolean, run: () => unknown, returnId?: string) {
     returning.current = undefined;
-    if (event.detail === 0 && event.currentTarget === document.activeElement) {
+    if (keyboard && trigger === document.activeElement) {
       heading.current?.focus();
       returning.current = returnId;
     }
@@ -60,7 +66,10 @@ export default function ManuscriptAppealPanel({
   const action = { type: 'button', className: moderationControl, variant: 'outline', disabled: locked } as const;
   const lock = (value: boolean) => visit.lock(generation, value);
   const back = (
-    <Button {...action} onClick={(event) => navigate(event, visit.queue, address.selection?.id)}>
+    <Button
+      {...action}
+      onClick={(event) => navigate(event.currentTarget, event.detail === 0, visit.queue, address.selection?.id)}
+    >
       {m.moderation_workbench_history_return()}
     </Button>
   );
@@ -114,7 +123,7 @@ export default function ManuscriptAppealPanel({
                     {...action}
                     aria-label={m.moderation_workbench_open_case({ id: row.id })}
                     ref={returning.current === row.id ? rowButton : undefined}
-                    onClick={(event) => navigate(event, () => visit.inspect(row.id))}
+                    onClick={(event) => navigate(event.currentTarget, event.detail === 0, () => visit.inspect(row.id))}
                   >
                     {m.moderation_appeal_review()}
                   </Button>
@@ -124,18 +133,13 @@ export default function ManuscriptAppealPanel({
           ) : (
             <p role="status">{page.next ? m.moderation_appeals_read_sparse() : m.moderation_appeals_empty()}</p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {address.cursor ? (
-              <Button {...action} onClick={(event) => navigate(event, visit.restart)}>
-                {m.moderation_appeals_read_restart()}
-              </Button>
-            ) : null}
-            {page.next ? (
-              <Button {...action} onClick={(event) => navigate(event, visit.next)}>
-                {m.threads_next_page()}
-              </Button>
-            ) : null}
-          </div>
+          <VisitedPageNavigation
+            {...cursorPageNavigation(pages, page.next, (target, trigger, keyboard) =>
+              navigate(trigger, keyboard, () => visit.turn(generation, target)),
+            )}
+            section={m.moderation_appeals_tab()}
+            busy={locked}
+          />
         </>
       ) : (
         <ModerationReadNotice
@@ -149,12 +153,12 @@ export default function ManuscriptAppealPanel({
           }
         >
           {page.state === 'stale' ? (
-            <Button {...action} onClick={(event) => navigate(event, visit.restart)}>
+            <Button {...action} onClick={(event) => navigate(event.currentTarget, event.detail === 0, visit.restart)}>
               {m.moderation_appeals_read_restart()}
             </Button>
           ) : null}
           {page.state === 'unavailable' ? (
-            <Button {...action} onClick={(event) => navigate(event, visit.refresh)}>
+            <Button {...action} onClick={(event) => navigate(event.currentTarget, event.detail === 0, visit.refresh)}>
               {m.moderation_appeals_read_retry()}
             </Button>
           ) : null}
@@ -162,7 +166,7 @@ export default function ManuscriptAppealPanel({
         </ModerationReadNotice>
       )}
       {page.state === 'ready' || page.state === 'selected' ? (
-        <Button {...action} onClick={(event) => navigate(event, visit.refresh)}>
+        <Button {...action} onClick={(event) => navigate(event.currentTarget, event.detail === 0, visit.refresh)}>
           {m.moderation_queue_refresh()}
         </Button>
       ) : null}
