@@ -443,7 +443,7 @@ export type CollectionMemberQuery = {
 
 type Dependencies = { pool: Pool; access: Access; clock?: KernelClock };
 
-type PrivateRead = { action: string; group: string };
+export type PrivateRead = { action: string; group: string };
 
 /** Native family list authority, including branches whose truth could otherwise short circuit. */
 export function collectionMemberPrivateReads(filter: FilterDocument | undefined): PrivateRead[] {
@@ -473,11 +473,31 @@ export async function prepareNativeCollectionMemberAuthority(
   if (!saved || saved.actor !== viewer || saved.pool !== deps.pool)
     throw new TypeError('Foreign native owner admission');
   if (!admission.owner || !admission.filter) return [];
+  return prepareCollectionPrivateReads(
+    deps,
+    viewer,
+    collectionMemberPrivateReads(admission.filter),
+    deadline,
+    at,
+    attempt,
+  );
+}
+
+/** Also used for disclosure of a previously captured operation. Its owner
+ * snapshot must still execute every returned check against the live account. */
+export async function prepareCollectionPrivateReads(
+  deps: Dependencies,
+  viewer: Actor,
+  reads: readonly PrivateRead[],
+  deadline: number,
+  at?: AuthoritativeTime,
+  attempt?: CommandAttempt,
+) {
   if (viewer.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   const route = routeOf(viewer.accountId);
   if (route === null || (attempt && attempt.time !== at)) throw new TypeError('Foreign native owner time');
   const checks = [];
-  for (const { action, group } of collectionMemberPrivateReads(admission.filter)) {
+  for (const { action, group } of reads) {
     if (!viewer.scopes.includes(action)) throw new ProblemError('forbidden');
     await admitGroup({
       pool: deps.pool,
@@ -486,7 +506,7 @@ export async function prepareNativeCollectionMemberAuthority(
       group,
       clientAction: action,
       deadline,
-      clock: () => new Date(authoritativeTimeValue(at)),
+      clock: at ? () => new Date(authoritativeTimeValue(at)) : (deps.clock ?? systemClock),
     });
     const context = { pool: deps.pool, deadline };
     checks.push(
