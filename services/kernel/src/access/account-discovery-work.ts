@@ -1,16 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { SUBJECT_ADOPTED, SUBJECT_REVISED } from '../semantic/events.ts';
 import { accountDiscoverySemantic } from './adapters/bind.ts';
 import type { Pool } from 'pg';
-import type { CloudEvent } from '../events/log.ts';
 import { type CommandTransaction, noEffect, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { bindCommandHistoryEvidence, declareEventHistory } from '../history/application/index.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
-import { handleRoute } from './handle-route.ts';
+import { registerAccountDiscoveryDelivery } from './account-discovery-delivery.ts';
 import { lifecycleRoles, LIFECYCLE_SERVICE_ID } from './lifecycle-history.ts';
 import { classifyUnavailability } from './unavailable.ts';
 
@@ -228,81 +226,11 @@ export function registerAccountDiscoveryWork(context: WorkContext, time: Account
   const withdrawals = new Set<number>();
   const statements = new Set<number>();
   let wake = () => {};
-  const wakeHome = (event: CloudEvent) => {
-    const data = event.data as { accountId?: string; id?: string; visibility?: string };
-    if (data.visibility === 'visible') return;
-    const withdrawal = event.type === 'com.rezics.subject.visibility_changed.v1';
-    const id = withdrawal ? data.id : data.accountId;
-    const route = id ? routeOf(id) : null;
-    if (route !== null) {
-      (withdrawal ? withdrawals : wakeups).add(partitionOf(route));
-      wake();
-    }
-  };
-  // Relay admission wakes the serial service. The committed native work
-  // survives a lost wakeup and is still found by the ordinary sweep.
-  context.addNativeEffects?.([
-    {
-      name: 'account_discovery_registration',
-      delivery: 'native',
-      types: [
-        'com.rezics.access.actor-pending.v1',
-        'com.rezics.access.actor-activated.v1',
-        'com.rezics.access.handle-reserved.v1',
-        'com.rezics.access.handle-claimed.v1',
-        'com.rezics.access.registration-handle-released.v1',
-      ],
-      async admit(_client, event) {
-        const data = event.data as { accountId: string; handle?: string };
-        if (data.handle === undefined) {
-          wakeHome(event);
-          return;
-        }
-        wakeups.add(partitionOf(handleRoute(data.handle)));
-        wake();
-      },
-    },
-    {
-      name: 'public_filter_statement_redrive',
-      delivery: 'native',
-      types: [
-        SUBJECT_REVISED,
-        SUBJECT_ADOPTED,
-        'com.rezics.subject.statement_visibility_changed.v1',
-        'com.rezics.statement.retracted.v1',
-      ],
-      async admit(_client, event) {
-        // A Global selection can be replaced by an ordinary adoption or a direct
-        // assertion. Both commit the property barrier before the event is relayed.
-        const data = event.data as { kind?: string; id?: string; visibility?: string };
-        if (event.type === SUBJECT_REVISED && data.kind !== 'adopt') return;
-        const id = data.id ?? event.subject;
-        if (data.visibility === 'visible' || !id || (event.subject && event.subject !== id)) return;
-        const route = routeOf(id);
-        if (route === null) return;
-        statements.add(partitionOf(route));
-        wake();
-      },
-    },
-  ]);
-  context.addEffects([
-    {
-      name: 'account_discovery_redrive',
-      types: [
-        'com.rezics.access.account-updated.v1',
-        'com.rezics.access.account-tombstoned.v1',
-        'com.rezics.subject.visibility_changed.v1',
-      ],
-      async admit(_client, event) {
-        // The moderation command already committed its Source barrier. Wake its
-        // home before generic effect delivery queues behind publication work.
-        if (event.type === 'com.rezics.subject.visibility_changed.v1') wakeHome(event);
-      },
-      async run(event) {
-        wakeHome(event);
-      },
-    },
-  ]);
+  const queues = { account: wakeups, withdrawal: withdrawals, statement: statements };
+  registerAccountDiscoveryDelivery(context, (kind, home) => {
+    queues[kind].add(home);
+    wake();
+  });
   context.addService(() => {
     let stopped = false;
     let running = false;
