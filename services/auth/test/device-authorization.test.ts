@@ -94,6 +94,8 @@ beforeAll(async () => {
     database,
     issuer,
     audience: resource,
+    // Both reserved registrations and named-device reviews exceed the size of this Website catalogue.
+    siteActions: new Map([['read', { anonymous: false }]]),
     secret: 'device-fixture-secret-with-at-least-32-bytes',
     signing: { activeKid: 'device-test', privateKeys: [{ ...(await exportJWK(privateKey)), kid: 'device-test' }] },
     trustedAccess: trustedAccessPorts({
@@ -116,6 +118,7 @@ beforeAll(async () => {
     displayName: PERSONAL_AGENT_NAME,
     firstParty: true,
     scopes: [...PERSONAL_AGENT_SCOPES],
+    mode: 'create-or-match',
   });
   await service.internal.registerClient({ clientId: browserClient, firstParty: true, scopes: ['read'] });
   await service.internal.registerClient({

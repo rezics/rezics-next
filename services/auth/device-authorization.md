@@ -31,6 +31,10 @@ Developer Connect grant, Library registration or platform agent assignment is re
 active human account with its own interactive browser session may approve. Native account state,
 authentication epoch, browser installation policy, product gates and resource authority still apply.
 
+Both reserved device registrations use their own fixed scope lists, including on installations
+with a smaller Website catalogue. This does not change the Website limit or mount any operation.
+The human approves a subset of the registered list for each device.
+
 The [trusted host](../../examples/agents/personal.md) must send `device_name` and a nonempty selection of
 personal permissions. Each approval uses a fresh key. The name comes from the requesting host and does
 not prove identity. The browser shows the selected account, registered app, host name, exact scopes and

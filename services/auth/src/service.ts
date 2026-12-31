@@ -3478,14 +3478,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (!displayName || displayName.length > 100) throw new Denied(400);
         }
         if (typeof input.firstParty !== 'boolean') throw new Denied(400);
-        const granted = scopes(input.scopes);
+        // A small mounted Website catalogue can have fewer actions than a reserved
+        // device client. Only that exact device registration uses its independent bound.
+        const ceiling = isDeviceClientId(id) ? deviceScopeCeiling(id) : undefined;
+        const granted = ceiling ? normalizeScopes(input.scopes, ceiling.length) : scopes(input.scopes);
         if (
           id === WEBSITE_CLIENT_ID ||
           id === VAULT_WEB_CLIENT_ID ||
-          (id === PERSONAL_AGENT_CLIENT_ID &&
-            (!input.firstParty ||
-              displayName !== PERSONAL_AGENT_NAME ||
-              !sameScopeSet(granted, deviceScopeCeiling(id)))) ||
+          (ceiling && (!input.firstParty || !sameScopeSet(granted, ceiling))) ||
+          (id === PERSONAL_AGENT_CLIENT_ID && displayName !== PERSONAL_AGENT_NAME) ||
           isDeveloperClientId(id) ||
           granted.includes('media:complete')
         )

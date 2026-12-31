@@ -32,6 +32,8 @@ is the selected owner's stored sessions, including expired ones, capped at 64.
 Scope inputs use the service-creation known-scope bound (1,000 without a mounted
 catalogue), ≤128 characters per scope and ≤16 KiB HTTP bodies; the standalone
 current-consent reader validates at most 100 scopes per list.
+Reserved [device registrations](device-authorization.md#personal-agents) use each client's exact
+fixed ceiling. Security accounts for those lists separately on named sessions.
 
 `proof` includes native session/user reads, current Access evidence and exact
 client/reduction/consent checks (3–4 Auth statements). Native joins become separate
