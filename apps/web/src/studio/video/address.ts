@@ -1,3 +1,4 @@
+import type { VideoOccurrence } from '@rezics/definitions/video';
 import * as v from 'valibot';
 import { routedIdSchema } from '../../kernel/routed-id';
 
@@ -32,3 +33,12 @@ export const videoAddress = v.pipe(
 );
 
 export type VideoAddress = v.InferOutput<typeof videoAddress>;
+
+/** Link to the work alone when the appearance cannot enter Studio's public intake. */
+export function studioVideoHref(locale: string, subjectId?: string, occurrence?: VideoOccurrence) {
+  const path = '/' + locale + '/studio/video';
+  if (!subjectId) return path;
+  const placement = occurrence && { subjectId, galleryId: occurrence.subjectId, statementId: occurrence.statementId };
+  const query: Record<string, string> = placement && v.is(videoIntake, placement) ? placement : { subjectId };
+  return path + '?' + new URLSearchParams(query);
+}

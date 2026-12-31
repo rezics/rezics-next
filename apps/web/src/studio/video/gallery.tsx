@@ -2,8 +2,7 @@ import type { VideoOccurrence, VideoSubmission } from '@rezics/definitions/video
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
 import { useId } from 'react';
-import { galleryPurpose } from '../../features/catalogue/subject-gallery/copy';
-import { galleryItemHref } from '../../features/catalogue/subject-gallery/return';
+import { galleryItemHref, galleryPurpose } from '../../features/catalogue/subject-gallery/placement';
 import { subjectViewHref } from '../../subject/subject-href';
 import { size } from './format';
 import { Reading, useRead, useStudio } from './session';

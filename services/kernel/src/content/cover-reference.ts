@@ -3,7 +3,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type { ClaimMediaInput } from './media.ts';
-import { quotaError } from './files/objects.ts';
+import { quotaError } from './files/policy.ts';
 import adoptWikiMedia from './adopt-wiki-media.sql';
 import releaseWikiMedia from './release-wiki-media.sql';
 import claimCoverMediaStatement from './claim-cover-media.sql';

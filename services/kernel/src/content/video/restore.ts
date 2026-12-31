@@ -7,7 +7,7 @@ import { hostedMediaAuthorization } from './authority.ts';
 import { getCustody, query, requireVideoHomes } from './database.ts';
 import { conflict, missing } from './model.ts';
 import inflight from './inflight.sql';
-import { quotaError } from '../files/objects.ts';
+import { quotaError } from '../files/policy.ts';
 import restoreVideo from './restore.sql';
 import restoreMusic from '../music/restore.sql';
 

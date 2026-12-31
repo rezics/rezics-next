@@ -3,7 +3,8 @@ import { Gallery, type GalleryEntry, type GalleryMessages } from '@rezics/ui/gal
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter, useLocation } from '@tanstack/react-router';
 import { VideoPosterTile } from '../../../video/summary';
-import { galleryItemHref, useGallerySelection } from './return';
+import { galleryItemHref } from './placement';
+import { useGallerySelection } from './return';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StatementCorrectionLink } from '../statement-editor-link';

@@ -1,11 +1,9 @@
 import { videoGalleryPurpose } from '@rezics/definitions/video';
 import type { GalleryExpansion } from '@rezics/ui/gallery';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { is } from 'valibot';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { routedIdSchema } from '../../../kernel/routed-id';
 import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import type { Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
@@ -16,16 +14,14 @@ import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { candidateContext } from '../candidate-context';
 import { ArtworkReaderContext } from '../subject-artwork/session';
 import { SubjectArtwork } from '../subject-artwork/view';
-import { galleryItemHref, useZoneGalleryOrigin } from './return';
+import { useZoneGalleryOrigin } from './return';
 import type { GalleryDelivery } from './delivery';
 import { videoProperty, type SubjectGalleryEntry } from './model';
 import { AddGalleryVideo, GalleryTools, StudioVideoLink } from './contribute';
 import { StatementCorrectionLink } from '../statement-editor-link';
-import { galleryPurpose } from './copy';
+import { galleryItemHref, galleryPurpose } from './placement';
 import { VideoCaption, VideoView } from '../../../video/view';
 import { CopyLink } from '../../../media/copy-link';
-
-const routed = routedIdSchema();
 
 type Props = {
   member: Extract<SubjectGalleryEntry, { kind: 'work' }>;
@@ -136,9 +132,7 @@ export function GalleryMember({
         {editing && (
           <StudioVideoLink
             subjectId={id}
-            galleryId={
-              is(routed, member.id) && videoGalleryPurpose(subject.type, member.purpose) ? holder.id : undefined
-            }
+            galleryId={videoGalleryPurpose(subject.type, member.purpose) ? holder.id : undefined}
             statement={member.id}
             locale={locale}
           />

@@ -104,8 +104,3 @@ export async function recordDownload(
     deadline,
   );
 }
-
-export function quotaError(error: unknown): never {
-  if (error instanceof Error && 'code' in error && error.code === 'RZ413') throw new ProblemError('content_too_large');
-  throw error;
-}

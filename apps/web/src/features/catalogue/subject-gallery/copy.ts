@@ -1,25 +1,6 @@
 import { m } from '../../../paraglide/messages.js';
-import { workRoles } from '../work-roles';
-import type { GalleryPurpose } from './model';
+import { galleryPurpose } from './placement';
 import type { SubjectGalleryMessages } from './view';
-
-export function galleryPurpose(purpose: GalleryPurpose, locale: string) {
-  const options = { locale: locale as never };
-  const names = {
-    image: m.subject_gallery_image({}, options),
-    screenshot: m.subject_gallery_screenshot({}, options),
-    video: m.subject_gallery_video({}, options),
-    trailer: m.subject_gallery_trailer({}, options),
-    artwork: m.subject_gallery_artwork({}, options),
-    opening: m.subject_gallery_opening({}, options),
-    ending: m.subject_gallery_ending({}, options),
-    mv: m.subject_gallery_mv({}, options),
-    promo: m.subject_gallery_promo({}, options),
-    clip: m.subject_gallery_clip({}, options),
-  };
-  if (Object.hasOwn(names, purpose)) return names[purpose as keyof typeof names];
-  return workRoles('rezics:galleryVideoPurpose', locale)?.find(({ value }) => value === purpose)?.label ?? names.video;
-}
 
 export function galleryCopy(locale: string): SubjectGalleryMessages {
   const options = { locale: locale as never };

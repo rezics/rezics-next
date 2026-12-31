@@ -1,10 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { zoneSubjectVisitReturn } from '../../../zones/visit';
-import { canonicalMediaId } from '../subject-artwork/read';
-
-export function galleryItemHref(href: string, id: string) {
-  return canonicalMediaId(id) ? href.split('#')[0] + '#media-' + id : href;
-}
+import { galleryItemHref } from './placement';
 
 const Selected = createContext<string | undefined>(undefined);
 const Choose = createContext<((id: string | undefined) => void) | undefined>(undefined);

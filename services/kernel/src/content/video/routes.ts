@@ -14,7 +14,7 @@ import type { VideoAuthorityAction } from './authority.ts';
 import { runVideoOperation, type VideoDependencies } from './operations.ts';
 import { authority, cacheControl, commandHeaders, hostedMediaFailures, success } from '../hosted-media-http.ts';
 import { videoSchemas } from './schemas.ts';
-import { quotaError } from '../files/objects.ts';
+import { quotaError } from '../files/policy.ts';
 import { VideoObjectConflict, VideoStorageError } from './storage/index.ts';
 
 type Verb = keyof VideoOperationRequest;

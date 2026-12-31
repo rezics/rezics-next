@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { galleryCopy } from './copy';
 import { projectSubjectGallery } from './model';
-import { galleryItemHref } from './return';
+import { galleryItemHref } from './placement';
 import { GalleryBoundary } from './view';
 
 export { GalleryReturn, useGalleryOverviewHref } from './return';

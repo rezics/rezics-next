@@ -1,6 +1,6 @@
 import { GrantDeniedError } from '../../access/contract/index.ts';
 import { ProblemError } from '../../http/problem-error.ts';
-import { quotaError } from './objects.ts';
+import { quotaError } from './policy.ts';
 
 export function driveFailure(error: unknown): never {
   if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');

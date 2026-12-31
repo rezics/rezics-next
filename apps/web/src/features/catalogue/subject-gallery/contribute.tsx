@@ -1,13 +1,13 @@
-import type { VideoOccurrence } from '@rezics/definitions/video';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
 import { Ellipsis, ExternalLink } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
+import { studioVideoHref } from '../../../studio/video/address';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { videoProperty } from './model';
-import { galleryItemHref } from './return';
+import { galleryItemHref } from './placement';
 
 const action =
   'ui-control inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-destination underline-offset-4 hover:underline';
@@ -57,19 +57,6 @@ export function AddGalleryVideo({
     <a className={action} href={withSubjectVisitReturn(edit, via, locale)}>
       {m.video_player_add({}, { locale: locale as never })}
     </a>
-  );
-}
-
-export function studioVideoHref(locale: string, subjectId?: string, occurrence?: VideoOccurrence) {
-  const path = '/' + locale + '/studio/video';
-  if (!subjectId) return path;
-  return (
-    path +
-    '?' +
-    new URLSearchParams({
-      subjectId,
-      ...(occurrence && { galleryId: occurrence.subjectId, statementId: occurrence.statementId }),
-    })
   );
 }
 
