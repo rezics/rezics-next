@@ -1,6 +1,7 @@
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { ProblemError } from '../http/problem-error.ts';
+import { memoizedValue } from '../memoized.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { routeOf } from '../route/route.ts';
 import { readSubjectSummaryObservation, type SummaryReaderDependencies } from '../semantic/summaries.ts';
@@ -18,24 +19,29 @@ export const bookEntryStatesRequest = t.Object(
   },
   closed,
 );
-const row = t.Object(
-  {
-    subjectId,
-    type: t.Union([t.Literal('schema:Book'), t.Literal('bf:Instance')]),
-    entry: t.Union([
-      t.Object({ state: t.Literal('absent') }, closed),
-      t.Object({ state: t.Literal('present'), entryState: libraryStoredVocabularySchema }, closed),
-    ]),
-  },
-  closed,
-);
-export const bookEntryStatesResponse = t.Object({ rows: t.Array(row, { maxItems: maximum }) }, closed);
+
+export function bookEntryStatesResponse() {
+  return memoizedValue(bookEntryStatesResponse, () => {
+    const row = t.Object(
+      {
+        subjectId,
+        type: t.Union([t.Literal('schema:Book'), t.Literal('bf:Instance')]),
+        entry: t.Union([
+          t.Object({ state: t.Literal('absent') }, closed),
+          t.Object({ state: t.Literal('present'), entryState: libraryStoredVocabularySchema }, closed),
+        ]),
+      },
+      closed,
+    );
+    return t.Object({ rows: t.Array(row, { maxItems: maximum }) }, closed);
+  });
+}
 
 /** Only disclose the choice the caller could open on this exact Work or Edition. */
 export async function readBookEntryStates(
   deps: SummaryReaderDependencies & { viewerPersonalActions?: ViewerPersonalActionsReader },
   { subjectIds }: Static<typeof bookEntryStatesRequest>,
-): Promise<Static<typeof bookEntryStatesResponse>> {
+): Promise<Static<ReturnType<typeof bookEntryStatesResponse>>> {
   const actor = requireEntryReviewer(deps.actor);
   if (!deps.viewerPersonalActions) throw new ProblemError('dependency_unavailable');
   if (subjectIds.some((id) => routeOf(id) === null)) throw new ProblemError('invalid_request');
@@ -53,7 +59,7 @@ export async function readBookEntryStates(
   if (!inputs.length) return { rows: [] };
   const facts = await deps.viewerPersonalActions(actor, inputs, STANDARD_QUESTION_ID, deps.deadline);
   if (facts.state !== 'current' || !(await subjects.current())) throw new ProblemError('dependency_unavailable');
-  const rows: Static<typeof row>[] = [];
+  const rows: Static<ReturnType<typeof bookEntryStatesResponse>>['rows'] = [];
   for (const [index, { subjectId, rowKey, entry, actions }] of facts.rows.entries()) {
     const input = inputs[index];
     const type = input?.resourceType;
