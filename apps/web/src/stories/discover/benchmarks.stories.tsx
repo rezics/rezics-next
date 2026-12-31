@@ -98,7 +98,9 @@ export const RetryEvidence: Story = {
     );
     await userEvent.click(page.getByRole('button', { name: m.authored_evidence() }));
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.click(
+      page.getByRole('button', { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await userEvent.click(await page.findByRole('button', { name: m.knowledge_retry() }));
     const answer = await page.findByRole('article');
     await expect(within(answer).getByRole('link', { name: /example\.org/ })).toBeVisible();
@@ -116,7 +118,9 @@ export const SplitEvidence: Story = {
     await userEvent.click(buttons[0]!);
     await userEvent.click(buttons[2]!);
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
+    await userEvent.click(
+      page.getByRole('button', { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await chooseSelectOptionByName(
       await page.findByRole('combobox', { name: m.benchmark_tasks() }),
       m.benchmark_task({ n: '3' }),
@@ -137,9 +141,11 @@ export const RestartEvidence: Story = {
   play: async (context) => {
     await SplitEvidence.play!(context);
     const page = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(page.getByRole('button', { name: m.geography_previous() }));
+    await userEvent.click(
+      page.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
+    );
     await userEvent.click(await page.findByRole('button', { name: m.knowledge_collaboration_first_page() }));
-    const next = { name: m.geography_next() };
+    const next = { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) };
     await waitFor(() => expect(page.getByRole('button', next)).toBeEnabled());
     await userEvent.click(page.getByRole('button', next));
     await chooseSelectOptionByName(

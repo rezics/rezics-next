@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -7,7 +8,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ComponentProps } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import type { OperationAdmission } from '../kernel/exposure';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
@@ -16,8 +17,9 @@ import type { KnowledgeBacklinksRead, KnowledgeBacklinksRequest } from './backli
 import type { KnowledgeHistoryBinding, KnowledgeHistoryRow } from './history';
 import {
   firstKnowledgeHistoryPage,
-  nextKnowledgeHistoryPage,
-  previousKnowledgeHistoryPage,
+  historyActivation,
+  knowledgeHistoryPages,
+  type HistoryOrigin,
   retainKnowledgeHistoryNavigation,
   type KnowledgeHistoryNavigation,
 } from './history-navigation';
@@ -65,7 +67,7 @@ type ReadView =
 type NotebookRead =
   | Exclude<KnowledgeNavigationResult, { state: 'ready' }>
   | { state: 'ready'; page: Extract<KnowledgeNavigationPage, { kind: 'owned' }> };
-type NotebookView = ({ state: 'loading' } | NotebookRead) & { cursor: string | null };
+type NotebookView = ({ state: 'loading' } | NotebookRead) & { navigation: KnowledgeHistoryNavigation };
 
 function sourceChoices(items: Ready['page']['items'], locale: string) {
   const options = { locale: locale as never };
@@ -191,12 +193,14 @@ export function KnowledgeBacklinksPanel({
   const sourceNotebookId = selection?.notebookId ?? address.notebookId;
   const expected = { viewer: binding.viewer, csrfToken: binding.csrfToken };
   const current = () => active.current && currentOwner.current();
-  function begin(event?: MouseEvent<HTMLElement>) {
+  function begin(event?: HistoryOrigin) {
     if (!current() || running.current) return null;
     const ticket = ++sequence.current;
     running.current = true;
-    if (event) focus.request(event.currentTarget, event.detail === 0, () => current() && sequence.current === ticket);
-    else focus.cancel();
+    if (event) {
+      const { trigger, keyboard } = historyActivation(event);
+      focus.request(trigger, keyboard, () => current() && sequence.current === ticket);
+    } else focus.cancel();
     return ticket;
   }
   function complete(ticket: number, state: KnowledgeBacklinksRead['state'] | NotebookRead['state']) {
@@ -212,9 +216,10 @@ export function KnowledgeBacklinksPanel({
     }
     return true;
   }
-  async function read(navigation: KnowledgeHistoryNavigation, event?: MouseEvent<HTMLElement>, keep?: Filter) {
+  async function read(navigation: KnowledgeHistoryNavigation, event?: HistoryOrigin, keep?: Filter) {
     const ticket = begin(event);
     if (ticket === null) return;
+    if (event && 'trigger' in event) focus.arrive(results.current);
     const request: KnowledgeBacklinksRequest = {
       ...(target ? { revisionId: target.revisionId, sha256: target.sha256 } : { scope: 'live' as const }),
       sourceNotebookId,
@@ -245,10 +250,12 @@ export function KnowledgeBacklinksPanel({
       setView(result);
     }
   }
-  async function readNotebooks(cursor: string | null, event: MouseEvent<HTMLElement>) {
+  async function readNotebooks(navigation: KnowledgeHistoryNavigation, event: HistoryOrigin) {
+    const { cursor } = navigation;
     const ticket = begin(event);
     if (ticket === null) return;
-    setNotebooks({ state: 'loading', cursor });
+    if ('trigger' in event) focus.arrive(notebookHeading.current);
+    setNotebooks({ state: 'loading', navigation });
     const result = await operations
       .readNotebooks(cursor, expected)
       .catch((): KnowledgeNavigationResult => ({ state: 'unavailable' }));
@@ -260,10 +267,14 @@ export function KnowledgeBacklinksPanel({
     arrive.current = 'notebooks';
     setNotebooks(
       result.state !== 'ready'
-        ? { ...result, cursor }
+        ? { ...result, navigation }
         : result.page.kind === 'owned' && (cursor === null || result.page.next !== cursor)
-          ? { state: 'ready', page: result.page, cursor }
-          : { state: 'unavailable', cursor },
+          ? {
+              state: 'ready',
+              page: result.page,
+              navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
+            }
+          : { state: 'unavailable', navigation },
     );
   }
   function dismissNotebooks() {
@@ -446,7 +457,7 @@ export function KnowledgeBacklinksPanel({
             aria-disabled={view.state === 'loading' || notebooks !== null}
             className={`${knowledgeControl} aria-disabled:opacity-60`}
             onClick={(event) => {
-              if (notebooks === null) void readNotebooks(null, event);
+              if (notebooks === null) void readNotebooks(firstKnowledgeHistoryPage(), event);
             }}
           >
             {m.knowledge_backlinks_other_notebook({}, options)}
@@ -501,26 +512,28 @@ export function KnowledgeBacklinksPanel({
                 <p role="alert">{m.knowledge_navigation_unavailable({}, options)}</p>
               )}
               <div className="flex flex-wrap gap-2">
-                {notebooks.state === 'ready' && notebooks.page.next !== null && (
-                  <Button
-                    className={knowledgeControl}
-                    {...common}
-                    onClick={(event) => void readNotebooks(notebooks.page.next, event)}
-                  >
-                    {m.knowledge_navigation_more({}, options)}
-                  </Button>
+                {notebooks.state === 'ready' && (
+                  <VisitedPageNavigation
+                    locale={locale}
+                    section={m.knowledge_backlinks_other_notebook({}, options)}
+                    {...knowledgeHistoryPages(notebooks.navigation, notebooks.page.next, readNotebooks)}
+                  />
                 )}
                 {notebooks.state === 'unavailable' && (
                   <Button
                     className={knowledgeControl}
                     {...common}
-                    onClick={(event) => void readNotebooks(notebooks.cursor, event)}
+                    onClick={(event) => void readNotebooks(notebooks.navigation, event)}
                   >
                     {m.knowledge_navigation_retry({}, options)}
                   </Button>
                 )}
                 {notebooks.state === 'changed' && (
-                  <Button className={knowledgeControl} {...common} onClick={(event) => void readNotebooks(null, event)}>
+                  <Button
+                    className={knowledgeControl}
+                    {...common}
+                    onClick={(event) => void readNotebooks(firstKnowledgeHistoryPage(), event)}
+                  >
                     {m.knowledge_backlinks_restart({}, options)}
                   </Button>
                 )}
@@ -816,34 +829,11 @@ export function KnowledgeBacklinksPanel({
                         : m.knowledge_backlinks_end({}, options)}
                 </p>
               )}
-              <div className="flex flex-wrap gap-2">
-                {navigation.previous.length > 0 ? (
-                  <Button
-                    className={knowledgeControl}
-                    {...common}
-                    onClick={(event) => void read(previousKnowledgeHistoryPage(navigation), event)}
-                  >
-                    {m.knowledge_backlinks_previous({}, options)}
-                  </Button>
-                ) : navigation.truncated ? (
-                  <Button
-                    className={knowledgeControl}
-                    {...common}
-                    onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}
-                  >
-                    {m.knowledge_backlinks_restart({}, options)}
-                  </Button>
-                ) : null}
-                {next !== null && (
-                  <Button
-                    className={knowledgeControl}
-                    {...common}
-                    onClick={(event) => void read(nextKnowledgeHistoryPage(navigation, next), event)}
-                  >
-                    {m.knowledge_navigation_more({}, options)}
-                  </Button>
-                )}
-              </div>
+              <VisitedPageNavigation
+                locale={locale}
+                section={target ? m.knowledge_backlinks_heading({}, options) : m.knowledge_backlinks_live({}, options)}
+                {...knowledgeHistoryPages(navigation, next, read)}
+              />
             </>
           )}
           {view.state === 'denied' && <p role="alert">{m.knowledge_private_denied({}, options)}</p>}

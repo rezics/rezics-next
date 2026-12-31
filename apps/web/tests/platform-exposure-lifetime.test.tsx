@@ -281,7 +281,7 @@ test('production route and page retire reader-bound work without losing same-own
   expect(container.textContent).toContain(m.exposure_uncertain());
 
   // Same-owner paging keeps the unresolved intent and the original readback query for retry.
-  await click(button(container, m.exposure_next_page()));
+  await click(button(container, '2'));
   expect(readCalls).toHaveLength(2);
   expect(readCalls[1]!.query).toEqual({ cursor: 'retry-cursor', limit: 20 });
   // The same group can still be listed while public changes are no longer eligible.
@@ -428,7 +428,7 @@ test('an expired continuation can restart the same visit at its first-page limit
   const root = createRoot(container);
   await act(async () => root.render(createApp(client, router)));
 
-  await click(button(container, m.exposure_next_page()));
+  await click(button(container, '2'));
   expect(readCalls[0]!.query).toEqual({ cursor: 'expired-cursor', limit: 20 });
   await resolveRead(0, {
     page: { status: 'invalid-cursor', discovery: { status: 'available', groups: ['collections'] } },

@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { DecisionSheet } from './decision-sheet';
 import type { BenchmarkCommand, BenchmarkQuery } from '@rezics/document/benchmarks';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -301,29 +302,19 @@ function Workspace({
     );
 
   const pager = (cursor || page.nextCursor) && (
-    <nav
-      className={row + ' mt-4'}
-      aria-label={page.reports ? m.benchmark_reports() : page.detail ? m.authored_evidence() : m.benchmark_versions()}
-    >
-      {cursor && (
-        <Button
-          variant="outline"
-          disabled={locked}
-          onClick={(event) => turnPage(event.currentTarget, history.slice(0, -1))}
-        >
-          {m.geography_previous()}
-        </Button>
-      )}
-      {page.nextCursor && page.nextCursor !== cursor && (
-        <Button
-          variant="outline"
-          disabled={locked}
-          onClick={(event) => turnPage(event.currentTarget, [...history, page.nextCursor!])}
-        >
-          {m.geography_next()}
-        </Button>
-      )}
-    </nav>
+    <VisitedPageNavigation
+      section={page.reports ? m.benchmark_reports() : page.detail ? m.authored_evidence() : m.benchmark_versions()}
+      current={cursor}
+      offered={page.nextCursor}
+      trail={{ page: history.length + 1, prior: cursor ? [undefined, ...history.slice(0, -1)] : [] }}
+      busy={locked}
+      onSelect={(target, movement, trigger) => {
+        if (movement === 'first') turnPage(trigger, []);
+        else if (target && movement === 'next') turnPage(trigger, [...history, target]);
+        else if (target && history.includes(target))
+          turnPage(trigger, history.slice(0, history.lastIndexOf(target) + 1));
+      }}
+    />
   );
   const publication = retry?.command.kind === 'report' || retry?.command.kind === 'publish' ? retry.command : undefined;
   return (
