@@ -251,8 +251,50 @@ test('a Global adoption is scoped to the target slot and replaying the whole log
   expect((await inbound(botchan.id)).map((row) => [row.statement_id, row.present])).toEqual([[candidate, true]]);
 });
 
+test('a Work receiver visit includes backdated Editions, freezes its suffix and rejects a different viewer', async () => {
+  const target = await work('A saved Work');
+  await edition('Already present', target.id);
+  const query = (mark: string) => `?property=schema%3AexampleOfWork&limit=1&arrivals=${mark}`;
+  const read = (mark: string) => links(target.id, 'editor', query(mark));
+  const opening = await read('start');
+  expect(opening).toEqual({ links: [], next: null, freshness: fresh(true), arrivalCheckpoint: expect.stringMatching(/^a_/) });
+  const firstEdition = await edition('Undated', target.id);
+  // Close the first receiver installation before offering an earlier display key.
+  await links(target.id, 'editor');
+  const secondEdition = await edition('Backdated', target.id, {
+    'schema:datePublished': [
+      statement('schema:datePublished', {
+        time: '+1901-01-01T00:00:00Z',
+        precision: 11,
+        calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+      }),
+    ],
+  });
+  const first = await read(opening.arrivalCheckpoint);
+  expect(first.next).toMatch(/^p_/);
+  expect(first.arrivalCheckpoint).toBe(first.next);
+  expect(first.links).toMatchObject([linkOf(firstEdition, 'schema:exampleOfWork')]);
+  const later = await edition('Installed during the visit', target.id);
+  const second = await read(first.next);
+  expect(second.next).toBeNull();
+  expect(second.links).toMatchObject([linkOf(secondEdition, 'schema:exampleOfWork')]);
+  expect((await read(first.next)).arrivalCheckpoint).toBe(second.arrivalCheckpoint);
+  const third = await read(second.arrivalCheckpoint);
+  expect(third.links).toMatchObject([linkOf(later, 'schema:exampleOfWork')]);
+  expect(await read(third.arrivalCheckpoint)).toMatchObject({
+    arrivalCheckpoint: third.arrivalCheckpoint,
+    next: null,
+    links: [],
+  });
+  const path = `/v1/subjects/${target.id}/links${query(third.arrivalCheckpoint)}`;
+  expect((await call('GET', path)).response.status).toBe(401);
+  expect((await call('GET', path, { token: 'acceptor' })).response.status).toBe(400);
+  expect((await call('GET', path + '&type=bf%3AInstance', { token: 'editor' })).response.status).toBe(400);
+});
+
 test('links are filtered by property and paged in declared order', async () => {
   const soseki = await created({ type: 'schema:Person', labels: { en: 'Natsume Sōseki' } });
+  const baseline = await links(soseki.id, 'editor', '?property=schema%3Aauthor&arrivals=start');
   const books: Record<string, any>[] = [];
   for (const title of ['Kokoro', 'Botchan', 'Sanshirō']) {
     books.push(await work(title, { 'schema:author': [statement('schema:author', soseki.id)] }));
@@ -264,6 +306,9 @@ test('links are filtered by property and paged in declared order', async () => {
     .map((book) => linkOf(book, 'schema:author', true))
     .sort((a, b) => (a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : 0));
   const translation = linkOf(translated, 'schema:translator', true);
+  const arrivals = await links(soseki.id, 'editor', `?property=schema%3Aauthor&arrivals=${baseline.arrivalCheckpoint}`);
+  expect(arrivals.next).toBeNull();
+  expect(arrivals.links.map((row: { subject: string }) => row.subject).sort()).toEqual(authored.map((row) => row.subject));
   expect(await links(soseki.id, 'editor')).toEqual({
     links: [...authored, translation],
     freshness: fresh(true),

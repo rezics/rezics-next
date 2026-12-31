@@ -34,7 +34,7 @@ type Links = Static<typeof linksInput>;
 type Link = SubjectLinksResponse['links'][number];
 
 /** A cross-property page can omit assertions. Qualified credits name the character through a qualifier. */
-function matchesLink(row: Link, { subjectId, propertyId, typeId, filter, qualifier }: Links) {
+export function matchesLink(row: Link, { subjectId, propertyId, typeId, filter, qualifier }: Links) {
   const { summary, assertion, related } = row;
   if (
     !row.subject ||

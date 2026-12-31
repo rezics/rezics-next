@@ -1,6 +1,6 @@
 ---
 name: rezics-subjects
-description: Trace Wiki relationships, versions and evidence, read About articles and files, review sourced contributions and follow editorial decisions or recovery.
+description: Trace Wiki relationships, versions and evidence, watch for newly linked Editions and authored Books, read About articles and files, review contributions and follow decisions.
 ---
 
 # Find the right Subject
@@ -76,6 +76,55 @@ Use the resulting UUIDs with `characters`, `placementKinds` or a keyword `filter
 For either tool, resume `preparing` with the complete returned `next` input. Once ready,
 follow each facet's own `next` or the chapter page's `next` until null. An empty result
 describes recorded facts within the selected scope and spoiler threshold.
+
+### Watch a saved Work for translations
+
+Identify the exact saved entry with `library_entry_get` if the person allows Library reads.
+Use `subject_editions` to resolve a selected Edition to its Work. Stop on an unresolved or
+redirected identity. The owner approves one fixed Work UUID. Removing a Library entry later
+leaves that independent watch in place until the owner pauses, edits or removes it.
+
+Use the personal `changes` topic with `agent_subjects:read` and a session that permits multiple
+reads. For example, replace the Work UUID below to ask for an Edition listed in French with
+a translator credit. Use this selection with `changes_check` or have the owner enroll it in
+the private watch host for later `watch_digest` checks.
+
+```json
+{
+  "scope": {
+    "kind": "related_books",
+    "relation": "translations",
+    "subjectId": "75e5ce2f-caea-4def-b055-323c64723bbc",
+    "resourceLanguage": "fr"
+  }
+}
+```
+
+Use `editions` for any newly linked Edition of the Work. Use `authored` with an exact Person
+or Organization UUID for Books crediting that author. Omit `resourceLanguage` to accept any
+language. A supplied code must match the holder's own `schema:inLanguage` exactly. Display
+language, a translated title and a credit qualifier cannot establish that match.
+
+1. Take a private baseline without a checkpoint. This observes new installations from now on.
+   Browse existing editions separately. The host checks on request and sends no messages.
+2. On each [change check](../rezics-changes/SKILL.md), keep the scope and checkpoint together.
+   Continue while `end` is false, including empty pages and additional credit checks. Keep the
+   last completed checkpoint until the visit finishes. Watch owners review and acknowledge
+   pages in the trusted host. `changed` includes movement through filtered rows. Report only
+   returned items. An empty page carries no evidence of a new book.
+3. Report each disclosed holder and its exact link statement. For `translations`, cite the
+   separate translator fact. Inspect `evidence.link`, `evidence.resourceLanguage.fact` when
+   filtered and `evidence.translator.fact` with `subject_revision` using each fact's own
+   `subjectId` and `revision`. Check part, role and language qualifiers on that same credit.
+   A credit can apply to one part. Keep citations unverified until checked independently.
+4. Say “A newly linked Edition lists French and credits a translator.” A restored or replacement
+   link also qualifies. Publication date, availability, source language and which language that
+   person translated require separate evidence. A withdrawn link may disappear before a check.
+   A later credit-only edit on an unchanged link needs a separate `subject` check on the Edition.
+5. On incomplete evidence keep the checkpoint, respect retry delays and recheck the exact holder
+   and its unfiltered `schema:exampleOfWork` and `schema:translator` relations with
+   `subject_inspect`. Restart an expired visit from the last completed checkpoint. If that
+   position lost its binding, have the owner review the gap before taking a new baseline.
 
 ### Find a scene or an open recording
 

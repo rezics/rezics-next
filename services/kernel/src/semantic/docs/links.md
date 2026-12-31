@@ -62,6 +62,71 @@ For initial positive copies, each [receiving page](../link-date-points.sql) dedu
 
 [Links](../links.ts) rereads the current public slot and retained Source fences with the [clock](../link-date.ts). A sort proposal must match the current positive endpoint, Context, property, statement, filter, suppression, order and membership revision/security pair. Only a newer endpoint key version can win. A key change leaves membership and counts alone, including on retry after supersession. A positive installation, move or restore owes an [exact check](../link-date-check.sql) of both addresses. Whichever copy arrives last can catch a walk that passed before its reverse path existed. An absent counterpart stays absent. The operation converges through Page delivery and Links continuations. A checkpoint for the first page alone cannot certify a later page.
 
+### New Edition and author links
+
+A new Edition can reach a Work without a Work revision. Likewise a Book can credit an author
+without editing the author. An authenticated `subject.links` read can select these Global
+arrivals in receiver order. The ordinary inverse page keeps its display order and cursor.
+
+Start with `GET /v1/subjects/{id}/links?property=schema%3AexampleOfWork&arrivals=start&limit=4`
+on an exact Book. For an exact Person or Organization use `schema:author`. Keep the same property,
+language and limit (1–20). Use the Global Context only, without a type, filter, qualifier, display
+position or ordinary cursor. Each request uses current `subject:read` and statement authority.
+The baseline contains no historical matches. Supply the returned opaque `arrivalCheckpoint`
+as `arrivals` on the next call. With a non-null `next` the checkpoint is that same pending position.
+Advance even through a sparse empty page. After a terminal page, save the completed position.
+
+Both the [ordinary receiver](../upsert-inbound-links.sql) and the
+[identity mapper](../identity-epoch-mapping-inbound.sql) assign the exact home epoch and
+next commit position to a newly positive, unsuppressed, unfiltered Global membership.
+Global uses the reserved Context UUID `00000000-0000-8000-8000-000000000000`.
+The unfiltered key is the all-zero UUID. The [command fence](../../command/fence.sql)
+serializes that position with the write. Conflicting commands retry. A late delivery enters at
+its own installation. A newer positive on a continuing statement, a key refresh and an old
+replay preserve the position. Absence or suppression clears it. A restore or a replacement
+statement installs afresh. Physical deletion removes the sole locator along with the original
+erasure-controlled row.
+
+The [receiver reader](../link-arrivals.ts) starts beyond every tie at the enrollment head.
+One visit fixes an upper home position. Seek strictly after the last examined position,
+holder and statement. The extra row is reserved for the following page. Current disclosure
+still checks the holder, exact original target, assertion, Source fences, redirects, pending
+work and authorized summaries. Only current Edition-to-Work and Book-to-author links qualify.
+Private overlays have no receiver position. A hidden or removed membership can disappear
+before a page is read. A partial or lagging page has no usable checkpoint. The ten-second
+freshness target describes session convergence. It cannot establish global publication time.
+
+The [confidential positions](../../tokens/list-cursor.ts) bind audience, target and security
+revision, property, release, language, limit and receiver epoch. A pending page expires after
+15 minutes. Restart from the last completed position and expect repeats. An idle completed
+position is stable across unrelated home traffic. Recheck access on every request. If its key
+retires, its binding changes or the target redirects, review the missing interval and take a
+fresh baseline on the approved target. The private watch host separately enforces approval,
+session and expiry and checks fresh page evidence before advancing.
+
+#### Arrival cost and evidence
+
+For a receiver statement of at most 100 inputs, one shared partition point supplies the
+position. The existing accepted membership upsert maintains at most one extra partial index
+entry per affected row. This adds no queue, historical log or new command. Enrollment reads
+the authorized home head without enumerating existing links. Each subsequent page uses one
+[keyset seek](../read-inbound-arrivals.sql) in `inbound_link_arrivals` by route, exact target,
+property and epoch, then position, holder and statement. With index size N and page size k,
+budget O(log N + k) index work and at most k + 1 raw candidates. At most k candidates enter
+the existing inverse disclosure and summary budgets. Hidden or non-Book candidates spend a
+slot. No refill occurs. Over a visit, charge all newly examined memberships for that exact
+property, including those omitted after disclosure, plus a lookahead per page.
+
+The personal reader uses at most 15 mounted calls for four Editions, 11 for four Books or
+7 for one translation and a ten-credit page, before separate retries or owner review.
+It rechecks the target and candidate holders, verifies the sole Work through an unfiltered
+two-row forward read and can continue a translator range with the same receiver lower bound.
+The personal checkpoint carries at most one such nested continuation. This qualifies links
+with current evidence. It cannot report intervening edits to an unchanged membership.
+See [receiver transitions](../../../test/semantic/links-projection.test.ts),
+[HTTP visits](../../../test/semantic/links.test.ts) and
+[position isolation](../../../test/tokens/list-cursor.test.ts).
+
 ### Name and type installation
 
 [Read the original endpoint](../link-endpoints.sql) with its visible type, current revision and,

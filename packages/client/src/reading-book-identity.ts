@@ -106,7 +106,7 @@ function represents(statement: Statement, work: string) {
   );
 }
 
-async function workOfEdition(client: KernelClient, subject: Subject, source: BookSource) {
+export async function workOfEdition(client: KernelClient, subject: Subject, source: BookSource) {
   const count = subject.relationCounts[workProperty];
   const candidates = (subject.statements[workProperty] ?? []).filter(({ rank }) => rank !== 'deprecated');
   const [link] = candidates;

@@ -60,6 +60,25 @@ test('a cursor round-trips its epoch and after-keys for the same route viewer an
   });
 });
 
+test('only the selected viewer can resume a completed arrival after an idle week', async () => {
+  const selection = { ...binding, route: 'subject.links.arrivals' };
+  const complete = { profile: 'arrivals' } as const;
+  const pending = { profile: 'search' } as const;
+  const week = later(7 * 86_400_000);
+  const mark = await encodeListCursor(ring, selection, position, now, complete);
+  expect(await encodeListCursor(ring, selection, position, week, complete)).toBe(mark);
+  expect((await decodeListCursor(rotated, selection, mark, week, complete)).ok).toBe(true);
+  expect((await decodeListCursor(retired, selection, mark, week, complete)).ok).toBe(false);
+  expect((await decodeListCursor(ring, { ...selection, viewer: otherViewerId }, mark, week, complete)).ok).toBe(false);
+  expect((await decodeListCursor(ring, selection, mark, now, pending)).ok).toBe(false);
+  expect((await decodeListCursor(ring, selection, mark, now)).ok).toBe(false);
+  const page = await encodeListCursor(ring, selection, position, now, pending);
+  expect(await decodeListCursor(ring, selection, page, week, pending)).toEqual({ ok: false, reason: 'expired' });
+  expect((await decodeListCursor(ring, selection, page, week, complete)).ok).toBe(false);
+  await expect(encodeListCursor(ring, { ...selection, viewer: null }, position, now, complete)).rejects.toThrow();
+  await expect(encodeListCursor(ring, binding, position, now, complete)).rejects.toThrow();
+});
+
 test('the token reveals nothing of its position and two encodings of one position differ', async () => {
   const uuid = '5f0e8a2c-71d4-4b6a-93c8-e2a41b7d0f19';
   const long = 'distinctive-ascii-position-'.repeat(8);
