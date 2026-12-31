@@ -1,19 +1,20 @@
 import type { FakeRoute } from '../fake-modules';
 import { reviewBooks, reviewDate } from '../fixtures/collection-showcase';
+import type { BookEntrySnapshot } from './book-discovery-shelf';
 import { storyAccountId, storyViewerId } from './identities';
 import { recordedBookState } from './library-entry-states';
 
-type Entry = {
+type Entry = BookEntrySnapshot & {
   subjectId: string;
-  state: string;
-  audience: 'private' | 'public';
-  revision: number;
-  incarnationId: string;
   createdAt: string;
   updatedAt: string;
 };
 
 const entries = new Map<string, Entry>();
+
+export function bookSearchEntry(id: string) {
+  return storyAccountId() === storyViewerId ? entries.get(id) : undefined;
+}
 
 /** The list and the destination read one shelf. Only a confirmed change updates it. */
 export function prepareBookSearchShelf() {
@@ -46,7 +47,7 @@ export function bookSearchShelfRoutes(visible: (id: string) => string | undefine
         const rows = subjectIds.flatMap((subjectId) => {
           const type = visible(subjectId);
           if (type !== 'schema:Book' && type !== 'bf:Instance') return [];
-          const current = storyAccountId() === storyViewerId ? entries.get(subjectId) : undefined;
+          const current = bookSearchEntry(subjectId);
           return [
             {
               subjectId,
@@ -66,7 +67,7 @@ export function bookSearchShelfRoutes(visible: (id: string) => string | undefine
         const type = visible(subjectId);
         if (!type || (method !== 'GET' && type !== 'schema:Book' && type !== 'bf:Instance')) return;
         if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
-        const current = storyAccountId() === storyViewerId ? entries.get(subjectId) : undefined;
+        const current = bookSearchEntry(subjectId);
         if (method === 'GET')
           return current ? { status: 200, libraryEntry: current } : { status: 404, code: 'not_found' };
         if (storyAccountId() !== storyViewerId) return;

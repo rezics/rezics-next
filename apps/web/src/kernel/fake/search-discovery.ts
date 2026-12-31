@@ -1,7 +1,8 @@
+import { addBookShelfFacts } from './book-discovery-shelf';
 import profile from '../recorded/agent-page-reader.json';
 import { exampleSearchLink } from './search-link';
 import { reviewBooks, reviewCover } from '../fixtures/collection-showcase';
-import { discoveryKey, parseCatalogueSearchPage, type DiscoveryPage } from '../../search/discovery';
+import { parseCatalogueSearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { chosenLabels, isRecord } from './languages';
@@ -323,28 +324,7 @@ export const routes: FakeRoute[] = [
         if (Array.isArray(kinds)) page.hits = page.hits.filter((hit) => kinds.includes(hit.key.kind));
         if (term === 'lighthouse' && request.headers.has('authorization')) {
           const { traversalBookEntry } = await import('./edition-work');
-          page.viewerFacts = {
-            state: 'current',
-            question: null,
-            rows: page.hits.map((hit) => {
-              const entry = traversalBookEntry(hit.key.id);
-              return {
-                rowKey: discoveryKey(hit),
-                subjectId: hit.key.id,
-                resolvedSubjectId: hit.key.id,
-                entry: entry
-                  ? {
-                      state: 'present',
-                      incarnationId: entry.incarnationId,
-                      entryState: entry.state,
-                      audience: entry.audience,
-                      revision: entry.revision,
-                    }
-                  : { state: 'absent' },
-                vote: { state: 'unavailable', reason: 'question' },
-              };
-            }),
-          };
+          addBookShelfFacts(page, request, traversalBookEntry);
         }
         return { status: 200, ...page };
       }

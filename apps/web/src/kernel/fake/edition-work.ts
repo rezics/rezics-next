@@ -1,3 +1,4 @@
+import { bookShelfAdvice } from './book-discovery-shelf';
 import { recordedBookState } from './library-entry-states';
 import { storyAccountId, storyViewerId } from './identities';
 import { communityCurrentEntry, communityThreadPage } from './subject-community';
@@ -276,22 +277,7 @@ export const routes: FakeRoute[] = [
       return entry ? { status: 200, libraryEntry: entry } : { status: 404, code: 'not_found' };
     },
   },
-  {
-    method: 'POST',
-    path: '/v1/viewerActions',
-    story: async ({ request }) => {
-      const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
-      if (!resources.every(({ id, type }) => shelfSubjects.some((book) => book.id === id && book.type === type)))
-        return;
-      const viewerActions = request.headers.has('authorization')
-        ? [
-            { action: 'library_entry:read', operations: ['library_entry.get'] },
-            { action: 'library_entry:update', operations: ['library_entry.put'] },
-          ]
-        : [];
-      return { status: 200, resources: resources.map((resource) => ({ ...resource, viewerActions })) };
-    },
-  },
+  bookShelfAdvice((id) => shelfSubjects.find((book) => book.id === id)?.type),
   {
     method: 'POST',
     path: '/v1/pages:read',

@@ -59,7 +59,8 @@ import {
 import definitions from '../recorded/definitions-release.json';
 import collectionRecording from '../recorded/library-collection.json';
 import { fixtureWindow } from './collection-search-window';
-import { bookSearchShelfRoutes, prepareBookSearchShelf } from './book-search-shelf';
+import { addBookShelfFacts, bookShelfAdvice } from './book-discovery-shelf';
+import { bookSearchEntry, bookSearchShelfRoutes, prepareBookSearchShelf } from './book-search-shelf';
 import { communityAuthor } from './subject-community';
 import { storyAccountId, storyViewerId } from './identities';
 
@@ -1065,6 +1066,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     next,
     as_of: reviewDate,
   };
+  if (!hasSubjectFixture() && !scoped) addBookShelfFacts(page, request, bookSearchEntry);
   return { status: 200, ...page };
 };
 function scopedCollection(filter: unknown): string | undefined {
@@ -1296,5 +1298,10 @@ export const routes: FakeRoute[] = [
       return read ? { status: 200, ...read } : undefined;
     },
   },
+  bookShelfAdvice((id) => {
+    if (!activeBookList || hasSubjectFixture() || collectionSearch()) return;
+    const catalogue = selectedCatalogue();
+    return catalogue ? catalogue.find((item) => item.id === id)?.type : reviewEntry(id)?.type;
+  }),
   ...bookSearchShelfRoutes((id) => (hasSubjectFixture() ? undefined : reviewEntry(id)?.type)),
 ];
