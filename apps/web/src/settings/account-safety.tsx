@@ -9,9 +9,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { personalAgentStarts, type PersonalAgentStartId } from '@rezics/client/agent-starts';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { Copy, LogOut, ShieldCheck } from 'lucide-react';
 import {
   ContentSection,
   ContentSectionBody,
@@ -226,9 +228,69 @@ const accountRow = 'grid min-w-0 grid-cols-1 items-center gap-2 @lg:grid-cols-[m
 const actionClass = 'ui-control w-full min-w-0 text-center';
 const accountLinkClass = 'inline-flex ui-control items-center font-medium text-primary underline underline-offset-4';
 
+const assistantTasks = {
+  memos: { label: m.settings_account_assistant_memos, access: m.settings_account_assistant_memos_access },
+  notes: { label: m.settings_account_assistant_notes, access: m.settings_account_assistant_notes_access },
+  shelf: { label: m.settings_account_assistant_shelf, access: m.settings_account_assistant_shelf_access },
+  year: { label: m.settings_account_assistant_year, access: m.settings_account_assistant_year_access },
+  ratings: { label: m.settings_account_assistant_ratings, access: m.settings_account_assistant_ratings_access },
+  lists: { label: m.settings_account_assistant_lists, access: m.settings_account_assistant_lists_access },
+  studio: { label: m.settings_account_assistant_studio, access: m.settings_account_assistant_studio_access },
+  feeds: { label: m.settings_account_assistant_feeds, access: m.settings_account_assistant_feeds_access },
+} satisfies Record<PersonalAgentStartId, { label: () => string; access: () => string }>;
+
+function AssistantCommands({ command, accessId }: { command: string; accessId: string }) {
+  const code = useRef<HTMLElement>(null);
+  const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
+  async function copy(button: HTMLElement) {
+    if (status === 'copying') return;
+    setStatus('copying');
+    try {
+      await navigator.clipboard.writeText(command);
+      setStatus('copied');
+    } catch {
+      setStatus('manual');
+      if (code.current && button.ownerDocument.activeElement === button)
+        button.ownerDocument.getSelection()?.selectAllChildren(code.current);
+    }
+  }
+  return (
+    <div className="mt-2 grid min-w-0 gap-2">
+      <code
+        ref={code}
+        dir="ltr"
+        translate="no"
+        className="block rounded-md bg-muted px-4 py-2 text-start text-xs/5 whitespace-pre-wrap select-all @lg:text-sm"
+      >
+        {command}
+      </code>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          aria-describedby={accessId}
+          aria-busy={status === 'copying'}
+          onClick={(event) => void copy(event.currentTarget)}
+        >
+          <Copy aria-hidden className="size-4" />
+          {m.settings_account_assistant_copy()}
+        </Button>
+        <span role="status">
+          {status === 'copied' && m.settings_account_assistant_copied()}
+          {status === 'manual' && m.settings_account_assistant_manual()}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Only the installed host starts a connection. Auth identifies the owner and the exact session. */
 function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: string; identityId: string | null }) {
   const reviewId = useId();
+  const accessId = useId();
+  const [task, setTask] = useState<PersonalAgentStartId>('memos');
+  const start = personalAgentStarts.find(({ id }) => id === task)!;
   return (
     <DisclosureSection
       label={m.settings_account_assistant_connect()}
@@ -237,6 +299,17 @@ function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: stri
     >
       <div className="space-y-4 text-sm">
         <p>{m.settings_account_assistant_choice({ copy: m.feeds_ai_copy() })}</p>
+        <div className="grid min-w-0 gap-2 @lg:grid-cols-[16rem_minmax(0,1fr)] @lg:items-center @lg:gap-x-5">
+          <ChoiceField
+            label={m.settings_account_assistant_task()}
+            items={personalAgentStarts.map(({ id }) => ({ value: id, label: assistantTasks[id].label() }))}
+            value={task}
+            onValueChange={setTask}
+            aria-describedby={accessId}
+            wrap
+          />
+          <p id={accessId}>{assistantTasks[task].access()}</p>
+        </div>
         <ol className="list-decimal space-y-3 ps-5 marker:font-semibold">
           <li>
             <a
@@ -246,10 +319,8 @@ function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: stri
             >
               {m.settings_account_assistant_guide()}
             </a>
-            <p>{m.settings_account_assistant_install({ client: 'rezics-agent' })}</p>
-            <code dir="ltr" translate="no" className="mt-2 block rounded-md bg-muted px-3 py-2 text-start">
-              {'rezics-agent connect --name "Reading desk" --scope agent_memos:read'}
-            </code>
+            <p>{m.settings_account_assistant_install({ client: 'rezics-agent', session: 'REZICS_AGENT_SESSION' })}</p>
+            <AssistantCommands key={task} command={start.command} accessId={accessId} />
           </li>
           <li>
             <p className="mb-1 font-medium">{m.settings_account_assistant_check()}</p>
@@ -263,7 +334,7 @@ function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: stri
             >
               {m.settings_account_assistant_limits()}
             </a>
-            <p>{m.settings_account_assistant_approve({ activity: 'rezics-agent activity' })}</p>
+            <p>{m.settings_account_assistant_approve({ tool: start.tool, activity: 'rezics-agent activity' })}</p>
           </li>
         </ol>
         <div className={accountRow}>

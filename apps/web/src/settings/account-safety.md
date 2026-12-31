@@ -127,11 +127,18 @@ Open **Settings → Account → Connect my assistant** or use **Find a setting**
 about a selection, review and use **Copy prompt** in the [exchange](../ai/model-exchange.tsx).
 Pasting that prompt shares its contents without granting account access.
 
-For a connection, start with the [personal agent setup guide](../../../../examples/agents/personal.md).
-The installed host runs in the owner's terminal. The example in Settings requests only memo reads, including
-private history. Enter only the code you requested, at the address your terminal shows. Never share it.
-Check the account, host, permissions and duration in REZICS Account before approving. Follow the [approval guide](../../../../examples/agents/approval.md)
-to restrict tools and their inputs and to review activity in the host's private log when enabled.
+Choose a **Read-only task** to see the access it would request. Settings starts with memo search and
+keeps your choice only while the panel is mounted. Each [example](../../../../packages/client/src/agent-starts.ts)
+requests one read permission. Check its full reach before you proceed. For instance, **Review a year of reading**
+requests reading records across all years, including private journals and saved places.
+
+Follow the [personal agent setup guide](../../../../examples/agents/personal.md) to install the host and
+set `REZICS_AGENT_SESSION` to a private file path on a trusted computer. Use **Copy commands** or copy both lines
+manually. Run them in the same POSIX shell. Enter only the code you requested, at the REZICS Account
+address shown by your terminal. Never share it. Check the account, host, permissions and duration before approving.
+Use [Limit tools and inputs](../../../../examples/agents/approval.md) to restrict the host to the suggested
+tool and the exact inputs you reviewed. The host can send results to a model. You can review activity in
+the host's private log when enabled.
 
 **Manage agent connections** opens **Security → Devices and sessions**. Match the account and session ID
 from `rezics-agent status` because names can repeat. Remove a permission or sign out that session, even
