@@ -117,16 +117,27 @@ Trace one private entry from its active slot through clear, Undo and collection.
 - Each step reads the series head twice, one outer window, at most one edition window,
   four edition assertions, and the selected shelf for up to five Subjects at seven reads
   each. Recheck the current membership and any cited previous boundary with up to two
-  exact position seeks of two records each. For M membership windows and E additional
-  edition windows the walk takes M + E bounded steps. The continuation holds up to two
-  native cursors and one placement, capped at 32,768 characters. No earlier key range or
-  whole Library is replayed. Live permissions, release, series revision and resumed
-  placement checks precede use. Restart on change.
+  exact position seeks of two records each. For M membership windows, E additional
+  edition windows and A additional adjacency checks the walk takes M + E + A bounded
+  steps. The continuation holds up to two native cursors and two placements, capped at
+  32,768 characters. During an unfinished adjacency check keep the current member key
+  and defer editions and private evidence. Match both placements on resumption.
+- [Checking adjacency](../../../../packages/client/src/agent/series-order.ts) needs more
+  than one seek when an exact two-row request returns only 2 with a continuation, then
+  an empty page, then 4. Follow up to two one-row windows after that seek. For longer
+  runs refresh the same bounded prefix, then resume at the saved position for up to
+  two more windows per call. For N > 0 continuation pages on a stable source this takes
+  at most ceil(N / 2) calls. A new 3 in the refreshed range invalidates the earlier pair.
+  The reader, language, release, series revision and chosen placement and edition bind
+  the continuation. Recheck disclosure on each page.
+  Restart on source change. Never replay a growing prefix or a whole Library.
 - [A proposal](../../../../packages/client/src/agent/series-review.ts) has one to five
-  distinct Subjects. Check the series twice, seek at most five exact memberships and
-  check at most five edition assertions plus the same selected shelf. The Web reviewer
+  distinct Subjects. Check the series twice, seek at most five exact memberships
+  with up to ten additional adjacency windows and check at most five edition assertions
+  plus the same selected shelf. A resumed check takes just one item, one position seek
+  and up to four additional adjacency windows. The Web reviewer
   can also read a queue header and current actions. Each confirmed step rechecks one
-  choice and destination before the [ordinary Read next command](../../../../packages/client/src/read-next.ts).
+  choice, reviewed order window and destination before the [ordinary Read next command](../../../../packages/client/src/read-next.ts).
   Preserve the exact revision, key and payload on an unknown response. Stop on change or
   interruption. The reader can review the unsaved suffix. No measured throughput claim.
 

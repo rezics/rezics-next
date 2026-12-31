@@ -124,6 +124,9 @@ editions to consider. Anyone with the file can identify those choices.
 1. In **Lists → Reading plan**, choose **Review a series**. Open the proposal and choose
    **Check my Library**. The file stays separate from chapter plans.
 2. Open **Sources** to check the series and edition. **My records** opens the exact book.
+   If the next book is unverified, choose **Continue checking order** when available.
+   You can continue through empty pages without losing your selections. A new book in
+   the catalogue can clear a possible gap. Checking never adds it to your list.
    A gap between numbers can mean missing information. An owned copy can be unread and
    a finished work can have an edition you haven’t started. Check access separately.
 3. Select only the entries you want. Compare the short IDs for matching titles. Move choices

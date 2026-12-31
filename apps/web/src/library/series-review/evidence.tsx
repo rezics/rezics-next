@@ -1,10 +1,11 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { selectedSubject } from '@rezics/client/series-review';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ExternalLink } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { valueExplanationHref } from '../../features/catalogue/value-explanation-href';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -59,15 +60,26 @@ export function Evidence({
   checked,
   choose,
   disabled,
+  checking,
+  checkDisabled,
+  checkOrder,
+  cancelOrder,
+  error,
 }: {
   row: Suggestion;
   peers: string[];
   checked: boolean;
   choose: (checked: boolean) => void;
   disabled: boolean;
+  checking: boolean;
+  checkDisabled: boolean;
+  checkOrder: () => void;
+  cancelOrder: () => void;
+  error: string;
 }) {
   const locale = getLocale();
   const description = useId();
+  const feedback = useRef<HTMLDivElement>(null);
   const { library, item } = row;
   const progress = {
     finished: m.library_state_completed(),
@@ -110,19 +122,46 @@ export function Evidence({
           {progress} · {owned}
           {library.planned && ' · ' + m.library_state_planned()}
         </p>
-        {row.orderNote && (
-          <OutsideLink
-            href={source(row.orderNote.current.work)}
-            text={
-              row.orderNote.kind === 'tied'
-                ? m.series_review_tie()
-                : m.series_review_gap({
-                    before: row.orderNote.previous.position,
-                    after: row.orderNote.current.position,
-                  })
-            }
-          />
-        )}
+        <div ref={feedback} tabIndex={-1} aria-live="polite">
+          {row.orderNote?.kind === 'incomplete' ? (
+            <>
+              <p className="pt-1">{m.series_review_order_pending()}</p>
+              {row.orderNote.next && (
+                <Button
+                  className="ui-control-sm h-auto max-w-full whitespace-normal"
+                  size="sm"
+                  variant="outline"
+                  disabled={!checking && checkDisabled}
+                  onClick={() => {
+                    if (checking) cancelOrder();
+                    else {
+                      feedback.current?.focus();
+                      checkOrder();
+                    }
+                  }}
+                >
+                  {checking ? m.action_cancel() : m.series_review_order_continue()}
+                  <span className="sr-only"> · {nameOf(row, peers)}</span>
+                </Button>
+              )}
+              {error && <p role="alert">{error}</p>}
+            </>
+          ) : row.orderNote ? (
+            <OutsideLink
+              href={source(row.orderNote.current.work)}
+              text={
+                row.orderNote.kind === 'tied'
+                  ? m.series_review_tie()
+                  : m.series_review_gap({
+                      before: row.orderNote.previous.position,
+                      after: row.orderNote.current.position,
+                    })
+              }
+            />
+          ) : (
+            row.cursor && <p className="pt-1">{m.series_review_order_checked()}</p>
+          )}
+        </div>
         <NativeDisclosure
           label={
             <>

@@ -77,6 +77,15 @@ Global statement by holder, property, statement ID, assertion revision and relea
 position also travels with the membership. No label, cursor, reader ID, session, private
 answer or model recommendation becomes trusted evidence. A file is a selection and may
 skip arbitrary volumes. Only a fresh catalogue neighbor can support a new gap notice.
+
+A [position seek](../../../services/kernel/src/semantic/docs/relations.md) for volume 2
+can yield only 2 and a continuation. The next page can be empty too. Continue the
+[order check](../../../packages/client/src/agent/series-order.ts) to its first disclosed
+neighbor or exhaustion. While the check is incomplete, withhold the gap. If the next
+numbered neighbor is 4, cite both placements. If 3 intervenes, retire the old pair.
+An unverified neighbor ends the check with uncertainty. Never skip it to find another
+number. Each continuation reopens the series and exact anchor. A new disclosure near the
+anchor takes priority over a remembered position. These are live pages and can change.
 [Open and edit a proposal in Lists](../../products/personal/collections.md#review-a-series).
 
 ## Read, compare and act

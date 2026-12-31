@@ -5,6 +5,8 @@ import { ChoiceSourceError, closed, encodeChoiceCursor } from '../reading-source
 import {
   exampleOf,
   membership,
+  nativeLimit,
+  seriesOrderCursor,
   placement,
   seriesIdentity,
   type SeriesPlacement,
@@ -14,13 +16,13 @@ import {
   seekPlacement,
   compareOrder,
   links,
-  nativeLimit,
   readEvidence,
   readSeries,
   seriesEdition,
   seriesPlacement,
   seriesSource,
 } from './series-evidence.ts';
+import { readOrder } from './series-order.ts';
 import { reviewDigest } from './subject-preview.ts';
 
 const native = t.String({ minLength: 1, maxLength: nativeLimit });
@@ -30,6 +32,7 @@ const continuation = t.Object(
     series: seriesIdentity,
     members: t.Optional(native),
     previous: t.Optional(placement),
+    checking: t.Optional(t.Object({ member: placement, cursor: seriesOrderCursor }, closed)),
     editions: t.Optional(t.Object({ member: placement, cursor: native }, closed)),
   },
   closed,
@@ -48,6 +51,7 @@ function resume(cursor: string, binding: string, seriesId: string) {
     value.binding !== binding ||
     value.series.subjectId !== seriesId ||
     (!value.members && !value.editions) ||
+    (value.checking && !value.previous) ||
     (value.previous && value.editions)
   )
     throw new ChoiceSourceError(409);
@@ -61,11 +65,12 @@ export async function seriesWindow(client: KernelClient, accountId: string, inpu
   const state = cursor ? resume(cursor, binding, seriesId) : undefined;
   const source = seriesSource(language);
   const { series } = await readSeries(client, source, seriesId, state?.series);
-  const { members, previous, editions } = state ?? {};
+  const { members, previous, editions, checking } = state ?? {};
   const page = await links(client, source, seriesId, membership, members ? { cursor: members } : {});
   const [row] = page.links;
   const member = row && seriesPlacement(row, seriesId);
-  if (editions && (!member || !Value.Equal(member, editions.member))) throw new ChoiceSourceError(409);
+  const expected = (editions ?? checking)?.member;
+  if (expected && (!member || !Value.Equal(member, expected))) throw new ChoiceSourceError(409);
   const next = (position: Position) => {
     const token = encodeChoiceCursor(position);
     if (token === cursor) throw new ChoiceSourceError(502);
@@ -86,6 +91,30 @@ export async function seriesWindow(client: KernelClient, accountId: string, inpu
     };
   }
 
+  // Finish checking a possible jump before exposing it or opening the current work's editions.
+  const orderNote = compareOrder(previous, member);
+  if (checking && !orderNote) throw new ChoiceSourceError(409);
+  if (orderNote) {
+    const boundary = await readOrder(client, source, accountId, series, orderNote.previous, checking?.cursor);
+    const checked = boundary?.orderNote;
+    if (checked?.kind === 'incomplete' && checked.next && members) {
+      return {
+        ...(await header()),
+        rows: [],
+        unavailable: 0,
+        orderNote: { kind: 'incomplete' as const, previous: orderNote.previous },
+        editions: null,
+        next: next({
+          binding,
+          series,
+          members,
+          previous: orderNote.previous,
+          checking: { member, cursor: checked.next },
+        }),
+      };
+    }
+    if (!checked || !Value.Equal(checked, orderNote)) throw new ChoiceSourceError(409);
+  }
   const workId = member.work.subjectId;
   const children = await links(client, source, workId, exampleOf, editions ? { cursor: editions.cursor } : {}).catch(
     (error: unknown) => {
@@ -100,13 +129,6 @@ export async function seriesWindow(client: KernelClient, accountId: string, inpu
     return { ...(await header()), rows: [], unavailable: 1, orderNote: null, editions: null, next: advance() };
   }
   if (!(await seekPlacement(client, source, seriesId, member))) throw new ChoiceSourceError(409);
-  const orderNote = compareOrder(previous, member);
-  if (orderNote) {
-    const boundary = await seekPlacement(client, source, seriesId, orderNote.previous);
-    // A newly visible intervening book invalidates the pair. A sparse seek can end before the next row.
-    if (!boundary || (!boundary.moreAfterCurrent && !Value.Equal(boundary.orderNote, orderNote)))
-      throw new ChoiceSourceError(409);
-  }
   const available = checked.filter((item) => item !== null);
   return {
     ...(await header()),

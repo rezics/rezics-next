@@ -2,6 +2,7 @@ import { parseSeriesProposal, selectedSubject, type SeriesProposal } from '@rezi
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, LockKeyhole } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Value } from 'typebox/value';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -11,11 +12,16 @@ import { planCopy } from '../collections/plan/copy';
 import { PlanOrder } from '../collections/plan/order';
 import { shelfBooksHref } from '../reading-shelf/contract';
 import { ChoiceLabel, Evidence, nameOf, OutsideLink } from './evidence';
-import type { Receipt, Review, ReviewPort, Selection, Suggestion } from './contract';
+import type { Check, Receipt, Review, ReviewPort, Selection, Suggestion } from './contract';
 
 const action = 'ui-control h-auto max-w-full whitespace-normal';
 const targetId = (row: Suggestion) => selectedSubject(row.item);
 type Round = { proposal: SeriesProposal; review: Review };
+
+function checkFailure(review: Extract<Check, { kind: string }>) {
+  if (review.kind === 'changed') return m.series_review_missing();
+  return review.wait ? m.curation_retry_after({ seconds: String(review.wait) }) : m.subject_section_failed();
+}
 
 export function SeriesReviewer({ port, initial }: { port: ReviewPort; initial?: Round }) {
   const locale = getLocale();
@@ -72,13 +78,7 @@ export function SeriesReviewer({ port, initial }: { port: ReviewPort; initial?: 
       const review = await port.check(file, request.signal);
       if (request.signal.aborted || !port.current()) return;
       if ('kind' in review) {
-        warn(
-          review.kind === 'changed'
-            ? m.series_review_missing()
-            : review.wait
-              ? m.curation_retry_after({ seconds: String(review.wait) })
-              : m.subject_section_failed(),
-        );
+        warn(checkFailure(review));
         return;
       }
       load({ proposal: file, review });
@@ -162,15 +162,58 @@ function Choices({
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const status = useRef<HTMLDivElement>(null);
-  const { title, rows, queue } = review;
+  const { title, queue } = review;
+  const [rows, refresh] = useState(review.rows);
+  const [checking, setChecking] = useState<Suggestion>();
+  const [failure, setFailure] = useState<{ row: Suggestion; message: string; restart: boolean }>();
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const peers = rows.map(targetId);
   const done = added > 0 && added === order.length;
   const locked = busy || !!added || !!uncertain || !!stop;
   const plan = (remaining: Suggestion[]): SeriesProposal => ({ ...proposal, items: remaining.map((row) => row.item) });
 
+  function cancelOrder() {
+    request.current?.abort();
+    request.current = null;
+    setChecking(undefined);
+  }
+
+  async function checkOrder(row: Suggestion) {
+    if (locked || request.current || !port.current() || row.orderNote?.kind !== 'incomplete' || !row.orderNote.next)
+      return;
+    const task = new AbortController();
+    request.current = task;
+    setChecking(row);
+    setFailure(undefined);
+    const cursor = failure?.row === row && failure.restart ? undefined : row.orderNote.next;
+    const active = () => !task.signal.aborted && port.current();
+    try {
+      const checked = await port.check(plan([row]), task.signal, cursor);
+      if (!active()) return;
+      if ('kind' in checked) {
+        setFailure({ row, message: checkFailure(checked), restart: checked.kind === 'changed' });
+        return;
+      }
+      const fresh = checked.rows[0];
+      if (!fresh || !Value.Equal(row.item, fresh.item)) {
+        setFailure({ row, message: m.series_review_missing(), restart: true });
+        return;
+      }
+      // Keep checked editions and the reader's order. Never replace an item with its new neighbor.
+      const update = (items: Suggestion[]) => items.map((item) => (item === row ? fresh : item));
+      refresh(update);
+      arrange(update);
+    } catch {
+      if (active()) setFailure({ row, message: m.subject_section_failed(), restart: false });
+    } finally {
+      if (active()) cancelOrder();
+    }
+  }
+
   async function append() {
     const active = () => status.current !== null && port.current();
-    if (lock.current || !active() || done || stop || !order.length || !queue) return;
+    if (lock.current || request.current || !active() || done || stop || !order.length || !queue) return;
     lock.current = true;
     setBusy(true);
     let target = queue;
@@ -181,6 +224,7 @@ function Choices({
           proposal: plan([row]),
           queue: target,
           proof: row.proof,
+          ...(row.cursor && { cursor: row.cursor }),
           idempotencyKey: crypto.randomUUID(),
         };
         let receipt: Receipt;
@@ -236,6 +280,11 @@ function Choices({
             peers={peers}
             checked={order.includes(row)}
             disabled={locked || !queue}
+            checking={checking === row}
+            checkDisabled={locked || !!checking}
+            checkOrder={() => void checkOrder(row)}
+            cancelOrder={cancelOrder}
+            error={failure?.row === row ? failure.message : ''}
             choose={(checked) => {
               if (port.current() && !locked) arrange(checked ? [...order, row] : order.filter((item) => item !== row));
             }}
@@ -294,7 +343,11 @@ function Choices({
                     {planCopy[locale].reviewRest}
                   </Button>
                 ) : (
-                  <Button className={action} disabled={busy || !order.length} onClick={() => void append()}>
+                  <Button
+                    className={action}
+                    disabled={busy || !!checking || !order.length}
+                    onClick={() => void append()}
+                  >
                     {uncertain ? m.library_collection_add_retry_action() : m.series_review_add({ count: order.length })}
                   </Button>
                 ))}

@@ -50,13 +50,13 @@ export function SeriesReviewPage() {
   const canAdd = () => current() && store.allowed('collection.list') && store.allowed('collection_member.create');
   const port: ReviewPort = {
     current,
-    async check(proposal, signal) {
+    async check(proposal, signal, cursor) {
       const { checkSeriesProposal } = await import('./server');
       if (!current()) throw new Error('Library reader changed');
       const review = await checkSeriesProposal({
         headers,
         signal,
-        data: { viewer, proposal, includeQueue: canAdd() },
+        data: { viewer, proposal, includeQueue: canAdd(), ...(cursor && { cursor }) },
       });
       if (!current()) throw new Error('Library reader changed');
       if ('kind' in review) return review;

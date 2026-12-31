@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import { rezicsAgent } from '@rezics/client/agent';
-import { parseSeriesProposal, type SeriesEvidence, type SeriesProposal } from '@rezics/client/series-review';
+import {
+  parseSeriesProposal,
+  seriesEvidenceDigest,
+  type SeriesEvidence,
+  type SeriesProposal,
+  type SeriesReview,
+} from '@rezics/client/series-review';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { json } from './recording-client.ts';
 
@@ -38,7 +44,7 @@ function link(subject: string, position?: string) {
 
 type Window = { next: string | null; series: SeriesProposal['series']; rows: SeriesEvidence[] };
 
-function fixture() {
+function fixture(emptyPages = 1) {
   const two = link(second, '2');
   const four = link(fourth, '4');
   let neighbor = four;
@@ -69,9 +75,14 @@ function fixture() {
                 query.get('positionStatement') === row.statement &&
                 query.get('position') === row.assertion.qualifiers[0]!.value.content,
             );
-            return page(target === two ? [two, neighbor] : target ? [target] : [], null);
+            // Even limit=2 can disclose just the anchor and a continuation.
+            return page(target ? [target] : [], target === two ? 'verify:0' : null);
           }
           if (id === seriesId) {
+            if (cursor?.startsWith('verify:')) {
+              const index = Number(cursor.slice(7));
+              return index < emptyPages ? page([], 'verify:' + (index + 1)) : page([neighbor], null);
+            }
             if (cursor === 'sparse') return page([], 'after/+?=');
             if (cursor === 'after/+?=') return page([four], null);
             return page([two], 'sparse');
@@ -125,9 +136,11 @@ function fixture() {
     read,
     requests,
     agent,
+    two,
     four,
     edition,
-    insertNeighbor: () => {
+    insertNeighbor: (after = emptyPages) => {
+      emptyPages = after;
       neighbor = link(crypto.randomUUID(), '3');
     },
   };
@@ -162,19 +175,35 @@ test('the personal series walk crosses sparse membership and edition pages witho
   expect(JSON.stringify(end)).not.toContain(copy);
   const parents = requests
     .map((request) => new URL(request.url))
-    .filter((url) => url.pathname.endsWith(seriesId + '/links') && !url.searchParams.has('position'));
+    .filter(
+      (url) =>
+        url.pathname.endsWith(seriesId + '/links') &&
+        !url.searchParams.has('position') &&
+        !url.searchParams.get('cursor')?.startsWith('verify:'),
+    );
   expect(parents.map((url) => url.searchParams.get('cursor'))).toEqual([null, 'sparse', 'after/+?=', 'after/+?=']);
+  const items = [end.rows[1]!.item, first.rows[0]!.item];
+  const propose = () =>
+    agent.call('reading_series_proposal', {
+      language: 'en',
+      includeLibrary: true,
+      series: end.series,
+      items,
+    }) as Promise<{ proposal: SeriesProposal; review: SeriesReview }>;
+  const result = await propose();
+  expect(result.review.rows[1]!.orderNote).toMatchObject({
+    kind: 'suspected_gap',
+    previous: { position: '2' },
+    current: { position: '4' },
+  });
   // A new neighbor can appear without changing the series head. Skipping it in a file proves no gap.
   insertNeighbor();
   await expect(read(sparse.next)).rejects.toThrow('restart');
-  const items = [end.rows[1]!.item, first.rows[0]!.item];
-  const result = (await agent.call('reading_series_proposal', {
-    language: 'en',
-    includeLibrary: true,
-    series: end.series,
-    items,
-  })) as { proposal: SeriesProposal; review: { rows: { orderNote: unknown }[] } };
-  expect(result.review.rows.map((row) => row.orderNote)).toEqual([null, null]);
+  const updated = await propose();
+  expect(updated.review.rows.map((row) => row.orderNote)).toEqual([null, null]);
+  expect(await seriesEvidenceDigest(updated.review.rows[1]!)).not.toBe(
+    await seriesEvidenceDigest(result.review.rows[1]!),
+  );
   expect(parseSeriesProposal(result.proposal)).toEqual({ format: 'rezics.series-review/1', series: end.series, items });
   expect(() => parseSeriesProposal({ ...result.proposal, items: [end.rows[1]] })).toThrow();
   expect(requests.every((request) => request.method === 'GET')).toBe(true);
@@ -200,4 +229,57 @@ test('a continuation cannot switch series placements and a file cannot restore a
   expect(requests.slice(start).every((request) => new URL(request.url).pathname.startsWith('/v1/subjects/'))).toBe(
     true,
   );
+});
+
+test('a long sparse check keeps its own position and never accepts a cursor for another choice', async () => {
+  const { read, agent, requests, insertNeighbor, two } = fixture(4);
+  const first = await read();
+  const pending = await read((await read(first.next)).next);
+  expect(pending).toMatchObject({ rows: [], orderNote: { kind: 'incomplete' } });
+  const more = await read(pending.next);
+  expect(more).toMatchObject({ rows: [], orderNote: { kind: 'incomplete' } });
+  const complete = await read(more.next);
+  expect(complete).toMatchObject({
+    orderNote: { kind: 'suspected_gap' },
+    rows: [{ volume: 4 }],
+    editions: { more: true },
+  });
+  const editions = await read(complete.next);
+  expect(editions.rows[1]!.item.edition?.subjectId).toBe(printing);
+
+  const check = (cursor?: string, item = first.rows[0]!.item) =>
+    agent.call('reading_series_proposal', {
+      language: 'en',
+      includeLibrary: true,
+      series: first.series,
+      items: [item],
+      ...(cursor && { cursor }),
+    }) as Promise<{ proposal: SeriesProposal; review: SeriesReview }>;
+  const orderCursor = (result: { review: SeriesReview }) => {
+    const note = result.review.rows[0]!.orderNote;
+    if (note?.kind !== 'incomplete' || !note.next) throw new Error('Expected a resumable order check');
+    return note.next;
+  };
+  const start = await check();
+  const token = orderCursor(start);
+  expect(JSON.stringify(start.proposal)).not.toContain(token);
+  await expect(check(token, editions.rows[1]!.item)).rejects.toThrow('restart');
+  const before = requests.length;
+  const resumed = await check(token);
+  const next = orderCursor(resumed);
+  expect(next).not.toBe(token);
+  // The progress token can change without changing the evidence the reader sees.
+  expect(await seriesEvidenceDigest(resumed.review.rows[0]!)).toBe(await seriesEvidenceDigest(start.review.rows[0]!));
+  const cursors = requests
+    .slice(before)
+    .map((request) => new URL(request.url).searchParams.get('cursor'))
+    .filter(Boolean);
+  expect(cursors).toEqual(['verify:0', 'verify:1', 'verify:2', 'verify:3']);
+  expect((await check(next)).review.rows[0]!.orderNote).toMatchObject({ kind: 'suspected_gap' });
+  // Check fresh disclosure near the anchor before opening a previously saved tail.
+  insertNeighbor(1);
+  expect((await check(next)).review.rows[0]!.orderNote).toBeNull();
+  await expect(read(more.next)).rejects.toThrow('restart');
+  two.assertion.rezics.revision++;
+  await expect(check(next)).rejects.toThrow('restart');
 });
