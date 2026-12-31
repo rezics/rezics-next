@@ -115,6 +115,24 @@ chapter you finished. If the number occurs twice, select the right entry. The li
 there and works backwards. It leaves out chapter titles and plot summaries. Opening a source
 or a chapter can reveal more. Changing your stopping point here leaves your progress alone.
 
+## Review a series
+
+Ask your [personal agent](../platform/agents.md) to compare one book series with your Library.
+Give it permission to check your records. Ask for a proposal file with up to five books or
+editions to consider. Anyone with the file can identify those choices.
+
+1. In **Lists → Reading plan**, choose **Review a series**. Open the proposal and choose
+   **Check my Library**. The file stays separate from chapter plans.
+2. Open **Sources** to check the series and edition. **My records** opens the exact book.
+   A gap between numbers can mean missing information. An owned copy can be unread and
+   a finished work can have an edition you haven’t started. Check access separately.
+3. Select only the entries you want. Compare the short IDs for matching titles. Move choices
+   up or remove them before **Add in this order**. Each adds one entry to your private
+   **Read next** list, even if the same book already appears there. Your progress stays unchanged.
+4. Choose **Open Read next** to revisit the list. If confirmation fails, keep the page open
+   and choose **Retry original add**. Check the remaining entries again before adding them.
+   If you left the page, check the end of the list before starting over.
+
 ## Make a reading list
 
 1. Sign in and open **My lists**. Choose **New list**, enter a title and select who can see it.

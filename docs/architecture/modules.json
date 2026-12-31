@@ -5893,6 +5893,7 @@
         "@rezics/client/reading-signals",
         "@rezics/client/inference",
         "@rezics/client/reading-choice",
+        "@rezics/client/series-review",
         "@rezics/client/drive",
         "@rezics/client/music",
         "@rezics/client/music-library",

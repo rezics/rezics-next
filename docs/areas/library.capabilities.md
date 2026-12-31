@@ -224,6 +224,10 @@ example covers only the first change of authority.
   `#MyShelf` `#Guest` `#Interrupted`. Try [a personal agent](../../examples/agents/README.md#pick-a-book-with-a-personal-agent)
   with a Chinese request. Keep 200,000 characters inclusive and unknown warnings separate.
   Stop on a busy source, resume that same window and replace an earlier duplicate with the later evidence.
+- [Review a series](../../apps/web/src/stories/lists/collections/series-review.stories.tsx)
+  `#Open` `#Review` `#Interrupted` `#RecoverReceipt`. Follow [a sparse series](../../packages/client/tests/agent-series.test.ts)
+  through the gap between 2 and 4. Inspect the sources of same-name editions, select and reorder
+  two, then recover a lost confirmation and recheck just the remaining entry.
 - [Book editions and queue](../../apps/web/src/stories/library/reading/reading-shelf.stories.tsx)
   `#Editions` `#ReadNext` `#Retry`. Keep a translation planned and distinguish two queue placements
   before and after a boundary move. A repeated save after a lost response must preserve the intended count.

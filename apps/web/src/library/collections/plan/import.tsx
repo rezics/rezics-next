@@ -89,6 +89,12 @@ export function ReadingPlanPage() {
       <PlanStart key={admission.owner} isCurrent={admission.retained} />
       <Import key={JSON.stringify([viewer, admission.owner])} viewer={viewer} admission={admission} />
       <a
+        href={'/' + locale + '/collections?view=series'}
+        className="ui-control-sm me-5 inline-flex items-center text-primary underline underline-offset-4"
+      >
+        {m.series_review_title()}
+      </a>
+      <a
         href={publicCollectionDirectoryHref(locale)}
         className="ui-control-sm inline-flex items-center text-primary underline underline-offset-4"
       >
