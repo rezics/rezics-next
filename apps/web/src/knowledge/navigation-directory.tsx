@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation } from '../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -190,16 +192,14 @@ export function KnowledgeNavigationRows({
               );
             })}
           </ul>
-          {page.next && (
-            <Button
-              variant="outline"
-              className={knowledgeNavigationControl}
-              disabled={pending}
-              onClick={(event) => activate(event, actions.more)}
-            >
-              {m.knowledge_navigation_more({}, options)}
-            </Button>
-          )}
+          <VisitedPageNavigation
+            section={m.knowledge_private_choose_notebook({}, options)}
+            locale={locale}
+            busy={pending}
+            {...cursorPageNavigation(reading.positions, page.next, (pages, trigger, keyboard) =>
+              activate({ trigger, keyboard }, () => actions.turnPage(pages)),
+            )}
+          />
         </>
       )}
       {filterable && snapshot.state === 'denied' && subjectId && (

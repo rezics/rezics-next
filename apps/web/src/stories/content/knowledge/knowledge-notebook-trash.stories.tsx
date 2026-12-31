@@ -98,7 +98,9 @@ export const ExactDocumentAfterRetry: StoryObj<typeof meta> = {
     await view.findByRole('list');
     await userEvent.type(view.getByRole('searchbox'), 'translations{Enter}');
     await waitFor(() =>
-      expect(view.getByRole('button', { name: m.knowledge_navigation_more({}, options) })).toHaveFocus(),
+      expect(
+        view.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 }, options)) }),
+      ).toHaveFocus(),
     );
     await userEvent.keyboard('{Enter}');
     const retry = await view.findByRole('button', { name: m.knowledge_navigation_retry({}, options) });

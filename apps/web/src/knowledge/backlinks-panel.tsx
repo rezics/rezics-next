@@ -1,3 +1,4 @@
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -17,9 +18,7 @@ import type { KnowledgeBacklinksRead, KnowledgeBacklinksRequest } from './backli
 import type { KnowledgeHistoryBinding, KnowledgeHistoryRow } from './history';
 import {
   firstKnowledgeHistoryPage,
-  historyActivation,
   knowledgeHistoryPages,
-  type HistoryOrigin,
   retainKnowledgeHistoryNavigation,
   type KnowledgeHistoryNavigation,
 } from './history-navigation';
@@ -193,12 +192,12 @@ export function KnowledgeBacklinksPanel({
   const sourceNotebookId = selection?.notebookId ?? address.notebookId;
   const expected = { viewer: binding.viewer, csrfToken: binding.csrfToken };
   const current = () => active.current && currentOwner.current();
-  function begin(event?: HistoryOrigin) {
+  function begin(event?: KnowledgeActivation) {
     if (!current() || running.current) return null;
     const ticket = ++sequence.current;
     running.current = true;
     if (event) {
-      const { trigger, keyboard } = historyActivation(event);
+      const { trigger, keyboard } = navigationActivation(event);
       focus.request(trigger, keyboard, () => current() && sequence.current === ticket);
     } else focus.cancel();
     return ticket;
@@ -216,7 +215,7 @@ export function KnowledgeBacklinksPanel({
     }
     return true;
   }
-  async function read(navigation: KnowledgeHistoryNavigation, event?: HistoryOrigin, keep?: Filter) {
+  async function read(navigation: KnowledgeHistoryNavigation, event?: KnowledgeActivation, keep?: Filter) {
     const ticket = begin(event);
     if (ticket === null) return;
     if (event && 'trigger' in event) focus.arrive(results.current);
@@ -250,7 +249,7 @@ export function KnowledgeBacklinksPanel({
       setView(result);
     }
   }
-  async function readNotebooks(navigation: KnowledgeHistoryNavigation, event: HistoryOrigin) {
+  async function readNotebooks(navigation: KnowledgeHistoryNavigation, event: KnowledgeActivation) {
     const { cursor } = navigation;
     const ticket = begin(event);
     if (ticket === null) return;

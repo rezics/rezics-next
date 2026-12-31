@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation } from '../search/visited-pages';
 import { placementLabels } from './placement-labels';
 import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue } from './workspace';
 import { ResourceDetails } from '../resource-details';
@@ -576,11 +578,14 @@ export function KnowledgeOrganizationPage({
               ))}
             </ul>
           )}
-          {page.next && (
-            <Button variant="outline" className={control} onClick={(event) => activate(event, actions.more)}>
-              {m.knowledge_navigation_more({}, options)}
-            </Button>
-          )}
+          <VisitedPageNavigation
+            section={m.knowledge_navigation_reading({}, options)}
+            locale={locale}
+            busy={busy || locked}
+            {...cursorPageNavigation(reading.positions, page.next, (pages, trigger, keyboard) =>
+              activate({ trigger, keyboard }, () => actions.turnPage(pages)),
+            )}
+          />
         </>
       )}
     </section>

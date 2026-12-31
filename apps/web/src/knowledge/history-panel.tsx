@@ -1,3 +1,4 @@
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ResourceDetails } from '../resource-details';
@@ -29,9 +30,7 @@ import { saver, type ParagraphRecovery } from './history-paragraph';
 import { KnowledgeHistoryComparisonView } from './history-comparison';
 import {
   firstKnowledgeHistoryPage,
-  historyActivation,
   knowledgeHistoryPages,
-  type HistoryOrigin,
   retainKnowledgeHistoryNavigation,
   type KnowledgeHistoryNavigation,
 } from './history-navigation';
@@ -172,9 +171,9 @@ export function KnowledgeHistoryPanel({
     backlinks?.ownedAdmission,
   ]);
 
-  function requestFocus(event: HistoryOrigin, ticket: number) {
+  function requestFocus(event: KnowledgeActivation, ticket: number) {
     focusTarget.current = null;
-    const { trigger, keyboard } = historyActivation(event);
+    const { trigger, keyboard } = navigationActivation(event);
     return focus.request(trigger, keyboard, () => current(ticket));
   }
   function arrive(ticket: number, target: 'heading' | 'return') {
@@ -215,7 +214,7 @@ export function KnowledgeHistoryPanel({
       onRetire(result.state);
     }
   }
-  async function load(request: KnowledgeHistoryNavigation, event: HistoryOrigin) {
+  async function load(request: KnowledgeHistoryNavigation, event: KnowledgeActivation) {
     if (!operations || busy.current || !live.current || !isCurrent() || admission !== 'available') return;
     const ticket = ++sequence.current;
     // Keep the dialog from redirecting focus to its root when a page action unmounts.

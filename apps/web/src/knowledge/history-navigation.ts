@@ -1,11 +1,5 @@
-import type { MouseEvent } from 'react';
+import type { KnowledgeActivation } from './navigation-activation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
-
-export type HistoryOrigin = { trigger: HTMLElement; keyboard: boolean } | MouseEvent<HTMLElement>;
-
-export function historyActivation(origin: HistoryOrigin) {
-  return 'trigger' in origin ? origin : { trigger: origin.currentTarget, keyboard: origin.detail === 0 };
-}
 
 /** Coordinates only. Admitted metadata and comparison bodies stay in the mounted panel. */
 export type KnowledgeHistoryNavigation = Readonly<{ cursor: string | null; trail: PageTrail }>;
@@ -19,7 +13,7 @@ export function firstKnowledgeHistoryPage(): KnowledgeHistoryNavigation {
 export function knowledgeHistoryPages(
   navigation: KnowledgeHistoryNavigation,
   offered: string | null,
-  select: (next: KnowledgeHistoryNavigation, origin: HistoryOrigin) => void,
+  select: (next: KnowledgeHistoryNavigation, origin: KnowledgeActivation) => void,
 ) {
   const current = navigation.cursor ?? undefined;
   const { trail } = navigation;

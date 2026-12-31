@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { clickDownloadLink } from '../shell/local-download';
 import type {
   KnowledgeNavigationPage,
@@ -89,6 +90,10 @@ export class KnowledgeTransferVisit {
   private download: KnowledgeTransferDownload | null = null;
   private intent: KnowledgeCopyIntent | null = null;
   private navigation: KnowledgeNavigationRequest = { kind: 'owned' };
+  private pageAddresses = firstCursorPage();
+  get positions(): readonly CursorPage[] {
+    return this.pageAddresses;
+  }
   private generation = 0;
   private navigationSequence = 0;
   private connection = 0;
@@ -145,6 +150,7 @@ export class KnowledgeTransferVisit {
     this.download = null;
     this.intent = null;
     this.navigation = { kind: 'owned' };
+    this.pageAddresses = firstCursorPage();
     this.publish({ ...initial(), retired: true });
   };
   private lost(state: string, sourceLoss = false) {
@@ -222,10 +228,11 @@ export class KnowledgeTransferVisit {
       !!this.value.receipt || ['pending', 'uncertain', 'readback', 'copied', 'dismissed'].includes(this.value.copyState)
     );
   }
-  async readDestination(request: KnowledgeNavigationRequest) {
+  async readDestination(request: KnowledgeNavigationRequest, pages?: CursorPage[]) {
     if (!this.current() || !this.binding || this.locked() || this.value.navigationState === 'preparing') return;
     const generation = this.generation,
       sequence = ++this.navigationSequence;
+    this.pageAddresses = pages ?? (this.navigation === request ? this.pageAddresses : firstCursorPage(request.cursor));
     this.navigation = request;
     this.publish({ page: null, reviewed: false, navigationState: 'preparing' });
     let result: KnowledgeNavigationResult;
@@ -253,6 +260,7 @@ export class KnowledgeTransferVisit {
     if (!this.current() || this.locked() || this.value.copyState === 'preparing') return;
     ++this.navigationSequence;
     this.navigation = { kind: 'owned' };
+    this.pageAddresses = firstCursorPage();
     this.intent = null;
     this.publish({ ...initial(), exportState: this.value.exportState });
   }
@@ -281,9 +289,11 @@ export class KnowledgeTransferVisit {
       parentPlacementId: parents.at(-1)?.placementId ?? null,
     });
   }
-  more() {
-    if (!this.current() || !this.value.page?.next) return;
-    void this.readDestination({ ...this.navigation, cursor: this.value.page.next });
+  turnPage(pages: CursorPage[]) {
+    if (!this.current() || !this.value.page) return;
+    const { cursor: _, ...request } = this.navigation;
+    const cursor = pages.at(-1)?.cursor;
+    void this.readDestination({ ...request, ...(cursor ? { cursor } : {}) }, pages);
   }
   refresh() {
     if (!this.current() || this.locked()) return;

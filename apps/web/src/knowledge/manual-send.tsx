@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -10,7 +12,7 @@ import type { ManualVisit } from './manual-succession';
 import type { KnowledgeCollaborator } from './notebook-collaboration';
 import { knowledgeControl } from './workspace';
 
-type Page = { editors: KnowledgeCollaborator[]; cursor: string | null; next: string | null };
+type Page = { editors: KnowledgeCollaborator[]; positions: CursorPage[]; next: string | null };
 
 export function SendManual({ head, operations, run, checkSource, error, busy }: ManualVisit) {
   const [page, setPage] = useState<Page>();
@@ -21,7 +23,8 @@ export function SendManual({ head, operations, run, checkSource, error, busy }: 
   useLayoutEffect(() => {
     if (page) focus.current?.focus();
   }, [page, chosen, ack, sent]);
-  function load(cursor: string | null) {
+  function load(positions: CursorPage[] = firstCursorPage()) {
+    const cursor = positions.at(-1)?.cursor ?? null;
     run(async () => {
       const response = await operations.grants(cursor);
       if (!operations.current()) return;
@@ -31,7 +34,7 @@ export function SendManual({ head, operations, run, checkSource, error, busy }: 
         return;
       }
       setPage({
-        cursor,
+        positions,
         next: response.page.next,
         editors: response.page.collaborators.filter((item) => item.role === 'editor'),
       });
@@ -89,7 +92,7 @@ export function SendManual({ head, operations, run, checkSource, error, busy }: 
           <p>{m.knowledge_successor_scope()}</p>
           <p>{m.knowledge_successor_choose()}</p>
           {!page ? (
-            <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => load(null)}>
+            <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => load()}>
               {m.knowledge_handover_editors()}
             </Button>
           ) : (
@@ -114,24 +117,11 @@ export function SendManual({ head, operations, run, checkSource, error, busy }: 
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap gap-2">
-                {page.next && (
-                  <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => load(page.next)}>
-                    {m.knowledge_handover_next()}
-                  </Button>
-                )}
-                {page.cursor && (
-                  <Button
-                    type="button"
-                    className={knowledgeControl}
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => load(null)}
-                  >
-                    {m.knowledge_collaboration_first_page()}
-                  </Button>
-                )}
-              </div>
+              <VisitedPageNavigation
+                section={m.knowledge_handover_editors()}
+                busy={busy}
+                {...cursorPageNavigation(page.positions, page.next, load)}
+              />
             </>
           )}
         </>
