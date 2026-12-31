@@ -10,7 +10,7 @@ import { KernelApi } from '../src/kernel.ts';
 import { DAY, GLOBAL, link, type Chat, type Message, type Room, type Telegram } from '../src/model.ts';
 import { Publisher } from '../src/publishing.ts';
 import { Store } from '../src/store.ts';
-import { scan } from '../src/subscriptions.ts';
+import { follow, scan } from '../src/subscriptions.ts';
 
 const id = (n: number) => `11111111-1111-7111-8111-${String(n).padStart(12, '0')}`;
 const bot = {
@@ -185,6 +185,74 @@ function fixture(file = ':memory:', relay = false, mergeModel?: MergeModel) {
     },
   };
 }
+
+test('place watches cross old drafts, pins and publication ties after a restart and cursor renewal', async () => {
+  mkdirSync('.temp', { recursive: true });
+  const dir = mkdtempSync('.temp/bot-');
+  const now = Date.now();
+  const old = new Date(now - DAY).toISOString();
+  const published = new Date(now + 1000).toISOString();
+  const opening = (n: number, createdAt: string, publishedAt?: string) => ({
+    id: id(n),
+    placeId: GLOBAL,
+    availability: 'available',
+    visibility: 'published',
+    createdAt,
+    publishedAt,
+    firstPost: {
+      id: id(n + 100),
+      threadId: id(n),
+      availability: 'available',
+      visibility: 'published',
+      parentId: null,
+      body: fromPlainText('Opening'),
+      createdAt,
+    },
+  });
+  try {
+    for (const scenario of ['immediate', 'draft', 'missing']) {
+      const file = dir + '/' + scenario;
+      let state = new Store(file, bot, api);
+      try {
+        follow(state, target, { kind: 'place', id: GLOBAL }, now);
+        const rows = Array.from({ length: 21 }, (_, i) =>
+          opening(50 - i, scenario === 'draft' && i === 0 ? old : published, published),
+        );
+        const board = scenario === 'missing' ? [opening(51, old), ...rows] : rows;
+        let expired = false;
+        const cursors: (string | null)[] = [];
+        const request = async (input: Parameters<typeof fetch>[0]) => {
+          const cursor = new URL(String(input)).searchParams.get('cursor');
+          cursors.push(cursor);
+          if (cursor && !expired) {
+            expired = true;
+            return new Response(null, { status: 400 });
+          }
+          return Response.json({
+            placeId: GLOBAL,
+            threads: cursor ? [...board.slice(20), opening(29, old, old)] : board.slice(0, 20),
+            pinnedThreads: cursor ? [] : [opening(28, old, old)],
+            next: cursor ? 'older' : 'second',
+          });
+        };
+        const kernel = new KernelApi(api, async () => '', request as typeof fetch);
+        await scan(state, kernel, now + 2_000);
+        state.close();
+        state = new Store(file, bot, api);
+        // Expired continuation, renewed scan and one overlapping live poll.
+        for (const elapsed of [3_000, 5_000, 6_000, 51_000, 52_000]) await scan(state, kernel, now + elapsed);
+        expect(cursors).toEqual([null, 'second', null, 'second', null, 'second']);
+        expect(state.all<{ postId: string }>('SELECT postId FROM pending ORDER BY postId DESC')).toEqual(
+          rows.map((row) => ({ postId: row.firstPost.id })),
+        );
+      } finally {
+        state.close();
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('pairing prompts, publication consent and delayed cards keep the initiating language', async () => {
   const f = fixture();

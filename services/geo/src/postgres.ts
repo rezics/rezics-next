@@ -297,10 +297,10 @@ export function createPostgresGeoPort(db: SQL): GeoPort {
       const { after, limit } = parseChanges(input);
       return boundedRead(db, async (tx) => {
         const rows = await tx<GeoProjectionChange[]>`
-          SELECT generation::text, kind, subject_id AS "subjectId",
+          SELECT c.generation::text AS generation, kind, subject_id AS "subjectId",
             previous_version_id AS "previousVersionId", version_id AS "versionId"
-          FROM geo.projection_change WHERE generation > ${after}::bigint
-          ORDER BY generation LIMIT ${limit + 1}
+          FROM geo.projection_change c WHERE c.generation > ${after}::bigint
+          ORDER BY c.generation LIMIT ${limit + 1}
         `;
         const items = rows.slice(0, limit);
         return { items, next: rows.length > items.length ? items.at(-1)!.generation : null };

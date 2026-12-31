@@ -20,7 +20,7 @@ import {
 } from './store.ts';
 import { hosted } from './access.ts';
 import { changes } from './changes.ts';
-import { expireUploads, putChunk, readChunk, uploadStatus } from './objects.ts';
+import { expireUploadPage, putChunk, readChunk, uploadStatus } from './objects.ts';
 import { commit, membership, push } from './history.ts';
 import { destroy, reconcile } from './erasure.ts';
 import { input } from './input.ts';
@@ -482,14 +482,7 @@ async function start() {
     console.info('Erasure replay complete. Pair devices and grant access again.');
     return;
   }
-  await expireUploads(tx);
   await lease.query('COMMIT');
-  const cleanup = setInterval(
-    () => {
-      void track(expireUploads(new Query(pool))).catch(() => console.error('Vault upload cleanup failed.'));
-    },
-    60 * 60 * 1000,
-  );
   const stopAlerts = startAlerts(pool);
   const server = Bun.serve({
     hostname: process.env.VAULT_HOST ?? '127.0.0.1',
@@ -501,10 +494,26 @@ async function start() {
     },
   });
 
+  // Start after listen and schedule the next page only when this one has settled.
+  let cleanup: ReturnType<typeof setTimeout> | undefined;
+  let cutoff: string | undefined;
+  async function cleanUploads() {
+    let delay: number;
+    try {
+      cutoff = await track(expireUploadPage(pool, cutoff));
+      delay = cutoff ? 10 : 60 * 60 * 1000;
+    } catch {
+      console.error('Vault upload cleanup failed. Retrying.');
+      delay = 30_000;
+    }
+    if (!draining) cleanup = setTimeout(cleanUploads, delay);
+  }
+  void cleanUploads();
+
   async function shutdown() {
     if (draining) return;
     draining = true;
-    clearInterval(cleanup);
+    clearTimeout(cleanup);
     for (const subscriber of subscribers) subscriber.close();
     await Promise.all([server.stop(false), stopAlerts?.(), Promise.allSettled(active)]);
     // Keep the single-writer lease through the last commit, including erasure.

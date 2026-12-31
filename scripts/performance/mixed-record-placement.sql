@@ -1,4 +1,5 @@
 -- Read only. Run on the migrated disposable database outside the timed window.
+-- The receipt checks committed_mix against the offline model in mixed-record-placement.mjs.
 -- Secondary rows never increase the 100 logical objects or the ten indexed Subjects.
 WITH mix(kind, units, indexed, expected_common_rows) AS (
   VALUES
