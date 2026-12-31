@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../../../search/visited-pages';
 import { ChapterDestination } from '../plan/destination';
 import { planCopy } from '../plan/copy';
 import { sameResource } from '@rezics/operations/resource';
@@ -23,8 +25,8 @@ export function GuideChoices({
   choices,
   change,
   preview,
-  advance,
-  restart,
+  pages,
+  browse,
   pending,
 }: {
   page: GuideReview;
@@ -34,8 +36,8 @@ export function GuideChoices({
   choices: Ref<HTMLFieldSetElement>;
   change: (id: string, draft?: ReadingDraft) => void;
   preview: (trigger: HTMLButtonElement) => void;
-  advance: () => void;
-  restart: (() => void) | undefined;
+  pages: CursorPage[];
+  browse: (pages: CursorPage[]) => void;
   pending: boolean;
 }) {
   const words = guideLabels(getLocale());
@@ -174,42 +176,20 @@ export function GuideChoices({
             );
           })}
         </ol>
-        {(others.length > 0 || page.next || restart) && (
+        {(others.length > 0 || page.next || pages.at(-1)?.cursor) && (
           <>
             <h4 className="scroll-mt-32 pt-2 font-semibold" ref={more} tabIndex={-1}>
               {words.other}
             </h4>
             <ol className="divide-y">{others.map((row) => choice(row))}</ol>
-            <div className="flex flex-wrap gap-2">
-              {restart && (
-                <Button
-                  type="button"
-                  className="ui-control"
-                  variant="outline"
-                  disabled={!!removing}
-                  onClick={() => {
-                    advancing.current = true;
-                    restart();
-                  }}
-                >
-                  {m.library_dynamic_page_reader_first_page()}
-                </Button>
-              )}
-              {page.next && (
-                <Button
-                  variant="outline"
-                  type="button"
-                  className="ui-control"
-                  disabled={!!removing}
-                  onClick={() => {
-                    advancing.current = true;
-                    advance();
-                  }}
-                >
-                  {words.more}
-                </Button>
-              )}
-            </div>
+            <VisitedPageNavigation
+              section={words.other}
+              busy={pending || !!removing}
+              {...cursorPageNavigation(pages, page.next, (target) => {
+                advancing.current = true;
+                browse(target);
+              })}
+            />
           </>
         )}
         {missing.map((draft) => (
