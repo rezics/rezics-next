@@ -11,3 +11,4 @@ migrations/20261230231511_shared_erasure_history.sql
 access/migrations/20261230231518_shared_erasure_due.sql
 migrations/20261230231519_shared_history_producer_cuts.sql
 migrations/20261230231522_shared_history_writer.sql
+migrations/20261230235648_shared_work_history.sql
