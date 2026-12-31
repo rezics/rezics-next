@@ -5460,8 +5460,11 @@ CREATE TABLE search.public_filter_observation (
     stock_rank_execution uuid,
     window_retry_after bigint,
     literal_prefix text COLLATE pg_catalog."C",
+    literal_request text COLLATE pg_catalog."C",
+    literal_page text COLLATE pg_catalog."C",
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
+    CONSTRAINT public_filter_observation_literal_page_check CHECK ((((literal_request IS NULL) AND (literal_page IS NULL)) OR ((literal_prefix IS NOT NULL) AND (partition_no = 0) AND (prepared_build IS NOT NULL) AND (prepared_generation IS NOT NULL) AND (prepared_generation = (1)::numeric) AND (literal_request IS NOT NULL) AND (literal_request ~ '^[0-9a-f]{64}$'::text) AND (literal_page IS NOT NULL) AND (octet_length(literal_page) <= 262144)))),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
     CONSTRAINT public_filter_observation_prepared_build_check CHECK ((((prepared_build IS NULL) AND (prepared_generation IS NULL)) OR ((prepared_build IS NOT NULL) AND (prepared_generation > (0)::numeric) AND (scale(prepared_generation) = 0)))),
     CONSTRAINT public_filter_observation_prepared_rows_check CHECK ((octet_length(prepared_rows) <= 1048576)),
@@ -7573,6 +7576,13 @@ CREATE INDEX public_filter_observation_covered ON search.public_filter_observati
 --
 
 CREATE INDEX public_filter_observation_literal_due ON search.public_filter_observation USING btree (literal_prefix, GREATEST(expires_at, window_retry_after), observation) WHERE (literal_prefix IS NOT NULL);
+
+
+--
+-- Name: public_filter_observation_literal_request; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_observation_literal_request ON search.public_filter_observation USING btree (literal_request, expires_at DESC, observation) WHERE ((state = 'open'::text) AND (literal_request IS NOT NULL));
 
 
 --

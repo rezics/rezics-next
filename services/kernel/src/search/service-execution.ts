@@ -121,6 +121,7 @@ import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source
 import { compileText, parseText, positiveText } from './text.ts';
 import { publicCatalogueKindCounts } from './kind-count-proof.ts';
 import { bookTitleQuery, groupedBookEditions } from './book-title-results.ts';
+import { openTitlePage } from './subject-title-page.ts';
 import type { TitleWorkCandidates } from './public-filter-coverage-page.ts';
 import { collectUsefulPage } from './useful-page.ts';
 import { finishPublicFilterPit } from './public-filter-consumer.ts';
@@ -1481,7 +1482,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const directGeo = geo !== undefined;
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
-      const retained = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
+      const publicContinuation = cursor?.ok ? retainedSearchContinuation(cursor.after) : null;
       const rankedCursor = cursor?.ok ? typeCollectionRankContinuation(cursor.after) : null;
       const requestedRankTypes =
         publicFilters &&
@@ -1504,25 +1505,25 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           rankedCursor.after.length !== (previewDay === undefined ? 3 : 2))
       )
         throw new ProblemError('search_restart_required');
-      if (publicFilters && cursor && !directGeo && !retained && !rankedCursor)
+      if (publicFilters && cursor && !directGeo && !publicContinuation && !rankedCursor)
         throw new ProblemError('search_restart_required');
-      if (directGeo && retained) throw new ProblemError('search_restart_required');
-      if (!publicFilters && retained) throw new ProblemError('search_restart_required');
+      if (directGeo && publicContinuation) throw new ProblemError('search_restart_required');
+      if (!publicFilters && publicContinuation) throw new ProblemError('search_restart_required');
       // Authenticate the original operation/request/viewer before reading dynamic rating metadata.
       const rating = sort === 'rating' ? await ratingEpoch() : undefined;
       if (
-        retained &&
+        publicContinuation &&
         (rating
-          ? !retained.rating ||
-            retained.rating.questionId !== rating.questionId ||
-            retained.rating.populationId !== rating.populationId ||
-            retained.rating.priorEpoch !== rating.priorEpoch
-          : retained.rating !== undefined)
+          ? !publicContinuation.rating ||
+            publicContinuation.rating.questionId !== rating.questionId ||
+            publicContinuation.rating.populationId !== rating.populationId ||
+            publicContinuation.rating.priorEpoch !== rating.priorEpoch
+          : publicContinuation.rating !== undefined)
       )
         throw new ProblemError('search_restart_required');
       let ratingPhase: RatingPhase | undefined;
       if (rating) {
-        if (request.cursor !== undefined && !retained) {
+        if (request.cursor !== undefined && !publicContinuation) {
           const decoded = await decodeRatingCursor(
             cursors,
             inexact ? lowerBoundBinding : binding,
@@ -1545,6 +1546,35 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         ? (bookPage.generation ??= indexRequest(aliasGeneration))
         : indexRequest(aliasGeneration));
       if (cursor && cursor.generation !== generation) throw new ProblemError('search_restart_required');
+      const title =
+        !geo && !preparedScope && !readContext?.savedCollection && !rating
+          ? bookTitleQuery(request.text, sort, admitted)
+          : undefined;
+      const titlePage =
+        title &&
+        source.readCompleteWorkLinks &&
+        rankedCatalogue &&
+        publicFilters &&
+        (!publicContinuation || publicContinuation.scoredLiteral)
+          ? await sourceRequest(() =>
+              openTitlePage(
+                pool,
+                deadline,
+                {
+                  binding,
+                  releaseBinding,
+                  target: subjectIndexName(prefix, generation),
+                  title,
+                  limit,
+                  viewer: readContext?.bookViewer?.actor,
+                  cursor: request.cursor,
+                },
+                limit,
+                request.cursor !== undefined,
+              ),
+            )
+          : undefined;
+      const retained = titlePage?.prior?.continuation ?? publicContinuation;
       if (
         retained &&
         (retained.queried.consumer.physicalTarget !== subjectIndexName(prefix, generation) ||
@@ -1619,6 +1649,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           : undefined;
       const terminalKeyword = !request.cursor && directKeyword;
       const canReadTerminal =
+        !retained &&
         !characterSearch &&
         !geo &&
         !request.cursor &&
@@ -1920,11 +1951,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         return readable;
       };
-      const title =
-        !geo && !preparedScope && !readContext?.savedCollection && !rating
-          ? bookTitleQuery(request.text, sort, admitted)
-          : undefined;
       const titleChecks: (() => Promise<boolean>)[] = [];
+      const closeTitleChecks = async () => {
+        for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
+      };
       const checkTitleCandidates = async (
         hits: readonly NativeSearchHit[],
         titleWorks?: TitleWorkCandidates,
@@ -1951,6 +1981,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           closing: titleChecks,
         });
         canonicalIds = original;
+        if (titlePage) {
+          for (const subject of checked.values()) titlePage.track(subject.id);
+          for (const parent of grouped.values()) titlePage.track(parent);
+          if (viewer) titlePage.track(viewer.actor.accountId);
+        }
         return grouped.size ? new Map([...checked].filter(([, subject]) => !grouped.has(subject.id))) : checked;
       };
       if (
@@ -2245,7 +2280,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 !title &&
                 sort === 'name' &&
                 isBookPreviewWindow(request);
-              const page = await readPublicSearchPage({
+              const page = await readPublicSearchPage<IndexedSubject>({
                 operations: installed,
                 context,
                 plan: capturePlan,
@@ -2253,6 +2288,31 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 ...(runtime && { releaseExhausted: runtime.releaseExhausted }),
                 ...(preparePublic ? { prepare: preparePublic } : {}),
                 ...(retained ? { continuation: retained } : {}),
+                ...(titlePage && {
+                  titlePage: {
+                    ids: titlePage.prior?.ids ?? [],
+                    ...(titlePage.complete && { complete: titlePage.complete }),
+                    async restore(hits) {
+                      const checked = await checkCandidates(hits);
+                      return hits.map((hit) => {
+                        const subject = checked.get(hit);
+                        if (!subject || subject.id !== hit.id) throw new ProblemError('search_restart_required');
+                        return subject;
+                      });
+                    },
+                    async checkpoint(continuation, values) {
+                      const progress = await sourceRequest(() =>
+                        titlePage.checkpoint(
+                          continuation,
+                          values.map(({ id }) => id),
+                        ),
+                      );
+                      await closeTitleChecks();
+                      await assertCurrentRelease();
+                      return progress;
+                    },
+                  },
+                }),
                 check: (hits, works, firstPitWindow) =>
                   preview && firstPitWindow
                     ? checkCandidates(hits, (pool, subjects) =>
@@ -2676,9 +2736,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           )
             throw new ProblemError('search_restart_required');
         }
-        if (!terminal) {
-          for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
-        }
+        if (!terminal) await closeTitleChecks();
         const assertAlias = async () => {
           if ((await indexRequest(freshAliasGeneration)) !== generation)
             throw new ProblemError('search_restart_required');
@@ -2703,6 +2761,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         published = true;
         return response;
+      } catch (error) {
+        if (titlePage?.prior && error instanceof ProblemError && error.code === 'search_restart_required') {
+          await sourceRequest(titlePage.discard);
+          if (!request.cursor) throw indexNotReady();
+        }
+        throw error;
       } finally {
         try {
           // Hydration/cursor failures still release the SAME page use. Disposing
@@ -2995,6 +3059,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           purpose: 'suggest' as const,
           prefix: q,
           size: 2 * limit + 1,
+          ...(catalogue && 'type' in catalogue && hasPublicBookSearchShape({ filter: catalogue })
+            ? { catalogueTypes: [...catalogue.type.in] }
+            : {}),
           generation,
           filterDocument: undefined,
           text: undefined,

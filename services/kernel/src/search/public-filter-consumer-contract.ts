@@ -65,6 +65,8 @@ export type PublicFilterConsumerCaptureInput = Readonly<
 export type PublicSuggestionCaptureInput = Readonly<{
   purpose: 'suggest';
   prefix: string;
+  /** Exact literary Type scope admitted by the release. Never an arbitrary caller filter. */
+  catalogueTypes?: readonly string[];
   size: number;
   generation?: number;
   filterDocument: undefined;
@@ -103,7 +105,7 @@ export type PublicFilterConsumerRefill = Readonly<{
   consumed: number;
   size: number;
   /** Signed spend from a finished page. Native custody verifies its kind, tail and consumption. */
-  finishedParent?: Readonly<{ kind: 'literal' | 'book-characters'; candidates: number; rounds: number }>;
+  finishedParent?: Readonly<{ kind: 'literal' | 'catalogue'; candidates: number; rounds: number }>;
 }>;
 
 /** Ordinals in THIS execution, including rejected/duplicate/lookahead raw candidates. */

@@ -84,12 +84,14 @@ writer is introduced by this orchestration.
 
 ## Prefix suggestions
 
-`PublicSuggestionCaptureInput` adds the canonical `{purpose:'suggest', prefix, size, generation?,
+`PublicSuggestionCaptureInput` adds the canonical `{purpose:'suggest', prefix, size, generation?, catalogueTypes?,
 filterDocument:undefined, text:undefined}` variant to `PublicCanonicalCaptureInput`, retained by custody and
 resolved by `PublicFilterNativeSource.resolvePublicFilterDefinition`. Prefix is a distinct semantic input;
 it is never coerced to a term/phrase or accepted as caller DSL. Source derives the full prefix, excluded,
 order and name dependencies from that variant. Bounds retain the existing 1–64 Unicode scalars/128 UTF-16
-units and 1–50 native candidates; the public route retains at most ten results and twenty candidates.
+units and 1–50 native candidates. The public route retains at most ten results. Scoped requests use
+up to 21 candidates per window. The [exact literary Type input](../public-suggestion-input.ts)
+applies before ranking in both scoped readers and remains subject to current disclosure.
 `createPublicSuggestionOperations` uses the same capture factory, native custody registry and Source binding.
 An unscoped first window may instead bind the canonical prefix to the sealed native Subject population.
 The request brackets the unchanged bool-prefix ranking with primary shard history, checkpoints and
