@@ -763,12 +763,10 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     const report = within(getByRole(container, 'region', { name: copy.heading }));
     expect(readComparison).not.toHaveBeenCalled();
     await act(async () => report.getByRole('button', { name: copy.first }).click());
-    expect(report.getByText(copy.empty)).toBeDefined();
     expect(readComparison).toHaveBeenCalledWith(
       { ...comparisonRequestAnchors, expectedViewer: owner.viewer, cursor: null },
       expect.any(AbortSignal),
     );
-    await act(async () => report.getByRole('button', { name: copy.next }).click());
     expect(report.getByRole('alert').textContent).toBe(copy.failed);
     expect(getByRole(container, 'button', { name: activationCopy.en.start }).hasAttribute('disabled')).toBe(false);
     await act(async () => report.getByRole('button', { name: copy.retry }).click());
@@ -980,4 +978,43 @@ test('a private original opening gives visibility guidance without publishing an
     visit.dispose();
     f.visit.dispose();
   }
+});
+
+test('a paused sparse review resumes at the same selection and reopens the last removal', async () => {
+  const f = fixture();
+  const requests: Array<string | null> = [];
+  const readComparison = async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    requests.push(cursor);
+    if (!cursor) return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'selected' } };
+    if (cursor === 'selected')
+      return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'previous-tail' } };
+    return {
+      ok: true,
+      value: {
+        ...comparisonAnchors,
+        items: [{ occurrenceId: id(81), language: null, change: 'removed', before: bodyPin('Tail', 75), after: null }],
+        nextCursor: null,
+      },
+    };
+  };
+  const open = () => new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const original = open();
+  const reading = original.readComparison();
+  original.pauseComparison();
+  await reading;
+  expect(requests).toEqual([null]);
+  original.dispose();
+  const resumed = open();
+  await resumed.readComparison('resume');
+  expect(requests).toEqual([null, 'selected', 'previous-tail']);
+  expect(resumed.snapshot()).toMatchObject({
+    comparison: { kind: 'ready', page: { items: [{ change: 'removed' }], nextCursor: null } },
+  });
+  resumed.dispose();
+  const reopened = open();
+  await reopened.readComparison('resume');
+  expect(requests).toEqual([null, 'selected', 'previous-tail', 'previous-tail']);
+  expect(f.calls).toHaveLength(0);
+  reopened.dispose();
+  f.visit.dispose();
 });

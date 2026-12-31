@@ -31,3 +31,42 @@ export function sealedStageLocator({ item, viewer }: HostedOwnedBook) {
     },
   };
 }
+
+/** Keep only an opaque seek in this tab. The server owns selection, expiry and disclosure. */
+export function comparisonLocator(
+  { item, viewer }: HostedOwnedBook,
+  review: Pick<
+    import('./hosted-release-activation').ActivationReview,
+    'stageId' | 'candidateGenerationId' | 'sourceRevisionId' | 'expectedPublicationId'
+  >,
+) {
+  const key = `rezics.studio.comparison:${JSON.stringify([viewer.accountId, viewer.authnEpoch, item.catalogueId])}`;
+  const binding = JSON.stringify([
+    review.stageId,
+    review.candidateGenerationId,
+    review.sourceRevisionId,
+    review.expectedPublicationId,
+  ]);
+  return {
+    read(): string | null {
+      try {
+        const stored = window.sessionStorage.getItem(key);
+        if (!stored) return null;
+        const value: unknown = JSON.parse(stored);
+        if (!Array.isArray(value) || value[0] !== binding) return null;
+        const cursor: unknown = value[1];
+        return typeof cursor === 'string' && cursor.length && cursor.length <= 2048 ? cursor : null;
+      } catch {
+        return null;
+      }
+    },
+    remember(cursor: string | null) {
+      try {
+        if (cursor) window.sessionStorage.setItem(key, JSON.stringify([binding, cursor]));
+        else if (this.read()) window.sessionStorage.removeItem(key);
+      } catch {
+        // The in-memory visit can continue even if tab storage is unavailable.
+      }
+    },
+  };
+}

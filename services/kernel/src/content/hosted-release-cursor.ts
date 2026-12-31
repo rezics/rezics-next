@@ -1,7 +1,10 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
-import { decodeCursor, encodeCursor, type CursorBinding, type CursorKey } from '../tokens/cursor.ts';
+import { decodeCheckpoint, encodeCursor, type CursorBinding, type CursorKey } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { PREPARATION_LIFETIME_MS } from './hosted-publication-staging-model.ts';
 import { InvalidHostedCursorError } from './hosted-chapters-model.ts';
+
+export const RELEASE_COMPARISON = 'content.hosted-catalogue.release-comparison';
 
 function cipherKey(ring: KeyRing, kid: number, binding: CursorBinding) {
   const key = ring.keys.get(kid);
@@ -33,7 +36,9 @@ export function readHostedReleaseCursor(
   token: string,
   now: number,
 ): { epoch: number; issuedAt: number; after: readonly unknown[] } {
-  const cursor = decodeCursor(ring, binding, token, now);
+  // Only the immutable comparison can survive a pause until its stage expires.
+  const lifetime = binding.operation === RELEASE_COMPARISON ? PREPARATION_LIFETIME_MS : 15 * 60_000;
+  const cursor = decodeCheckpoint(ring, binding, token, now, lifetime);
   if (!cursor.ok || cursor.after.length !== 3) throw new InvalidHostedCursorError();
   const [kid, payload, issuedAt] = cursor.after;
   if (
@@ -42,7 +47,7 @@ export function readHostedReleaseCursor(
     typeof issuedAt !== 'number' ||
     issuedAt < 0 ||
     issuedAt > now + 60_000 ||
-    now - issuedAt > 15 * 60_000
+    now - issuedAt > lifetime
   )
     throw new InvalidHostedCursorError();
   try {

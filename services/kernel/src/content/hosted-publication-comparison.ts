@@ -1,6 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
+import { readHostedReleaseCursor, RELEASE_COMPARISON, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { discloseHostedBookTargetMetadata } from './hosted-book-revision-disclosure.ts';
 import {
   pageHostedLanguageNamespaceBindings,
@@ -16,17 +16,27 @@ import {
   type OrderedHostedPlacement,
 } from './hosted-chapters-model.ts';
 import { selectHostedCatalogue } from './hosted-chapters-reads.ts';
-import { pageVersionedHostedPlacements, readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
+import { readHostedChapterRanks } from './hosted-version-read-pages.ts';
+import { rankVersionedOutlineSequenceNodes } from './versioned-outline-sequence.ts';
+import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
 import { HostedPublicationStagingConflictError } from './hosted-publication-staging-model.ts';
 import { readHostedVersionReleaseCandidateSnapshot } from './hosted-version-release-candidate.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
-import { readHostedVersionSnapshot } from './hosted-version-store.ts';
+import {
+  createHostedVersionSequenceReadAccess,
+  readHostedVersionOccurrences,
+  readHostedVersionSnapshot,
+} from './hosted-version-store.ts';
 import type { HostedVersionSnapshot } from './hosted-version-model.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 
 const LIMIT = 20;
-type Chapter = Extract<OrderedHostedPlacement, { kind: 'chapter' }>;
+const CHAPTER_WINDOW = 100;
+type Chapter = Pick<
+  Extract<OrderedHostedPlacement, { kind: 'chapter' }>,
+  'occurrenceId' | 'title' | 'target' | 'bodyLanguages'
+>;
 type LanguageCursor = Readonly<{ firstVersion: string; language: string }>;
 type Frontier = Readonly<{ side: 'selected' | 'previous'; ordinal: number; after: LanguageCursor | null }>;
 type Source = Readonly<{ snapshot: HostedVersionSnapshot; state: 'sealed' | 'published' }>;
@@ -71,74 +81,123 @@ function sameBody(before: Body | null, after: Body): boolean {
   );
 }
 
-/** The selected pass reports additions and replacements. The previous pass
- * finds removals. Advance over examined placements and language keys, including
- * unchanged rows, so even an empty diff has bounded work and a continuation. */
+/** The chapter root skips Parts at any depth. Verify membership in the other
+ * snapshot in one batch, including when an occurrence is absent from that root. */
+async function comparisonWindow(
+  client: AccessClient,
+  source: Source,
+  counterpart: Source | null,
+  ordinal: number,
+  limit: number,
+) {
+  const { snapshot } = source;
+  const remaining = snapshot.chapterCount - BigInt(ordinal);
+  if (remaining <= 0n) return [];
+  const window = await readHostedChapterRanks(
+    { access: createHostedVersionSequenceReadAccess(client, snapshot, 'chapter'), rootId: snapshot.chapterRootId },
+    BigInt(ordinal),
+    Number(remaining > BigInt(limit) ? BigInt(limit) : remaining),
+    snapshot.chapterCount,
+  );
+  const ids = window.map(({ nodeId }) => nodeId);
+  const chapters = async (version: HostedVersionSnapshot, keys: string[]) => {
+    const rows = await readHostedVersionOccurrences<HostedVersionPointValue>(client, version, keys);
+    const result = new Map<string, Chapter>();
+    for (const occurrenceId of keys) {
+      const value = rows.get(occurrenceId)?.value;
+      if (value?.kind !== 'chapter' || !value.target)
+        throw new HostedPublicationStagingConflictError('Missing chapter at the selected rank');
+      result.set(occurrenceId, { ...value, occurrenceId, target: value.target });
+    }
+    return result;
+  };
+  const current = await chapters(snapshot, ids);
+  if (!counterpart) return ids.map((id) => ({ chapter: current.get(id)!, opposite: null }));
+  const other = counterpart.snapshot;
+  const ranks = await rankVersionedOutlineSequenceNodes(
+    createHostedVersionSequenceReadAccess(client, other, 'chapter'),
+    ids.map((nodeId) => ({ nodeId, rootId: other.chapterRootId })),
+  );
+  const opposite = await chapters(
+    other,
+    ids.filter((_, index) => ranks[index] !== null),
+  );
+  return ids.map((id) => ({ chapter: current.get(id)!, opposite: opposite.get(id) ?? null }));
+}
+
+/** Compare up to one bounded rank window. Only a proven equal pair with no
+ * language selections can skip the detailed comparison and disclosure budget. */
 async function deltaPage(client: AccessClient, selected: Source, previous: Source | null, start: Frontier) {
   const items: Delta[] = [];
-  let next: Frontier | null = start;
+  let next: Frontier = start;
   let examined = 0;
-  while (next !== null && examined < LIMIT) {
-    const { side, ordinal, after }: Frontier = next;
+  let scanned = 0;
+  while (scanned < CHAPTER_WINDOW && examined < LIMIT) {
+    const { side }: Frontier = next;
     const source = side === 'selected' ? selected : previous;
+    if (!source) throw new InvalidHostedCursorError();
     const counterpart = side === 'selected' ? previous : selected;
-    if (!source || BigInt(ordinal) >= source.snapshot.placementCount) {
-      next = side === 'selected' && previous ? { side: 'previous', ordinal: 0, after: null } : null;
-      continue;
-    }
-    const page = await pageVersionedHostedPlacements(client, source.snapshot, {
-      mode: 'outline',
-      occurrenceId: null,
-      parentId: null,
-      cursorAfter: ordinal === 0 ? null : ordinal - 1,
-      limit: 1,
-    });
-    const chapter = page.placements[0];
-    next = { side, ordinal: ordinal + 1, after: null };
-    if (after === null) examined++;
-    if (chapter?.kind !== 'chapter') continue;
-    const occurrenceId = chapter.occurrenceId;
-    const opposite = counterpart
-      ? await readVersionedHostedPlacement(client, counterpart.snapshot, occurrenceId)
-      : null;
-    const compare = async (language: string | null, body: Body) => {
-      const other = await readBody(client, counterpart, opposite?.kind === 'chapter' ? opposite : null, language);
-      if (side === 'selected' && !sameBody(other, body))
-        items.push({ occurrenceId, language, before: other, after: body });
-      if (side === 'previous' && other === null) items.push({ occurrenceId, language, before: body, after: null });
-    };
-    if (after === null) await compare(defaultKey(chapter), canonical(chapter));
-    const namespace = chapter.bodyLanguages?.namespaceId;
-    if (namespace === undefined) continue;
-    const room = LIMIT - examined;
-    const rows = await pageHostedLanguageNamespaceBindings(
-      client,
-      source.snapshot.catalogueId,
-      namespace,
-      occurrenceId,
-      after,
-      room + 1,
-      source.state,
-    );
-    const window = rows.slice(0, room);
-    for (const row of window) {
-      if (row.language !== defaultKey(chapter) && row.target)
-        await compare(row.language, { title: row.title, target: row.target, isDefault: false });
-    }
-    examined += window.length;
-    if (rows.length > room) {
-      const last = window.at(-1);
-      next = {
-        side,
-        ordinal,
-        after: last
-          ? { firstVersion: last.firstVersion, language: last.language }
-          : {
-              firstVersion: '0',
-              language: '',
-            },
+    const rows = await comparisonWindow(client, source, counterpart, next.ordinal, CHAPTER_WINDOW - scanned);
+    scanned += rows.length;
+    for (const { chapter, opposite } of rows) {
+      const { ordinal, after }: Frontier = next;
+      const { occurrenceId } = chapter;
+      if (
+        !after &&
+        !chapter.bodyLanguages &&
+        opposite &&
+        !opposite.bodyLanguages &&
+        sameBody(canonical(opposite), canonical(chapter))
+      ) {
+        next = { side, ordinal: ordinal + 1, after: null };
+        continue;
+      }
+      if (examined >= LIMIT) break;
+      next = { side, ordinal: ordinal + 1, after: null };
+      if (after === null) examined++;
+      const compare = async (language: string | null, body: Body) => {
+        const other = await readBody(client, counterpart, opposite, language);
+        if (side === 'selected' && !sameBody(other, body))
+          items.push({ occurrenceId, language, before: other, after: body });
+        if (side === 'previous' && other === null) items.push({ occurrenceId, language, before: body, after: null });
       };
+      if (after === null) await compare(defaultKey(chapter), canonical(chapter));
+      const namespace = chapter.bodyLanguages?.namespaceId;
+      if (namespace === undefined) continue;
+      const room = LIMIT - examined;
+      const rows = await pageHostedLanguageNamespaceBindings(
+        client,
+        source.snapshot.catalogueId,
+        namespace,
+        occurrenceId,
+        after,
+        room + 1,
+        source.state,
+      );
+      const window = rows.slice(0, room);
+      for (const row of window) {
+        if (row.language !== defaultKey(chapter) && row.target)
+          await compare(row.language, { title: row.title, target: row.target, isDefault: false });
+      }
+      examined += window.length;
+      if (rows.length > room) {
+        const last = window.at(-1);
+        next = {
+          side,
+          ordinal,
+          after: last
+            ? { firstVersion: last.firstVersion, language: last.language }
+            : {
+                firstVersion: '0',
+                language: '',
+              },
+        };
+        break;
+      }
     }
+    if (BigInt(next.ordinal) < source.snapshot.chapterCount) break;
+    if (side === 'previous' || !previous?.snapshot.chapterCount) return { items, next: null };
+    next = { side: 'previous', ordinal: 0, after: null };
   }
   return { items, next };
 }
@@ -182,7 +241,7 @@ export async function readHostedPublicationComparison(
     parentId: null,
     limit: LIMIT,
   });
-  binding.operation = 'content.hosted-catalogue.release-comparison';
+  binding.operation = RELEASE_COMPARISON;
   binding.parameters = { ...binding.parameters, stageId, candidateGenerationId, expectedPublicationId };
   const now = deps.clock().getTime();
   const decoded = query.cursor === undefined ? null : readHostedReleaseCursor(deps.tokens, binding, query.cursor, now);
@@ -305,7 +364,13 @@ export async function readHostedPublicationComparison(
       sourceRevisionId: owner.view.revisionId,
       items: items.map((item) =>
         (item.before && !final.admits(item.before.target)) || (item.after && !final.admits(item.after.target))
-          ? { occurrenceId: item.occurrenceId, language: null, change: 'unavailable' as const, before: null, after: null }
+          ? {
+              occurrenceId: item.occurrenceId,
+              language: null,
+              change: 'unavailable' as const,
+              before: null,
+              after: null,
+            }
           : item,
       ),
       nextCursor,
