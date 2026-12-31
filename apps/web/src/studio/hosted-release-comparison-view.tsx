@@ -117,13 +117,11 @@ export function HostedReleaseComparisonView({
 }) {
   const copy = comparisonCopy[locale];
   const heading = useRef<HTMLHeadingElement>(null);
+  const loading = useRef(false);
   useEffect(() => {
-    if (
-      (comparison.kind === 'ready' ||
-        comparison.kind === 'failed' ||
-        (comparison.kind === 'idle' && comparison.cursor)) &&
-      visit.isCurrent()
-    )
+    const paused = loading.current && comparison.kind === 'idle' && comparison.cursor;
+    loading.current = comparison.kind === 'loading';
+    if ((comparison.kind === 'ready' || comparison.kind === 'failed' || paused) && visit.isCurrent())
       heading.current?.focus();
   }, [comparison, visit]);
   const stale = comparison.kind === 'failed' && comparison.reason === 'stale';

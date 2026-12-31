@@ -360,7 +360,12 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
   const delayed = replace();
   let replacement: Awaited<ReturnType<typeof replace>>;
   try {
-    await entered.promise;
+    await Promise.race([
+      entered.promise,
+      delayed.then(() => {
+        throw new Error('The first request never reached point preparation');
+      }),
+    ]);
     replacement = await replace();
   } finally {
     resume.resolve();
@@ -378,6 +383,12 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
   expect(changed.status).toBe(422);
   expect(replacement.status).toBe(200);
   const nextPublicationId = replacement.value.revisionId as string;
+  const events = await f.native.pool.query(
+    `SELECT 1 FROM core.outbox WHERE subject=$1 AND type='com.rezics.content.hosted-catalogue.publish.v1'
+     AND data->>'revisionId'=$2`,
+    [f.catalogueId, nextPublicationId],
+  );
+  expect(events.rowCount).toBe(1);
 
   const newExact = await f.native.call(
     'GET',

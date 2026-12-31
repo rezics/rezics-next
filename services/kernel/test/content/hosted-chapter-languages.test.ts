@@ -548,6 +548,18 @@ test('restoring a removed occurrence starts fresh translations and retains the e
   expect(await languages('structure', old.revisionId)).toEqual(['fr']);
   const rebound = await bind(draft.revisionId, 'fr', french);
   expect(await languages('structure', rebound.revisionId)).toEqual(['de', 'fr']);
+  const named = await f.native.command(
+    `${chapter}:bindLanguage`,
+    { expectedRevisionId: rebound.revisionId, language: 'en', title: 'English', target, makeDefault: true },
+    200,
+  );
+  const cleared = await f.native.command(
+    `${chapter}:bindLanguage`,
+    { expectedRevisionId: named.revisionId, language: 'fr', title: 'French', target: null },
+    200,
+  );
+  expect(await languages('structure', cleared.revisionId)).toEqual(['de', 'en']);
+  expect(await languages('publication', release.revisionId)).toEqual(['fr']);
 });
 
 test('a second-page chapter can be reacquired after the viewer or language changes', async () => {

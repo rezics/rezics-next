@@ -133,7 +133,13 @@ export async function bindHostedChapterLanguage(
       // Freeze that choice before the new version turns it into an independent alternative.
       if (input.makeDefault && previousDefault !== null && previousDefault !== input.language)
         await writeHostedLanguageBinding(
-          tx, catalogueId, occurrenceId, previousDefault, chapter.title, chapter.target, draftStart,
+          tx,
+          catalogueId,
+          occurrenceId,
+          previousDefault,
+          chapter.title,
+          chapter.target,
+          draftStart,
         );
       const version = await writeHostedLanguageBinding(
         tx,

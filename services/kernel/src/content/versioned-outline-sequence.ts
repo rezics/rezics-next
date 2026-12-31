@@ -302,8 +302,7 @@ async function rebuild<Value>(
     node.subtreeHeight !== undefined ||
     left?.maximumSubtreeHeight !== undefined ||
     right?.maximumSubtreeHeight !== undefined;
-  const maximum =
-    node.subtreeHeight == null ? null : outlineSubtreeMaximum(node.id, node.subtreeHeight, left, right);
+  const maximum = node.subtreeHeight == null ? null : outlineSubtreeMaximum(node.id, node.subtreeHeight, left, right);
   const updated: VersionedOutlineSequenceNode<Value> = {
     ...node,
     leftId,
