@@ -273,7 +273,11 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
     const candidates = new Map<RegisteredEffect, EffectSlot[]>();
     const inserted = new Set<string>();
     const flush = async () => {
-      const result = await insertConsumerReceipts(client, pending, candidates.size > 0 || completed.length > 0);
+      const result = await insertConsumerReceipts(
+        client,
+        pending,
+        candidates.size > 0 || completed.length > 0 || wakes.size > 0,
+      );
       if (result) for (const row of result.rows) inserted.add(row.workflow_id);
       pending.length = 0;
       if (!completed.length) return;
@@ -341,19 +345,16 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
     // The source envelopes committed before this inventory snapshot. Run at most one
     // indexed frontier check per subscriber, after all native admissions in the batch.
     const closed = new Set<string>();
-    for (const [effect, candidatesForOwner] of candidates) {
-      for (let offset = 0; offset < candidatesForOwner.length; offset += maxReceiptBatch) {
-        const slots = candidatesForOwner.slice(offset, offset + maxReceiptBatch);
-        const fresh = slots.filter(({ workflowId }) => inserted.has(workflowId));
-        const empty = new Set(fresh.length ? await originals.get(effect)!.confirm(client, fresh) : []);
-        const settle = fresh.filter(({ workflowId }) => empty.has(workflowId)).map(({ workflowId }) => workflowId);
-        const replay = slots.filter(({ workflowId }) => !inserted.has(workflowId)).map(({ workflowId }) => workflowId);
-        if (!settle.length && !replay.length) continue;
-        // An earlier open receipt may already have a dispatched workflow. Only
-        // recover the permanent terminal disposition after an uncertain commit.
-        const { rows } = await client.query<{ workflow_id: string }>({
-          name: 'effect_confirm_empty_originals_v1',
-          text: `WITH settled AS (
+    // Idle inventory proves an empty obligation only for new receipts. On
+    // replay, recover the original permanent disposition even if a later
+    // producer has independent work. Never absorb a previous SDK dispatch.
+    const closeFresh = async (consumer: string, settle: string[], replay: string[]) => {
+      if (!settle.length && !replay.length) return;
+      // An earlier open receipt may already have a dispatched workflow. Only
+      // recover the permanent terminal disposition after an uncertain commit.
+      const { rows } = await client.query<{ workflow_id: string }>({
+        name: 'effect_confirm_empty_originals_v1',
+        text: `WITH settled AS (
             UPDATE core.history_event_consumer SET state='completed',coordinate_only=true
             WHERE consumer=$1 AND workflow_id=ANY($2::text[]) AND state='open'
             RETURNING workflow_id
@@ -362,9 +363,18 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
           UNION ALL
           SELECT workflow_id FROM core.history_event_consumer
           WHERE consumer=$1 AND workflow_id=ANY($3::text[]) AND state='completed' AND coordinate_only`,
-          values: [effect.name, settle, replay],
-        });
-        for (const row of rows) closed.add(row.workflow_id);
+        values: [consumer, settle, replay],
+      });
+      for (const row of rows) closed.add(row.workflow_id);
+    };
+    for (const [effect, candidatesForOwner] of candidates) {
+      for (let offset = 0; offset < candidatesForOwner.length; offset += maxReceiptBatch) {
+        const slots = candidatesForOwner.slice(offset, offset + maxReceiptBatch);
+        const fresh = slots.filter(({ workflowId }) => inserted.has(workflowId));
+        const empty = new Set(fresh.length ? await originals.get(effect)!.confirm(client, fresh) : []);
+        const settle = fresh.filter(({ workflowId }) => empty.has(workflowId)).map(({ workflowId }) => workflowId);
+        const replay = slots.filter(({ workflowId }) => !inserted.has(workflowId)).map(({ workflowId }) => workflowId);
+        await closeFresh(effect.name, settle, replay);
       }
     }
     if (locator) {
@@ -375,15 +385,14 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
       }
     }
     for (const [effect, ids] of wakes) {
-      if ((await inventory.get(effect)!.idle(client)) !== true) continue;
+      const idle = ids.some((id) => inserted.has(id)) && (await inventory.get(effect)!.idle(client)) === true;
       for (let offset = 0; offset < ids.length; offset += maxReceiptBatch) {
         const batch = ids.slice(offset, offset + maxReceiptBatch);
-        await client.query(
-          `UPDATE core.history_event_consumer SET state='completed',coordinate_only=true
-             WHERE workflow_id=ANY($1::text[]) AND consumer=$2 AND state='open'`,
-          [batch, effect.name],
+        await closeFresh(
+          effect.name,
+          idle ? batch.filter((id) => inserted.has(id)) : [],
+          batch.filter((id) => !inserted.has(id)),
         );
-        for (const id of batch) closed.add(id);
       }
     }
     if (closed.size) close?.(closed);

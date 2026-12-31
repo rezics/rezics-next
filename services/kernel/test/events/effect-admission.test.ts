@@ -772,6 +772,19 @@ test.serial('only a committed idle inventory can close this batch of coordinate 
   await waitForWorkflow(id(later, 0));
   expect(coordinates).toEqual([String(later.position).padStart(19, '0')]);
   expect(probes).toBe(3);
+  // A previous open copy may belong to an SDK workflow. A new idle
+  // observation applies only to the second, newly inserted wake.
+  const mixed = await append(partition, [WAKE, WAKE]);
+  await admin.query(
+    'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id) VALUES ($1,$2,0,$3,$4)',
+    [partition, String(mixed.position), inventoryEffect.name, id(mixed, 0)],
+  );
+  idle = true;
+  expect((await dispatch()).status).toBe('read');
+  await waitForWorkflow(id(mixed, 0));
+  expect(await DBOS.getWorkflowStatus(id(mixed, 1))).toBeFalsy();
+  expect(coordinates.at(-1)).toBe(String(mixed.position).padStart(19, '0'));
+  idle = false;
 });
 
 test.serial(

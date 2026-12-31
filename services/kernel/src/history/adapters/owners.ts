@@ -17,6 +17,7 @@ import { searchObservationSource } from './handles.ts';
 import { registerHistoryWriterFamilies } from './writer-families.ts';
 import type { Pool } from 'pg';
 import {
+  ACCOUNT_ROLE_BITS,
   AGENT_IDENTITY_WORK_OWNER,
   type HistoryArtifact,
   type HistoryOwner,
@@ -138,17 +139,23 @@ export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
         key.artifactType === 'outbox-event/v1' &&
         key.eventSeq === 0 &&
         artifact.accounts.some(
-          (a) => a.accountId === barrier.accountId && a.accountRoute === barrier.accountRoute && a.roles !== 0,
+          (a) =>
+            a.accountId === barrier.accountId &&
+            a.accountRoute === barrier.accountRoute &&
+            (a.roles & ACCOUNT_ROLE_BITS.subject) !== 0,
         )
       ) {
         const current = await tx.query(
-          `SELECT 1 FROM core.outbox o JOIN editorial.write_basis b USING(partition_no,position)
-             JOIN core.receipt r USING(partition_no,transaction_id,position)
-             WHERE o.partition_no=$1 AND o.position=$2 AND o.event_seq=0
+          `SELECT 1 FROM core.outbox o JOIN editorial.write_basis b USING(partition_no,position,epoch)
+             JOIN core.receipt r USING(partition_no,transaction_id,position,epoch)
+             WHERE o.partition_no=$1 AND o.position=$2 AND o.event_seq=0 AND o.event_count=1
                AND o.type='com.rezics.access.account-updated.v1' AND r.command_kind='access.account.preferences'
-               AND o.subject=r.principal_id::text AND o.data=jsonb_build_object('accountId',r.principal_id)
+               AND b.actor_account_id=$3::uuid AND r.actor_account_id=b.actor_account_id
+               AND ((o.payload_state='present' AND o.subject=r.principal_id::text
+                       AND o.data=jsonb_build_object('accountId',r.principal_id))
+                 OR (o.payload_state='minimized' AND o.subject IS NULL AND o.data='{}'::jsonb))
              LIMIT 2 FOR SHARE OF o,b,r`,
-          [key.partitionNo, key.position.toString()],
+          [key.partitionNo, key.position.toString(), barrier.accountId],
         );
         if (current.rowCount === 1) return { ready: true };
       }

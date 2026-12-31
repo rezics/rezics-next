@@ -206,10 +206,11 @@ events keep their own delivery. An already queued workflow still executes its or
 
 A coordinate-only inventory wake may prove that its native work list is empty during admission.
 Every later change must provide a fresh durable wake. After the batch's owner hooks, the relay calls
-`idleAtAdmission` once per declared inventory on the same connection. Only literal `true` closes its
-exact open receipts as coordinate-only, in groups of at most 128. Only a successful commit authorizes the
-relay to omit those workflows on this dispatch. A failed proof rolls the transaction back. Replay looks
-again, and direct enqueue has no such evidence. No owner admission, dedicated queue, erasure locator,
+`idleAtAdmission` once per inventory with a fresh receipt on the same connection. Only literal `true`
+closes newly inserted slots as coordinate-only, in groups of at most 128. Only a successful commit
+authorizes the relay to omit those workflows. A failed proof rolls the transaction back. Replay
+recovers completed coordinate receipts and leaves older open work with its original owner.
+Direct enqueue has no such evidence. No owner admission, dedicated queue, erasure locator,
 identity original or payload-bearing continuation qualifies. Identity bootstrap checks the installation
 frontier, unfinished homes and dirty originals. Canonical generation delivery uses the native population
 index directly. Only startup pagination subscribes to a canonical continuation.

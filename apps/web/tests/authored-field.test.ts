@@ -224,10 +224,13 @@ test('authorized authored ready and conflict states show the real form while sel
   }
 });
 
-test('a denied new proposal does not suppress or reconstruct the independently authorized selected document', async () => {
+test('a denied proposal leaves the selected document readable after its author is detached', async () => {
   const fixture = authoredFixture('denied');
   const initial = await fixture.transport.read();
   if (!initial.ok || !initial.body?.ok) throw new Error('Expected a public selected document');
+  const original = initial.body.document;
+  if (!('origin' in original) || original.origin !== 'account' || !original.author)
+    throw new Error('Expected the original account attribution');
   fixture.publicRead.subject.sourceRecords = [];
   expect(
     await fixture.transport.propose({
@@ -242,10 +245,16 @@ test('a denied new proposal does not suppress or reconstruct the independently a
       ),
     }),
   ).toEqual({ ok: false, reason: 'denied' });
+  fixture.documents.set(original.id, { ...original, author: null });
   const selected = await fixture.transport.read();
   if (!selected.ok || !selected.body?.ok) throw new Error('Expected independent public readback');
   expect(selected.public.subject.sourceRecords).toEqual([]);
-  expect(selected.body.document).toMatchObject({ candidateId: fixture.old.id, licence: 'CC-BY-4.0' });
+  expect(selected.body.document).toMatchObject({
+    candidateId: fixture.old.id,
+    origin: 'account',
+    author: null,
+    licence: 'CC-BY-4.0',
+  });
   const html = renderToStaticMarkup(
     createElement(AuthoredField, {
       initial: selected,
@@ -255,10 +264,12 @@ test('a denied new proposal does not suppress or reconstruct the independently a
     }),
   );
   expect(html).toContain('An aviator meets a young traveller in the desert.');
+  expect(html).toContain('CC-BY-4.0');
+  expect(html).not.toContain(original.author);
   expect(html).not.toContain('A rejected private draft.');
   expect(fixture.calls.filter((call) => call.path.startsWith('/v1/documents/')).at(-1)?.authorization).toBeNull();
   // Losing current document disclosure never falls back to the previous body or the rejected draft.
-  fixture.documents.delete(initial.body.document.id);
+  fixture.documents.delete(original.id);
   const hidden = await fixture.transport.read();
   expect(hidden.ok && hidden.body?.ok).toBe(false);
   const hiddenHtml = renderToStaticMarkup(
