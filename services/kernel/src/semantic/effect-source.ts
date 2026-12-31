@@ -5,6 +5,7 @@ import type { EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import readSource from './effect-source.sql';
+import { IDENTITY_RATING_REPAIR_CONTINUATION } from './events.ts';
 
 export type SemanticWake = Pick<CloudEvent, 'source' | 'sequence' | 'type' | 'subject' | 'data'>;
 
@@ -39,7 +40,7 @@ export function coordinateSemanticEffect(
         await effect.run({
           ...event,
           ...(row.subject === null ? {} : { subject: row.subject }),
-          data: {
+          data: event.type === IDENTITY_RATING_REPAIR_CONTINUATION ? row.repair : {
             ...(row.target === null ? {} : { id: row.target }),
             ...(row.kind === null ? {} : { kind: row.kind }),
             ...(row.accountId === null ? {} : { accountId: row.accountId }),

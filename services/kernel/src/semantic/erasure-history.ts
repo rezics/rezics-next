@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import {
   ACCOUNT_ROLE_BITS,
   COMMAND_HISTORY_KINDS,
@@ -5,6 +6,7 @@ import {
   type HistoryBarrier,
   type HistoryFamilySource,
   type HistoryRegistry,
+  type HistoryTransaction,
 } from '../history/contract/index.ts';
 import {
   contextCreated,
@@ -17,6 +19,7 @@ import {
   subjectVisibilityChanged,
 } from './effect-types.ts';
 import {
+  IDENTITY_RATING_REPAIR_CONTINUATION,
   LINK_KEYS_CHANGED,
   LINKS_CHANGED,
   LINKS_MOVING,
@@ -69,42 +72,73 @@ const responses = [
   'source_record.set_metadata',
 ] as const;
 
-const events = [
-  subjectCreated,
-  SUBJECT_REVISED,
-  SUBJECT_ADOPTED,
-  SUBJECT_MERGED,
-  RELATION_FACET_CHANGED,
-  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
-  SUBJECT_PAGE_REPAIR_REQUESTED,
-  subjectVisibilityChanged,
-  statementVisibilityChanged,
-  'com.rezics.subject.statement_disclosed.v1',
-  'com.rezics.statement.proposed.v1',
-  'com.rezics.statement.accepted.v1',
-  'com.rezics.statement.rejected.v1',
-  'com.rezics.statement.retracted.v1',
-  LINKS_CHANGED,
-  LINK_KEYS_CHANGED,
-  LINKS_VISIBILITY_CHANGED,
-  LINKS_MOVING,
-  LINKS_PROJECTED,
-  contextCreated,
-  RECORD_DELETED,
-  RECORD_RESTORED,
-  'com.rezics.semantic.context-directory.changed.v1',
-  'com.rezics.semantic.provider-review.projected.v1',
-  'com.rezics.semantic.composite.registered.v1',
-  'com.rezics.definitions.published.v1',
-  'com.rezics.definitions.activated.v1',
-  'com.rezics.source-record.metadata-changed.v1',
-  'com.rezics.source-update.reported.v1',
-];
+function semanticEvents(): readonly string[] {
+  return memoizedValue(semanticEvents, () =>
+    Object.freeze([
+      subjectCreated,
+      SUBJECT_REVISED,
+      SUBJECT_ADOPTED,
+      SUBJECT_MERGED,
+      RELATION_FACET_CHANGED,
+      SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+      SUBJECT_PAGE_REPAIR_REQUESTED,
+      subjectVisibilityChanged,
+      statementVisibilityChanged,
+      'com.rezics.subject.statement_disclosed.v1',
+      'com.rezics.statement.proposed.v1',
+      'com.rezics.statement.accepted.v1',
+      'com.rezics.statement.rejected.v1',
+      'com.rezics.statement.retracted.v1',
+      LINKS_CHANGED,
+      LINK_KEYS_CHANGED,
+      LINKS_VISIBILITY_CHANGED,
+      LINKS_MOVING,
+      LINKS_PROJECTED,
+      contextCreated,
+      RECORD_DELETED,
+      RECORD_RESTORED,
+      'com.rezics.semantic.context-directory.changed.v1',
+      'com.rezics.semantic.provider-review.projected.v1',
+      'com.rezics.semantic.composite.registered.v1',
+      'com.rezics.definitions.published.v1',
+      'com.rezics.definitions.activated.v1',
+      'com.rezics.source-record.metadata-changed.v1',
+      'com.rezics.source-update.reported.v1',
+    ]),
+  );
+}
 
-export const SEMANTIC_HISTORY_SOURCES: readonly HistoryFamilySource[] = Object.freeze([
-  ...responses.map((producer) => ({ artifactType: 'command-receipt/v1' as const, producer, version: 1 })),
-  ...events.map((producer) => ({ artifactType: 'outbox-event/v1' as const, producer, version: 1 })),
-]);
+export function SEMANTIC_HISTORY_SOURCES(): readonly HistoryFamilySource[] {
+  return memoizedValue(SEMANTIC_HISTORY_SOURCES, () =>
+    Object.freeze([
+      ...responses.map((producer) => ({ artifactType: 'command-receipt/v1' as const, producer, version: 1 })),
+      // The continuation has both user and maintenance writers. Each original
+      // must prove its own role scope before the receiving slot is usable.
+      ...[...semanticEvents(), IDENTITY_RATING_REPAIR_CONTINUATION].map((producer) => ({
+        artifactType: 'outbox-event/v1' as const,
+        producer,
+        version: 1,
+      })),
+    ]),
+  );
+}
+
+/** Rating verifies the original votes and command. Semantic resolves its own
+ * repair continuation, locator delivery and the relay checkpoint for that slot. */
+export async function verifyRatingContinuation(
+  tx: HistoryTransaction,
+  key: { partitionNo: number; position: bigint; eventSeq: number },
+): Promise<boolean> {
+  const row = await readConsumers.run(tx, {
+    partition_no: key.partitionNo,
+    position: key.position.toString(),
+    event_seq: key.eventSeq,
+    event_type: IDENTITY_RATING_REPAIR_CONTINUATION,
+    effects: ['identity_rating_repair_continuation'],
+    projections: ['effects'],
+  });
+  return row?.ready === true;
+}
 
 function includesAccount(artifact: HistoryArtifact, barrier: HistoryBarrier) {
   return artifact.accounts.some(
@@ -144,7 +178,7 @@ export function registerSemanticHistoryConsumers(history: HistoryRegistry) {
     ['identity_epoch_bootstrap', semanticBootstrapTypes()],
     ['semantic_context_directory', semanticDirectoryTypes()],
   ] as const;
-  for (const name of events) {
+  for (const name of semanticEvents()) {
     // The link receiver also checks publication completion and retired origin input.
     if (name === LINKS_CHANGED) continue;
     if (!locatorTypes.has(name)) throw new TypeError('Semantic event has no installed locator subscription');

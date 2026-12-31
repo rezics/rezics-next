@@ -305,7 +305,7 @@ and currentness commands use this real adapter. Exhausted receiving instead bind
 the actual single-source-fence profile to the same private original and immutable
 barrier account, reserving its complete effect plus cleanup from Source. Its native
 body SQL is charged separately on Source; both Library checks use the exact Library
-ledger, and SEMANTIC_ERASURE_PROGRESS is preserved. Preparation, checkpoint and
+ledger, and SEMANTIC_ERASURE_CHECKPOINT is preserved. Preparation, checkpoint and
 finalization dispatch Core's `event-callback-source-association` profile: the same
 progress event plus at most two callbacks for the optional Account finalizer and
 the Source association. Source reserves the role declaration, both receipts and

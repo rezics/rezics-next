@@ -194,8 +194,8 @@ test('Original account identity source bytes remain retained until exact native 
        AND role.transaction_id=x.transaction_id AND role.account_id=r.barrier_account_id
        AND role.role='subject' AND role.xmin=x.xid
      LEFT JOIN core.outbox e ON (e.partition_no,e.epoch,e.position,e.event_seq)=(n.partition_no,n.epoch,n.position,0)
-       AND e.event_count=1 AND e.xmin=x.xid AND e.type='com.rezics.semantic.erasure.progress.v1'
-       AND e.subject=r.barrier_account_id::text
+       AND e.event_count=1 AND e.xmin=x.xid AND e.type='com.rezics.semantic.erasure.checkpoint.v1'
+       AND e.subject IS NULL AND e.data='{}'::jsonb
      WHERE r.partition_no=$1 AND r.receipt_key=$2 AND r.source_digest=$3 AND r.barrier_account_id=$4
        AND r.barrier_version=$5 AND r.barrier_at=$6::timestamptz AND r.erased_role=$7
      GROUP BY r.erasure_key,r.state,r.source_position`,
@@ -2271,7 +2271,7 @@ test('local component arithmetic preserves exact Core cleanup and exposes event 
     bytes: 169,
     emptySeeks: 1,
   });
-  expect(wider.exhaustedReceiving).toContain('SEMANTIC_ERASURE_PROGRESS');
+  expect(wider.exhaustedReceiving).toContain('SEMANTIC_ERASURE_CHECKPOINT');
   const disposition = await read();
   expect(disposition.schedule.library.exhaustedPageRechecks).toBe(1);
   expect(disposition.schedule.library.finalFences).toBe(0);
@@ -2364,7 +2364,7 @@ test('a failed real no-effect command keeps prepaid Core rollback charged and ca
 test('genuine Source original uses the delivered progress-event executor and charges its controls only to the Source partition', async () => {
   const { SOURCE_FENCE_COMMAND_DISPATCH_ALLOWANCE: controls } =
     await import('../../src/command/dispatch-lifetime-source-fence.ts');
-  const { SEMANTIC_ERASURE_PROGRESS } = await import('../../src/semantic/account-erasure.ts');
+  const { sourceFenceCheckpoint } = await import('../../src/command/dispatch-lifetime-source-fence.ts');
   const {
     claimIdentitySourceCustodyAdvancement: claim,
     withIdentitySourceFenceCommand: command,
@@ -2392,7 +2392,7 @@ test('genuine Source original uses the delivered progress-event executor and cha
           { maintenance: true, partition: p.partition_no, deadline: funded.deadline },
           async () => ({
             value: 'native progress',
-            events: [{ type: SEMANTIC_ERASURE_PROGRESS, subject: p.account_id, data: { accountId: p.account_id } }],
+            events: [sourceFenceCheckpoint(p.account_id)],
           }),
         ),
       );

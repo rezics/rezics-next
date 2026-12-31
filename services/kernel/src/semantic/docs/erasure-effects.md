@@ -97,8 +97,9 @@ the committed delivery, including an exact parent handoff for Subject births.
 
 The inbox emits an empty `com.rezics.semantic.erasure.locator-admitted.v1` marker only when
 new obligations commit. Cleanup emits `com.rezics.semantic.erasure.checkpoint.v1`, with an
-optional opaque job ID as subject. The scheduler carries only that job ID. The independent
-identity Source protocol retains its own `com.rezics.semantic.erasure.progress.v1` contract.
+optional opaque job ID as subject. The scheduler carries only that job ID. The
+identity Source protocol uses the same marker with no subject. Core compares the private binding
+to the account admitted by its dispatch frame before accepting a prepaid command.
 
 The dedicated Subject page reverse dependency command writes one membership tuple without an actor,
 retained copy, native role, deferred capture or callback. When it would emit only the dependency work

@@ -48,7 +48,7 @@ import {
 import { identityJobPartition, identityReceiptKey } from './identity-adapters/identity-epoch-contract.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { serializeIdentityValue } from './identity-core/index.ts';
-import { SEMANTIC_ERASURE_PROGRESS } from './account-erasure.ts';
+import { sourceFenceCheckpoint } from '../command/dispatch-lifetime-source-fence.ts';
 import claim from './identity-source-consumer-custody-claim.sql';
 import job from './identity-source-consumer-custody-job.sql';
 import insert from './identity-source-consumer-custody-insert.sql';
@@ -827,13 +827,7 @@ export async function readIdentitySourceConsumerCustody(
               });
               return {
                 value: null,
-                events: [
-                  {
-                    type: SEMANTIC_ERASURE_PROGRESS,
-                    subject: reference.barrier.accountId,
-                    data: { accountId: reference.barrier.accountId },
-                  },
-                ],
+                events: [sourceFenceCheckpoint(reference.barrier.accountId)],
               };
             },
           ),
@@ -1120,13 +1114,7 @@ async function checkpoint(
         });
         return {
           value: true,
-          events: [
-            {
-              type: SEMANTIC_ERASURE_PROGRESS,
-              subject: reference.barrier.accountId,
-              data: { accountId: reference.barrier.accountId },
-            },
-          ],
+          events: [sourceFenceCheckpoint(reference.barrier.accountId)],
         };
       }),
     )
@@ -1334,13 +1322,7 @@ async function advanceConsumers(
                   if (!fence) return noEffect(null);
                   return {
                     value: { fence },
-                    events: [
-                      {
-                        type: SEMANTIC_ERASURE_PROGRESS,
-                        subject: reference.barrier.accountId,
-                        data: { accountId: reference.barrier.accountId },
-                      },
-                    ],
+                    events: [sourceFenceCheckpoint(reference.barrier.accountId)],
                   };
                 },
               );
@@ -1584,13 +1566,7 @@ async function finishConsumers(
       });
       return {
         value: true,
-        events: [
-          {
-            type: SEMANTIC_ERASURE_PROGRESS,
-            subject: reference.barrier.accountId,
-            data: { accountId: reference.barrier.accountId },
-          },
-        ],
+        events: [sourceFenceCheckpoint(reference.barrier.accountId)],
       };
     }),
   );
