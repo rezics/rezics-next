@@ -836,7 +836,8 @@ test('filtered Everything retries the private first page and keeps the native cu
     await settle(() => retried.work.resolve({ ...members(retried, 'bob'), next: nativeCursor }));
 
     const more = navigation()?.querySelector('a');
-    expect(more?.textContent).toBe(m.library_collection_more());
+    expect(more?.getAttribute('rel')).toBe('next');
+    expect(more?.textContent).toBe('2');
     const continuation = new URL(more!.getAttribute('href')!, window.location.origin);
     const continuationSearch = Route.options.validateSearch!(Object.fromEntries(continuation.searchParams));
     expect(continuation.pathname).toBe(`/en/collections/${id}`);

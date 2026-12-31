@@ -417,7 +417,7 @@ function CollectionApplicationResults({
             ref={heading}
             tabIndex={-1}
             aria-describedby={factsId}
-            className="scroll-mt-24 font-semibold"
+            className="scroll-mt-32 font-semibold"
           >
             {m.rwappdetails_matches({ title: selected.title })}
           </h3>

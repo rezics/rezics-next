@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PageNavigation } from '@rezics/ui/page-navigation';
+import { cn } from '@rezics/ui/utils';
 import { RetainedPageNumbers } from '../../../search/visited-page-navigation';
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
@@ -168,7 +169,11 @@ export function CollectionPageTrail({ trail, link, jump, footer }: PageActions &
       }
       className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] gap-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      {!mine && <span className="me-2 hidden text-sm font-medium sm:inline">{m.collection_member_pages()}</span>}
+      {!mine && (
+        <span className={cn('me-2 text-sm font-medium', pages.length > 4 && 'hidden sm:inline')}>
+          {m.collection_member_pages()}
+        </span>
+      )}
       {destinations()}
     </PageNavigation>
   );
