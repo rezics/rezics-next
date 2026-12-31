@@ -10,7 +10,7 @@ WITH found AS MATERIALIZED (
   JOIN core.partition p ON p.partition_no=r.partition_no AND p.write_state='active' AND p.moved_to IS NULL
   JOIN access.account a ON a.route=:route::integer AND a.account_id=r.principal_id
     AND a.state='active' AND NOT a.authn_fenced
-  FOR SHARE OF r,p,a
+  FOR SHARE OF p,a
 ), candidates AS (
   SELECT f.*,count(*) OVER (PARTITION BY ordinal) AS copies FROM found f
 ), retired AS MATERIALIZED (
@@ -35,6 +35,14 @@ CROSS JOIN LATERAL (
   WHERE partition_no=:partition_no::integer AND artifact_type='command-receipt/v1' AND locator=r.locator
   ORDER BY account_route,account_id LIMIT 4 FOR SHARE
 ) l
+-- The source is already locked. A present receipt's minimizer locks the
+-- receipt first and then reads that source. Count such receipts above, but
+-- only lock the exact retired one, after reading its locked role scope.
+JOIN core.receipt held ON held.partition_no=:partition_no::integer AND held.principal_kind='account'
+  AND held.principal_id=:account_id::uuid AND held.command_kind=:command_kind::text
+  AND held.idempotency_key=r.idempotency_key AND held.transaction_id=r.transaction_id
+  AND held.history_kind_id=:kind_id::integer AND held.history_roles=r.history_roles
+  AND held.payload_state='minimized' AND held.response='null'::jsonb
 LEFT JOIN LATERAL (
   SELECT h.barrier_version,h.barrier_at,h.role_digest
   FROM core.history_receiving_proof h
@@ -46,4 +54,4 @@ LEFT JOIN LATERAL (
     AND s.phase IN ('sealed','complete') AND s.barrier_id=h.account_id
   LIMIT 1 FOR SHARE OF h,s,e
 ) prior ON true
-LIMIT 401;
+LIMIT 401 FOR SHARE OF held;
