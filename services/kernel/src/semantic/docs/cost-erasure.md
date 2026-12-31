@@ -105,8 +105,9 @@ Fact writes enter through `semantic.fact`. Its statement transition tables proce
 heads and canonical name changes for the whole write statement. Physical route leaves
 require parent-only write enforcement, including protection against direct leaf truncation,
 and qualification of mixed reads, writes, replay, erasure, vacuum and index build costs
-at a scale larger than cache. The ISBN lookup starts from the ISBN across all routes, so
-measure its candidate seek in any proposed leaf layout.
+at a scale larger than cache. The [ISBN lookup](releases.md#find-editions-by-isbn)
+seeks active Global selections across all routes. Measure its seek in any proposed
+physical layout for `semantic.search_selected`.
 
 The physical `erasure_locator` queue minimizes one account/role/physical record. It is not the
 identity of a Source delivery. `erasure_source_record` retains every authentic transaction and

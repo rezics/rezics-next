@@ -18775,13 +18775,6 @@ CREATE UNIQUE INDEX candidate_erasure_key ON semantic.candidate USING btree (era
 
 
 --
--- Name: candidate_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX candidate_isbn_edition_lookup ON semantic.candidate USING btree (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((property = 'schema:isbn'::text) AND (((statement -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((statement -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
-
-
---
 -- Name: candidate_page; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -19199,13 +19192,6 @@ CREATE INDEX fact_current_relation_key_seek ON semantic.fact USING btree (route,
 --
 
 CREATE UNIQUE INDEX fact_erasure_key ON semantic.fact USING btree (((route / 16)), erasure_key, route);
-
-
---
--- Name: fact_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_isbn_edition_lookup ON semantic.fact USING btree (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (property = 'schema:isbn'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
 
 
 --
@@ -20396,6 +20382,13 @@ CREATE INDEX search_selected_concept_broader ON semantic.search_selected USING b
 --
 
 CREATE INDEX search_selected_contributor ON semantic.search_selected USING btree (property, route, subject_id) WHERE active;
+
+
+--
+-- Name: search_selected_isbn_edition_lookup; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX search_selected_isbn_edition_lookup ON semantic.search_selected USING btree (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text), route, subject_id) WHERE (active AND (property = 'schema:isbn'::text) AND (((body -> 'value'::text) ->> 'type'::text) = 'value'::text) AND (replace(((body -> 'value'::text) ->> 'content'::text), '-'::text, ''::text) ~ '^97[89][0-9]{10}$'::text));
 
 
 --
