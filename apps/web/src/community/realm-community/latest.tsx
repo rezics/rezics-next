@@ -36,7 +36,6 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
                 href={threadLocation(locale, thread)}
                 primaryLinkDataSlot={thread.id}
                 headingLevel={3}
-                density="compact"
                 state={thread.pinned ? <Badge variant="secondary">{m.board_pin_badge()}</Badge> : undefined}
                 metadata={
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

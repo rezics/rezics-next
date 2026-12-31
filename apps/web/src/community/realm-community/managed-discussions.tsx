@@ -456,7 +456,6 @@ function Results({
                 onClick={opening.onClick}
                 id={`discussion-${row.id}`}
                 className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [overflow-wrap:anywhere]"
-                density="compact"
                 headingLevel={3}
                 primaryLinkDataSlot={row.id}
                 title={row.title ?? m.threads_untitled()}

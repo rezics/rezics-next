@@ -187,6 +187,13 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       return selected ? [...new Set(selected.map(({ label, date }) => (source?.software && date) || label))] : [];
     });
   const notes = (item: Edition) => lines(item, ordered);
+  const printing = (item: Edition) => ({
+    byline: lines(
+      item,
+      ordered.filter((field) => field !== 'schema:publisher'),
+    ),
+    publishers: lines(item, ['schema:publisher']),
+  });
   const namesakes = source?.software
     ? identityPeers(
         source.items.filter((item) => !item.gated),
@@ -249,7 +256,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const selection = filtered ? { title, filters } : undefined;
   const matches = (item: Edition) => !filtered || matchesSelection(item, filters, query);
   if (!source || (!filtered && !initial && (!items.length || (items.length === 1 && !source.paginated))))
-    return { controls: null, matches, notes, release, selectionKey: '' };
+    return { controls: null, matches, notes, printing, release, selectionKey: '' };
 
   const shown = items.filter(matches).length;
   const showUnspecified = { ...filters, 'schema:inLanguage': missingLanguage };
@@ -340,6 +347,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     controls,
     matches,
     notes,
+    printing,
     release,
     selection,
     restored: !!initial,

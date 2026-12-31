@@ -203,6 +203,9 @@ A reply can share its discussion’s title. Include its displayed kind, author a
 without disclosing the reply or its parent. Keep the shared link and Watch target independent. Copy feedback
 belongs with that card and should leave the More button in place.
 
+Use the [same byline](work-byline.tsx) for the authors of a Work in Home and Search.
+Each source supplies the visible names and the links that return to that result.
+
 Place More at the top trailing edge of each feed card, including books. Use the same resource
 menu for Search, editions and releases. Start with Copy link, then admitted saving, collection
 and sharing commands, then the actions specific to that resource. Separate path management from

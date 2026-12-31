@@ -1,3 +1,4 @@
+import { WorkByline } from './work-byline';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { RecordedVote } from '../../threads/recorded-vote';
 import { ActivityTime } from '@rezics/ui/relative-time';
@@ -58,20 +59,16 @@ export function feedPostByline(item: FeedItem, locale: string) {
   return [feedCardKindLabel(feedCardKind(item), locale), name, time?.text, attribution].filter(Boolean).join(' · ');
 }
 
-export function WorkByline({ item, locale }: { item: FeedItem; locale: string }) {
+export function FeedWorkByline({ item, locale }: { item: FeedItem; locale: string }) {
   if (!('label' in item.summary)) return null;
   const authors = item.summary.authors;
   if (!authors?.length) return null;
-  const parts = new Intl.ListFormat(locale, { type: 'conjunction', style: 'narrow' }).formatToParts(
-    authors.map(({ label }) => label.value),
-  );
-  let next = 0;
   return (
-    <span data-feed-work-authors>
-      {parts.map((part) => {
-        if (part.type === 'literal') return part.value;
-        const { id, label } = authors[next++]!;
-        return (
+    <WorkByline
+      locale={locale}
+      authors={authors.map(({ id, label }) => ({
+        text: label.value,
+        content: (
           <a
             key={id}
             className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -80,9 +77,9 @@ export function WorkByline({ item, locale }: { item: FeedItem; locale: string })
           >
             <bdi>{label.value}</bdi>
           </a>
-        );
-      })}
-    </span>
+        ),
+      }))}
+    />
   );
 }
 

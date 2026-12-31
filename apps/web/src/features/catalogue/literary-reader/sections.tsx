@@ -223,7 +223,7 @@ function NativeWindow({
   const selection = local ? filter.selection : undefined;
   const revision = local ? filter.selectionKey : JSON.stringify(visit.search);
   function renderEdition(item: EditionListing, evidence?: ReactNode) {
-    const { row, rowReturn, titleId, nextKey, notes } = item;
+    const { row, rowReturn, titleId, nextKey, byline, publishers } = item;
     if (!editionVisit) {
       const label = row.label.text || m.subject_value_unlabelled({}, o);
       return (
@@ -247,7 +247,8 @@ function NativeWindow({
               />
             </FeedCardVisual>
           }
-          byline={notes.length ? <MetaLine items={notes} /> : null}
+          byline={byline.length ? <MetaLine items={byline} /> : null}
+          metadata={publishers.length ? <MetaLine items={publishers} /> : null}
           preview={
             <>
               {workDescription(row.description, label)}
@@ -395,8 +396,7 @@ function NativeWindow({
                       {
                         row,
                         titleId,
-                        notes,
-                        publishers: filter.release(row).publishers,
+                        ...filter.printing(row),
                         nextKey: nextEdition?.key,
                         duplicate,
                         rowReturn,

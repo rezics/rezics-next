@@ -1,3 +1,4 @@
+import { WorkByline } from '../features/feed/work-byline';
 import type { ReactNode } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { KernelClient } from '@rezics/client';
@@ -362,11 +363,12 @@ export function ResultRow({
       )}
     </span>
   );
-  const authors: ReactNode[] = [];
+  const authors: { text: string; content: ReactNode }[] = [];
   const factItems: ReactNode[] = [];
   facts.forEach((fact, index) => {
-    const group = literary && fact.property === 'schema:author' ? authors : factItems;
-    group.push(factView(fact, index));
+    const content = factView(fact, index);
+    if (literary && fact.property === 'schema:author') authors.push({ text: fact.text, content });
+    else factItems.push(content);
   });
   const compactAsset = asset && !distinguish && !details && !short;
   if (compactAsset) factItems.unshift(<span key="asset">{identity}</span>);
@@ -456,13 +458,7 @@ export function ResultRow({
           shareTitle={title}
         />
       }
-      byline={
-        authors.length ? (
-          <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2" data-feed-work-authors>
-            {authors}
-          </span>
-        ) : null
-      }
+      byline={authors.length ? <WorkByline authors={authors} locale={locale} /> : null}
       context={
         distinguish ? (
           <div className="mb-1 text-sm font-medium text-muted-foreground">

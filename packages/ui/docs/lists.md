@@ -26,17 +26,15 @@ and [Drive](../../../apps/web/src/drive/files.tsx).
 ### Content items
 
 Import `ContentItem` and `ContentItemProps` from `@rezics/ui/content-item` for a shared content row. By default it renders an `li` inside a `ul` or `ol`. If the caller already
-owns the `li`, use `as="div"` as in [account discovery](../../../apps/web/src/search/discovery-account-row.tsx)
-and [public results](../../../apps/web/src/search/discovery-public-rows.tsx). With `href`, one stretched `ListRowLink` takes its accessible name from the visible heading by default. Without a destination the heading remains plain text.
+owns the `li`, use `as="div"`. With `href`, one stretched `ListRowLink` takes its accessible name from the visible heading by default. Without a destination the heading remains plain text.
 
 Use the [content item contract](../src/components/content-item.md) for slot order, reading hierarchy and
 [independent controls](../src/components/content-item.md#independent-controls-in-content-slots).
 Keep artwork widths with the caller and frame ratios with [Cover](covers.md#cover).
 
-`ContentItem` is also the supported composition for feed and post summaries. Put community or author links and age in
-`context`, the supplied title and destination in `title`/`href`, supplied media or text in `visual`/`preview`, and
-independent reactions, comments or sharing controls in `actions` or `trailing`. Use `previewPlacement="below"`
-when the body should span the whole row under a compact cover and heading.
+For streams and search, use the [Feed card](#feed-cards) composition. For a dedicated
+reading or editing row, `previewPlacement="below"` lets the body span the whole row
+under a compact cover and heading.
 
 Let titles, context, metadata and status wrap. Keep the control rail below text until the row itself reaches
 40 rem. At larger widths the rail takes at most 40% of the remaining content width. Preserve positioned cover

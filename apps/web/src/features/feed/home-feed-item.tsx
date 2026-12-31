@@ -16,7 +16,7 @@ import {
 } from './home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAccount, FeedCardByline, feedPostByline, WorkByline } from './card-attribution';
+import { FeedCardAccount, FeedCardByline, feedPostByline, FeedWorkByline } from './card-attribution';
 import {
   FeedCardParentContext,
   FeedCardPreview,
@@ -119,7 +119,7 @@ export function homeFeedItemPresentation(
     ...(titleLang && { titleLang }),
     menu,
     visual,
-    byline: subject && !!summary.authors?.length && <WorkByline item={item} locale={locale} />,
+    byline: subject && !!summary.authors?.length && <FeedWorkByline item={item} locale={locale} />,
     className: cn(
       !hasIdentity && '[&_[data-content-item-slot=preview]]:mt-0',
       !named && '[&_[data-content-item-slot=title]]:sr-only',

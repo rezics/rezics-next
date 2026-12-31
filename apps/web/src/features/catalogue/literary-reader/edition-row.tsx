@@ -138,7 +138,7 @@ export function EditionRow({
   evidence?: ReactNode;
   current(): boolean;
 }) {
-  const { row, titleId, rowReturn, notes, ordinal, duplicate } = item;
+  const { row, titleId, rowReturn, byline, publishers, ordinal, duplicate } = item;
   const { realm, context, reader } = identity;
   const o = { locale };
   const [sources, showSources] = useState<boolean>();
@@ -201,11 +201,9 @@ export function EditionRow({
     />
   );
   const language = short ? row.description?.language : row.label.lang;
-  const publishers = item.publishers;
-  const identityNotes = notes.slice(0, notes.length - publishers.length);
   const details = description || publishers.length || ordinal;
   const bylineId = titleId + '-byline';
-  const facts = [identityNotes.length && bylineId, details && infoId].filter(Boolean).join(' ');
+  const facts = [byline.length && bylineId, details && infoId].filter(Boolean).join(' ');
   return (
     <div
       data-slot="edition-row"
@@ -240,16 +238,16 @@ export function EditionRow({
           </FeedCardVisual>
         }
         byline={
-          identityNotes.length ? (
+          byline.length ? (
             <span id={bylineId}>
-              <MetaLine items={identityNotes} />
+              <MetaLine items={byline} />
             </span>
           ) : null
         }
         menu={
           <ResourceMoreActions
             target={{ kind: 'subject', id: row.id }}
-            contentTitle={duplicate ? [name, ...notes].join(' · ') : name}
+            contentTitle={duplicate ? [name, ...byline, ...publishers].join(' · ') : name}
             canonicalHref={canonicalHref}
             shareTitle={realm || context ? undefined : name}
             triggerRef={menu}
