@@ -1,3 +1,4 @@
+import { retainFollowsProgress } from './selected-follows-checkpoint.ts';
 import { declareSemanticCommandHistory } from './account-erasure-roles.ts';
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
@@ -28,10 +29,7 @@ import readAdoptionSubject from './candidates-read-adoption-subject.sql';
 import { withPublicStatementReader } from './statement-reader.ts';
 import readHiddenIds from './candidates-read-hidden-ids.sql';
 import readSlotCandidate from './candidates-read-slot-candidate.sql';
-import {
-  reserveSelectedFollowsAdoption,
-  stagedFollowsReservationEnabled,
-} from './selected-follows-adoption-reservation.ts';
+import { reserveSelectedFollowsAdoption } from './selected-follows-adoption-reservation.ts';
 import {
   currentAcceptance,
   expandSlot,
@@ -67,7 +65,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       clock: options.clock,
     },
     async (tx, { transactionId }) => {
-      const initialSourceSet = stagedFollowsReservationEnabled(pool) ? null : await beginSemanticRecordSourceSet(tx);
+      const sourceSet = await beginSemanticRecordSourceSet(tx);
       const subject = listed(await readAdoptionSubject.run(tx, { route, subject_id: options.subject }))[0];
       if (!subject) throw new SubjectNotFoundError();
       if (await redirectOf(tx, options.subject)) throw new EditorialConflictError();
@@ -136,7 +134,6 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       }
 
       const finishFollowsReservation = await reserveSelectedFollowsAdoption(tx, options, slot);
-      const sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));
       for (const candidate of seen) await collectSemanticCandidateSource(tx, options.subject, candidate);
       const publicationBefore =
         options.context === GLOBAL_CONTEXT
@@ -307,7 +304,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
         throw error;
       }
     },
-  );
+  ).catch(retainFollowsProgress);
   return {
     ...command.value,
     component: { partition: command.partition, epoch: command.epoch, position: command.position },

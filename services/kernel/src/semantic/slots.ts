@@ -502,6 +502,34 @@ export async function effectiveGlobalSlotFacts(
   return { facts: visible, basis };
 }
 
+/** Graph admission consumes a boolean predicate, never the neighboring Subject's payload or
+ * provenance. Resolve exactly the public selection, including a Context's inherited rejections. */
+export async function selectedFollowsEdge(
+  tx: CommandTransaction,
+  subject: string,
+  slot: string,
+  context: string,
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+  target: string,
+  restoredCandidate?: string,
+) {
+  const property = 'wdt:P155';
+  const view =
+    context === GLOBAL_CONTEXT
+      ? await currentGlobalSelection(tx, subject, property, slot)
+      : await readContextSlot(tx, subject, property, context, defaults, slot, await readSlotHead(tx, subject, slot), 'effective');
+  const facts = await omitHidden(tx, subject, view.facts);
+  return facts.some((fact) => {
+    const { rank, value } = fact.body as Statement;
+    return (
+      (rank === 'normal' || rank === 'preferred') &&
+      value.type === 'value' &&
+      value.content === target &&
+      (!restoredCandidate || fact.statement_id === restoredCandidate)
+    );
+  });
+}
+
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
 type SelectedSlotView = SlotView & { basis: Candidate[] | Adoption | null; selection?: 'inherit' | 'replace' };
 

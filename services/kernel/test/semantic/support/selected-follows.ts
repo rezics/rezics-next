@@ -7,7 +7,7 @@ import {
 import { contextRelationRepair, linkProjection } from '../../../src/semantic/links.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { checkRelationIdentityQuotient } from '../../../src/semantic/relation-graph-constraint.ts';
-import { installStagedFollowsReservation } from '../../../src/semantic/selected-follows-adoption-reservation.ts';
+import { observeFollowsReservation } from '../../../src/semantic/selected-follows-adoption-reservation.ts';
 import {
   discoverSelectedFollowsInSnapshot,
   SELECTED_FOLLOWS_GRAPH_BUDGET,
@@ -149,11 +149,8 @@ export async function runSelectedFollowsWitness(
   await withIdentityHttp(async (driver) => {
     let waitForCompetingReservation: ((candidate: string) => Promise<void>) | undefined;
     if (options.reserveAdoptions || options.reserveIdentityAdmission)
-      installStagedFollowsReservation(driver.fixtures.pool, {
-        ...(options.reserveIdentityAdmission ? ({ identityAdmission: true } as const) : {}),
-        async afterPredicates(candidates) {
-          if (candidates.length === 1) await waitForCompetingReservation?.(candidates[0]!);
-        },
+      observeFollowsReservation(driver.fixtures.pool, async (candidates) => {
+        if (candidates.length === 1) await waitForCompetingReservation?.(candidates[0]!);
       });
     const follows = bundledRelease.properties[FOLLOWS] as
       | { relation?: { inverse?: string; acyclic?: boolean } }

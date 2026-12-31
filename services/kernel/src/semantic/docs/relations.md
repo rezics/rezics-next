@@ -112,47 +112,59 @@ direction. Apply local replacements, suppressions and rejections to inherited Gl
 The vertices are canonical Subject identities. Preserve original endpoints, candidates,
 references and history when checking for self-loops and cycles.
 
-`checkRelationClosingEdge` and `checkRelationIdentityQuotient` compute bounded witnesses from supplied effective
-selections. Native enforcement still requires one atomic boundary for the affected selection, overlay and identity
-owners. Native acceptance must cover sequential and concurrent closing edges, inherited edges with local overrides,
-and cycles or self-loops introduced by identity merges.
+### Follows admission
 
-The [explicit native witness](../../../test/semantic/selected-follows-native.witness.ts) captures those cases through
-mounted selection and identity operations. It retains the operation outcomes, original candidate references, and
-independent forward and inverse reads over the three Subjects. In a provisioned Kernel test environment, run
-`bun test ./test/semantic/selected-follows-native.witness.ts` from `services/kernel`. Run it explicitly while the
-atomic boundary is pending so its unresolved outcomes stay visible without failing unrelated routine checks.
+[Native selection](../selected-follows-adoption-reservation.ts) checks `wdt:P155` in the same
+serializable command as adoption, a community reacceptance, or a moderation or contribution
+restore. Test the resulting public selection of that original slot. A withdrawn replacement
+cannot displace the live selection. An unresolved target creates no routed edge. A fresh
+original has no incoming edge and can link only to already validated targets.
 
-The witness discovers original Follows slots before resolving their selected statements and the current canonical
-map. It checks the native graph and compares known statements against both projected directions. This snapshot
-observation requires all 4,096 active owners on one node and exhausts the indexed native slot keys with a
-sixteen-slot cap. Missing or moved owners, overflow and unsettled identities remain indeterminate. The addressed
-slot reader by itself has partial graph and owner coverage. An observed graph describes the specified Context and
-current release in that snapshot. A later mutation still needs an atomic reservation.
+For an edge from A to B, [walk](../selected-follows-walk.ts) forward from B to look for A.
+Resolve each endpoint through the current published identity map. Seek the outgoing slots of
+its original members in both native stores, skipping all history of the previous slot. The first
+Context override on any path must be registered at a slot on the Global-reachable prefix,
+including slots with no selected Global edge. Visit those Contexts from the start using each
+Context's immutable defaults, local replacements, suppressions and inherited rejections.
+Temporary withdrawal of a Context keeps its restoration subject to the same invariant.
+A proven cycle returns a conflict. Missing owners, unsettled identities and lost reservations
+leave the current selection unchanged.
 
-The explicit reservation witness enables the staged guard on its isolated pool. Authorized adoption,
-Context reaccept at the current rejected head, creation with compact Follows, and candidate restoration lock
-native topology and read the slot and Context predicates before writing. The same transaction checks the
-resulting graph before committing. A Global write includes Contexts registered on other Follows slots, up to
-eight distinct Contexts. Authored creation pins the Global layer. Imported creation pins its installed base
-release and checks selection under the current Global layer. Moderation and contribution restoration check
-scopes where the exact restored statement becomes effective. The staged identity admission check uses the
-native mapping transform and the affected components of the current selected graph in each Context. It
-checks a Subject receipt before claiming binding custody and again before reserving the identity home.
-The synchronous Subject store uses the same check for a released binding or a fresh same-home admission.
-Successful admission retains the current and proposed weak graph components, their selected original endpoints,
-and the exact input identities on that immutable native job. An original split off during a required reversal
-remains held until the overlapping job settles, even after it becomes its own terminal.
-Staged Account verification checks the current graph release while retaining the original Accounts receipt
-and its historical release. A proven new cycle before the binding claim is a typed verification refusal.
-An overlapping hold, incomplete graph, or cycle found after the binding claim remains retryable.
-Mechanical Account reversal retains its existing privacy-completion path.
-Staged selection writes check the original and canonical endpoints of the slot they can add against
-intersecting holds. A hold applies through preparing, pending and cancelling, and leaves the active index
-only at native publication or terminal cancellation. A live hold pins the Global base definition digest.
-Global and Context extensions preserve the base Follows property and add only new term keys. The witness
-refuses an endpoint merge that closes a two-edge path, checks for absent custody, and retries the same request after removing one edge. After
-admission it checks that restoring the edge waits on the hold, then conflicts with the published quotient.
+[Identity admission](../selected-follows-identity-admission.ts) applies the publication
+transform to the affected original directories and checks for a return path to each changed
+destination before binding and again on job admission. The job holds the changed endpoints and
+up to 40 total original and canonical ids for early overlap checks. Every edge addition checks
+the endpoints and the forward path for active holds. A new path reaching a changed group must
+encounter one of its held endpoints. Publication or terminal cancellation settles the hold.
+Mechanical Account reversal retains its required privacy completion path.
+
+### Follows cost and retry
+
+One command examines up to 32 traversal steps. A step seeks one outgoing slot or skips
+up to 256 aliases with no such slot. The first extra key proves continuation. Each slot resolves
+at most 32 selected entries. One registration page consumes up to four Contexts plus lookahead.
+The work covers reachable vertices, their original directories, slots and registered Contexts,
+with indexed seeks per key. Each Context and root visits a vertex once, regardless of the
+number of paths to it. Two incoming prefix seeks of up to four rows each per identity input
+supply early hold hints only. No write depends on the catalogue-wide witness inventory.
+
+On overflow the command rolls back before [saving progress](../selected-follows-checkpoint.ts)
+and returns retryable `503 transaction_retry_exhausted`. Repeat the same command, head and key.
+Every retry checks current authority, receipt and eligibility. The checkpoint stores only native
+keys and cursors. It never publishes, retains a command receipt, or grants access. Pinning checks
+the observed vertex versions. A competing change advances its affected versions and invalidates
+the intersecting proof in its own transaction. Final use claims the exact proof step atomically.
+A changed release, physical ownership generation or expired ten-minute lease restarts discovery.
+One partial proof may pin a vertex. A fixed proof order resolves contention between overlapping
+large walks. Each checkpoint drains up to 256 keys from an expired proof. Completed or expired
+proofs cannot authorize a future write.
+
+The [mounted witness](../../../test/semantic/selected-follows-adoption-reservation.witness.ts)
+pauses competing ordinary writers to exercise the atomic boundary. Its independent
+[diagnostic reader](../selected-follows-observation.ts) compares the whole small fixture and
+both projected directions. Only that diagnostic requires complete topology and at most sixteen
+slots. The [Book case](../../../test/semantic/selected-follows-scale.test.ts) crosses the old
+inventory bound, interrupts an affected traversal, changes its prefix and repeats the same key.
 
 ## Candidate slots
 
