@@ -530,7 +530,7 @@ export const TypeSelected: Story = {
     await waitFor(() => expect(action).toBeEnabled());
     await userEvent.click(action);
     const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
-    await userEvent.click(await dialog.findByRole('button', { name: m.library_types_next() }));
+    await userEvent.click(await dialog.findByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · ') }));
     await userEvent.click(await dialog.findByRole('link', { name: movieLabel() }));
     await expect(
       await canvas.findByRole('button', { name: m.library_type_action({ type: movieLabel() }) }),

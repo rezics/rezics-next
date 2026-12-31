@@ -177,7 +177,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(counts()).toEqual([1, 0]);
     await click(m.library_type_action({ type: m.library_types_all() }));
     expect(counts()).toEqual([1, 1]);
-    await click(m.library_types_next());
+    await click([m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · '));
     expect(counts()).toEqual([1, 2]);
     const dialog = window.document.querySelector('[role="dialog"]')!;
     expect(dialog.querySelectorAll('nav a')).toHaveLength(1);
@@ -285,7 +285,7 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     await go(bookHref);
     expect(layout()).toBe('grid');
     await click(m.library_type_action({ type: 'Book' }));
-    await click(m.library_types_next());
+    await click([m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · '));
     const movieHref = link('Film').getAttribute('href')!;
     expect(new URL(movieHref, 'https://site.test').searchParams.has('layout')).toBe(false);
     await go(movieHref);
@@ -337,13 +337,16 @@ test('Type navigation bounds coordinates and commits only admitted exact staged 
     path.stage('next', `opaque-${index}`);
     path.settle(true);
   }
-  const failed = path.stage('previous');
-  expect(failed?.cursor).toBe('opaque-9');
+  expect(path.position.trail.page).toBe(11);
+  expect(path.stage('previous', 'opaque-1')).toBeUndefined();
+  const failed = path.stage('previous', 'opaque-6');
+  expect(failed?.cursor).toBe('opaque-6');
   expect(path.stage('previous')).toBeUndefined();
   path.settle(false);
   expect(path.stage('retry')).toBe(failed);
   path.settle(true);
-  for (let index = 8; index >= 2; index--) {
+  expect(path.position.trail.page).toBe(7);
+  for (let index = 5; index >= 2; index--) {
     expect(path.stage('previous')?.cursor).toBe(`opaque-${index}`);
     path.settle(true);
   }

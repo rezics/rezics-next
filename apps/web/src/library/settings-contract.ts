@@ -1,3 +1,5 @@
+import { advanceTrail, startTrail } from '../search/visited-pages';
+
 /** Pure Settings/Library vocabulary: visibility, occurrence, frontier and preference. */
 
 export const collectionVisibilities = ['private', 'unlisted', 'public'] as const;
@@ -130,14 +132,17 @@ export type ShelfTypeFrontierTarget = {
 
 /** Coordinates only. The owner retains the single current DTO and admits responses before commit. */
 export class ShelfTypeWindowNavigation {
-  private previous: (string | undefined)[] = [];
+  private trail = startTrail(undefined);
   private accepted = false;
   private coordinate: string | undefined;
   private target: ShelfTypeFrontierTarget | undefined;
   private pending = false;
 
+  get position() {
+    return { current: this.coordinate, trail: this.trail };
+  }
   get hasPrevious() {
-    return this.previous.length > 0;
+    return this.trail.prior.length > 0;
   }
   get hasFirst() {
     return this.coordinate !== undefined || this.target?.cursor !== undefined;
@@ -149,10 +154,11 @@ export class ShelfTypeWindowNavigation {
       this.pending = true;
       return this.target;
     }
-    if (movement === 'previous' && !this.hasPrevious) return undefined;
+    if (movement === 'previous' && (!this.hasPrevious || (next !== undefined && !this.trail.prior.includes(next))))
+      return undefined;
     const cursor =
       movement === 'previous'
-        ? this.previous.at(-1)
+        ? next ?? this.trail.prior.at(-1)
         : movement === 'first'
           ? undefined
           : movement === 'next'
@@ -167,11 +173,9 @@ export class ShelfTypeWindowNavigation {
     const target = this.target!;
     this.pending = false;
     if (!admitted) return;
-    if (target.movement === 'first') this.previous = [];
-    else if (target.movement === 'previous') this.previous.pop();
-    else if (target.movement === 'next' && this.accepted) {
-      this.previous.push(this.coordinate);
-      this.previous = this.previous.slice(-SHELF_TYPE_PREDECESSOR_LIMIT);
+    if (!this.accepted) this.trail = startTrail(target.cursor);
+    else if (target.movement !== 'read') {
+      this.trail = advanceTrail(this.trail, this.coordinate, target.cursor, target.movement, SHELF_TYPE_PREDECESSOR_LIMIT);
     }
     this.coordinate = target.cursor;
     this.accepted = true;

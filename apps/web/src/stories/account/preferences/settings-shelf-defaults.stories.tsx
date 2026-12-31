@@ -53,8 +53,8 @@ async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction
   await expect(await types.findByText('schema:Book', { exact: true })).toBeVisible();
   await expect(types.getByText(m.settings_shelf_type_inherits({ layout: m.library_layout_grid() }))).toBeVisible();
 
-  await userEvent.click(types.getByRole('button', { name: m.library_types_next() }));
-  await expect(await types.findByRole('button', { name: m.library_collections_previous() })).toBeEnabled();
+  await userEvent.click(types.getByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.settings_shelf_types_heading()].join(' · ') }));
+  await expect(await types.findByRole('button', { name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.settings_shelf_types_heading()].join(' · ') })).toBeEnabled();
   await waitFor(() => expect(types.getByRole('heading', { name: m.settings_shelf_types_heading() })).toHaveFocus());
   await expect(types.queryByText('schema:Book', { exact: true })).not.toBeInTheDocument();
   await selectCurrentType();
