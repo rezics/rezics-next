@@ -256,7 +256,7 @@ function recovery(error: unknown) {
   const issue = error instanceof AgentError ? error.toJSON() : undefined;
   if (issue?.code === 'continuity_source_changed')
     return 'The source changed. Reload and review again. Discard an outdated preview only after resolving any pending link.';
-  if (issue?.code === 'continuity_changed') return 'Another operation changed the task. Reload before deciding again.';
+  if (issue?.code === 'continuity_changed') return 'The task or its approval changed. Reload before deciding again.';
   if (issue?.retryAfterSeconds) return 'Wait ' + issue.retryAfterSeconds + ' seconds before reloading.';
   return 'Check the connection, account permissions, task and expiry. If only memo access failed, reload and choose Local only.';
 }

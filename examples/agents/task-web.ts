@@ -145,7 +145,7 @@ export async function webReview(
   if (confirm !== 'export') return;
 
   const { file, view } = await taskSnapshot(settings, owner, status.version, requested);
-  const current = () => Date.now() < file.expiresAt && (settings.host?.isCurrent?.() ?? true);
+  const current = () => (!settings.host?.isCurrent || settings.host.isCurrent() === true) && Date.now() < file.expiresAt;
   const during: ReadScreen = (screen) => read({ ...screen, until: file.expiresAt });
   const selected = await withTemporaryFile(file, async (path) => {
     let incorrect = false;

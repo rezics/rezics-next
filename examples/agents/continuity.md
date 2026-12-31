@@ -132,6 +132,9 @@ result. It cannot reconstruct missing changes. A failed or denied read leaves th
   service. If your credential expires during review, restore access to the same account,
   reopen the same checkpoint and check `status` before deciding again. A sent link request
   may still take effect. Offline `revoke` and `purge` remain available.
+- The host checks approval again inside the local transaction. If a lock wait outlasts
+  the task, account access or Web copy, the previous checkpoint stays intact. Renew an
+  open task before its existing deadline.
 - A task version conflict means someone else acted first. Inspect `status` before deciding
   again. A different entry revision, incarnation or page membership during review requires
   a new preview. Use `refresh` to discard just the unfinished page, then `step` again.
@@ -196,6 +199,11 @@ assistant needs its own host authorization. Only pass the agent dispatcher to st
 For a token provider, Kernel requests check each returned token. Synchronous owner controls
 do not call an asynchronous provider. Bind `host.isCurrent` to the provider's current local
 account and approval when these controls need to follow its lifetime.
+
+A custom `ContinuityStore.commit` must compare the expected version and save the next
+head and optional page in one transaction. Call `isCurrent()` synchronously under the lock
+just before committing. Roll back if it fails and return false on a stale version or
+approval. Keep this callback local. It must not open the task store again or contact a service.
 
 ## Cost and evidence
 
