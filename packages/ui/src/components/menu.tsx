@@ -42,6 +42,8 @@ export interface MenuProps {
   entries?: MenuEntry[] | undefined;
   /** Allow custom commands to finish the interaction with the same focus and sheet handling as native entries. */
   content?: ReactNode | ((close: () => void) => ReactNode);
+  /** Pair custom sheet content with real dropdown items so arrow navigation and link semantics survive. */
+  dropdownItems?: ReactNode;
   trigger: ReactElement;
   title: string;
   /** Context for an opener obscured by the phone sheet. */
@@ -130,6 +132,7 @@ function navigationLink(event: NavigationClick) {
 export function Menu({
   entries = [],
   content,
+  dropdownItems,
   trigger,
   title,
   sheetDescription,
@@ -380,7 +383,8 @@ export function Menu({
       {trigger}
     </span>
   );
-  const presentation = customContent ? (
+  const popover = customContent && dropdownItems === undefined;
+  const presentation = popover ? (
     <Popover
       open={open && form === 'dropdown'}
       onOpenChange={(value, details) => {
@@ -441,12 +445,13 @@ export function Menu({
       />
       {form === 'dropdown' && dropdown && (
         <dropdown.DropdownMenuContent
+          aria-label={dropdownItems === undefined ? undefined : title}
           className={dropdown.entryPanelClassName}
           ref={physicalNavigationHost}
           finalFocus={false}
           onClickCapture={closeAfterNavigation}
         >
-          <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />
+          {dropdownItems ?? <dropdown.DropdownEntries entries={entries} select={select} close={() => close()} />}
         </dropdown.DropdownMenuContent>
       )}
     </DropdownMenu>
