@@ -49,6 +49,14 @@ test('offline paths separate optional sources, paired restrictions and extra hos
   expect(report.separateHosts.some((host) => host.tools.includes('discussion_publish'))).toBe(true);
 });
 
+test('related Book arrivals use Subject links and forward evidence independently of revision watches', () => {
+  const links = ['subject.get', 'subject.links', 'subject.relations'];
+  expect(path('changes_check', 'related_books')).toMatchObject({ operations: links, scopes: ['agent_subjects:read'] });
+  expect(path('changes_check', 'subject').operations).toEqual(['subject.list_revisions']);
+  for (const id of links)
+    expect(report.operations.find(({ operationId }) => operationId === id)?.pairedTools).toContain('changes_check');
+});
+
 test('a publication watch and an exact placement can read a release without private Studio authority', () => {
   expect(path('changes_check', 'publication')).toMatchObject({
     operations: ['hosted_catalogue.get'],
@@ -110,9 +118,17 @@ test('restoring an entry checks the current Subject separately from the status a
 });
 
 test('table citations need note reads while plain table reads and a creation receipt stay independent', () => {
+  expect(scopes('knowledge_tables')).toEqual(['agent_tables:read']);
   expect(scopes('knowledge_table')).toEqual(['agent_tables:read']);
   expect(scopes('knowledge_table_prepare_create')).toEqual(['agent_notes:read']);
   expect(scopes('knowledge_table_create')).toEqual(['agent_notes:read', 'agent_tables:create']);
   expect(scopes('knowledge_table_prepare_revision')).toEqual(['agent_notes:read', 'agent_tables:read']);
   expect(scopes('knowledge_table_revise')).toEqual(['agent_notes:read', 'agent_tables:read', 'agent_tables:revise']);
+  const note = report.operations.find(({ operationId }) => operationId === 'knowledge_document.private_read')!;
+  expect(note.pairedTools.filter((name) => name.startsWith('knowledge_table'))).toEqual([
+    'knowledge_table_create',
+    'knowledge_table_prepare_create',
+    'knowledge_table_prepare_revision',
+    'knowledge_table_revise',
+  ]);
 });
