@@ -22,6 +22,22 @@ Open ordinary review stories directly in their named state. Leave navigation, th
 reviewer on one canonical URL. Put automatic multi-tab, history or size changes in separate interaction
 stories or the verifier.
 
+## Visitor
+
+Web and Account Web start **Signed in**. Choose **Guest** in the toolbar to reopen the same story
+at its entry with fresh session and query state. The selected language, theme, viewport and story
+arguments stay in place. Use the canvas for in-progress work before switching visitors.
+
+Share `visitor:guest` in the URL globals, for example
+[Book results in Chinese at 1280 px](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list&globals=locale:zh-Hans;viewport.value:desktop1280;visitor:guest).
+To exercise both visitors, omit `visitor` on `PageStory`, `PatternStory` and `ZonePreview`.
+Use `useStoryVisitor()` when preparing a React fixture or `storyVisitor(globals)` in render and play functions.
+
+Pin a required guest with `globals: { visitor: 'guest' }` or a required reader with
+`globals: { visitor: 'member' }`. Keep permission gates, named actors, interrupted sessions and
+authentication steps with their scenario. A visitor change cannot grant operations the story excludes.
+Device and standalone component catalogues keep their own state.
+
 ## Agent access
 
 Use Web’s **Journeys** or [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs).
