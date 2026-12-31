@@ -33,11 +33,12 @@ The old `CommandDispatchOwner.reserve`, entrypoint and single-no-effect allowanc
 they never receive the Source allowance. Price declarations, casts and request data confer no original authority.
 
 The Source profile admits authentic `noEffect(null)` and `noEffect({ fence: null })` (and preserves ordinary value
-semantics), or exactly one `com.rezics.semantic.erasure.progress.v1` event. Its subject and sole data property
-`accountId` must equal the selected account. Descriptor inspection rejects extra fields, getters, proxies,
-custom prototypes/serializers, forged empty-event results and non-singleton arrays **before** serialization.
-Core snapshots only those bounded event strings, then retains the actual catalogue JSON round trip/schema check
-and the real `fence.sql`/outbox path. The foreign result value is never serialized by this receipt-free profile.
+semantics), or exactly one `com.rezics.semantic.erasure.checkpoint.v1` event.
+`sourceFenceCheckpoint` binds the validated account privately to the exact object. Core consumes
+the binding once and requires equality with its selected account. Descriptor inspection rejects
+copied objects, extra fields, getters, proxies, custom serializers and non-singleton arrays before
+serialization. The public event has no subject and its data is exactly `{}`. Catalogue validation
+and the real outbox insert remain mandatory. The foreign result value stays outside the event.
 Callbacks refuse at registration, including late descendants; History source/source-set and agent associations
 remain unsupported and their ordinary validation guards remain installed. Absent receipt, identity, authorization
 and basis options cannot reach receipt reads, basis writes, History receipt recording or authorization hooks.
@@ -63,32 +64,31 @@ as well as its grant, original scheduling and invocation multiplicities. This Co
 | lockTimeout                 | Fixed 200ms setting                                                                         | 0 / 0 / 1 / 0 / 0                                |
 | statementTimeout            | Original deadline, at most ten digits plus `ms`                                             | 0 / 0 / 1 / 12 / 0                               |
 | time                        | SQL-bounded authoritative UTC scalar projection                                             | 1 / 0 / 1 / 40 / 0                               |
-| eventShape                  | Fixed type (39), subject (36), account (36) string validation                               | 0 / 0 / 0 / 111 / 0                              |
-| eventSerialization          | Catalogue JSON round trip of `{ "accountId": UUID }`                                        | 0 / 0 / 0 / 52 / 0                               |
-| eventValidation             | Existing compiled catalogue validator's fixed JSON payload                                  | 0 / 0 / 0 / 52 / 0                               |
+| eventShape                  | Type (41), private account validation (36), selected binding (36)                               | 0 / 0 / 0 / 113 / 0                              |
+| eventSerialization          | Catalogue JSON round trip of `{}`                                        | 0 / 0 / 0 / 2 / 0                               |
+| eventValidation             | Existing compiled catalogue validator's fixed JSON payload                                  | 0 / 0 / 0 / 2 / 0                               |
 | finalStatementTimeout       | Same immutable deadline                                                                     | 0 / 0 / 1 / 12 / 0                               |
 | noEffectFence (alternative) | Partition PK SHARE probe, null receipt                                                      | 1 / 1 / 1 / 105 / 1                              |
-| eventFence (alternative)    | Partition point UPDATE and one outbox INSERT; 281 binding + 55 projection bytes             | 2 / 2 / 1 / 336 / 1                              |
+| eventFence (alternative)    | Partition point UPDATE and one outbox INSERT; 176 binding + 55 projection bytes             | 2 / 2 / 1 / 231 / 1                              |
 | finalize                    | Actual History finalizer with absent source and source-set associations                     | 0 / 0 / 0 / 0 / 0                                |
 | commit                      | Native COMMIT including failed/lost response                                                | 0 / 0 / 1 / 0 / 0                                |
 | cleanupRollback             | Separately held, one-shot ROLLBACK on the exact client                                      | 0 / 0 / 1 / 0 / 0                                |
 
 Safe assembly: sum the common controls, then add **one** supported branch. The no-effect branch has 2 rows,
 1 point, 7 statements, 205 bytes and 1 empty seek. The event branch has 3 rows, 2 points, 7 statements,
-651 bytes and 1 empty seek. `effect` is their coordinate-wise maximum, **not their sum**; `total = effect + cleanup`
+448 bytes and 1 empty seek. `effect` is their coordinate-wise maximum, **not their sum**; `total = effect + cleanup`
 has 8 statements and otherwise the event branch dimensions. Owners atomically reserve this complete `total`
 from the same genuine original before checkout, keeping cleanup disjoint from effect authority. Body SQL and
 Source/Library whole-original multiplicities must be composed separately using their delivered declarations;
 unavailable declarations are never zero and this export supplies no invented body ceiling.
 
 Bytes use the existing compact payload boundary (fixed SQL, framing and empty control results excluded).
-There are four 36-byte UUID strings in the event plus transaction binding: subject, data.accountId, generated
-native event ID and transaction ID. The JSON event array is exactly **205 bytes**, including the 39-byte type,
-fixed property names/punctuation and generated 36-character UUID. The binding tuple
-`[partition, JSON.stringify(events), transactionId, null, null]` is at most **281 bytes**, using the validated 0–4095 partition;
-`SOURCE_FENCE_BINDING_BYTES` exports this derivation. Reylo's PostgreSQL adapter serializes the JSONB event input to a string before
-calling pg; this tuple bound includes its 18 escaped quotes plus two string delimiters (20 bytes beyond
-the 261-byte logical tuple). SQL null basis and receipt remain null parameters. `fence.sql` returns only epoch/int64 decimal position, at most **55 bytes**
+The generated event and transaction IDs are the only UUIDs in the event and its binding.
+The JSON event array is **108 bytes**, including the 41-byte type, fixed property names, punctuation,
+empty object and generated UUID. The binding tuple
+`[partition, JSON.stringify(events), transactionId, null, null]` uses at most **176 bytes** across
+partitions 0–4095. This includes the JSON string delimiters and escaped quotes emitted by Reylo.
+`SOURCE_FENCE_BINDING_BYTES` exports that bound. SQL null basis and receipt remain null parameters. `fence.sql` returns only epoch/int64 decimal position, at most **55 bytes**
 for the one-row array. It cannot return `node` or `moved_to`. The actual native fence still inserts one outbox
 position with `event_seq=0,event_count=1`; null basis and receipt make their INSERT branches unreachable.
 The catalogue data serialization is exactly **52 bytes** and its schema-validation component also consumes

@@ -138,7 +138,7 @@ export function createSemanticWorkModule(
             await scheduleErasure(jobId);
           },
         },
-        {
+        coordinateSemanticEffect(context.pool, {
           name: 'identity_rating_repair_continuation',
           types: [IDENTITY_RATING_REPAIR_CONTINUATION],
           run: async (event) => {
@@ -151,7 +151,7 @@ export function createSemanticWorkModule(
             };
             await continueIdentityRatingRepair(context.pool, data);
           },
-        },
+        }),
         {
           name: 'identity_epoch_admission_wake',
           types: [IDENTITY_EPOCH_HOME_AVAILABLE],

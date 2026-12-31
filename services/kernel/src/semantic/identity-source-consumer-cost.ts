@@ -481,14 +481,14 @@ export function IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATION() {
 }
 
 /** Installed Core profiles for event-bearing Source commands. Association admits
- * SEMANTIC_ERASURE_PROGRESS and at most two callbacks, including any Account finalizer. */
+ * SEMANTIC_ERASURE_CHECKPOINT and at most two callbacks, including any Account finalizer. */
 export const IDENTITY_SOURCE_WIDER_COMMAND_REQUIREMENTS = Object.freeze({
-  prepare: 'custody insert + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS',
-  checkpoint: 'terminal append + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS',
+  prepare: 'custody insert + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_CHECKPOINT',
+  checkpoint: 'terminal append + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_CHECKPOINT',
   exhaustedReceiving:
-    'single-source-fence: retainIdentityScopeConsumerFence + native commit SQL + SEMANTIC_ERASURE_PROGRESS',
+    'single-source-fence: retainIdentityScopeConsumerFence + native commit SQL + SEMANTIC_ERASURE_CHECKPOINT',
   finish:
-    'terminal append + binding cut + Account technical receiver + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS',
+    'terminal append + binding cut + Account technical receiver + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_CHECKPOINT',
   profile: 'event-callback-source-association',
 });
 

@@ -29,7 +29,7 @@ const sum = (...parts: readonly CommandDispatchPrice[]): CommandDispatchPrice =>
   return Object.freeze({ work: Object.freeze(work), engineRequests: 0 });
 };
 
-export const SOURCE_FENCE_EVENT_TYPE = 'com.rezics.semantic.erasure.progress.v1';
+export const SOURCE_FENCE_EVENT_TYPE = 'com.rezics.semantic.erasure.checkpoint.v1';
 // Full existing catalogue domain, including nil and every UUID version.
 const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function assertSourceFenceAccount(accountId: string): void {
@@ -37,8 +37,18 @@ export function assertSourceFenceAccount(accountId: string): void {
     throw new TypeError('Unsupported Source fence account ID');
 }
 
-/** Fixed compact JSON payload lengths, derived in README; never caller ceilings. */
-export const SOURCE_FENCE_BINDING_BYTES = 281;
+// The account belongs to this invocation alone. Neither its value nor a
+// digest is available to the event serializer, outbox or durable relay.
+const checkpointAccounts = new WeakMap<object, string>();
+export function sourceFenceCheckpoint(accountId: string) {
+  assertSourceFenceAccount(accountId);
+  const checkpoint = Object.freeze({ type: SOURCE_FENCE_EVENT_TYPE, data: Object.freeze({}) });
+  checkpointAccounts.set(checkpoint, accountId);
+  return checkpoint;
+}
+
+/** Fixed compact JSON payload lengths derived in docs/source-fences.md. */
+export const SOURCE_FENCE_BINDING_BYTES = 176;
 export const SOURCE_FENCE_COMMAND_DISPATCH_CONTROLS = Object.freeze({
   accountSelection: price(0, 0, 0, 36),
   checkout: price(0, 0, 0, 0),
@@ -46,12 +56,12 @@ export const SOURCE_FENCE_COMMAND_DISPATCH_CONTROLS = Object.freeze({
   lockTimeout: price(0, 0, 1, 0),
   statementTimeout: price(0, 0, 1, 12),
   time: price(1, 0, 1, 40),
-  eventShape: price(0, 0, 0, 111), // type (39), subject (36), data.accountId (36)
-  eventSerialization: price(0, 0, 0, 52), // actual catalogue JSON round trip
-  eventValidation: price(0, 0, 0, 52), // existing catalogue validation payload
+  eventShape: price(0, 0, 0, 113), // type (41), private account validation (36) and selected binding (36)
+  eventSerialization: price(0, 0, 0, 2), // actual catalogue JSON round trip
+  eventValidation: price(0, 0, 0, 2), // existing catalogue validation payload
   finalStatementTimeout: price(0, 0, 1, 12),
   noEffectFence: price(1, 1, 1, 105, 1),
-  eventFence: price(2, 2, 1, 336, 1), // 281 bindings + 55 returned projection
+  eventFence: price(2, 2, 1, 231, 1), // 176 bindings + 55 returned projection
   finalize: price(0, 0, 0, 0),
   commit: price(0, 0, 1, 0),
   cleanupRollback: price(0, 0, 1, 0),
@@ -136,20 +146,14 @@ export function sourceFenceResponse<T>(
   if (Object.getOwnPropertyDescriptor(input, 'length')?.value !== 1 || Reflect.ownKeys(input).length !== 2) reject();
   const first = Object.getOwnPropertyDescriptor(input, '0');
   if (!first || !('value' in first)) reject();
-  const event = fields(first.value, ['type', 'subject', 'data']);
-  const data = fields(event.data!.value, ['accountId']);
-  if (
-    event.type!.value !== SOURCE_FENCE_EVENT_TYPE ||
-    event.subject!.value !== accountId ||
-    data.accountId!.value !== accountId
-  )
-    reject();
-  // Null prototypes also prevent inherited custom serializers during native binding.
-  const snapshot = Object.assign(Object.create(null), { accountId });
+  const event = fields(first.value, ['type', 'data']);
+  fields(event.data!.value, []);
+  if (event.type!.value !== SOURCE_FENCE_EVENT_TYPE || checkpointAccounts.get(first.value) !== accountId) reject();
+  // A copied or foreign checkpoint cannot authorize even a payload-free fence.
+  checkpointAccounts.delete(first.value);
   const selected = Object.assign(Object.create(null), {
     type: SOURCE_FENCE_EVENT_TYPE,
-    subject: accountId,
-    data: Object.freeze(snapshot),
+    data: Object.freeze(Object.create(null)),
   });
   return Object.freeze({ value: result.value!.value as T, events: Object.freeze([Object.freeze(selected)]) });
 }

@@ -34,6 +34,7 @@ import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
 import { enterCommandGate } from '../../src/command/gate.ts';
+import { sourceFenceCheckpoint } from '../../src/command/dispatch-lifetime-source-fence.ts';
 import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { observeSql, type SqlObserver } from '../content/support/sql-observer.ts';
 
@@ -46,7 +47,7 @@ const foreign = createPool(url);
 const admin = new Pool({ connectionString: url, max: 2 });
 const partition = 3554;
 const account = '00000000-0000-0000-0000-000000000000';
-const type = 'com.rezics.semantic.erasure.progress.v1';
+const type = 'com.rezics.semantic.erasure.checkpoint.v1';
 const begin = 'BEGIN ISOLATION LEVEL SERIALIZABLE';
 const lock = "SET LOCAL lock_timeout = '200ms'";
 const bodySQL = 'SELECT pg_backend_pid() AS pid';
@@ -59,7 +60,7 @@ function observe() {
   return observer;
 }
 const texts = (observer: SqlObserver) => observer.records.map((record) => record.statement);
-const event = (id = account) => ({ type, subject: id, data: { accountId: id } });
+const event = (id = account) => sourceFenceCheckpoint(id);
 const response = <T>(value: T, id = account): CommandResult<T> => ({ value, events: [event(id)] });
 const failed = <T>(promise: Promise<T>) =>
   promise.then(
@@ -87,7 +88,7 @@ function fixture(statements = 8, id = account) {
         nativePoints: 2,
         witnessKeys: 0,
         statements,
-        bytes: 651,
+        bytes: 448,
         emptySeeks: 1,
       },
     },
@@ -194,8 +195,8 @@ test('Source native component and exact catalogue event commit once at the same 
     event_seq: 0,
     event_count: 1,
     type,
-    subject: account,
-    data: { accountId: account },
+    subject: null,
+    data: {},
   });
   expect(stored.rows[0].id).toMatch(/^[0-9a-f-]{36}$/);
   expect(texts(observer).filter((sql) => sql === eventFence)).toHaveLength(1);
@@ -240,6 +241,8 @@ test('Core preserves body value identity without serializing or traversing it', 
 });
 
 const invalid: [string, () => unknown][] = [
+  ['foreign account binding', () => response(1, randomUUID())],
+  ['copied checkpoint', () => ({ value: 1, events: [{ ...event() }] })],
   ['wrong type', () => ({ value: 1, events: [{ ...event(), type: 'com.rezics.semantic.erasure.scheduled.v1' }] })],
   ['wrong subject', () => ({ value: 1, events: [{ ...event(), subject: randomUUID() }] })],
   ['wrong data account', () => ({ value: 1, events: [{ ...event(), data: { accountId: randomUUID() } }] })],
@@ -819,12 +822,12 @@ test('independent literal branch derivation uses max alternatives plus disjoint 
     lockTimeout: [0, 0, 1, 0, 0],
     statementTimeout: [0, 0, 1, 12, 0],
     time: [1, 0, 1, 40, 0],
-    eventShape: [0, 0, 0, 111, 0],
-    eventSerialization: [0, 0, 0, 52, 0],
-    eventValidation: [0, 0, 0, 52, 0],
+    eventShape: [0, 0, 0, 113, 0],
+    eventSerialization: [0, 0, 0, 2, 0],
+    eventValidation: [0, 0, 0, 2, 0],
     finalStatementTimeout: [0, 0, 1, 12, 0],
     noEffectFence: [1, 1, 1, 105, 1],
-    eventFence: [2, 2, 1, 336, 1],
+    eventFence: [2, 2, 1, 231, 1],
     finalize: [0, 0, 0, 0, 0],
     commit: [0, 0, 1, 0, 0],
     cleanupRollback: [0, 0, 1, 0, 0],
@@ -854,7 +857,7 @@ test('independent literal branch derivation uses max alternatives plus disjoint 
     nativePoints: 2,
     witnessKeys: 0,
     statements: 7,
-    bytes: 651,
+    bytes: 448,
     emptySeeks: 1,
   });
   expect(allowance.branches.noEffect.work).toEqual({
@@ -873,13 +876,13 @@ test('independent literal branch derivation uses max alternatives plus disjoint 
   expect(allowance.total.engineRequests).toBe(0);
   const id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
   const encoded = [{ ...event(id), id }];
-  expect(Buffer.byteLength(JSON.stringify(encoded))).toBe(205);
+  expect(Buffer.byteLength(JSON.stringify(encoded))).toBe(108);
   expect(Buffer.byteLength(JSON.stringify([4095, JSON.stringify(encoded), id, null, null]))).toBe(
     SOURCE_FENCE_BINDING_BYTES,
   );
-  expect(SOURCE_FENCE_BINDING_BYTES).toBe(281);
+  expect(SOURCE_FENCE_BINDING_BYTES).toBe(176);
   expect(Buffer.byteLength(JSON.stringify([{ epoch: 2147483647, position: '9223372036854775807' }]))).toBe(55);
-  expect(allowance.components.eventFence.work.bytes).toBe(336);
+  expect(allowance.components.eventFence.work.bytes).toBe(231);
   expect(Object.isFrozen(allowance)).toBe(true);
   expect(Object.isFrozen(allowance.components.eventFence.work)).toBe(true);
 });
