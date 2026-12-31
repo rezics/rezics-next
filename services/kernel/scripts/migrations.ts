@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { resolveBinary } from 'dbmate';
 import { Client } from 'pg';
-import { platformSharedMigrations } from './migration-versions.ts';
+import { platformSharedMigrations, validateKernelMigrationVersions } from './migration-versions.ts';
 
 const directory = resolve(import.meta.dir, '..');
 // src/events/effects.ts launches DBOS on this schema.
@@ -96,28 +96,53 @@ export function migrateExisting(url: string, root = directory): void {
   );
 }
 
-// Check the installation before DBOS or dbmate can write to a misconfigured store.
-async function checkTarget(url: string, target: 'platform' | 'main') {
+type Store = 'platform' | 'main' | 'auth';
+
+// Installation runs before the application schema and SQL loader are available.
+async function inspectTarget(url: string, target: Store, versions?: string[]) {
   const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000, query_timeout: 5000 });
   try {
     await client.connect();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const {
       rows: [state],
     } = await client.query(`SELECT
-     to_regclass('platform_control.installation') IS NOT NULL AS platform,
-     to_regclass('semantic.subject') IS NOT NULL AS main,
-     to_regclass('public."user"') IS NOT NULL OR to_regclass('public.vault_sessions') IS NOT NULL AS foreign_store`);
-    if (state.foreign_store || (target === 'platform' ? state.main : state.platform))
+      to_regclass('platform_control.installation') IS NOT NULL AS platform,
+      to_regclass('semantic.subject') IS NOT NULL AS main,
+      to_regclass('public."user"') IS NOT NULL AS auth,
+      to_regclass('public.vault_sessions') IS NOT NULL AS vault,
+      to_regclass('public.schema_migrations') IS NOT NULL AS ledger`);
+    if (['platform', 'main', 'auth', 'vault'].some((store) => store !== target && state[store]))
       throw Error('Mismatched migration target');
+    if (!versions || !state.ledger) return 0;
+    // Check every selected version. A higher entry cannot prove a late lower version applied.
+    const { rows } = await client.query(
+      'SELECT version FROM public.schema_migrations WHERE version = ANY($1::text[])',
+      [versions],
+    );
+    if (rows.length === versions.length && !state[target]) throw Error('Missing store installation marker');
+    return rows.length;
   } finally {
     await client.end();
   }
 }
 
+export async function migrationLedger(url: string, store: Store) {
+  const inputs = validateKernelMigrationVersions(directory, new Date());
+  const files = store === 'main' ? inputs.Main : store === 'platform' ? inputs.Platform : inputs.Auth;
+  const versions = files.map((path) => {
+    const version = /^(\d+)_/.exec(basename(path))?.[1];
+    if (!version) throw Error('Missing migration version');
+    return version;
+  });
+  if (!versions.length) throw Error('Missing migration inputs');
+  return { store, applied: await inspectTarget(url, store, versions), expected: versions.length };
+}
+
 // Platform selects immutable shared DDL explicitly. A new Main migration never joins
 // an Account deploy through directory discovery. Its own migrations live outside Kernel.
 export async function migratePlatform(url: string, root = directory): Promise<void> {
-  await checkTarget(url, 'platform');
+  await inspectTarget(url, 'platform');
   const database = resolve(root, '../platform/db');
   const shared = platformSharedMigrations(root);
   const stage = mkdtempSync(resolve(tmpdir(), 'rezics-platform-'));
@@ -140,17 +165,19 @@ export async function migratePlatform(url: string, root = directory): Promise<vo
 if (import.meta.main) {
   try {
     const url = process.env.DATABASE_URL;
-    const target = process.argv[2];
+    const ledger = process.argv[2] === 'ledger';
+    const target = process.argv[ledger ? 3 : 2];
     if (
       !url ||
       process.env.NODE_ENV !== 'production' ||
       (target !== 'platform' && target !== 'main') ||
-      process.argv.length !== 3
+      process.argv.length !== (ledger ? 4 : 3)
     )
       throw new Error('Invalid migration environment');
-    if (target === 'platform') await migratePlatform(url);
+    if (ledger) console.log(JSON.stringify(await migrationLedger(url, target)));
+    else if (target === 'platform') await migratePlatform(url);
     else {
-      await checkTarget(url, 'main');
+      await inspectTarget(url, 'main');
       migrateExisting(url);
     }
   } catch {

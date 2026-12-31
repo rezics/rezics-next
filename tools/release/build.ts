@@ -8,6 +8,8 @@ import { candidate, target } from './catalogue.ts';
 const component = target(process.argv[2] ?? '');
 const { GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_RUN_ID } = process.env;
 if (!GITHUB_REPOSITORY || !GITHUB_SHA || !GITHUB_RUN_ID) throw Error('Run the Product build workflow');
+const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+if (!Number.isSafeInteger(attempt) || attempt < 1) throw Error('Missing workflow attempt');
 const output = '.temp/candidate';
 mkdirSync(output, { recursive: true });
 function run(...cmd: string[]) {
@@ -57,7 +59,7 @@ if (component === 'account-web' || component === 'main-web') {
     '--metadata-file',
     metadata,
     '--tag',
-    image + ':' + GITHUB_SHA + '-' + GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT,
+    image + ':' + GITHUB_SHA + '-' + GITHUB_RUN_ID + '-' + attempt,
     '--label',
     'org.opencontainers.image.revision=' + GITHUB_SHA,
     '--label',
@@ -67,6 +69,6 @@ if (component === 'account-web' || component === 'main-web') {
   digest = JSON.parse(readFileSync(metadata, 'utf8'))['containerimage.digest'];
 }
 if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw Error('Missing artifact digest');
-const record = candidate(component, GITHUB_SHA, GITHUB_RUN_ID, digest);
+const record = candidate(component, GITHUB_SHA, GITHUB_RUN_ID, attempt, digest);
 writeFileSync(output + '/candidate.json', JSON.stringify(record, null, 2));
 console.log(record);
