@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 
@@ -9,7 +10,7 @@ export type CataloguePosition = {
   previous: (string | undefined)[];
 };
 export const firstPage: CataloguePosition = { number: 1, cursor: undefined, previous: [] };
-export type PageMovement = 'next' | 'previous' | 'first';
+export type PageMovement = 'next' | 'first' | { previous: string };
 // A fresh read of page one can fail while the old continuation is still expired.
 export type PageFailure =
   | { expired: true; retry: null }
@@ -17,12 +18,13 @@ export type PageFailure =
 
 export function destination(position: CataloguePosition, movement: PageMovement, next: string | null) {
   if (movement === 'first') return firstPage;
-  if (movement === 'previous') {
-    if (!position.previous.length) return;
+  if (typeof movement === 'object') {
+    const index = position.previous.lastIndexOf(movement.previous);
+    if (index < 0) return;
     return {
-      number: position.number - 1,
-      cursor: position.previous.at(-1),
-      previous: position.previous.slice(0, -1),
+      number: position.number - (position.previous.length - index),
+      cursor: movement.previous,
+      previous: position.previous.slice(0, index),
     };
   }
   if (!next || next === position.cursor || position.previous.includes(next)) return;
@@ -53,50 +55,23 @@ export function EpisodePages({
   const messageId = useId();
   const numbers = new Intl.NumberFormat(getLocale());
   const retry = failed?.retry;
-  const available = (direction: PageMovement) => !failed?.expired && retry?.direction !== direction;
   return (
     <div className="space-y-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          data-episode-page
-          tabIndex={-1}
-          className="me-auto scroll-mt-24 font-medium focus-visible:outline-offset-2"
-        >
-          {m.search_window_current({ number: numbers.format(position.number) })}
-        </span>
-        {position.number > 2 && available('first') ? (
-          <Button
-            type="button"
-            className="ui-control"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => move('first')}
-          >
-            {m.library_window_first()}
-          </Button>
-        ) : null}
-        {position.previous.length && available('previous') ? (
-          <Button
-            type="button"
-            className="ui-control"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => move('previous')}
-          >
-            {m.library_window_previous()}
-          </Button>
-        ) : null}
-        {next && available('next') ? (
-          <Button
-            type="button"
-            className="ui-control"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => move('next')}
-          >
-            {m.search_window_next()}
-          </Button>
-        ) : null}
+      <div data-episode-page tabIndex={-1} className="w-fit max-w-full scroll-mt-24 focus-visible:outline-offset-2">
+        {failed?.expired ? (
+          <span>{m.search_window_current({ number: numbers.format(position.number) })}</span>
+        ) : (
+          <VisitedPageNavigation
+            current={position.cursor}
+            offered={next}
+            section={m.library_progress_episodes_heading()}
+            trail={{ page: position.number, prior: position.previous }}
+            busy={disabled}
+            onSelect={(cursor, action) =>
+              move(action === 'previous' && cursor ? { previous: cursor } : action === 'next' ? 'next' : 'first')
+            }
+          />
+        )}
       </div>
       {dirty ? <p role="status">{m.library_progress_episode_page_draft()}</p> : null}
       {failed ? (

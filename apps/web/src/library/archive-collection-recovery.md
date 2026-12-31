@@ -86,11 +86,12 @@ private Collection remain. Expiring evidence does not delete or unpublish that C
 
 ## Revisiting the current Collection
 
-Decision: keep an independent native Collection window with one displayed page, at most eight observed predecessor
-addresses, and one requested or failed address; First is explicit, Back rereads an observed address, and Retry repeats
-the exact failed address without moving recovery outcomes or replaying restore.
+The independent native Collection reader keeps one displayed page, at most eight observed predecessor
+addresses, and one requested or failed address. [Numbered destinations](../../../../docs/design/lists.md)
+reread an observed address, reset to page one or follow the native continuation. Retry repeats the exact failed
+address without moving recovery outcomes or replaying restore.
 
-Next remains available on sparse pages when Native supplies a continuation. No ordinal is inferred across pages;
+Sparse pages can still offer a destination. No member ordinal is inferred across pages. Collection
 members retain the native order within the displayed page, and only Native supplies the Collection member count.
 Each explicit movement makes one existing receiving-Collection read: its metadata read and one bounded 100-member
 read. There is no refill, member hydration, scan or prefetch. Opaque tokens stay unchanged, including an empty token.
@@ -144,7 +145,7 @@ stories label explicit current choices, unsupported archived meaning, sealed mix
 mixed/adopted/unsupported-or-stale/unattempted outcomes.
 Journey tests pin original-archive restart, exact original bytes, opaque sequential cursors, native Collection
 readback and other-member denial. Focused regression source additionally pins three independent Collection addresses,
-exact failed retry, sparse continuation, bounded Back/First, destination/source/viewer replacement, late response
+exact failed retry, sparse continuation, bounded numbered navigation, destination/source/viewer replacement, late response
 retirement, outcome-cursor independence and deliberate keyboard focus. The existing denial assertion now keeps
 recovery results visible and reports the denial within the Collection reader. The native Web owner and other-member walk exports a completed file, restores through the page, and rereads the Collection. Focused Web
 acceptance exercises the mounted journey and bounded/source-session behavior; native HTTP producer acceptance

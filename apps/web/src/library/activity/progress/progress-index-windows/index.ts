@@ -1,3 +1,4 @@
+import { advanceTrail, type PageMove, type PageTrail } from '../../../../search/visited-pages';
 import { progressAddressIssue, type ProgressIndexAddress } from '../progress-address';
 
 export const PROGRESS_INDEX_WINDOW_PREDECESSORS = 8;
@@ -7,20 +8,19 @@ export type ProgressIndexCoordinate = string | null;
 export type ProgressIndexWindowCoordinates = {
   predecessors: ProgressIndexCoordinate[];
   current: ProgressIndexCoordinate;
+  /** Only needed once the cursorless start has fallen out of the bounded history. */
+  page?: number;
 };
-export type ProgressIndexWindowMove = 'previous' | 'first' | 'more' | 'refresh';
 export type ProgressIndexWindowTarget = {
   id: string;
-  kind: ProgressIndexWindowMove;
+  kind: PageMove;
   from: ProgressIndexCoordinate;
   to: ProgressIndexCoordinate;
   sourceLocation: string | undefined;
   sourceRead: string;
   keyboard: boolean;
 };
-export type ProgressIndexWindowState = {
-  predecessors: ProgressIndexCoordinate[];
-  current: ProgressIndexCoordinate | undefined;
+export type ProgressIndexWindowState = ProgressIndexWindowCoordinates & {
   identity: string;
   staged?: ProgressIndexWindowTarget | undefined;
   lastMovement?: string | undefined;
@@ -47,8 +47,28 @@ export function isProgressIndexCoordinate(value: unknown): value is ProgressInde
 export function progressIndexWindowCoordinates(value: unknown): ProgressIndexWindowCoordinates | undefined {
   const raw = record(value);
   if (!raw || !Array.isArray(raw.predecessors) || raw.predecessors.length > PROGRESS_INDEX_WINDOW_PREDECESSORS) return;
-  if (!raw.predecessors.every(isProgressIndexCoordinate) || !isProgressIndexCoordinate(raw.current)) return;
-  return { predecessors: [...raw.predecessors], current: raw.current };
+  const predecessors = [...raw.predecessors];
+  if (!predecessors.every(isProgressIndexCoordinate) || !isProgressIndexCoordinate(raw.current)) return;
+  if (new Set([...predecessors, raw.current]).size !== predecessors.length + 1) return;
+  if ((raw.current === null && predecessors.length) || predecessors.indexOf(null) > 0) return;
+  if (raw.page === undefined) return { predecessors, current: raw.current };
+  if (
+    raw.current === null ||
+    predecessors[0] === null ||
+    typeof raw.page !== 'number' ||
+    !Number.isSafeInteger(raw.page) ||
+    raw.page <= predecessors.length + 1 ||
+    raw.page >= Number.MAX_SAFE_INTEGER
+  )
+    return;
+  return { predecessors, current: raw.current, page: raw.page };
+}
+
+export function progressIndexTrail({ current, predecessors, page }: ProgressIndexWindowCoordinates): PageTrail {
+  return {
+    page: current === null ? 1 : predecessors[0] === null ? predecessors.length + 1 : (page ?? null),
+    prior: predecessors.map((cursor) => cursor ?? undefined),
+  };
 }
 
 export function progressIndexWindowRouteState(value: unknown): ProgressIndexWindowRouteState | undefined {
@@ -69,8 +89,12 @@ export function progressIndexWindowRouteState(value: unknown): ProgressIndexWind
 export function progressIndexWindowSnapshot(
   state: ProgressIndexWindowState | undefined,
 ): ProgressIndexWindowCoordinates | undefined {
-  if (!state || state.staged || state.current === undefined) return;
-  return { predecessors: state.predecessors.slice(-PROGRESS_INDEX_WINDOW_PREDECESSORS), current: state.current };
+  if (!state || state.staged) return;
+  return {
+    predecessors: state.predecessors.slice(-PROGRESS_INDEX_WINDOW_PREDECESSORS),
+    current: state.current,
+    ...(state.page === undefined ? {} : { page: state.page }),
+  };
 }
 
 export function startProgressIndexWindows(
@@ -91,7 +115,7 @@ function withLastMovement(
   next: Omit<ProgressIndexWindowState, 'staged' | 'lastMovement'>,
   target: ProgressIndexWindowTarget | undefined,
 ): ProgressIndexWindowState {
-  return target?.keyboard && target.kind !== 'refresh' ? { ...next, lastMovement: target.id } : next;
+  return target?.keyboard ? { ...next, lastMovement: target.id } : next;
 }
 
 /** Admit only the staged address after the exact current native page succeeded. */
@@ -114,28 +138,28 @@ export function admitProgressIndexWindow(
     return withLastMovement({ identity: input.identity, predecessors: [], current: null }, target);
   }
   if (target) {
-    if (state.current === undefined) return state;
-    if (input.move !== target.id || input.requested !== target.to) return state;
+    if (input.move !== target.id || state.current !== target.from || input.requested !== target.to) return state;
     if (input.requested !== input.admitted) return state;
-    if (target.kind === 'refresh')
-      return { identity: state.identity, predecessors: state.predecessors, current: state.current };
-    if (target.kind === 'first')
-      return withLastMovement({ identity: input.identity, predecessors: [], current: null }, target);
-    if (target.kind === 'previous')
-      return withLastMovement(
-        { identity: input.identity, predecessors: state.predecessors.slice(0, -1), current: input.admitted },
-        target,
-      );
+    if ((target.kind === 'first') !== (target.to === null)) return state;
+    if (target.kind === 'previous' && !state.predecessors.includes(target.to)) return state;
+    if (target.kind === 'next' && (target.to === state.current || state.predecessors.includes(target.to))) return state;
+    const trail = advanceTrail(
+      progressIndexTrail(state),
+      state.current ?? undefined,
+      input.admitted ?? undefined,
+      target.kind,
+      PROGRESS_INDEX_WINDOW_PREDECESSORS,
+    );
     return withLastMovement(
       {
         identity: input.identity,
-        predecessors: [...state.predecessors, state.current].slice(-PROGRESS_INDEX_WINDOW_PREDECESSORS),
+        predecessors: trail.prior.map((cursor) => cursor ?? null),
         current: input.admitted,
+        ...(trail.page !== null && trail.page > trail.prior.length + 1 ? { page: trail.page } : {}),
       },
       target,
     );
   }
-  if (state.current === undefined) return { identity: input.identity, predecessors: [], current: input.admitted };
   return state;
 }
 

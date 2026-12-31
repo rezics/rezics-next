@@ -882,6 +882,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, host.composedAccess),
       ));
   personalLibraryRoutes(app, {
+    viewerPersonalActions,
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
     ...(dependencies.loanHttpWork === undefined ? {} : { loanHttpWork: dependencies.loanHttpWork }),
     routeKey: dependencies.routeKey,

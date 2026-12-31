@@ -807,15 +807,23 @@ test('retained Context Next and choice callbacks cannot dispatch after query/pag
     await click(mounted.host, m.provider_scope_find());
     await until(
       () =>
-        !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.setup_context_next()),
+        !![...mounted.host.querySelectorAll('button')].find(
+          (entry) =>
+            entry.getAttribute('aria-label') ===
+            [m.search_window_next(), m.library_window_number({ page: 2 }), m.setup_context_results_label()].join(' · '),
+        ),
     );
-    const next = retained(button(mounted.host, m.setup_context_next()), 'onClick');
+    const target = button(
+      mounted.host,
+      [m.search_window_next(), m.library_window_number({ page: 2 }), m.setup_context_results_label()].join(' · '),
+    );
+    const next = retained(target, 'onClick');
     const choose = retained(button(mounted.host, m.provider_scope_choose()), 'onClick');
     await field(mounted.host, m.provider_scope_search(), 'New query');
     await field(mounted.host, m.provider_scope_search(), '');
     const before = fixture.calls.length;
     await act(async () => {
-      next();
+      next({ currentTarget: target, detail: 1 });
       choose();
     });
     expect(fixture.calls.length).toBe(before);
@@ -842,7 +850,10 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     await click(host, m.provider_scope_find());
     await until(() => host.textContent!.includes(m.provider_scope_empty()));
     fixture.setDirectory([fixture.editorial, twin]);
-    await click(host, m.setup_context_next());
+    await click(
+      host,
+      [m.search_window_next(), m.library_window_number({ page: 2 }), m.setup_context_results_label()].join(' · '),
+    );
     await until(() => host.textContent!.includes(twinCode));
     const choices = [...host.querySelectorAll('li')].filter((row) => row.textContent?.includes('Book editors'));
     expect(choices).toHaveLength(2);
@@ -881,7 +892,10 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     expect(host.querySelector('li[aria-current="true"]')?.textContent).toContain(chosenCode);
     expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
     fixture.setDirectory([], cursor);
-    await click(host, m.rwqueuechoice_previous());
+    await click(
+      host,
+      [m.search_window_previous(), m.library_window_number({ page: 1 }), m.setup_context_results_label()].join(' · '),
+    );
     await until(() => host.textContent!.includes(m.provider_scope_empty()));
     expect(searches().at(-1)).toEqual({ query: 'Book' });
     await click(host, m.prq_cancel());

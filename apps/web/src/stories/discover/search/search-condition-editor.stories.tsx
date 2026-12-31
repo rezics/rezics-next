@@ -44,13 +44,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function NestedPage() {
-  return <PageStory visitor="Signed Out" path={discoverySearchHref(getLocale(), { ...state, cursor: undefined })} />;
+  return <PageStory path={discoverySearchHref(getLocale(), { ...state, cursor: undefined })} />;
 }
 
 function VisualNovelPage({ saved }: { saved: string }) {
   return (
     <PageStory
-      visitor="Signed Out"
       path={discoverySearchHref(getLocale(), searchLoaderDeps({ condition: JSON.stringify({ saved }) }))}
     />
   );

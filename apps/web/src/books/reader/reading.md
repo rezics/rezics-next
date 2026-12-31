@@ -270,9 +270,14 @@ address travels independently of `returnParent`, `returnCursor` and chooser retu
 again on return. An invalid work return is discarded and the exact chapter can still open. Studio supplies exact
 public release links from its publication surface. The reader owns its outline and uses the installed Library checkpoint port.
 
-[ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline
-and standalone publication chooser. The route supplies links with exact continuation addresses. The reader outline keeps
-its requesting-row focus marker. The controls wrap and use a 44-pixel minimum target height on narrow screens.
+[ContentsPagination](contents-pagination.tsx) numbers the windows of up to 20 rows already revealed in one
+outline branch. A page number, Page Up or Page Down within its controls, or a jump through an ellipsis
+revisits those rows locally. **More in this level** at the end reads the next native continuation, which
+can be empty. Retry repeats the exact failed read. The reader keeps each chapter’s original return cursor.
+
+The publication chooser uses [visited page links](../../search/visited-page-navigation.tsx) with exact
+addresses. From a shared continuation whose number is unknown, use First page to restart or follow
+the offered next link. See [chooser bounds and return](verification.md#bounds-and-evidence).
 
 ## Reading display preferences
 

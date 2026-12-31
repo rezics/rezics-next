@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useRef } from 'react';
 import { ResourceDetails } from '../resource-details';
@@ -150,17 +151,20 @@ export function HostedReleaseComparisonView({
       ) : null}
       {(comparison.kind === 'ready' || (comparison.kind === 'failed' && !stale)) && (
         <div className="flex flex-wrap items-start gap-3 empty:hidden">
-          {comparison.kind === 'ready' && comparison.page.nextCursor !== null ? (
-            <Button className={control} variant="outline" onClick={() => void visit.readComparison('next')}>
-              {copy.next}
-            </Button>
-          ) : null}
+          {comparison.kind === 'ready' && (
+            <VersionPages
+              section={copy.heading}
+              navigation={comparison.navigation}
+              next={comparison.page.nextCursor}
+              onMove={(movement) => void visit.readComparison(movement)}
+            />
+          )}
           {comparison.kind === 'failed' ? (
             <Button className={control} variant="outline" onClick={() => void visit.readComparison('retry')}>
               {copy.retry}
             </Button>
           ) : null}
-          {comparison.cursor !== null ? (
+          {comparison.kind === 'failed' && comparison.cursor !== null ? (
             <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
               {copy.back}
             </Button>

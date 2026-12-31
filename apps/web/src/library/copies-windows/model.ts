@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail } from '../../search/visited-pages';
 import type { CopiesAddress } from '../copies-query';
 import type { CopiesPageData } from '../copies-read';
 
@@ -8,6 +9,7 @@ export type CopiesWindowsState = {
   routeCursor: string | null;
   current: string | null | undefined;
   predecessors: (string | null)[];
+  page: number | null;
   reader: string;
   viewer: number;
   pending: {
@@ -40,6 +42,7 @@ function blank(address: CopiesAddress, reader: string, viewer: number): CopiesWi
     routeCursor: address.cursor,
     current: undefined,
     predecessors: [],
+    page: startTrail(address.cursor ?? undefined).page,
     reader,
     viewer,
     pending: null,
@@ -108,7 +111,7 @@ export function stageCopiesWindowMove(
   focus: boolean,
 ): CopiesWindowsState {
   if (state.pending || state.current === undefined || state.base !== base(address) || address.issue) return state;
-  if (move === 'previous' && state.predecessors.at(-1) !== target) return state;
+  if (move === 'previous' && !state.predecessors.includes(target)) return state;
   if (move === 'first' && (target !== null || state.current === null)) return state;
   if (move === 'more' && (typeof target !== 'string' || !target)) return state;
   if (target === address.cursor) return state;
@@ -123,12 +126,6 @@ export function stageCopiesWindowMove(
       focus,
     },
   };
-}
-
-function pushPredecessor(predecessors: (string | null)[], cursor: string | null) {
-  const result = [...predecessors, cursor];
-  while (result.filter((value) => value !== null).length > 8) result.shift();
-  return result;
 }
 
 export function admitCopiesWindowRead(
@@ -146,7 +143,7 @@ export function admitCopiesWindowRead(
   }
 
   if (page.cursorRestarted) {
-    return { state: { ...blank(address, reader, viewer), current: null }, focus: false };
+    return { state: { ...blank(address, reader, viewer), current: null, page: 1 }, focus: false };
   }
 
   const pending = state.pending;
@@ -157,16 +154,23 @@ export function admitCopiesWindowRead(
     pending.sourceReader === state.reader &&
     pending.from === state.current
   ) {
-    let predecessors = state.predecessors;
-    if (pending.move === 'previous') predecessors = predecessors.slice(0, -1);
-    else if (pending.move === 'first') predecessors = [];
-    else predecessors = pushPredecessor(predecessors, pending.from);
+    // Retain at most eight cursor addresses plus the origin.
+    const prior = state.predecessors.map((cursor) => cursor ?? undefined);
+    const trail = advanceTrail(
+      { page: state.page, prior },
+      pending.from ?? undefined,
+      pending.target ?? undefined,
+      pending.move === 'more' ? 'next' : pending.move,
+      prior[0] === undefined && prior.length < 9 ? 9 : 8,
+    );
+    const predecessors = trail.prior.map((cursor) => cursor ?? null);
     return {
       state: {
         ...state,
         routeCursor: address.cursor,
         current: address.cursor,
         predecessors,
+        page: trail.page,
         reader,
         pending: null,
       },

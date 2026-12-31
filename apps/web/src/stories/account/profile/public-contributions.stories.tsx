@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import { ReadingVisit, interruptReading, admittedReading, restoreReading } from './reading-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -249,7 +250,7 @@ async function openLaterActivity(
       ),
     );
   }
-  const next = await within(await posts()).findByRole('link', { name: m.threads_next_page() });
+  const next = await within(await posts()).findByRole('link', { name: visitedPageName('next') });
   const cursor = initial === 'oldest' ? 'oldest/next' : activityReturnCursor;
   const laterHref = `/${getLocale()}/@${activityReturnProfile.handle}/posts?${activityQuery}${initial === 'oldest' ? '&order=oldest' : ''}&cursor=${encodeURIComponent(cursor)}${activityFragment}`;
   await expect(next).toHaveAttribute('href', laterHref);
@@ -334,7 +335,7 @@ export const RoutedSparseReplies: Story = {
     checkOrigin();
     const region = within(await posts());
     await expect(region.queryByText(m.home_feed_sparse())).toBeNull();
-    const previous = region.getByRole('link', { name: m.public_account_previous_page() });
+    const previous = region.getByRole('link', { name: visitedPageName('previous') });
     previous.focus();
     await context.userEvent.keyboard('{Enter}');
     await waitFor(async () => expect(within(await posts()).getByText(m.home_feed_sparse())).toBeVisible());
@@ -688,7 +689,7 @@ export const DedicatedSparseContinuation: Story = {
     await contributionsReady(canvasElement);
     await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(0);
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!;
-    await expect(within(section).getByRole('link', { name: m.threads_next_page() })).toHaveAttribute(
+    await expect(await within(section).findByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       '?cursor=signed%2B%2F%3Dnext',
     );
@@ -863,8 +864,8 @@ export const LargeCollectionsPagination: Story = {
     const second = largeProfileCollections(first.next)!;
     const initialTitle = first.collections[0]!.title;
     const secondTitle = second.collections[0]!.title;
-    const nextName = m.threads_next_page();
-    const previousName = m.prq_previous();
+    const nextName = visitedPageName('next');
+    const previousName = visitedPageName('previous');
     const section = () => within(canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!);
     const next = async () => {
       const link = await section().findByRole('link', { name: nextName });

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { readCorrectionActions } from '../../../features/catalogue/statement-editor';
 import { candidateContext } from '../../../features/catalogue/candidate-context';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
@@ -414,7 +415,7 @@ export const LaterSource: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.classification_browse_selected() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.subject_connections_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await expect(await canvas.findByText('Wind magic')).toBeVisible();
     await expect(canvas.queryByText('Navigator')).toBeNull();
   },

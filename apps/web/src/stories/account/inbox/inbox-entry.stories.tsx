@@ -13,6 +13,7 @@ import { PageStory, PatternStory } from '../../page';
 const meta = {
   title: 'Account/Inbox/Inbox Entry',
   id: 'pages-account-inbox-entry',
+  globals: { visitor: 'member' },
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -48,7 +49,6 @@ function SessionTransportExample({ scenario }: { scenario: Scenario }) {
           attempts++;
           if (scenario === 'pending') return pending;
           if (scenario === 'recovered' && attempts > 1) return existing.signedIn();
-          // The existing Storybook envelope adapter leaves no subject after this failure.
           // The real viewer gate must stay closed until the original stub succeeds.
           throw new Error('Illustrative session dependency unavailable');
         },
@@ -70,14 +70,15 @@ function SessionTransportExample({ scenario }: { scenario: Scenario }) {
 
 function SessionExample({ scenario }: { scenario: Scenario }) {
   return (
-    <PatternStory visitor="Signed In" path="/inbox?fixture=mixed">
+    <PatternStory path="/inbox?fixture=mixed">
       <SessionTransportExample scenario={scenario} />
     </PatternStory>
   );
 }
 
 export const SignedOut: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/inbox?from=navigation" />,
+  globals: { visitor: 'guest' },
+  render: () => <PageStory path="/inbox?from=navigation" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const main = within(await view.findByRole('main'));

@@ -108,8 +108,8 @@ export function BangumiReviewPage({
       ) : (
         <ImportPageNavigation
           position={snap.position}
-          hasNext={snap.next !== null}
-          nextLabel={m.library_bangumi_next_page()}
+          coordinate={snap.after}
+          next={snap.next}
           busy={navigationLocked || snap.cancelled}
           onFirst={onFirst}
           onPrevious={onPrevious}

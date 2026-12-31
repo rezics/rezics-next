@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
@@ -812,7 +813,7 @@ export const LargeRatingDirectories: Story = {
     const controls = await within(canvasElement.ownerDocument.body).findByRole('group', {
       name: m.home_question_label(),
     });
-    await within(controls).findByRole('button', { name: m.threads_next_page() });
+    await within(controls).findByRole('button', { name: visitedPageName('next') });
     await canvasElement.ownerDocument.fonts.ready;
     controls.scrollIntoView({ block: 'center', behavior: 'instant' });
   },
@@ -839,8 +840,8 @@ export const LargeRatingDirectoryPagination: Story = {
     const offered = await openOptions(question, firstQuestion.label, firstPage);
     await userEvent.click(offered.option);
     const questionControls = within(view.getByRole('group', { name: m.home_question_label() }));
-    await expect(questionControls.queryByRole('button', { name: m.public_account_previous_page() })).toBeNull();
-    await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
+    await expect(questionControls.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    await userEvent.click(questionControls.getByRole('button', { name: visitedPageName('next') }));
     const moreQuestions = await openOptions(question, manyQuestions[directoryPageSize]!.label, firstPage + 1);
     await expect(moreQuestions.list.queryByRole('option', { name: manyQuestions[1]!.label })).toBeNull();
     await userEvent.keyboard('{Escape}');
@@ -848,10 +849,10 @@ export const LargeRatingDirectoryPagination: Story = {
     await expect(question).toHaveTextContent(firstQuestion.label);
 
     // Page three contains only release questions. Keep the pinned work question and the way forward.
-    await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(questionControls.getByRole('button', { name: visitedPageName('next') }));
     await openOptions(question, firstQuestion.label, 2);
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(questionControls.getByRole('button', { name: visitedPageName('next') }));
     await openOptions(question, manyQuestions.at(-1)!.label, 3);
     await userEvent.keyboard('{Escape}');
 
@@ -859,20 +860,20 @@ export const LargeRatingDirectoryPagination: Story = {
     await userEvent.click(realms.option);
     await view.findByRole('search', { name: m.rating_personal_prefix() });
     const sourceControls = within(view.getByRole('group', { name: m.review_rating_source() }));
-    await userEvent.click(sourceControls.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(sourceControls.getByRole('button', { name: visitedPageName('next') }));
     const moreRealms = await openOptions(source, manyRealms[directoryPageSize]!.name, firstPage + 1);
     await expect(moreRealms.list.queryByRole('option', { name: manyRealms[1]!.name })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(source).toHaveFocus());
     await expect(source).toHaveTextContent(firstRealm.name);
 
-    await userEvent.click(sourceControls.getByRole('button', { name: m.public_account_previous_page() }));
+    await userEvent.click(sourceControls.getByRole('button', { name: visitedPageName('previous') }));
     await openOptions(source, manyRealms[1]!.name, firstPage);
     await userEvent.keyboard('{Escape}');
 
     // Moving the membership cursor must not change the pinned question source.
     const guild = within(await view.findByRole('group', { name: m.home_question_label() }));
-    await userEvent.click(await guild.findByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(await guild.findByRole('button', { name: visitedPageName('next') }));
     const pick = view.getByRole('combobox', { name: m.home_question_label() });
     await chooseSelectOptionByName(pick, /supporting cast/);
     await expect(await view.findByText(m.library_my_ratings_review_missing())).toBeVisible();
@@ -911,7 +912,7 @@ export const PersonalReviewContinuation: Story = {
     const trigger = await within(canvasElement).findByRole('button', { name }, { timeout: 10_000 });
     await userEvent.click(trigger);
     const chooser = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
-    await userEvent.click(await chooser.findByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(await chooser.findByRole('button', { name: visitedPageName('next') }));
     const review = await chooser.findByRole('link', { name: new RegExp(reviewTitle) });
     await expect(review).toHaveTextContent(questions[1].realmLabel);
     const address = new URL(review.getAttribute('href')!, window.location.origin);

@@ -18,7 +18,9 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component metadata and local story IDs.
 
-The Web manager forwards the user's toolbar globals to each ready child preview, including on direct links.
+The Web manager forwards supported toolbar choices to each ready child preview, including on direct links.
+In Web and Account Web, use the [Visitor toolbar](../../../docs/development/storybook/preview.md#visitor)
+to start the same visit signed in or as a guest. Named access scenarios retain their fixtures.
 Use the preview locale for interface copy. Keep authored content, explicit language examples and custom
 control values intact. Scripted interactions that require a specific language can pin it in story globals.
 The UI catalogue reads editor labels from Web message files at startup. Restart it after editing those files.
@@ -112,7 +114,7 @@ Run `task visual-review:gallery` to build and browse a snapshot of the full cata
 and illustrative states. The command prints a loopback URL. Choose another port with
 `task visual-review:gallery -- --port 6010`. For live component edits, run `task visual-review:all`.
 
-In **Site Shell → Review Tools → Route Review**, enter an application path in Controls and choose a visitor.
+In **Site Shell → Review Tools → Route Review**, enter an application path in Controls and choose a visitor in the toolbar.
 For example, open `/orders` signed in to compare three payment states and follow an order to its receipt.
 A direct iframe link can also provide the URL-encoded application path in the `entry` query parameter.
 A route with no matching record shows its normal unavailable or empty state.

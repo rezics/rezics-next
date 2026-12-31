@@ -1,69 +1,39 @@
-import type { MouseEventHandler } from 'react';
-import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import type { MouseEvent } from 'react';
 import { m } from '../../../../paraglide/messages.js';
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import type { useEditionWindow } from './window';
 
-type Turn =
-  | { href: string; first?: boolean; onClick: MouseEventHandler<HTMLAnchorElement> }
-  | { onClick: MouseEventHandler<HTMLButtonElement> };
-
-/** A direct cursor can have no known ordinal. Only the current reading supplies neighbouring addresses. */
+/** A returned release may have a native cursor without any known ordinal. */
 export function ReleaseNavigation({
   locale,
-  busy,
-  previous,
+  window,
   next,
-  page,
-  statusId,
+  request,
 }: {
   locale: string;
-  busy: boolean;
-  previous: Turn | undefined;
-  next: Turn | undefined;
-  page: number | undefined;
-  statusId?: string;
+  window: ReturnType<typeof useEditionWindow>;
+  next: string | undefined;
+  request: (
+    operation: () => Promise<boolean>,
+  ) => (event: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>) => void;
 }) {
-  const o = { locale: locale as never };
-  function action(direction: 'previous' | 'next', turn: Turn | undefined) {
-    const label = direction === 'previous' ? m.subject_connections_previous({}, o) : m.subject_connections_next({}, o);
-    if (turn && 'href' in turn) {
-      return (
-        <PageLink
-          {...(turn.first ? { rel: 'first' } : { direction })}
-          href={turn.href}
-          onClick={busy ? (event) => event.preventDefault() : turn.onClick}
-          aria-disabled={busy}
-          aria-describedby={statusId}
-          data-slot={direction === 'next' ? 'continue-group' : undefined}
-        >
-          {turn.first ? m.subject_relation_restart({}, o) : label}
-        </PageLink>
-      );
-    }
-    return (
-      <PageButton
-        direction={direction}
-        disabled={!turn || busy}
-        onClick={turn?.onClick}
-        aria-label={direction === 'previous' ? m.game_reader_previous({}, o) : undefined}
-      >
-        {label}
-      </PageButton>
-    );
-  }
   return (
-    <div className="@container/releases">
-      <PageNavigation
-        aria-label={m.subject_releases({}, o)}
-        className="@max-[22rem]/releases:[&_:is(button,a)>span]:sr-only"
-      >
-        {action('previous', previous)}
-        <PagePosition>
-          {page === undefined
-            ? m.subject_connections_current_page({}, o)
-            : m.subject_connections_page_status({ page }, o)}
-        </PagePosition>
-        {action('next', next)}
-      </PageNavigation>
-    </div>
+    <VisitedPageNavigation
+      locale={locale}
+      section={m.subject_releases({}, { locale: locale as never })}
+      busy={window.busy}
+      current={window.requested.cursor}
+      offered={next}
+      trail={{ page: window.pageNumber ?? null, prior: window.history.map((cursor) => cursor ?? undefined) }}
+      onSelect={(target, direction, trigger, fromKeyboard) => {
+        const operation =
+          direction === 'next' && target
+            ? () => window.next(target)
+            : direction === 'first'
+              ? window.start
+              : () => window.back(target);
+        request(operation)({ currentTarget: trigger, detail: fromKeyboard ? 0 : 1 });
+      }}
+    />
   );
 }

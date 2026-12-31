@@ -1,9 +1,10 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { activeFilterClass } from '@rezics/ui/filter-panel';
 import { cn } from '@rezics/ui/utils';
 import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
-import { ShelfPagination, VisitedPages } from './shelf-pagination';
+import { ShelfPagination } from './shelf-pagination';
 import { PageLink, PageNavigation } from '@rezics/ui/page-navigation';
 import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { useStatusFile } from './status-file';
@@ -160,9 +161,7 @@ function ShelfCollectionRecovery({
 
 export type LabelShelfWindowLink = { href: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
 export type LabelShelfWindowLinks = {
-  number?: number | undefined;
-  visited?: (string | null)[];
-  choose?: (position: string | null, control: HTMLButtonElement) => void;
+  navigation?: ReactNode;
   previous?: LabelShelfWindowLink;
   first?: LabelShelfWindowLink;
   next?: LabelShelfWindowLink;
@@ -170,11 +169,12 @@ export type LabelShelfWindowLinks = {
 };
 
 function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
+  if (links.navigation) return links.navigation;
   if (!links.previous && !links.first && !links.next && !links.retry) return null;
   return (
     <PageNavigation aria-label={m.library_labels_heading()}>
       <PaginationContent className="flex-wrap justify-center">
-        {links.first && !links.visited?.includes(null) && links.first.href !== links.previous?.href && (
+        {links.first && links.first.href !== links.previous?.href && (
           <PaginationItem>
             <PageLink {...links.first}>{m.library_label_first_page()}</PageLink>
           </PaginationItem>
@@ -186,7 +186,6 @@ function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
             </PageLink>
           </PaginationItem>
         )}
-        {links.number && <VisitedPages current={links.number} visited={links.visited} choose={links.choose} />}
         {links.next && (
           <PaginationItem>
             <PageLink direction="next" {...links.next}>
@@ -322,6 +321,7 @@ export function PersonalLibraryPage({
     page.readState ? null : (
       <ShelfPagination
         top={top}
+        cursor={effectiveCursor}
         next={page.next}
         controls={windowControls}
         locale={locale}
@@ -636,7 +636,7 @@ export function PersonalLibraryPage({
         ) : null}
         {numbered && numbered.through < numbered.pages ? (
           <p className="w-full text-center text-sm text-muted-foreground">
-            {m.library_window_direct_limit({ last: numbered.through })}
+            {pageDescription} · {m.library_window_direct_limit({ last: numbered.through })}
           </p>
         ) : null}
       </>
@@ -960,8 +960,15 @@ export function LabelShelfPage({
   };
   const linksFor = (label: string, next: string | null): LabelShelfWindowLinks =>
     windowLinks ?? {
-      ...(currentCursor ? { first: { href: firstHref(label) } } : {}),
-      ...(next ? { next: { href: shelfHref(locale, { ...view(label), cursor: next }) } } : {}),
+      navigation: (
+        <VisitedPageNavigation
+          section={m.library_labels_heading()}
+          locale={locale}
+          current={currentCursor ?? undefined}
+          offered={next}
+          href={(cursor) => (cursor ? shelfHref(locale, { ...view(label), cursor }) : firstHref(label))}
+        />
+      ),
     };
   if (page.state === 'cursor-rejected') {
     return (

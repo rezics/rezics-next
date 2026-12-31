@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail } from '../search/visited-pages';
 import { DocumentMenu } from '../features/document-menu';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
@@ -171,7 +173,7 @@ export function LabelsPageView({
   refresh,
   originating,
   cursor,
-  canPrevious = false,
+  windowTrail,
   windowBusy = false,
   onWindowMove,
   windowReceipt,
@@ -187,9 +189,14 @@ export function LabelsPageView({
   refresh?: () => Promise<LabelsPage | null>;
   originating?: ManagementGuard | undefined;
   cursor?: string;
-  canPrevious?: boolean;
+  windowTrail?: PageTrail;
   windowBusy?: boolean;
-  onWindowMove?: (direction: LabelsWindowDirection, restoreHeadingFocus: boolean, receipt?: LabelUndoReceipt) => void;
+  onWindowMove?: (
+    direction: LabelsWindowDirection,
+    restoreHeadingFocus: boolean,
+    receipt?: LabelUndoReceipt,
+    requested?: string,
+  ) => void;
   windowReceipt?: LabelUndoReceipt | undefined;
   onReceiptChange?: (receipt: LabelUndoReceipt | undefined) => void;
   retryCurrent?: () => void;
@@ -246,7 +253,7 @@ export function LabelsPageView({
     target?.focus();
     target?.scrollIntoView?.({ block: 'nearest' });
   }, [busy, page]);
-  const keyboardIntent = useRef<LabelsWindowDirection | null>(null);
+  const keyboardIntent = useRef<HTMLButtonElement | null>(null);
   const onWindowMoveRef = useRef(onWindowMove);
   onWindowMoveRef.current = onWindowMove;
   const actionTriggers = useRef(new Map<string, HTMLButtonElement>());
@@ -326,11 +333,23 @@ export function LabelsPageView({
           : createField.current,
   });
   const unresolvedCommand = [...attempts.current.values()].some((attempt) => attempt.unresolved);
-  function movementControl(direction: LabelsWindowDirection, label: string, href: string | (() => string)) {
+  function leave(direction: LabelsWindowDirection, trigger: HTMLButtonElement, target?: string, keyboard = false) {
+    const restoreHeadingFocus =
+      (keyboardIntent.current === trigger || (keyboard && trigger.getAttribute('aria-expanded') !== null)) &&
+      trigger.ownerDocument.activeElement === trigger;
+    keyboardIntent.current = null;
+    void navigation.leave(() => {
+      if (!alive() || busy || windowBusy || unresolvedCommand) return;
+      return onWindowMoveRef.current?.(direction, restoreHeadingFocus, deletionReceipt(latestPage.current), target);
+    });
+  }
+  function restartControl() {
+    const label = m.library_collections_first_page();
+
     if (!onWindowMove)
       return (
         <a
-          href={typeof href === 'string' ? href : href()}
+          href={firstPagePath}
           className={buttonVariants({ variant: 'outline', className: actionClass })}
           onClick={(event) => {
             if (!alive()) event.preventDefault();
@@ -346,20 +365,13 @@ export function LabelsPageView({
         className={actionClass}
         disabled={busy || windowBusy || unresolvedCommand || !alive()}
         onKeyDown={(event) => {
-          if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) keyboardIntent.current = direction;
+          if (!event.repeat && (event.key === 'Enter' || event.key === ' '))
+            keyboardIntent.current = event.currentTarget;
         }}
         onBlur={() => {
-          if (keyboardIntent.current === direction) keyboardIntent.current = null;
-        }}
-        onClick={(event) => {
-          const restoreHeadingFocus =
-            keyboardIntent.current === direction && document.activeElement === event.currentTarget;
           keyboardIntent.current = null;
-          void navigation.leave(() => {
-            if (!alive() || busy || windowBusy || unresolvedCommand) return;
-            return onWindowMoveRef.current?.(direction, restoreHeadingFocus, deletionReceipt(latestPage.current));
-          });
         }}
+        onClick={(event) => leave('first', event.currentTarget)}
       >
         {label}
       </Button>
@@ -838,9 +850,7 @@ export function LabelsPageView({
                   {m.subject_view_retry()}
                 </a>
               ) : null}
-              {cursorRecovery && cursor !== undefined
-                ? movementControl('first', m.library_collections_first_page(), () => firstPagePath)
-                : null}
+              {cursorRecovery && cursor !== undefined ? restartControl() : null}
             </nav>
           </>
         }
@@ -1175,8 +1185,20 @@ export function LabelsPageView({
           </DialogContent>
         </Dialog>
       ) : null}
-      {cursor !== undefined || page.next || canPrevious || cursorRecovery ? (
-        <nav aria-label={m.library_labels_heading()} className="flex flex-wrap gap-2">
+      {cursor !== undefined || page.next || cursorRecovery ? (
+        <div
+          className="flex flex-wrap gap-2"
+          onKeyDownCapture={(event) => {
+            const button = (event.target as HTMLElement).closest('button');
+            keyboardIntent.current = !event.repeat && (event.key === 'Enter' || event.key === ' ') ? button : null;
+          }}
+          onPointerDownCapture={() => {
+            keyboardIntent.current = null;
+          }}
+          onBlurCapture={() => {
+            keyboardIntent.current = null;
+          }}
+        >
           {staleCursor && retryCurrent ? (
             <Button
               type="button"
@@ -1190,21 +1212,34 @@ export function LabelsPageView({
               {m.subject_view_retry()}
             </Button>
           ) : null}
-          {!staleCursor && canPrevious
-            ? movementControl('previous', m.library_labels_previous(), () => firstPagePath)
-            : null}
-          {cursor !== undefined || cursorRecovery
-            ? movementControl('first', m.library_collections_first_page(), () => firstPagePath)
-            : null}
-          {!staleCursor && page.next && page.next.length <= LABELS_CURSOR_MAX_LENGTH
-            ? movementControl(
-                'next',
-                m.library_label_more(),
-                () =>
-                  `${path}?${new URLSearchParams({ ...(page.query !== undefined ? { q: page.query } : {}), cursor: page.next! })}`,
-              )
-            : null}
-        </nav>
+          {cursorRecovery ? (
+            restartControl()
+          ) : (
+            <VisitedPageNavigation
+              section={m.library_labels_heading()}
+              current={cursor}
+              offered={page.next && page.next.length <= LABELS_CURSOR_MAX_LENGTH ? page.next : null}
+              trail={windowTrail}
+              busy={busy || windowBusy || unresolvedCommand || !alive()}
+              {...(onWindowMove
+                ? {
+                    onSelect: (
+                      target: string | undefined,
+                      move: LabelsWindowDirection,
+                      trigger: HTMLButtonElement,
+                      keyboard: boolean,
+                    ) => leave(move, trigger, target, keyboard),
+                  }
+                : {
+                    href: (target: string | undefined) =>
+                      target === undefined
+                        ? firstPagePath
+                        : `${path}?${new URLSearchParams({ ...(page.query !== undefined ? { q: page.query } : {}), cursor: target })}`,
+                    onMove: () => (alive() ? (false as const) : undefined),
+                  })}
+            />
+          )}
+        </div>
       ) : null}
     </>
   );

@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -270,7 +271,10 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
       expect(concealed.querySelector('a')).toBeNull();
       expect(host.querySelectorAll('li')[2]!.textContent).toContain(m.realm_bans_moderator_erased());
     }
-    await click(m.realm_bans_next());
+    await act(async () => {
+      pageButton(host, 'next')!.click();
+      await tick();
+    });
     await select();
     expect(host.textContent).toContain(m.realm_bans_inspect_unavailable());
     selectionStatus = 403;

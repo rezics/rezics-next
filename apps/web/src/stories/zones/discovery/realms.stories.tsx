@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -202,7 +203,7 @@ export const SortAndEnter: Story = {
     const popular = { name: m.realm_discovery_popular() };
     await userEvent.click(canvas.getByRole('button', popular));
     await expect(await canvas.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     const link = await canvas.findByRole('link', { name: activeLinkName });
     const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
     await expect(link).toHaveAttribute('href', href);
@@ -225,7 +226,7 @@ export const SortAndEnter: Story = {
     await expect(restored).toHaveAttribute('href', href);
     await expect(canvas.getByRole('button', popular)).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('link', { name: quietLinkName })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     const main = within(canvas.getByRole('main'));
     await userEvent.click(main.getByRole('link', { name: m.rw_shell_discover() }));
     await userEvent.click(await main.findByRole('link', { name: m.realm_directory_all() }));
@@ -603,7 +604,7 @@ export const LargeDirectory: Story = {
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     const touch = main.ownerDocument.defaultView!.matchMedia('(width < 48rem), (pointer: coarse)').matches;
     await expect(
-      results.getByRole('button', { name: m.realm_discovery_continue() }).getBoundingClientRect().height,
+      results.getByRole('button', { name: visitedPageName('next') }).getBoundingClientRect().height,
     ).toBeGreaterThanOrEqual(touch ? 44 : 36);
   },
 };
@@ -615,10 +616,10 @@ export const FinishDirectory: Story = {
   play: async (context) => {
     await pageReady(context);
     const main = within(await within(context.canvasElement).findByRole('main'));
-    const more = await main.findByRole('button', { name: m.realm_discovery_continue() });
+    const more = await main.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(more);
     await expect(await main.findByRole('link', { name: longDirectory.at(-1)!.name })).toBeVisible();
-    expect(main.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    expect(main.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };
 
@@ -630,7 +631,7 @@ export const SparseDirectory: Story = {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
     await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await expect(view.getByRole('button', { name: m.realm_discovery_continue() })).toBeVisible();
+    await expect(view.getByRole('button', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 
@@ -662,15 +663,15 @@ export const BrowseAndEnter: Story = {
     const ranking = await within(context.canvasElement.ownerDocument.body).findByText(m.realm_directory_ranked());
     await waitFor(() => expect(ranking).toBeVisible());
     await userEvent.keyboard('{Escape}');
-    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_popular() }));
     await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await userEvent.click(await view.findByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(await view.findByRole('button', { name: visitedPageName('next') }));
     const rankedLink = await view.findByRole('link', { name: activeLinkName });
     await expect(rankedLink).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
     await expect(view.queryByRole('link', { name: quietLinkName })).toBeNull();
-    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
 
     if (!browsePage) throw new Error('The Realm directory router did not mount.');
     const { router } = browsePage;
@@ -695,7 +696,7 @@ export const BrowseAndEnter: Story = {
       'aria-pressed',
       'true',
     );
-    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await expect(
       browseRead.mock.calls.slice(readsBeforeBack).map(([query]) => [query.get('sort'), query.get('cursor')]),
     ).toEqual([['popular', cursor]]);
@@ -734,9 +735,9 @@ export const ContinuationCloses: Story = {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
     await expect(await view.findByRole('link', { name: quietLinkName })).toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.realm_discovery_continue() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName('next') }));
     await expect(await view.findByText(m.realm_discovery_closed())).toBeVisible();
     await expect(view.queryByRole('link', { name: quietLinkName })).toBeNull();
-    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };

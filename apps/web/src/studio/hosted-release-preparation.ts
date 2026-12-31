@@ -1,3 +1,4 @@
+import type { VersionMovement } from './version-navigation';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import {
@@ -222,12 +223,14 @@ export class HostedReleasePreparationVisit {
   choosePlacement = (occurrenceId: string) => {
     if (this.collecting()) this.selectionWindow?.toggle(occurrenceId);
   };
-  loadSelectionPage = async (direction: 'next' | 'first' | 'retry') => {
+  get selectionNavigation() {
+    return this.selectionWindow?.navigation;
+  }
+  loadSelectionPage = async (direction: VersionMovement | 'retry') => {
     if (!this.idle() || this.state.kind !== 'active' || this.state.selection?.occurrenceIds.length) return;
     if (!this.collecting() && !(this.state.phase === 'reviewed' && this.state.gamebook)) return;
-    if (direction === 'next') await this.selectionWindow?.next();
-    else if (direction === 'first') await this.selectionWindow?.first();
-    else await this.selectionWindow?.load();
+    if (direction === 'retry') await this.selectionWindow?.load();
+    else await this.selectionWindow?.move(direction);
   };
   appendSelection = async () => {
     if (

@@ -81,6 +81,13 @@ async function openStory(page: Page, id: string, viewport: StoryViewport, global
   return frame;
 }
 
+async function switchVisitor(page: Page, from: 'Signed in' | 'Guest') {
+  const next = from === 'Signed in' ? 'Guest' : 'Signed in';
+  await page.getByRole('button', { name: `Visitor ${from}`, exact: true }).click();
+  await page.getByText(next, { exact: true }).last().click();
+  await page.getByRole('button', { name: `Visitor ${next}`, exact: true }).waitFor();
+}
+
 async function overview(page: Page, globals = '') {
   const url = new URL('index.html?path=/docs/overview--docs', server.url);
   if (globals) url.searchParams.set('globals', globals);
@@ -403,13 +410,55 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('an Account Home bookmark opens the composed preview with the selected language and theme', async () => {
+  test('the visitor toolbar replaces the reader without changing the book results story, locale or width', async () => {
+    await withPage(async (page) => {
+      const id = 'discover-search-book-results--complete-book-list';
+      const frame = await openStory(page, id, webStoryViewports.desktop1280, 'locale:zh-Hans');
+      const inbox = frame.locator('header a[href*="/inbox"]');
+      const signIn = frame.locator('header [data-shell-sign-in]');
+      const book = frame.locator('main [data-search-hit]').first();
+      const shelf = frame.locator('main [data-slot="feed-library-action"]');
+      await inbox.waitFor();
+      await shelf.first().waitFor();
+      expect(await signIn.count()).toBe(0);
+
+      await switchVisitor(page, 'Signed in');
+      await signIn.waitFor();
+      await book.waitFor();
+      expect(await inbox.count()).toBe(0);
+      expect(await shelf.count()).toBe(0);
+      const params = new URL(page.url()).searchParams;
+      expect(params.get('path')).toBe(`/story/${id}`);
+      expect(params.get('globals')).toContain('visitor:guest');
+      expect(await frame.locator('html').getAttribute('lang')).toBe('zh-Hans');
+      expect(await frame.evaluate(() => window.innerWidth)).toBe(1280);
+
+      await switchVisitor(page, 'Guest');
+      await inbox.waitFor();
+      await shelf.first().waitFor();
+      expect(await signIn.count()).toBe(0);
+
+      const guest = await openStory(page, 'pages-discovery-home--signed-out', webStoryViewports.desktop1280);
+      await guest.locator('header [data-shell-sign-in]').waitFor();
+      const pinned = page.getByRole('button', { name: 'Visitor Guest', exact: true });
+      expect(await pinned.getAttribute('aria-disabled')).toBe('true');
+    });
+  }, 120_000);
+
+  test('Account Home keeps language and theme while the composed visitor changes', async () => {
     await withPage(async (page) => {
       const home = 'account-site-home--signed-in';
       await page.goto(`${server.url}index.html?path=/story/${home}&globals=locale:ja;theme:dark`);
       await page.waitForURL((url) => url.searchParams.get('path') === `/story/account_${home}`);
       const preview = page.frameLocator('#storybook-ref-account');
-      await preview.locator('html.dark[lang="ja"]').getByText('reader@example.test', { exact: true }).waitFor();
+      const document = preview.locator('html.dark[lang="ja"]');
+      const email = document.getByText('reader@example.test', { exact: true });
+      await email.waitFor();
+      await switchVisitor(page, 'Signed in');
+      await document.locator('a[href="/login"]').first().waitFor();
+      expect(await email.count()).toBe(0);
+      await switchVisitor(page, 'Guest');
+      await email.waitFor();
     });
   }, 120_000);
 

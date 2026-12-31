@@ -38,6 +38,21 @@ links and the reader's preferences. Keep the current reader and target checks on
 Withdrawal removes the affected links and counts together. Navigation uses the already resolved overview,
 with no additional account, row or Realm reads.
 
+## Moving through public lists
+
+A preview links to the full view when available. On the named route, use
+[numbered links](../../../../../docs/design/lists.md#moving-through-a-list) for retained pages and
+the supplied continuation. Mark the current number as selected. The ellipsis opens a field for a
+reachable page number. If the visit no longer holds the intervening addresses, offer the first page
+separately. A direct cursor gives no page number. Keep the available links unnumbered until restart.
+
+[Contributions](contributions/README.md#public-contribution-window-navigation),
+[Collections](collection-windows/README.md) and Realms keep separate histories. Changing views or
+losing access retires the affected history. A standalone composition may already contain a continued
+read without its address. In that case show only the supplied continuation as a native link. Keep
+the publication and operation checks even on an empty page. After a keyboard page change,
+transfer focus on success unless the reader has moved on.
+
 ## Share a reading list and a piece of work
 
 [Order links in Profile](../../settings/profile.md#order-public-links), save and preview as signed out.
@@ -109,8 +124,8 @@ A public catalogue credit neither proves account authorship nor guarantees a pub
 **Cost.** The twelfth credit can already fall outside the mixed preview. The profile entry
 adds no request. Opening or continuing the [book directory](book-credits-read.ts) adds one
 anonymous inverse `schema:author` window filtered to `schema:Book`, at most 20 rows,
-after the ordinary account read. No per-book hydration or scan to fill gaps. A sparse window
-retains Next, an interrupted read can retry, and an expired continuation can start again.
+after the ordinary account read. No per-book hydration or scan to fill gaps. Keep a supplied
+continuation on sparse pages. Offer retry after an interrupted read and restart after expiry.
 A live book page makes its own access decision.
 
 ## Find an author's work
@@ -132,8 +147,9 @@ case open until the browser restores the original documents.
 named view to begin searching. The overview now offers up to three choices using resolved navigation
 alone. Submission starts at the named route's first search window. Each request asks for ten hits
 and uses the [native candidate bound](../../../../../services/kernel/src/search/docs/profile-and-history.md#profile-contribution-search).
-An empty window with a continuation still needs Next. Neither composing a term nor switching types
-in the overview loads contributions. In the [author example](../../stories/account/profile/public-profile.stories.tsx),
+Keep the supplied continuation available when a page has no visible hits. Neither composing a
+term nor switching types in the overview loads contributions. In the
+[author example](../../stories/account/profile/public-profile.stories.tsx),
 search opening posts for “week”, continue, open the result and go Back. Search comments for “train”
 to reach a reply in the same discussion.
 
@@ -188,10 +204,11 @@ changed profiles, denial and exposure loss retire it. No predecessor response bo
 
 The public entries are the consumer port and application, pure page model, and concrete Accounts page binding.
 The owning module dependencies and architecture baseline do not grow. Other account operations keep their owners.
-[Collection windows](collection-windows/README.md) owns the eight-coordinate predecessor bound and native reread
-semantics. Contribution windows keep their eight-coordinate predecessor bound, exact URL custody, deliberate retry
-and keyboard focus handoff. A bare continuation still selects exactly one distinct planned native list and forwards
-its opaque cursor, planned limit and native outcome unchanged.
+
+A bare continuation selects exactly one distinct planned native list. Forward its opaque cursor,
+planned limit and native outcome unchanged. In `DedicatedSparseContinuation`, verify that the link
+preserves the escaped cursor without claiming a page number. `WithheldCollectionContinuation`
+checks that losing the Collections grant removes that link.
 
 Focused application tests cover publication matching, equivalent versus missing profile projections, empty final
 windows, native failure states and exact contribution receipt inputs. Existing public-contribution-actions host,

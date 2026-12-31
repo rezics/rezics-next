@@ -1,10 +1,30 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { browserObservation } from '../session';
-import { useReaderAddress, useReaderResponseOrigin, type ReaderOrigin } from '../session/reader';
+import { workspaceAdmission, useReaderAddress, useReaderResponseOrigin, type ReaderOrigin } from '../session/reader';
 import type { ParsedReleaseSearch } from './release-search';
 import { releaseSearchQueryOptions } from './release-search-query';
+
+import { searchLoaderResume } from './search-window/result-return';
+import { useSearchResultResume } from './search-window/use-search-window';
+
+function readingRequest(raw: Record<string, unknown>, resume?: { cursor: string | null }) {
+  if (!resume) return raw;
+  const { cursor: _address, ...criteria } = raw;
+  return resume.cursor ? { ...criteria, cursor: resume.cursor } : criteria;
+}
+
+export function loadReleaseWindow(
+  locale: string,
+  raw: Record<string, unknown>,
+  client: QueryClient,
+  location: AnyRouter['state']['location'],
+) {
+  const reader = workspaceAdmission(client, []).read();
+  const resume = searchLoaderResume(client, location, locale, reader.subject, reader.observation?.id);
+  return client.fetchQuery(releaseSearchQueryOptions(locale, readingRequest(raw, resume), 'unknown')).then(() => null);
+}
 
 /** The loader reads once; the observer exposes only that current address and actual reader incarnation. */
 export function useReleaseWindowQuery(locale: string, raw: Record<string, unknown>) {
@@ -13,7 +33,8 @@ export function useReleaseWindowQuery(locale: string, raw: Record<string, unknow
   const store = browserObservation(client);
   const observation = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
   const readerKey = JSON.stringify(observation);
-  const options = releaseSearchQueryOptions(locale, raw, 'unknown');
+  const resume = useSearchResultResume(locale);
+  const options = releaseSearchQueryOptions(locale, readingRequest(raw, resume), 'unknown');
   const query = useQuery({ ...options, staleTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false });
   const address = useReaderAddress(null, undefined, locale);
   const responseCurrent = useReaderResponseOrigin(client, options.queryKey, () => true);

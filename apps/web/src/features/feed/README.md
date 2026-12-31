@@ -145,7 +145,7 @@ the same `ThreadReactions` controls.
 
 Replies in a thread use a flat, compact row with a labelled Reply action below the text.
 Feed cards use 32 px pills, 16 px icons and 12 px gaps. Detail groups actions with 4 px gaps. Upvote, score, and downvote share one pill. The comments
-pill shows a bubble and the available numeric count. Save uses the bookmark icon. The book icon opens Library controls for a work.
+pill shows a bubble and the available numeric count. Save uses the bookmark icon. The Book or Edition shelf link opens its Library controls.
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
 
@@ -211,7 +211,9 @@ and sharing commands, then the actions specific to that resource. Separate path 
 these commands. Open the exact bookmark read only when the menu is requested. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
 For a thread or reply, Save toggles a private bookmark on that exact target. More offers Add to collection
 as a separate action. Guests sign in and return to the selected discussion or post. Retire the picker when
-the card or reader changes. For works, More includes Save, and the book icon opens the Subject Library slot.
+the card or reader changes. For works, More includes Save. The [personal shelf link](home-work-library/README.md)
+precedes More on eligible Books and Editions. It shows the known reading status or a book with a plus for
+confirmed absence. Omit it for guests, unknown status and missing permission.
 Show only implemented actions in More. Signing in cannot enable Hide or Mute author, so neither belongs in
 the anonymous or signed-in menu. Conversation notification preferences are independent of account moderation.
 A review shows the question and cited units. The current question scale may differ from the historical one.

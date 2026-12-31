@@ -616,8 +616,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           ) : position.canFirst || page.next !== null ? (
             <ImportPageNavigation
               position={position}
-              hasNext={page.next !== null}
-              nextLabel={m.library_goodreads_next()}
+              coordinate={page.after}
+              next={page.next}
               help={m.library_goodreads_page_help()}
               busy={busy}
               onFirst={() => read(positions.first)}

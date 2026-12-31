@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { QueryClientContext } from '@tanstack/react-query';
 import { LockKeyholeIcon } from 'lucide-react';
 import {
@@ -53,7 +54,7 @@ const preferenceActionClassName = 'ui-control';
 const noPagerSubscribe = () => () => {};
 const noPagerSnapshot = () => null;
 type PagerActivationKind = 'keyboard' | 'pointer';
-type PagerAction = 'retry' | 'refresh' | 'load-more';
+type PagerAction = 'retry' | 'refresh' | 'page';
 type PagerFocusIntent = { action: PagerAction; activation: PagerActivationKind; opener: HTMLButtonElement };
 
 function canReceivePagerFocus(target: HTMLElement | null): target is HTMLElement {
@@ -578,7 +579,6 @@ export function CollectionPrivacyView({
   const waiting = retryWaiting || restartWaiting;
   const retryButton = useRef<HTMLButtonElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
-  const loadMoreButton = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const listBoundary = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
@@ -656,8 +656,8 @@ export function CollectionPrivacyView({
         ? [refreshButton.current, retryButton.current, listBoundary.current]
         : [retryButton.current, refreshButton.current, listBoundary.current]
       : state.collections.length > 0
-        ? [listBoundary.current, refreshButton.current, loadMoreButton.current]
-        : [refreshButton.current, listBoundary.current, loadMoreButton.current];
+        ? [listBoundary.current, refreshButton.current]
+        : [refreshButton.current, listBoundary.current];
     for (const target of candidates) {
       if (!canReceivePagerFocus(target)) continue;
       target.focus();
@@ -665,7 +665,7 @@ export function CollectionPrivacyView({
     }
   }, [state.collections.length, state.failure, state.loading, state.nativeFailure, state.next, state.window]);
   const failureTitle =
-    state.loaded && state.next !== null && !pager.retryStartsAtFirstPage()
+    state.loaded && pager.retryAdvances()
       ? m.settings_privacy_page_load_failed()
       : m.settings_privacy_list_load_failed();
   const failureAnnouncement = state.failure
@@ -773,22 +773,22 @@ export function CollectionPrivacyView({
               ) : null}
             </div>
           ) : null}
-          {state.next !== null && !state.failure ? (
-            <Button
-              ref={loadMoreButton}
-              className={preferenceActionClassName}
-              type="button"
-              variant="outline"
-              disabled={state.loading || waiting || state.restartBlocked}
-              aria-describedby={state.restartBlocked ? 'settings-privacy-refresh-blocked' : undefined}
-              onClick={(event) => {
-                activatePager('load-more', event.detail === 0 ? 'keyboard' : 'pointer', event.currentTarget, () =>
-                  pager.load(),
-                );
-              }}
-            >
-              {state.loading ? m.settings_privacy_loading() : m.settings_privacy_load_more()}
-            </Button>
+          {state.loaded && !state.failure ? (
+            <div role="group" aria-describedby={state.restartBlocked ? 'settings-privacy-refresh-blocked' : undefined}>
+              <VisitedPageNavigation
+                allowEmptyCursor
+                current={state.cursor ?? undefined}
+                trail={state.trail}
+                offered={state.next}
+                onSelect={(target, move, trigger, keyboard) =>
+                  activatePager('page', keyboard ? 'keyboard' : 'pointer', trigger, () =>
+                    pager.turn(state.window, target, move),
+                  )
+                }
+                busy={!!(state.loading || waiting || state.restartBlocked)}
+                section={m.library_collections_heading()}
+              />
+            </div>
           ) : null}
         </ContentSectionBody>
       </ContentSection>

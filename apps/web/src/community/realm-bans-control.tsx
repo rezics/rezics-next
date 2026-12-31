@@ -17,6 +17,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
@@ -446,16 +448,15 @@ function RealmBansVisit({
   // Addresses never retain a body or outlive this admitted Realm visit.
   const windows = useRef<{
     active: BanWindowAddress;
-    previous: BanWindowAddress[];
-    discarded: boolean;
-  }>({ active: { realmId, visit: gate.id, cursor: undefined }, previous: [], discarded: false });
+    trail: PageTrail;
+  }>({ active: { realmId, visit: gate.id, cursor: undefined }, trail: startTrail(undefined) });
   const pageRead = useRef<{
     cursor?: string | undefined;
     direction?: BanWindowDirection;
     focus: PageFocusIntent | null;
   }>({ focus: null });
   if (view.state === 'forbidden' || view.state === 'closed' || view.state === 'signed-out') {
-    windows.current = { active: { realmId, visit: gate.id, cursor: undefined }, previous: [], discarded: false };
+    windows.current = { active: { realmId, visit: gate.id, cursor: undefined }, trail: startTrail(undefined) };
     pageRead.current = { focus: pageRead.current.focus };
   }
   const pageHeading = useRef<HTMLHeadingElement>(null);
@@ -664,7 +665,7 @@ function RealmBansVisit({
       pageReady.current = false;
       cancelPageReadFocus();
       pageRead.current = { focus: null };
-      windows.current = { active: { realmId, visit: gate.id, cursor: undefined }, previous: [], discarded: false };
+      windows.current = { active: { realmId, visit: gate.id, cursor: undefined }, trail: startTrail(undefined) };
     },
     'realm-ban',
     undefined,
@@ -713,8 +714,7 @@ function RealmBansVisit({
       // Restart is deliberate recovery even when its new first-page read fails.
       if (direction === 'restart') {
         cursor = undefined;
-        windows.current.previous = [];
-        windows.current.discarded = false;
+        windows.current.trail = startTrail(undefined);
       }
       pageRead.current = { cursor, direction, focus: null };
       const ticket = gate.ticket();
@@ -746,13 +746,8 @@ function RealmBansVisit({
       if (next.state === 'ready') {
         reconcileDisclosure(next.page.items.flatMap(({ account, moderator }) => [account, moderator]));
         const history = windows.current;
-        if (direction === 'next') {
-          history.previous.push(history.active);
-          if (history.previous.length > 8) {
-            history.previous.shift();
-            history.discarded = true;
-          }
-        } else if (direction === 'previous') history.previous.pop();
+        if (direction === 'next' || direction === 'previous')
+          history.trail = advanceTrail(history.trail, history.active.cursor, cursor, direction);
         history.active = { realmId, visit: gate.id, cursor };
       }
       setView(next);
@@ -785,10 +780,9 @@ function RealmBansVisit({
     ],
   );
 
-  function browse(direction: BanWindowDirection, cursor: string | undefined, event: MouseEvent<HTMLButtonElement>) {
+  function browse(direction: BanWindowDirection, cursor: string | undefined, source?: HTMLButtonElement) {
     if (!gate.current() || working.current || uncertain.current || generation.current !== renderGeneration) return;
     const ticket = gate.ticket();
-    const source = keyboardActivationSource(event);
     departure.requestNavigation(() => {
       if (!gate.owns(ticket) || working.current || uncertain.current) return;
       setResult(null);
@@ -1145,21 +1139,19 @@ function RealmBansVisit({
               variant="outline"
               className={realmBanActionClass}
               disabled={disabled}
-              onClick={(event) => browse('refresh', windows.current.active.cursor, event)}
+              onClick={(event) => browse('refresh', windows.current.active.cursor, keyboardActivationSource(event))}
             >
               {m.realm_bans_refresh()}
             </Button>
           ) : null}
-          {view.state === 'invalid-cursor' ||
-          view.state === 'unavailable' ||
-          (view.state === 'ready' && windows.current.active.cursor) ? (
+          {view.state === 'invalid-cursor' || view.state === 'unavailable' ? (
             <Button
               ref={restartAction}
               type="button"
               variant="outline"
               className={realmBanActionClass}
               disabled={disabled}
-              onClick={(event) => browse('restart', undefined, event)}
+              onClick={(event) => browse('restart', undefined, keyboardActivationSource(event))}
             >
               {m.realm_bans_restart()}
             </Button>
@@ -1230,7 +1222,11 @@ function RealmBansVisit({
               disabled={disabled}
               onClick={(event) => {
                 if (!gate.current() || generation.current !== renderGeneration) return;
-                browse(pageRead.current.direction ?? 'refresh', pageRead.current.cursor, event);
+                browse(
+                  pageRead.current.direction ?? 'refresh',
+                  pageRead.current.cursor,
+                  keyboardActivationSource(event),
+                );
               }}
             >
               {m.realm_bans_read_retry()}
@@ -1770,34 +1766,17 @@ function RealmBansVisit({
                 ))}
               </ul>
             )}
-            {view.page.next || windows.current.previous.length || windows.current.discarded ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={realmBanActionClass}
-                  disabled={disabled || windows.current.previous.length === 0}
-                  onClick={(event) => browse('previous', windows.current.previous.at(-1)!.cursor, event)}
-                >
-                  {m.realm_bans_previous()}
-                </Button>
-                {view.page.next ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={realmBanActionClass}
-                    disabled={disabled}
-                    onClick={(event) => {
-                      if (!gate.current() || generation.current !== renderGeneration) return;
-                      browse('next', view.page.next ?? undefined, event);
-                    }}
-                  >
-                    {m.realm_bans_next()}
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-            {windows.current.discarded && windows.current.previous.length === 0 ? (
+            <VisitedPageNavigation
+              section={m.realm_bans_current()}
+              current={windows.current.active.cursor}
+              offered={view.page.next}
+              trail={windows.current.trail}
+              busy={disabled}
+              onSelect={(cursor, move, trigger, keyboard) =>
+                browse(move === 'first' ? 'restart' : move, cursor, keyboard ? trigger : undefined)
+              }
+            />
+            {windows.current.active.cursor && windows.current.trail.prior.length === 0 ? (
               <p className="text-sm text-muted-foreground">{m.realm_bans_history_discarded()}</p>
             ) : null}
           </section>

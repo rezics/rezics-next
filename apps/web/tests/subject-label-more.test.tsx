@@ -42,6 +42,7 @@ async function mountMore() {
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
+  const start = [{}];
   const pages = mock<Props['onPage']>(() => {});
   return {
     reads,
@@ -52,7 +53,7 @@ async function mountMore() {
     click: () => host.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })),
     render: (props: Partial<Props> = {}) =>
       act(async () => {
-        root.render(<SubjectLabelMore query="prefix" next="opaque/+?=" onPage={pages} {...props} />);
+        root.render(<SubjectLabelMore pages={start} query="prefix" next="opaque/+?=" onPage={pages} {...props} />);
       }),
     settle: (index: number, value: Page | Error = page(reads[index]!.data)) =>
       act(async () => {
@@ -81,9 +82,9 @@ test('admission and retry: same-turn reentry reads once; failure retries exactly
     });
     expect(ui.reads).toHaveLength(1);
     expect(ui.reads[0]!.data).toEqual({ query, cursor: 'opaque/+?=' });
-    expect(ui.button().disabled).toBe(true);
+    expect(ui.button().getAttribute('aria-disabled')).toBe('true');
     await ui.settle(0, new Error('transport failed'));
-    expect(ui.button().disabled).toBe(false);
+    expect(ui.button().hasAttribute('aria-disabled')).toBe(false);
     expect(ui.host.querySelector('[role="alert"]')).not.toBeNull();
     await act(async () => {
       ui.click();
@@ -97,8 +98,8 @@ test('admission and retry: same-turn reentry reads once; failure retries exactly
     expect(ui.reads[2]!.data).toEqual({ query });
     const native = page(ui.reads[2]!.data);
     await ui.settle(2, native);
-    expect(ui.pages.mock.calls).toEqual([[native]]);
-    expect(ui.button().disabled).toBe(false);
+    expect(ui.pages.mock.calls).toEqual([[native, [{}]]]);
+    expect(ui.button().hasAttribute('aria-disabled')).toBe(false);
     await ui.render({ next: null });
     expect(ui.host.querySelector('button')).toBeNull();
   } finally {
@@ -123,11 +124,13 @@ test('lifetime: replacement, unmount and owner refusal discard late results with
         const newer = ui.reads.length - 1;
         expect(newer).toBe(old + 1);
         await ui.settle(old, fails ? new Error('late failure') : page(ui.reads[old]!.data, 'late'));
-        expect(ui.button().disabled).toBe(true);
+        expect(ui.button().getAttribute('aria-disabled')).toBe('true');
         expect(ui.host.querySelector('[role="alert"]')).toBeNull();
         expect(ui.pages).not.toHaveBeenCalled();
         await ui.settle(newer);
-        expect(ui.pages.mock.calls).toEqual([[page(ui.reads[newer]!.data)]]);
+        expect(ui.pages.mock.calls).toHaveLength(1);
+        expect(ui.pages.mock.calls[0]![0]).toEqual(page(ui.reads[newer]!.data));
+        expect(ui.pages.mock.calls[0]![1].at(-1)?.cursor).toBe(ui.reads[newer]!.data.cursor);
         ui.pages.mockClear();
       }
     }
@@ -143,7 +146,7 @@ test('lifetime: replacement, unmount and owner refusal discard late results with
         ui.click();
       });
       await ui.settle(old, fails ? new Error('unmounted failure') : page(ui.reads[old]!.data));
-      expect(ui.button().disabled).toBe(true);
+      expect(ui.button().getAttribute('aria-disabled')).toBe('true');
       expect(ui.pages).not.toHaveBeenCalled();
       await ui.settle(old + 1);
       ui.pages.mockClear();
@@ -174,7 +177,7 @@ test('lifetime: replacement, unmount and owner refusal discard late results with
     });
     expect(ui.pages).not.toHaveBeenCalled();
     expect(ui.host.querySelector('[role="alert"]')).not.toBeNull();
-    expect(ui.button().disabled).toBe(false);
+    expect(ui.button().hasAttribute('aria-disabled')).toBe(false);
   } finally {
     await ui.close();
   }

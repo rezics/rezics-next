@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
@@ -246,13 +247,16 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(host.textContent).toContain(m.realm_review_sparse());
     expect(host.textContent).not.toContain(m.realm_review_empty());
     expect(nextReads).toHaveLength(0);
-    await click(m.realm_review_next());
+    await act(async () => {
+      pageButton(host, 'next')!.click();
+      await tick();
+    });
     expect(nextReads).toEqual([{ realmId: reviewRequest.realmId, cursor }]);
     const rows = [...host.querySelectorAll('li')];
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain(shortenIdentifier(second.claimantAccountId));
     expect(rows[1]!.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
-    expect(host.textContent).not.toContain(m.realm_review_next());
+    expect(pageButton(host, 'next')).toBeUndefined();
 
     for (const kind of ['invalid-cursor', 'stale-cursor'] as const) {
       await mount({ initial: { kind }, adapter: reviewExample('pending').adapter });
@@ -280,7 +284,10 @@ test('Realm claim review prioritizes the human request and preserves visible app
         },
       },
     });
-    await click(m.realm_review_next());
+    await act(async () => {
+      pageButton(host, 'next')!.click();
+      await tick();
+    });
     await click(m.realm_review_retry_page());
     expect(recoveryReads).toEqual([
       { realmId: reviewRequest.realmId, cursor: failedCursor },
@@ -299,7 +306,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(reviewExample('empty'));
     expect(host.textContent).toContain(m.realm_review_empty());
     expect(host.textContent).not.toContain(m.realm_review_sparse());
-    expect(host.textContent).not.toContain(m.realm_review_next());
+    expect(pageButton(host, 'next')).toBeUndefined();
 
     for (const kind of ['unavailable', 'denied', 'signed-out', 'closed'] as const) {
       await mount({ initial: { kind }, adapter: reviewExample('denied').adapter });

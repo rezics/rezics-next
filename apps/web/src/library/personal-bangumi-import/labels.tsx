@@ -1,3 +1,6 @@
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ImportLabelReferences, ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
@@ -207,21 +210,24 @@ export function BangumiLabelAdoption({
         update((state) => ({ ...state, busy: false, notice: { kind: 'conflict' } }));
         return;
       }
+      const index =
+        command.after === -1 ? 0 : current.pages.findIndex((previous) => previous.next === command.after) + 1;
+      if (command.after !== -1 && !index) {
+        update((state) => ({ ...state, busy: false, command: null, notice: { kind: 'conflict' } }));
+        return;
+      }
       setTagReadRetry(null);
       update((state) => {
-        const index = state.pages.findIndex(
-          (page) => page.tags[0]?.index === response.page.tags[0]?.index && page.tags.length > 0,
-        );
-        const pages = [...state.pages];
-        if (index >= 0) pages[index] = response.page;
-        else pages.push(response.page);
+        // A changed continuation invalidates the retained suffix, even on an empty page.
+        const pages = state.pages[index]?.next === response.page.next ? [...state.pages] : state.pages.slice(0, index);
+        pages[index] = response.page;
         return {
           ...state,
           busy: false,
           command: null,
           custody: response.custody ?? state.custody,
           pages,
-          pageIndex: index >= 0 ? index : Math.max(0, pages.length - 1),
+          pageIndex: index,
           labels: response.page.labels,
           reviewedMappings: null,
           notice: null,
@@ -234,7 +240,8 @@ export function BangumiLabelAdoption({
     }
   }
 
-  async function search(index: number, fallback: string, source: HTMLElement, cursor?: string) {
+  async function search(index: number, fallback: string, source: HTMLElement, pages: CursorPage[] = firstCursorPage()) {
+    const cursor = pages.at(-1)?.cursor;
     if (!current || disabled || current.busy || current.command || !visit.current()) return;
     searchFocus.capture(source);
     setSearchIndex(index);
@@ -262,7 +269,7 @@ export function BangumiLabelAdoption({
       update((state) => ({
         ...state,
         busy: false,
-        options: { ...state.options, [index]: { labels: response.labels, next: response.next } },
+        options: { ...state.options, [index]: { labels: response.labels, next: response.next, pages } },
         searchState: { ...state.searchState, [index]: 'loaded' },
         notice: null,
       }));
@@ -271,6 +278,10 @@ export function BangumiLabelAdoption({
       update((state) => ({
         ...state,
         busy: false,
+        options:
+          cursor && state.options[index]
+            ? { ...state.options, [index]: { ...state.options[index], retry: pages } }
+            : state.options,
         searchState: { ...state.searchState, [index]: cursor ? 'next-unavailable' : 'unavailable' },
         notice: null,
       }));
@@ -488,6 +499,12 @@ export function BangumiLabelAdoption({
 
   const page = current.pages[current.pageIndex];
   const failedTagRead = tagReadRetry?.rowRevision === rowRevision ? tagReadRetry : null;
+  const nextTag = current.pages.at(-1)?.next;
+  const moreTags =
+    nextTag != null &&
+    nextTag >= 0 &&
+    failedTagRead?.after !== nextTag &&
+    !current.pages.slice(0, -1).some((previous) => previous.next === nextTag);
   const selectedCount = Object.keys(current.mappings).length;
   const selectedMappings = Object.entries(current.mappings)
     .map(([index, target]) => ({ index: Number(index), target }))
@@ -538,17 +555,7 @@ export function BangumiLabelAdoption({
               {failedTagRead?.after === -1 ? m.library_import_page_retry() : m.library_bangumi_label_refresh_tags()}
             </ImportAction>
           )}
-          {page?.next !== null && page?.next !== undefined ? (
-            <ImportAction
-              type="button"
-              variant="outline"
-              disabled={disabled || current.busy || held}
-              onClick={() => void loadTags(failedTagRead?.after === page.next ? failedTagRead.after : page.next!)}
-            >
-              {failedTagRead?.after === page.next ? m.library_import_page_retry() : m.library_bangumi_label_next_page()}
-            </ImportAction>
-          ) : null}
-          {failedTagRead && failedTagRead.after !== -1 && failedTagRead.after !== page?.next ? (
+          {failedTagRead && failedTagRead.after !== -1 ? (
             <ImportAction
               type="button"
               variant="outline"
@@ -558,16 +565,23 @@ export function BangumiLabelAdoption({
               {m.library_import_page_retry()}
             </ImportAction>
           ) : null}
-          {current.pages.length > 1 ? (
-            <ImportAction
-              type="button"
-              variant="outline"
-              disabled={current.pageIndex === 0}
-              onClick={() => update((state) => ({ ...state, pageIndex: Math.max(0, state.pageIndex - 1) }))}
-            >
-              {m.library_bangumi_label_previous_page()}
-            </ImportAction>
-          ) : null}
+          {page && (current.pages.length > 1 || moreTags) && (
+            <CataloguePageNavigation
+              page={current.pageIndex + 1}
+              pages={current.pages.length + Number(moreTags)}
+              labels={{
+                navigation: m.library_bangumi_label_adoption(),
+                page: (page) => m.library_window_number({ page }),
+              }}
+              disabled={disabled || current.busy || held}
+              onPageChange={(target) => {
+                if (!isCurrent(rowRevision) || disabled || current.busy || held) return;
+                if (target === current.pages.length + 1 && moreTags) void loadTags(nextTag);
+                else if (target >= 1 && target <= current.pages.length)
+                  update((state) => ({ ...state, pageIndex: target - 1 }));
+              }}
+            />
+          )}
           {held ? (
             <ImportAction type="button" disabled={disabled || current.busy} onClick={() => void retry()}>
               {m.library_bangumi_label_retry_original()}
@@ -737,20 +751,34 @@ export function BangumiLabelAdoption({
                               ))}
                             </ul>
                           ) : null}
-                          {options?.next && (
+                          {status === 'next-unavailable' && options?.retry && (
                             <ImportAction
                               type="button"
                               variant="outline"
                               disabled={disabled || current.busy || held || (selectedCount >= 16 && !target)}
-                              ref={
-                                status === 'next-unavailable' || (status === 'loaded' && !options.labels.length)
-                                  ? resultRef
-                                  : undefined
-                              }
-                              onClick={(event) => void search(tag.index, query, event.currentTarget, options.next!)}
+                              ref={resultRef}
+                              onClick={(event) => void search(tag.index, query, event.currentTarget, options.retry)}
                             >
-                              {status === 'next-unavailable' ? m.library_import_page_retry() : m.library_label_more()}
+                              {m.library_import_page_retry()}
                             </ImportAction>
+                          )}
+                          {options && (
+                            <div
+                              ref={
+                                status === 'loaded' && !options.labels.length && options.next ? resultRef : undefined
+                              }
+                              tabIndex={-1}
+                            >
+                              <VisitedPageNavigation
+                                section={m.library_bangumi_label_search_owned()}
+                                busy={disabled || current.busy || held || (selectedCount >= 16 && !target)}
+                                {...cursorPageNavigation(
+                                  options.pages ?? firstCursorPage(),
+                                  status === 'next-unavailable' ? null : options.next,
+                                  (pages, trigger) => void search(tag.index, query, trigger, pages),
+                                )}
+                              />
+                            </div>
                           )}
                           {status === 'unavailable' || status === 'next-unavailable' ? (
                             <p role="status">{m.library_bangumi_label_search_unavailable()}</p>

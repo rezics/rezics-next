@@ -338,8 +338,10 @@ test('First/later empty pages are honest and each first/next link preserves the 
               : m.library_progress_history_reader_units_page_empty();
           expect(region.textContent).toContain(cursor || next ? pageEmpty : empty);
           if (cursor || next) expect(region.textContent).not.toContain(empty);
-          const first = within(region).queryByRole('link', { name: m.library_collections_first_page() });
-          const more = within(region).queryByRole('link', { name: m.library_progress_more() });
+          const first = within(region).queryByRole('link', {
+            name: (name) => name.startsWith(m.library_collections_first_page()),
+          });
+          const more = within(region).queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
           expect(!!first).toBe(cursor);
           expect(!!more).toBe(next);
           for (const link of [first, more].filter((value) => value !== null)) {
@@ -422,7 +424,9 @@ test('Admitted first-page recovery navigates independently for changes and units
     const initial = { ...page(), changesCursor: cursors.changes, unitsCursor: cursors.units };
     const h = await mount(initial);
     try {
-      const first = within(h.region(kind)).getByRole('link', { name: m.library_collections_first_page() });
+      const first = within(h.region(kind)).getByRole('link', {
+        name: (name) => name.startsWith(m.library_collections_first_page()),
+      });
       await act(async () => h.user.click(first));
       expect(h.router.state.location.pathname).toBe(`/library/progress/${initial.session.id}`);
       expect(h.router.state.location.search).toEqual({

@@ -29,7 +29,7 @@ observation, Query provider or lifetime replacement; late responses cannot resto
 
 Decision: unresolved display preferences project the safe defaults without adopting them as prepared settings.
 The first defined settings, including default-valued settings, are preparation of this same native reading.
-Adopt them without replacing its lease, page, stream, cursor, eight-address Previous trail, failed exact-address
+Adopt them without replacing its lease, page, stream, cursor, eight-address page trail, failed exact-address
 retry or pending request. Equal setting values remain the same observation. Once prepared, any different settings
 (or a return to unresolved settings) retire the whole reading permanently, including A/B/A changes; only a fresh
 source starts a new reading. Preparation never overrides another retirement reason.
@@ -66,10 +66,10 @@ Characters control. Each accepted replacement resets the affected page’s detai
 state even for an equal response. Changing stream closes the child immediately. Existing correction and
 classification owners retain edits, ballot state, unknown-command and review recovery.
 
-On a multipage list show all admitted rows before Next. Only a single-page list can start with a
+On a multipage list show all admitted rows before the page numbers. Only a single-page list can start with a
 five-row preview. Connection details remain available on every page.
-Previous rereads the last accepted address. Offer Start when it leads further back than Previous or when the
-first page is still catching up. Start clears the trail on success. Paging returns focus to the list heading
+A numbered choice reopens that accepted address or requests the single offered continuation.
+Page one clears the trail on success. Keep Start while the first page is catching up. Paging returns focus to the list heading
 unless the reader has moved on. Keep alternative relations after the paging controls.
 
 Choose one recovery for the failed read.
@@ -115,5 +115,5 @@ Focused tests use generated native client seams and mounted keyboard, spoiler an
 
 Preparation regressions extend `story-arc-reader-view.test.tsx` (first default/non-default settings, equal observations,
 visible child identity, concealment, keyboard return, pending continuation and later A/B/A retirement) and
-`story-arc-reader-recovery.test.tsx` (eight-address Previous, exact failed Retry, retained selection and pending child).
+`story-arc-reader-recovery.test.tsx` (eight-address page, exact failed Retry, retained selection and pending child).
 Existing replacement, withheld/invalid, stream and departure assertions remain in place.

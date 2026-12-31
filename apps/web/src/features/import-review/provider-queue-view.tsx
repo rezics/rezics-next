@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { ResourceIdentifier } from '../../resource-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -115,7 +116,7 @@ export function ProviderQueue({
   const filters = useRef<HTMLFormElement>(null);
   const formVersion = useRef(0);
   const choiceVersion = useRef(0);
-  const lookup = useRef<ProviderContextLookup>({ query: '', pages: [] });
+  const lookup = useRef<ProviderContextLookup>({ query: '' });
   const [choiceEpoch, setChoiceEpoch] = useState(0);
   const renderedForm = formVersion.current;
   const renderedChoice = choiceVersion.current;
@@ -145,7 +146,7 @@ export function ProviderQueue({
   if (owned.current !== visit) {
     owned.current = visit;
     active.current = undefined;
-    lookup.current = { query: '', pages: [] };
+    lookup.current = { query: '' };
     setChangingContext(false);
     setChoiceDenied(false);
     setLoad(null);
@@ -395,7 +396,7 @@ export function ProviderQueue({
           }}
           onChoiceRefused={() => {
             if (loadedCurrent()) {
-              lookup.current = { query: '', pages: [] };
+              lookup.current = { query: '' };
               replaceForm();
               replace(null);
               setChoice(null);
@@ -916,27 +917,48 @@ function ProviderQueueResults({
                     {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
                   </Button>
                 )}
-                {history.index > 0 && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
+                {!history.truncated && history.addresses[0] === undefined ? (
+                  <CataloguePageNavigation
+                    page={history.index + 1}
+                    pages={history.index + 1 + Number(!!page.page.next)}
                     disabled={busy || custodyLocked || actionHeld}
-                    onClick={previousPage}
-                  >
-                    {m.prq_previous()}
-                  </Button>
-                )}
-                {page.page.next && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={busy || custodyLocked || actionHeld}
-                    onClick={nextPage}
-                  >
-                    {m.prq_next()}
-                  </Button>
+                    labels={{
+                      navigation: m.prq_title(),
+                      page: (page) => m.library_window_number({ page }),
+                      previous: m.prq_previous(),
+                      next: m.prq_next(),
+                    }}
+                    onPageChange={(number) => {
+                      if (!visit.live() || historyRef.current !== history) return;
+                      if (number === history.index + 2) nextPage();
+                      else void read({ ...history, index: number - 1 });
+                    }}
+                  />
+                ) : (
+                  <>
+                    {history.index > 0 && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={previousPage}
+                      >
+                        {m.prq_previous()}
+                      </Button>
+                    )}
+                    {page.page.next && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={nextPage}
+                      >
+                        {m.prq_next()}
+                      </Button>
+                    )}
+                  </>
                 )}
               </div>
               {history.truncated && <p role="status">{m.prq_history_truncated()}</p>}

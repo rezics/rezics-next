@@ -212,6 +212,7 @@ export function EditionRow({
     >
       <FeedCard
         as="div"
+        layout="book"
         headingLevel={3}
         title={name}
         {...(language && { titleLang: language })}

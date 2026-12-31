@@ -39,7 +39,6 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   render: () => (
     <PageStory
-      visitor="Signed Out"
       prepareSessionOnEntry
       path={'/search/realm-author?realm=' + realm.realmId + '&author=mira'}
       prepareFixture={prepareAuthor}

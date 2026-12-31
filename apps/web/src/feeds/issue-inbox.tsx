@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import type { SidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
@@ -6,7 +7,6 @@ import { useContext, useLayoutEffect, useReducer, useRef, type MouseEvent } from
 import { TextContentPreview } from '../features/feed/content-preview';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { nextIssue, type Scan, type Issue } from './next-issue';
@@ -44,7 +44,6 @@ export function IssueInbox(props: Props) {
   const end = Math.min(offset + groupSize, subscriptions.length);
   const current = subscriptions.slice(offset, end);
   const page = offset / groupSize + 1;
-  const prior = Array.from({ length: page - 1 }, (_, i) => (i ? String(i * groupSize) : undefined));
 
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
@@ -91,14 +90,13 @@ export function IssueInbox(props: Props) {
           );
         })}
       </ol>
-      <VisitedPageNavigation
-        current={offset ? String(offset) : undefined}
-        trail={{ page, prior }}
-        offered={end < subscriptions.length ? String(end) : null}
-        section={m.feeds_authors()}
-        busy={busy}
-        onSelect={(cursor) => {
-          move({ offset: Number(cursor ?? 0), scans: {} });
+      <CataloguePageNavigation
+        page={page}
+        pages={Math.ceil(subscriptions.length / groupSize)}
+        labels={{ navigation: m.feeds_authors() }}
+        disabled={busy}
+        onPageChange={(target) => {
+          move({ offset: (target - 1) * groupSize, scans: {} });
           root.current?.focus({ preventScroll: true });
           root.current?.scrollIntoView({ block: 'start' });
         }}

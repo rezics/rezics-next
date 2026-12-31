@@ -1,5 +1,5 @@
 import { CreatorCommerceAccess } from './creator-commerce-navigation';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
@@ -22,7 +22,8 @@ import {
   PaymentReferenceDepartureProvider,
 } from './payment-reference-draft-navigation';
 import { creatorStatementWindows } from './creator-statement-windows';
-import type { StatementWindowControls } from './creator-statement-windows';
+import type { PageTrail } from '../search/visited-pages';
+import type { PageActivation } from '../search/visited-page-navigation';
 
 type Page = CreatorStatementsData | CreatorStatementData | { kind: 'preparing' };
 type CurrentRead = CreatorStatementsCurrentRead<CreatorStatementsData | CreatorStatementData>;
@@ -73,8 +74,8 @@ function StatementPresentation({
   address: CreatorStatementsAddress;
   page: Page;
   payment?: ReactNode;
-  navigation?: StatementWindowControls;
-  onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  navigation?: PageTrail;
+  onMovement?: (activation: PageActivation) => void;
   onRetry?: () => void;
 }) {
   const search = address.cursor !== null ? { cursor: address.cursor } : {};
@@ -267,14 +268,11 @@ function StatementsRead({
       <StatementPayment statement={receipt} locale={address.locale} saved />
     ) : undefined;
   const navigation = windows.controls(address, display.page);
-  const onMovement = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const onMovement = ({ href, keyboard }: PageActivation) => {
+    if (!origin.isCurrent()) return;
     // Line paging replaces content below the statement and payment record at both widths.
-    windows.markPageActivation(
-      event.currentTarget.href,
-      address.locale,
-      address.kind === 'detail' || event.detail === 0,
-    );
+    windows.markPageActivation(href, address.locale, address.kind === 'detail' || keyboard);
+    void router.navigate({ href });
   };
   const onRetry = () => {
     if (origin.isCurrent()) void query.refetch();
@@ -296,7 +294,7 @@ function StatementsRead({
         page={display.page}
         payment={payment}
         navigation={navigation}
-        onMovement={onMovement}
+        {...(router ? { onMovement } : {})}
         onRetry={onRetry}
       />
     </PaymentReferenceDepartureProvider>

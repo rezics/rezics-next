@@ -243,24 +243,27 @@ test('three native windows, terminal Previous, exact failed Retry and First reta
       />,
     );
   const click = async (label: string) => {
-    const button = [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === label);
+    const button = [...host.querySelectorAll('button')].find(
+      (button) =>
+        button.textContent?.trim() === label || button.getAttribute('aria-label')?.split(' · ').includes(label),
+    );
     expect(button).toBeDefined();
     await act(async () => button!.click());
   };
   try {
     await act(async () => render());
-    await click(m.own_classifications_next());
+    await click(m.library_window_number({ page: 2 }));
     fail = true;
-    await click(m.own_classifications_next());
+    await click(m.library_window_number({ page: 3 }));
     expect(windows.path).toEqual([null, 'one']);
     expect(windows.staged).toEqual({ cursor: 'two', selected });
     fail = false;
     await click(m.own_classifications_retry());
     expect(calls.map((call) => call.cursor)).toEqual([null, 'one', 'two', 'two']);
     expect(windows.path).toEqual([null, 'one', 'two']);
-    await click(m.library_collections_previous());
+    await click(m.library_window_number({ page: 2 }));
     expect(calls.at(-1)).toEqual({ cursor: 'one', selected });
-    await click(m.library_collections_first_page());
+    await click(m.library_window_number({ page: 1 }));
     expect(calls.at(-1)).toEqual({ cursor: null, selected });
     expect(calls).toHaveLength(6);
   } finally {

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { StaffAuditQuery } from '@rezics/client';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -18,7 +20,9 @@ import { type AuditResult } from './data';
 import { AuditFilters } from './filters';
 import { ActivityRows } from './rows';
 
-type Selection = { filters: StaffAuditQuery; cursors: string[] };
+// Keep at most 32 opaque addresses, including the active request.
+const priorLimit = 31;
+type Selection = { filters: StaffAuditQuery; cursor?: string | undefined; trail?: PageTrail };
 type Session = ReturnType<typeof privateReaderSessionSource>;
 type Mode = { compact: boolean; targetId: string };
 
@@ -37,11 +41,10 @@ function AuditWindow({
 }) {
   const [selection, setSelection] = useState<Selection>({
     filters: { limit: compact ? 4 : 20, ...(targetId && { targetId }) },
-    cursors: [],
   });
   const [response, setResponse] = useState<{ selection: Selection; result: AuditResult } | null>(null);
   const result = response?.selection === selection ? response.result : null;
-  const { filters, cursors } = selection;
+  const { filters, cursor, trail = startTrail(cursor) } = selection;
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +53,6 @@ function AuditWindow({
     const publish = (value: AuditResult) => {
       if (current()) setResponse({ selection, result: value });
     };
-    const cursor = selection.cursors.at(-1);
     void (async () => {
       try {
         const csrfFingerprint = await privateReaderFingerprint(csrf);
@@ -68,7 +70,7 @@ function AuditWindow({
       }
     })();
     return () => controller.abort();
-  }, [selection, source, revision, csrf, subject]);
+  }, [selection, cursor, source, revision, csrf, subject]);
 
   useEffect(() => {
     function retire() {
@@ -84,6 +86,7 @@ function AuditWindow({
   }, []);
 
   function move(next: Selection) {
+    if (source.snapshot() !== revision) return;
     setSelection(next);
     list.current?.focus();
   }
@@ -93,7 +96,7 @@ function AuditWindow({
       viewer={subject}
       current={() => source.snapshot() === revision}
       targetId={targetId}
-      onApply={(query) => move({ filters: query, cursors: [] })}
+      onApply={(query) => move({ filters: query })}
     />
   );
   return (
@@ -124,7 +127,14 @@ function AuditWindow({
           )}
         </>
       )}
-      <div ref={list} tabIndex={-1} className="min-w-0 scroll-mt-24 border-t outline-none" aria-busy={!result}>
+      <div
+        ref={list}
+        tabIndex={-1}
+        role="region"
+        aria-label={m.staff_nav_audit()}
+        className="min-w-0 scroll-mt-24 border-t focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        aria-busy={!result}
+      >
         {!result ? (
           <div role="status" className="space-y-2 py-3 text-sm text-muted-foreground">
             {m.staff_audit_loading()}
@@ -152,7 +162,7 @@ function AuditWindow({
               className="ui-control"
               type="button"
               variant="outline"
-              onClick={() => move(result.state === 'invalid' ? { filters, cursors: [] } : { ...selection })}
+              onClick={() => move(result.state === 'invalid' ? { filters } : { ...selection })}
             >
               {result.state === 'invalid' ? m.staff_audit_latest() : m.moderation_queue_retry()}
             </Button>
@@ -161,35 +171,21 @@ function AuditWindow({
       </div>
       {!compact && result?.state === 'ready' && (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            className="ui-control me-auto"
-            onClick={() => move({ filters, cursors: [] })}
-          >
-            <RefreshCw aria-hidden className="size-4" />
-            {m.staff_audit_latest()}
-          </Button>
-          {cursors.length > 0 && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => move({ filters, cursors: cursors.slice(0, -1) })}
-            >
-              {m.av_previous_page()}
+          {!cursor && (
+            <Button type="button" variant="ghost" className="ui-control me-auto" onClick={() => move({ filters })}>
+              <RefreshCw aria-hidden className="size-4" />
+              {m.staff_audit_latest()}
             </Button>
           )}
-          {next && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => move({ filters, cursors: [...cursors.slice(-31), next] })}
-            >
-              {m.av_next_page()}
-            </Button>
-          )}
+          <VisitedPageNavigation
+            current={cursor}
+            section={m.staff_nav_audit()}
+            offered={next}
+            trail={trail}
+            onSelect={(target, movement) =>
+              move({ filters, cursor: target, trail: advanceTrail(trail, cursor, target, movement, priorLimit) })
+            }
+          />
         </div>
       )}
     </div>

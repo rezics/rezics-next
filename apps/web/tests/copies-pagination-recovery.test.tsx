@@ -206,7 +206,9 @@ async function mount(
     return found!;
   };
   const link = (name: string) =>
-    [...host.querySelectorAll<HTMLAnchorElement>('a')].find((node) => node.textContent === name);
+    [...host.querySelectorAll<HTMLAnchorElement>('a')].find((node) =>
+      name === 'next' || name === 'prev' ? node.rel === name : node.textContent === name,
+    );
   const form = () => host.querySelector<HTMLFormElement>('[role="dialog"] form')!;
   const click = (name: string, region: ParentNode = host) => act(async () => button(name, region).click());
   const submit = () =>
@@ -317,9 +319,9 @@ test('a native cursor restart admits a fresh first-page path and keeps its nativ
   const h = await mount({ subjectId: edition, cursor: 'stale' }, { cursorRestarted: true, next: 'after-restart' });
   try {
     expect(h.host.textContent).toContain(m.library_copies_address_cursor_restarted());
-    expect(h.link(m.library_label_previous_page())).toBeUndefined();
+    expect(h.link('prev')).toBeUndefined();
     expect(h.link(m.library_collections_first_page())).toBeUndefined();
-    expect(new URL(h.link(m.library_copy_more())!.href).searchParams.get('cursor')).toBe('after-restart');
+    expect(new URL(h.link('next')!.href).searchParams.get('cursor')).toBe('after-restart');
   } finally {
     await h.close();
   }
@@ -329,8 +331,8 @@ test('an empty direct cursor window with a continuation remains traversable with
   const h = await mount({ subjectId: edition, cursor: 'direct-window' }, { copies: [], next: 'next-window' });
   try {
     expect(h.host.textContent).toContain(m.library_copy_page_empty());
-    expect(h.link(m.library_label_previous_page())).toBeUndefined();
-    expect(new URL(h.link(m.library_copy_more())!.href).searchParams.get('cursor')).toBe('next-window');
+    expect(h.link('prev')).toBeUndefined();
+    expect(new URL(h.link('next')!.href).searchParams.get('cursor')).toBe('next-window');
     expect(new URL(h.link(m.library_collections_first_page())!.href).searchParams.has('cursor')).toBe(false);
   } finally {
     await h.close();
@@ -344,7 +346,7 @@ test('empty first pages keep library/filter wording; later and sparse pages offe
     try {
       expect(first.host.textContent).toContain(subjectId ? m.library_copy_filtered_empty() : m.library_copy_empty());
       expect(first.link(m.library_collections_first_page())).toBeUndefined();
-      expect(first.link(m.library_copy_more())).toBeUndefined();
+      expect(first.link('next')).toBeUndefined();
       await first.click(m.library_copy_add());
       expect(first.form()).not.toBeNull();
     } finally {
@@ -360,7 +362,7 @@ test('empty first pages keep library/filter wording; later and sparse pages offe
         expect(target.searchParams.get('subjectId')).toBe(subjectId ?? null);
         expect(target.searchParams.has('cursor')).toBe(false);
         expect(target.origin).toBe(window.location.origin);
-        expect(Boolean(later.link(m.library_copy_more()))).toBe(Boolean(next));
+        expect(Boolean(later.link('next'))).toBe(Boolean(next));
         expect(later.lists).toHaveLength(0); // no automatic cursor walk or preload
         await later.firstPage();
         expect(later.host.textContent).toContain('Private note A');

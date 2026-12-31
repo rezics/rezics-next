@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, test } from 'bun:test';
 import { KnowledgeTransferVisit, type KnowledgeTransferOperations } from '../src/knowledge/transfer-visit';
 import type { KnowledgeCopyIntent, KnowledgeCopyResult } from '../src/knowledge/transfer';
@@ -130,7 +131,8 @@ test('save retry reuses unchanged local bytes; fresh export reads admission agai
 test('destination uses replacing pages with opaque cursors, explicit parent reads and immutable uncertain retry', async () => {
   const f = fixture();
   await f.visit.openCopy();
-  f.visit.more();
+  const continuation = nextCursorPage(f.visit.positions, f.visit.snapshot().page!.next!)!;
+  f.visit.turnPage(continuation);
   await flush();
   expect(f.visit.snapshot().page).toEqual({ kind: 'owned', notebooks: [], next: null });
   expect(f.reads).toEqual([{ kind: 'owned' }, { kind: 'owned', cursor: 'opaque+next/=' }]);
@@ -156,7 +158,7 @@ test('destination uses replacing pages with opaque cursors, explicit parent read
   f.visit.owned();
   f.visit.up();
   f.visit.refresh();
-  f.visit.more();
+  f.visit.turnPage(continuation);
   expect(f.reads).toHaveLength(5);
   f.visit.retryCopy();
   await flush();

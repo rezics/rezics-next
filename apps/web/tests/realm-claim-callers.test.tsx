@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -580,7 +581,10 @@ test('sparse review continuation advances by one exact opaque cursor', async () 
   const cursor = 'signed.cursor+/keep?realm=exact&part=%2F';
   await mountReview(reviewPage([], cursor));
   expect(reviewReads).toHaveLength(0);
-  await click(m.realm_review_next());
+  await act(async () => {
+    pageButton(host, 'next')!.click();
+    await tick();
+  });
   expect(reviewReads).toHaveLength(1);
   expect(reviewReads[0]!.input).toEqual({ realmId, cursor });
   await settle(reviewReads[0]!, reviewPage());

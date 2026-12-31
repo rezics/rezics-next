@@ -1,4 +1,5 @@
-import type { MouseEvent } from 'react';
+import type { ComponentProps } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { m } from '../../paraglide/messages.js';
 import { EvidenceDetails } from '../archive-progress-recovery/review';
@@ -8,11 +9,10 @@ import { RECEIVING_COLLECTION_PAGE } from './readback';
 import type { ReceivingReadWindow } from './receiving-window';
 import { Button } from '@rezics/ui/shadcn/button';
 
+export type RecoveryPageAction = NonNullable<ComponentProps<typeof VisitedPageNavigation>['onSelect']>;
 export type ReceivingCollectionActions = {
-  onFirst: (event: MouseEvent<HTMLButtonElement>) => void;
-  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
-  onNext: (cursor: string, event: MouseEvent<HTMLButtonElement>) => void;
-  onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
+  onPage: RecoveryPageAction;
+  onRetry: (trigger: HTMLButtonElement, keyboard: boolean) => void;
 };
 
 export function ArchiveReceivingCollection({
@@ -20,9 +20,7 @@ export function ArchiveReceivingCollection({
   window,
   busy,
   targets,
-  onFirst,
-  onPrevious,
-  onNext,
+  onPage,
   onRetry,
 }: ReceivingCollectionActions & {
   page: ReceivingCollectionReadback | null;
@@ -102,42 +100,47 @@ export function ArchiveReceivingCollection({
             </ul>
           ) : (
             <p role="status">
-              {visible.next !== null
-                ? m.library_archive_recovery_receiving_sparse()
-                : m.library_archive_recovery_receiving_empty()}
+              {visible.next !== null ? m.public_read_sparse() : m.library_archive_recovery_receiving_empty()}
             </p>
           )}
           <EvidenceDetails value={visible} title={m.library_archive_entry_current()} />
         </>
       ) : null}
-      <nav className="flex flex-wrap gap-2" aria-label={m.library_archive_recovery_receiving_navigation()}>
-        <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={onFirst}>
-          {window.displayed || window.requested
-            ? m.library_archive_recovery_first_page()
-            : m.library_archive_recovery_read_collection()}
-        </Button>
-        {window.previous.length ? (
-          <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={onPrevious}>
-            {m.library_window_previous()}
-          </Button>
+      <div className="flex w-fit min-w-0 max-w-full flex-wrap items-center gap-2">
+        {visible ? (
+          <VisitedPageNavigation
+            allowEmptyCursor
+            section={m.library_archive_recovery_receiving_navigation()}
+            current={window.displayed?.cursor ?? undefined}
+            trail={window.trail}
+            offered={visible.next}
+            busy={disabled}
+            onSelect={onPage}
+          />
         ) : null}
-        {visible && visible.next !== null ? (
+        {!visible || window.displayed?.cursor == null ? (
           <Button
             className="ui-control"
             variant="outline"
             type="button"
             disabled={disabled}
-            onClick={(event) => onNext(visible.next!, event)}
+            onClick={(event) => onPage(undefined, 'first', event.currentTarget, !event.detail)}
           >
-            {m.library_archive_recovery_receiving_next()}
+            {window.displayed || window.requested ? m.managed_refresh() : m.library_archive_recovery_read_collection()}
           </Button>
         ) : null}
         {window.failure ? (
-          <Button className="ui-control" variant="outline" type="button" disabled={disabled} onClick={onRetry}>
+          <Button
+            className="ui-control"
+            variant="outline"
+            type="button"
+            disabled={disabled}
+            onClick={(event) => onRetry(event.currentTarget, !event.detail)}
+          >
             {m.library_archive_recovery_receiving_retry()}
           </Button>
         ) : null}
-      </nav>
+      </div>
     </section>
   );
 }

@@ -239,8 +239,9 @@ export function createReporterHistoryJourney(
         ? request({ ...query, cursor: value.page.nextCursor }, 'next')
         : Promise.resolve();
     },
-    previous: () => {
-      const target = coordinates.previous();
+    trail: coordinates.trail,
+    previous: (cursor?: string) => {
+      const target = coordinates.previous(cursor);
       return snapshot().state === 'loaded' && target ? request(target, 'previous') : Promise.resolve();
     },
     hasPrevious: () => coordinates.previous() !== undefined,

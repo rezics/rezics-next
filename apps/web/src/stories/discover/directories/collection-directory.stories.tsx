@@ -40,15 +40,15 @@ export const Continuation: Story = {
   play: async (context) => {
     await Directory.play?.(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('link', { name: m.collection_discovery_next() }));
+    await userEvent.click(canvas.getByRole('link', { name: (name) => name.startsWith(m.search_window_next()) }));
     const retry = await canvas.findByRole('button', { name: m.collection_discovery_retry() });
     retry.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(m.collection_discovery_page_empty())).toBeVisible();
     await waitFor(() => expect(canvas.getByRole('region', { name: m.collection_discovery_heading() })).toHaveFocus());
-    await userEvent.click(canvas.getByRole('link', { name: m.collection_discovery_next() }));
+    await userEvent.click(canvas.getByRole('link', { name: (name) => name.startsWith(m.search_window_next()) }));
     await expect(await canvas.findByRole('link', { name: 'The next coastal journey' })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: m.collection_discovery_next() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: (name) => name.startsWith(m.search_window_next()) })).toBeNull();
   },
 };
 

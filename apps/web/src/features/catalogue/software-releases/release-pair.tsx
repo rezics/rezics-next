@@ -61,7 +61,7 @@ export function FileChoice({
     | undefined;
 }) {
   const o = { locale: locale as never };
-  const { visit, initial, busy, loaded, page, failure } = useFileWindow(
+  const { visit, initial, busy, loaded, page, failure, next } = useFileWindow(
     { scope, locale, realm, viewer },
     { resume: choice.file?.resume },
   );
@@ -97,10 +97,10 @@ export function FileChoice({
       ).focus();
     }
   }, [busy, initial, selected]);
-  const move = (direction: 'next' | 'previous' | 'restartGroup') => {
+  const move = (direction: 'next' | 'previous' | 'restartGroup', index?: number) => {
     focus.current = true;
     select(undefined);
-    void visit[direction]('relations');
+    void visit[direction]('relations', index);
   };
   const peers = identityPeers(
     loaded?.targets ?? [],
@@ -221,21 +221,7 @@ export function FileChoice({
           </ul>
           {loaded.partial && <p role="status">{m.release_fidelity_related_unreadable({}, o)}</p>}
           {!loaded.partial && !loaded.targets.length && <p role="status">{m.subject_relation_empty_page({}, o)}</p>}
-          {decision && !page?.index && (page?.page ?? 1) > 1 && (
-            <Button
-              type="button"
-              className="ui-control-sm"
-              variant="outline"
-              onClick={() => {
-                focus.current = true;
-                select(undefined);
-                void visit.load('relations', { stream: fileStream });
-              }}
-            >
-              {m.release_fidelity_restart({}, o)}
-            </Button>
-          )}
-          <FilePages page={page} next={loaded.next} locale={locale} move={move} />
+          <FilePages page={page} next={next} locale={locale} move={move} />
         </>
       )}
     </div>

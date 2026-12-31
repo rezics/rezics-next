@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
 import { MusicFact, MusicList } from '../music-overview';
@@ -403,39 +404,38 @@ export function MusicLocationWindow({
         </NativeDisclosure>
       ) : null}
       {page?.stream && (reading.previous || page.next || accepted?.address.cursor || continuationRequest) ? (
-        <section className="min-w-0 space-y-3 border-t border-border pt-4">
-          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.music_location_navigation({}, options)}>
+        <section
+          className="min-w-0 space-y-3 border-t border-border pt-4"
+          aria-describedby={boundary ? boundaryId : undefined}
+        >
+          {selected === page.stream.key && !failure ? (
+            <VisitedPageNavigation
+              section={m.music_location_navigation({}, options)}
+              locale={locale}
+              current={accepted?.address.cursor}
+              offered={page.next}
+              busy={disabled}
+              trail={{
+                page: reading.navigation.rank ?? null,
+                prior: reading.navigation.trail.slice(0, -1).map(({ cursor }) => cursor),
+              }}
+              onSelect={(cursor, direction, trigger, fromKeyboard) => {
+                if (fromKeyboard) readingTrigger.current = trigger;
+                if (direction === 'next') void reading.more();
+                else if (direction === 'first' && reading.navigation.trail[0]?.cursor) void reading.start();
+                else void reading.back(cursor);
+              }}
+            />
+          ) : showStart ? (
             <button
               type="button"
               className={cn(buttonVariants({ variant: 'outline' }), action)}
-              disabled={disabled || !reading.previous || !!failure || selected !== page.stream.key}
-              aria-describedby={boundary ? boundaryId : undefined}
-              onClick={readAction(reading.back)}
+              disabled={disabled}
+              onClick={readAction(reading.start)}
             >
-              {m.music_location_previous({}, options)}
+              {m.music_location_start({}, options)}
             </button>
-            {showStart ? (
-              <button
-                type="button"
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
-                disabled={disabled}
-                aria-describedby={boundary ? boundaryId : undefined}
-                onClick={readAction(reading.start)}
-              >
-                {m.music_location_start({}, options)}
-              </button>
-            ) : null}
-            {page.next && selected === page.stream.key ? (
-              <button
-                type="button"
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
-                disabled={disabled || !!failure}
-                onClick={readAction(reading.more)}
-              >
-                {m.work_parts_more({}, options)}
-              </button>
-            ) : null}
-          </nav>
+          ) : null}
           {boundary ? (
             <p id={boundaryId} className="max-w-prose text-pretty text-sm text-muted-foreground">
               {restored ? m.music_location_restored({}, options) : m.music_location_boundary({}, options)}

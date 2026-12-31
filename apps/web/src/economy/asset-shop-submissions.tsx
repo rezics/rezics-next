@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { ActionDisclosure } from '@rezics/ui/action-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import type { ShopSubmission } from '@rezics/client';
@@ -148,7 +150,8 @@ export function ShopSubmissions({
   admission: ShopAdmission;
 }) {
   const visit = useId();
-  const [before, setBefore] = useState<string>();
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const before = pages.at(-1)?.cursor;
   const [draft, setDraft] = useState<Draft>();
   const [composing, setComposing] = useState(false);
   const sales = useQuery({
@@ -192,8 +195,9 @@ export function ShopSubmissions({
     return () => window.removeEventListener('pageshow', refresh);
   }, [refetch]);
   const page = !isError && data?.kind === 'submissions' ? data.page : null;
-  function navigate(next?: string) {
-    setBefore(next);
+  function navigate(next: typeof pages) {
+    if (task.current) return;
+    setPages(next);
     setFeatured(undefined);
     setStatus('');
   }
@@ -349,18 +353,12 @@ export function ShopSubmissions({
             />
           ))}
         </ul>
-        <div className="flex flex-wrap gap-2">
-          {before && (
-            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate()}>
-              {m.economy_first_page()}
-            </Button>
-          )}
-          {page.next && (
-            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(page.next!)}>
-              {m.economy_next_page()}
-            </Button>
-          )}
-        </div>
+        <VisitedPageNavigation
+          {...cursorPageNavigation(pages, page.next, navigate)}
+          locale={locale}
+          section={m.economy_shop_submissions()}
+          busy={busy}
+        />
       </div>
     </div>
   );

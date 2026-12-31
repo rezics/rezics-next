@@ -1,9 +1,10 @@
+import { selectInsightWindow, startInsightWindow } from './windows';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseWorkbenchCaseSearch } from '../moderation/workbench-case/read-model';
 import { workbenchScope, workbenchSearch } from '../moderation/workbench-queue/scope';
 import { m } from '../paraglide/messages.js';
-import type { Result, Scope } from './contract';
+import type { Inventory, Result, Scope } from './contract';
 import { dates } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
 import { activityRoute, periodSearch, studioSearch } from './route';
@@ -15,8 +16,37 @@ const realm = { kind: 'realm', id } as const;
 const observedAt = '2026-12-12T08:15:01Z';
 const read = (scope: Scope, result: Result) =>
   renderToStaticMarkup(
-    <InsightsView scope={scope} result={result} days="7" busy={false} onRead={() => {}} onDays={() => {}} />,
+    <InsightsView
+      request={startInsightWindow(scope)}
+      result={result}
+      days="7"
+      busy={false}
+      onRead={() => {}}
+      onDays={() => {}}
+    />,
   );
+
+test('a return uses the binding that issued that inventory cursor even after coverage changes', () => {
+  const first = startInsightWindow({ kind: 'inventory', page: null });
+  const inventory: Inventory = {
+    kind: 'inventory',
+    books: [],
+    next: 'second',
+    binding: { viewer: { accountId: id, authnEpoch: 4 }, scope: { kind: 'all-homes', route: 1, crossHome: 'partial' } },
+  };
+  const second = selectInsightWindow(first, inventory, 'second', 'next')!;
+  const complete: Inventory = {
+    ...inventory,
+    binding: { ...inventory.binding, scope: { kind: 'all-homes', route: 1, crossHome: 'complete' } },
+    next: 'third',
+  };
+  const third = selectInsightWindow(second, complete, 'third', 'next')!;
+  const back = selectInsightWindow(third, { ...complete, next: null }, 'second', 'previous');
+  expect(back?.scope).toEqual({ kind: 'inventory', page: { cursor: 'second', expected: inventory.binding } });
+  expect(back?.trail.page).toBe(2);
+  expect(selectInsightWindow(third, complete, 'unvisited', 'previous')).toBeUndefined();
+  expect(selectInsightWindow(third, { kind: 'denied' }, undefined, 'first')).toBeUndefined();
+});
 
 test('East Asian period labels keep UTC boundaries and omit only shared date units', () => {
   const period = (from: string, until: string) => ({ from: Date.parse(from), until: Date.parse(until) });
@@ -185,7 +215,7 @@ test('a returning Studio day follows UTC rollover and shows only freshly disclos
   const other = '01934567-80ac-7e78-9161-000000000113';
   const page = renderToStaticMarkup(
     <InsightsView
-      scope={{ kind: 'book', id }}
+      request={startInsightWindow({ kind: 'book', id })}
       days="7"
       busy={false}
       onDays={() => {}}

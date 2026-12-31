@@ -134,9 +134,7 @@ function fixture({
         attempts={attempts}
         locale={getLocale()}
         onRead={fn()}
-        onMore={fn()}
-        onPrevious={fn()}
-        onFirst={fn()}
+        onPage={fn()}
         onRetryRead={fn()}
         onRestore={fn()}
       />
@@ -206,10 +204,8 @@ function PartialRestore({ interrupted = false }: { interrupted?: boolean }) {
       locale={getLocale()}
       state={failedRead ? { ...page, read: 'unavailable', readRetry: true } : page}
       onRead={() => setFailedRead(false)}
-      onFirst={() => setFailedRead(false)}
       onRetryRead={() => setFailedRead(false)}
-      onMore={fn()}
-      onPrevious={fn()}
+      onPage={fn()}
       onRestore={(ordinal, retry) => {
         if (ordinal !== '1' || retry || failedRead || attempts.has(ordinal)) throw new Error('Unexpected restore');
         const saved = attempt(
@@ -320,7 +316,8 @@ export const RetainedAttemptOnAnotherPage = fixture({
   state: {
     read: 'ready',
     operation: operation('remove_from_library', 2),
-    previous: true,
+    cursor: 'fixture-next-page',
+    trail: { page: 2, prior: [undefined] },
     page: { outcomes: [outcome('1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', null)], next: null },
   },
   attempts: new Map([['0', attempt('uncertain')]]),
@@ -349,7 +346,8 @@ function RestoreJourney() {
   const state: UndoState = {
     read: 'ready',
     operation: operation('remove_from_library', 4),
-    previous: laterPage,
+    cursor: laterPage ? 'fixture-next-page' : undefined,
+    trail: laterPage ? { page: 2, prior: [undefined] } : { page: 1, prior: [] },
     page: laterPage
       ? { outcomes: [outcome('3', '0192f3a0-6c1e-7b2a-9d4e-00000000dddd', null)], next: null }
       : {
@@ -374,9 +372,7 @@ function RestoreJourney() {
         attempts={attempts}
         locale={getLocale()}
         onRead={fn()}
-        onMore={() => setLaterPage(true)}
-        onPrevious={() => setLaterPage(false)}
-        onFirst={() => setLaterPage(false)}
+        onPage={(cursor) => setLaterPage(cursor === 'fixture-next-page')}
         onRetryRead={fn()}
         onRestore={(ordinal, retry) => {
           const previous = attempts.get(ordinal);
@@ -403,7 +399,7 @@ export const ReviewAndRetry: Story = {
     await expect(canvas.getByText(m.library_entry_restore_original_deadline())).toBeVisible();
     await expect(canvas.queryByText(m.library_removed())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.bulk_operation_more() }));
+    await userEvent.click(canvas.getByText('2', { selector: 'nav button' }));
     await expect(canvas.queryByRole('link', { name: m.library_bulk_recovery_heading() })).toBeNull();
     const jump = m.rwshelfoperation_restore_jump({ ordinal: m.library_archive_present_item({ number: 1 }) });
     await userEvent.click(canvas.getByRole('button', { name: jump }));

@@ -154,6 +154,7 @@ export const operationGroups = {
   'classification_ballot.own_page': 'personal_library',
   'library_entry.list': 'personal_library',
   'library_entry.get': 'personal_library',
+  'library_entry.states': 'personal_library',
   'library_entry.put': 'personal_library',
   'library_pin.list': 'personal_library',
   'library_pin.put': 'personal_library',

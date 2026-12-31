@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -42,10 +43,13 @@ async function ui() {
       );
     });
   };
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find(
-      (node) => node.getAttribute('aria-label') === label || node.textContent === label,
-    );
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find(
+            (node) => node.getAttribute('aria-label') === label || node.textContent === label,
+          )
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     for (let node = button.parentElement; node; node = node.parentElement)
       if (node.tagName === 'DETAILS') (node as HTMLDetailsElement).open = true;
@@ -84,9 +88,9 @@ test('Previous revisits accepted native addresses, Retry keeps the failed addres
       return { ...first, next: `page:${Number(address.cursor?.split(':')[1] ?? 0) + 1}` };
     };
     await mounted.render({ ...fixture.address, locale: 'en', source: fixture, reader: null, transport });
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     fail = true;
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain('Harbour Studio');
     expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();
     expect(mounted.host.textContent).toContain(m.game_reader_failed_address());
@@ -94,31 +98,29 @@ test('Previous revisits accepted native addresses, Retry keeps the failed addres
     fail = false;
     await mounted.click(m.album_tracks_retry());
     expect(calls.slice(-2).map((address) => address.cursor)).toEqual(['page:2', 'page:2']);
-    await mounted.click(m.game_reader_previous());
+    await mounted.click(pageButton(mounted.host, 'previous')!);
     expect(calls.at(-1)?.cursor).toBe('page:1');
     fail = true;
-    await mounted.click(m.game_reader_previous());
+    await mounted.click(pageButton(mounted.host, 'previous')!);
     fail = false;
     await mounted.click(m.album_tracks_retry());
     expect(calls.slice(-2)).toEqual([fixture.address, fixture.address]);
-    const previous = Array.from(mounted.host.querySelectorAll('button')).find(
-      (node) => node.textContent === m.game_reader_previous(),
-    )!;
-    expect(previous.disabled).toBe(true);
+    expect(pageButton(mounted.host, 'previous')).toBeUndefined();
     await mounted.click(m.game_reader_refresh());
     defer = true;
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain(m.game_reader_requested());
     expect(mounted.host.textContent).toContain('page:1');
     const before = calls.length;
-    await mounted.click(m.game_reader_start());
-    await mounted.click(m.game_reader_previous());
+    const restart = pageButton(mounted.host, 'first')!;
+    expect(restart.getAttribute('aria-disabled')).toBe('true');
+    await mounted.click(restart);
     expect(calls.length).toBe(before);
     expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();
     await act(async () => {
       deliver!({ ...first, next: 'page:2' });
     });
-    await mounted.click(m.game_reader_start());
+    await mounted.click(pageButton(mounted.host, 'first')!);
     expect(calls.at(-1)).toEqual(fixture.address);
     await act(async () => {
       deliver!(first);
@@ -141,19 +143,17 @@ test('Previous evicts old addresses without blocking the next release or its del
       return { ...first, next: `page:${Number(address.cursor?.split(':')[1] ?? 0) + 1}` };
     };
     await mounted.render({ ...fixture.address, locale: 'en', source: fixture, reader: null, transport });
-    for (let n = 0; n < 10; n++) await mounted.click(m.work_parts_more());
-    for (let n = 0; n < 8; n++) await mounted.click(m.game_reader_previous());
+    for (let n = 0; n < 10; n++) await mounted.click(pageButton(mounted.host, 'next')!);
+    for (let n = 0; n < 8; n++) await mounted.click(pageButton(mounted.host, 'previous')!);
     expect(calls.at(-1)?.cursor).toBe('page:2');
-    const before = calls.length;
-    await mounted.click(m.game_reader_previous());
-    expect(calls.length).toBe(before);
-    await mounted.click(m.game_reader_start());
-    for (let n = 0; n < 64; n++) await mounted.click(m.work_parts_more());
-    await mounted.click(m.game_reader_previous());
-    await mounted.click(m.work_parts_more());
-    await mounted.click(m.work_parts_more());
+    expect(pageButton(mounted.host, 'previous')).toBeUndefined();
+    await mounted.click(pageButton(mounted.host, 'first')!);
+    for (let n = 0; n < 64; n++) await mounted.click(pageButton(mounted.host, 'next')!);
+    await mounted.click(pageButton(mounted.host, 'previous')!);
+    await mounted.click(pageButton(mounted.host, 'next')!);
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(calls.slice(-4).map(({ cursor }) => cursor)).toEqual(['page:64', 'page:63', 'page:64', 'page:65']);
-    await mounted.click(m.game_reader_start());
+    await mounted.click(pageButton(mounted.host, 'first')!);
     expect(calls.at(-1)).toEqual(fixture.address);
   } finally {
     await mounted.close();
@@ -238,7 +238,7 @@ test('preparation keeps the pending read; retirement removes facts and old resul
     expect(calls).toBe(1);
     await mounted.click(m.game_reader_inspect());
     expect(mounted.host.querySelector('[data-slot="game-edition-inspection"]')).not.toBeNull();
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain('Windows');
     await act(async () => {
       mounted.client.setQueryData(['exposure', 'viewer'], { spoilerLevel: 2 });

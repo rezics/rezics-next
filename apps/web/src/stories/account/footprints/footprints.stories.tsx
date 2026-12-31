@@ -2,7 +2,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, screen, userEvent, waitFor, within } from 'storybook/test';
-import { footprintStoryBookId, prepareFootprints } from '../../../kernel/fake/footprints';
+import { footprintStoryBookId, footprintStoryGameId, prepareFootprints } from '../../../kernel/fake/footprints';
 import { fieldnotes, prepareSoftwareShowcase } from '../../../kernel/fake/software-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { subjectHref } from '../../../subject/subject-href';
@@ -288,6 +288,57 @@ export const RetryCorrection: Story = {
   },
 };
 
+export const IndependentPages: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={'/my/footprints?targetId=' + footprintStoryGameId}
+      credentialMode="session"
+      prepareFixture={prepareFootprints('paged-target')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = (name: string) => within(canvas.getByRole('region', { name }));
+    const timeline = () => region(m.footprint_timeline());
+    const providers = () => region(m.footprint_provider_totals());
+    const activityNext = [m.search_window_next(), m.library_window_number({ page: 2 }), m.footprint_timeline()].join(
+      ' · ',
+    );
+    const activityBack = [
+      m.search_window_previous(),
+      m.library_window_number({ page: 1 }),
+      m.footprint_timeline(),
+    ].join(' · ');
+    const totalsNext = [
+      m.search_window_next(),
+      m.library_window_number({ page: 2 }),
+      m.footprint_provider_totals(),
+    ].join(' · ');
+    const totalsBack = [
+      m.search_window_previous(),
+      m.library_window_number({ page: 1 }),
+      m.footprint_provider_totals(),
+    ].join(' · ');
+    await canvas.findByRole('region', { name: m.footprint_timeline() });
+    await userEvent.click(providers().getByRole('button', { name: totalsNext }));
+    await canvas.findByText(/Old console/);
+    const next = timeline().getByRole('button', { name: activityNext });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('button', { name: activityBack });
+    await waitFor(() => expect(timeline().getByRole('heading', { name: m.footprint_timeline() })).toHaveFocus());
+    await expect(providers().getByRole('button', { name: totalsBack })).toBeVisible();
+    await expect(providers().getByText(/Old console/)).toBeVisible();
+    await userEvent.click(providers().getByRole('button', { name: totalsBack }));
+    await canvas.findByText(/Desktop player/);
+    await userEvent.click(timeline().getByRole('button', { name: activityBack }));
+    await canvas.findByRole('button', { name: activityNext });
+    await expect(providers().getByRole('button', { name: totalsNext })).toBeVisible();
+  },
+};
+
 export const LocateOlderCorrection: Story = {
   tags: ['interaction'],
   render: () => (
@@ -302,7 +353,9 @@ export const LocateOlderCorrection: Story = {
     const canvas = within(canvasElement);
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
     const edit = timeline.getByRole('button', { name: m.footprint_edit() });
-    await expect(timeline.getByRole('button', { name: m.footprint_first() })).toBeVisible();
+    await expect(
+      timeline.getByRole('button', { name: [m.library_collections_first_page(), m.footprint_timeline()].join(' · ') }),
+    ).toBeVisible();
     edit.focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.click(await screen.findByRole('button', { name: m.footprint_cancel() }));
@@ -317,7 +370,9 @@ export const LocateOlderCorrection: Story = {
     await userEvent.click(form.getByRole('button', { name: m.footprint_save() }));
     const locate = await canvas.findByRole('button', { name: m.rwfootlocate_show() });
     const updated = within(canvas.getByRole('region', { name: m.footprint_timeline() }));
-    await expect(updated.queryByRole('button', { name: m.footprint_first() })).toBeNull();
+    await expect(
+      updated.queryByRole('button', { name: [m.library_collections_first_page(), m.footprint_timeline()].join(' · ') }),
+    ).toBeNull();
     await expect(updated.queryByText(m.footprint_undated())).toBeNull();
     const duration = m.footprint_duration({ hours: '0', minutes: '20', seconds: '0' });
     const row = within(updated.getByText(duration).closest('li')!);
@@ -368,7 +423,11 @@ export const ClearDateFilter: Story = {
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
     await expect(timeline.getByText(m.footprint_no_matches())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.rw_personal_clear() }));
-    await expect(await canvas.findByRole('button', { name: m.footprint_next() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.footprint_timeline()].join(' · '),
+      }),
+    ).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rw_personal_clear() })).toBeNull();
   },
 };

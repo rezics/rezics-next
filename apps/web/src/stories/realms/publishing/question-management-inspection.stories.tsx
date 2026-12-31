@@ -144,7 +144,7 @@ const meta = {
     page,
     address: { selectedQuestionId: retiredId, cursor: null },
     onSelect: () => undefined,
-    onNext: () => undefined,
+    onDirectoryPage: () => undefined,
     onCreate: () => undefined,
     onCaption: () => undefined,
     onLifecycle: () => undefined,
@@ -409,10 +409,8 @@ export const TerminalWindows: Story = {
       cursor: 'illustrative terminal history',
       page: { labels: [], next: null },
     },
-    onPrevious: () => {},
-    onFirst: () => {},
-    onPreviousHistory: () => {},
-    onFirstHistory: () => {},
+    directoryTrail: { page: 2, prior: [undefined] },
+    historyTrail: { page: 3, prior: [undefined, 'illustrative history two'] },
   },
 };
 
@@ -432,7 +430,7 @@ export const SelectedOnAnotherPage: Story = {
   args: {
     page: { ...activePage, directory: { ratingQuestions: [alternate], next: null } },
     address: { selectedQuestionId: activeId, cursor: 'second directory page' },
-    onPrevious: () => {},
+    directoryTrail: { page: 2, prior: [undefined] },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -473,7 +471,7 @@ function DirectoryStory() {
           search: { selectedQuestionId: id },
         })
       }
-      onNext={() => undefined}
+      onDirectoryPage={() => undefined}
       onCreate={() => undefined}
       onCaption={() => undefined}
       onLifecycle={() => undefined}

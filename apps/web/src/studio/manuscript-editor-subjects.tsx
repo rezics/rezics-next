@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { OpeningSubjectReturn, type ManuscriptSubjectReturn } from './manuscript-subject-return';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -187,17 +188,16 @@ export function ManuscriptSubjects({
                 })}
               </ol>
               <div className="studio-action-row">
-                {offset > 0 ? (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={disabled || loading}
-                    onClick={() => void load(offset - bookSubjectPageSize)}
-                  >
-                    {m.av_previous_page({}, options)}
-                  </Button>
-                ) : null}
+                <OffsetPageNavigation
+                  label={m.own_drafts_subjects({}, options)}
+                  locale={locale}
+                  offset={offset}
+                  size={bookSubjectPageSize}
+                  total={subjectIds.length}
+                  disabled={disabled || loading}
+                  onOffsetChange={(offset) => void load(offset)}
+                  showRange={false}
+                />
                 {!loading && page.some((id) => !labels.has(id)) ? (
                   <Button
                     className="ui-control"
@@ -207,17 +207,6 @@ export function ManuscriptSubjects({
                     onClick={() => void load(offset, publicationReview)}
                   >
                     {publicationReview ? manuscriptCopy[locale].referenceRetry : m.studio_workspace_retry({}, options)}
-                  </Button>
-                ) : null}
-                {offset + page.length < subjectIds.length ? (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={disabled || loading}
-                    onClick={() => void load(offset + bookSubjectPageSize)}
-                  >
-                    {m.av_next_page({}, options)}
                   </Button>
                 ) : null}
               </div>

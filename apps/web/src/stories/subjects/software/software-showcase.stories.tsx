@@ -1,3 +1,5 @@
+import { visitedPageName } from '../../support/visited-page-name';
+import { useStoryMember } from '../../support/visitor';
 import { coverSrc } from '../../../media/cover-src';
 import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { pickText } from '@rezics/composition';
@@ -36,7 +38,7 @@ import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 function SoftwareShowcase({
   rich = true,
-  member = rich,
+  member: fixedMember,
   artworkRetry = false,
   current = 'available',
   view = 'overview',
@@ -72,6 +74,8 @@ function SoftwareShowcase({
   presentation?: boolean;
 }) {
   const locale = getLocale();
+  const selected = useStoryMember();
+  const member = fixedMember ?? (rich && selected);
   const item = release === 'preview' ? fieldnotesPreview : release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
   const label = item === fieldnotes && locale === 'ja' ? '野帳ノート' : item.label;
   const prepare = useCallback(
@@ -237,7 +241,7 @@ export const ReleasePairReturn: Story = {
     compare.focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.click(await canvas.findByRole('button', { name: /Linux x64 .*2\.34/ }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.subject_connections_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(await canvas.findByRole('button', { name: /Linux x64 .*2\.36/ }));
     expect(fileActivity.lists).toBe(3);
     expect(fileActivity.reads).toEqual([]);
@@ -263,8 +267,8 @@ export const ReleasePairReturn: Story = {
     expect(canvas.getByText(/Linux x64 .*2\.34/, { selector: 'bdi' })).toBeVisible();
     expect(canvas.getByText(m.software_file_missing())).toHaveFocus();
     expect(canvas.getByRole('button', { name: /Apple silicon .*14/ })).toBeVisible();
-    expect(canvas.getByText(m.subject_connections_page_status({ page: 2 }))).toBeVisible();
-    expect(canvas.getByRole('button', { name: m.subject_connections_previous() })).toBeVisible();
+    expect(canvas.getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible();
+    expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeVisible();
   },
 };
 
@@ -294,7 +298,7 @@ async function openFileDescriptions(context: { canvasElement: HTMLElement }) {
   const compare = await files.findByRole('button', { name: m.software_files_compare() });
   compare.focus();
   await userEvent.keyboard('{Enter}');
-  await userEvent.click(await files.findByRole('button', { name: m.subject_connections_next() }));
+  await userEvent.click(await files.findByRole('button', { name: visitedPageName('next') }));
 
   return files;
 }
@@ -366,7 +370,7 @@ export const FileRefresh: Story = {
     await userEvent.click(files.getByRole('button', { name: m.release_fidelity_reload() }));
     const opened = await files.findByText(m.software_file_opened());
     expect(opened.closest('li')).toContainElement(files.getByRole('link', { name: /Apple silicon/ }));
-    expect(files.getByText(m.subject_connections_page_status({ page: 2 }))).toBeVisible();
+    expect(files.getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible();
 
     fileActivity.withdrawn = true;
     await userEvent.click(files.getByRole('button', { name: m.software_files_refresh() }));
@@ -495,7 +499,7 @@ export const UncountedDestinations: Story = {
       await userEvent.click(expand);
       const list = within(context.canvasElement.ownerDocument.getElementById(expand.getAttribute('aria-controls')!)!);
       await expect(await list.findByText(m.subject_relation_empty_page())).toBeVisible();
-      await userEvent.click(list.getByRole('button', { name: m.subject_connections_next() }));
+      await userEvent.click(list.getByRole('button', { name: visitedPageName('next') }));
       await expect((await list.findAllByRole('link', { name: target.label }))[0]).toBeVisible();
     }
     await expect(facts.getByText('FN-240-preview')).toBeVisible();
@@ -702,8 +706,7 @@ export const EmptyGalleryReturn: Story = {
 };
 
 export const SignedOutShortDescription: Story = {
-  args: { member: false },
-  globals: { locale: 'ja' },
+  globals: { locale: 'ja', visitor: 'guest' },
   play: async (context) => {
     await pageReady(context);
     const canvas = scope(context);

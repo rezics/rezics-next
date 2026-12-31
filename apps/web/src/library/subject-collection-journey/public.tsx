@@ -1,3 +1,4 @@
+import { CollectionVisitPages } from '../collections/collection-visit-pages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useConfirmedPlacements } from './confirmed';
 import { ChevronDown } from 'lucide-react';
@@ -111,7 +112,6 @@ export function PublicCollectionsPanel({
   const confirmed = useConfirmedPlacements(page.rows, addedId);
   const total = page.count ?? count ?? publicCountOf(undefined);
   const rows = issue ? [] : page.rows;
-  const previous = previousCollectionVisit(page.visit);
   return (
     <details data-public-collections className="group/public relative">
       <NativeDisclosureSummary
@@ -200,41 +200,16 @@ export function PublicCollectionsPanel({
           </>
         ) : null}
         {!issue ? (
-          <div className="flex min-w-0 flex-wrap gap-2">
-            {previous ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={busy}
-                onClick={() => void load(previous, true)}
-              >
-                {m.library_subject_continuation_previous()}
-              </Button>
-            ) : null}
-            {page.visit.page > 1 ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={busy}
-                onClick={() => void load(firstCollectionVisit(), true)}
-              >
-                {m.library_subject_continuation_restart()}
-              </Button>
-            ) : null}
-            {page.next ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={busy}
-                onClick={() => void load(nextCollectionVisit(page.visit, page.next), true)}
-              >
-                {m.library_subject_continuation_next()}
-              </Button>
-            ) : null}
-          </div>
+          <CollectionVisitPages
+            section={m.library_subject_public_collections_unknown()}
+            visit={page.visit}
+            previous={previousCollectionVisit(page.visit)}
+            offered={page.next}
+            busy={busy}
+            restart={() => void load(firstCollectionVisit(), true)}
+            advance={nextCollectionVisit}
+            load={(visit) => void load(visit, true)}
+          />
         ) : null}
         {!issue && !busy && page.visit.page > 1 && !page.next && rows.length > 0 ? (
           <p role="status" className="text-sm text-muted-foreground">

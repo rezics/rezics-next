@@ -229,7 +229,7 @@ export const LaterTitleMatch: Story = {
     const canvas = within(context.canvasElement);
     const field = await canvas.findByRole('searchbox', { name: m.library_collections_search() });
     await userEvent.type(field, 'Books{Enter}');
-    const next = await canvas.findByRole('link', { name: m.library_next_page() });
+    const next = await canvas.findByRole('link', { name: (name) => name.startsWith(m.library_next_page()) });
     await expect(context.canvasElement.querySelectorAll('[data-collection-row]')).toHaveLength(100);
     await userEvent.click(next);
     const destination = () =>

@@ -17,6 +17,9 @@ import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { RATING_POPULATION_FIELD } from './rating-population';
 import * as v from 'valibot';
 
+/** Keep the Search host while its controls change. The visit checks the admitted scope separately. */
+export const searchReadingFields = /^(?:(?:cursor|sort|filter|condition|type)$|[fr]\.)/;
+
 /** The route boundary retains raw JSON and repeated shapes for local admission. */
 export const searchParams = v.record(v.string(), v.unknown());
 

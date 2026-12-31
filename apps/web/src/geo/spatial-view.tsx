@@ -1,8 +1,9 @@
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ContentItem } from '@rezics/ui/content-item';
 import { GeoChoice, GeographyLink } from './controls';
-import { Link } from '@tanstack/react-router';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { Link, useRouter } from '@tanstack/react-router';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -188,7 +189,11 @@ export function SpatialAnnotationsView({
   const { cursor: continuation, ...filter } = search;
   const page = load.kind === 'ready' ? load.page : null;
   const canRestart = continuation && (page !== null || load.kind === 'unavailable');
-  const pageLink = buttonVariants({ variant: 'outline', className: 'ui-control' });
+  const router = useRouter();
+  const location = (cursor?: string) => ({
+    to: '/geo/annotations' as const,
+    search: cursor ? { ...filter, cursor } : filter,
+  });
   const status =
     load.kind === 'loading'
       ? m.access_loading()
@@ -238,18 +243,13 @@ export function SpatialAnnotationsView({
         </ul>
       )}
       {(canRestart || page?.next) && (
-        <nav aria-label={m.geo_annotations_title()} className="flex flex-wrap justify-between gap-2">
-          {canRestart && (
-            <Link to="/geo/annotations" search={filter} preload={false} className={pageLink}>
-              {m.av_first_page()}
-            </Link>
-          )}
-          {page?.next && (
-            <Link to="/geo/annotations" search={{ ...filter, cursor: page.next }} preload={false} className={pageLink}>
-              {m.geography_next()}
-            </Link>
-          )}
-        </nav>
+        <VisitedPageNavigation
+          current={continuation}
+          offered={page?.next}
+          section={m.geo_annotations_title()}
+          href={(cursor) => router.buildLocation(location(cursor)).publicHref}
+          onMove={(_, cursor) => void router.navigate(location(cursor))}
+        />
       )}
     </section>
   );

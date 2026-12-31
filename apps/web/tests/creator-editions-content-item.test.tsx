@@ -161,9 +161,12 @@ test('Shared creator edition summaries preserve fixed identity state licence and
         <CreatorEditionsView page={{ kind: 'ready', editions, next: nextCursor }} cursor="current/+=" />,
       );
       const links = [...host.querySelectorAll<HTMLAnchorElement>('a')];
-      const continuation = links.find((link) => link.textContent === m.creator_editions_restart());
-      if (continuation) expect(continuation.getAttribute('href')).toBe('/fr/editions#creator-editions-inventory');
-      const next = links.find((link) => link.textContent === m.creator_editions_next());
+      const continuation = links.find((link) =>
+        link.getAttribute('aria-label')?.startsWith(m.library_collections_first_page() + ' · '),
+      );
+      expect(continuation?.getAttribute('href')).toBe('/fr/editions#creator-editions-inventory');
+      const next = links.find((link) => link.rel === 'next');
+      expect(Boolean(next)).toBe(Boolean(nextCursor));
       if (next) expect(next.getAttribute('href')).toBe('/fr/editions?cursor=next%2F%2B%3D#creator-editions-inventory');
       const boundary = host.querySelector<HTMLElement>(continuation!.hash)!;
       expect(window.document.activeElement === boundary).toBe(false);

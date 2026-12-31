@@ -1,5 +1,5 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { useCallback, useEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
@@ -126,7 +126,8 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
   }
 
   function moveReader(
-    event: MouseEvent<HTMLButtonElement>,
+    trigger: HTMLButtonElement,
+    keyboard: boolean,
     reader: RecoveryReader | 'receiving',
     revision: number,
     headingId: string,
@@ -134,8 +135,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
   ) {
     movementFocus.current?.cancel();
     movementFocus.current = null;
-    const trigger = event.currentTarget;
-    if (event.detail !== 0 || document.activeElement !== trigger) {
+    if (!keyboard || document.activeElement !== trigger) {
       touch(action());
       return;
     }
@@ -289,21 +289,16 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
         <ArchiveCollectionChooser
           page={snapshot.collectionsPage}
           busy={snapshot.busy || locked || Boolean(snapshot.readRetry)}
-          canPrevious={snapshot.collectionsWindow.canPrevious}
+          window={snapshot.collectionsWindow}
           onChoose={(collection) => touch(journey.chooseCollection(collection))}
-          onFirst={(event) =>
-            moveReader(event, 'collections', snapshot.collectionsWindow.revision, 'recovery-collections-title', () =>
-              journey.loadCollections(),
-            )
-          }
-          onPrevious={(event) =>
-            moveReader(event, 'collections', snapshot.collectionsWindow.revision, 'recovery-collections-title', () =>
-              journey.previousCollections(),
-            )
-          }
-          onNext={(cursor, event) =>
-            moveReader(event, 'collections', snapshot.collectionsWindow.revision, 'recovery-collections-title', () =>
-              journey.loadCollections(cursor),
+          onPage={(cursor, move, trigger, keyboard) =>
+            moveReader(
+              trigger,
+              keyboard,
+              'collections',
+              snapshot.collectionsWindow.revision,
+              'recovery-collections-title',
+              () => journey.loadCollections(cursor, move),
             )
           }
         />
@@ -314,23 +309,18 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
           page={snapshot.occurrencesPage}
           selected={snapshot.selected}
           busy={snapshot.busy || locked || Boolean(snapshot.readRetry)}
-          canPrevious={snapshot.occurrencesWindow.canPrevious}
+          window={snapshot.occurrencesWindow}
           onToggle={(row) => journey.setSelection(toggleOccurrence(snapshot.selected, row))}
           onTogglePage={(rows) => journey.setSelection(togglePage(snapshot.selected, rows))}
           showReviewAction={false}
-          onPage={(cursor, event) =>
-            moveReader(event, 'occurrences', snapshot.occurrencesWindow.revision, 'recovery-occurrences-title', () =>
-              journey.loadOccurrences(cursor),
-            )
-          }
-          onFirst={(event) =>
-            moveReader(event, 'occurrences', snapshot.occurrencesWindow.revision, 'recovery-occurrences-title', () =>
-              journey.loadOccurrences(),
-            )
-          }
-          onPrevious={(event) =>
-            moveReader(event, 'occurrences', snapshot.occurrencesWindow.revision, 'recovery-occurrences-title', () =>
-              journey.previousOccurrences(),
+          onPage={(cursor, move, trigger, keyboard) =>
+            moveReader(
+              trigger,
+              keyboard,
+              'occurrences',
+              snapshot.occurrencesWindow.revision,
+              'recovery-occurrences-title',
+              () => journey.loadOccurrences(cursor, move),
             )
           }
           onCollections={() => touch(journey.loadCollections())}
@@ -381,42 +371,39 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             page={snapshot.outcomesPage}
             receiving={snapshot.receiving}
             busy={snapshot.busy || locked || Boolean(snapshot.readRetry)}
-            canPrevious={snapshot.outcomesWindow.canPrevious}
+            window={snapshot.outcomesWindow}
             receivingWindow={snapshot.receivingWindow}
             receivingBusy={snapshot.busy}
             showReadAction={false}
             receivingActions={{
-              onFirst: (event) =>
-                moveReader(event, 'receiving', snapshot.receivingWindow.revision, 'recovery-receiving-title', () =>
-                  journey.readReceivingCollection(),
+              onPage: (cursor, move, trigger, keyboard) =>
+                moveReader(
+                  trigger,
+                  keyboard,
+                  'receiving',
+                  snapshot.receivingWindow.revision,
+                  'recovery-receiving-title',
+                  () => journey.readReceivingCollection(cursor, move),
                 ),
-              onPrevious: (event) =>
-                moveReader(event, 'receiving', snapshot.receivingWindow.revision, 'recovery-receiving-title', () =>
-                  journey.previousReceivingCollection(),
-                ),
-              onNext: (cursor, event) =>
-                moveReader(event, 'receiving', snapshot.receivingWindow.revision, 'recovery-receiving-title', () =>
-                  journey.readReceivingCollection(cursor),
-                ),
-              onRetry: (event) =>
-                moveReader(event, 'receiving', snapshot.receivingWindow.revision, 'recovery-receiving-title', () =>
-                  journey.retryReceivingCollection(),
+              onRetry: (trigger, keyboard) =>
+                moveReader(
+                  trigger,
+                  keyboard,
+                  'receiving',
+                  snapshot.receivingWindow.revision,
+                  'recovery-receiving-title',
+                  () => journey.retryReceivingCollection(),
                 ),
             }}
             onRead={() => touch(journey.loadOutcomes())}
-            onFirst={(event) =>
-              moveReader(event, 'outcomes', snapshot.outcomesWindow.revision, 'recovery-results-title', () =>
-                journey.loadOutcomes(),
-              )
-            }
-            onPrevious={(event) =>
-              moveReader(event, 'outcomes', snapshot.outcomesWindow.revision, 'recovery-results-title', () =>
-                journey.previousOutcomes(),
-              )
-            }
-            onNext={(cursor, event) =>
-              moveReader(event, 'outcomes', snapshot.outcomesWindow.revision, 'recovery-results-title', () =>
-                journey.loadOutcomes(cursor),
+            onPage={(cursor, move, trigger, keyboard) =>
+              moveReader(
+                trigger,
+                keyboard,
+                'outcomes',
+                snapshot.outcomesWindow.revision,
+                'recovery-results-title',
+                () => journey.loadOutcomes(cursor, move),
               )
             }
           />

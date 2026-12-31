@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -181,7 +182,7 @@ async function chooseLaterBasedOnPage(visit: Awaited<ReturnType<typeof mount>>) 
   const concealed = visit.rows()[10]!;
   expect(concealed.textContent).toContain(m.release_fidelity_related_concealed({}, options));
   expect(concealed.querySelector('a, button')).toBeNull();
-  await visit.click(visit.byLabel(m.release_fidelity_next({}, options)));
+  await visit.click(pageButton(visit.host, 'next', options)!);
   await visit.waitFor(() => expect(visit.rows()).toHaveLength(2));
 }
 

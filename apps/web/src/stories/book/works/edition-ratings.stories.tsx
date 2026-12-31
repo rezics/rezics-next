@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ratingCounts } from '../../../features/pages/rating-counts';
@@ -37,7 +38,7 @@ async function compare(canvasElement: HTMLElement, prefix?: string, byAddress = 
   if (byAddress) {
     const lookup = await panel.findByRole('button', { name: m.rating_source_find_joined() });
     const pages = panel.getByRole('group', { name: m.review_rating_source() });
-    const next = within(pages).getByRole('button', { name: m.threads_next_page() });
+    const next = within(pages).getByRole('button', { name: visitedPageName('next') });
     const before = next.getBoundingClientRect().top - lookup.getBoundingClientRect().top;
     await userEvent.click(lookup);
     await expect(next).toBeVisible();
@@ -50,11 +51,11 @@ async function compare(canvasElement: HTMLElement, prefix?: string, byAddress = 
     await chooseSelectValue(source, bookRealm);
   }
   const questionControls = within(await panel.findByRole('group', { name: m.home_question_label() }));
-  await userEvent.click(await questionControls.findByRole('button', { name: m.threads_next_page() }));
+  await userEvent.click(await questionControls.findByRole('button', { name: visitedPageName('next') }));
   if (prefix) {
-    await panel.findByRole('button', { name: m.public_account_previous_page() });
+    await panel.findByRole('button', { name: visitedPageName('previous') });
     await userEvent.type(panel.getByRole('textbox', { name: m.rating_personal_prefix() }), prefix + '{Enter}');
-    await waitFor(() => expect(panel.queryByRole('button', { name: m.public_account_previous_page() })).toBeNull());
+    await waitFor(() => expect(panel.queryByRole('button', { name: visitedPageName('previous') })).toBeNull());
   }
   const question = await panel.findByRole('combobox', { name: m.home_question_label() });
   await chooseSelectOptionByName(question, /wording/);
@@ -70,8 +71,8 @@ export const KnownRatingSource: Story = {
   play: async ({ canvasElement }) => {
     const { panel, column } = await compare(canvasElement, 'How acc', true);
     const memberships = within(panel.getByRole('group', { name: m.review_rating_source() }));
-    await userEvent.click(memberships.getByRole('button', { name: m.threads_next_page() }));
-    await memberships.findByRole('button', { name: m.public_account_previous_page() });
+    await userEvent.click(memberships.getByRole('button', { name: visitedPageName('next') }));
+    await memberships.findByRole('button', { name: visitedPageName('previous') });
     await expect(panel.getByRole('combobox', { name: m.review_rating_source() })).toHaveTextContent('r/tide-archive');
     await expect(column(1).getByText(new Intl.NumberFormat(getLocale()).format(3.2))).toBeVisible();
   },

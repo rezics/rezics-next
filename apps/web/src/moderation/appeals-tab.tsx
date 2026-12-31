@@ -12,12 +12,20 @@ import {
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { AuthoringDepartureBoundary, AuthoringDepartureProvider } from '../threads/authoring-departure';
-import { createPrivateReaderLifetime, type PrivateReaderNavigation } from './private-reader-lifetime';
+import {
+  createPrivateReaderLifetime,
+  privateReaderSessionSource,
+  type PrivateReaderNavigation,
+} from './private-reader-lifetime';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { useSession } from '../session/query';
 import { moderationEvidence } from './target-context';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail } from '../search/visited-pages';
 import { AppealDate, AppealEvidence } from './appeal-evidence';
 import { BoardModerationHeader } from './board-moderation-header';
 import type { ReportSelection } from './reports-read';
@@ -168,6 +176,22 @@ function AppealsVisit(props: AppealsPageProps) {
       : owner && !owner.available() && data.state === 'ready'
         ? 'unavailable'
         : data.state;
+  const { cursor, ...scope } = original.input;
+  const session = client && privateReaderSessionSource(client);
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      session?.id,
+      session?.snapshot(),
+      data.readerOrigin?.subject,
+      getLocale(),
+      appealReadKey(scope),
+      props.reportSelection,
+    ]),
+    cursor,
+    data.next,
+    !current() || state === 'loading' ? 'pending' : state === 'ready' && !scope.inspect ? 'ready' : 'reset',
+    'moderation-appeals',
+  );
   useEffect(() => {
     const intent = props.continuationFocus?.current;
     if (!intent) return;
@@ -238,7 +262,9 @@ function AppealsVisit(props: AppealsPageProps) {
           key={data.generation}
           appeals={data.appeals}
           targets={data.targets}
-          next={data.next}
+          next={scope.inspect ? null : data.next}
+          cursor={scope.inspect ? undefined : cursor}
+          trail={trail}
           {...(data.viewerId !== null ? { viewerId: data.viewerId } : {})}
           state={state}
           queueBoundary={queueBoundary}
@@ -252,8 +278,8 @@ function AppealsVisit(props: AppealsPageProps) {
           onResolutionPending={resolutionPending}
           onRefresh={(event) => void reload(event)}
           onRetry={(event) => void reload(event)}
-          onNext={(cursor) => leave(() => props.onNext?.(cursor))}
-          onRestart={() => leave(props.onRestart)}
+          {...(props.onNext ? { onNext: (target: string) => leave(() => props.onNext?.(target)) } : {})}
+          {...(props.onRestart ? { onRestart: () => leave(props.onRestart) } : {})}
         />
       </div>
     </AuthoringDepartureProvider>
@@ -304,6 +330,8 @@ function AppealsView({
   appeals,
   targets,
   next,
+  cursor,
+  trail,
   boardId,
   threadId,
   postId,
@@ -334,6 +362,8 @@ function AppealsView({
   appeals: Appeal[];
   targets: ModerationTarget[];
   next: string | null;
+  cursor?: string | undefined;
+  trail?: PageTrail;
   boardId?: string;
   threadId?: string;
   postId?: string;
@@ -464,10 +494,15 @@ function AppealsView({
             </ContentItemHeading>
           </ContentItemFrame>
         )}
-        {state === 'ready' && next ? (
-          <Button className={moderationControl} variant="outline" onClick={() => onNext?.(next)}>
-            {m.threads_next_page()}
-          </Button>
+        {state === 'ready' && (!cursor || onRestart) ? (
+          <VisitedPageNavigation
+            current={cursor}
+            trail={trail}
+            offered={onNext ? next : null}
+            section={m.moderation_appeals_heading()}
+            busy={refreshBlocked}
+            onSelect={(target) => (target === undefined ? onRestart?.() : onNext?.(target))}
+          />
         ) : null}
       </section>
     </article>

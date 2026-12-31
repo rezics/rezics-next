@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { sessionQuery } from '../../session/query';
@@ -32,6 +33,11 @@ type SessionSource = {
   visits: Set<ExposureVisit>;
 };
 type SessionEvent = 'success' | 'error' | 'removed';
+export type ExposurePosition = Readonly<{ query: ExposureQuery; pages: readonly CursorPage[] }>;
+export function initialExposurePosition(): ExposurePosition {
+  return { query: {}, pages: firstCursorPage() };
+}
+
 type ReadTicket = {
   readonly generation: number;
   readonly query: ExposureQuery;
@@ -111,7 +117,7 @@ function sessionSource(client: QueryClient): SessionSource {
 /** One page visit owns its read admission and at most one immutable command continuation. */
 export class ExposureVisit {
   page: Page;
-  selection: ExposureQuery = {};
+  selection = initialExposurePosition();
   reading = false;
   operation = new ExposureOperation();
   readonly source: SessionSource;
@@ -127,7 +133,7 @@ export class ExposureVisit {
   private pendingRead: ReadTicket | null = null;
   private pendingCommand: CommandTicket | null = null;
   private commandIntent: Intent | null = null;
-  private commandQuery: ExposureQuery | null = null;
+  private commandPosition: ExposurePosition | null = null;
   private readGeneration = 0;
   private commandGeneration = 0;
   private mutationRevision: number;
@@ -272,7 +278,8 @@ export class ExposureVisit {
     this.hasPage = false;
     this.readerSubject = null;
     this.page = unavailable;
-    this.selection = {};
+    this.selection = initialExposurePosition();
+    this.commandPosition = null;
     this.cancelPendingRead();
     this.pendingCommand = null;
     this.commandGeneration++;
@@ -312,7 +319,7 @@ export class ExposureVisit {
     const reviewed = this.operation.review({ group, action, key: crypto.randomUUID(), body: {} });
     if (reviewed) {
       this.commandIntent = null;
-      this.commandQuery = null;
+      this.commandPosition = null;
       this.changed();
     }
     return reviewed;
@@ -324,13 +331,13 @@ export class ExposureVisit {
     return true;
   }
 
-  async read(query: ExposureQuery = this.selection) {
+  async read(position: ExposurePosition = this.selection) {
     if (!this.active || !this.readCurrent() || this.reading || this.pendingCommand) return;
     const observed = this.source.read();
     if (!signedIn(observed)) return;
     const ticket: ReadTicket = {
       generation: ++this.readGeneration,
-      query: { ...query },
+      query: { ...position.query },
       expectedSubject: observed.subject,
       revision: this.source.revision(),
     };
@@ -361,7 +368,7 @@ export class ExposureVisit {
       this.expectedSubject = result.sessionSubject;
       this.page = result.page;
       this.hasPage = true;
-      this.selection = ticket.query;
+      this.selection = { query: ticket.query, pages: position.pages };
       this.mutationRevision = this.source.revision();
     } else {
       this.readerSubject = null;
@@ -380,17 +387,17 @@ export class ExposureVisit {
     if (!token) return;
     const operation = this.operation;
     const intent = operation.intent;
-    if (this.commandIntent !== intent || !this.commandQuery) {
+    if (this.commandIntent !== intent || !this.commandPosition) {
       this.commandIntent = intent;
-      this.commandQuery = Object.freeze({ ...this.selection });
+      this.commandPosition = { pages: this.selection.pages, query: Object.freeze({ ...this.selection.query }) };
     }
-    const query = this.commandQuery;
+    const position = this.commandPosition;
     const ticket: CommandTicket = { generation: ++this.commandGeneration, operation };
     this.pendingCommand = ticket;
     this.changed();
 
     const result = await operation.send(
-      (submitted, csrfToken) => this.io.change(submitted, { ...query }, csrfToken ?? token),
+      (submitted, csrfToken) => this.io.change(submitted, { ...position.query }, csrfToken ?? token),
       token,
     );
 
@@ -403,6 +410,7 @@ export class ExposureVisit {
       return;
     if (result) {
       this.page = result.current;
+      this.selection = position;
       this.hasPage = true;
     }
     this.pendingCommand = null;

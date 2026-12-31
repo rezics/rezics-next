@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SelectionBar } from '@rezics/ui/selection-bar';
@@ -43,8 +44,8 @@ import { RelationEditorNavigation } from './relation-editor-navigation';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { orderingLimit, orderingUncertain, sendOrdering } from './work-parts-ordering';
 
-type Page = { cursor: string | null; position?: string };
-const first: Page = { cursor: null };
+type Page = { cursor: string | null; position?: string; rank?: number };
+const first: Page = { cursor: null, rank: 1 };
 const actionLink =
   'ui-touch-target inline-flex items-center gap-1.5 text-sm font-medium text-destination hover:underline';
 
@@ -142,7 +143,7 @@ export function ChapterAnnotations({
     if (!work.live()) return;
     const load = async () =>
       readChapterEntries({
-        data: editorRequest({ id, ...page }, work),
+        data: editorRequest({ id, cursor: page.cursor, ...(page.position ? { position: page.position } : {}) }, work),
         signal: controller.signal,
         headers: csrfHeaders(),
       });
@@ -278,7 +279,7 @@ export function ChapterAnnotations({
               loaded !== 'denied' &&
               printedChapterPosition(loaded.rows[0]?.position) !== page.position
             }
-            jump={(position) => turn([{ cursor: null, ...(position ? { position } : {}) }])}
+            jump={(position) => turn([position ? { cursor: null, position } : first])}
           />
           {loaded === undefined ? (
             <p role="status">{m.candidate_loading({}, o)}</p>
@@ -343,18 +344,23 @@ export function ChapterAnnotations({
                   );
                 })}
               </ul>
-              <div className="flex flex-wrap justify-between gap-2">
-                <Button variant="outline" disabled={pages.length === 1} onClick={() => turn(pages.slice(0, -1))}>
-                  {m.catalogue_create_type_previous({}, o)}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!loaded.next}
-                  onClick={() => turn([...pages, { cursor: loaded.next }])}
-                >
-                  {m.catalogue_create_type_next({}, o)}
-                </Button>
-              </div>
+              <VisitedPageNavigation
+                locale={locale}
+                section={title}
+                current={page.cursor ?? undefined}
+                offered={loaded.next}
+                trail={{ page: page.rank ?? null, prior: pages.slice(0, -1).map(({ cursor }) => cursor ?? undefined) }}
+                onSelect={(cursor, direction) => {
+                  if (direction === 'next' && cursor)
+                    turn([...pages.slice(-8), { cursor, ...(page.rank ? { rank: page.rank + 1 } : {}) }]);
+                  else if (direction === 'first') turn([first]);
+                  else {
+                    const index = pages.findIndex((entry) => entry.cursor === (cursor ?? null));
+                    if (index >= 0) turn(pages.slice(0, index + 1));
+                  }
+                  show('choose');
+                }}
+              />
             </>
           )}
           {selected.length > 0 && (

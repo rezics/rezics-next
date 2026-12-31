@@ -1,5 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { FeedCard } from '@rezics/ui/feed-card';
-import { PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
@@ -99,7 +99,13 @@ function DiscussionList({
   replacing,
   paging,
   current,
-}: Controls & { owner: string; page: Observation; busy: boolean }) {
+  turn,
+}: Controls & {
+  owner: string;
+  page: Observation;
+  busy: boolean;
+  turn: ReturnType<typeof useDiscoveryNavigation>['turn'];
+}) {
   const listId = useId();
   const { days, window } = filters;
   const { realmId, locale, cursor } = page.selection;
@@ -122,12 +128,6 @@ function DiscussionList({
       paging?.track('period', next);
       onFilter(next);
     }
-  }
-
-  function move(event: MouseEvent, direction: 'first' | 'next' | 'previous') {
-    if (!plainClick(event)) return;
-    if (replacing || !current()) return event.preventDefault();
-    if (direction !== 'first') paging?.track(direction, filters);
   }
 
   return (
@@ -241,45 +241,23 @@ function DiscussionList({
           </p>
         )}
       </div>
-      {paged && (
-        <PageNavigation className="border-t" aria-label={m.rw_activity_title()} aria-disabled={replacing || undefined}>
-          {cursor && (
-            <PageLink
-              href={localizeHref(participationHref(realmId, filters, null))}
-              data-history-return-key="first"
-              data-discovery-focus="activity"
-              onClick={(event) => move(event, 'first')}
-            >
-              {m.realms_first_page()}
-            </PageLink>
-          )}
-          {paging?.previous && (
-            <PageLink
-              direction="previous"
-              href={localizeHref(participationHref(realmId, filters, paging.previous))}
-              data-history-return-key="previous"
-              data-discovery-focus="activity"
-              onClick={(event) => move(event, 'previous')}
-            >
-              {m.rwrealmperiod_previous()}
-            </PageLink>
-          )}
-          <PagePosition aria-current={cursor ? undefined : 'page'}>
-            {cursor ? m.subject_connections_current_page() : m.library_window_number({ page: 1 })}
-          </PagePosition>
-          {page.next && (
-            <PageLink
-              direction="next"
-              href={localizeHref(participationHref(realmId, filters, page.next))}
-              data-history-return-key="next"
-              data-discovery-focus="activity"
-              onClick={(event) => move(event, 'next')}
-            >
-              {m.threads_next_page()}
-            </PageLink>
-          )}
-        </PageNavigation>
-      )}
+      {paged ? (
+        <div className="border-t">
+          <VisitedPageNavigation
+            section={m.rw_activity_title()}
+            trail={paging?.trail}
+            current={cursor ?? undefined}
+            offered={page.next}
+            busy={!!replacing}
+            href={(target) => localizeHref(participationHref(realmId, filters, target ?? null))}
+            onMove={({ href, trigger }, target, direction) => {
+              if (replacing || !current()) return;
+              if (direction !== 'first') paging?.track(direction, filters, target);
+              if (!turn(href, 'activity', trigger)) return false;
+            }}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -350,7 +328,9 @@ export function ParticipationView({
             </div>
           )}
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            {/* Release the outgoing page's keyboard focus before Back restores its initiating link. */}
             <PageHeading
+              key={page?.selection.cursor ?? ''}
               className="text-2xl sm:text-4xl"
               tabIndex={-1}
               data-history-return-heading
@@ -392,6 +372,7 @@ export function ParticipationView({
               busy={busy}
               replacing={replacing}
               paging={paging}
+              turn={navigation.turn}
               current={current}
               filters={applied}
               onFilter={onFilter}

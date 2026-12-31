@@ -40,9 +40,9 @@ installed producer when bound; fixtures use 20 only to exercise bounded composit
 Cursor bytes pass through unchanged. Selected inspection never moves the page cursor. An empty page with `next`
 retains More. A failed page retries the exact original address. Denial is distinct from empty or unavailable.
 
-The fresh visit starts with a cursor-free read and no predecessor. More stages the admitted `next` cursor, Previous
-stages the exact most recent predecessor, and First stages the cursor-free read. Ready admission accepts the staged
-coordinate; it adds, pops or clears predecessor coordinates only then. Failed, unavailable or preparing reads keep
+The visit starts at page one. The roster numbers the retained pages and the next page offered by the service.
+Choosing a number stages its exact cursor. Page one omits it. Only a ready response from the current authority
+changes the path. Going back discards later positions. Failed, unavailable and preparing reads keep
 the target staged for exact Retry. Denial clears only the staged target. A thrown, retired or stale-source read does
 not become an empty page or accepted coordinate. Disconnect and source, Realm or caller retirement clear all
 coordinates. Page movement remains in the roster; the selected-member Back action returns to the same coordinate.

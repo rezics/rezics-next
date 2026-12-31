@@ -1,3 +1,4 @@
+import { startTrail, advanceTrail, type PageTrail } from '../../search/visited-pages';
 import type { MemberAddress } from './source';
 
 export const MAX_PREDECESSORS = 8;
@@ -10,12 +11,12 @@ export type StagedWindowMove = {
 };
 export type WindowNavigation = {
   current: MemberAddress | null;
-  predecessors: readonly MemberAddress[];
+  trail: PageTrail;
   staged: StagedWindowMove | null;
 };
 
 export function emptyWindowNavigation(): WindowNavigation {
-  return { current: null, predecessors: [], staged: null };
+  return { current: null, trail: startTrail(undefined), staged: null };
 }
 
 export function sameCoordinate(left: MemberAddress | null, right: MemberAddress | null) {
@@ -37,16 +38,20 @@ export function acceptWindowMove(navigation: WindowNavigation, move: StagedWindo
   if (navigation.staged !== move) return navigation;
 
   // Reloading the current coordinate keeps its predecessor history intact.
-  let predecessors = navigation.predecessors;
-  if (move.direction === 'more' && navigation.current) {
-    predecessors = [...predecessors, navigation.current].slice(-MAX_PREDECESSORS);
-  } else if (move.direction === 'previous') {
-    predecessors = predecessors.slice(0, -1);
-  } else if (move.direction === 'first' || move.direction === 'initial') {
-    predecessors = [];
-  }
-
-  return { current: move.target, predecessors, staged: null };
+  const target = move.target.cursor ?? undefined;
+  const trail =
+    move.direction === 'initial' || !navigation.current
+      ? startTrail(target)
+      : move.direction === 'reload'
+        ? navigation.trail
+        : advanceTrail(
+            navigation.trail,
+            navigation.current.cursor ?? undefined,
+            target,
+            move.direction === 'more' ? 'next' : move.direction,
+            MAX_PREDECESSORS,
+          );
+  return { current: move.target, trail, staged: null };
 }
 
 export function clearStagedMove(navigation: WindowNavigation, move: StagedWindowMove): WindowNavigation {

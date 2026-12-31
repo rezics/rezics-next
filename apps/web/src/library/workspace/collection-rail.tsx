@@ -237,6 +237,7 @@ function RailView({
   const memberList = group ? (
     <RailMembers
       model={members}
+      label={group.label}
       moving={moving}
       current={active?.selection.key}
       renderLink={workspace ? link : undefined}

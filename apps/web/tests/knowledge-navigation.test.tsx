@@ -461,8 +461,9 @@ test('the directory retains one page during continuation and conceals it on refu
     expect(link.querySelector('time')).toBeNull();
     const picker = view.host.querySelector('[aria-label="Filter notebooks by subject"]');
     expect(picker).not.toBeNull();
-    await view.key('More');
+    await view.key('2');
     expect(view.boundary().getAttribute('aria-busy')).toBe('true');
+    expect(view.boundary().querySelector('[aria-current="page"]')?.textContent).toBe('1');
     expect(link.isConnected).toBe(true);
     expect(picker?.isConnected).toBe(true);
     await act(async () => next.resolve({ state: 'denied' }));
@@ -502,7 +503,7 @@ test('inventory stays replacing and expired returns require explicit restart wit
   );
   try {
     expect(calls).toEqual([{ kind: 'owned' }]);
-    await view.click('More');
+    await view.click('2');
     expect(view.host.textContent).toContain('Second notebook page');
     expect(view.host.textContent).not.toContain('First notebook page');
     await view.show({ binding: 'reload-owned' });

@@ -24,7 +24,7 @@ import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { releaseEntryHref } from '../catalogue/release-fidelity/navigation';
 import { contextHref } from './context-navigation';
-import { ReleaseNavigation } from '../catalogue/game-reader/reading/release-navigation';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import type { ReleaseCardVisit } from '../catalogue/game-reader/reading/release-card';
 import { CoverList, isExactEdition } from './cover-list';
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
@@ -495,10 +495,11 @@ function StreamState({
     pageCursor: string | null;
     addressCursors: (string | null)[];
     addressIndex: number;
+    pageNumber: number | null;
     returnState?: ReturnType<typeof workCastVisitReturn>;
     pending: boolean;
     error?: { status?: number | undefined; retryAt?: number | undefined } | undefined;
-    completion?: { terminal: boolean; trigger: HTMLAnchorElement | null } | undefined;
+    completion?: { terminal: boolean; trigger: HTMLElement | null } | undefined;
   };
   const [state, setState] = useState<State>(() => {
     const pageCursor = restoreCursor ?? requestedCursor;
@@ -514,6 +515,7 @@ function StreamState({
       pageCursor,
       addressCursors,
       addressIndex: addressCursors.length - 1,
+      pageNumber: addressCursors[0] === null ? addressCursors.length : null,
       ...(returnState ? { returnState } : {}),
       pending: !!restoreCursor,
     };
@@ -522,6 +524,8 @@ function StreamState({
   const { page, progress, pageCursor, addressCursors, addressIndex, returnState, pending, error, completion } = state;
   const end = useRef<HTMLParagraphElement>(null);
   const streamTitle = useRef<HTMLHeadingElement>(null);
+  const pageTrigger = useRef<HTMLElement | null>(null);
+  const retryLink = useRef<HTMLAnchorElement>(null);
   const active = useRef(false);
   const incarnation = useRelationIncarnation();
   const ownerRef = useRef<StreamOwner | null>(null);
@@ -579,6 +583,7 @@ function StreamState({
           pageCursor: null,
           addressCursors: [null],
           addressIndex: 0,
+          pageNumber: 1,
           returnState: undefined,
           pending: false,
           error: undefined,
@@ -625,6 +630,7 @@ function StreamState({
     !malformedPage
       ? visiblePage
       : undefined;
+  const pageDirectory = !!(characterPage || editionPage || view === 'credits');
   const retryWait = useRetryWait(currentSession ? error?.retryAt : undefined);
   const order = useContext(CreditOrder);
   const currentCreditVisit = visiblePage ? creditVisit(value, node, visiblePage, view) : undefined;
@@ -701,16 +707,20 @@ function StreamState({
   }, [identity, owner, registerOwner, section]);
 
   useLayoutEffect(() => {
-    const trigger = visibleCompletion?.trigger;
+    if (visiblePending) return;
+    const trigger = visibleCompletion?.trigger ?? pageTrigger.current;
+    pageTrigger.current = null;
     // Leave a reader who moved elsewhere alone. A new directory page starts at its heading.
     if (!trigger || !owner.current(readingGeneration)) return;
     const doc = trigger.ownerDocument;
     if (doc.activeElement !== trigger && doc.activeElement !== doc.body) return;
-    if (characterPage || editionPage) {
+    if (visibleError && retryLink.current) {
+      retryLink.current.focus();
+    } else if (pageDirectory) {
       streamTitle.current?.focus({ preventScroll: true });
       streamTitle.current?.scrollIntoView?.({ block: 'start' });
     } else if (visibleCompletion?.terminal) end.current?.focus({ preventScroll: true });
-  }, [owner, readingGeneration, visibleCompletion, characterPage, editionPage]);
+  }, [owner, readingGeneration, visibleCompletion, visiblePending, visibleError, pageDirectory]);
 
   useLayoutEffect(() => {
     const title = streamTitle.current;
@@ -772,7 +782,6 @@ function StreamState({
       : undefined;
   const restartQuery = new URLSearchParams({ node, ...(realm ? { realm } : {}) });
   const restartHref = base ? `${base}?${restartQuery}` : undefined;
-  const releaseBackHref = previousHref ?? (pageCursor ? restartHref : undefined);
   const castNavigation: WorkCastNavigation | undefined = workCast
     ? {
         view: currentView,
@@ -780,10 +789,7 @@ function StreamState({
         cursor: pageCursor,
         hasPrevious,
         hasNext: !!cursor,
-        ...(hasPrevious ? { previousCursor: previousCursor ?? null } : {}),
-        ...(previousHref ? { previousHref } : {}),
         returnHistory: addressCursors.slice(0, addressIndex),
-        previousHistory: addressIndex > 1 ? addressCursors.slice(0, addressIndex - 1) : [],
         ...(returnState ? { returnState } : {}),
         ...(restartHref ? { restartHref } : {}),
       }
@@ -836,10 +842,12 @@ function StreamState({
     void readPage(cursor, event.currentTarget);
   }
 
-  async function readPage(cursor: string, trigger: HTMLAnchorElement | null) {
+  async function readPage(cursor: string, trigger: HTMLElement | null) {
     const generation = readingGeneration;
     if (!value.subject || active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
     active.current = true;
+    // Numbered choices and Retry replace one another, including while a retry is pending.
+    pageTrigger.current = pageDirectory && trigger?.ownerDocument.activeElement === trigger ? trigger : null;
     setState((previous) =>
       owner.matches(generation) ? { ...previous, pending: true, error: undefined, completion: undefined } : previous,
     );
@@ -920,7 +928,13 @@ function StreamState({
             ...previous,
             page: next.ok ? next : undefined,
             pageCursor: next.ok ? cursor : previous.pageCursor,
-            ...(address ? { addressCursors: [...address.cursors], addressIndex: address.index } : {}),
+            ...(address
+              ? {
+                  addressCursors: [...address.cursors],
+                  addressIndex: address.index,
+                  pageNumber: previous.pageNumber === null ? null : previous.pageNumber + 1,
+                }
+              : {}),
             returnState: next.ok ? undefined : previous.returnState,
             progress: nextProgress,
             error: next.ok ? undefined : { status: next.status },
@@ -1000,7 +1014,7 @@ function StreamState({
   const heading = (
     <StreamHeading
       ref={streamTitle}
-      tabIndex={characterPage || editionPage ? -1 : undefined}
+      tabIndex={pageDirectory ? -1 : undefined}
       level={headingLevel}
       node={node}
       id={`${anchor}-title`}
@@ -1016,7 +1030,39 @@ function StreamState({
       {sectionTitle}
     </StreamHeading>
   );
-  const previousPage = (view === 'credits' && !castWindowReady) || characterPage ? previousHref : undefined;
+  const showCast = castWindowReady && (items.length > 0 || hasPrevious || returnState);
+  const pages: WorkCastNavigation['pages'] =
+    base && !visibleError && !stopped && !readerUnavailable && visiblePage?.ok && pageDirectory
+      ? {
+          locale: value.locale,
+          section: sectionTitle,
+          busy: visiblePending,
+          current: pageCursor ?? undefined,
+          offered: showContinuation ? cursor : undefined,
+          nextLinkProps: { 'data-slot': 'continue-group', 'aria-describedby': `${node}-status` },
+          trail: {
+            page: state.pageNumber,
+            prior: addressCursors.slice(0, addressIndex).map((entry) => entry ?? undefined),
+          },
+          href: (target) =>
+            `${base}?${new URLSearchParams({ node, ...(target ? { cursor: target } : {}), ...(realm ? { realm } : {}) })}`,
+          onMove: ({ href, trigger }, target, direction) => {
+            if (!owner.current(readingGeneration) || active.current) return;
+            if (direction === 'next' && target) return void readPage(target, trigger);
+            if (!software || !editionPage) return false;
+            const index = addressCursors.indexOf(target ?? null);
+            if (
+              !releaseVisit.previous(href, {
+                cursor: target ?? null,
+                history: index > 0 ? addressCursors.slice(0, index) : [],
+                selection: releaseSelection.current,
+              })
+            )
+              return false;
+          },
+        }
+      : undefined;
+  const previousPage = view === 'credits' || characterPage ? previousHref : undefined;
   return (
     <section
       id={anchor}
@@ -1035,13 +1081,13 @@ function StreamState({
       {!directory && !characterPage && heading}
       {readerUnavailable ? (
         <p role="alert">{m.subject_relation_unavailable({}, options)}</p>
-      ) : castWindowReady && (items.length > 0 || hasPrevious || returnState) ? (
+      ) : showCast ? (
         <WorkCastWindow
           items={orderedCredits(items, order, value.locale)}
           value={value}
           label={title}
           creditVisit={currentCreditVisit}
-          navigation={castNavigation}
+          navigation={{ ...castNavigation, pages }}
           {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
         />
       ) : characterPage ? (
@@ -1074,6 +1120,7 @@ function StreamState({
         />
       ) : editionPage && value.subject ? (
         <EditionList
+          headingLevel={(headingLevel ?? inheritedHeadingLevel) === 1 ? 2 : 3}
           openExactEditions
           pageKey={sectionIncarnation(editionPage)}
           pageCursor={pageCursor}
@@ -1165,68 +1212,44 @@ function StreamState({
           )}
         </p>
       )}
-      {software && editionPage && !visibleError && !stopped && (pageCursor || showContinuation) ? (
-        <ReleaseNavigation
-          locale={value.locale}
-          statusId={`${node}-status`}
-          busy={visiblePending}
-          page={addressCursors[0] === null ? addressIndex + 1 : undefined}
-          previous={
-            releaseBackHref
-              ? {
-                  href: releaseBackHref,
-                  first: !previousHref,
-                  onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-                    if (!owner.current(readingGeneration) || active.current) event.preventDefault();
-                    else
-                      releaseVisit.previous(event, {
-                        cursor: previousCursor ?? null,
-                        history: addressIndex > 1 ? addressCursors.slice(0, addressIndex - 1) : [],
-                        selection: releaseSelection.current,
-                      });
-                  },
-                }
-              : undefined
-          }
-          next={showContinuation && href ? { href, onClick: more } : undefined}
-        />
-      ) : (
-        (showContinuation || showRestart || previousPage) && (
-          <div className={cn('flex flex-wrap items-center gap-3', directory && 'pb-4 @md:ps-[22%]')}>
-            {previousPage && (
-              <a href={previousPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
-                {m.subject_connections_previous({}, options)}
-              </a>
-            )}
-            {showContinuation && (
-              <a
-                data-slot="continue-group"
-                href={href}
-                rel="next"
-                onClick={more}
-                aria-disabled={visiblePending}
-                aria-describedby={`${node}-status`}
-                className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
-              >
-                {visibleError
-                  ? m.subject_section_retry({}, options)
-                  : view === 'credits' || !!characterPage || !!editionPage
-                    ? m.subject_connections_next({}, options)
-                    : m.subject_section_more({ label: title }, options)}
-              </a>
-            )}
-            {showRestart && (
-              <a
-                data-slot="restart-group"
-                href={`${base}?${new URLSearchParams({ node, ...(realm ? { realm } : {}) })}`}
-                className={cn(buttonVariants({ variant: 'link' }), actionClass)}
-              >
-                {m.subject_relation_restart({}, options)}
-              </a>
-            )}
-          </div>
-        )
-      )}
+      {pages
+        ? !showCast && <VisitedPageNavigation {...pages} />
+        : (showContinuation || showRestart || previousPage) && (
+            <div className={cn('flex flex-wrap items-center gap-3', directory && 'pb-4 @md:ps-[22%]')}>
+              {previousPage && (
+                <a href={previousPage} rel="prev" className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
+                  {m.subject_connections_previous({}, options)}
+                </a>
+              )}
+              {showContinuation && (
+                <a
+                  ref={retryLink}
+                  data-slot="continue-group"
+                  href={href}
+                  rel="next"
+                  onClick={more}
+                  aria-disabled={visiblePending}
+                  aria-describedby={`${node}-status`}
+                  className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+                >
+                  {visibleError
+                    ? m.subject_section_retry({}, options)
+                    : view === 'credits' || !!characterPage || !!editionPage
+                      ? m.subject_connections_next({}, options)
+                      : m.subject_section_more({ label: title }, options)}
+                </a>
+              )}
+              {showRestart && (
+                <a
+                  data-slot="restart-group"
+                  href={`${base}?${new URLSearchParams({ node, ...(realm ? { realm } : {}) })}`}
+                  className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+                >
+                  {m.subject_relation_restart({}, options)}
+                </a>
+              )}
+            </div>
+          )}
       {relationHistory &&
         !malformedPage &&
         visiblePage?.ok &&

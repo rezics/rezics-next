@@ -1,3 +1,4 @@
+import type { PageMove } from '../../search/visited-pages';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import {
   RECOVERY_PAGE_ROWS,
@@ -50,7 +51,10 @@ export type RecoveryStage =
 
 export type RecoveryNotice = RecoveryFailure | RecoveryUnknown | null;
 
-export type RecoveryWindowSnapshot = { canPrevious: boolean; revision: number };
+export type RecoveryWindowSnapshot = Pick<RecoveryReadWindow, 'current' | 'trail' | 'revision'>;
+function windowSnapshot({ current, trail, revision }: RecoveryReadWindow): RecoveryWindowSnapshot {
+  return { current, trail, revision };
+}
 
 export type RecoverySnapshot = {
   stage: RecoveryStage;
@@ -81,11 +85,9 @@ export type ArchiveCollectionRecoveryJourney = {
   snapshot: () => RecoverySnapshot;
   subscribe: (listener: () => void) => () => void;
   upload: (archiveBase64: string, filename?: string) => Promise<void>;
-  loadCollections: (cursor?: string) => Promise<void>;
-  previousCollections: () => Promise<void>;
+  loadCollections: (cursor?: string, move?: PageMove) => Promise<void>;
   chooseCollection: (collection: RecoveryCollection) => Promise<void>;
-  loadOccurrences: (cursor?: string) => Promise<void>;
-  previousOccurrences: () => Promise<void>;
+  loadOccurrences: (cursor?: string, move?: PageMove) => Promise<void>;
   setSelection: (selection: OccurrenceSelection) => void;
   prepareReview: () => void;
   setTarget: (sourceSubjectId: string, target: EntityPickerSubject | null) => void;
@@ -96,15 +98,13 @@ export type ArchiveCollectionRecoveryJourney = {
   continueApply: () => Promise<void>;
   readStatus: () => Promise<void>;
   refreshConflict: () => Promise<void>;
-  loadOutcomes: (cursor?: string) => Promise<void>;
-  previousOutcomes: () => Promise<void>;
+  loadOutcomes: (cursor?: string, move?: PageMove) => Promise<void>;
   retryRead: () => Promise<void>;
   cancel: () => Promise<void>;
   retryUnknown: () => Promise<void>;
   restart: () => void;
   adoptOriginalArchive: () => Promise<void>;
-  readReceivingCollection: (cursor?: string) => Promise<void>;
-  previousReceivingCollection: () => Promise<void>;
+  readReceivingCollection: (cursor?: string, move?: PageMove) => Promise<void>;
   retryReceivingCollection: () => Promise<void>;
   expire: () => void;
   retire: () => void;
@@ -164,15 +164,9 @@ export function createArchiveCollectionRecoveryJourney(input: {
       presentationKind,
       review,
       outcomesPage: outcomePageData,
-      collectionsWindow: {
-        canPrevious: windows.collections.previous.length > 0,
-        revision: windows.collections.revision,
-      },
-      occurrencesWindow: {
-        canPrevious: windows.occurrences.previous.length > 0,
-        revision: windows.occurrences.revision,
-      },
-      outcomesWindow: { canPrevious: windows.outcomes.previous.length > 0, revision: windows.outcomes.revision },
+      collectionsWindow: windowSnapshot(windows.collections),
+      occurrencesWindow: windowSnapshot(windows.occurrences),
+      outcomesWindow: windowSnapshot(windows.outcomes),
       readRetry,
       receiving,
       receivingWindow,
@@ -412,6 +406,11 @@ export function createArchiveCollectionRecoveryJourney(input: {
   async function readPage(kind: RecoveryReader, direction: 'first' | 'next' | 'previous' | 'retry', cursor?: string) {
     if (!live() || busy || unknown || !uploadId) return;
     if (readRetry && direction !== 'retry') return;
+    if (direction === 'next') {
+      const page =
+        kind === 'collections' ? collectionPageData : kind === 'occurrences' ? occurrencePageData : outcomePageData;
+      if (cursor === undefined || page?.next !== cursor) return;
+    }
     const sourceStage = stage;
     const admission = readAdmission(kind, sourceStage);
     if (!admission) return;
@@ -515,25 +514,13 @@ export function createArchiveCollectionRecoveryJourney(input: {
     if (ticket === generation && live()) publish();
   }
 
-  async function loadOutcomePage(cursor?: string) {
-    await readPage('outcomes', cursor === undefined ? 'first' : 'next', cursor);
-  }
-
-  async function loadCollectionPage(cursor?: string) {
-    await readPage('collections', cursor === undefined ? 'first' : 'next', cursor);
-  }
-
-  async function loadOccurrencePage(cursor?: string) {
-    await readPage('occurrences', cursor === undefined ? 'first' : 'next', cursor);
-  }
-
   async function acceptedMutationStatus(value: RecoveryStatus) {
     acceptStatus(value);
     if (stage !== 'expired' && stage !== 'denied') {
       clearReadWindow('outcomes');
       outcomePageData = null;
       stage = 'results';
-      await loadOutcomePage();
+      await readPage('outcomes', 'first');
     }
   }
 
@@ -546,7 +533,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
           async (value) => {
             acceptStatus(value);
             if (stage !== 'expired' && stage !== 'denied') stage = 'collections';
-            await loadCollectionPage();
+            await readPage('collections', 'first');
           },
           retry,
         );
@@ -576,6 +563,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
     // The latest native status owns the destination, independently of the displayed outcomes page.
     const collectionId = status?.collectionId;
     if (!collectionId || !live() || busy || stage !== 'results') return;
+    if (direction === 'next' && receivingWindow.displayed && cursor !== receiving?.next) return;
     const target = receivingReadTarget(receivingWindow, collectionId, direction, cursor);
     if (!target) return;
     const ticket = generation;
@@ -629,11 +617,8 @@ export function createArchiveCollectionRecoveryJourney(input: {
       };
       return dispatch(command);
     },
-    loadCollections(cursor?: string) {
-      return loadCollectionPage(cursor);
-    },
-    previousCollections() {
-      return readPage('collections', 'previous');
+    loadCollections(cursor?: string, move: PageMove = cursor === undefined ? 'first' : 'next') {
+      return readPage('collections', move, cursor);
     },
     async chooseCollection(collection: RecoveryCollection) {
       if (!live() || busy || unknown || !collection.eligible) return;
@@ -647,13 +632,10 @@ export function createArchiveCollectionRecoveryJourney(input: {
       review = null;
       outcomePageData = null;
       stage = 'occurrences';
-      await loadOccurrencePage();
+      await readPage('occurrences', 'first');
     },
-    loadOccurrences(cursor?: string) {
-      return loadOccurrencePage(cursor);
-    },
-    previousOccurrences() {
-      return readPage('occurrences', 'previous');
+    loadOccurrences(cursor?: string, move: PageMove = cursor === undefined ? 'first' : 'next') {
+      return readPage('occurrences', move, cursor);
     },
     setSelection(value: OccurrenceSelection) {
       if (!live() || busy || unknown) return;
@@ -755,11 +737,8 @@ export function createArchiveCollectionRecoveryJourney(input: {
         },
       });
     },
-    loadOutcomes(cursor?: string) {
-      return loadOutcomePage(cursor);
-    },
-    previousOutcomes() {
-      return readPage('outcomes', 'previous');
+    loadOutcomes(cursor?: string, move: PageMove = cursor === undefined ? 'first' : 'next') {
+      return readPage('outcomes', move, cursor);
     },
     retryRead() {
       return readRetry ? readPage(readRetry, 'retry') : Promise.resolve();
@@ -795,11 +774,8 @@ export function createArchiveCollectionRecoveryJourney(input: {
         body: { archiveBase64: originalArchive.base64 },
       });
     },
-    readReceivingCollection(cursor?: string) {
-      return readReceivingPage(cursor === undefined ? 'first' : 'next', cursor);
-    },
-    previousReceivingCollection() {
-      return readReceivingPage('previous');
+    readReceivingCollection(cursor?: string, move: PageMove = cursor === undefined ? 'first' : 'next') {
+      return readReceivingPage(move, cursor);
     },
     retryReceivingCollection() {
       return readReceivingPage('retry');

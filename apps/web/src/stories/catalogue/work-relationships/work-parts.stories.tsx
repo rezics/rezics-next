@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { openResourceDetails } from '../../support/resource-details';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { chooseSelectValue, expectSelectValue, readSelectValue } from '../../support/select-option';
@@ -243,13 +244,7 @@ export const Partial: Story = {
         }
       }
     };
-    for (const name of [
-      m.work_parts_correct(),
-      m.work_parts_more(),
-      m.work_parts_restart(),
-      m.work_parts_draft(),
-      m.candidate_reload(),
-    ]) {
+    for (const name of [m.work_parts_correct(), visitedPageName('next'), m.work_parts_draft(), m.candidate_reload()]) {
       target(page.getByRole('button', { name }));
     }
     target(first);
@@ -268,7 +263,7 @@ export const Partial: Story = {
       'href',
       'https://example.org/contents',
     );
-    await userEvent.click(await canvas.findByRole('button', { name: m.work_parts_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await expect(canvas.findByRole('link', { name: 'Volume Ten' })).resolves.toBeVisible();
     const continued = page.getByRole('link', { name: 'Volume Ten' });
     target(continued);
@@ -282,7 +277,7 @@ export const Partial: Story = {
       'href',
       continued.getAttribute('href'),
     );
-    await userEvent.click(page.getByRole('button', { name: m.work_parts_restart() }));
+    await userEvent.click(page.getByRole('button', { name: visitedPageName(1) }));
     await expect(page.findByRole('link', { name: 'Volume Two' })).resolves.toBeVisible();
     readableResults();
     await userEvent.click(page.getByRole('button', { name: m.work_parts_correct() }));

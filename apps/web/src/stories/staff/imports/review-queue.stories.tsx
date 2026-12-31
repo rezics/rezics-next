@@ -230,7 +230,7 @@ export const MovedSuggestion: Story = {
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
     await canvas.findByRole('button', { name: m.wikiqueue_returned() });
     fixture.setScenario('empty');
-    await userEvent.click(canvas.getByRole('button', { name: m.prq_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     expect(await canvas.findByText(m.prq_return_moved())).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.wikiqueue_returned() })).toBeNull();
     expect(canvas.queryByText(m.wikiqueue_jump())).toBeNull();
@@ -456,7 +456,9 @@ export const ResumeContext: Story = {
     fixture.setDirectory([], cursor);
     await userEvent.click(await canvas.findByRole('button', { name: 'Wikidata' }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.provider_scope_search() }), 'Book{Enter}');
-    const next = await canvas.findByRole('button', { name: m.setup_context_next() });
+    const next = await canvas.findByRole('button', {
+      name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.setup_context_results_label()].join(' · '),
+    });
     fixture.setDirectory([other, fixture.editorial]);
     await userEvent.click(next);
     const choices = await canvas.findAllByRole('button', { name: m.rwqueuechoice_choose({ label }) });

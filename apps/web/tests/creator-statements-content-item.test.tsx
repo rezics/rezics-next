@@ -135,7 +135,7 @@ test('Creator Statement shared summaries retain historical money month currency 
     expect(originalRows[3]!.textContent).not.toContain('$6.75');
     expect(host.textContent).not.toContain(cursor);
     const pagination = [...host.querySelectorAll<HTMLAnchorElement>('nav a')];
-    expect(pagination.map((link) => link.textContent)).toEqual([m.statements_restart(), m.statements_next()]);
+    expect(pagination.map((link) => link.textContent)).toEqual([m.library_collections_first_page(), m.prq_next()]);
     const restartUrl = new URL(pagination[0]!.href);
     const nextUrl = new URL(pagination[1]!.href);
     expect([restartUrl.pathname, restartUrl.search]).toEqual(['/en/creator/statements', '']);

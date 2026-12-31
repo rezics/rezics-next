@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Passage } from './writing-passage';
 import { revisionAudience } from './revision-audience';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -271,22 +272,14 @@ function WritingReview({
           })}
         </div>
       )}
-      {edits.length > page && (
-        <div className="flex flex-wrap items-center justify-between">
-          <Button type="button" variant="outline" disabled={!offset} onClick={() => setOffset(offset - page)}>
-            {m.knowledge_backlinks_previous({}, options)}
-          </Button>
-          {offset + 1}–{Math.min(offset + page, edits.length)} / {edits.length}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={offset + page >= edits.length}
-            onClick={() => setOffset(offset + page)}
-          >
-            {m.knowledge_handover_next({}, options)}
-          </Button>
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={head.title}
+        offset={offset}
+        size={page}
+        total={edits.length}
+        onOffsetChange={setOffset}
+        locale={locale}
+      />
       {message && (
         <p role="status" className="font-medium">
           {message}

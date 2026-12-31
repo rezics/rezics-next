@@ -8,7 +8,7 @@ test('keyboard continuation focuses its result only after the deferred read', as
   const read = deferred<BanReadState>();
   const cursors: (string | undefined)[] = [];
   await paint(props('one', ready('page-two'), (cursor) => (cursors.push(cursor), read.promise)));
-  await activate(m.realm_bans_next());
+  await activate('next');
   expect(cursors).toEqual(['page-two']);
   expect(document.activeElement).not.toBe(host.querySelector('h2'));
   await settle(read, ready(null));
@@ -19,15 +19,15 @@ test('pointer activation, later pointer, focus movement, and Tab cancel the hand
   const reads = Array.from({ length: 3 }, () => deferred<BanReadState>());
   let index = 0;
   await paint(props('one', ready('page-two'), () => reads[index++]!.promise));
-  await activate(m.realm_bans_next(), 1);
+  await activate('next', 1);
   await settle(reads[0]!, ready('page-three'));
   expect(document.activeElement).not.toBe(host.querySelector('h2'));
-  await activate(m.realm_bans_next());
+  await activate('next');
   document.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
   outside.focus();
   await settle(reads[1]!, ready('page-four'));
   expect(document.activeElement).toBe(outside);
-  await activate(m.realm_bans_next());
+  await activate('next');
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
   outside.focus();
   await settle(reads[2]!, ready(null));
@@ -44,7 +44,7 @@ test('a failed continuation focuses retry and preserves its exact cursor', async
       return cursors.length === 1 ? failed.promise : retried.promise;
     }),
   );
-  await activate(m.realm_bans_next());
+  await activate('next');
   await settle(failed, { state: 'unavailable' });
   expect(document.activeElement).toBe(button(m.realm_bans_read_retry()));
   await activate(m.realm_bans_read_retry());
@@ -56,7 +56,7 @@ test('a failed continuation focuses retry and preserves its exact cursor', async
 test('a refused continuation focuses the explanation without offering cursor recovery', async () => {
   const read = deferred<BanReadState>();
   await paint(props('one', ready('page-two'), () => read.promise));
-  await activate(m.realm_bans_next());
+  await activate('next');
   await settle(read, { state: 'forbidden' });
   expect(document.activeElement?.textContent).toBe(m.realm_bans_forbidden());
   expect(button(m.realm_bans_restart())).toBeUndefined();
@@ -70,7 +70,7 @@ test('an ABA caller replacement retires a deferred read focus intent', async () 
   const readA = () => (++reads === 1 ? oldRead.promise : Promise.resolve(ready(null)));
   const propsA = props('one', initial, readA);
   await paint(propsA);
-  await activate(m.realm_bans_next());
+  await activate('next');
   await paint(props('two', ready(null), async () => ready(null)));
   await paint(propsA);
   await settle(oldRead, ready(null));
@@ -82,13 +82,7 @@ test('Previous, current Refresh and Restart focus only their newly admitted regi
   const reads = Array.from({ length: 5 }, () => deferred<BanReadState>());
   const cursors: (string | undefined)[] = [];
   await paint(props('one', ready('two'), (cursor) => (cursors.push(cursor), reads[cursors.length - 1]!.promise)));
-  for (const [index, label] of [
-    m.realm_bans_next(),
-    m.realm_bans_refresh(),
-    m.realm_bans_previous(),
-    m.realm_bans_next(),
-    m.realm_bans_restart(),
-  ].entries()) {
+  for (const [index, label] of ['next', m.realm_bans_refresh(), 'previous', 'next', 'first'].entries()) {
     await activate(label);
     expect(document.activeElement).not.toBe(host.querySelector('h2'));
     await settle(reads[index]!, ready('two'));
@@ -102,10 +96,10 @@ test('initial replacement fences late focus even when an equal page settles', as
   const same = ready('two');
   const read = () => pending.promise;
   await paint(props('one', same, read));
-  await activate(m.realm_bans_next());
+  await activate('next');
   await paint(props('one', ready(null), read));
   outside.focus();
   await settle(pending, same);
   expect(document.activeElement).toBe(outside);
-  expect(button(m.realm_bans_next())).toBeUndefined();
+  expect(button('next')).toBeUndefined();
 });

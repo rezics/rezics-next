@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { MyChallenges } from './reading-challenges';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -15,7 +17,7 @@ import { savedPlan, planLimit, type Deadline, type SavedPlan } from './reading-p
 import { calendarDayText } from '../../../calendar-day-field';
 import { readGuideCalendar } from './guide-start-query';
 
-type Visit = { readingFrom: string; cursor: string | null };
+type Visit = { readingFrom: string; pages: CursorPage[] };
 type Result = Awaited<ReturnType<typeof readGuideCalendar>> | { kind: 'failed' };
 
 export function ReadingCalendar({
@@ -93,7 +95,10 @@ function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHr
     setCompare(undefined);
   }, [owner, revision, collectionId, review, choices.length]);
   const [storageError, setStorageError] = useState(false);
-  const [visit, setVisit] = useState<Visit>(() => ({ readingFrom: calendarDayText(new Date()), cursor: null }));
+  const [visit, setVisit] = useState<Visit>(() => ({
+    readingFrom: calendarDayText(new Date()),
+    pages: firstCursorPage(),
+  }));
   const [result, setResult] = useState<Result>();
   const [day, setDay] = useState(visit.readingFrom);
   const results = useRef<HTMLDivElement>(null);
@@ -106,7 +111,10 @@ function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHr
   }
   useEffect(() => {
     const request = new AbortController();
-    readGuideCalendar({ data: { collectionId, ...visit }, signal: request.signal }).then(
+    readGuideCalendar({
+      data: { collectionId, readingFrom: visit.readingFrom, cursor: visit.pages.at(-1)?.cursor ?? null },
+      signal: request.signal,
+    }).then(
       (response) => {
         if (!request.signal.aborted) setResult(response);
       },
@@ -123,7 +131,7 @@ function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHr
     results.current?.scrollIntoView({ block: 'nearest' });
   }, [visit]);
   const next = result?.kind === 'ready' ? result.next : null;
-  const restart = () => load({ ...visit, cursor: null });
+  const restart = () => load({ ...visit, pages: firstCursorPage() });
   function back() {
     setReview(false);
     load({ ...visit });
@@ -166,7 +174,7 @@ function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHr
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          load({ readingFrom: day, cursor: null });
+          load({ readingFrom: day, pages: firstCursorPage() });
         }}
       >
         <label className="grid min-w-0 flex-1 gap-1 font-medium">
@@ -250,25 +258,17 @@ function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHr
             <p>{next ? m.collection_lists_agenda_sparse() : m.collection_lists_agenda_empty()}</p>
           ))}
       </div>
-      {day === visit.readingFrom && (next || visit.cursor || result?.kind === 'stale') && (
-        <div className="flex flex-wrap justify-between gap-2">
-          {(visit.cursor || result?.kind === 'stale') && (
-            <Button type="button" className="ui-control" variant="ghost" onClick={restart}>
-              {m.library_collections_first_page()}
-            </Button>
-          )}
-          {next && (
-            <Button
-              type="button"
-              className="ui-control ms-auto"
-              variant="outline"
-              onClick={() => load({ ...visit, cursor: next })}
-            >
-              {m.library_next_page()}
-            </Button>
-          )}
-        </div>
-      )}
+      {day === visit.readingFrom &&
+        (result?.kind === 'ready' ? (
+          <VisitedPageNavigation
+            section={m.collection_lists_agenda_title()}
+            {...cursorPageNavigation(visit.pages, next, (pages) => load({ ...visit, pages }))}
+          />
+        ) : visit.pages.at(-1)?.cursor || result?.kind === 'stale' ? (
+          <Button type="button" className="ui-control" variant="ghost" onClick={restart}>
+            {m.library_collections_first_page()}
+          </Button>
+        ) : null)}
     </div>
   );
 }

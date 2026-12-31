@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import type { Application, Holdings, Occurrences, Reply, Result, Review, ReviewInput, Units, Upload } from './native';
 import { UPLOAD_BYTES } from './native';
 import type { ProgressRecoveryPort, NativePort } from './native';
@@ -8,6 +9,7 @@ export { archiveBytesBase64 as archiveBase64 } from '../private-export/archive-b
 export type Occurrence = Occurrences['occurrences'][number]['evidence'];
 export type Snapshot<Choices = unknown> = {
   upload: Upload | null;
+  pages?: Partial<Record<'holdings' | 'occurrences' | 'units', CursorPage[]>>;
   holdings: Holdings | null;
   occurrences: Occurrences | null;
   units: Units | null;
@@ -113,6 +115,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
   }
   #expire() {
     Object.assign(this.#state, {
+      pages: {},
       holdings: null,
       occurrences: null,
       units: null,
@@ -207,34 +210,49 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     const [holdings, occurrences] = await Promise.all([this.port.holdings(id), this.port.occurrences(id)]);
     const h = this.#accept(holdings),
       p = this.#accept(occurrences);
-    if (h) this.#state.holdings = h;
+    if (h) {
+      this.#state.holdings = h;
+      this.#state.pages = { ...this.#state.pages, holdings: firstCursorPage() };
+    }
     if (p) {
       this.#state.occurrences = p;
+      this.#state.pages = { ...this.#state.pages, occurrences: firstCursorPage() };
       this.#state.cancelled = p.state === 'cancelled';
     }
   }
   async inspect() {
     if (this.#editable() && this.#state.upload) await this.#work(() => this.#inspect());
   }
-  async page(kind: 'holdings' | 'occurrences' | 'units', after = -1) {
+  async page(
+    kind: 'holdings' | 'occurrences' | 'units',
+    after = -1,
+    pages = firstCursorPage(after === -1 ? undefined : String(after)),
+  ) {
     if (!this.#editable() || !this.#state.upload) return;
     await this.#work(async () => {
       const id = this.#state.upload!.uploadId;
       switch (kind) {
         case 'holdings': {
           const page = this.#accept(await this.port.holdings(id, after));
-          if (page) this.#state.holdings = page;
+          if (page) {
+            this.#state.holdings = page;
+            this.#state.pages = { ...this.#state.pages, holdings: pages };
+          }
           break;
         }
         case 'occurrences': {
           const page = this.#accept(await this.port.occurrences(id, after));
-          if (page) this.#state.occurrences = page;
+          if (page) {
+            this.#state.occurrences = page;
+            this.#state.pages = { ...this.#state.pages, occurrences: pages };
+          }
           break;
         }
         case 'units': {
           const page = this.#accept(await this.port.units(id, this.#state.selected!.session_id, after));
           if (page) {
             this.#state.units = page;
+            this.#state.pages = { ...this.#state.pages, units: pages };
             this.#state.unitSupport = [];
           }
         }
@@ -246,6 +264,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     this.#selection++;
     Object.assign(this.#state, {
       selected: occurrence,
+      pages: { ...this.#state.pages, units: firstCursorPage() },
       units: null,
       unitSupport: [],
       review: null,
@@ -443,6 +462,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
       this.#original = null;
       this.#state.removing = true;
       Object.assign(this.#state, {
+        pages: {},
         holdings: null,
         occurrences: null,
         units: null,

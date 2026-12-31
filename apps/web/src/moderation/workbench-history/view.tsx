@@ -1,9 +1,10 @@
 import { ResourceIdentifier } from '../../resource-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useId, type MouseEvent } from 'react';
+import { useId } from 'react';
 import type { WorkbenchWindowMove, WorkbenchWindowView } from '../workbench-queue/window-history';
-import { WorkbenchWindowNavigation } from '../workbench-queue/window-navigation';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { WorkbenchWindowNavigation, type WindowClick } from '../workbench-queue/window-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -115,7 +116,14 @@ export function WorkbenchHistory({
   onClose,
 }: {
   windows?: WorkbenchWindowView | undefined;
-  onMove?: ((move: WorkbenchWindowMove | 'retry', source?: HTMLButtonElement, keyboard?: boolean) => void) | undefined;
+  onMove?:
+    | ((
+        move: WorkbenchWindowMove | 'retry',
+        source?: HTMLButtonElement,
+        keyboard?: boolean,
+        targetPage?: number,
+      ) => void)
+    | undefined;
   onClose?: ((source: HTMLButtonElement, keyboard: boolean) => void) | undefined;
   page: HistoryRead;
   search: WorkbenchSearch;
@@ -124,8 +132,8 @@ export function WorkbenchHistory({
   onRetry?: () => void;
 }) {
   const filterId = useId();
-  function move(kind: WorkbenchWindowMove | 'retry', event: MouseEvent<HTMLButtonElement>) {
-    onMove?.(kind, event.currentTarget, event.detail === 0);
+  function move(kind: WorkbenchWindowMove | 'retry', event: WindowClick, targetPage?: number) {
+    onMove?.(kind, event.currentTarget, event.detail === 0, targetPage);
   }
   const restart = () => onSearch(workbenchSearch({ ...search, historyCursor: undefined, historyDecision: undefined }));
   const status =
@@ -163,7 +171,12 @@ export function WorkbenchHistory({
         ) : null}
       </div>
       {windows && page.state !== 'denied' && page.state !== 'stale' ? (
-        <WorkbenchWindowNavigation label={m.moderation_workbench_history()} windows={windows} onMove={move} />
+        <WorkbenchWindowNavigation
+          label={m.moderation_workbench_history()}
+          windows={windows}
+          hasNext={Boolean(page.state === 'ready' && page.next && !search.historyDecision)}
+          onMove={move}
+        />
       ) : null}
       {page.state !== 'ready' ? <p role={page.state === 'denied' ? 'status' : 'alert'}>{status}</p> : null}
       {page.state === 'ready' && search.historyDecision ? (
@@ -272,18 +285,17 @@ export function WorkbenchHistory({
               ))}
             </ol>
           )}
-          {page.next ? (
-            <Button
-              type="button"
-              className={control}
-              onClick={(event) =>
+          {!windows && !search.historyDecision ? (
+            <VisitedPageNavigation
+              current={search.historyCursor}
+              offered={page.next}
+              section={m.moderation_workbench_history()}
+              onSelect={(cursor, movement, currentTarget, keyboard) =>
                 onMove
-                  ? move('next', event)
-                  : onSearch(workbenchSearch({ ...search, historyCursor: page.next, historyDecision: undefined }))
+                  ? move(movement, { currentTarget, detail: keyboard ? 0 : 1 })
+                  : onSearch(workbenchSearch({ ...search, historyCursor: cursor, historyDecision: undefined }))
               }
-            >
-              {m.threads_next_page()}
-            </Button>
+            />
           ) : null}
         </>
       ) : null}

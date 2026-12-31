@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { limitedFoxReader } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { PageStory, pagePaths, pageReady } from '../../page';
 
 const meta = {
@@ -34,7 +35,7 @@ export const ReviewContinuation: Story = {
     const heading = await canvas.findByRole('link', { name: m.subject_book_community_reviews() });
     await userEvent.click(heading);
     const reviews = await canvas.findByRole('region', { name: m.subject_reviews() });
-    const more = await within(reviews).findByRole('link', { name: m.work_reviews_more() });
+    const more = await within(reviews).findByRole('link', { name: visitedPageName(2) });
     await userEvent.click(more);
     await expect(await canvas.findByRole('link', { name: 'Reading it again' })).toBeVisible();
     await userEvent.keyboard('{Control>}k{/Control}');

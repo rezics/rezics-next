@@ -1,3 +1,4 @@
+import { retainedTrail } from '../src/library/retained-path';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
@@ -8,9 +9,7 @@ import {
   LABELS_WINDOW_MAX_PREDECESSORS,
   LABELS_WINDOW_QUERY_KEY,
   acceptLabelsWindow,
-  labelsWindowHasPrevious,
   labelsWindowOwner,
-  labelsWindowPrevious,
   labelsWindowVisit,
   stageLabelsWindow,
 } from '../src/library/labels-window-navigation';
@@ -92,7 +91,7 @@ test('Accepted cursor windows support Previous and First, preserve failed target
   expect(accept('cursor-three').committed).toBe(true);
   let visit = labelsWindowVisit(client, visitId, owner)!;
   expect(visit.path).toEqual([null, 'cursor-one', 'cursor-two', 'cursor-three']);
-  expect(labelsWindowHasPrevious(visit, 'cursor-three')).toBe(true);
+  expect(retainedTrail(visit, 'cursor-three').prior.length > 0).toBe(true);
 
   move('cursor-three', 'cursor-two', 'previous');
   expect(accept('cursor-two', false).committed).toBe(false);
@@ -104,7 +103,7 @@ test('Accepted cursor windows support Previous and First, preserve failed target
   move('cursor-two', null, 'first');
   expect(accept(null).committed).toBe(true);
   expect(labelsWindowVisit(client, visitId, owner)?.path).toEqual([null]);
-  expect(labelsWindowPrevious(labelsWindowVisit(client, visitId, owner), null)).toBeUndefined();
+  expect(retainedTrail(labelsWindowVisit(client, visitId, owner), null).prior.at(-1)).toBeUndefined();
 
   const otherPrefix = labelsWindowOwner(client, {
     locale: 'fr',
@@ -126,7 +125,7 @@ test('Accepted cursor windows support Previous and First, preserve failed target
   ).toBe(true);
   const fresh = labelsWindowVisit(client, 'direct-later-entry', otherPrefix)!;
   expect(fresh.path).toEqual(['supplied-cursor']);
-  expect(labelsWindowHasPrevious(fresh, 'supplied-cursor')).toBe(false);
+  expect(retainedTrail(fresh, 'supplied-cursor').prior.length > 0).toBe(false);
   expect(
     acceptLabelsWindow(client, {
       visitId: 'direct-later-entry',
@@ -135,9 +134,9 @@ test('Accepted cursor windows support Previous and First, preserve failed target
       loaded: true,
     }).committed,
   ).toBe(true);
-  expect(labelsWindowHasPrevious(labelsWindowVisit(client, 'direct-later-entry', otherPrefix), 'supplied-next')).toBe(
-    true,
-  );
+  expect(
+    retainedTrail(labelsWindowVisit(client, 'direct-later-entry', otherPrefix), 'supplied-next').prior.length > 0,
+  ).toBe(true);
 
   const boundedId = 'bounded-history';
   let current: string | null = null;
@@ -173,7 +172,7 @@ test('A dirty later-cursor Previous waits for Leave; Stay preserves the exact ra
     const root = createRoot(host);
     const moves: unknown[][] = [];
     const previous = () =>
-      [...host.querySelectorAll('button')].find((button) => button.textContent === m.library_labels_previous())!;
+      [...host.querySelectorAll('button')].find((button) => button.title === m.library_window_number({ page: 2 }))!;
     const dialogButton = (name: string) =>
       [...document.querySelectorAll('[role="alertdialog"] button')].find((button) => button.textContent === name)!;
     const draftValue = '  unsent e\u0301 + %_  ';
@@ -183,7 +182,7 @@ test('A dirty later-cursor Previous waits for Leave; Stay preserves the exact ra
           <LabelsPageView
             page={emptyPage({ query })}
             cursor={cursor}
-            canPrevious
+            windowTrail={{ page: 3, prior: [undefined, 'prior'] }}
             locale="fr"
             onWindowMove={(direction, restoreFocus) => moves.push([direction, restoreFocus])}
           />,
@@ -258,10 +257,10 @@ test('First-page emptiness, prefix no-results and bounded later-page emptiness r
         expect(address.searchParams.get('q')).toBe(scenario.page.query ?? null);
         expect(address.searchParams.get('cursor')).toBe(scenario.cursor ?? null);
         if (scenario.page.next) {
-          const next = new URL(link(host, m.library_label_more()).href);
+          const next = new URL(host.querySelector<HTMLAnchorElement>('nav a[rel="next"]')!.href);
           expect(next.searchParams.get('q')).toBe(query);
           expect(next.searchParams.get('cursor')).toBe(scenario.page.next);
-        } else expect(host.textContent).not.toContain(m.library_label_more());
+        } else expect(host.querySelector('nav a[rel="next"]')).toBeNull();
       };
       outcome();
       let root: ReturnType<typeof hydrateRoot> | undefined;
@@ -315,7 +314,7 @@ test('Native cursor recovery names the first-page restart and preserves the exac
       expect(host.textContent).not.toContain(m.library_subject_label_no_results());
       expect(host.textContent).not.toContain(m.library_labels_page_empty());
       expect(host.textContent).not.toContain(m.subject_view_retry());
-      expect(host.textContent).not.toContain(m.library_label_more());
+      expect(host.querySelector('nav a[rel="next"]')).toBeNull();
       expect(host.textContent).not.toContain('Rejected row');
       if (scenario.state === 'unavailable')
         expect(host.querySelector('form, ul, [data-library-label-link]')).toBeNull();

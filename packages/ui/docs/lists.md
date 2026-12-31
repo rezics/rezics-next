@@ -11,8 +11,8 @@ links above it in `ListRowControl`. Let an action group wrap below the title whe
 [List Row example](../src/components/list-row.stories.tsx) uses a flexible title basis so this also works inside
 narrow panels on desktop. Keep rows without a primary action and detail page content static.
 
-Prefer a larger vertical cover over denser rows. Covers are at least 72 px wide on a phone and 96 px from `sm` up,
-at the subject's own ratio. Grids of cover cards have their own layout.
+Shelf rows use covers at least 72 px wide on a phone and 96 px from `sm` up, at the subject's own ratio.
+Compact [Feed cards](#feed-cards) and cover grids have their own layouts.
 
 ### Selecting rows
 
@@ -58,7 +58,12 @@ Set only the cover wrapper width, including in table cells. Use `ShelfTable` for
 Book and release results. Put an admitted decorative cover in `FeedCardVisual` with its actual aspect,
 a wrapping name and a linked byline in the heading row. The name remains a semantic heading.
 Use `menu` for the single overflow on its right, `metadata` for disambiguation,
-`preview` for the full-width excerpt with match evidence and `actions` for the primary task.
+`preview` for the excerpt with match evidence and `actions` for the primary task.
+For a [Book or Edition](https://storybook.rezics.com/ui/?path=/story/data-display-feed-card--book-result)
+supply `layout="book"`. The portrait sits beside the whole body at 64 px on phones and 76 px from `sm` up. Short previews
+keep the metadata near the bottom of the cover. A verified shelf control uses `headerAction` beside
+the menu. A long title can continue below those controls. Omit unavailable controls entirely.
+[Search results](../../../docs/design/lists.md#search-result-rows) use the same reading frame as Feed.
 A conversation can instead compose its author and heading with `FeedCardHeader`.
 Use `primaryLinkProps` to bind the exact return anchor. A stationary press follows it, dragging
 selects the underlying text, and author links keep their own keyboard targets. The caller owns the
@@ -123,14 +128,14 @@ chevron. Skip a generic sort icon, visible scope and repeated heading. Use a sho
 a long field, keeping its full name and current direction in the accessible label. Where the phone
 already combines feed controls in a panel, put the same choices directly in its Sort tab.
 
-| Operation                                | Control                                                                                                                                                                                                                                                             | Caller                                                                                                                                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Apply one order immediately              | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu.                                                                   | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/library/src/renderer/library/shelf/installed-games.tsx)                                   |
-| Follow order links or presets            | `SortSelector` and `SortOption` from the same entry. Use anchors for routes and preserve modified clicks. Pass `closeOnNavigation` for link menus and `navigationAddress` when the displayed router address differs from `document.URL`.                            | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Search](../../../apps/web/src/search/sort.tsx)                                                                             |
-| Switch between two views                 | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation.                                                                 | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
-| Choose a view with multiple presets      | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings.                                                                      | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx)                                                                                                                       |
-| Choose the population for a rating order | Open a form from the dedicated rating source entry only. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/design/components.md#expanding-in-place).       | [Search](../../../apps/web/src/search/search-regions/results.tsx)                                                                                                                                |
-| Reverse a visible column                 | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout.                                                                                                                                                  | [ShelfTable](../src/components/shelf-table.tsx)                                                                                                                                                  |
+| Operation                                | Control                                                                                                                                                                                                                                                       | Caller                                                                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Apply one order immediately              | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu.                                                             | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/library/src/renderer/library/shelf/installed-games.tsx)                                   |
+| Follow order links or presets            | `SortSelector` and `SortOption` from the same entry. Use anchors for routes and preserve modified clicks. Pass `closeOnNavigation` for link menus and `navigationAddress` when the displayed router address differs from `document.URL`.                      | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Search](../../../apps/web/src/search/sort.tsx)                                                                             |
+| Switch between two views                 | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation.                                                           | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
+| Choose a view with multiple presets      | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings.                                                                | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx)                                                                                                                       |
+| Choose the population for a rating order | Open a form from the dedicated rating source entry only. Keep the applied order on the trigger until submission. Before hydration, anchor the same form below the trigger without [expanding the row](../../../docs/design/components.md#expanding-in-place). | [Search](../../../apps/web/src/search/search-regions/results.tsx)                                                                                                                                |
+| Reverse a visible column                 | Use a sortable header and `aria-sort`. Keep the same state when the column is hidden or the reader changes layout.                                                                                                                                            | [ShelfTable](../src/components/shelf-table.tsx)                                                                                                                                                  |
 
 Commit a field with its default direction in one change. A direction alone is useful for title lookup.
 Omit direction for a complete preset such as Popular and omit the trigger for a fixed sequence.
@@ -170,6 +175,15 @@ Library and Collection routes. Their owner document covers membership, route sta
 
 Browse each example at both toolbar widths. [Cover cards](covers.md#cover-cards) explains the tile and container contract.
 
+## Numbered pages
+
+Follow [the list navigation decision](../../../docs/design/lists.md#moving-through-a-list).
+Use [IndexedPageNavigation](../src/components/page-navigation.tsx) for directly reachable page numbers.
+Give it the first and last reachable address, the committed page, localized names and a link or a private
+command. The component shares `numberedDestinations` and `PageJump` with limited cursor histories.
+Keep the ordinary link usable with keyboard and modified clicks. Give long-page regions distinct names.
+Use `OffsetPageNavigation` for a known range addressed by offset.
+
 ## Continue a scrolling list
 
 Import [`useContinuousList`](../src/hooks/use-continuous-list.tsx) from `@rezics/ui/hooks/use-continuous-list`.
@@ -184,7 +198,8 @@ The trigger distance is capped at 720 px and uses 80% of the document viewport h
 `beforeAutomaticCommit` guard just before replacing rows in either direction. A hidden document, a disconnected
 or inert edge, focus on the edge or a move away from it can invalidate a pending read.
 
-- [Home](../../../apps/web/src/features/feed/home-feed.tsx) and [Feeds](../../../apps/web/src/feeds/page.tsx)
+- [Search](../../../apps/web/src/search/search-window/continuous.ts),
+  [Home](../../../apps/web/src/features/feed/home-feed.tsx) and [Feeds](../../../apps/web/src/feeds/page.tsx)
   load on movement toward an edge. The default mode pauses for footer or editor focus, menus, dialogs,
   text selections and rows with busy or expanded controls. Require fresh movement after a read. Preserve a visible row when
   prepending previous results. Guard against a change of direction while that read is pending.

@@ -113,6 +113,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { within, userEvent } = await import('storybook/test');
 const { CurrentViewerProgressIndexPage } = await import('../src/library/activity/progress/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
 const subject = (owner: string) => ({
@@ -348,7 +349,7 @@ test('Null-CSRF readers load, retry and navigate captured sessions while new com
     expect(reads).toHaveLength(2);
     await tick(() => reads[1]!.work.resolve(initial));
     expect(h.host.textContent).toContain('Private A');
-    await h.click(h.view.getByRole('link', { name: m.library_progress_more(), exact: true }));
+    await h.click(h.view.getByRole('button', { name: visitedPageName('next') }));
     expect(h.router.state.location.search).toEqual({ subjectId: id(1), cursor: initial.page.next });
     expect(writes).toHaveLength(0);
   } finally {
@@ -397,7 +398,7 @@ test('Null-CSRF readers reject stale responses and callbacks across session, sub
     try {
       const oldQuery = h.indexQuery();
       const submit = h.activation('start');
-      const more = h.view.getByRole('link', { name: m.library_progress_more(), exact: true });
+      const more = h.view.getByRole('button', { name: visitedPageName('next') });
       await tick(() => {
         void h.client.invalidateQueries({ queryKey: oldQuery.queryKey });
       });
@@ -414,13 +415,12 @@ test('Null-CSRF readers reject stale responses and callbacks across session, sub
         // Restoration in the same batch must not revive the old read or callbacks.
         if (boundary === 'exposure') h.admit();
         else h.rotate('A', null);
-        const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-        more.dispatchEvent(click as unknown as MouseEvent);
-        expect(click.defaultPrevented).toBe(true);
+        more.click();
         submit();
       });
       const stale = envelope({ sessions: [session('STALE')] });
       await tick(() => old.work.resolve(stale));
+      expect(h.router.state.location.search).toEqual(initial.requested);
       expect(oldQuery.state.data).not.toBe(stale);
       expect(h.host.textContent).not.toContain('Private STALE');
       expect(writes).toHaveLength(0);

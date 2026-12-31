@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { CreatorCommerceAccess } from '../../../checkout/creator-commerce-navigation';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -118,7 +119,7 @@ export const History: Story = {
     await waitFor(() => expect(search()).toHaveValue(''));
     await userEvent.click(view.getByRole('button', { name: m.creator_review_clear_selection() }));
     await expect(view.getByRole('region', { name: m.creator_review_heading() })).toHaveFocus();
-    await expect(view.getByRole('link', { name: m.creator_sales_next() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor=story-signed%2Bnext%2F%3D'),
     );
@@ -151,11 +152,11 @@ export const SecondPage: Story = {
   render: () => render('second-page'),
   play: async ({ canvasElement }) => {
     const view = await salesMain(canvasElement);
-    await expect(view.getByRole('link', { name: m.creator_sales_restart() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
       'href',
       `/${getLocale()}/creator/sales`,
     );
-    await expect(view.queryByRole('link', { name: m.creator_sales_next() })).toBeNull();
+    await expect(view.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
     await expect(view.queryByRole('checkbox')).toBeNull();
     await expect(canvasElement.querySelector('a[href*="/orders/"]')).toBeNull();
   },
@@ -178,11 +179,11 @@ export const LaterEmpty: Story = {
     await expect(view.getByText(m.creator_sales_page_empty())).toBeVisible();
     await expect(view.queryByText(m.creator_sales_empty())).toBeNull();
     await expect(view.queryByText(m.creator_sales_preparing())).toBeNull();
-    await expect(view.getByRole('link', { name: m.creator_sales_restart() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
       'href',
       `/${getLocale()}/creator/sales`,
     );
-    await expect(view.getByRole('link', { name: m.creator_sales_next() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor=story-signed%2Bnext%2F%3D'),
     );
@@ -217,7 +218,7 @@ export const Incomplete: Story = {
     await expect(view.getByText(m.creator_sales_preparing())).toBeVisible();
     await expect(view.getAllByRole('heading', { level: 2, name: creatorSaleFixture.title })).toHaveLength(2);
     await expect(view.queryByText(m.creator_sales_empty())).toBeNull();
-    await expect(view.getByRole('link', { name: m.creator_sales_next() })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor=story-signed%2Bnext%2F%3D'),
     );

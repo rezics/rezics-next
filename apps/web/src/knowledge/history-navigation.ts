@@ -1,53 +1,43 @@
+import type { KnowledgeActivation } from './navigation-activation';
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
+
 /** Coordinates only. Admitted metadata and comparison bodies stay in the mounted panel. */
-export type KnowledgeHistoryNavigation = Readonly<{
-  cursor: string | null;
-  previous: readonly (string | null)[];
-  truncated: boolean;
-}>;
+export type KnowledgeHistoryNavigation = Readonly<{ cursor: string | null; trail: PageTrail }>;
 
 const CURSOR_WINDOW = 20;
 
 export function firstKnowledgeHistoryPage(): KnowledgeHistoryNavigation {
-  return { cursor: null, previous: [], truncated: false };
+  return { cursor: null, trail: startTrail(undefined) };
 }
 
-export function nextKnowledgeHistoryPage(
+export function knowledgeHistoryPages(
   navigation: KnowledgeHistoryNavigation,
-  cursor: string,
-): KnowledgeHistoryNavigation {
-  const previous = [...navigation.previous, navigation.cursor];
+  offered: string | null,
+  select: (next: KnowledgeHistoryNavigation, origin: KnowledgeActivation) => void,
+) {
+  const current = navigation.cursor ?? undefined;
+  const { trail } = navigation;
   return {
-    cursor,
-    previous: previous.slice(-CURSOR_WINDOW),
-    truncated: navigation.truncated || previous.length > CURSOR_WINDOW,
+    current,
+    trail,
+    offered,
+    onSelect(target: string | undefined, movement: PageMove, trigger: HTMLButtonElement, keyboard: boolean) {
+      select(
+        { cursor: target ?? null, trail: advanceTrail(trail, current, target, movement, CURSOR_WINDOW) },
+        { trigger, keyboard },
+      );
+    },
   };
 }
 
-/** The caller offers Previous only for a successfully admitted page with a retained predecessor. */
-export function previousKnowledgeHistoryPage(navigation: KnowledgeHistoryNavigation): KnowledgeHistoryNavigation {
-  return {
-    cursor: navigation.previous[navigation.previous.length - 1]!,
-    previous: navigation.previous.slice(0, -1),
-    truncated: navigation.truncated,
-  };
-}
-
-/** Commit only after a successful read; reserve space for the current request and native continuation. */
+/** Commit only after a successful read. Reserve space for the current request and native continuation. */
 export function retainKnowledgeHistoryNavigation(
   request: KnowledgeHistoryNavigation,
   next: string | null,
 ): KnowledgeHistoryNavigation {
-  let remaining = CURSOR_WINDOW - Number(request.cursor !== null) - Number(next !== null);
-  let start = request.previous.length;
-  while (start > 0 && request.previous.length - start < CURSOR_WINDOW) {
-    const cursor = request.previous[start - 1];
-    if (cursor !== null && !remaining) break;
-    if (cursor !== null) remaining--;
-    start--;
-  }
-  return {
-    cursor: request.cursor,
-    previous: request.previous.slice(start),
-    truncated: request.truncated || start > 0,
-  };
+  const remaining = CURSOR_WINDOW - Number(request.cursor !== null) - Number(next !== null);
+  const { prior, page } = request.trail;
+  // The first position has no opaque address and does not consume the budget.
+  if (prior.length <= remaining + Number(prior[0] === undefined)) return request;
+  return { cursor: request.cursor, trail: { page, prior: prior.slice(-remaining) } };
 }

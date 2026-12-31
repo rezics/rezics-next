@@ -194,12 +194,18 @@ async function walkHierarchy() {
   await broader.getByText('Citations', { exact: true }).click();
   await ui(broader.getByRole('link', { name: sourceCitation, exact: true })).toHaveAttribute('href', sourceCitation);
   const hierarchy = page.locator('section[aria-labelledby="concept-narrower-heading"]');
+  const pageLabel = (number: number) =>
+    [
+      number === 1 ? m.search_window_previous() : m.search_window_next(),
+      m.library_window_number({ page: number }),
+      m.concept_explore_hierarchy_navigation(),
+    ].join(' · ');
   await ui(hierarchy.getByRole('alert')).toBeVisible();
   await hierarchy.getByRole('button', { name: 'Retry this page', exact: true }).click();
   await ui(hierarchy.getByRole('link', { name: new RegExp(`Native narrower ${marker}`) }).first()).toBeVisible({
     timeout: 60_000,
   });
-  await ui(hierarchy.getByRole('button', { name: 'More hierarchy', exact: true })).toBeEnabled();
+  await ui(hierarchy.getByRole('button', { name: pageLabel(2), exact: true })).toBeEnabled();
   const firstPageLabels = await hierarchy
     .getByRole('link', { name: new RegExp(`Native narrower ${marker}`) })
     .allTextContents();
@@ -210,7 +216,7 @@ async function walkHierarchy() {
     status: 503,
     body: JSON.stringify({ title: 'Temporary links failure', status: 503, code: 'dependency_unavailable' }),
   });
-  await hierarchy.getByRole('button', { name: 'More hierarchy', exact: true }).click();
+  await hierarchy.getByRole('button', { name: pageLabel(2), exact: true }).click();
   await ui(hierarchy.getByRole('alert')).toBeVisible();
   expect(
     await hierarchy.getByRole('link', { name: new RegExp(`Native narrower ${marker}`) }).allTextContents(),
@@ -227,7 +233,7 @@ async function walkHierarchy() {
   const failedCursor = linkRequests().at(-1);
   expect(failedCursor).toBeTruthy();
   await hierarchy.getByRole('button', { name: 'Retry this page', exact: true }).click();
-  await ui(hierarchy.getByRole('button', { name: 'Previous page', exact: true })).toBeEnabled();
+  await ui(hierarchy.getByRole('button', { name: pageLabel(1), exact: true })).toBeEnabled();
   expect(linkRequests().at(-1)).toBe(failedCursor);
   await page.getByRole('link', { name: 'Return to the selected fact', exact: true }).click();
   expect(new URL(page.url()).pathname).toBe(new URL(origin, fixture.stack.web).pathname);

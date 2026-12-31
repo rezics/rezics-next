@@ -1,8 +1,10 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { namedChoices } from './choice-names';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Check, Search } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { CreateType, TypeDirectoryQuery, TypeDirectoryTransport } from './create-subject';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -11,9 +13,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import { DefinitionMeaning } from './definition-meaning';
 
-type DirectoryPage = { types: CreateType[]; next: string | null; history: (string | null)[] };
-const firstPage = { types: [], next: null, history: [null] } satisfies DirectoryPage;
-const previousPageLimit = 8;
+type DirectoryPage = { types: CreateType[]; next: string | null; history: CursorPage[] };
+const firstPage = { types: [], next: null, history: firstCursorPage() } satisfies DirectoryPage;
 
 export function TypeDirectoryPicker({
   locale,
@@ -95,7 +96,7 @@ export function TypeDirectoryPicker({
 
   async function loadPage(binding: TypeDirectoryQuery, history: DirectoryPage['history']) {
     const request = ++pageRequest.current;
-    const cursor = history.at(-1) ?? null;
+    const cursor = history.at(-1)?.cursor ?? null;
     setSearchState('loading');
     try {
       const result = await transport.page({ ...binding, ...(cursor === null ? {} : { cursor }) });
@@ -135,9 +136,9 @@ export function TypeDirectoryPicker({
     setSearchState('idle');
   }
 
-  function turnPage(event: MouseEvent<HTMLButtonElement>, history: DirectoryPage['history']) {
+  function turnPage(history: DirectoryPage['history'], control: HTMLButtonElement, keyboard: boolean) {
     if (!activeSearch) return;
-    pageActivation.current = { control: event.currentTarget, keyboard: event.detail === 0 };
+    pageActivation.current = { control, keyboard };
     void loadPage(activeSearch, history);
   }
 
@@ -211,7 +212,7 @@ export function TypeDirectoryPicker({
   }, [refreshToken]);
 
   const { types: results, next, history } = page;
-  const continued = history.at(-1) !== null;
+  const continued = !!history.at(-1)?.cursor;
   const directoryNames = (rows: readonly CreateType[]) =>
     namedChoices(rows, (row) => ({
       title: row.label || m.catalogue_creation_type_unlabelled({}, options),
@@ -430,7 +431,7 @@ export function TypeDirectoryPicker({
                   type="button"
                   variant="outline"
                   disabled={disabled}
-                  onClick={(event) => turnPage(event, failedHistory)}
+                  onClick={(event) => turnPage(failedHistory, event.currentTarget, event.detail === 0)}
                 >
                   {m.catalogue_create_retry({}, options)}
                 </Button>
@@ -497,42 +498,13 @@ export function TypeDirectoryPicker({
                 ))}
               </ul>
             )}
-            {searchState === 'ready' && (continued || next) && (
-              <div className="flex flex-wrap gap-2">
-                {continued && history[0] !== null && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={(event) => turnPage(event, firstPage.history)}
-                  >
-                    {m.catalogue_create_type_first({}, options)}
-                  </Button>
-                )}
-                {history.length > 1 && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={(event) => turnPage(event, history.slice(0, -1))}
-                  >
-                    {m.catalogue_create_type_previous({}, options)}
-                  </Button>
-                )}
-                {next && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={(event) => turnPage(event, [...history.slice(-previousPageLimit), next])}
-                  >
-                    {m.catalogue_create_type_next({}, options)}
-                  </Button>
-                )}
-              </div>
+            {searchState === 'ready' && (
+              <VisitedPageNavigation
+                locale={locale}
+                section={m.catalogue_create_type_results({}, options)}
+                busy={disabled}
+                {...cursorPageNavigation(history, next, turnPage)}
+              />
             )}
           </section>
         )}

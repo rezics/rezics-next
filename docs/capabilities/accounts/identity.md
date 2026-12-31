@@ -134,23 +134,24 @@ availability. Keep a single search engine and permission boundary.
 
 ### Public Realm and Collection pages
 
-Web public Realm pagination retains at most eight admitted preceding opaque coordinates plus the current one
-in a narrow live router visit bound to canonical account identity, locale and the Realms view. Each movement
-rereads anonymously and replaces the one native page. Only an admitted successful replacement commits history.
-Previous uses a retained coordinate. Direct later entry has no predecessor. First removes only cursor fields,
-keeping canonical profile, locale, unrelated query bytes and hash. Failed movement Retry repeats its exact target.
-Source, account, locale, publication replacement and disposal retire coordinates and callbacks, including equal
-address replacement and A/B/A. Only unavailable reads offer Retry. Invalid cursors offer deliberate First.
-Keyboard focus transfers on admission only while the original action remains eligible.
+Public Realms and Collections use the
+[profile page links](../../../apps/web/src/accounts/public-profile/README.md#moving-through-public-lists).
+Each visit keeps up to eight admitted earlier cursors and the current address. A numbered link
+selects one address for a fresh anonymous read. A direct cursor starts without a known position.
+Returning to page one removes only cursor fields and preserves the canonical profile, locale,
+unrelated query bytes and fragment. Commit a new position only after admission, including an
+empty final page. Retry uses the exact failed address. Invalid cursors offer a restart.
 
-Web public Collections keeps eight admitted preceding cursors plus current in the local named-view visit,
-with one replacing BASIC window at the existing plan limit (at most 24 rows). Previous rereads an admitted
-coordinate. Direct later entry invents none. First removes only cursor fields. Failed movement preserves its
-exact retry target and history. Only admission commits movement, including an empty final window. Account,
-view, locale, changed public profile projection, native denial/exposure loss and disposal retire the visit
-permanently. Equivalent profile projections from rereads keep the visit. No predecessor bodies or persistent
-storage are retained. The public publication and exposure gates remain required. See the
-[receiver](../../../apps/web/src/accounts/public-profile/collection-windows/README.md).
+Bind the Realms visit to the canonical account, locale and view. Replacing the source, account,
+locale or publication retires the addresses and callbacks. Disposal also ends the visit, even
+when the reader later returns to the same address. Only unavailable reads offer Retry. Transfer
+keyboard focus on admission only while the original action remains eligible.
+
+The [Collections view](../../../apps/web/src/accounts/public-profile/collection-windows/README.md)
+uses one BASIC page at the planned limit of at most 24 rows. Publication and operation access
+remain required. Equivalent profile reads preserve the visit. A changed account, view, locale or
+public profile, loss of access or disposal permanently ends that visit. Keep addresses in memory
+and discard earlier response bodies.
 
 Web public account reads use ten-second phase deadlines through body decoding (primary/overview together,
 former-handle lookup, continuation, and Realm directory plus bounded hydration). Optional operator labels use two

@@ -269,7 +269,9 @@ export const OlderModVersions: Story = {
     await userEvent.click(await browser.findByRole('button', { name: 'Versions for Trail atlas atlas26' }));
     const filter = await browser.findByRole('searchbox', { name: 'Filter versions for Trail atlas' });
     await expect(browser.getAllByRole('button', { name: /^Review release / })).toHaveLength(12);
-    await userEvent.click(browser.getByRole('button', { name: 'Next versions' }));
+    await userEvent.click(
+      within(browser.getByRole('navigation', { name: 'Modrinth versions' })).getByRole('button', { name: 'Page 2' }),
+    );
     await userEvent.keyboard('{PageDown}');
     await expect(browser.getByText('Stone bridges')).toBeVisible();
     await userEvent.keyboard('{PageUp}');

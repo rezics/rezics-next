@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { Cover } from '@rezics/ui/cover';
@@ -604,26 +605,34 @@ function ArcWindow({
             )}
           </SubjectListPreview>
           {(windowRead.previous || (page.next && !failure) || restart) && (
-            <nav className="flex flex-wrap items-center gap-3" aria-label={m.arc_reader_pages({}, o)}>
-              {windowRead.previous && (
-                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.back)}>
-                  {m.arc_reader_previous({}, o)}
-                </button>
-              )}
-              {page.next && !failure && (
-                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.more)}>
-                  {m.work_parts_more({}, o)}
-                </button>
-              )}
+            <div className="flex flex-wrap items-center gap-x-3">
+              <VisitedPageNavigation
+                section={m.arc_reader_pages({}, o)}
+                locale={locale}
+                current={windowRead.accepted?.address.cursor}
+                offered={failure ? undefined : page.next}
+                busy={busy}
+                trail={{
+                  page: windowRead.accepted?.address.cursor ? (windowRead.rank ?? null) : 1,
+                  prior: windowRead.trail.map(({ cursor }) => cursor),
+                }}
+                onSelect={(cursor, direction, trigger) => {
+                  if (!isCurrent()) return;
+                  pageOpener.current = trigger;
+                  if (direction === 'next') void windowRead.more();
+                  else if (direction === 'first') void windowRead.start();
+                  else void windowRead.back(cursor);
+                }}
+              />
               {!page.next && page.caughtUp && !failure && windowRead.accepted?.address.cursor && !!page.rows.length && (
                 <p role="status">{m.arc_reader_complete({}, o)}</p>
               )}
-              {restart && (
+              {restart && !windowRead.accepted?.address.cursor && (
                 <button type="button" className={button} disabled={busy} onClick={operate(windowRead.start)}>
                   {m.work_parts_restart({}, o)}
                 </button>
               )}
-            </nav>
+            </div>
           )}
           {windowRead.evicted && <p className="text-sm text-muted-foreground">{m.arc_reader_history_limit({}, o)}</p>}
           {page.streams.length > 1 && (

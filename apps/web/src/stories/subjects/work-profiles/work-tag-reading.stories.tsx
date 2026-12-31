@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { SubjectRead } from '@rezics/client';
 import {
   disclosedConceptMeaning,
@@ -137,11 +138,11 @@ export const BoundedReading: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000205$/ })).toBeVisible();
     await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000206$/ })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     const later = await canvas.findByRole('link', { name: 'Lost letters' });
     await expect(later).toHaveAttribute('href', expect.stringContaining(conceptId(13)));
     await expect(canvas.queryByText(labels[14]!)).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     await expect(await canvas.findByRole('link', { name: 'Time loop' })).toBeVisible();
   },
 };
@@ -150,7 +151,7 @@ export const SpoilersAllowed: Story = {
   args: { spoilerThreshold: 2 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(await canvas.findByRole('link', { name: labels[14]! })).toHaveAttribute(
       'href',
       expect.stringContaining('spoiler=2'),
@@ -418,7 +419,7 @@ export const BrowseByCategory: Story = {
     const genre = pageText(args.definitions!.properties['schema:genre']!.labels, getLocale()).text;
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: genre }));
     await expect(await canvas.findByText(m.subject_work_tag_empty_page())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_connections_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
     await userEvent.click(canvas.getByRole('button', { name: /Time loop.*000101$/ }));
     await expect(
@@ -563,7 +564,7 @@ export const AssessFromLaterPage: Story = {
     await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
       m.subject_classification_assessment_oppose(),
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     const choices = canvas.getAllByRole('button', { name: /Time loop/ });
     await userEvent.click(choices[1]!);
     await expect(await canvas.findByRole('checkbox')).toBeChecked();

@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../../kernel/query';
 import { assetShelfFilter, assetShelfHref } from '../../library/asset-shelf';
@@ -454,11 +455,11 @@ export function MemberList({
     () => (items.length <= memberWindowSize ? items : items.slice(visibleStart, visibleEnd)),
     [items, visibleStart, visibleEnd],
   );
-  function showWindow(event: MouseEvent<HTMLButtonElement>, start: number) {
+  function showWindow(start: number) {
     if (active.current || !admission.current(incarnation)) return;
     setReading((previous) => ({ ...previous, visibleStart: start }));
-    if (event.detail === 0) heading.current?.focus();
-    else heading.current?.scrollIntoView({ block: 'nearest' });
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
   }
   async function more(event: MouseEvent<HTMLButtonElement>) {
     if (
@@ -652,28 +653,15 @@ export function MemberList({
           {m.subject_relation_end({ label: title }, options)}
         </p>
       )}
-      {visibleStart > 0 && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          className="ui-control me-2 text-center"
-          onClick={(event) => showWindow(event, visibleStart - memberWindowSize)}
-        >
-          {m.subject_connections_previous({}, options)}
-        </Button>
-      )}
-      {cachedNext ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          className="ui-control text-center"
-          onClick={(event) => showWindow(event, visibleEnd)}
-        >
-          {m.subject_connections_next({}, options)}
-        </Button>
-      ) : value.listHref && paged && cursor && !failed && !restart ? (
+      <CataloguePageNavigation
+        locale={value.locale}
+        labels={{ navigation: title }}
+        page={visibleStart / memberWindowSize + 1}
+        pages={Math.ceil(items.length / memberWindowSize)}
+        disabled={pending}
+        onPageChange={(number) => showWindow((number - 1) * memberWindowSize)}
+      />
+      {cachedNext ? null : value.listHref && paged && cursor && !failed && !restart ? (
         <a
           href={value.listHref(node, cursor)}
           className={cn(buttonVariants({ variant: 'outline' }), 'ui-control text-center')}

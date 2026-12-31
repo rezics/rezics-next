@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { ResourceIdentifier } from './resource-identifier';
-import { firstCursorPage, nextCursorPage, type CursorPage } from './search/visited-pages';
+import { VisitedPageNavigation } from './search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from './search/visited-pages';
 
 type Named = { title: string };
 type WindowPage = { next: string | null };
@@ -55,8 +56,6 @@ type Options<T, P, Q> = {
     directory: string;
     emptyPage: string;
     empty: string;
-    previous: string;
-    more: string;
     looking: string;
     lookup: string;
     confirm: string;
@@ -191,7 +190,10 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
   const id = useId();
   const [text, setText] = useState('');
   const [history, changePage] = useState(() => firstCursorPage());
-  const [page, display] = useState<P | null>();
+  const [read, display] = useState<{ page: P | null; at: CursorPage[]; source: typeof source }>();
+  const current = read?.source === source ? read : undefined;
+  const page = current?.page;
+  const pendingPage = current?.at !== history;
   const [candidate, select] = useState<ResourceChoice<T> | null>(null);
   const [looking, search] = useState(false);
   const [error, report] = useState('');
@@ -202,13 +204,12 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
   }, [page, candidate, error]);
   useEffect(() => {
     const request = new AbortController();
-    display(undefined);
     void source.page(viewer, history.at(-1)?.cursor, request.signal).then(
       (result) => {
-        if (!request.signal.aborted) display(result);
+        if (!request.signal.aborted) display({ page: result, at: history, source });
       },
       () => {
-        if (!request.signal.aborted) display(null);
+        if (!request.signal.aborted) display({ page: null, at: history, source });
       },
     );
     return () => request.abort();
@@ -240,17 +241,16 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
     (item) => reference(item).id,
     (item) => [item.title, reference(item).detail],
   );
-  const next = page?.next ? nextCursorPage(history, page.next) : undefined;
-  const cycle = !!page?.next && !next;
+  const paging = cursorPageNavigation(current?.at ?? history, page?.next, turn);
+  const cycle = !!page?.next && !paging.offered;
   function turn(pages: CursorPage[]) {
     panel.current?.focus({ preventScroll: true });
     edit('');
-    display(undefined);
     changePage(pages);
   }
   return (
     <div ref={panel} tabIndex={-1} className="grid min-w-0 scroll-mb-24 scroll-mt-24 gap-2">
-      {page === undefined ? (
+      {page === undefined || (!page && pendingPage) ? (
         <p role="status">{messages.loading}</p>
       ) : !page ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -267,6 +267,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
                 {messages.directory}
               </label>
               <ChoiceField
+                disabled={pendingPage}
                 id={id}
                 value={text ? '' : candidate ? reference(candidate).id : ''}
                 onValueChange={(value) => {
@@ -293,7 +294,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
               />
             </>
           ) : cycle ? null : (
-            <p className="text-sm text-muted-foreground">{next ? messages.emptyPage : messages.empty}</p>
+            <p className="text-sm text-muted-foreground">{paging.offered ? messages.emptyPage : messages.empty}</p>
           )}
           {cycle && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -302,24 +303,15 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
           )}
         </>
       )}
-      {page !== undefined && (history.at(-1)?.cursor || next) && (
-        <div className="flex flex-wrap gap-2">
-          {(history[0]?.cursor || cycle || !page) && (
-            <Button type="button" variant="ghost" onClick={() => turn(firstCursorPage())}>
-              {m.library_collections_first_page()}
-            </Button>
+      {page !== undefined && (
+        <>
+          {page && pendingPage && (
+            <span role="status" className="sr-only">
+              {messages.loading}
+            </span>
           )}
-          {history.length > 1 && (
-            <Button type="button" variant="ghost" onClick={() => turn(history.slice(0, -1))}>
-              {messages.previous}
-            </Button>
-          )}
-          {next && (
-            <Button type="button" variant="ghost" onClick={() => turn(next)}>
-              {messages.more}
-            </Button>
-          )}
-        </div>
+          <VisitedPageNavigation {...paging} section={messages.directory} busy={pendingPage} />
+        </>
       )}
       <label className="text-sm" htmlFor={id + '-query'}>
         {messages.input}

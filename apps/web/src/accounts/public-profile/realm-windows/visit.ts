@@ -1,3 +1,4 @@
+import { startTrail, advanceTrail } from '../../../search/visited-pages';
 import type { AnyRouter } from '@tanstack/react-router';
 
 export type Coordinate = string | undefined;
@@ -15,6 +16,10 @@ export class RealmsVisit {
   binding: string | undefined;
   source: WeakRef<object> | undefined;
   coordinates: Coordinate[] = [];
+  private page: number | null = null;
+  get trail() {
+    return { page: this.page, prior: this.coordinates.slice(0, -1) };
+  }
   pending: Pending | undefined;
   active = true;
   mounts = 0;
@@ -70,9 +75,11 @@ export class RealmsVisit {
     }
     if (this.pending && this.pending.target === coordinate) {
       const { movement } = this.pending;
-      if (movement === 'first') this.coordinates = [undefined];
-      else if (movement === 'previous') this.coordinates = this.coordinates.slice(0, -1);
-      else this.coordinates = [...this.coordinates, coordinate].slice(-9);
+      const trail = this.coordinates.length
+        ? advanceTrail(this.trail, this.coordinates.at(-1), coordinate, movement)
+        : startTrail(coordinate);
+      this.coordinates = [...trail.prior, coordinate];
+      this.page = trail.page;
       const focus = this.pending.focus;
       const transfer = focus?.eligible() ?? false;
       focus?.release();
@@ -83,6 +90,7 @@ export class RealmsVisit {
     this.pending?.focus?.release();
     this.pending = undefined;
     this.coordinates = [coordinate];
+    this.page = startTrail(coordinate).page;
     return false;
   }
 

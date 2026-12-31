@@ -18,7 +18,10 @@ expressions. An empty preview alone cannot establish the graph result.
 The [Connections window](subject-connections-window.ts) keeps eight addresses per group.
 For an uninterrupted forward walk it also stores one cursor checkpoint per group to detect
 cycles longer than that history. Invalid continuations offer a restart for their own stream.
-Previous and direct visits reset the checkpoint so their successors can be read again.
+A [numbered page](../../../../../docs/design/lists.md#moving-through-a-list) can reopen any retained
+address for the selected group. Commit the new position only after admission. Revisiting an address
+resets the checkpoint so its successor can be read again. Direct links with unknown rank keep their
+native recovery actions. Cast links retain the current grouping and the bounded history before their target.
 
 ## Work relation region returns
 

@@ -22,6 +22,23 @@ Open ordinary review stories directly in their named state. Leave navigation, th
 reviewer on one canonical URL. Put automatic multi-tab, history or size changes in separate interaction
 stories or the verifier.
 
+## Visitor
+
+Web and Account Web default to **Signed in**. Finish any work in the canvas before switching
+to **Guest** in the toolbar. Switching restarts the story at its entry with a fresh session and
+query state, keeping the locale, theme, viewport and args.
+
+Share a guest view with `visitor:guest` in the URL globals, as in
+[Book results in Chinese at 1280 px](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list&globals=locale:zh-Hans;viewport.value:desktop1280;visitor:guest).
+
+- To support both visitors, omit `visitor` on `PageStory`, `PatternStory` and `ZonePreview`.
+  Read `useStoryVisitor()` in React fixtures or `storyVisitor(globals)` in render and play functions.
+- Pin a required visitor with `globals: { visitor: 'guest' }` or `globals: { visitor: 'member' }`.
+  The scenario owns permission gates, named actors, interrupted sessions and authentication steps.
+  Switching visitors cannot grant excluded operations.
+
+Device and standalone component catalogues keep their own state.
+
 ## Agent access
 
 Use [Reader journeys](../../journeys/README.md) or `bun run guide journeys` with a task,

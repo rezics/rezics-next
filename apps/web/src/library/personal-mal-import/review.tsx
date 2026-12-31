@@ -132,8 +132,8 @@ export function MalReviewPage({
       ) : (
         <ImportPageNavigation
           position={position}
-          hasNext={page.next !== null}
-          nextLabel={m.library_mal_next_page()}
+          coordinate={after}
+          next={page.next}
           busy={busy || page.canceled}
           onFirst={onFirst}
           onPrevious={onPrevious}

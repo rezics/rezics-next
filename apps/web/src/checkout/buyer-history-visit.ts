@@ -1,3 +1,4 @@
+import type { PageActivation } from '../search/visited-page-navigation';
 import type { PageTrail } from '../search/visited-pages';
 import { useLayoutEffect, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
@@ -13,7 +14,7 @@ import {
 
 export type BuyerHistoryNavigation = {
   trail: PageTrail | undefined;
-  move: (movement: BuyerHistoryMovement, cursor: string | null, event: ReactMouseEvent<HTMLAnchorElement>) => void;
+  move: (movement: BuyerHistoryMovement, cursor: string | null, activation: PageActivation) => void;
 };
 
 function ordinary(
@@ -177,18 +178,15 @@ export class BuyerHistoryVisit {
     list: BuyerHistoryList,
     movement: BuyerHistoryMovement,
     cursor: string | null,
-    event: ReactMouseEvent<HTMLAnchorElement>,
+    { href, keyboard, trigger }: PageActivation,
   ) {
-    if (!ordinary(event, event.currentTarget)) return;
-    event.preventDefault();
     if (!this.connected || this.windows !== windows || !origin.isCurrent()) {
       return;
     }
     const ticket = windows.stage(list, movement, cursor);
     if (!ticket) return;
-    this.initiateFocus(ticket, event.detail === 0, event.currentTarget);
+    this.initiateFocus(ticket, keyboard, trigger);
     this.publish();
-    const href = event.currentTarget.getAttribute('href')!;
     if (this.windows === windows && origin.isCurrent()) void router.navigate({ href });
   }
   retryFocus(
@@ -274,8 +272,8 @@ export function useBuyerHistoryNavigation(
       visit && windows
         ? {
             trail: path?.current === cursor ? path.trail : undefined,
-            move: (movement: BuyerHistoryMovement, next: string | null, event: ReactMouseEvent<HTMLAnchorElement>) =>
-              visit.move(router!, windows, origin, list, movement, next, event),
+            move: (movement: BuyerHistoryMovement, next: string | null, activation: PageActivation) =>
+              visit.move(router!, windows, origin, list, movement, next, activation),
           }
         : undefined,
     retry: (event: ReactMouseEvent<HTMLElement>) => {

@@ -128,7 +128,9 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     refetchOnReconnect: 'always',
   });
   const result = loaded.data;
-  const owner = JSON.stringify([realmId, path, locale, viewer?.subject, options.publicRealm, publicRead, incarnation]);
+  const ownerForPath = (directory: string) =>
+    JSON.stringify([realmId, directory, locale, viewer?.subject, options.publicRealm, publicRead, incarnation]);
+  const owner = ownerForPath(path);
   const refreshed = useRef<string | null>(null);
   useEffect(() => {
     if (
@@ -176,6 +178,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     locale,
     origin,
     owner,
+    ownerForPath,
     positionOwner,
     publicRead,
     reader,

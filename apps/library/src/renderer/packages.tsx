@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { firstPickerPage, pickerPages } from '@rezics/ui/entity-picker-pages';
@@ -1032,15 +1033,13 @@ function requirements(release: CatalogRelease): string {
     : `Minecraft ${target.gameVersion} · Fabric`;
 }
 
-function ModrinthPager({
-  kind,
+function ModrinthProjectsPager({
   status,
   previous,
   next,
   first,
   disabled,
 }: {
-  kind: 'projects' | 'versions';
   status: string;
   previous: (() => void) | undefined;
   next: (() => void) | undefined;
@@ -1056,7 +1055,7 @@ function ModrinthPager({
   return (
     <nav
       className="actions"
-      aria-label={'Modrinth ' + kind}
+      aria-label="Modrinth projects"
       onKeyDown={(event) => {
         const action = event.key === 'PageDown' ? next : event.key === 'PageUp' ? previous : undefined;
         if (disabled || !action) return;
@@ -1068,10 +1067,10 @@ function ModrinthPager({
         {status}
       </span>
       <Button size="sm" variant="outline" disabled={disabled || !previous} onClick={() => move(previous)}>
-        {first ? 'First' : 'Previous'} {kind}
+        {first ? 'First' : 'Previous'} projects
       </Button>
       <Button size="sm" variant="outline" disabled={disabled || !next} onClick={() => move(next)}>
-        Next {kind}
+        Next projects
       </Button>
     </nav>
   );
@@ -1118,8 +1117,7 @@ function ModrinthBrowser({
         }}
       />
       {paged && (
-        <ModrinthPager
-          kind="projects"
+        <ModrinthProjectsPager
           status={'Page ' + position.number}
           previous={previous && (() => move(previous))}
           next={following && (() => move(following))}
@@ -1289,13 +1287,15 @@ function ModrinthVersions({
           )}
         </div>
       )}
-      {releases && releases.length > versionsPerPage && (
-        <ModrinthPager
-          kind="versions"
-          status={`${start + 1}–${Math.min(end, releases.length)} of ${releases.length}`}
-          previous={previous}
-          next={next}
+      {releases && (
+        <OffsetPageNavigation
+          label="Modrinth versions"
+          offset={start}
+          size={versionsPerPage}
+          total={releases.length}
+          onOffsetChange={setStart}
           disabled={!!selected}
+          pageKeys
         />
       )}
       {releases?.length === 0 && (

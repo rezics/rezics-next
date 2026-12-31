@@ -30,7 +30,9 @@ export function BuyerHistoryControls({
       trail={navigation?.trail}
       footer={footer}
       href={(cursor) => purchaseHistoryHref(locale, list, { ...history, [key]: cursor })}
-      onMove={(event, target, movement) => navigation?.move(movement, target ?? null, event)}
+      onMove={
+        navigation ? (activation, target, movement) => navigation.move(movement, target ?? null, activation) : undefined
+      }
     />
   );
 }

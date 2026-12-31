@@ -18,9 +18,9 @@ test('A later empty ready Sales page keeps original cursor destinations and is n
   expect(later).not.toContain(m.creator_sales_preparing());
   expect(later).toContain(`href="/en/creator/sales?cursor=${encodeURIComponent(laterCursor)}"`);
   expect(later).toContain('href="/en/creator/sales"');
-  expect(later).toContain(m.creator_sales_restart());
+  expect(later).toContain(m.library_collections_first_page());
   expect(later).toContain(`cursor=${encodeURIComponent('story-signed+next/=')}`);
-  expect(later).toContain(m.creator_sales_next());
+  expect(later).toContain(m.prq_next());
   expect(later).not.toContain(creatorSaleFixture.title);
   expect(later).not.toContain('$12.99');
   expect(later).not.toContain('¥800');
@@ -30,7 +30,7 @@ test('A later empty ready Sales page keeps original cursor destinations and is n
   expect(preparing).toContain(m.creator_sales_preparing());
   expect(preparing).not.toContain(m.creator_sales_page_empty());
   expect(preparing).not.toContain(m.creator_sales_empty());
-  expect(preparing).not.toContain(m.creator_sales_next());
+  expect(preparing).not.toContain(m.prq_next());
 
   const incomplete = show('incomplete', laterCursor);
   expect(incomplete).toContain(m.creator_sales_preparing());

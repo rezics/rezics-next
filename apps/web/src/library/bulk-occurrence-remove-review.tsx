@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { CollectionAudience } from './bulk-collection-audience';
 import { OperationReference } from './bulk-operation-presentation';
@@ -242,17 +244,15 @@ export function BulkOccurrenceRemoveJourneyControls({
             </ol>
           </PreviewScope>
           {outcomes.length === 0 ? <p>{m.library_bulk_recovery_empty()}</p> : null}
-          {next ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onReadMore(next)}
-            >
-              {m.library_bulk_occurrence_remove_read_more()}
-            </Button>
-          ) : null}
+          <VisitedPageNavigation
+            section={m.library_bulk_occurrence_remove_read_results()}
+            busy={busy}
+            {...cursorPageNavigation(state.pages ?? firstCursorPage(), next, (pages) => {
+              const cursor = pages.at(-1)?.cursor;
+              if (cursor) onReadMore(cursor);
+              else onRead();
+            })}
+          />
           <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
             {m.library_bulk_occurrence_remove_read_results()}
           </Button>

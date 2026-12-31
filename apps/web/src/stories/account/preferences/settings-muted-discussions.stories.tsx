@@ -124,7 +124,7 @@ export const Inventory: StoryObj<typeof meta> = {
     await expect(first.getByText(m.search_no_results())).toBeVisible();
     await userEvent.click(first.getByRole('button', { name: m.rwmuterows_cancel() }));
     await waitFor(() => expect(find()).toHaveFocus());
-    const next = region.getByRole('button', { name: m.settings_muted_discussions_next() });
+    const next = region.getByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.settings_muted_discussions_heading()].join(' · ') });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
     const untitled = await region.findByRole('link', { name: m.threads_untitled() });
@@ -155,7 +155,7 @@ export const Inventory: StoryObj<typeof meta> = {
     await expect(region.getByText(m.settings_muted_discussions_cleared())).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(region.getByRole('link', { name: m.threads_untitled() })).toBeVisible();
-    await userEvent.click(region.getByRole('button', { name: m.settings_watches_previous() }));
+    await userEvent.click(region.getByRole('button', { name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.settings_muted_discussions_heading()].join(' · ') }));
     await expect(await region.findByRole('link', { name: 'Reading together at the harbour' })).toBeVisible();
     await expect(region.queryByRole('link', { name: m.threads_untitled() })).toBeNull();
   },

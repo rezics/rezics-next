@@ -1,7 +1,6 @@
-import { ChoiceField } from '@rezics/ui/choice-field';
-import { PageButton, PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
-import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
-import { useRef, type MouseEvent } from 'react';
+import { RetainedPageNumbers, VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { numberedPageClass, PageLink, PageNavigation } from '@rezics/ui/page-navigation';
+import type { MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import type { EntriesWindowControls, ShelfPosition } from './entries-window-navigation';
@@ -12,71 +11,9 @@ type Owner = Extract<PersonalLibraryView, { signedIn: true }>;
 type Navigation = NonNullable<Owner['navigation']>;
 const pageName = (page: number) => m.library_window_number({ page });
 
-export function PageChoice({
-  current,
-  pages,
-  label,
-  disabled,
-  choose,
-}: {
-  current: number;
-  pages: number[];
-  label: (page: number) => string;
-  disabled: boolean;
-  choose: (page: number, control: HTMLButtonElement) => void;
-}) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <PaginationItem>
-      <ChoiceField
-        ref={trigger}
-        aria-label={m.library_shelf_address_cursor()}
-        className="ui-control-sm w-fit border-transparent bg-transparent px-1.5 font-medium tabular-nums hover:bg-muted max-sm:gap-0.5 max-sm:px-0.5 max-[23rem]:text-[13px]"
-        value={String(current)}
-        disabled={disabled}
-        items={pages.map((page) => ({ value: String(page), label: label(page) }))}
-        onValueChange={(value) => {
-          if (trigger.current) choose(Number(value), trigger.current);
-        }}
-      />
-    </PaginationItem>
-  );
-}
-
-export function VisitedPages<T extends ShelfPosition>({
-  current,
-  visited,
-  choose,
-  disabled = false,
-}: {
-  current: number;
-  visited: readonly T[] | undefined;
-  choose: ((position: T, control: HTMLButtonElement) => void) | undefined;
-  disabled?: boolean;
-}) {
-  if (!visited || !choose || visited.length < 2)
-    return (
-      <PaginationItem>
-        <PagePosition>{pageName(current)}</PagePosition>
-      </PaginationItem>
-    );
-  const first = current - visited.length;
-  return (
-    <PageChoice
-      current={current}
-      pages={Array.from({ length: visited.length + 1 }, (_, i) => first + i)}
-      label={pageName}
-      disabled={disabled}
-      choose={(page, control) => {
-        const target = visited[page - first];
-        if (target !== undefined) choose(target, control);
-      }}
-    />
-  );
-}
-
 export function ShelfPagination({
   locale,
+  cursor,
   first,
   controls,
   navigation,
@@ -84,17 +21,17 @@ export function ShelfPagination({
   top = false,
 }: {
   locale: string;
+  cursor?: string | undefined;
   first: ShelfPresentationIntent;
   controls: EntriesWindowControls | undefined;
   navigation: Navigation | undefined;
   next: string | null;
   top?: boolean;
 }) {
-  const current = navigation?.page ?? controls?.number;
-  const previous = navigation && navigation.page > 1 ? navigation.page - 1 : controls?.previous;
-  const forward = navigation && navigation.page < navigation.through ? navigation.page + 1 : next;
-  const start = !navigation && controls?.first && !controls.visited?.includes(null);
-  if (!forward && previous === undefined && !start) return null;
+  const current = controls?.number;
+  const previous = controls?.previous;
+  const start = controls?.first && !controls.visited?.includes(null);
+  if (!navigation && !next && previous === undefined && !start) return null;
   const href = (position: ShelfPosition) =>
     controls
       ? controls.href(position)
@@ -154,82 +91,106 @@ export function ShelfPagination({
       </div>
     );
   }
-  if (navigation && navigation.through === navigation.pages && !top) {
+  if (navigation) {
+    const atBoundary = navigation.page === navigation.through && navigation.through < navigation.pages;
     return (
-      <div data-shelf-pages="bottom" aria-busy={controls?.busy}>
-        <CataloguePageNavigation
-          page={navigation.page}
-          pages={navigation.pages}
-          hrefForPage={href}
-          labels={labels}
-          disabled={!!controls?.busy}
-          onPageChange={(page) => {
-            if (page !== current) move(page, 'page');
-          }}
-        />
-      </div>
+      <CataloguePageNavigation
+        page={navigation.page}
+        pages={navigation.through}
+        hrefForPage={href}
+        labels={labels}
+        className={top ? 'mx-0 w-auto py-0' : ''}
+        disabled={!!controls?.busy}
+        onPageChange={(page) => move(page, 'page')}
+        continuation={
+          atBoundary &&
+          next && (
+            <PageLink
+              direction="next"
+              href={href(next)}
+              aria-label={labels.next}
+              aria-disabled={controls?.busy || undefined}
+              onClick={(event) => click(event, next, 'next')}
+            >
+              {labels.next}
+            </PageLink>
+          )
+        }
+      />
     );
   }
-  const destination = (target: ShelfPosition, kind: Parameters<EntriesWindowControls['move']>[0], name: string) => (
-    <PaginationItem>
-      <PageLink
-        href={href(target)}
-        direction={kind === 'previous' || kind === 'next' ? kind : undefined}
-        compact={top}
-        aria-label={name}
-        aria-disabled={controls?.busy || undefined}
-        onClick={(event) => click(event, target, kind)}
+  if (current) {
+    const visited = controls?.visited ?? (previous === undefined ? [] : [previous]);
+    const earliest = current - visited.length;
+    const from = earliest === 2 && start ? 1 : earliest;
+    const destination = (page: number) => {
+      if (page === current + 1) return { position: next, kind: 'next' as const };
+      if (page === 1 && earliest > 1) return { position: null, kind: 'first' as const };
+      return { position: visited[page - earliest]!, kind: 'previous' as const };
+    };
+    return (
+      <PageNavigation
+        data-shelf-pages={top ? 'top' : 'bottom'}
+        className={top ? 'mx-0 w-auto gap-0 py-0' : 'gap-0'}
+        aria-label={labels.navigation}
+        aria-busy={controls?.busy || undefined}
       >
-        {name}
-      </PageLink>
-    </PaginationItem>
-  );
+        {from > 1 && start && (
+          <PageLink
+            href={href(null)}
+            aria-disabled={controls?.busy || undefined}
+            onClick={(event) => click(event, null, 'first')}
+          >
+            {m.library_window_first()}
+          </PageLink>
+        )}
+        <RetainedPageNumbers
+          from={from}
+          to={current + (next ? 1 : 0)}
+          page={current}
+          position={pageName(current)}
+          locale={locale}
+          busy={controls?.busy}
+          onJump={(page) => {
+            const { position, kind } = destination(page);
+            move(position, kind);
+          }}
+        >
+          {(page) => {
+            const { position, kind } = destination(page);
+            return (
+              <PageLink
+                className={numberedPageClass}
+                href={href(position)}
+                aria-label={pageName(page)}
+                aria-disabled={controls?.busy || undefined}
+                rel={page === current - 1 ? 'prev' : page === current + 1 ? 'next' : undefined}
+                onClick={(event) => click(event, position, kind)}
+              >
+                {page}
+              </PageLink>
+            );
+          }}
+        </RetainedPageNumbers>
+      </PageNavigation>
+    );
+  }
+  // An unranked predecessor can be an indexed page or an opaque cursor. Preserve the exact link.
   return (
-    <PageNavigation
-      data-shelf-pages={top ? 'top' : 'bottom'}
-      className={top ? 'mx-0 w-auto py-0' : ''}
-      aria-label={labels.navigation}
-      aria-busy={controls?.busy || undefined}
-    >
-      <PaginationContent className="flex-wrap justify-center">
-        {start && previous !== null && destination(null, 'first', m.library_window_first())}
-        {!top && current === 1 && previous === undefined && (
-          <PaginationItem>
-            <PageButton direction="previous" disabled>
-              {labels.previous}
-            </PageButton>
-          </PaginationItem>
-        )}
-        {previous !== undefined && destination(previous, 'previous', labels.previous)}
-        {navigation ? (
-          <PageChoice
-            current={navigation.page}
-            pages={Array.from({ length: navigation.through }, (_, i) => i + 1)}
-            label={(page) => `${page} / ${navigation.pages}`}
-            disabled={!!controls?.busy}
-            choose={(page) => move(page, 'page')}
-          />
-        ) : current ? (
-          <VisitedPages
-            current={current}
-            visited={controls?.visited}
-            disabled={!!controls?.busy}
-            choose={(position) => move(position, 'previous')}
-          />
-        ) : (
-          <PaginationItem>
-            <PagePosition>{m.subject_connections_current_page()}</PagePosition>
-          </PaginationItem>
-        )}
-        {forward !== null && destination(forward, 'next', labels.next)}
-        {!top && current && forward === null && (
-          <PaginationItem>
-            <PageButton direction="next" disabled>
-              {labels.next}
-            </PageButton>
-          </PaginationItem>
-        )}
-      </PaginationContent>
-    </PageNavigation>
+    <VisitedPageNavigation
+      section={labels.navigation}
+      locale={locale}
+      current={cursor ? href(cursor) : undefined}
+      offered={next ? href(next) : null}
+      trail={{ page: null, prior: previous === undefined ? [] : [href(previous)] }}
+      busy={!!controls?.busy}
+      href={(target) => target ?? href(null)}
+      onMove={(_activation, _target, kind) => {
+        if (!controls) return false;
+        if (kind === 'first' && start) move(null, 'first');
+        if (kind === 'previous' && previous !== undefined) move(previous, 'previous');
+        if (kind === 'next' && next) move(next, 'next');
+      }}
+    />
   );
 }

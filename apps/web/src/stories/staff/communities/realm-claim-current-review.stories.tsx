@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import realm from '../../../kernel/recorded/realm.json';
 import { receipt } from '../../realms/claims/claim-workflow/example';
 import { useMemo } from 'react';
@@ -276,11 +277,11 @@ export const SparseCurrentQueue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(await within(canvasElement).findByRole('main'));
     await expect(canvas.getByText(m.realm_review_sparse())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.realm_review_next() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName('next') })).toBeEnabled();
     await expect(canvas.queryByText(m.realm_review_empty())).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_review_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await expect(await canvas.findByText(m.realm_review_empty())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.realm_review_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };
 

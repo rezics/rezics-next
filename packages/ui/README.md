@@ -138,9 +138,12 @@ before supplying private details.
 
 ### Page through results
 
-[PageNavigation](src/components/page-navigation.tsx) supplies native page links, commands and a text position. Use
-[CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for known positions
+Use [IndexedPageNavigation](src/components/page-navigation.tsx) for directly reachable pages.
+Pass a real address for public links or a callback for private commands. For local slices,
+`OffsetPageNavigation` maps the row offset, size and count to the same controls.
+In Web use [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for that range
 and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for visited cursors.
+Try the editable gaps on [a large Shelf](https://storybook.rezics.com/?path=/story/pages-library-entries--member-large).
 [Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or
 [return to a visited account page](https://storybook.rezics.com/?path=/story/pages-account-management-accounts--return-to-second-page).
 See the [paging decision](../../docs/design/lists.md#moving-through-a-list).

@@ -1,4 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
+import { pageButton } from './support/visited-page';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
 import type { Report, ReportReadState } from '../src/moderation/reports-read';
@@ -479,7 +480,8 @@ test('queue denial, unavailable/loading/stale and retirement omit all private re
     await click(host, m.moderation_queue_review(), flush);
     await click(host, m.moderation_dismiss(), flush);
     expect(calls).toHaveLength(1);
-    await click(host, m.threads_next_page(), flush);
+    await act(async () => pageButton(host, 2)!.click());
+    await flush();
     hidden();
     expect(next).toEqual([cursor]);
     await act(async () => {
@@ -492,7 +494,8 @@ test('queue denial, unavailable/loading/stale and retirement omit all private re
     await render(<BoardReportQueue key="sparse" {...props} reports={[]} targets={[]} revisions={[]} />);
     expect(host.textContent).toContain(m.moderation_queue_empty_next());
     expect(host.querySelector('details, article, textarea')).toBeNull();
-    await click(host, m.threads_next_page(), flush);
+    await act(async () => pageButton(host, 2)!.click());
+    await flush();
     expect(next).toEqual([cursor, cursor]);
     expect(reads).toBe(0);
   });

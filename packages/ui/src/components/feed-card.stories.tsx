@@ -5,6 +5,8 @@ import { withSurface } from '../stories/support.tsx';
 import { Cover } from './cover.tsx';
 import { FeedCard, FeedCardVisual } from './feed-card.tsx';
 import { ContentActionMenu } from './content-actions.tsx';
+import { BookPlus } from 'lucide-react';
+import { Badge } from '../shadcn/badge.tsx';
 
 const title = 'The Quiet Harbours Atlas';
 const subject = { id: 'harbours', title, types: ['schema:Book'] };
@@ -24,7 +26,7 @@ export const WithMatchAndCredit: Story = {
         {...args}
         titleContent={
           <>
-            The Quiet <mark>Harbours</mark> Atlas
+            The Quiet <mark className="rounded-xs bg-destination/10 font-semibold text-foreground">Harbours</mark> Atlas
           </>
         }
         visual={
@@ -47,8 +49,10 @@ export const WithMatchAndCredit: Story = {
             ]}
           />
         }
-        metadata={<p>Book · Fiction · 2018</p>}
-        preview={<p>A night surveyor discovers that the tide has been quietly redrawing the old city.</p>}
+        metadata={args.metadata ?? <p>Book · Fiction · 2018</p>}
+        preview={
+          args.preview ?? <p>A night surveyor discovers that the tide has been quietly redrawing the old city.</p>
+        }
       />
     </ul>
   ),
@@ -60,5 +64,45 @@ export const WithMatchAndCredit: Story = {
     await expect(canvas.getByRole('link', { name: 'Nao Mizuno' })).toHaveFocus();
     await userEvent.tab();
     await expect(canvas.getByRole('button', { name: /More actions/ })).toHaveFocus();
+  },
+};
+
+export const BookResult: Story = {
+  ...WithMatchAndCredit,
+  args: {
+    layout: 'book',
+    headerAction: (
+      <a
+        href="#shelf"
+        aria-label="Add The Quiet Harbours Atlas to your shelf"
+        className="ui-touch-target inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+      >
+        <BookPlus aria-hidden className="size-4" />
+      </a>
+    ),
+    metadata: (
+      <div className="flex w-full items-center justify-between gap-2 text-sm text-muted-foreground">
+        <span>Fiction · 81K words</span>
+        <Badge variant="secondary" className="rounded-sm font-normal">
+          Mystery
+        </Badge>
+      </div>
+    ),
+    preview: (
+      <p className="line-clamp-2 text-sm leading-normal text-muted-foreground">
+        Each morning, the night surveyor finds one more street missing from the harbour map. When the tide takes the
+        road to her own house, she starts drawing it back.
+      </p>
+    ),
+  },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    canvas.getByRole('link', { name: title }).focus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: /to your shelf/ })).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: /More actions/ })).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: 'Nao Mizuno' })).toHaveFocus();
   },
 };

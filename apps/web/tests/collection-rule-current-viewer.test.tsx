@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue, chooseSelect } from './support/select';
 import { within } from '@testing-library/dom';
@@ -547,7 +548,7 @@ test('raw prefix edits retire choices and cursors, and equal normalized edits ca
     await act(async () => pending[index]!.resolve({ viewerId, address: { q, cursor: null }, choices }));
   };
   try {
-    const oldMore = ui.button(m.library_label_more());
+    const oldMore = numberedPageButton(ui.host, 2);
     await ui.editPrefix('é');
     expect(ui.host.textContent).not.toContain('Changed label');
     expect(ui.host.contains(oldMore)).toBe(false);

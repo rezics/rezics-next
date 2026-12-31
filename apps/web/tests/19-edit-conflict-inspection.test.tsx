@@ -247,7 +247,7 @@ test('paired indexes are bounded, locally paged, complete and retired before lat
     expect(popup()!.querySelectorAll('[data-conflict-section]').length).toBe(20);
     expect(popup()!.querySelectorAll('[data-slot="document-body"]').length).toBe(2);
     expect(sides()[1]!.textContent).toContain(current.createdAt);
-    await click(m.thread_inspect_next_sections(), sides()[0]);
+    await click('2', sides()[0]!.querySelector('nav')!);
     expect(sides()[0]!.querySelector('[data-conflict-section]')?.getAttribute('data-conflict-section')).toBe('10');
     expect(sides()[1]!.querySelector('[data-conflict-section]')?.getAttribute('data-conflict-section')).toBe('0');
     await act(async () => sides()[0]!.querySelector<HTMLButtonElement>('[data-conflict-section="10"]')!.click());

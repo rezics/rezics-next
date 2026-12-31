@@ -205,7 +205,7 @@ export type CharacterConnectionWindow = {
     graph?: CharacterConnectionAddress['graph'],
   ) => Promise<void> | void;
   next: (group: CharacterConnectionGroup) => Promise<void> | void;
-  previous: (group: CharacterConnectionGroup) => Promise<void> | void;
+  previous: (group: CharacterConnectionGroup, index?: number) => Promise<void> | void;
   restartGroup: (group: CharacterConnectionGroup) => Promise<void> | void;
   restart: () => Promise<void> | void;
   activate: () => void;

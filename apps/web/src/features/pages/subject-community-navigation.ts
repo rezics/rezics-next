@@ -195,11 +195,6 @@ export function communityRegionLinks(input: { href: string; paged: boolean; node
   const destination = (values: URLSearchParams, fragment?: string) =>
     `${path}${values.size ? `?${values}` : ''}${fragment ? `#${fragment}` : ''}`;
   const retry = input.paged ? destination(query, hash) : `?${query}`;
-  const next = new URLSearchParams(query);
-  if (input.region.state === 'ready' && input.region.next) {
-    next.set('cursor', input.region.next);
-    if (input.node) next.set('node', input.node);
-  }
   const restart = new URLSearchParams(query);
   restart.delete('cursor');
   restart.delete('node');
@@ -211,7 +206,14 @@ export function communityRegionLinks(input: { href: string; paged: boolean; node
       return destination(params);
     },
     retry,
-    next: input.paged ? destination(next, hash) : input.href,
+    page(cursor?: string) {
+      const params = new URLSearchParams(restart);
+      if (cursor) {
+        params.set('cursor', cursor);
+        if (input.node) params.set('node', input.node);
+      }
+      return destination(params, hash);
+    },
     restart: destination(restart, input.node ? encodeURIComponent(input.node) : hash),
   };
 }

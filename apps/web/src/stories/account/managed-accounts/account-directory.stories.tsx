@@ -209,7 +209,10 @@ export const ReturnToSecondPage: Story = {
     await expect(operated).toBeVisible();
     for (const name of [m.managed_organizations_title(), m.managed_operated_title()]) {
       const section = within(main.getByRole('region', { name }));
-      await expect(section.getByText(m.library_window_number({ page: 2 }))).toBeInTheDocument();
+      await expect(section.getByRole('status', { name: m.library_window_number({ page: 2 }) })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
       await expect(
         section.getByRole('link', {
           name: [m.search_window_previous(), m.library_window_number({ page: 1 }), name].join(' · '),

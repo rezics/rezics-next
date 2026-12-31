@@ -1,3 +1,4 @@
+import { CollectionVisitPages } from '../collection-visit-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -352,7 +353,6 @@ function ChooseEntries({
   choose: (entries: OrderEntry[], useHost: boolean) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const previous = previousPageVisit(visit);
   useLayoutEffect(() => {
     heading.current?.focus();
   }, []);
@@ -390,29 +390,16 @@ function ChooseEntries({
           </li>
         ))}
       </ol>
-      {filtered && (page.next || !page.firstPage) && (
-        <div className="flex flex-wrap gap-2">
-          {!page.firstPage && (
-            <Button type="button" className="ui-control" variant="ghost" onClick={() => load(firstPageVisit())}>
-              {m.library_collections_first_page()}
-            </Button>
-          )}
-          {previous && previous.page > 1 && (
-            <Button type="button" className="ui-control" variant="outline" onClick={() => load(previous)}>
-              {m.library_collections_previous()}
-            </Button>
-          )}
-          {page.next && (
-            <Button
-              type="button"
-              className="ui-control"
-              variant="outline"
-              onClick={() => load(nextPageVisit(visit, page.next))}
-            >
-              {m.library_next_page()}
-            </Button>
-          )}
-        </div>
+      {filtered && (
+        <CollectionVisitPages
+          section={m.ai_handoff_list_choose()}
+          visit={visit}
+          previous={previousPageVisit(visit)}
+          offered={page.next}
+          restart={() => load(firstPageVisit())}
+          advance={nextPageVisit}
+          load={load}
+        />
       )}
       <div className="sticky bottom-0 grid gap-2 border-t bg-popover pt-2 after:absolute after:inset-x-0 after:top-full after:h-[max(1.5rem,env(safe-area-inset-bottom))] after:bg-popover">
         {entries.length > 0 && (

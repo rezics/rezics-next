@@ -154,6 +154,7 @@ export function HomeWorkRating({ rowKey, subjectId, locale }: { rowKey: string; 
 export function HomeWorkLibraryAction({
   rowKey,
   subjectId,
+  subjectType,
   href,
   locale,
   signedIn: signedInProp,
@@ -161,17 +162,29 @@ export function HomeWorkLibraryAction({
 }: {
   rowKey?: string;
   subjectId: string;
+  subjectType: string;
   href: string;
   locale: string;
   signedIn?: boolean;
   title: string;
 }) {
   const context = useContext(HomeWorkLibraryContext);
-  const entry = context.row?.(rowKey, subjectId)?.entry.state;
+  const row = context.row?.(rowKey, subjectId);
+  if (
+    !row ||
+    row.actions.state !== 'current' ||
+    !row.actions.allowed.some(
+      ({ action, operations }) => action === 'library_entry:update' && operations.includes('library_entry.put'),
+    )
+  )
+    return null;
+  const entry =
+    row.entry.state === 'present' ? { state: 'present' as const, entryState: row.entry.value.state } : row.entry;
   return (
     <WorkLibraryAction
       signedIn={signedInProp ?? context.signedIn}
       entry={entry}
+      subjectType={subjectType}
       href={href}
       locale={locale}
       title={title}

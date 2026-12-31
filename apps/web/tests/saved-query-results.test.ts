@@ -259,45 +259,50 @@ test('saved result coordinates traverse, revisit, reset and abandon the old forw
   const scope = 'session/owner/revision-1/release-a';
   const admit = (cursor: string | undefined, restarted = false) =>
     admitSavedQueryResultsWindow(queries, base, 'session', scope, cursor, restarted);
-  const move = (from: string | undefined, target: string | undefined, movement: 'continue' | 'previous' | 'first') => {
+  const move = (from: string | undefined, target: string | undefined, movement: 'next' | 'previous' | 'first') => {
     expect(stageSavedQueryResultsWindowMove(queries, base, 'session', scope, from, target, movement)).toBe(true);
     expect(admit(target).changed).toBe(true);
   };
 
-  expect(readSavedQueryResultsWindow(queries, base, 'session', scope, undefined).hasPrevious).toBe(false);
+  expect(readSavedQueryResultsWindow(queries, base, 'session', scope, undefined).trail.prior).toHaveLength(0);
   expect(admit(undefined).changed).toBe(true);
-  move(undefined, 'opaque/+==/二', 'continue');
-  move('opaque/+==/二', 'third-cursor', 'continue');
-  move('third-cursor', 'terminal-empty', 'continue');
+  move(undefined, 'opaque/+==/二', 'next');
+  move('opaque/+==/二', 'third-cursor', 'next');
+  move('third-cursor', 'terminal-empty', 'next');
   let current = readSavedQueryResultsWindow(queries, base, 'session', scope, 'terminal-empty');
-  expect(current.hasPrevious).toBe(true);
-  expect(current.previous).toBe('third-cursor');
+  expect(current.trail.prior.length).toBeGreaterThan(0);
+  expect(current.trail.prior.at(-1)).toBe('third-cursor');
 
   move('terminal-empty', 'third-cursor', 'previous');
   current = readSavedQueryResultsWindow(queries, base, 'session', scope, 'third-cursor');
-  expect(current.previous).toBe('opaque/+==/二');
-  move('third-cursor', 'new-forward-branch', 'continue');
+  expect(current.trail.prior.at(-1)).toBe('opaque/+==/二');
+  move('third-cursor', 'new-forward-branch', 'next');
   current = readSavedQueryResultsWindow(queries, base, 'session', scope, 'new-forward-branch');
-  expect(current.previous).toBe('third-cursor');
+  expect(current.trail.prior.at(-1)).toBe('third-cursor');
   move('new-forward-branch', undefined, 'first');
-  expect(readSavedQueryResultsWindow(queries, base, 'session', scope, undefined).hasPrevious).toBe(false);
+  expect(readSavedQueryResultsWindow(queries, base, 'session', scope, undefined).trail.prior).toHaveLength(0);
 
   let cursor: string | undefined;
   admit(undefined);
   for (let index = 1; index <= 10; index++) {
     const next = `bounded-${index}`;
-    move(cursor, next, 'continue');
+    move(cursor, next, 'next');
     cursor = next;
   }
-  expect(readSavedQueryResultsWindow(queries, base, 'session', scope, cursor).previous).toBe('bounded-9');
-  for (let index = 0; index < 8; index++) {
-    const state = readSavedQueryResultsWindow(queries, base, 'session', scope, cursor);
-    expect(state.hasPrevious).toBe(true);
-    const previous = state.previous;
+  const retained = () => readSavedQueryResultsWindow(queries, base, 'session', scope, cursor).trail;
+  expect(retained().page).toBe(11);
+  expect(retained().prior).toHaveLength(8);
+  expect(stageSavedQueryResultsWindowMove(queries, base, 'session', scope, cursor, 'bounded-1', 'previous')).toBe(
+    false,
+  );
+  move(cursor, 'bounded-5', 'previous');
+  cursor = 'bounded-5';
+  expect(retained()).toEqual({ page: 6, prior: ['bounded-2', 'bounded-3', 'bounded-4'] });
+  for (const previous of ['bounded-4', 'bounded-3', 'bounded-2']) {
     move(cursor, previous, 'previous');
     cursor = previous;
   }
-  expect(readSavedQueryResultsWindow(queries, base, 'session', scope, cursor).hasPrevious).toBe(false);
+  expect(retained()).toEqual({ page: 3, prior: [] });
 
   queries.clear();
 });
@@ -308,17 +313,17 @@ test('failed exact targets stay staged, public reads cannot commit private moves
   const sessionScope = 'session/owner/revision-2/release-b';
   const publicScope = 'anonymous/public/revision-2/release-b';
   admitSavedQueryResultsWindow(queries, base, 'session', sessionScope, undefined, false);
-  expect(stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, undefined, 'first', 'continue')).toBe(
+  expect(stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, undefined, 'first', 'next')).toBe(
     true,
   );
   admitSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'first', false);
-  expect(stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'first', 'second', 'continue')).toBe(
+  expect(stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'first', 'second', 'next')).toBe(
     true,
   );
   admitSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'second', false);
-  expect(
-    stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'second', 'failed/+==', 'continue'),
-  ).toBe(true);
+  expect(stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'second', 'failed/+==', 'next')).toBe(
+    true,
+  );
   expect(failSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'failed/+==')).toBe(true);
   expect(hasPendingSavedQueryResultsWindowTarget(queries, base, 'session', 'failed/+==')).toBe(true);
   const returnTo = `/${getLocale()}/library/collections?layout=rows&cursor=directory%2B%2F`;
@@ -344,35 +349,37 @@ test('failed exact targets stay staged, public reads cannot commit private moves
   expect(readSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'failed/+==')).toMatchObject({
     pendingTarget: true,
     failedTarget: true,
-    hasPrevious: false,
+    trail: { page: null, prior: [] },
   });
   expect(admitSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'failed/+==', false).changed).toBe(true);
   expect(readSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'failed/+==')).toMatchObject({
-    previous: 'second',
-    hasPrevious: true,
+    trail: { page: 4, prior: [undefined, 'first', 'second'] },
     failedTarget: false,
   });
   expect(
     stageSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'failed/+==', 'second', 'previous'),
   ).toBe(true);
   admitSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'second', false);
-  expect(readSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'second').previous).toBe('first');
+  expect(readSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'second').trail.prior.at(-1)).toBe(
+    'first',
+  );
 
   const changedScope = 'session/owner/revision-3/release-c';
   admitSavedQueryResultsWindow(queries, base, 'session', changedScope, 'direct-later-cursor', false);
-  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, 'direct-later-cursor').hasPrevious).toBe(
-    false,
-  );
+  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, 'direct-later-cursor').trail).toEqual({
+    page: null,
+    prior: [],
+  });
   expect(admitSavedQueryResultsWindow(queries, base, 'session', changedScope, 'expired-cursor', true).changed).toBe(
     true,
   );
-  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, undefined).hasPrevious).toBe(false);
+  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, undefined).trail.prior).toHaveLength(0);
 
   const otherBase = savedQueryResultsWindowBase({ id: 'other', locale: 'en', admission: 2 });
   admitSavedQueryResultsWindow(queries, otherBase, 'session', 'other', 'unrelated', false);
-  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, undefined).hasPrevious).toBe(false);
+  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, undefined).trail.prior).toHaveLength(0);
   retireSavedQueryResultsWindows(queries);
-  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, undefined).hasPrevious).toBe(false);
+  expect(readSavedQueryResultsWindow(queries, base, 'session', changedScope, undefined).trail.prior).toHaveLength(0);
   queries.clear();
 });
 

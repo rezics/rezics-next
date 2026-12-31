@@ -259,12 +259,9 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
       event.preventDefault();
       void router.navigate({ href });
     },
-    turn(event: MouseEvent<HTMLAnchorElement>, selection?: EditionSelection) {
-      if (!next || (!picks.length && !selection) || !ordinaryLink(event)) return;
-      const href = event.currentTarget.getAttribute('href');
-      if (!href?.startsWith('/')) return;
+    turn(href: string, selection?: EditionSelection): void | false {
+      if (!next || (!picks.length && !selection) || !href.startsWith('/')) return false;
       // A native page turn carries private criteria and exact picks, never a Search cursor.
-      event.preventDefault();
       next(href, selection);
     },
     remember(event: MouseEvent | undefined, returnTo?: string, selection?: EditionSelection) {

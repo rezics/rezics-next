@@ -485,15 +485,20 @@ export const ConflictedDraft: Story = {
     await expect(title).toHaveValue('My retained interpretation of the scene');
   },
 };
+const historyPage = (page: number) => ({
+  name: (name: string) =>
+    name.endsWith(m.knowledge_history_heading()) && name.split(' · ').includes(m.library_window_number({ page })),
+});
+
 export const Sparse: Story = {
   args: { scenario: 'Sparse' },
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await expect(await canvas.findByText(m.knowledge_history_sparse())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.knowledge_history_more() })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+    await expect(canvas.getByRole('button', historyPage(2))).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', historyPage(2)));
     await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(1)));
     await expect(await canvas.findByText(m.knowledge_history_sparse())).toBeVisible();
   },
 };
@@ -516,7 +521,7 @@ export const CrossPageComparisonReturn: Story = {
     await userEvent.type(title, 'My retained cross-page draft');
     await open(canvasElement);
     await chooseRevision(canvasElement, m.knowledge_history_left(), revisionB);
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(2)));
     await chooseRevision(canvasElement, m.knowledge_history_right(), revisionA);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_compare() }));
     await expect(await canvas.findByText(m.knowledge_history_difference_help())).toBeVisible();
@@ -524,11 +529,11 @@ export const CrossPageComparisonReturn: Story = {
     await userEvent.keyboard('[Enter]');
     await expect(canvas.getByRole('button', { name: m.knowledge_history_compare() })).toHaveFocus();
     await expect(canvas.getByRole('combobox', { name: m.knowledge_history_right() })).toHaveTextContent(firstTitle);
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(1)));
     await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionB)).toHaveTextContent(
       secondTitle,
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(2)));
     await expect(await revisionControl(canvasElement, m.knowledge_history_right(), revisionA)).toHaveTextContent(
       firstTitle,
     );
@@ -539,7 +544,7 @@ export const CrossPageComparisonReturn: Story = {
 async function failLaterPage(canvasElement: HTMLElement) {
   const canvas = await open(canvasElement);
   await revisionControl(canvasElement, m.knowledge_history_left(), revisionB);
-  canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
+  canvas.getByRole('button', historyPage(2)).focus();
   await userEvent.keyboard('[Enter]');
   await expect(await canvas.findByText(m.knowledge_history_page_unavailable())).toBeVisible();
   const history = canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 });
@@ -570,7 +575,7 @@ export const FailedExactRetry: Story = {
     await userEvent.keyboard('[Enter]');
     await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionA)).toBeVisible();
     await expect(history).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(1)));
     await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionB)).toBeVisible();
   },
 };
@@ -580,16 +585,16 @@ export const WindowEdge: Story = {
     const canvas = await open(canvasElement);
     await canvas.findByRole('heading', { name: 'Saved page 0' });
     for (let index = 1; index <= 22; index++) {
-      await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+      await userEvent.click(canvas.getByRole('button', historyPage(index + 1)));
       await canvas.findByRole('heading', { name: `Saved page ${index}` });
     }
-    for (let index = 21; index >= 4; index--) {
-      await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
-      await canvas.findByRole('heading', { name: `Saved page ${index}` });
-    }
-    await expect(canvas.getByRole('button', { name: m.knowledge_history_previous() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', historyPage(5)));
+    await canvas.findByRole('heading', { name: 'Saved page 4' });
+    await expect(canvas.queryByRole('button', historyPage(4))).toBeNull();
     await expect(canvas.getByText(m.knowledge_history_window_edge())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.knowledge_history_restart() })).toBeEnabled();
+    await expect(
+      canvas.getByRole('button', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).toBeEnabled();
   },
 };
 export const DeliberateFocus: Story = {
@@ -604,7 +609,7 @@ export const DeliberateFocus: Story = {
     await userEvent.keyboard('[Enter]');
     await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
     await expect(canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 })).toHaveFocus();
-    canvas.getByRole('button', { name: m.knowledge_history_restart() }).focus();
+    canvas.getByRole('button', { name: m.settings_reload() }).focus();
     await userEvent.keyboard('[Enter]');
     const back = canvas.getByRole('button', { name: m.knowledge_history_return() });
     back.focus();
@@ -679,7 +684,9 @@ export const IndependentBacklinks: Story = {
     await userEvent.click(await control(secondTitle));
     const revised = sources(secondTitle);
     await userEvent.click(revised.getByRole('button', { name: m.knowledge_backlinks_search() }));
-    await userEvent.click(await revised.findByRole('button', { name: m.knowledge_navigation_more() }));
+    await userEvent.click(
+      await revised.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     const result = await revised.findByRole('link', { name: revisedSource });
     await expect(result).toBeVisible();
     await expect(filter).toHaveValue('Workshop');
@@ -690,9 +697,9 @@ export const IndependentBacklinks: Story = {
     await expect(first).toHaveAttribute('aria-expanded', 'false');
     await expect(result).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(2)));
     await canvas.findByRole('heading', { name: 'The opening question' });
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
+    await userEvent.click(canvas.getByRole('button', historyPage(1)));
     await expect(await control(secondTitle)).toHaveAttribute('aria-expanded', 'false');
   },
 };

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -265,8 +267,9 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
         <Pager
           next={snap.units?.next}
           disabled={locked}
-          onFirst={() => void journey.page('units')}
-          onNext={(after) => void journey.page('units', after)}
+          section={m.library_archive_progress_units()}
+          pages={snap.pages?.units}
+          read={(after, pages) => void journey.page('units', after, pages)}
         />
       </section>
       <Button
@@ -282,26 +285,26 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
 }
 
 export function Pager({
+  section,
+  pages = firstCursorPage(),
   next,
   disabled,
-  onFirst,
-  onNext,
+  read,
 }: {
+  section: string;
+  pages?: CursorPage[] | undefined;
   next: number | null | undefined;
   disabled: boolean;
-  onFirst: () => void;
-  onNext: (after: number) => void;
+  read: (after: number, pages: CursorPage[]) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-3">
-      <Button variant="outline" className={action} disabled={disabled} onClick={onFirst}>
-        {m.buyer_history_first()}
-      </Button>
-      {next !== null && next !== undefined ? (
-        <Button variant="outline" className={action} disabled={disabled} onClick={() => onNext(next)}>
-          {m.buyer_history_next()}
-        </Button>
-      ) : null}
-    </div>
+    <VisitedPageNavigation
+      section={section}
+      busy={disabled}
+      {...cursorPageNavigation(pages, next == null ? null : String(next), (target) => {
+        const cursor = target.at(-1)?.cursor;
+        read(cursor === undefined ? -1 : Number(cursor), target);
+      })}
+    />
   );
 }

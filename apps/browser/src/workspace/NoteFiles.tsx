@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -69,22 +70,13 @@ function FileList({
         </div>
       )}
       {!review && paged && (
-        <div className="actions justify-between">
-          <Button size="sm" variant="outline" disabled={!start} onClick={() => setStart(start - noteFileLimit)}>
-            Previous
-          </Button>
-          <small>
-            {start + 1}–{start + page.length} of {visible.length}
-          </small>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={start + page.length >= visible.length}
-            onClick={() => setStart(start + noteFileLimit)}
-          >
-            Next
-          </Button>
-        </div>
+        <OffsetPageNavigation
+          label="Notes"
+          offset={start}
+          size={noteFileLimit}
+          total={visible.length}
+          onOffsetChange={setStart}
+        />
       )}
       <div key={review ? 'review' : start} className="source-links min-h-24 min-w-0 divide-y px-1">
         {page.map(({ note, index, title, detail }) => {

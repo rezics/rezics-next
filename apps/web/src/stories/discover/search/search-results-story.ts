@@ -69,9 +69,10 @@ export async function openStoryCriteria(canvasElement: HTMLElement) {
 }
 
 export async function storyRemoval(canvasElement: HTMLElement, name: (text: string) => boolean) {
-  const canvas = within(canvasElement);
   const role = { name };
-  const link = canvas.queryByRole('link', role);
+  const link = within(canvasElement)
+    .queryAllByRole('link', role)
+    .find((node) => node.closest('[data-search-constraints], [data-filter-option][aria-current]'));
   if (link) return link;
   const more = await waitFor(() => {
     const button = canvasElement.querySelector<HTMLButtonElement>('[data-filter-more]:not([inert])');

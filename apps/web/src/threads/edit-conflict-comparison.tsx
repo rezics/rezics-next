@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { Component, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,8 +11,7 @@ import {
   type ConflictSectionKind,
 } from './edit-conflict-inspection';
 
-export const conflictActionClassName =
-  'ui-control shrink text-start leading-snug';
+export const conflictActionClassName = 'ui-control shrink text-start leading-snug';
 
 function kindLabel(kind: ConflictSectionKind): string {
   switch (kind) {
@@ -254,31 +254,17 @@ function SectionControl({
 }
 
 function IndexPaging({ page, pages, onPage }: { page: number; pages: number; onPage: (next: number) => void }) {
-  if (pages <= 1) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        className={conflictActionClassName}
-        disabled={page === 0}
-        onClick={() => onPage(page - 1)}
-      >
-        {m.thread_inspect_previous_sections()}
-      </Button>
-      <p className="text-sm" role="status">
-        {m.thread_inspect_page({ page: page + 1, pages })}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className={conflictActionClassName}
-        disabled={page + 1 >= pages}
-        onClick={() => onPage(page + 1)}
-      >
-        {m.thread_inspect_next_sections()}
-      </Button>
-    </div>
+    <CataloguePageNavigation
+      page={page + 1}
+      pages={pages}
+      labels={{
+        navigation: m.thread_inspect_title(),
+        previous: m.thread_inspect_previous_sections(),
+        next: m.thread_inspect_next_sections(),
+      }}
+      onPageChange={(target) => onPage(target - 1)}
+    />
   );
 }
 

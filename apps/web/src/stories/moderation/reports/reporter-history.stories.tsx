@@ -332,7 +332,11 @@ export const KeyboardHistory: Story = {
   name: 'Read a decision from an older page and return',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.reporter_history_continue() }));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.reporter_history_heading()].join(' · '),
+      }),
+    );
     await canvas.findByText(m.reporter_history_item_unavailable());
     const status = canvas.getByRole('link', { name: m.reporter_status_view() });
     status.focus();
@@ -350,7 +354,13 @@ export const KeyboardHistory: Story = {
     const returned = await canvas.findByRole('link', { name: m.reporter_status_view() });
     await waitFor(() => expect(returned).toHaveFocus());
     await expect(returned).toHaveAttribute('data-report-id', older.id);
-    await expect(canvas.getByRole('button', { name: m.library_collections_previous() })).toBeVisible();
+    await expect(
+      canvas.getByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.reporter_history_heading()].join(
+          ' · ',
+        ),
+      }),
+    ).toBeVisible();
   },
 };
 

@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Square } from 'lucide-react';
@@ -127,29 +128,13 @@ export function WeekPlanner({
               />
             </label>
           )}
-          {entries.length > pageSize && (
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <Button
-                variant="outline"
-                className={knowledgeControl}
-                disabled={!start}
-                onClick={() => page(start - pageSize)}
-              >
-                {m.notes_unchecked_previous()}
-              </Button>
-              <span>
-                {start + 1}–{end}
-              </span>
-              <Button
-                variant="outline"
-                className={knowledgeControl}
-                disabled={end === entries.length}
-                onClick={() => page(end)}
-              >
-                {m.notes_unchecked_next()}
-              </Button>
-            </div>
-          )}
+          <OffsetPageNavigation
+            label={m.notes_unchecked_view()}
+            offset={start}
+            size={pageSize}
+            total={entries.length}
+            onOffsetChange={page}
+          />
           {entries.slice(start, end).map(({ source, index, key, path, text, parent }, offset) => (
             <div key={key}>
               {(!offset || entries[start + offset - 1]?.source !== source) && (

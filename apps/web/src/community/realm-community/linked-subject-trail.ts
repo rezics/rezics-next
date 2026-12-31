@@ -1,3 +1,5 @@
+import type { PageActivation } from '../../search/visited-page-navigation';
+import { startTrail, advanceTrail, type PageTrail } from '../../search/visited-pages';
 import type { LinkedDiscussionPage } from './linked-subject-address';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
@@ -16,7 +18,12 @@ import { linkedSubjectAddress, type LinkedSubjectAddress } from './linked-subjec
 
 const depth = 8;
 export type SubjectView = { order: 'original' | 'title'; query: string };
-type Trail = { directory?: string; view?: SubjectView; windows: readonly string[]; results: readonly string[] };
+type Trail = {
+  directory?: string;
+  view?: SubjectView;
+  windows?: PageTrail | undefined;
+  results?: PageTrail | undefined;
+};
 type DirectoryRead = 'realm.discussion_subjects' | 'realm.discussion_classifications';
 type Entry = { href: string; trail: Trail; operation: DirectoryRead };
 type History = {
@@ -107,14 +114,20 @@ function storeEntry(history: History, key: string, href: string, trail: Trail, o
   if (history.entries.size > depth + 1) history.entries.delete(history.entries.keys().next().value!);
 }
 
-function move(before: readonly string[], cursor: string | undefined, target: string | undefined, next: string | null) {
-  // First already covers the null operand, including on the second page.
-  if (!target || !cursor) return [];
+function move(
+  before: PageTrail | undefined,
+  cursor: string | undefined,
+  target: string | undefined,
+  next: string | null,
+) {
+  if (!target) return;
   if (target === cursor) return before;
-  if (target === before.at(-1)) return before.slice(0, -1);
-  if (target !== next || before.includes(target)) return [];
-  return [...before, cursor].slice(-depth);
+  const trail = before ?? startTrail(cursor);
+  if (trail.prior.includes(target)) return advanceTrail(trail, cursor, target, 'previous');
+  if (target === next) return advanceTrail(trail, cursor, target, 'next', depth);
 }
+
+export type SubjectPaging = { trail: PageTrail | undefined; onMove: (activation: PageActivation) => void | false };
 
 export function useSubjectTrail(options: {
   client: QueryClient;
@@ -130,6 +143,7 @@ export function useSubjectTrail(options: {
   retired: boolean;
   current: () => boolean;
   visit: (event: MouseEvent<HTMLElement>) => void;
+  turn: (href: string, target: string, trigger: HTMLElement) => boolean;
 }) {
   const { client, router, reader, publicRead, owner, path, address, page, managed, retired, current, visit } = options;
   const operation =
@@ -156,20 +170,16 @@ export function useSubjectTrail(options: {
       active?.owner === owner && active.reader === reader && active.router === router
         ? active
         : start(client, router, reader, owner, publicRead);
-    storeEntry(store, key, location.publicHref, { windows: [], results: [], ...trail, ...update }, operation);
+    storeEntry(store, key, location.publicHref, { ...trail, ...update }, operation);
     refresh();
   }
 
-  function follow(event: MouseEvent<HTMLElement>) {
-    cancellation.current?.();
-    if (trail && histories.get(client) !== history) return event.preventDefault();
-    const link = event.target instanceof Element ? event.target.closest('a[data-discovery-focus]') : null;
-    const href = link?.getAttribute('href');
-    if (!href || (!page && !managed) || !key || event.defaultPrevented || !current()) return visit(event);
+  function stage(href: string, localSelection: boolean) {
+    if ((!page && !managed) || !key || !current()) return;
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     const target = linkedSubjectAddress(params);
-    let windows: readonly string[] = [];
-    let results: readonly string[] = [];
+    let windows: PageTrail | undefined;
+    let results: PageTrail | undefined;
     let view: SubjectView | undefined;
     let directory: string | undefined;
     if (managed) {
@@ -179,26 +189,25 @@ export function useSubjectTrail(options: {
         href !== managedHref(path, next) ||
         sharedManagedHref(path, next) !== sharedManagedHref(path, managed.query)
       )
-        return visit(event);
-      results = move(trail?.results ?? [], managed.query.cursor, next.cursor, managed.nextCursor);
+        return;
+      results = move(trail?.results, managed.query.cursor, next.cursor, managed.nextCursor);
     } else if (page) {
       if (target.expired || target.subjectType !== address.subjectType || href !== classificationHref(path, target))
-        return visit(event);
-      windows = move(trail?.windows ?? [], address.directoryCursor, target.directoryCursor, page.nextDirectoryCursor);
+        return;
+      windows = move(trail?.windows, address.directoryCursor, target.directoryCursor, page.nextDirectoryCursor);
       results =
         address.subjectId && address.subjectId === target.subjectId
-          ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.nextThreadCursor)
-          : [];
+          ? move(trail?.results, address.threadCursor, target.threadCursor, page.nextThreadCursor)
+          : undefined;
       view = address.subjectId && address.subjectId === target.subjectId ? trail?.view : undefined;
       // Carry a local filter back to its matching directory row. A global suggestion can be absent here.
       const sameDirectory = address.directoryCursor === target.directoryCursor;
-      const localSelection = !address.subjectId && link?.hasAttribute('data-discovery-heading');
       directory =
         sameDirectory && (!target.subjectId || target.subjectId === address.subjectId || localSelection)
           ? trail?.directory
           : undefined;
     }
-    if (!windows.length && !results.length && !view && !directory) return visit(event);
+    if (!windows && !results && !view && !directory) return;
 
     // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -230,9 +239,34 @@ export function useSubjectTrail(options: {
       cancellation.current = undefined;
     }
     cancellation.current = dispose;
+    return dispose;
+  }
+
+  function follow(event: MouseEvent<HTMLElement>) {
+    if (event.defaultPrevented) return;
+    cancellation.current?.();
+    if (trail && histories.get(client) !== history) return event.preventDefault();
+    const link = event.target instanceof Element ? event.target.closest('a[data-discovery-focus]') : null;
+    const href = link?.getAttribute('href');
+    const dispose =
+      href && link ? stage(href, !address.subjectId && link.hasAttribute('data-discovery-heading')) : undefined;
     visit(event);
-    // Discovery navigation leaves non-current history entries to the browser.
-    if (!event.defaultPrevented) dispose();
+    if (!event.defaultPrevented) dispose?.();
+  }
+
+  function paging(target: string, path: PageTrail | undefined): SubjectPaging {
+    return {
+      trail: path,
+      onMove({ href, trigger }) {
+        if (!current() || (trail && histories.get(client) !== history)) return;
+        cancellation.current?.();
+        const dispose = stage(href, false);
+        if (!options.turn(href, target, trigger)) {
+          dispose?.();
+          return false;
+        }
+      },
+    };
   }
 
   return {
@@ -240,8 +274,8 @@ export function useSubjectTrail(options: {
     remember: (view: SubjectView) => remember({ view }),
     directory: trail?.directory ?? '',
     rememberDirectory: (directory: string) => remember({ directory }),
-    previousDirectory: page ? trail?.windows.at(-1) : undefined,
-    previousResults: managed || (page && address.subjectId) ? trail?.results.at(-1) : undefined,
+    directoryPaging: paging('classification', trail?.windows),
+    resultsPaging: paging('results', trail?.results),
     follow,
   };
 }

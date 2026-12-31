@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { workSectionTarget } from '../../catalogue/work-sections';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -143,8 +144,8 @@ export function ConceptHierarchy({
         </div>
       )}
       {canPage && (
-        <nav className="flex flex-wrap items-center gap-2" aria-label={m.concept_explore_hierarchy_navigation({}, o)}>
-          {(visit.history.truncated || visit.notice === 'row-missing' || visit.notice === 'currentness') && (
+        <div className="flex flex-wrap items-center gap-x-2">
+          {(visit.notice === 'row-missing' || visit.notice === 'currentness') && (
             <Button
               type="button"
               variant="outline"
@@ -155,28 +156,23 @@ export function ConceptHierarchy({
               {m.concept_visit_restart({}, o)}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={visit.index === 0 || visit.busy}
-            onClick={() => void visit.previous()}
-          >
-            {m.concept_explore_previous({}, o)}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={!hierarchy?.next || oversizedCursor || visit.busy || !!visit.failed}
-            onClick={() => void visit.next()}
-          >
-            {m.concept_explore_more({}, o)}
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            {m.concept_explore_page_position({ current: visit.index + 1, retained: visit.history.addresses.length }, o)}
-          </span>
-        </nav>
+          <VisitedPageNavigation
+            locale={locale}
+            section={m.concept_explore_hierarchy_navigation({}, o)}
+            current={visit.history.addresses[visit.index]}
+            trail={{
+              page: visit.history.addresses[0] ? null : visit.index + 1,
+              prior: visit.history.addresses.slice(0, visit.index),
+            }}
+            offered={oversizedCursor || visit.failed ? undefined : hierarchy?.next}
+            busy={visit.busy}
+            onSelect={(cursor, action) => {
+              if (action === 'next') void visit.next();
+              else if (action === 'first' && visit.history.addresses[0]) void visit.restart();
+              else void visit.previous(visit.history.addresses.indexOf(cursor));
+            }}
+          />
+        </div>
       )}
       {oversizedCursor && <p>{m.concept_explore_cursor_too_large({}, o)}</p>}
       {visit.history.truncated && <p>{m.concept_explore_history_truncated({ limit: conceptVisitHistoryLimit }, o)}</p>}

@@ -67,7 +67,7 @@ export function PublicProfilePage({
         locale={props.locale}
         via={via}
         credits={bookVisit.credits}
-        later={params.has('bookCursor')}
+        cursor={params.get('bookCursor')}
       />
     );
   const navigation = publicProfile

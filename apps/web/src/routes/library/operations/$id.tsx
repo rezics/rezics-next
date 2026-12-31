@@ -170,7 +170,7 @@ function RecoveryReader({
     const path = windows.current;
     const previous = readRef.current;
     if (kind === 'next' && (previous.state !== 'available' || previous.next !== cursor)) return;
-    if (kind === 'previous' && !path.predecessors.length) return;
+    if (kind === 'previous' && (!cursor || !path.trail.prior.includes(cursor))) return;
     const target = kind === 'retry' ? path.target : path.stage(kind, cursor);
     if (!target) return;
     if (kind === 'first') firstReadStarted.current = owner;
@@ -402,9 +402,9 @@ function RecoveryReader({
       readAgain={() => void readWindow('refresh')}
       readRetry={() => void readWindow('retry')}
       readFailed={readFailed}
-      previous={windows.current.predecessors.length > 0 ? () => void readWindow('previous') : undefined}
-      first={windows.current.cursor !== undefined ? () => void readWindow('first') : undefined}
-      readMore={(id, cursor) => void readWindow('next', id, cursor)}
+      cursor={windows.current.cursor}
+      trail={windows.current.trail}
+      readPage={(id, cursor, move) => void readWindow(move, id, cursor)}
       cancel={() => void cancel()}
       retryCancel={retryCancel}
       cancelState={visibleCancelState}

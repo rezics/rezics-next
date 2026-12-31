@@ -155,10 +155,10 @@ export async function harness(editors = 1, contextualNavigation = false) {
       }
       throw new Error(`Text not found: ${text}`);
     };
+    const queryButton = (label: string) =>
+      [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === label);
     const button = (label: string) => {
-      const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
-        (node) => node.textContent?.trim() === label,
-      );
+      const found = queryButton(label);
       if (!found) throw new Error(`Button not found: ${label}`);
       return found;
     };
@@ -174,6 +174,7 @@ export async function harness(editors = 1, contextualNavigation = false) {
       activeElement: () => document.activeElement,
       historyHeading: () => scope.querySelector<HTMLElement>('#knowledge-revisions h2')!,
       button,
+      queryButton,
       click: (node: HTMLElement) => act(async () => user.click(node)),
       activate: (node: HTMLElement) =>
         act(async () => {

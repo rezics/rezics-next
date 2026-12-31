@@ -7,7 +7,10 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { bylineIdentity, timeText } from '../../threads/byline';
 import { replyLabel } from '../../threads/discussion-activity';
 import { threadLocation } from '../../threads/thread-href';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useClassificationVisit } from './classification-visit';
+import { useDiscoveryNavigation } from './discovery-navigation';
+import { useSubjectTrail } from './linked-subject-trail';
 import { managedAddress, managedHref, sharedManagedHref, type ManagedFilters } from './managed-address';
 import { readManagedClassifications } from './managed-transport';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
@@ -91,6 +94,7 @@ export function OtherQuestions(props: Context) {
   if (!query?.questionsOnly) return null;
   return (
     <details
+      data-slot="other-questions"
       className="group/questions min-w-0 basis-full text-sm"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -113,7 +117,21 @@ function CurrentQuestions({
   isCurrent,
   query,
 }: Context & { query: ManagedFilters }) {
-  const { result, resultCurrent, locale, loaded, router, settled, enabled, current } = useClassificationVisit(realmId, {
+  const {
+    result,
+    resultCurrent,
+    locale,
+    loaded,
+    router,
+    settled,
+    enabled,
+    current,
+    client,
+    reader,
+    publicRead,
+    closed,
+    ownerForPath,
+  } = useClassificationVisit(realmId, {
     publicRealm,
     isCurrent,
     target: origin,
@@ -127,6 +145,24 @@ function CurrentQuestions({
   const page = enabled && loaded.isSuccess && result?.kind === 'ready' && resultCurrent() ? result.page : undefined;
   const rows = page?.discussions.filter((row) => row.id !== threadId) ?? [];
   const path = origin.split('?')[0]!;
+  // The page link returns to the original list. Only the matching reader and directory can claim its position.
+  const owner = ownerForPath(path);
+  const navigation = useDiscoveryNavigation(owner, resultCurrent, settled, 'classification');
+  const { resultsPaging } = useSubjectTrail({
+    client,
+    router,
+    reader,
+    publicRead,
+    owner,
+    path,
+    address: {},
+    page: null,
+    managed: page ? { query, nextCursor: page.nextCursor } : undefined,
+    retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
+    current: resultCurrent,
+    visit: navigation.visit,
+    turn: navigation.turn,
+  });
   function guard(event: MouseEvent) {
     if (!isCurrent() || !resultCurrent()) event.preventDefault();
   }
@@ -170,7 +206,13 @@ function CurrentQuestions({
         ? m.rcm_unaccepted()
         : m.home_question_all();
   return (
-    <div className="min-w-0 space-y-1 border-s-2 ps-3" onAuxClick={guard} onContextMenu={guard}>
+    <div
+      ref={navigation.root}
+      className="min-w-0 space-y-1 border-s-2 ps-3"
+      onClickCapture={guard}
+      onAuxClick={guard}
+      onContextMenu={guard}
+    >
       <div className="flex flex-wrap items-center gap-x-3">
         <a className={link} href={origin + '#discussion-' + threadId} onClick={follow}>
           <ArrowLeft aria-hidden className="size-4" />
@@ -211,15 +253,15 @@ function CurrentQuestions({
       ) : (
         page.coverage === 'current' && <p role="status">{empty}</p>
       )}
-      {page.nextCursor && (
-        <a
-          className={link + ' font-medium'}
-          onClick={follow}
-          href={managedHref(path, { ...query, cursor: page.nextCursor })}
-        >
-          {m.threads_next_page()}
-        </a>
-      )}
+      <VisitedPageNavigation
+        current={query.cursor}
+        offered={page.nextCursor}
+        section={labels[locale][0]}
+        href={(cursor) =>
+          cursor === undefined ? sharedManagedHref(path, query) : managedHref(path, { ...query, cursor })
+        }
+        {...resultsPaging}
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
@@ -75,7 +76,8 @@ test('paged results cannot replace a current selection, and exact lookup selects
   }
   const render = async () => act(async () => root.render(createElement(Harness)));
   const canvas = () => within(host);
-  const click = async (name: string) => act(async () => user.click(canvas().getByRole('button', { name })));
+  const click = async (name: string | ReturnType<typeof visitedPageName>) =>
+    act(async () => user.click(canvas().getByRole('button', { name })));
 
   try {
     await render();
@@ -85,7 +87,7 @@ test('paged results cannot replace a current selection, and exact lookup selects
     }
     await click(m.catalogue_create_type_search_action());
     await canvas().findByRole('list', { name: m.catalogue_create_type_results() });
-    await click(m.catalogue_create_type_next());
+    await click(visitedPageName('next'));
     await act(async () => {
       const input = canvas().getByRole('textbox', { name: m.catalogue_create_type_search() });
       await user.clear(input);
@@ -104,22 +106,22 @@ test('paged results cannot replace a current selection, and exact lookup selects
     const rows = async () =>
       within(await canvas().findByRole('list', { name: m.catalogue_create_type_results() })).getAllByRole('listitem');
     expect(await rows()).toHaveLength(20);
-    await click(m.catalogue_create_type_next());
+    await click(visitedPageName('next'));
     expect((await canvas().findByRole('alert')).textContent).toContain(m.catalogue_create_type_search_failed());
     expect((await rows())[0]?.textContent).toContain(directory[0]!.label);
     await click(m.catalogue_create_retry());
     expect((await rows())[0]?.textContent).toContain(directory[20]!.label);
-    await click(m.catalogue_create_type_previous());
+    await click(visitedPageName('previous'));
     expect((await rows())[0]?.textContent).toContain(directory[0]!.label);
     for (let start = 20; start < directory.length; start += 20) {
-      await click(m.catalogue_create_type_next());
+      await click(visitedPageName('next'));
       const current = await rows();
       expect(current).toHaveLength(Math.min(20, directory.length - start));
       expect(current[0]?.textContent).toContain(directory[start]!.label);
       expect(current[0]?.textContent).not.toContain(directory[start]!.id);
     }
-    expect(canvas().queryByRole('button', { name: m.catalogue_create_type_next() })).toBeNull();
-    await click(m.catalogue_create_type_first());
+    expect(canvas().queryByRole('button', { name: visitedPageName('next') })).toBeNull();
+    await click(visitedPageName('first'));
     expect((await rows())[0]?.textContent).toContain(directory[0]!.label);
     expect(canvas().getByTestId('selected').textContent).toBe(movie.id);
 

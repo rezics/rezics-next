@@ -851,7 +851,7 @@ test('grouped responses retain current cards and render independent work expansi
     expect(html).toContain(`data-release-work="${workId}"`);
     expect(html).toContain(`data-release-work="${otherWorkId}"`);
     expect(html).toContain(m.release_search_related_releases({}, { locale }));
-    expect(html).toContain(m.release_search_continue({}, { locale }));
+    expect(html).toContain(m.library_window_number({ page: 2 }, { locale }));
   }
 });
 
@@ -946,7 +946,8 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
   const root = createRoot(host);
   const work = (id: string) => host.querySelector(`[data-release-work="${id}"]`)!;
   const expand = (id: string) => work(id).querySelector('summary')!.click();
-  const continueButton = (id: string) => work(id).querySelector('button') as HTMLButtonElement;
+  const continueButton = (id: string) =>
+    work(id).querySelector('button[data-page-direction="next"],button[data-release-retry]') as HTMLButtonElement;
   const render = (groups = page.groups) =>
     act(async () =>
       root.render(
@@ -999,11 +1000,11 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
       continueButton(firstWork).click();
     });
     expect(calls).toHaveLength(1);
-    expect(continueButton(firstWork).disabled).toBe(true);
-    expect(continueButton(secondWork).disabled).toBe(false);
+    expect(continueButton(firstWork).getAttribute('aria-disabled') === 'true').toBe(true);
+    expect(continueButton(secondWork).getAttribute('aria-disabled') === 'true').toBe(false);
     await act(async () => continueButton(secondWork).click());
     expect(work(secondWork).textContent).toContain('Second edition');
-    expect(continueButton(firstWork).disabled).toBe(true);
+    expect(continueButton(firstWork).getAttribute('aria-disabled') === 'true').toBe(true);
 
     await act(async () => {
       completeFirst(preparing('resume-one'));
@@ -1011,7 +1012,7 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
     });
     expect(work(firstWork).textContent).toContain(m.discovery_preparing({}, { locale: 'en' }));
     expect(work(firstWork).querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
-    expect(continueButton(firstWork).disabled).toBe(false);
+    expect(continueButton(firstWork).getAttribute('aria-disabled') === 'true').toBe(false);
 
     await act(async () => continueButton(firstWork).click());
     expect(calls.map(({ work, cursor }) => [work, cursor])).toEqual([
@@ -1130,7 +1131,8 @@ test('current release visits retire pending windows and bound cursor progress wi
   }
   const render = () => act(async () => root.render(createElement(ReadingPage)));
   const group = () => host.querySelector(`[data-release-work="${workId}"]`)!;
-  const button = () => group().querySelector('button') as HTMLButtonElement | null;
+  const button = () =>
+    group().querySelector('button[data-page-direction="next"],button[data-release-retry]') as HTMLButtonElement | null;
   const open = async () =>
     act(async () => {
       group().querySelector('summary')!.click();

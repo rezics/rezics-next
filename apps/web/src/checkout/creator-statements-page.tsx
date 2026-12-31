@@ -3,8 +3,6 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Link } from '@tanstack/react-router';
-import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import type {
@@ -16,7 +14,8 @@ import type {
 import { StatementDirectoryFrame } from './creator-statement-workspace';
 import { formatMinorAmount } from './money';
 import { recordedMoneyUnit } from './money-schema';
-import type { StatementWindowControls } from './creator-statement-windows';
+import type { PageTrail } from '../search/visited-pages';
+import { VisitedPageNavigation, type PageActivation } from '../search/visited-page-navigation';
 
 export function statementsHref(locale: string, cursor?: string): string {
   return `/${locale}/creator/statements${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
@@ -197,17 +196,23 @@ export function CreatorStatementsPage({
   page: CreatorStatementsData | { kind: 'preparing' };
   locale: string;
   cursor?: string;
-  navigation?: StatementWindowControls;
-  onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  navigation?: PageTrail;
+  onMovement?: (activation: PageActivation) => void;
   onRetry?: () => void;
 }) {
   const href = statementsHref(locale, cursor);
   const noticeRetry = onRetry ? { onRetry } : {};
-  const pagination = {
-    ...(cursor !== undefined ? { cursor } : {}),
-    ...(navigation ? { navigation } : {}),
-    ...(onMovement ? { onMovement } : {}),
-  };
+  const pagination = (
+    <VisitedPageNavigation
+      section={m.statements_pagination()}
+      locale={locale}
+      current={cursor}
+      trail={navigation}
+      offered={page.kind === 'ready' ? page.next : null}
+      href={(target) => statementsHref(locale, target)}
+      onMove={onMovement}
+    />
+  );
   return (
     <section className="min-w-0 space-y-4 wrap-anywhere text-foreground" aria-labelledby="statements-heading">
       {page.kind === 'ready' && <CreatorCommerceNavigation section="statements" locale={locale} sectionHref={href} />}
@@ -228,7 +233,7 @@ export function CreatorStatementsPage({
         {page.kind !== 'ready' ? (
           <>
             <StatementNotice kind={page.kind} retryHref={href} {...noticeRetry} />
-            <StatementListPagination page={page} {...pagination} />
+            {pagination}
           </>
         ) : (
           <>
@@ -278,64 +283,10 @@ export function CreatorStatementsPage({
                 ))}
               </ul>
             )}
-            <StatementListPagination page={page} {...pagination} />
+            {pagination}
           </>
         )}
       </StatementDirectoryFrame>
     </section>
-  );
-}
-
-function StatementListPagination({
-  cursor,
-  page,
-  navigation,
-  onMovement,
-}: {
-  cursor?: string;
-  page: CreatorStatementsData | { kind: 'preparing' };
-  navigation?: StatementWindowControls;
-  onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  const hasPrevious = navigation ? navigation.previous !== undefined : false;
-  const restart = navigation ? navigation.restart && navigation.previous !== null : !!cursor;
-  const next = page.kind === 'ready' ? page.next : null;
-  if (!hasPrevious && !restart && !next) return null;
-  return (
-    <nav aria-label={m.statements_pagination()} className="flex flex-wrap gap-3">
-      {hasPrevious && (
-        <Link
-          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-          preload={false}
-          to="/creator/statements"
-          search={navigation!.previous ? { cursor: navigation!.previous } : {}}
-          onClick={onMovement}
-        >
-          {m.statements_previous()}
-        </Link>
-      )}
-      {restart && (
-        <Link
-          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-          preload={false}
-          to="/creator/statements"
-          search={{}}
-          onClick={onMovement}
-        >
-          {m.statements_restart()}
-        </Link>
-      )}
-      {next && (
-        <Link
-          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-          preload={false}
-          to="/creator/statements"
-          search={{ cursor: next }}
-          onClick={onMovement}
-        >
-          {m.statements_next()}
-        </Link>
-      )}
-    </nav>
   );
 }

@@ -1,4 +1,3 @@
-import { selectOptions } from './support/select';
 import { installDomGlobals, installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -540,8 +539,9 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
       await show(session('A'));
       // Three real current-reader windows; sparse and empty pages retain native navigation.
       const navigation = spyOn(router, 'navigate').mockResolvedValue(undefined);
-      const link = (label: string) => [...host.querySelectorAll('a')].find((a) => a.textContent === label);
-      const moveWindow = async (label: string, cursor?: string, fail = false) => {
+      const link = (direction: 'next' | 'prev') =>
+        host.querySelector<HTMLAnchorElement>(`nav a[rel="${direction}"]`) ?? undefined;
+      const moveWindow = async (label: 'next' | 'prev', cursor?: string, fail = false) => {
         await act(async () => link(label)!.click());
         expect(windows.pending).toBeDefined();
         search = {
@@ -569,9 +569,9 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         await settle(index, response('C', search));
         const destination = host.querySelector(`a[href*="${id(1)}"]`)?.getAttribute('href');
         expect(destination).toBeTruthy();
-        await moveWindow(m.library_next_page(), 'next-C');
-        expect(link(m.library_window_previous())).toBeDefined();
-        await moveWindow(m.library_next_page(), 'third+/==', true);
+        await moveWindow('next', 'next-C');
+        expect(link('prev')).toBeDefined();
+        await moveWindow('next', 'third+/==', true);
         expect(windows.previous).toBeNull();
         const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === m.library_window_retry())!;
         index = pendingReads.length;
@@ -580,23 +580,27 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         const terminal = response('C', search);
         terminal.page = { ...terminal.page, entries: [], next: null };
         await settle(index, terminal);
-        expect(link(m.library_next_page())).toBeUndefined();
-        const visited = host.querySelector('[data-shelf-pages] [role="combobox"]');
-        expect((await selectOptions(visited)).map((option) => option.dataset.value)).toEqual(['1', '2', '3']);
+        expect(link('next')).toBeUndefined();
+        const visited = host.querySelector('[data-shelf-pages]')!;
+        expect([...visited.querySelectorAll('a,[aria-current="page"]')].map((node) => node.textContent)).toEqual([
+          '1',
+          '2',
+          '3',
+        ]);
         expect(windows.previous).toBe('next-C');
         display = { layout: 'grid', size: 'm' };
         await show(session('C', 'csrf-rotated-again'), true, true);
         expect(windows.previous).toBe('next-C');
-        await moveWindow(m.library_window_previous(), 'next-C');
-        await moveWindow(m.library_window_previous());
-        expect(link(m.library_window_previous())).toBeUndefined();
+        await moveWindow('prev', 'next-C');
+        await moveWindow('prev');
+        expect(link('prev')).toBeUndefined();
         // Fresh later address has no invented predecessor, then private replacement cancels a staged move.
         search = { ...search, cursor: 'fresh-later' };
         index = pendingReads.length;
         await show(session('C', 'csrf-rotated-again'), true, true);
         await settle(index, response('C', search));
-        expect(link(m.library_window_previous())).toBeUndefined();
-        await act(async () => link(m.library_next_page())!.click());
+        expect(link('prev')).toBeUndefined();
+        await act(async () => link('next')!.click());
         await show(session('D'));
         expect(windows.pending).toBeUndefined();
         expect(windows.previous).toBeUndefined();

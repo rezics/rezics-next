@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { expect, mock, test } from 'bun:test';
 
 import { createElement } from 'react';
@@ -92,7 +93,7 @@ test('Subject credits preserve readable person role character and credited-as in
     expect(second.querySelector('a')!.textContent).toBe(unqualified.label);
     expect(second.querySelector('[data-property]')).toBeNull();
     const more = section.querySelector('[data-slot="continue-group"]')!;
-    expect(more.textContent).toBe(m.subject_connections_next({}, { locale }));
+    expect(visitedPageName('next', { locale })(more.getAttribute('aria-label')!)).toBe(true);
     expect(section.getAttribute('aria-labelledby')).toBe(section.querySelector('h2')!.id);
     expect(more.getAttribute('rel')).toBe('next');
     expect(host.getElementById(more.getAttribute('aria-describedby')!)?.getAttribute('role')).toBe('status');
@@ -159,9 +160,11 @@ test('authored multilingual stream headings keep their language and continuation
   const section = host.querySelector('[data-node="cast"]')!;
   expect(section.querySelector('h2')!.getAttribute('lang')).toBe('ja');
   expect(section.querySelector('h2')!.textContent).toBe('声の出演と語り');
-  expect(section.querySelector('[data-slot="continue-group"]')!.textContent).toBe(
-    m.subject_connections_next({}, { locale: 'en' }),
-  );
+  expect(
+    visitedPageName('next', { locale: 'en' })(
+      section.querySelector('[data-slot="continue-group"]')!.getAttribute('aria-label')!,
+    ),
+  ).toBe(true);
 });
 
 test('role headings and name order never use concealed data or collapse a second credit', () => {

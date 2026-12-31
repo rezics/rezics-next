@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
@@ -444,7 +445,10 @@ test('a failed continuation can restart at the first page independently of exact
   const source = boundary();
   source.setRead({ state: 'unavailable' });
   await mount(source.props);
-  await click(m.realm_bans_next());
+  await act(async () => {
+    pageButton(host, 'next')!.click();
+    await tick();
+  });
   expect(source.reads).toEqual(['opaque-continuation']);
   await click(m.realm_bans_read_retry());
   expect(source.reads).toEqual(['opaque-continuation', 'opaque-continuation']);

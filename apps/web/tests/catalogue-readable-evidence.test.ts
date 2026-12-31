@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { openPostPanel } from './support/post-inspection';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installWindowGlobals } from './support/dom-globals.ts';
@@ -229,7 +230,7 @@ test('A contributor reads the selected value and composition evidence before tec
     });
     expect(parts.holder.subject.statements[parts.property]![0]).toEqual(original);
     expect(parts.calls.some((call) => /:(accept|adopt)$/.test(call.path))).toBe(false);
-    await act(async () => button(container, m.work_parts_more()).click());
+    await act(async () => pageButton(container, 'next')!.click());
     expect(container.querySelector('li a')?.textContent).toBe('Volume Ten');
     expect(parts.calls.at(-1)).toMatchObject({
       query: { cursor: 'native-next', property: parts.property, language: 'en', limit: '20' },

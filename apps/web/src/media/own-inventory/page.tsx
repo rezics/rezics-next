@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
+import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageTrail } from '../../search/visited-pages';
 import { PageHeading } from '../../shell/page-heading';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -56,27 +59,24 @@ function OwnMediaVisit({
   onErase: EraseCall;
 }) {
   const storage = useOperation('drive.read');
-  const path = useRef<Cursor[]>([]);
   const staged = useRef<Movement | null>(null);
   const { cursor, state, page, isCurrent } = origin;
   const movement = staged.current;
-  const index = path.current.indexOf(cursor);
-  const accepted =
-    index >= 0
-      ? path.current.slice(0, index + 1)
-      : movement?.target === cursor && movement.from === path.current.at(-1) && cursor !== null
-        ? [...path.current.slice(-8), cursor]
-        : [cursor];
+  const reset = state === 'denied' || state === 'signed-out' || state === 'invalid-cursor';
+  const trail = useAdmittedPageTrail(
+    origin.visitKey,
+    cursor ?? undefined,
+    page?.nextCursor ?? null,
+    reset ? 'reset' : page && state === 'ready' && isCurrent() ? 'ready' : 'pending',
+  );
   const focus = movement?.target === cursor && movement.keyboard;
   useLayoutEffect(() => {
-    if (state === 'denied' || state === 'signed-out' || state === 'invalid-cursor') {
-      path.current = [];
+    if (reset) {
       staged.current = null;
       return;
     }
     if (movement && cursor !== movement.target && cursor !== movement.from) staged.current = null;
     if (!page || state !== 'ready' || !isCurrent()) return;
-    path.current = accepted;
     if (movement?.target === cursor) staged.current = null;
   });
   return (
@@ -93,7 +93,7 @@ function OwnMediaVisit({
       onRefresh={origin.refresh}
       canRefresh={origin.canRefresh}
       onErase={onErase}
-      previous={accepted.at(-2)}
+      trail={trail}
       focusAfterMove={focus}
       onMove={(target, keyboard) => {
         staged.current = { from: cursor, target, keyboard };
@@ -423,7 +423,7 @@ export function OwnMediaInventoryWorkspace({
   isCurrent,
   onRefresh,
   canRefresh = isCurrent,
-  previous,
+  trail,
   onMove,
   focusAfterMove,
   onErase,
@@ -438,7 +438,7 @@ export function OwnMediaInventoryWorkspace({
   isCurrent: () => boolean;
   onRefresh: () => Promise<unknown>;
   canRefresh?: () => boolean;
-  previous?: Cursor;
+  trail?: PageTrail | undefined;
   onMove?: (target: Cursor, keyboard: boolean) => void;
   focusAfterMove?: boolean;
   onErase: EraseCall;
@@ -972,10 +972,26 @@ export function OwnMediaInventoryWorkspace({
           )}
 
           {cursor !== null || page.nextCursor !== null ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {cursor !== null && previous !== null ? move(null, m.av_first_page()) : null}
-              {previous !== undefined ? move(previous, m.av_previous_page()) : null}
-              {page.nextCursor !== null ? move(page.nextCursor, m.av_next_page()) : null}
+            <div
+              onClickCapture={(event) => {
+                if (episodeRef.current || !isCurrent()) event.preventDefault();
+              }}
+            >
+              <VisitedPageNavigation
+                current={cursor ?? undefined}
+                offered={page.nextCursor}
+                section={m.own_media_heading()}
+                trail={trail}
+                busy={!!episode}
+                href={(target) =>
+                  router.buildLocation({ to: '/library/media', search: target ? { cursor: target } : {} }).publicHref
+                }
+                onMove={({ href, keyboard }, target) => {
+                  if (episodeRef.current || !isCurrent()) return;
+                  onMove?.(target ?? null, keyboard);
+                  void router.navigate({ href });
+                }}
+              />
             </div>
           ) : null}
         </>

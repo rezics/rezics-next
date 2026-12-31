@@ -13,6 +13,8 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { startTrail, advanceTrail } from '../search/visited-pages';
 import { m } from '../paraglide/messages.js';
 import { browserPublicOrigin } from '../shell/origin';
 import { Choice } from '../subject/artwork-controls';
@@ -43,7 +45,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
   const [link, paste] = useState('');
   const [draft, edit] = useState('');
   const [query, change] = useState<AtlasQuery>({ scope: 'public' });
-  const [pages, navigate] = useState<AtlasQuery[]>([]);
+  const [trail, navigate] = useState(() => startTrail(undefined));
   const remote = useAtlasList(query);
   const items = remote.data?.items.filter((card) => card.published && !card.retired && card.visibility !== 'private');
   const address = link.trim()
@@ -51,7 +53,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
     : null;
   function search(scope: AtlasQuery['scope']) {
     change({ scope: scope ?? 'public', ...(draft.trim() ? { q: draft.trim() } : {}) });
-    navigate([]);
+    navigate(startTrail(undefined));
   }
   return (
     <div className="grid min-w-0 gap-3">
@@ -133,35 +135,20 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           ))}
         </ul>
       )}
-      {pages.length || remote.data?.next ? (
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={!pages.length}
-            onClick={() => {
-              change(pages[pages.length - 1]!);
-              navigate(pages.slice(0, -1));
-            }}
-          >
-            {m.board_directory_previous()}
-          </Button>
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={!remote.data?.next}
-            onClick={() => {
-              if (!remote.data?.next) return;
-              navigate([...pages, query]);
-              change({ ...query, cursor: remote.data.next });
-            }}
-          >
-            {m.board_directory_next()}
-          </Button>
-        </div>
-      ) : null}
+      <VisitedPageNavigation
+        current={query.cursor}
+        offered={remote.data?.next}
+        trail={trail}
+        section={m.atlas_gallery_title()}
+        busy={remote.status === 'loading'}
+        onSelect={(target, move) => {
+          const next = { ...query };
+          if (target) next.cursor = target;
+          else delete next.cursor;
+          navigate(advanceTrail(trail, query.cursor, target, move));
+          change(next);
+        }}
+      />
     </div>
   );
 }

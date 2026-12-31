@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Copy, History, Pencil } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -137,18 +138,12 @@ function Versions({ card, before }: { card: TemplateDetail; before: number | und
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex flex-wrap justify-between gap-2">
-          {before ? (
-            <a className={anchor} href={href(card.revision)}>
-              {m.library_collections_first_page()}
-            </a>
-          ) : null}
-          {card.nextHistory ? (
-            <a className={anchor + ' ms-auto'} href={href(card.revision, card.nextHistory)}>
-              {m.board_directory_next()}
-            </a>
-          ) : null}
-        </div>
+        <VisitedPageNavigation
+          current={before?.toString()}
+          offered={card.nextHistory?.toString()}
+          section={m.studio_workspace_versions()}
+          href={(target) => href(card.revision, target ? Number(target) : undefined)}
+        />
       </details>
     </section>
   );

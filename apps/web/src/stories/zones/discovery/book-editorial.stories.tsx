@@ -104,7 +104,12 @@ export const ChangeCollection: StoryObj<typeof Editorial> = {
     await userEvent.click(group.getByRole('button', { name: m.feeds_choose_collection() }));
     await chooseSelectValue(await picker(), other.key.id);
     await expect(body.getByRole('button', { name: m.collection_picker_use() })).toBeVisible();
-    await userEvent.click(body.getByRole('button', { name: m.collection_discovery_next() }));
+    await userEvent.click(
+      body.getByRole('button', {
+        name: (name) =>
+          name.endsWith([m.library_window_number({ page: 2 }), m.collection_discovery_heading()].join(' · ')),
+      }),
+    );
     await chooseSelectValue(await picker(), related.key.id);
     await userEvent.click(body.getByRole('button', { name: m.collection_picker_use() }));
     await expect(group.getByText('Harbour stories')).toBeVisible();

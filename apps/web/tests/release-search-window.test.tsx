@@ -49,14 +49,13 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 const { createBrowserHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
-const { releaseSearchQueryOptions } = await import('../src/search/release-search-query');
 const { parseReleaseSearch, releaseSearchHref } = await import('../src/search/release-search');
-const { useReleaseWindowQuery } = await import('../src/search/release-window-query');
+const { useReleaseWindowQuery, loadReleaseWindow } = await import('../src/search/release-window-query');
 const { ReleaseSearchPage } = await import('../src/search/release-search-page');
 const { browserObservation } = await import('../src/session');
 const { sessionQuery } = await import('../src/session/query');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
-const { setLocale } = await import('../src/paraglide/runtime.js');
+const { setLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 notifyManager.setScheduler((callback) => callback());
 const id = '018f0000-0000-7000-8000-000000000001';
 const raw = {
@@ -77,7 +76,12 @@ const raw = {
   condition: JSON.stringify({ not: { statement: { property: 'schema:inLanguage', in: ['de'] } } }),
 };
 const checkpoint = '2026-11-04T00:00:00Z';
-function page(next: string | null = 'next', status = 'ready', as_of = checkpoint) {
+function page(
+  next: string | null = 'next',
+  status = 'ready',
+  as_of = checkpoint,
+  id = '018f0000-0000-7000-8000-000000000001',
+) {
   const label = { value: 'Current edition', language: 'en' };
   return {
     status,
@@ -154,7 +158,7 @@ async function show(cursor?: string, initial = page()) {
     path: '/en/search/releases',
     validateSearch: (search) => search,
     loaderDeps: ({ search }) => search,
-    loader: ({ deps }) => client.fetchQuery(releaseSearchQueryOptions('en', deps, 'unknown')).then(() => null),
+    loader: ({ deps, location }) => loadReleaseWindow('en', deps, client, location),
     component: () => {
       const { result, reader } = useReleaseWindowQuery('en', route.useSearch());
       return <ReleaseSearchPage locale="en" reader={reader} {...result} />;
@@ -162,13 +166,17 @@ async function show(cursor?: string, initial = page()) {
   });
   const destination = createRoute({
     getParentRoute: () => parent,
-    path: '/en/subjects/$id/$slug',
+    path: '/subjects/$id/$slug',
     component: () => <p>Native edition</p>,
   });
   router = createRouter({
     routeTree: parent.addChildren([route, destination]),
     context: { queryClient: client },
     history: createBrowserHistory({ window: window as unknown as globalThis.Window }),
+    rewrite: {
+      input: ({ url }) => (url.pathname.startsWith('/en/subjects/') ? deLocalizeUrl(url) : url),
+      output: ({ url }) => (url.pathname.startsWith('/subjects/') ? localizeUrl(url) : url),
+    },
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
     defaultViewTransition: false,
@@ -206,83 +214,69 @@ afterAll(() => {
   restoreDomGlobals();
 });
 
-test('released group Continue, Previous, First and native open/back each read once with every executed operand', async () => {
+test('continuous release groups preserve every operand and read the selected edition once on Back', async () => {
   await show();
-  expect(reads).toHaveLength(1);
-  expect(host.textContent).toContain(m.release_search_window_current({ number: '1' }, { locale: 'en' }));
-  expect(link('previous')).toBeNull();
+  const origin = router.state.location;
+  const first = host.querySelector('[data-search-hit]');
   await click('next');
   link('next')?.click();
   expect(reads).toHaveLength(2);
-  expect(host.textContent).not.toContain('Current edition');
-  await finish(page('third'));
-  expect(host.textContent).toContain(m.release_search_window_current({ number: '2' }, { locale: 'en' }));
-  expect(document.activeElement === host.querySelector('[data-release-group-results]')).toBe(true);
-  await click('previous');
-  await finish();
-  expect(reads).toHaveLength(3);
-  expect(reads.at(-1)!.request.cursor).toBeUndefined();
-  await click('next');
-  await finish(page('third'));
-  expect(link('first')).toBeNull();
-  await click('next');
-  await finish(page(null));
-  await click('first');
-  await finish();
-  expect(reads).toHaveLength(6);
-  for (const read of reads)
-    expect({ ...read.request, cursor: undefined }).toEqual({ ...reads[0]!.request, cursor: undefined });
-  const edition = host.querySelector<HTMLAnchorElement>('a[href*="/subjects/"]')!;
-  await act(async () => {
-    await router.navigate({ href: edition.getAttribute('href')! });
-  });
+  expect(host.textContent).toContain('Current edition');
+  const second = page('third', 'ready', checkpoint, '018f0000-0000-7000-8000-000000000002');
+  await finish(second);
+  expect(host.querySelector('[data-search-hit]')).toBe(first);
+  expect(router.state.location).toBe(origin);
+  const appended = () =>
+    host.querySelector<HTMLAnchorElement>('[data-search-batch="next"] a[data-slot="list-row-link"]')!;
+  expect(document.activeElement).toBe(appended());
+  await act(async () => appended().click());
   expect(host.textContent).toContain('Native edition');
   await act(async () => {
     router.history.back();
     await window.happyDOM.whenAsyncComplete();
   });
-  expect(reads).toHaveLength(7);
-  expect(host.textContent).not.toContain('Current edition');
+  expect(reads).toHaveLength(3);
+  expect(reads.at(-1)!.request.cursor).toBe('next');
+  await finish(second);
+  expect(document.activeElement).toBe(appended());
+  await click('previous');
   await finish();
-  expect(host.textContent).toContain(m.release_search_window_current({ number: '1' }, { locale: 'en' }));
+  expect(reads).toHaveLength(4);
+  expect(reads.at(-1)!.request.cursor).toBeUndefined();
+  for (const read of reads)
+    expect({ ...read.request, cursor: undefined }).toEqual({ ...reads[0]!.request, cursor: undefined });
   const envelope = JSON.stringify(window.history.state.rezicsSearchWindows);
   expect(envelope).not.toContain('Current edition');
   expect(envelope).not.toContain('csrf');
-  await click('next');
-  expect(reads).toHaveLength(8);
-  await finish(page(null));
-  expect(link('next')).toBeNull();
-  expect(document.activeElement === host.querySelector('[data-release-group-results]')).toBe(true);
 });
 
 test('direct opaque and preparing addresses stay unnumbered; progress, failure, cycles and restart retain truthful actions', async () => {
   await show('opaque');
-  expect(host.textContent).toContain(m.release_search_window_address({}, { locale: 'en' }));
+  expect(link('first')).not.toBeNull();
   expect(link('previous')).toBeNull();
   await click('next');
   await finish(page('next', 'preparing'));
-  expect(host.textContent).not.toContain('Current edition');
+  expect(host.textContent).toContain('Current edition');
   await click('retry');
   await finish(page('preparing-progress', 'preparing'));
-  expect(host.textContent).not.toContain('Current edition');
-  expect(link('previous')!.href).toContain('cursor=opaque');
+  expect(host.textContent).toContain('Current edition');
+  expect(link('previous')).toBeNull();
   for (let i = 1; i <= 13; i++) {
     await click('retry');
     await finish(page(`preparing-${i}`, 'preparing'));
   }
   await click('retry');
   expect(reads.at(-1)!.request.cursor).toBe('preparing-13');
-  await finish(page('after-ready'));
-  expect(host.textContent).toContain(m.release_search_window_address({}, { locale: 'en' }));
-  expect(link('previous')!.href).toContain('cursor=opaque');
+  await finish(page('after-ready', 'ready', checkpoint, '018f0000-0000-7000-8000-000000000002'));
+  expect(host.querySelectorAll('[data-search-hit]')).toHaveLength(2);
   await click('next');
   await finish(page(), 503);
-  expect(host.textContent).not.toContain('Current edition');
-  expect(link('previous')!.href).toContain('cursor=preparing-13');
-  await click('previous');
-  await finish(page('preparing-13'));
+  expect(host.querySelectorAll('[data-search-hit]')).toHaveLength(2);
+  await click('retry');
+  expect(reads.at(-1)!.request.cursor).toBe('after-ready');
+  await finish(page('preparing-13', 'ready', checkpoint, '018f0000-0000-7000-8000-000000000003'));
   expect(link('next')).toBeNull();
-  expect(host.textContent).toContain(m.release_search_window_repeated({}, { locale: 'en' }));
+  expect(host.textContent).toContain(m.search_window_repeated({}, { locale: 'en' }));
   await click('first');
   await finish();
   await click('next');
@@ -298,13 +292,15 @@ test('same-principal replacement, A/B/A, checkpoint replacement and moved focus 
   await act(async () =>
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'reader', csrfToken: 'two' }),
   );
-  await finish();
+  const replacement = reads.at(-1)!;
+  expect(replacement.request.cursor).toBeUndefined();
+  await act(async () => {
+    reads[1]!.resolve({ status: 200, data: page('retired') });
+  });
   expect(document.activeElement === host.querySelector('[data-release-group-results]')).toBe(false);
-  expect(link('retry')).not.toBeNull();
   expect(host.textContent).not.toContain('Current edition');
-  expect(host.querySelector('[data-release-group-windows]')!.getAttribute('aria-busy')).toBeNull();
-  await click('retry');
   await finish(page('third'));
+  expect(host.querySelector('[data-release-group-results]')!.getAttribute('aria-busy')).toBeNull();
   const outside = document.createElement('button');
   document.body.append(outside);
   outside.focus();

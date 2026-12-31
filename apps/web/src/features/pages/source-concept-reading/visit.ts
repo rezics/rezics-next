@@ -172,8 +172,9 @@ function membershipPosition(state: VisitState, page: ConceptPage, destination: D
   const cursor = destination.input.membership?.[property];
   if (destination.mode === 'membership-previous' && destination.index !== undefined) {
     return {
-      membershipHistory: state.membershipHistory,
-      membershipIndex: { ...state.membershipIndex, [property]: destination.index },
+      membershipHistory:
+        destination.index < 0 ? { ...state.membershipHistory, [property]: firstChangePage() } : state.membershipHistory,
+      membershipIndex: { ...state.membershipIndex, [property]: Math.max(0, destination.index) },
     };
   }
   if (destination.mode === 'membership-next' && cursor) {
@@ -482,16 +483,17 @@ export function useConceptVisit({
     ...state,
     hierarchy,
     statusRef,
-    previous: () =>
-      state.index > 0 &&
+    previous: (index: number) =>
+      index >= 0 &&
+      index < state.index &&
       run(
         {
           input: visitInput(state, {
-            cursor: state.history.addresses[state.index - 1],
+            cursor: state.history.addresses[index],
             session: state.read?.session,
           }),
           mode: 'previous',
-          index: state.index - 1,
+          index,
         },
         true,
         state,
@@ -507,20 +509,21 @@ export function useConceptVisit({
         true,
         state,
       ),
-    membershipPrevious: (property: MembershipProperty) =>
-      state.membershipIndex[property] > 0 &&
+    membershipPrevious: (property: MembershipProperty, index: number) =>
+      index >= -1 &&
+      index < state.membershipIndex[property] &&
       run(
         {
           input: visitInput(state, {
             cursor: state.read?.narrower.cursor,
             membership: {
-              [property]: state.membershipHistory[property].addresses[state.membershipIndex[property] - 1],
+              [property]: state.membershipHistory[property].addresses[index],
             },
             session: state.read?.session,
           }),
           mode: 'membership-previous',
           property,
-          index: state.membershipIndex[property] - 1,
+          index,
         },
         true,
         state,
@@ -544,7 +547,8 @@ export function useConceptVisit({
         )
       );
     },
-    membershipIndexFor: (property: MembershipProperty) => state.membershipIndex[property],
+    membershipAddresses: (property: MembershipProperty) =>
+      state.membershipHistory[property].addresses.slice(0, state.membershipIndex[property] + 1),
     retry: () => state.failed && run(state.failed, true, state),
     restart: () => run({ input: {}, mode: 'restart' }, true, state),
     reportFocusMissing: () => {

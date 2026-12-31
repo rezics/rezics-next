@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -70,6 +72,7 @@ function Selection({
 }: Props & { review: boolean; setReview: (next: boolean) => void }) {
   const copy = loanCalendarCopy(address.locale);
   const [request, setRequest] = useState(address);
+  const [pages, setPages] = useState(() => firstCursorPage(request.cursor ?? undefined));
   const [page, setPage] = useState<LoansPageData>();
   const [choices, setChoices] = useState(new Map<string, Choice>());
   const { busy, changed, download, message, reset } = useLoanCalendarDownload(origin);
@@ -121,8 +124,10 @@ function Selection({
     }
   }, [page, review, changed]);
 
-  const read = (cursor: string | null) => {
+  const read = (next: CursorPage[]) => {
+    const cursor = next.at(-1)?.cursor ?? null;
     if (!isCurrent('copy.list')) return;
+    setPages(next);
     setPage(undefined);
     setRequest({ ...address, cursor });
   };
@@ -179,7 +184,7 @@ function Selection({
               </p>
             )}
             {unavailable === 'unavailable' && (
-              <Button type="button" className="ui-control" variant="outline" onClick={() => read(request.cursor)}>
+              <Button type="button" className="ui-control" variant="outline" onClick={() => read([...pages])}>
                 {m.subject_view_retry()}
               </Button>
             )}
@@ -253,20 +258,20 @@ function Selection({
             );
           })}
         </ul>
-        {!review && page && (
-          <div className="flex flex-wrap gap-2">
-            {request.cursor && (
-              <Button type="button" variant="outline" className="ui-control" onClick={() => read(null)}>
-                {m.library_collections_first_page()}
-              </Button>
-            )}
-            {page.next && (
-              <Button type="button" variant="outline" className="ui-control" onClick={() => read(page.next)}>
-                {m.library_loans_more()}
-              </Button>
-            )}
-          </div>
-        )}
+        {!review &&
+          page &&
+          (unavailable && request.cursor ? (
+            <Button type="button" variant="outline" className="ui-control" onClick={() => read(firstCursorPage())}>
+              {m.library_collections_first_page()}
+            </Button>
+          ) : (
+            <VisitedPageNavigation
+              section={copy.calendar}
+              locale={address.locale}
+              busy={busy}
+              {...cursorPageNavigation(pages, page.next, read)}
+            />
+          ))}
       </div>
       <div className="space-y-2 border-t border-border pt-3">
         {message && <p role="status">{message}</p>}
@@ -284,7 +289,7 @@ function Selection({
                 setChoices(retained);
                 reset();
                 setReview(false);
-                read(null);
+                read(firstCursorPage());
               }}
             >
               {m.library_loans_refresh()}

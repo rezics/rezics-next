@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ExternalLink, Users, UserRoundPen } from 'lucide-react';
@@ -67,7 +69,8 @@ export function KnowledgeNotebookCollaborationPanel({
     (open ? heading : opener).current?.focus();
   }, [open]);
   const [listing, setListing] = useState<KnowledgeCollaboratorsRead | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [positions, setPositions] = useState(() => firstCursorPage());
+  const cursor = positions.at(-1)?.cursor;
   const [retired, setRetired] = useState(false);
   const [handle, setHandle] = useState('');
   const [editors, setEditors] = useState(false);
@@ -112,7 +115,7 @@ export function KnowledgeNotebookCollaborationPanel({
     lifetime.current++;
     setEditors(false);
     setRole('reader');
-    setCursor(null);
+    setPositions(firstCursorPage());
     setResult(null);
     setBusy(null);
     returnTo.current = null;
@@ -169,12 +172,12 @@ export function KnowledgeNotebookCollaborationPanel({
     }
   }
 
-  async function read(nextCursor: string | null, owns: () => boolean) {
+  async function read(pages: CursorPage[], owns: () => boolean) {
     heading.current?.focus();
     setBusy('read');
-    setCursor(nextCursor);
+    setPositions(pages);
     setListing(null);
-    const next = await operations.read(nextCursor).catch(() => ({ state: 'unavailable' as const }));
+    const next = await operations.read(pages.at(-1)?.cursor ?? null).catch(() => ({ state: 'unavailable' as const }));
     if (owns() && !closed(next.state)) setListing(next);
   }
 
@@ -186,7 +189,7 @@ export function KnowledgeNotebookCollaborationPanel({
       setEditors(showEditors);
       setAccount(selected);
       setHandle('');
-      await read(null, owns);
+      await read(firstCursorPage(), owns);
     });
   }
 
@@ -203,7 +206,7 @@ export function KnowledgeNotebookCollaborationPanel({
       if (next.state !== 'ready') return;
       setRole('reader');
       setAccount({ accountId: next.identity.accountId, identity: next.identity });
-      await read(null, owns);
+      await read(firstCursorPage(), owns);
     });
   }
 
@@ -245,7 +248,7 @@ export function KnowledgeNotebookCollaborationPanel({
       setRole('reader');
       setHandle('');
       setLookup(null);
-      await read(null, owns);
+      await read(firstCursorPage(), owns);
     });
   }
 
@@ -337,7 +340,7 @@ export function KnowledgeNotebookCollaborationPanel({
             changing.current = true;
             setResult(null);
             setOpen(true);
-            void run('read', (owns) => read(null, owns));
+            void run('read', (owns) => read(firstCursorPage(), owns));
           }}
         >
           <Users aria-hidden />
@@ -383,7 +386,7 @@ export function KnowledgeNotebookCollaborationPanel({
             className="ui-control"
             type="button"
             variant="outline"
-            onClick={() => void run('read', (owns) => read(cursor, owns))}
+            onClick={() => void run('read', (owns) => read(positions, owns))}
           >
             {m.knowledge_navigation_retry({}, options)}
           </Button>
@@ -632,30 +635,18 @@ export function KnowledgeNotebookCollaborationPanel({
                 {editors ? m.knowledge_handover_no_editors({}, options) : m.knowledge_collaboration_empty({}, options)}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              {cursor !== null && !account && (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={locked}
-                  onClick={() => void run('read', (owns) => read(null, owns))}
-                >
-                  {m.knowledge_collaboration_first_page({}, options)}
-                </Button>
-              )}
-              {more && (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={locked}
-                  onClick={() => void run('read', (owns) => read(more, owns))}
-                >
-                  {account ? m.knowledge_handover_next({}, options) : m.knowledge_navigation_more({}, options)}
-                </Button>
-              )}
-            </div>
+            {!direct && roster && (
+              <VisitedPageNavigation
+                locale={locale}
+                section={m.knowledge_collaboration_manage({}, options)}
+                busy={locked}
+                {...cursorPageNavigation(
+                  positions,
+                  roster.page.next,
+                  (pages) => void run('read', (owns) => read(pages, owns)),
+                )}
+              />
+            )}
           </div>
           {account && toolbar}
         </>

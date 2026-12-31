@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
@@ -8,7 +10,7 @@ import { editionRevisionDate } from './edition-format';
 import type { CandidateQuery, ReadCandidates } from './edition-candidates';
 import type { EditionSourceIdentity } from './edition-create';
 
-export type CandidatePosition = { kind: CandidateQuery['kind']; pages: string[] };
+export type CandidatePosition = { kind: CandidateQuery['kind']; pages: CursorPage[] };
 
 export function EditionCandidateList({
   position: { kind, pages },
@@ -23,7 +25,7 @@ export function EditionCandidateList({
   accountId: string;
   onChoose: (event: MouseEvent<HTMLButtonElement>, source: EditionSourceIdentity) => void;
 }) {
-  const cursor = pages.at(-1) ?? null;
+  const cursor = pages.at(-1)?.cursor ?? null;
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['edition-candidates', accountId, kind, cursor],
     queryFn: () => read({ accountId, kind, cursor }),
@@ -49,7 +51,7 @@ export function EditionCandidateList({
             aria-pressed={kind === value}
             className="ui-control rounded-none border-0 px-3 text-muted-foreground aria-pressed:shadow-[inset_0_-2px_currentColor] aria-pressed:text-foreground"
             onClick={() => {
-              onMove({ kind: value, pages: [] });
+              onMove({ kind: value, pages: firstCursorPage() });
             }}
           >
             {labels[value]}
@@ -96,20 +98,11 @@ export function EditionCandidateList({
           </a>
         </div>
       )}
-      {(cursor || next) && (
-        <div className="flex justify-between">
-          {cursor && (
-            <Button variant="outline" type="button" onClick={() => onMove({ kind, pages: pages.slice(0, -1) })}>
-              {m.own_drafts_previous()}
-            </Button>
-          )}
-          {next && (
-            <Button variant="outline" type="button" onClick={() => onMove({ kind, pages: [...pages, next] })}>
-              {m.creator_editions_next()}
-            </Button>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        section={labels[kind]}
+        busy={isPending}
+        {...cursorPageNavigation(pages, next, (pages) => onMove({ kind, pages }))}
+      />
     </div>
   );
 }

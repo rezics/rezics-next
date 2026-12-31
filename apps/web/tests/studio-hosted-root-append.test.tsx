@@ -321,13 +321,14 @@ test('sparse pages require explicit next, replace rows, and retry the exact fail
   try {
     expect(f.native.readOutlineWindow).toHaveBeenCalledTimes(1);
     f.native.readOutlineWindow.mockImplementationOnce(async () => hostedFailure('unavailable', 'Failed next page'));
-    await ui.click('Next outline page');
+    await ui.click('Next · Page 2 · Current outline page');
     expect(f.native.readOutlineWindow.mock.calls[1]![0].cursor).toBe('opaque+/= next');
     await ui.click('Retry this outline page');
     expect(f.native.readOutlineWindow.mock.calls[2]![0]).toEqual(f.native.readOutlineWindow.mock.calls[1]![0]);
     expect(ui.host.textContent).toContain(String(Number.MAX_SAFE_INTEGER));
     expect(ui.host.textContent).toContain('Unavailable placement');
-    expect(queryByRole(ui.host, 'button', { name: 'Next outline page' })).toBeNull();
+    expect(queryByRole(ui.host, 'button', { name: /Next · Page/ })).toBeNull();
+    expect(getByRole(ui.host, 'button', { name: 'Previous · Page 1 · Current outline page' })).toBeDefined();
     expect(f.reader.list).not.toHaveBeenCalled();
   } finally {
     await ui.close();

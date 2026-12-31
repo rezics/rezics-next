@@ -1,3 +1,5 @@
+import { bulkResultPages } from './bulk-result-pages';
+import type { CursorPage } from '../search/visited-pages';
 import { hasAudience, matchesDestination, sameDestination } from './bulk-collection-destination';
 import type { CollectionDestination } from './collections/reader/collection-read';
 import type {
@@ -97,6 +99,7 @@ export type FilteredAddState = {
     | 'confirmation_uncertain';
   operation?: FilteredAddOperation;
   read?: FilteredAddRead;
+  pages?: CursorPage[];
   reading?: boolean;
 };
 
@@ -249,7 +252,17 @@ export class FilteredAddJourney {
         this.state = {
           ...this.state,
           read: result,
-          ...(result.state === 'ready' ? { operation: result.operation } : {}),
+
+          ...(result.state === 'ready'
+            ? {
+                operation: result.operation,
+                pages: bulkResultPages(
+                  this.state.pages,
+                  this.state.read?.state === 'ready' ? this.state.read.page.next : null,
+                  cursor,
+                ),
+              }
+            : {}),
         };
     } catch {
       if (this.active()) this.state = { ...this.state, read: { state: 'unavailable' } };

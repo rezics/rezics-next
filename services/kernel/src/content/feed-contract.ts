@@ -15,7 +15,7 @@ import {
 import { FeedViewerPersonalActionsSchema } from './feed-viewer-schema.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
-import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
+import { BOOK_TAG_LIMIT, FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/contract/index.ts';
 import type { ThreadView } from './reads.ts';
@@ -204,24 +204,23 @@ function introduction() {
   );
 }
 
+function labelledSubjects(maxItems: number) {
+  return t.Optional(
+    t.Array(
+      t.Object({ id: uuid, label: t.Object({ value: t.String(), language: t.String() }, closed) }, closed),
+      { minItems: 1, maxItems },
+    ),
+  );
+}
+
 function feedSubjectSummary() {
   return memoizedValue(feedSubjectSummary, () =>
     t.Object(
       {
         ...SubjectSummarySchema.properties,
         subjectReactions: t.Optional(feedSubjectReactions()),
-        authors: t.Optional(
-          t.Array(
-            t.Object(
-              {
-                id: uuid,
-                label: t.Object({ value: t.String(), language: t.String() }, closed),
-              },
-              closed,
-            ),
-            { minItems: 1, maxItems: 3 },
-          ),
-        ),
+        authors: labelledSubjects(3),
+        bookTags: labelledSubjects(BOOK_TAG_LIMIT),
         about: t.Optional(introduction()),
       },
       closed,

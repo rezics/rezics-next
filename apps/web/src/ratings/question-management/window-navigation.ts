@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { QueryClient } from '@tanstack/react-query';
 import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import type { QuestionManagementVisit } from './types';
@@ -7,13 +8,14 @@ type Address = { selectedQuestionId: string | null; cursor: Cursor };
 
 /** Coordinates only. A failed target never changes the accepted path. */
 export class QuestionWindow {
-  predecessors: Cursor[] = [];
+  trail: PageTrail;
   current: Cursor;
   accepted = false;
   target: { cursor: Cursor } | null = null;
 
   constructor(cursor: Cursor) {
     this.current = cursor;
+    this.trail = startTrail(cursor ?? undefined);
   }
 
   stage(cursor: Cursor) {
@@ -24,14 +26,10 @@ export class QuestionWindow {
 
   accept(cursor: Cursor) {
     if (this.target && this.target.cursor !== cursor) return false;
-    if (this.accepted && this.current !== cursor) {
-      const previous = this.predecessors.lastIndexOf(cursor);
-      this.predecessors =
-        cursor === null
-          ? []
-          : previous >= 0
-            ? this.predecessors.slice(0, previous)
-            : [...this.predecessors, this.current].slice(-8);
+    if (!this.accepted) this.trail = startTrail(cursor ?? undefined);
+    else if (this.current !== cursor) {
+      const movement = cursor === null ? 'first' : this.trail.prior.includes(cursor) ? 'previous' : 'next';
+      this.trail = advanceTrail(this.trail, this.current ?? undefined, cursor ?? undefined, movement);
     }
     this.current = cursor;
     this.accepted = true;
@@ -41,9 +39,6 @@ export class QuestionWindow {
 
   get requested() {
     return this.target ? this.target.cursor : this.current;
-  }
-  get previous() {
-    return this.predecessors.at(-1);
   }
 }
 

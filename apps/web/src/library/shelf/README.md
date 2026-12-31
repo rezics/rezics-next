@@ -138,7 +138,8 @@ for a [CSV inventory](#download-a-shelf-inventory). Recheck each selected page a
 ### Filter private dates
 
 Use the [native private date page](../../../../../services/kernel/src/library/shelf-contract.md#http) when eligible.
-The selector offers every addressable page above the works, with another control after long pages.
+Use [numbered links](../../../../../docs/design/lists.md#moving-through-a-list) by the heading and again after long pages.
+Either ellipsis opens the same jump. A successful move focuses Tracked entries and preserves the effective order.
 A larger shelf shows its full tracked page count and the jump limit, then continues by opaque cursor.
 A page outside the current range offers the nearest selectable end and a first-page link. A sparse FULL
 page names the omission and keeps its page position. Label shelves, title, score, priority and uncounted

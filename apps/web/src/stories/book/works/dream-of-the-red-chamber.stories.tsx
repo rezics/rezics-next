@@ -13,6 +13,7 @@ import { classicBook, classicFixtureId, classicSummary } from '../../../kernel/f
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { bookShelfState } from '../../support/book-shelf';
@@ -556,7 +557,9 @@ export const Discussion: Story = {
     );
     const discussions = within(feed);
     const picker = await discussions.findByText(m.thread_search_replies());
-    const next = discussions.getByRole('link', { name: m.subject_community_more() });
+    const pages = discussions.getAllByRole('link', { name: visitedPageName(2) });
+    await expect(pages).toHaveLength(2);
+    const next = pages[1]!;
     const first = feed.querySelector('ol > li')!;
     await expect(picker.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(first.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -569,6 +572,27 @@ export const Discussion: Story = {
     await expect(
       discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
     ).toBeVisible();
+  },
+};
+
+export const DiscussionPages: Story = {
+  name: 'Discussion · return from a later page',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const feed = () => canvas.getByRole('region', { name: m.subject_discussion_feed() });
+    const pager = () => within(feed()).getByRole('navigation', { name: m.subject_discussion_feed() });
+    within(pager())
+      .getByRole('link', { name: visitedPageName(2) })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(pager().querySelector('[aria-current="page"]')).toHaveTextContent('2'));
+    await waitFor(() => expect(feed()).toHaveFocus());
+    await userEvent.click(within(pager()).getByRole('link', { name: visitedPageName(1) }));
+    await waitFor(() => expect(pager().querySelector('[aria-current="page"]')).toHaveTextContent('1'));
+    await expect(within(feed()).getByRole('link', { name: openingReview })).toBeVisible();
   },
 };
 
@@ -811,7 +835,7 @@ export const Reviews: Story = {
     await expect(row).not.toHaveTextContent('License');
     const second = canvas.getByRole('link', { name: 'The conversations between the poems' }).closest('article')!;
     await expect(second).toHaveTextContent('Gwen Field');
-    await expect(canvas.getByRole('link', { name: m.work_reviews_more() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: visitedPageName(2) })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor='),
     );
@@ -914,7 +938,7 @@ export const ExpandReview: Story = {
     await atView(context, 'reviews');
     const firstPage = context.canvasElement.querySelectorAll('[data-slot="review-list"] article').length;
     const laterTitle = chamberReviewExamples[firstPage - 1]!.title;
-    await userEvent.click(canvas.getByRole('link', { name: m.work_reviews_more() }));
+    await userEvent.click(canvas.getByRole('link', { name: visitedPageName(2) }));
     await expect(await canvas.findByRole('link', { name: laterTitle })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'A family seen from inside its household' })).toBeNull();
   },

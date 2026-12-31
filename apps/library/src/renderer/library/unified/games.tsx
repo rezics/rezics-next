@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { installedFrom, type Instance } from '@rezics/launcher-contract';
 import type { LibraryRef } from '@rezics/library-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -48,11 +49,15 @@ function Copies({ games, title, ...props }: CopyProps & { games: Instance[]; tit
           </Button>
         );
       })}
-      {games.length > size && (
-        <Button size="sm" variant="ghost" onClick={() => setStart(from + size < games.length ? from + size : 0)}>
-          {from + size < games.length ? 'Next copies' : 'First copies'}
-        </Button>
-      )}
+      <OffsetPageNavigation
+        label={title ? 'Copies of ' + title : 'Game copies'}
+        offset={from}
+        size={size}
+        total={games.length}
+        onOffsetChange={setStart}
+        disabled={!!props.disabled}
+        showRange={false}
+      />
     </div>
   );
 }

@@ -8,10 +8,17 @@ import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { m } from '../../../paraglide/messages.js';
 import { StudioController } from '../../../studio/controller';
 import { StudioPublication } from '../../../studio/publication';
-import type { PublicationReview, StudioPort, StudioResult, StudioSelection } from '../../../studio/contract';
+import type {
+  PublicationRecord,
+  PublicationReview,
+  StudioPage,
+  StudioPort,
+  StudioResult,
+  StudioSelection,
+} from '../../../studio/contract';
 import '../../../studio/studio.css';
 
-type Scenario = 'structured' | 'missing-presentation' | 'unknown-replay' | 'replacement';
+type Scenario = 'structured' | 'missing-presentation' | 'unknown-replay' | 'replacement' | 'past-publications';
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 const unused = async (): Promise<never> => {
@@ -91,6 +98,20 @@ async function prepare(scenario: Scenario) {
   };
   let submitted: Parameters<StudioPort['publish']>[0] | null = null;
   let publishCount = 0;
+  const publicationPage = (cursor: string | null): StudioPage<PublicationRecord> => ({
+    items: cursor
+      ? [
+          {
+            publicationId: 'post:' + id(1),
+            revision: id(19),
+            publishedAt: '2026-10-11T06:30:00Z',
+            state: 'withdrawn',
+            entries: [],
+          },
+        ]
+      : [],
+    nextCursor: cursor ? null : 'older-publications',
+  });
   const port: StudioPort = {
     isCurrent: () => true,
     documents: unused,
@@ -99,7 +120,7 @@ async function prepare(scenario: Scenario) {
     saveDraft: unused,
     versions: unused,
     revision: unused,
-    publications: unused,
+    publications: scenario === 'past-publications' ? async ({ cursor }) => ok(publicationPage(cursor)) : unused,
     async reviewPublication({ target }) {
       const review: PublicationReview = {
         reviewId: '',
@@ -156,7 +177,7 @@ async function prepare(scenario: Scenario) {
       profile: { kind: 'articles', seriesTitle: 'Coastal letters' },
       initialSelection: current,
       documents: { items: [], nextCursor: null },
-      publications: { items: [], nextCursor: null },
+      publications: scenario === 'past-publications' ? publicationPage(null) : { items: [], nextCursor: null },
       canCreateDraft: false,
       canPublish: true,
     },
@@ -230,6 +251,19 @@ const meta = {
 } satisfies Meta<typeof ArticlePublicationStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const PastPublications: Story = {
+  args: { scenario: 'past-publications' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.studio_release_history()));
+    const pages = within(canvas.getByRole('navigation', { name: m.studio_release_history() }));
+    await userEvent.click(
+      pages.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
+    await expect(await canvas.findByText(m.studio_release_withdrawn_snapshot())).toBeVisible();
+  },
+};
 
 export const StructuredBody: Story = {
   play: async ({ canvasElement }) => {

@@ -174,16 +174,12 @@ type Story = StoryObj<typeof meta>;
 
 function NamesakeResults({ prepare = prepareBooks }: { prepare?: PreparePageFixture }) {
   return (
-    <PageStory
-      prepareSessionOnEntry
-      visitor="Signed Out"
-      path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
-      prepareFixture={prepare}
-    />
+    <PageStory prepareSessionOnEntry path="/search?q=The+Lantern+Ferry&type=schema%3ABook" prepareFixture={prepare} />
   );
 }
 
 export const Namesakes: Story = {
+  globals: { visitor: 'guest' },
   render: () => <NamesakeResults />,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(await searchStoryResults(canvasElement));
@@ -275,9 +271,7 @@ export const RevisitNinthTag: Story = {
         statement: { property: 'schema:keywords', in: [namesakes[8]!.id], concept: { scheme: setting.id } },
       }),
     });
-    return (
-      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
-    );
+    return <PageStory prepareSessionOnEntry path={'/search?' + search} prepareFixture={prepareBooks} />;
   },
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
@@ -326,6 +320,13 @@ export const OriginalOpenings: Story = {
     }
     await expect(links[0]!).toBeVisible();
     await expect(links[1]!).toBeVisible();
+    const destination = (page: number) => ({
+      name: (name: string) => name.endsWith([m.library_window_number({ page }), copy.find].join(' · ')),
+    });
+    await userEvent.click(dialog.getByRole('button', destination(2)));
+    await expect(await dialog.findByText(copy.empty)).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', destination(1)));
+    await expect(await dialog.findAllByRole('link', { name: (name) => name.startsWith(copy.read) })).toHaveLength(2);
   },
 };
 
@@ -356,12 +357,7 @@ export const OriginalOpeningChanged: Story = {
 
 export const TitleAndTags: Story = {
   render: () => (
-    <PageStory
-      prepareSessionOnEntry
-      visitor="Signed Out"
-      path="/search?q=Prince&type=schema%3ABook"
-      prepareFixture={prepareBooks}
-    />
+    <PageStory prepareSessionOnEntry path="/search?q=Prince&type=schema%3ABook" prepareFixture={prepareBooks} />
   ),
 };
 
@@ -389,9 +385,7 @@ export const CharacterRange: Story = {
       'r.rezics:chapterCount': selected.get('r.rezics:chapterCount')!,
       condition: selected.get('condition')!,
     });
-    return (
-      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
-    );
+    return <PageStory prepareSessionOnEntry path={'/search?' + search} prepareFixture={prepareBooks} />;
   },
 };
 
@@ -407,13 +401,7 @@ function EmptyVisit() {
   }, []);
   return (
     <div ref={host} data-book-search-visit>
-      <PageStory
-        prepareSessionOnEntry
-        visitor="Signed Out"
-        prepareFixture={prepareBooks}
-        path={'/search?' + selected}
-        onReady={onReady}
-      />
+      <PageStory prepareSessionOnEntry prepareFixture={prepareBooks} path={'/search?' + selected} onReady={onReady} />
     </div>
   );
 }

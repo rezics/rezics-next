@@ -1,8 +1,9 @@
+import { VersionPages, versionTrigger, type VersionActivation } from './version-pages';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { previewStudioExtension } from './draft-preview';
@@ -255,10 +256,12 @@ export function RevisionBody({
   revision,
   presentation,
   isCurrent,
+  tableContextLabel,
 }: {
   revision: StudioRevision;
   presentation: StudioPresentation;
   isCurrent: () => boolean;
+  tableContextLabel: string;
 }) {
   const locale = getLocale();
   const options = { locale };
@@ -278,6 +281,7 @@ export function RevisionBody({
         renderExtension={previewStudioExtension}
         {...presentation.reader?.(revision.exact)}
         document={revision.body}
+        tableContextLabel={tableContextLabel}
         readerIdentity={revision}
         isReaderCurrent={isCurrent}
         visitKey={exactKey}
@@ -337,15 +341,16 @@ function useVersionMovement(controller: StudioController, root: RefObject<HTMLEl
   }, [focus, pending]);
 
   return (
-    event: MouseEvent<HTMLButtonElement>,
+    event: VersionActivation,
     action: () => Promise<boolean>,
     target: RefObject<HTMLElement | null>,
     retry?: RefObject<HTMLElement | null>,
   ) => {
     const request = ++sequence.current;
+    const { trigger, keyboard } = versionTrigger(event);
     const orient = focus.request(
-      event.currentTarget,
-      event.detail === 0,
+      trigger,
+      keyboard,
       () => active && controller.current() && getLocale() === locale && Boolean(root.current?.isConnected),
     );
     void action().then((succeeded) => {
@@ -430,7 +435,7 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
           ) : null}
           {state.versions ? (
             <>
-              <ol className="studio-version-list">
+              <ol className="studio-version-list" aria-label={m.studio_revision_heading({}, options)}>
                 {state.versions.items.map((version) => {
                   const isSelected = Boolean(
                     state.inspectedVersion && sameExact(state.inspectedVersion, version.exact),
@@ -466,39 +471,15 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
                     : m.thread_history_empty({}, options)}
                 </p>
               ) : null}
-              <nav className="studio-action-row" aria-label={m.studio_revision_region({}, options)}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={blocked}
-                  onClick={(event) => move(event, () => controller.navigateVersions('first'), pageHeading, retryPage)}
-                >
-                  {m.studio_revision_first({}, options)}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={blocked || !state.versionNavigation.predecessors.length}
-                  onClick={(event) =>
-                    move(event, () => controller.navigateVersions('previous'), pageHeading, retryPage)
-                  }
-                >
-                  {m.studio_revision_previous({}, options)}
-                </Button>
-                {state.versions.nextCursor !== null ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={blocked}
-                    onClick={(event) => move(event, () => controller.navigateVersions('next'), pageHeading, retryPage)}
-                  >
-                    {m.studio_revision_next({}, options)}
-                  </Button>
-                ) : null}
-              </nav>
+              <VersionPages
+                navigation={state.versionNavigation}
+                next={state.versions.nextCursor}
+                section={m.studio_revision_region({}, options)}
+                busy={blocked}
+                onMove={(movement, activation) =>
+                  move(activation, () => controller.navigateVersions(movement), pageHeading, retryPage)
+                }
+              />
             </>
           ) : !failed ? (
             <Button
@@ -525,6 +506,7 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
                     <RevisionBody
                       key={`${historical.exact.revisionId}:${historical.exact.sha256}`}
                       revision={historical}
+                      tableContextLabel={m.studio_revision_selected({}, options)}
                       presentation={presentation}
                       isCurrent={historicalCurrent}
                     />
@@ -605,6 +587,7 @@ function VersionVisit({ controller, state, presentation, active = true, headingR
               <RevisionBody
                 key={`${selected.source.revision.exact.revisionId}:${selected.source.revision.exact.sha256}`}
                 revision={selected.source.revision}
+                tableContextLabel={m.studio_revision_current({}, options)}
                 presentation={presentation}
                 isCurrent={savedCurrent}
               />

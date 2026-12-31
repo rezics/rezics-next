@@ -86,8 +86,8 @@ Decision: whitespace-only target input and reasons count as nonempty drafts unti
 Decision: retain eight preceding Realm/visit-bound opaque addresses, commit direction only on native success,
 and distinguish current-window Refresh from deliberate first-page Restart through the shared departure owner.
 
-Next pushes only its supplying address after success; Previous rereads the last retained address and pops it
-only after success. A failed direction retains its requested cursor and direction for exact Retry. Empty sparse
+A successful continuation retains the address it came from. Choosing an earlier page rereads its cursor and
+removes later positions only after success. A failed direction retains its requested cursor and direction for exact Retry. Empty sparse
 pages remain continuable. Refresh rereads the active address without pushing; Restart clears preceding addresses
 and omits the cursor. Expiration requires Restart. After eight preceding addresses, older addresses are discarded;
 reaching that boundary explains first-page recovery. There is one replacing body, never cached page bodies,

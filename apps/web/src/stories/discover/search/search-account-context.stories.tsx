@@ -13,12 +13,10 @@ import { discoveryKey, type DiscoveryPage } from '../../../search/discovery';
 const reader = '01a1a000-0000-7000-8000-001000000011';
 
 function Example({
-  signedIn,
   writable,
   pending,
   concealed,
 }: {
-  signedIn: boolean;
   writable: boolean;
   pending: boolean;
   concealed: boolean;
@@ -94,7 +92,7 @@ function Example({
           recoveryView: null,
           renderPersonal: (hit) => {
             const target = hit.summary.kind === 'account' ? hit.summary.value.context?.followTarget : undefined;
-            return signedIn && session.subject && session.csrfToken && target?.state === 'available' ? (
+            return session.state === 'signed-in' && session.subject && session.csrfToken && target?.state === 'available' ? (
               <AccountFollowControl
                 key={discoveryKey(hit)}
                 title="Mira @mira_reader"
@@ -129,8 +127,8 @@ const meta = {
   component: Example,
   beforeEach: resetDiscoveryFollow,
   decorators: [
-    (Story, { args }) => (
-      <PatternStory visitor={args.signedIn ? 'Signed In' : 'Signed Out'} path="/search">
+    (Story) => (
+      <PatternStory path="/search">
         <Story />
       </PatternStory>
     ),
@@ -144,12 +142,12 @@ const meta = {
       },
     },
   },
-  args: { signedIn: false, writable: true, pending: false, concealed: false },
+  args: { writable: true, pending: false, concealed: false },
 } satisfies Meta<typeof Example>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const HomonymsAndNativeDestinations: Story = {};
-export const CurrentViewer: Story = { args: { signedIn: true } };
-export const MissingWriteScope: Story = { args: { signedIn: true, writable: false } };
+export const CurrentViewer: Story = { globals: { visitor: 'member' } };
+export const MissingWriteScope: Story = { globals: { visitor: 'member' }, args: { writable: false } };
 export const ConcealedBiography: Story = { args: { concealed: true } };
-export const PendingFollow: Story = { args: { signedIn: true, pending: true } };
+export const PendingFollow: Story = { globals: { visitor: 'member' }, args: { pending: true } };

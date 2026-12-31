@@ -6,11 +6,12 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { Link } from '@tanstack/react-router';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import type { CreatorStatementData } from './creator-statement-admission';
-import type { StatementWindowControls } from './creator-statement-windows';
+import type { PageTrail } from '../search/visited-pages';
+import { VisitedPageNavigation, type PageActivation } from '../search/visited-page-navigation';
 import { StatementAccountingSummaryFrame, StatementLineHistoryFrame } from './creator-statement-workspace';
 import { recordedMoneyUnit } from './money-schema';
 import {
@@ -40,18 +41,25 @@ export function CreatorStatementPage({
   cursor?: string;
   from?: string;
   payment?: ReactNode;
-  navigation?: StatementWindowControls;
-  onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  navigation?: PageTrail;
+  onMovement?: (activation: PageActivation) => void;
   onRetry?: () => void;
 }) {
   const href = statementHref(locale, id, cursor, from);
   const noticeRetry = onRetry ? { onRetry } : {};
-  const pagination = {
-    ...(from !== undefined ? { from } : {}),
-    ...(cursor !== undefined ? { cursor } : {}),
-    ...(navigation ? { navigation } : {}),
-    ...(onMovement ? { onMovement } : {}),
-  };
+  const pagination = (
+    <div className="contents" data-statement-router-link={onMovement ? '' : undefined}>
+      <VisitedPageNavigation
+        section={m.statements_line_pagination()}
+        locale={locale}
+        current={cursor}
+        trail={navigation}
+        offered={page.kind === 'ready' && page.lines.kind === 'ready' ? page.lines.next : null}
+        href={(target) => statementHref(locale, id, target, from)}
+        onMove={onMovement}
+      />
+    </div>
+  );
   const statement = page.kind === 'ready' ? page.statement : undefined;
   const royalties = statement
     ? ([
@@ -113,7 +121,7 @@ export function CreatorStatementPage({
         <>
           {page.kind === 'unavailable' && payment}
           <StatementNotice kind={page.kind} retryHref={href} {...noticeRetry} />
-          <StatementLinePagination id={id} page={page} {...pagination} />
+          {pagination}
         </>
       ) : (
         <>
@@ -198,7 +206,7 @@ export function CreatorStatementPage({
               {page.lines.kind !== 'ready' ? (
                 <>
                   <StatementNotice kind={page.lines.kind} retryHref={href} headingLevel={3} {...noticeRetry} />
-                  <StatementLinePagination id={id} page={page} {...pagination} />
+                  {pagination}
                 </>
               ) : (
                 <>
@@ -221,7 +229,7 @@ export function CreatorStatementPage({
                       locale={locale}
                     />
                   )}
-                  <StatementLinePagination id={id} page={page} {...pagination} />
+                  {pagination}
                 </>
               )}
             </StatementLineHistoryFrame>
@@ -247,78 +255,5 @@ export function CreatorStatementPage({
         </>
       )}
     </section>
-  );
-}
-
-function StatementLinePagination({
-  id,
-  from,
-  cursor,
-  page,
-  navigation,
-  onMovement,
-}: {
-  id: string;
-  from?: string;
-  cursor?: string;
-  page: CreatorStatementData | { kind: 'preparing' };
-  navigation?: StatementWindowControls;
-  onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  const hasPrevious = navigation ? navigation.previous !== undefined : false;
-  const restart = navigation ? navigation.restart && navigation.previous !== null : !!cursor;
-  const next = page.kind === 'ready' && page.lines.kind === 'ready' ? page.lines.next : null;
-  if (!hasPrevious && !restart && !next) return null;
-  return (
-    <nav aria-label={m.statements_line_pagination()} className="flex min-w-0 flex-wrap gap-3">
-      {hasPrevious && (
-        <Link
-          data-statement-router-link=""
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'ui-control',
-          })}
-          preload={false}
-          to="/creator/statements/$id"
-          params={{ id }}
-          search={{ ...(navigation!.previous ? { cursor: navigation!.previous } : {}), ...(from ? { from } : {}) }}
-          onClick={onMovement}
-        >
-          {m.statements_previous_lines()}
-        </Link>
-      )}
-      {restart && (
-        <Link
-          data-statement-router-link=""
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'ui-control',
-          })}
-          preload={false}
-          to="/creator/statements/$id"
-          params={{ id }}
-          search={from ? { from } : {}}
-          onClick={onMovement}
-        >
-          {m.statements_restart_lines()}
-        </Link>
-      )}
-      {next && (
-        <Link
-          data-statement-router-link=""
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'ui-control',
-          })}
-          preload={false}
-          to="/creator/statements/$id"
-          params={{ id }}
-          search={{ cursor: next, ...(from ? { from } : {}) }}
-          onClick={onMovement}
-        >
-          {m.statements_next_lines()}
-        </Link>
-      )}
-    </nav>
   );
 }

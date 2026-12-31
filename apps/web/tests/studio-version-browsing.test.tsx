@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
 import type {
@@ -195,7 +196,7 @@ test('keyboard page movement offers exact Retry and only orients while it owns f
         attempts.push(cursor);
         resolve = done;
       });
-    const next = () => getByRole(f.host, 'button', { name: 'Next versions page' }) as HTMLButtonElement;
+    const next = () => getByRole(f.host, 'button', { name: visitedPageName('next') }) as HTMLButtonElement;
     const request = async () =>
       act(async () => {
         next().focus();
@@ -203,7 +204,7 @@ test('keyboard page movement offers exact Retry and only orients while it owns f
       });
     const finish = async () =>
       act(async () => {
-        resolve(ok({ items: [], nextCursor: 'next' }));
+        resolve(ok({ items: [], nextCursor: attempts.length === 1 ? 'next' : 'next-' + attempts.length }));
       });
     await request();
     await finish();
@@ -237,7 +238,7 @@ test('keyboard page movement offers exact Retry and only orients while it owns f
     await finish();
     expect(document.activeElement).not.toBe(f.host.querySelector('h2'));
     await act(async () => f.root.render(<f.View />));
-    expect(f.controller.snapshot().versionNavigation.cursor).toBe('next');
+    expect(f.controller.snapshot().versionNavigation.cursor).toBe(attempts.at(-1)!);
   } finally {
     inspection.mockRestore();
     elsewhere.remove();
@@ -270,7 +271,7 @@ test('locale and admission replacement retire bodies, consent and coordinates an
     expect(f.controller.snapshot().historical).toBeNull();
     expect(f.controller.snapshot().inspectedVersion).toBeNull();
     expect(f.controller.snapshot().versionCopyReview).toBeNull();
-    expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([]);
+    expect(f.controller.snapshot().versionNavigation.trail.prior).toEqual([]);
     await act(async () => {
       finish(ok({ items: [{ exact: f.older.exact, savedAt: f.older.savedAt }], nextCursor: 'late' }));
       await request;
@@ -303,7 +304,7 @@ test('a version page resolved before the new locale renders cannot install its m
     expect(f.controller.snapshot().versionLocale).toBe('fr');
     expect(f.controller.snapshot().versions).toBeNull();
     expect(f.controller.snapshot().historical).toBeNull();
-    expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([]);
+    expect(f.controller.snapshot().versionNavigation.trail.prior).toEqual([]);
     expect(f.controller.snapshot().selected?.source.revision).toBe(f.current);
   } finally {
     await f.dispose();

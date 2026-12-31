@@ -308,8 +308,12 @@ whole-book scan. Saved reading checkpoints retain their exact body identity. Do 
 different language body. Extend the existing native author-to-reader journey and mounted reader tests to prove
 published alternatives, fallback, exact-link preservation and access revocation; source presence alone is not parity.
 
-The optional language port makes one replacing page request of at most 20 native alternatives after explicit opening,
-with sparse More, exact failed-page Retry and First page. Selection performs one body-free native metadata choice,
+Opening the language chooser requests up to 20 native alternatives. Each page change replaces just that
+metadata. The shared [visited page controls](../../search/visited-page-navigation.tsx) retain up to eight
+earlier cursors and the number reached from the first page. An empty page can offer another page.
+After failure, Retry repeats the exact request and First page restarts the list. Keyboard focus follows
+the first choice, the available continuation or Retry while the reader stays in the chooser.
+Selection performs one body-free native metadata choice,
 then opens the resulting exact address through the ordinary reader. Prepared viewer and current-publication fences
 apply to both operations. Display controls add no body read or language inference. Caller preferences use the shared
 `@rezics/definitions/language` grammar and bounded exact-key order. The exact body fields in the

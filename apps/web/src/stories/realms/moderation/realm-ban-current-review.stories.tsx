@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -96,9 +97,9 @@ export const ErasedModeratorKeepsBanVisible: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_refresh() }));
-    await expect(canvas.getByRole('button', { name: m.realm_bans_previous() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
     await expect(canvas.getAllByText('Later window episode')[0]!).toBeVisible();
   },
 };
@@ -282,6 +283,6 @@ export const SparseBanWindow: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.realm_bans_empty())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.realm_bans_next() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName('next') })).toBeEnabled();
   },
 };

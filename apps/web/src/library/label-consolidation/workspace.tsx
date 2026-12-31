@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { currentShelfWorkContext } from '../shelf/shelf-work-context/context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
@@ -52,7 +53,7 @@ export function ConsolidationWorkspace({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [cataloguePage, setCataloguePage] = useState<Catalogue | null>(null);
-  const [catalogueRequest, setCatalogueRequest] = useState<{ query: string; cursor?: string } | null>(null);
+  const [catalogueRequest, setCatalogueRequest] = useState<{ query: string; pages: CursorPage[] } | null>(null);
   const [target, setTarget] = useState<LibraryLabelSummary | null>(null);
   const [visit, setVisit] = useState<ConsolidationVisit | null>(null);
   const [outcome, setOutcome] = useState<VisitOutcome | null>(null);
@@ -132,7 +133,9 @@ export function ConsolidationWorkspace({
     setOpen(false);
     launcher.current?.focus();
   };
-  async function loadTargets(request: { query: string; cursor?: string }) {
+  async function loadTargets({ query, pages = firstCursorPage() }: { query: string; pages?: CursorPage[] }) {
+    const cursor = pages.at(-1)?.cursor;
+    const request = { query, ...(cursor ? { cursor } : {}) };
     if (!current() || locking.current || visitRef.current || !admission.allowed('library_label.list')) return;
     const captured = envelope.capture('review');
     if (!captured) return;
@@ -140,7 +143,7 @@ export function ConsolidationWorkspace({
     const ticket = ++sequence.current;
     locking.current = true;
     setBusy(true);
-    setCatalogueRequest(request);
+    setCatalogueRequest({ query, pages });
     try {
       const response = await catalogue({ data: request });
       if (
@@ -201,10 +204,6 @@ export function ConsolidationWorkspace({
     setVisit(next);
     setOutcome(null);
     void perform(() => next.nextPage());
-  }
-  function moreTargets() {
-    if (cataloguePage?.state === 'loaded' && cataloguePage.next && catalogueRequest)
-      void loadTargets({ query: catalogueRequest.query, cursor: cataloguePage.next });
   }
   const selected = (entry: LabelShelfEntry) =>
     picked.some(
@@ -370,7 +369,10 @@ export function ConsolidationWorkspace({
             setCataloguePage(null);
           }}
           onSearch={() => void loadTargets({ query })}
-          onMoreTargets={moreTargets}
+          onTargetPage={(pages) => {
+            if (cataloguePage?.state === 'loaded' && catalogueRequest && catalogueRequest.query === query)
+              void loadTargets({ query, pages });
+          }}
           onRetryTargets={() => {
             if (catalogueRequest) void loadTargets(catalogueRequest);
           }}

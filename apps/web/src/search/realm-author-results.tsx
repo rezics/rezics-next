@@ -1,5 +1,8 @@
 import { AuthorOrder, ContributionLink } from '../accounts/public-profile/contribution-windows/author-navigation';
 import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
+import { useRouter } from '@tanstack/react-router';
+import type { PageTrail } from './visited-pages';
+import { VisitedPageNavigation } from './visited-page-navigation';
 import { ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -10,11 +13,14 @@ export function RealmAuthorResults({
   locale,
   fields,
   result,
+  trail,
 }: {
   locale: Locale;
   fields: RealmAuthorFields;
   result: RealmAuthorResult;
+  trail?: PageTrail;
 }) {
+  const router = useRouter({ warn: false });
   const options = { locale };
   const self = fields.scope === 'self';
   const base = {
@@ -94,20 +100,18 @@ export function RealmAuthorResults({
                 : { kind: 'empty' }
         }
         navigation={
-          (result.next || fields.cursor) && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {fields.cursor && restart}
-              {result.next && (
-                <ContributionLink
-                  className="ms-auto inline-flex min-h-11 items-center gap-2 text-primary underline"
-                  href={realmAuthorHref(locale, { ...first, cursor: result.next })}
-                >
-                  {m.public_account_next({}, options)}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </ContributionLink>
-              )}
-            </div>
-          )
+          <VisitedPageNavigation
+            trail={trail}
+            locale={locale}
+            section={self ? result.realmTitle : m.search_results({}, options)}
+            current={fields.cursor}
+            offered={result.next}
+            href={(cursor) => realmAuthorHref(locale, { ...first, ...(cursor ? { cursor } : {}) })}
+            onMove={({ href }) => {
+              if (!router) return false;
+              router.history.push(href);
+            }}
+          />
         }
       />
       {self && (

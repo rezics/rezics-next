@@ -154,6 +154,8 @@ export const StartAgain: Story = {
     await canvas.findByRole('link', { name: bookSummary(bookEditions[0]!.id, locale).label.value });
     await expect(router?.state.location.publicHref).toBe(firstWindow(bookSummary(book.id, locale).label.value));
     await expect(canvas.queryByText(m.literary_visit_currentness())).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.search_window_previous() })).toBeNull();
+    await expect(
+      canvas.queryByRole('link', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
+    ).toBeNull();
   },
 };

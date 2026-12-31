@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import type { RealmDiscussionSubjectsPage, RealmDiscussionSubjectsQuery } from '@rezics/client';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -103,7 +104,20 @@ async function mount(initial = selected) {
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
-  const link = (key: string) => host.querySelector<HTMLAnchorElement>(`[data-history-return-key="${key}"]`);
+  const link = (key: string) => {
+    const [, group, action] = /^(directory|results)-(start|previous|next)$/.exec(key) ?? [];
+    if (!group) return host.querySelector<HTMLAnchorElement>(`[data-history-return-key="${key}"]`);
+    const section = host
+      .querySelector(`[data-discovery-heading="${group === 'directory' ? 'classification' : 'results'}"]`)
+      ?.closest('section');
+    const matches = visitedPageName(action === 'start' ? 'first' : action === 'previous' ? 'previous' : 'next');
+    return (
+      [...(section?.querySelectorAll<HTMLAnchorElement>('nav a') ?? [])].find((link) => {
+        const name = link.getAttribute('aria-label') ?? '';
+        return matches(name) && (action !== 'previous' || !visitedPageName('first')(name));
+      }) ?? null
+    );
+  };
   async function settle() {
     for (let i = 0; i < 20; i++) {
       await act(async () => {
@@ -137,7 +151,7 @@ async function mount(initial = selected) {
       expect(opener.isConnected).toBe(false);
       expect(reads.length).toBe(count + 1);
       if (!failure) {
-        const target = opener.dataset.discoveryFocus;
+        const target = opener.dataset.discoveryFocus ?? (key.startsWith('directory-') ? 'classification' : 'results');
         expect(document.activeElement).toBe(host.querySelector(`[data-discovery-heading="${target}"]`));
       }
     },
@@ -184,8 +198,8 @@ test('a remounted Classification route keeps each previous window while the sele
     expect(link('results-previous')).toBeNull();
     await follow('directory-next');
     await follow('results-next');
-    expect(link('directory-previous')?.textContent).toBe(m.realm_linked_previous());
-    expect(link('results-previous')?.textContent).toBe(m.realm_linked_previous_results());
+    expect(link('directory-previous')?.title).toBe(m.library_window_number({ page: 2 }));
+    expect(link('results-previous')?.title).toBe(m.library_window_number({ page: 2 }));
     expect(link('directory-previous')?.getAttribute('href')).toBe(
       `${selected}&directoryCursor=more_subjects&threadCursor=last_notes`,
     );

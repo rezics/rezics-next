@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -40,8 +41,11 @@ async function mount() {
     );
   };
   const settle = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label)
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
     await settle();
@@ -81,8 +85,8 @@ test('recording visit returns to its exact current stream, Context and row; Prev
     expect(returned.searchParams.get('musicReturnStream')).toBe('forward:schema:track');
     expect(returned.searchParams.get('musicReturnHolder')).toBe(releaseId);
     expect(returned.searchParams.get('musicReturnStatement')).toBeTruthy();
-    await ui.click(m.work_parts_more());
-    await ui.click(m.album_tracks_previous());
+    await ui.click(pageButton(ui.host, 'next')!);
+    await ui.click(pageButton(ui.host, 'previous')!);
     expect(addresses.at(-1)).toEqual({ ...musicAddress, stream: 'forward:schema:track' });
     expect(ui.host.querySelectorAll('[data-slot="music-release-row"]').length).toBe(2);
 

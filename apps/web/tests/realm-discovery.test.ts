@@ -98,7 +98,7 @@ test('the assigned real current-authorized journey binds its native source while
     expect(calls).toHaveLength(1);
     const emptyPage = render(sparse, sort);
     expect(emptyPage).toContain(m.realm_discovery_page_empty({}, { locale: 'en' }));
-    expect(emptyPage).toContain(m.realm_discovery_continue({}, { locale: 'en' }));
+    expect(emptyPage).toContain(m.library_window_number({ page: 2 }, { locale: 'en' }));
     expect(emptyPage).not.toContain(m.realm_discovery_empty({}, { locale: 'en' }));
     const ready = await loadRealmDiscovery(client, { sort, limit: 2, cursor });
     expect(ready).toEqual({ kind: 'ready', realms: [card], next: null });

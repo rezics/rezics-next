@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { expect, screen, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -153,7 +154,7 @@ export const LongList: Story = {
   name: 'Access across two pages',
   render: () => settings(undefined, exampleAccountId, true),
   play: async ({ canvas }) => {
-    await canvas.findByRole('button', { name: m.access_next_page() });
+    await canvas.findByRole('button', { name: visitedPageName('next') });
   },
 };
 export const Recipient: Story = {

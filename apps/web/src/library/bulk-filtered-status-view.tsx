@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { OperationItem } from './bulk-operation-item';
 import { OperationDetailsLink, OperationTime } from './bulk-operation-presentation';
@@ -448,21 +450,14 @@ function FilteredStatusForm({
                   );
                 })}
               </ol>
-              {result.page.next ? (
-                <Button
-                  className="ui-control-sm"
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!canRead || busy}
-                  onClick={(event) => {
-                    captureFocusIntent('read', event.currentTarget);
-                    void journey?.read(result.page.next!);
-                  }}
-                >
-                  {m.library_filtered_status_more()}
-                </Button>
-              ) : null}
+              <VisitedPageNavigation
+                section={m.library_filtered_status_heading()}
+                busy={!canRead || !!busy}
+                {...cursorPageNavigation(state?.pages ?? firstCursorPage(), result.page.next, (pages, trigger) => {
+                  captureFocusIntent('read', trigger);
+                  void journey?.read(pages.at(-1)?.cursor);
+                })}
+              />
             </>
           ) : null}
         </div>

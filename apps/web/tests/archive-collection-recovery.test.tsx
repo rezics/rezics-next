@@ -428,6 +428,14 @@ function button(host: HTMLElement, text: string): HTMLButtonElement {
   return result!;
 }
 
+function pageButton(host: HTMLElement, page: number) {
+  const result = [...host.querySelectorAll<HTMLButtonElement>('nav button')].find(
+    (item) => item.textContent === String(page),
+  );
+  expect(result).toBeTruthy();
+  return result!;
+}
+
 async function click(element: Element) {
   await act(async () => {
     if (element instanceof window.HTMLInputElement) element.click();
@@ -670,22 +678,22 @@ test('mounted recovery navigates independent native windows, revises selection, 
   const view = await mount(fake.port);
   try {
     await uploadSmallFile(view.host);
-    await keyboardClick(button(view.host, m.library_archive_recovery_next_page()));
+    await keyboardClick(pageButton(view.host, 2));
     expect(view.host.textContent).toContain('Private reading collection');
     expect(window.document.activeElement?.id).toBe('recovery-collections-title');
-    await click(button(view.host, m.library_archive_recovery_next_page()));
+    await click(pageButton(view.host, 3));
     expect(view.host.textContent).toContain(m.library_archive_recovery_no_collection_window());
-    await click(button(view.host, m.library_window_previous()));
+    await click(pageButton(view.host, 2));
     expect(view.host.textContent).toContain('Private reading collection');
-    await click(button(view.host, m.library_archive_recovery_first_page()));
+    await click(pageButton(view.host, 1));
     expect(view.host.textContent).toContain(m.library_archive_recovery_no_collection_window());
-    await click(button(view.host, m.library_archive_recovery_next_page()));
+    await click(pageButton(view.host, 2));
     await click(button(view.host, m.library_archive_recovery_choose_collection()));
     let rows = [...view.host.querySelectorAll('input[type=checkbox][aria-label]')];
     expect(rows).toHaveLength(1);
     expect(view.host.textContent).toContain('First archived note');
     await click(rows[0]!);
-    await click(button(view.host, m.library_archive_recovery_next_page()));
+    await click(pageButton(view.host, 2));
     expect(view.host.textContent).toContain(m.library_archive_recovery_unavailable());
     expect(fake.calls.reviews).toHaveLength(0);
     expect(fake.calls.applies).toHaveLength(0);
@@ -694,15 +702,15 @@ test('mounted recovery navigates independent native windows, revises selection, 
     expect(rows).toHaveLength(1);
     expect(view.host.textContent).toContain('Second archived note');
     await click(rows[0]!);
-    await click(button(view.host, m.library_archive_recovery_next_page()));
+    await click(pageButton(view.host, 3));
     expect(view.host.textContent).toContain('Third archived note');
     rows = [...view.host.querySelectorAll('input[type=checkbox][aria-label]')];
     await click(rows[0]!);
-    await click(button(view.host, m.library_window_previous()));
+    await click(pageButton(view.host, 2));
     rows = [...view.host.querySelectorAll('input[type=checkbox][aria-label]')];
     expect(rows[0]?.checked).toBe(true);
     await click(rows[0]!);
-    await click(button(view.host, m.library_archive_recovery_first_page()));
+    await click(pageButton(view.host, 1));
     rows = [...view.host.querySelectorAll('input[type=checkbox][aria-label]')];
     expect(rows[0]?.checked).toBe(true);
     const count = m.library_archive_recovery_selection_count({ count: 2, maximum: '1,000' });
@@ -743,14 +751,13 @@ test('mounted recovery navigates independent native windows, revises selection, 
     expect(view.host.textContent).toContain(m.library_archive_recovery_effect_applied());
     expect(view.host.textContent).toContain(m.library_archive_recovery_effect_unresolved());
     expect(view.host.querySelector('a[href*="/collections/"]')?.getAttribute('href')).toContain(receivingCollectionId);
-    await click(button(view.host, m.library_archive_recovery_next_results()));
+    await click(pageButton(view.host, 2));
     expect(view.host.querySelector('[data-recovery-state="complete"]')).toBeTruthy();
     await click(button(view.host, m.library_archive_recovery_read_outcomes()));
-    await click(button(view.host, m.library_archive_recovery_next_results()));
+    await click(pageButton(view.host, 2));
     expect(view.host.textContent).toContain(m.library_archive_recovery_no_outcomes());
-    await click(button(view.host, m.library_window_previous()));
-    await click(button(view.host, m.library_archive_recovery_first_page()));
-    await click(button(view.host, m.library_archive_recovery_next_results()));
+    await click(pageButton(view.host, 1));
+    await click(pageButton(view.host, 2));
     expect(view.router.state.location.search).toEqual({});
     expect(view.router.state.location.hash).toBe('');
     expect(fake.calls.collections.map((query) => (query as { cursor?: string }).cursor ?? null)).toEqual([
@@ -774,7 +781,6 @@ test('mounted recovery navigates independent native windows, revises selection, 
       'results-2',
       null,
       'results-2',
-      null,
       null,
       'results-2',
     ]);
@@ -877,7 +883,12 @@ test('one native page and one bounded apply keep request counts constant as unre
       const fake = fakePort({ sourceRecordCount });
       fake.port.occurrences = async (_id, _collectionId, query) => {
         fake.calls.occurrences.push(structuredClone(query));
-        return { kind: 'ok', value: occurrencesPage(rows) };
+        const next = !query.cursor
+          ? 'deep/native/cursor'
+          : query.cursor === 'deep/native/cursor'
+            ? 'terminal/native/cursor'
+            : null;
+        return { kind: 'ok', value: occurrencesPage(rows, next) };
       };
       const journeyVisit = visit();
       const { createArchiveCollectionRecoveryJourney } =
@@ -1165,14 +1176,11 @@ test('presentation outcomes stay separate from complete membership in all four n
             page: null,
             receiving: null,
             busy: false,
-            canPrevious: false,
             onRead: () => {},
-            onFirst: () => {},
-            onPrevious: () => {},
-            onNext: () => {},
+            onPage: () => {},
             receivingWindow: emptyReceivingReadWindow(),
             receivingBusy: false,
-            receivingActions: { onFirst: () => {}, onPrevious: () => {}, onNext: () => {}, onRetry: () => {} },
+            receivingActions: { onPage: () => {}, onRetry: () => {} },
           }),
         ),
       );
@@ -1264,21 +1272,22 @@ test('a cursor window retains eight predecessors and abandons a forward branch a
     window = commitRecoveryRead(window, target);
   }
   expect(window.current).toBe('cursor-12');
-  expect(window.previous).toHaveLength(8);
-  expect(window.previous[0]).toBe('cursor-4');
+  expect(window.trail.prior).toHaveLength(8);
+  expect(window.trail.prior[0]).toBe('cursor-4');
 
-  const previous = recoveryReadTarget(window, 'previous', admission)!;
-  expect(previous.cursor).toBe('cursor-11');
+  const previous = recoveryReadTarget(window, 'previous', admission, 'cursor-7')!;
+  expect(previous.cursor).toBe('cursor-7');
   window = commitRecoveryRead({ ...window, staged: previous }, previous);
   const branch = recoveryReadTarget(window, 'next', admission, 'new-branch-12')!;
   window = commitRecoveryRead({ ...window, staged: branch }, branch);
   expect(window.current).toBe('new-branch-12');
-  expect(window.previous.at(-1)).toBe('cursor-11');
-  expect(window.previous).not.toContain('cursor-12');
+  expect(window.trail.page).toBe(9);
+  expect(window.trail.prior.at(-1)).toBe('cursor-7');
+  expect(window.trail.prior).not.toContain('cursor-12');
   const first = recoveryReadTarget(window, 'first', admission)!;
   expect(first.cursor).toBeNull();
   window = commitRecoveryRead(window, first);
-  expect(window.previous).toEqual([]);
+  expect(window.trail.prior).toEqual([]);
 });
 
 afterAll(async () => {
@@ -1329,6 +1338,10 @@ function deferredReceiving() {
 
 test('three Collection addresses, sparse continuation and exact retry keep the outcome frontier and sealed review independent', async () => {
   const fake = fakePort();
+  fake.port.outcomes = async (_id, query) => {
+    fake.calls.outcomes.push(structuredClone(query));
+    return { kind: 'ok', value: outcomesPage('partial', query.cursor ? null : 'native/outcome-frontier') };
+  };
   const second = 'native/second?opaque=+%2F';
   const third = 'native/third==#unchanged';
   const pages = new Map<string | undefined, ReceivingCollectionReadback>([
@@ -1353,7 +1366,7 @@ test('three Collection addresses, sparse continuation and exact retry keep the o
     await journey.readReceivingCollection(second);
     expect(journey.snapshot().receivingWindow).toMatchObject({
       displayed: { collectionId: receivingCollectionId, cursor: second },
-      previous: [null],
+      trail: { page: 2, prior: [undefined] },
     });
     await journey.readReceivingCollection(third);
     expect(journey.snapshot()).toMatchObject({
@@ -1362,7 +1375,7 @@ test('three Collection addresses, sparse continuation and exact retry keep the o
         displayed: { cursor: second },
         requested: { cursor: third },
         failure: 'unavailable',
-        previous: [null],
+        trail: { page: 2, prior: [undefined] },
       },
     });
     await journey.retryReceivingCollection();
@@ -1370,13 +1383,12 @@ test('three Collection addresses, sparse continuation and exact retry keep the o
       displayed: { cursor: third },
       requested: null,
       failure: null,
-      previous: [null, second],
+      trail: { page: 3, prior: [undefined, second] },
     });
-    await journey.previousReceivingCollection();
-    await journey.previousReceivingCollection();
+    await journey.readReceivingCollection(second, 'previous');
     await journey.readReceivingCollection();
     expect(fake.calls.readbacks).toEqual(
-      [undefined, second, third, third, second, undefined, undefined].map((cursor) => ({
+      [undefined, second, third, third, second, undefined].map((cursor) => ({
         id: receivingCollectionId,
         cursor,
       })),
@@ -1388,33 +1400,38 @@ test('three Collection addresses, sparse continuation and exact retry keep the o
     expect(fake.calls.applies).toHaveLength(1);
     expect(fake.calls.outcomes).toHaveLength(2);
     const reading = journey.snapshot().receivingWindow;
-    await journey.previousOutcomes();
+    await journey.loadOutcomes();
     expect(journey.snapshot().receivingWindow).toBe(reading);
   } finally {
     journey.retire();
   }
 });
 
-test('Collection Back retains only eight observed predecessors and First rereads its explicit address', async () => {
+test('The receiving Collection permits direct access only to retained pages or page one', async () => {
   const fake = fakePort();
   fake.port.receivingCollection = async (id, cursor) => {
     fake.calls.readbacks.push({ id, cursor });
-    return { kind: 'ok', value: receivingPage() };
+    const ordinal = cursor ? Number(cursor.slice(7)) : 0;
+    return { kind: 'ok', value: receivingPage('Current page', 'opaque-' + (ordinal + 1)) };
   };
   const journey = await appliedJourney(fake);
   try {
     await journey.readReceivingCollection();
     for (let index = 1; index <= 12; index++) await journey.readReceivingCollection(`opaque-${index}`);
-    expect(journey.snapshot().receivingWindow.previous).toEqual(
+    expect(journey.snapshot().receivingWindow.trail.prior).toEqual(
       Array.from({ length: 8 }, (_, index) => `opaque-${index + 4}`),
     );
-    for (let index = 0; index < 8; index++) await journey.previousReceivingCollection();
-    expect(journey.snapshot().receivingWindow).toMatchObject({ displayed: { cursor: 'opaque-4' }, previous: [] });
+    await journey.readReceivingCollection('opaque-4', 'previous');
+    expect(journey.snapshot().receivingWindow.trail.page).toBe(5);
+    expect(journey.snapshot().receivingWindow).toMatchObject({
+      displayed: { cursor: 'opaque-4' },
+      trail: { prior: [] },
+    });
     const reads = fake.calls.readbacks.length;
-    await journey.previousReceivingCollection();
+    await journey.readReceivingCollection('opaque-3', 'previous');
     expect(fake.calls.readbacks).toHaveLength(reads);
     await journey.readReceivingCollection();
-    expect(journey.snapshot().receivingWindow).toMatchObject({ displayed: { cursor: null }, previous: [] });
+    expect(journey.snapshot().receivingWindow).toMatchObject({ displayed: { cursor: null }, trail: { prior: [] } });
     expect(fake.calls.readbacks.at(-1)).toEqual({ id: receivingCollectionId, cursor: undefined });
   } finally {
     journey.retire();
@@ -1431,7 +1448,11 @@ test('destination replacement retires coordinates and late responses; a newer sa
     const replacement = '00000000-0000-4000-8000-000000000099';
     fake.port.status = async () => ({ kind: 'ok', value: status('partial', { collectionId: replacement }) });
     await journey.readStatus();
-    expect(journey.snapshot().receivingWindow).toMatchObject({ displayed: null, requested: null, previous: [] });
+    expect(journey.snapshot().receivingWindow).toMatchObject({
+      displayed: null,
+      requested: null,
+      trail: { prior: [] },
+    });
     const newer = deferredReceiving();
     fake.port.receivingCollection = () => newer.promise;
     const superseded = journey.readReceivingCollection();
@@ -1465,7 +1486,7 @@ test.each(['restart', 'expire', 'retire'] as const)(
       await reading;
       expect(journey.snapshot()).toMatchObject({
         receiving: null,
-        receivingWindow: { displayed: null, requested: null, previous: [], loading: false },
+        receivingWindow: { displayed: null, requested: null, trail: { prior: [] }, loading: false },
       });
     } finally {
       journey.retire();

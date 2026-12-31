@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -667,18 +668,18 @@ test('terminal empty ready population directory settles once without replacing i
   });
   expect(paths('/ratings/populations')).toHaveLength(reads);
   expect(reads).toBe(1);
-  expect(button(m.rating_population_next()).disabled).toBe(true);
+  expect(pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')).toBeUndefined();
   expect(host.querySelector('[data-slot="rating-populations"]')?.getAttribute('aria-busy')).not.toBe('true');
 });
 
 test('Actual bounded population directory/selection/labels/aggregates and mounted reader lifetime closure', async () => {
   sparse = true;
   await paint();
-  await until(() => button(m.rating_population_next()) !== undefined);
+  await until(() => pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')! !== undefined);
   expect(boxes()).toHaveLength(0);
   expect(paths('/ratings/populations')).toHaveLength(1);
   await act(async () => {
-    const next = button(m.rating_population_next());
+    const next = pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')!;
     next.focus();
     next.click();
     await tick();
@@ -736,14 +737,16 @@ test('Actual bounded population directory/selection/labels/aggregates and mounte
   );
   aggregateFailed = false;
   await act(async () => {
-    const restart = button(m.rating_population_restart());
+    const restart = pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'first')!;
     restart.focus();
     restart.click();
     await tick();
   });
   await until(() => boxes().length === 0);
   expect(paths('/ratings/populations')).toHaveLength(before + 1);
-  expect(document.activeElement).toBe(button(m.rating_population_next()));
+  expect(document.activeElement).toBe(
+    pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')!,
+  );
 });
 
 for (const replacement of [

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { IdentifierDetail } from '../../resource-identifier';
 import { ScreenPartCreation } from './screen-part-actions';
 import { ResourceDetails } from '../../resource-details';
@@ -123,6 +125,7 @@ function WorkPartsPageLive({
   const running = useRef(false);
   const session = useRef<string | undefined>(undefined);
   const cursor = useRef<string | undefined>(undefined);
+  const trail = useRef<PageTrail>(startTrail(undefined));
   const read = page ?? (query.data?.ok ? query.data : undefined);
   const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
   const concealed = !!error || (!page && query.isError);
@@ -150,7 +153,11 @@ function WorkPartsPageLive({
     if (closing) returnToSource(closing);
   }, [drafts]);
   const title = pickText(read?.public.subject.labels ?? {}, locale);
-  async function load(key = stream?.key, next?: string, event?: MouseEvent<HTMLButtonElement>) {
+  async function load(
+    key = stream?.key,
+    next?: string,
+    event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
+  ) {
     if (!slice.active()) return;
     // A new read action cancels orientation even when the transport is already busy.
     readFocus.cancel();
@@ -194,6 +201,10 @@ function WorkPartsPageLive({
       }
       setPage(value);
       session.current = value.session ?? session.current;
+      trail.current =
+        next && key === stream?.key
+          ? advanceTrail(trail.current, cursor.current, next, trail.current.prior.includes(next) ? 'previous' : 'next')
+          : startTrail(next);
       cursor.current = next;
       setFailure(undefined);
       setPart([]);
@@ -759,26 +770,17 @@ function WorkPartsPageLive({
                       />
                     </div>
                   )}
-                <div className="flex flex-wrap gap-2">
-                  {read.next && (
-                    <Button
-                      className={actionClassName}
-                      variant="outline"
-                      disabled={busy}
-                      onClick={(event) => void load(stream.key, read.next ?? undefined, event)}
-                    >
-                      {m.work_parts_more({}, o)}
-                    </Button>
-                  )}
-                  <Button
-                    className={actionClassName}
-                    variant="outline"
-                    disabled={busy}
-                    onClick={(event) => void load(stream.key, undefined, event)}
-                  >
-                    {m.work_parts_restart({}, o)}
-                  </Button>
-                </div>
+                <VisitedPageNavigation
+                  section={m.work_parts_title({}, o)}
+                  locale={locale}
+                  current={cursor.current}
+                  trail={trail.current}
+                  offered={read.next}
+                  busy={busy}
+                  onSelect={(cursor, _action, trigger, keyboard) =>
+                    void load(stream.key, cursor, { currentTarget: trigger, detail: keyboard ? 0 : 1 })
+                  }
+                />
                 <section className="space-y-3 border-t border-border pt-4">
                   <h2
                     ref={addHeading}

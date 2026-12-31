@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -911,7 +912,7 @@ test('catalogue editors retain only their original live reader, exact address an
     const positionSelector = 'input[id$="qualifier-0"]';
     await input(positionSelector, '3');
     const firstCorrection = ui.host.querySelector(positionSelector)!;
-    await ui.click(m.work_parts_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     await ui.until(() => ui.host.textContent!.includes('Volume Ten'));
     await ui.click(m.work_parts_correct());
     expect(ui.host.contains(firstCorrection)).toBe(true);
@@ -972,7 +973,7 @@ test('catalogue editors retain only their original live reader, exact address an
         await ui.update(signedIn(replacement));
         await ui.until(() => ui.buttons(m.work_parts_correct()).length > 0);
       } else {
-        await ui.click(m.work_parts_more());
+        await act(async () => pageButton(ui.host, 'next')!.click());
         await ui.until(() => ui.host.textContent!.includes('Volume Ten'));
       }
       const partsCount = retiringParts.calls.length;

@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
@@ -202,9 +203,7 @@ test('composed Character keeps names, traits, appearances, credits, exact Work/P
       expect(host.textContent).toContain('STEINS;GATE');
       expect(host.textContent).toContain('今井麻美');
       expect(host.textContent).toContain('Amadeus');
-      const next = [...host.querySelectorAll('button')].find(
-        (button) => button.textContent === m.subject_connections_next({}, { locale }),
-      )!;
+      const next = pageButton(host, 'next', { locale })!;
       await act(async () => next.click());
       expect(calls.at(-1)?.selection?.characters?.cursor).toBe('native-next');
       expect(host.textContent).toContain('STEINS;GATE 0');

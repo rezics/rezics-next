@@ -141,7 +141,7 @@ export function PaymentReferenceDraftNavigation({
       const element = node?.nodeType === 1 ? (node as Element) : node?.parentElement;
       const anchor = element?.closest<HTMLAnchorElement>('a[href]');
       if (!anchor || anchor.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
-      if (protectedClick && anchor.hasAttribute('data-statement-router-link')) return;
+      if (protectedClick && anchor.closest('[data-statement-router-link]')) return;
       const destination = sameOriginDocumentDestination(anchor, event, window.location.href);
       if (!destination) return;
       event.preventDefault();
@@ -204,7 +204,12 @@ export function PaymentReferenceDraftNavigation({
               <AlertDialogCancel className="ui-control" ref={stayButton} type="button" onClick={() => choose(false)}>
                 {m.payment_reference_draft_navigation_stay()}
               </AlertDialogCancel>
-              <AlertDialogAction className="ui-control" type="button" variant="destructive" onClick={() => choose(true)}>
+              <AlertDialogAction
+                className="ui-control"
+                type="button"
+                variant="destructive"
+                onClick={() => choose(true)}
+              >
                 {m.payment_reference_draft_navigation_discard()}
               </AlertDialogAction>
             </AlertDialogFooter>

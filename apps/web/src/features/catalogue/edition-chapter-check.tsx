@@ -8,6 +8,8 @@ import { sameOpeningEstimate } from '../../books/reader/estimate-comparison';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
+import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { amountOf, editCountStatement } from './book-counts';
 import { catalogueReturnFocus } from './catalogue-return-focus';
 import { useEditorLifetime } from './editor-lifetime';
@@ -164,6 +166,12 @@ export function EditionChapterCheck({
     } else set({ kind: 'failed' });
   }
   const page = state.kind === 'page' ? state.page : null;
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([lifetime.reader, locale, edition]),
+    page?.cursor ?? undefined,
+    page?.nextCursor ?? null,
+    page ? 'ready' : state.kind === 'loading' ? 'pending' : 'reset',
+  );
   const peers =
     page &&
     identityPeers(
@@ -262,12 +270,17 @@ export function EditionChapterCheck({
                 {m.book_count_serial_refresh({}, o)}
               </Button>
             )}
-            {page?.nextCursor && (
-              <Button type="button" variant="outline" className={button} onClick={() => load(page.nextCursor)}>
-                {m.book_reader_catalogues_more({}, o)}
-              </Button>
+            {page && (
+              <VisitedPageNavigation
+                section={m.book_reader_catalogues_heading({}, o)}
+                locale={locale}
+                current={page.cursor ?? undefined}
+                offered={page.nextCursor}
+                trail={trail}
+                onSelect={(cursor) => void load(cursor ?? null)}
+              />
             )}
-            {(page?.cursor || state.kind === 'failed') && (
+            {state.kind === 'failed' && (
               <Button type="button" variant="outline" className={button} onClick={() => load(null)}>
                 {m.book_reader_catalogues_first({}, o)}
               </Button>

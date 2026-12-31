@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -131,7 +132,7 @@ test.each([undefined, defaultReader])(
           const fact = mounted.host.querySelector('[data-game-current-assertion]');
           expect(fact).not.toBeNull();
           const disclosure = await mounted.disclose(m.subject_editions());
-          if (pending) await mounted.click(m.work_parts_more());
+          if (pending) await mounted.click(pageButton(disclosure, 'next')!);
           else await mounted.click(m.game_reader_inspect());
           const selected = mounted.host.querySelector('[data-slot="game-edition-inspection"]');
           if (!pending) expect(selected).not.toBeNull();
@@ -218,8 +219,8 @@ test('Subject Album shows page facts before native Editions, retries its exact a
     const credits = album().querySelector('[data-slot="profile-group-credits"]');
     reply = Response.json({}, { status: 503 });
     await settle(() => {
-      editionButton(window(), m.music_context_next_page()).click();
-      editionButton(window(), m.music_context_next_page()).click();
+      pageButton(window(), 'next')!.click();
+      pageButton(window(), 'next')!.click();
     });
     expect(window().textContent).toContain(m.music_context_last_good());
     expect(window().textContent).toContain(m.album_tracks_unavailable());
@@ -230,20 +231,20 @@ test('Subject Album shows page facts before native Editions, retries its exact a
     await mounted.click(m.music_context_retry_page());
     expect(window().textContent).toContain(m.music_context_empty_page());
     expect(window().textContent).toContain(m.work_parts_pending());
-    expect(editionButton(window(), m.music_context_next_page()).disabled).toBe(false);
+    expect(pageButton(window(), 'next')?.disabled).toBe(false);
     const rows = [editionRow('Z vinyl', '02'), editionRow('A digital', '03')];
     reply = Response.json({ links: rows, next: null, freshness: { caught_up: true } });
-    await mounted.click(m.music_context_next_page());
+    await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'next')!);
     expect(Array.from(window().querySelectorAll('a'), (link) => link.textContent)).toEqual(['Z vinyl', 'A digital']);
     expect(window().querySelector('a')?.getAttribute('target')).toBeNull();
     expect(window().textContent).toContain(m.album_tracks_current());
-    expect(editionButton(window(), m.music_context_next_page()).disabled).toBe(true);
+    expect(pageButton(window(), 'next')).toBeUndefined();
     reply = Response.json(sparse);
-    await mounted.click(m.music_context_previous_page());
+    await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'previous')!);
     reply = Response.json({ links: [row], next: 'opaque:album/?+曲', freshness: { caught_up: false } });
-    await mounted.click(m.music_context_previous_page());
+    await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'previous')!);
     expect(window().querySelector('a')?.textContent).toBe('Japan CD');
-    expect(editionButton(window(), m.music_context_previous_page()).disabled).toBe(true);
+    expect(pageButton(window(), 'previous')).toBeUndefined();
     expect(
       calls
         .filter((url) => url.pathname.endsWith('/links'))
@@ -283,11 +284,13 @@ test('Album Previous rereads only the bounded address history without retaining 
   const mounted = await mount(pageFor(fixture.publicRead, fixture.release));
   try {
     const facts = mounted.host.querySelector('[data-slot="profile-group-credits"]');
-    for (let index = 0; index < albumEditionHistoryLimit + 2; index++) await mounted.click(m.music_context_next_page());
-    for (let index = 0; index < albumEditionHistoryLimit; index++) await mounted.click(m.music_context_previous_page());
+    for (let index = 0; index < albumEditionHistoryLimit + 2; index++)
+      await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'next')!);
+    for (let index = 0; index < albumEditionHistoryLimit; index++)
+      await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'previous')!);
     const window = mounted.host.querySelector('[data-slot="music-album-editions"]')!;
     expect(window.querySelector('a')?.textContent).toBe('Edition 2');
-    expect(editionButton(window, m.music_context_previous_page()).disabled).toBe(true);
+    expect(pageButton(window, 'previous')).toBeUndefined();
     expect(calls.map((address) => address.cursor)).toEqual([
       undefined,
       ...Array.from({ length: 10 }, (_, index) => `opaque:/+曲:${index + 1}`),
@@ -309,7 +312,7 @@ test.each(['withheld', 'invalid'] as const)(
         : { ok: true, admitted: true, rows: [editionRow('Japan CD')], next: 'opaque:next', caughtUp: true };
     const mounted = await mount(pageFor(fixture.publicRead, fixture.release));
     try {
-      await mounted.click(m.music_context_next_page());
+      await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'next')!);
       const window = mounted.host.querySelector('[data-slot="music-album-editions"]')!;
       expect(window.textContent).toContain(
         reason === 'withheld' ? m.music_reader_denied() : m.music_context_invalid_address(),
@@ -350,7 +353,8 @@ test.each(
     try {
       await mounted.renderContent(<MusicAlbumOverview {...props} />);
       expect(mounted.host.textContent).toContain('The Harbour Ensemble');
-      if (continuation) await mounted.click(m.music_context_next_page());
+      if (continuation)
+        await mounted.click(pageButton(mounted.host.querySelector('[data-slot=music-album-editions]')!, 'next')!);
       const next = {
         ...props,
         ...(replacement === 'session'
@@ -394,7 +398,7 @@ test.each(
       expect(mounted.host.textContent).not.toContain('Retired edition');
       if (replacement === 'source') {
         expect(mounted.host.textContent).toContain(m.music_context_empty_page());
-        expect(editionButton(mounted.host, m.music_context_previous_page()).disabled).toBe(true);
+        expect(pageButton(mounted.host, 'previous')).toBeUndefined();
       } else if (replacement === 'withdrawal') expect(mounted.host.textContent).toBe('');
       else {
         expect(mounted.host.querySelector('[data-slot="music-album-reader"]')).toBeNull();

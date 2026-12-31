@@ -26,6 +26,7 @@ import {
 } from './discovery';
 import { useAssetInspection } from './asset-result';
 import { FeedRows } from '../features/feed/feed-results';
+import { isBookShelf } from '../features/feed/home-work-library/action';
 import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
 import { RealmEntryControls } from './realm-entry/controls';
@@ -76,7 +77,10 @@ function ViewerFactsRow({
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
-  const state = row.entry.state === 'present' ? readerStateText(type, row.entry.entryState ?? '', locale) : null;
+  const state =
+    !isBookShelf(type) && row.entry.state === 'present'
+      ? readerStateText(type, row.entry.entryState ?? '', locale)
+      : null;
   const score = row.vote.state === 'present' && question ? displayRating(row.vote.units, question.scale) : null;
   if (!state && score === null) return null;
   return (
@@ -189,6 +193,9 @@ export function DiscoveryResults({
   renderPersonal,
   librarySignedIn,
   publicationRange,
+  ratingOrder,
+  matchedBookTagIds,
+  peerHits,
   scopeType,
   creditRoleLabels,
   emptyAction,
@@ -199,6 +206,9 @@ export function DiscoveryResults({
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   publicationRange?: boolean | undefined;
+  ratingOrder?: boolean | undefined;
+  matchedBookTagIds?: readonly string[] | undefined;
+  peerHits?: readonly ResultHit[] | undefined;
   scopeType?: string | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -260,7 +270,7 @@ export function DiscoveryResults({
     );
   }
   const { hits: subjects, hitTypes: kinds } = discoverySubjects(state.page);
-  const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
+  const titles = resultTitles(peerHits ?? subjects, { locale, yearProperties, factDefinitions });
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
   return (
@@ -359,8 +369,10 @@ export function DiscoveryResults({
                 titles={titles}
                 librarySignedIn={librarySignedIn}
                 publicationRange={publicationRange}
+                ratingOrder={ratingOrder}
+                matchedBookTagIds={matchedBookTagIds}
                 scopeType={scopeType}
-                entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
+                entry={facts?.subjectId === hit.key.id ? facts.entry : undefined}
                 hit={subjectRow(hit)}
                 inspectAsset={
                   inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href, subjects))

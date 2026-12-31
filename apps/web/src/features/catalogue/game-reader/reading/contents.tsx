@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -35,7 +37,7 @@ export type GameContentProps = {
   release?: GameDefinitions | undefined;
   visitHref?: string | undefined;
 };
-type Pages = (string | undefined)[];
+type Pages = CursorPage[];
 type Group = {
   id: string;
   context: string;
@@ -169,14 +171,14 @@ function ContentGroup(props: Group) {
   const o = { locale: locale as never };
   const instance = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const localPages = useState<Pages>([returning?.cursor]);
+  const localPages = useState<Pages>(() => firstCursorPage(returning?.cursor));
   const [history, setHistory] = props.addonPages ?? localPages;
   function turnPage(pages: Pages) {
     setHistory(pages);
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start' });
   }
-  const cursor = history.at(-1);
+  const cursor = history.at(-1)?.cursor;
   const query = useQuery({
     queryKey: ['game-content', instance, id, context, locale, group, cursor],
     queryFn: ({ signal }) => loadGameContent({ data: { id, context, group, ...(cursor ? { cursor } : {}) }, signal }),
@@ -277,23 +279,13 @@ function ContentGroup(props: Group) {
           {!page.caughtUp && <p role="status">{m.subject_connections_truncated({}, o)}</p>}
         </>
       )}
-      {!preview && (cursor || next) && (
-        <div className="flex flex-wrap gap-2 py-2">
-          {history.length > 1 ? (
-            <Button variant="outline" onClick={() => turnPage(history.slice(0, -1))}>
-              {m.album_tracks_previous({}, o)}
-            </Button>
-          ) : cursor ? (
-            <Button variant="outline" onClick={() => turnPage([undefined])}>
-              {m.work_parts_restart({}, o)}
-            </Button>
-          ) : null}
-          {next && (
-            <Button variant="outline" onClick={() => turnPage([...history, next].slice(-9))}>
-              {m.work_parts_more({}, o)}
-            </Button>
-          )}
-        </div>
+      {!preview && (
+        <VisitedPageNavigation
+          locale={locale}
+          section={title}
+          busy={query.isFetching}
+          {...cursorPageNavigation(history, next, turnPage)}
+        />
       )}
     </section>
   );
@@ -315,9 +307,9 @@ export function GameContent({
   const { id, context, type } = subject;
   const origin = gameOrigin({ id, label, context }, locale, realm, visitHref, !preview);
   const returning = gameReturnAt(visitHref);
-  const addonPages = useState<Pages>([
-    returning?.group === 'arc' || returning?.group === 'addon' ? returning.cursor : undefined,
-  ]);
+  const addonPages = useState<Pages>(() =>
+    firstCursorPage(returning?.group === 'arc' || returning?.group === 'addon' ? returning.cursor : undefined),
+  );
   return (
     <div data-slot="game-content" className="min-w-0 space-y-4">
       {preview && (
@@ -342,7 +334,7 @@ export function GameContent({
           currentHref={visitHref}
         />
       )}
-      <GameAddonCursor value={addonPages[0].at(-1)}>{children}</GameAddonCursor>
+      <GameAddonCursor value={addonPages[0].at(-1)?.cursor}>{children}</GameAddonCursor>
       {release &&
         (['edition', 'bundle', 'addon'] as const).map((group) =>
           gameMembershipAdmitted(release, group, type) ? (

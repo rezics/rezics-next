@@ -1,3 +1,4 @@
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
 import type {
   LibraryImportDesktopApi,
   LibraryImportGame,
@@ -444,31 +445,15 @@ export function LibraryImport({
               />
             ))}
           </ul>
-          {rows.length > pageSize && (
-            <nav aria-label="Found games" className="actions">
-              <Button
-                variant="outline"
-                disabled={!page}
-                onClick={() => {
-                  setPage(page - 1);
-                  heading.current?.focus();
-                }}
-              >
-                Previous
-              </Button>
-              Page {page + 1} of {Math.ceil(rows.length / pageSize)}
-              <Button
-                variant="outline"
-                disabled={first + pageSize >= rows.length}
-                onClick={() => {
-                  setPage(page + 1);
-                  heading.current?.focus();
-                }}
-              >
-                Next
-              </Button>
-            </nav>
-          )}
+          <IndexedPageNavigation
+            labels={{ navigation: 'Found games' }}
+            page={page + 1}
+            pages={Math.ceil(rows.length / pageSize)}
+            onPageChange={(target) => {
+              setPage(target - 1);
+              heading.current?.focus();
+            }}
+          />
           <div className="actions">
             {!!rows.length && (
               <Button

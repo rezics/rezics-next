@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -141,7 +142,7 @@ test('keyboard pagination survives focusout during removal and never offers a mi
     await ui.show({ ...example.transport, read: () => pending.promise }, example.first);
     const pager = ui.host.querySelector('nav')!;
     expect(pager.getAttribute('aria-label')).toBe(ui.m.producer_history_title());
-    const next = ui.button(ui.m.producer_history_more(), pager);
+    const next = pageButton(pager, 'next')!;
     next.focus();
     act(() => {
       next.click();
@@ -158,8 +159,8 @@ test('keyboard pagination survives focusout during removal and never offers a mi
       ui.m.profile_reader_page_incomplete({ label: ui.m.producer_history_title() }),
     );
     expect(ui.host.textContent).not.toContain(ui.m.producer_history_incomplete());
-    expect(ui.host.querySelector('nav')?.textContent).not.toContain(ui.m.producer_history_more());
-    expect(ui.button(ui.m.producer_history_previous(), ui.host.querySelector('nav')!).disabled).toBe(false);
+    expect(pageButton(ui.host, 'next')).toBeUndefined();
+    expect(pageButton(ui.host, 'previous')?.disabled).toBe(false);
   } finally {
     await ui.close();
   }
@@ -170,9 +171,9 @@ test('failed continuation retries the exact page and session; reload keeps the p
   const example = producerRecoveryExample('failed');
   try {
     await ui.show(example.transport, example.first);
-    const next = ui.button(ui.m.producer_history_more());
+    const next = pageButton(ui.host, 'next')!;
     next.focus();
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     expect(ui.host.textContent).toContain(ui.m.producer_history_unavailable());
     expect(ui.host.querySelector('ul')).toBeNull();
     expect(ui.host.querySelector('[role="combobox"]')).toBeNull();
@@ -196,7 +197,7 @@ test('failed continuation retries the exact page and session; reload keeps the p
       'en',
       'stale-reader',
     );
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     expect(ui.host.textContent).toContain(ui.m.producer_history_reader_stale());
     expect([...ui.host.querySelectorAll('button')].some((b) => b.textContent === ui.m.producer_history_retry())).toBe(
       false,
@@ -356,7 +357,7 @@ test('uncertain retry retains the original command; failed reader retirement nev
     await ui.click(ui.m.relation_propose(), group());
     expect(commands[1]).toEqual({ ...commands[0]!, retry: true });
     const immutable = structuredClone(commands);
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     expect(ui.host.textContent).toContain(ui.m.producer_history_correction_retired());
     expect(ui.host.textContent).toContain(ui.m.producer_history_retired_explanation());
     expect(ui.host.querySelector('[aria-label="' + ui.m.relation_title() + '"]')).toBeNull();
@@ -385,30 +386,29 @@ test('empty continuations keep native freshness, eight predecessors, branch repl
       return { ...example.first, rows: [], next: String(page + 1), caughtUp: false, session: `session-${page}` };
     },
   };
-  const previous = () =>
-    [...ui.host.querySelectorAll('button')].some((b) => b.textContent === ui.m.producer_history_previous());
+  const previous = () => !!pageButton(ui.host, 'previous');
   try {
     await ui.show(transport, { ...example.first, next: '1', session: 'session-0' });
-    for (let page = 0; page < 10; page++) await ui.click(ui.m.producer_history_more());
+    for (let page = 0; page < 10; page++) await act(async () => pageButton(ui.host, 'next')!.click());
     expect(ui.host.textContent).toContain(ui.m.producer_history_empty());
     expect(ui.host.textContent).toContain(ui.m.producer_history_incomplete());
-    for (let page = 0; page < 8; page++) await ui.click(ui.m.producer_history_previous());
+    for (let page = 0; page < 8; page++) await act(async () => pageButton(ui.host, 'previous')!.click());
     expect(previous()).toBe(false);
     expect(reads.at(-1)?.slice(1)).toEqual(['2', 'session-1']);
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     expect(previous()).toBe(true);
-    await ui.click(ui.m.producer_history_first());
+    await act(async () => pageButton(ui.host, 'first')!.click());
     expect(reads.at(-1)?.slice(1)).toEqual([undefined, undefined]);
     expect(previous()).toBe(false);
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     await ui.change(example.first.streams.find((stream) => stream.key !== example.first.stream!.key)!);
     expect(previous()).toBe(false);
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     await ui.show(transport, { ...example.first, next: '1', session: 'session-0' }, 'en', 'replacement-reader');
     expect(previous()).toBe(false);
     await ui.show(transport, { ...example.first, next: '1', session: 'session-0' });
     expect(previous()).toBe(false);
-    await ui.click(ui.m.producer_history_more());
+    await act(async () => pageButton(ui.host, 'next')!.click());
     await ui.clear();
     await ui.show(transport, { ...example.first, next: '1', session: 'session-0' });
     expect(previous()).toBe(false);

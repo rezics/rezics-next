@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
@@ -623,34 +624,28 @@ export function MusicReleaseWindow({
             </div>
           ) : null}
           {page?.stream ? (
-            <nav className="flex flex-wrap gap-3" aria-label={m.music_release_navigation({}, o)}>
-              <button
-                type="button"
-                disabled={busy || !previous}
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
-                onClick={request(previous ?? base, 'previous')}
-              >
-                {m.album_tracks_previous({}, o)}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
-                onClick={request(musicReleaseFirstAddress(base, page.stream.key), 'start')}
-              >
-                {m.work_parts_restart({}, o)}
-              </button>
-              {next && !failure ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={cn(buttonVariants({ variant: 'outline' }), action)}
-                  onClick={request(next, 'next')}
-                >
-                  {m.work_parts_more({}, o)}
-                </button>
-              ) : null}
-            </nav>
+            <VisitedPageNavigation
+              section={m.music_release_navigation({}, o)}
+              locale={locale}
+              busy={busy}
+              current={page.address.cursor}
+              offered={failure ? undefined : next?.cursor}
+              trail={{
+                page: page.address.cursor ? (navigation.current.page ?? null) : 1,
+                prior: navigation.current.previous.map(({ cursor }) => cursor),
+              }}
+              onSelect={(target, direction, trigger, fromKeyboard) => {
+                const address =
+                  direction === 'first'
+                    ? musicReleaseFirstAddress(base, page.stream?.key)
+                    : direction === 'next'
+                      ? next
+                      : navigation.current.previous.find(({ cursor }) => cursor === target);
+                const intent =
+                  direction === 'first' ? (previous && !previous.cursor ? 'previous' : 'start') : direction;
+                if (address) void read(address, intent, trigger, fromKeyboard);
+              }}
+            />
           ) : null}
         </section>
       ) : null}

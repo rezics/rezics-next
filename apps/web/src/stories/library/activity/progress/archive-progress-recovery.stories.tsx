@@ -314,7 +314,10 @@ export const SparseContinuation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_archive_progress_empty())).toBeVisible();
-    const next = canvas.getByRole('button', { name: m.buyer_history_next() });
+    const next = canvas.getByRole('button', {
+      name: (name) =>
+        name.includes(m.library_window_number({ page: 2 })) && name.includes(m.library_archive_progress_occurrences()),
+    });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
     const select = await canvas.findByRole('button', { name: m.library_archive_progress_select() });
@@ -325,14 +328,17 @@ export const SparseContinuation: Story = {
     await expect(await canvas.findByRole('region', { name: m.library_archive_progress_mapping() })).toHaveFocus();
     const subject = canvas.getByRole('combobox', { name: m.library_copy_edition() });
     await userEvent.type(subject, subjectId);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_progress_profile() }));
+    await userEvent.tab();
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_archive_progress_profile() }));
     await userEvent.click(await canvas.findByRole('combobox', { name: m.library_archive_progress_pair() }));
     const page = within(canvasElement.ownerDocument.body);
     const option = m.library_progress_mode_amount() + ' · ' + m.library_progress_unit_unspecified();
     await userEvent.click(await page.findByRole('option', { name: option }));
     const review = canvas.getByRole('button', { name: m.library_archive_progress_review() });
     await expect(review).toBeEnabled();
-    await userEvent.clear(subject);
+    // The picker clears a pasted identifier on blur. A new search invalidates the chosen mapping.
+    await userEvent.type(subject, 'Another title');
+    await userEvent.tab();
     await expect(canvas.queryByRole('combobox', { name: m.library_archive_progress_pair() })).toBeNull();
     await expect(review).toBeDisabled();
     await expect(canvas.getByRole('link', { name: m.library_archive_return() })).toHaveAttribute(

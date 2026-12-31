@@ -172,14 +172,20 @@ test('many next pages keep one native window per feed and the first duplicate wi
       expect(after[sibling]).toBe(retained);
     }
     expect(sequence).toBe(13);
-    for (let retained = 0; retained < 8; retained++) await inventory.previous(feed);
-    expect(sequence).toBe(21);
+    expect(inventory.snapshot()[feed].position).toEqual({ page: 13, from: 5 });
+    await inventory.previous(feed, 4);
+    expect(sequence).toBe(13); // Forgotten positions cannot dispatch a read.
+    await inventory.previous(feed, 7);
+    expect(inventory.snapshot()[feed].position).toEqual({ page: 7, from: 5 });
     await inventory.previous(feed);
-    expect(sequence).toBe(21); // The first four predecessors have been forgotten.
+    await inventory.previous(feed);
+    expect(sequence).toBe(16);
+    await inventory.previous(feed);
+    expect(sequence).toBe(16);
     await inventory.firstPage(feed);
-    expect(sequence).toBe(22);
+    expect(inventory.snapshot()[feed].position).toEqual({ page: 1, from: 1 });
     await inventory.previous(feed);
-    expect(sequence).toBe(22);
+    expect(sequence).toBe(17);
   }
 });
 

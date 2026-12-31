@@ -709,8 +709,8 @@ function ConceptVisitView({
                 busy={busy}
                 onRetry={() => void visit.refresh()}
                 onNext={(property) => void visit.membershipNext(property)}
-                onPrevious={(property) => void visit.membershipPrevious(property)}
-                indexFor={(property) => visit.membershipIndexFor(property)}
+                onPrevious={(property, index) => void visit.membershipPrevious(property, index)}
+                addressesFor={visit.membershipAddresses}
               />
             </>
           )}

@@ -319,7 +319,7 @@ export const InactivePage: Story = {
     await libraryHeadingReady(context, m.library_following_heading);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_following_page_empty())).toBeVisible();
-    const next = canvas.getByRole('link', { name: m.library_next_page() });
+    const next = canvas.getByRole('link', { name: (name) => name.startsWith(m.search_window_next()) });
     await expect(next).toHaveAttribute('href', `/${getLocale()}/library/following?cursor=next-page`);
     await userEvent.click(next);
     await followRow(context.canvasElement, 'Kokoro');
@@ -703,7 +703,7 @@ export const SameCursorRetry: Story = {
       ),
     ).toBe(true);
     await expect(canvasElement.querySelectorAll('[data-follow-target]')).toHaveLength(1);
-    const more = canvas.getByRole('link', { name: m.library_next_page() });
+    const more = canvas.getByRole('link', { name: (name) => name.startsWith(m.prq_next()) });
     const target = new URL(more.getAttribute('href') ?? '', window.location.origin);
     await expect(target.origin).toBe(window.location.origin);
     await expect(target.pathname).toBe(`/${getLocale()}/library/following`);

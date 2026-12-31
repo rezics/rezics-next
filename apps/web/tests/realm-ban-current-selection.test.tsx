@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
@@ -126,7 +127,10 @@ test('inspection retry retains one frozen selection and leaves the list frontier
       );
       await tick();
     });
-    await click(m.realm_bans_next());
+    await act(async () => {
+      pageButton(host as unknown as HTMLElement, 'next')!.click();
+      await tick();
+    });
     const field = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
     field.closest('details')!.open = true;
     await act(async () => {

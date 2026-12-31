@@ -1,5 +1,7 @@
 import type { VideoRequest } from '@rezics/definitions/video';
-import { Button } from '@rezics/ui/shadcn/button';
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { m } from '../paraglide/messages.js';
 import { videoHref } from './links';
@@ -17,6 +19,11 @@ import {
 } from './sources';
 
 const pageSize = 12;
+
+// Only this chooser creates and reads the pair. The service sees its original cursor alone.
+function sourceAddress(cursor: string | undefined, offset: number) {
+  return cursor || offset ? JSON.stringify([cursor ?? null, offset]) : undefined;
+}
 
 /** Browsing alternatives has its own page and draft filters. Only committing a play action changes the player. */
 export function SourcePicker({
@@ -55,7 +62,7 @@ export function SourcePicker({
   const o = { locale: locale as never };
   const client = useContext(VideoReaderContext);
   const [page, setPage] = useState(initial);
-  const [offset, setOffset] = useState(0);
+  const [requestedOffset, setOffset] = useState(0);
   const [filters, setFilters] = useState(preferences);
   const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
   const read = useRef<AbortController | null>(null);
@@ -67,8 +74,9 @@ export function SourcePicker({
   );
   useLayoutEffect(() => () => read.current?.abort(), []);
 
-  async function browse(cursor?: string) {
+  async function browse(cursor: string | undefined, offset: number) {
     read.current?.abort();
+    const trigger = results.current?.ownerDocument.activeElement;
     const controller = new AbortController();
     read.current = controller;
     const signal = controller.signal;
@@ -82,7 +90,8 @@ export function SourcePicker({
       }
       setPage(next);
       setStatus('idle');
-      move(0);
+      if (results.current?.ownerDocument.activeElement === trigger) move(offset);
+      else setOffset(offset);
     } catch (error) {
       if (signal.aborted) return;
       if (accessChanged(error)) {
@@ -107,7 +116,25 @@ export function SourcePicker({
   });
   const index = groups.findIndex(({ option }) => option.key === selected?.key);
   if (index > 0) groups.unshift(...groups.splice(index, 1));
+  const pages = Math.max(1, Math.ceil(groups.length / pageSize));
+  // A revisited delivery may have lost options since the earlier read.
+  const offset = Math.min(requestedOffset, (pages - 1) * pageSize);
   const next = offset + pageSize;
+  const current = sourceAddress(cursor, offset);
+  const offered =
+    next < groups.length
+      ? sourceAddress(cursor, next)
+      : delivery.nextCursor && delivery.nextCursor !== cursor
+        ? sourceAddress(delivery.nextCursor, 0)
+        : undefined;
+  const trail = useAdmittedPageTrail(JSON.stringify([selection, filters, locale]), current, offered ?? null);
+  const navigation = m.document_video_choose({}, o);
+  function choosePage(address: string | undefined) {
+    const [native, start]: [string | null, number] = address ? JSON.parse(address) : [null, 0];
+    if ((native ?? undefined) !== cursor) return void browse(native ?? undefined, start);
+    setStatus('idle');
+    move(start);
+  }
   const sourceId = reference.sourceId ?? requirements?.sourceId;
   return (
     <div className="grid min-w-0 gap-1">
@@ -117,6 +144,8 @@ export function SourcePicker({
           options={choices.options}
           value={filters}
           onChange={(value) => {
+            read.current?.abort();
+            setStatus('idle');
             setFilters(value);
             setOffset(0);
           }}
@@ -166,31 +195,24 @@ export function SourcePicker({
           {m.video_player_read_failed({}, o)}
         </p>
       )}
-      {(cursor || offset > 0 || delivery.nextCursor || next < groups.length) && (
-        <div className="flex flex-wrap gap-2">
-          {(cursor || offset > 0) && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={status === 'pending'}
-              className="ui-control"
-              onClick={() => (cursor ? void browse() : move(0))}
-            >
-              {m.video_player_first({}, o)}
-            </Button>
-          )}
-          {(next < groups.length || delivery.nextCursor) && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={status === 'pending'}
-              className="ui-control"
-              onClick={() => (next < groups.length ? move(next) : void browse(delivery.nextCursor ?? undefined))}
-            >
-              {m.video_player_more({}, o)}
-            </Button>
-          )}
-        </div>
+      {!cursor && !delivery.nextCursor ? (
+        <IndexedPageNavigation
+          page={1 + offset / pageSize}
+          pages={pages}
+          labels={{ navigation }}
+          locale={locale}
+          onPageChange={(number) => move((number - 1) * pageSize)}
+        />
+      ) : (
+        <VisitedPageNavigation
+          current={current}
+          offered={offered}
+          trail={trail}
+          section={navigation}
+          locale={locale}
+          busy={status === 'pending'}
+          onSelect={choosePage}
+        />
       )}
       {choices.local && !screen && <DeviceChoice locale={locale} file={file} choose={choose} />}
     </div>

@@ -111,8 +111,6 @@ export function RealmPicker({ source = nativeRealms, ...props }: Props) {
         directory: props.viewer === null ? m.realm_picker_browse() : m.realms_heading(),
         emptyPage: m.realm_discovery_page_empty(),
         empty: props.viewer === null ? m.realm_discovery_empty() : m.realms_empty(),
-        previous: m.realm_members_previous(),
-        more: m.realms_more(),
         looking: m.home_realm_loading(),
         lookup: m.home_realm_lookup(),
         confirm: m.home_realm_select(),

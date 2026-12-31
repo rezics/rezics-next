@@ -14,6 +14,7 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { QUESTION, reviewQuestions } from '../../../kernel/fake/ratings';
 import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
 import { firstClub, firstIntroduction, lastClub, lastQuestion } from '../../support/book-rating-directory';
@@ -534,10 +535,10 @@ export const SparseRatingQuestions: Story = {
     const { picker } = await openRatingPanel(context);
     await picker.findByText(m.work_rating_directory_next());
     await expect(picker.queryByText(firstClub)).toBeNull();
-    await userEvent.click(picker.getByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
     const result = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
     await expect(result).toHaveTextContent(firstClub);
-    await expect(picker.getByRole('button', { name: m.public_account_previous_page() })).toBeVisible();
+    await expect(picker.getByRole('button', { name: visitedPageName('previous') })).toBeVisible();
   },
 };
 
@@ -994,7 +995,7 @@ export const CommunityReviewSearch: Story = {
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
     await userEvent.click(canvas.getByRole('button', { name: m.subject_book_review_search_clear() }));
     await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
-    await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.work_reviews_more() }));
+    await userEvent.click(within(reviewRegion()).getByRole('link', { name: visitedPageName(2) }));
     await waitFor(() =>
       expect(within(reviewRegion()).queryByRole('heading', { name: bookReviewTitles[0]! })).toBeNull(),
     );
@@ -1183,7 +1184,7 @@ export const ReviewReturnInteraction: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.work_reviews_more() }));
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName(2) }));
     const review = await canvas.findByRole('link', { name: 'Every borrowed day has a cost' });
     await userEvent.click(review);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Every borrowed day has a cost' })).toBeVisible();

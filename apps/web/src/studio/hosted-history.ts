@@ -32,7 +32,7 @@ export type HostedHistoryBinding = Readonly<{
 export type HostedHistorySelection =
   | Readonly<{ kind: 'none' }>
   | (Exclude<HostedOutlineWindowState, { kind: 'ended' }> &
-      Readonly<{ entry: HostedHistoryEntry; hasPrevious: boolean }>);
+      Readonly<{ entry: HostedHistoryEntry; navigation: VersionNavigation }>);
 export type InspectedHistoryPage = Extract<HostedHistorySelection, { kind: 'ready' }>;
 export type HostedHistoryState =
   | Readonly<{ kind: 'loading'; cursor: string | null }>
@@ -41,7 +41,7 @@ export type HostedHistoryState =
       kind: 'ready';
       cursor: string | null;
       page: HostedHistoryPage;
-      hasPrevious: boolean;
+      navigation: VersionNavigation;
       selection: HostedHistorySelection;
     }>
   | Readonly<{ kind: 'ended' }>;
@@ -64,7 +64,6 @@ export class HostedHistoryVisit {
   private detail: {
     window: HostedOutlineWindow;
     unsubscribe: () => void;
-    navigation: VersionNavigation;
   } | null = null;
   private retired = false;
 
@@ -155,8 +154,8 @@ export class HostedHistoryVisit {
       // Pop before comparing the returned continuation. The page just left is a valid next page.
       const admitted = admitVersionAddress(this.navigation, address);
       const dropped =
-        movement === 'next' && admitted.predecessors.length === this.navigation.predecessors.length
-          ? this.navigation.predecessors[0]
+        movement === 'next' && admitted.trail.prior.length === this.navigation.trail.prior.length
+          ? this.navigation.trail.prior[0]
           : null;
       const [older, continuation] = await Promise.all([
         dropped ? cursorDigest(dropped) : null,
@@ -166,7 +165,7 @@ export class HostedHistoryVisit {
       if (
         page.nextCursor !== null &&
         (page.nextCursor === cursor ||
-          admitted.predecessors.includes(page.nextCursor) ||
+          admitted.trail.prior.includes(page.nextCursor) ||
           page.nextCursor === dropped ||
           (continuation && this.consumed.has(continuation)))
       ) {
@@ -184,7 +183,7 @@ export class HostedHistoryVisit {
         kind: 'ready',
         cursor,
         page,
-        hasPrevious: admitted.predecessors.length > 0,
+        navigation: admitted,
         selection: { kind: 'none' },
       });
     } catch {
@@ -195,15 +194,13 @@ export class HostedHistoryVisit {
     }
   }
 
-  private async move(movement: VersionMovement) {
+  async navigate(movement: VersionMovement) {
     if (this.state.kind !== 'ready' && movement !== 'first') return;
     const next = this.state.kind === 'ready' ? this.state.page.nextCursor : null;
     const address = versionAddress(this.navigation, movement, next);
     if (address) await this.readPage(address);
   }
-  next = () => this.move('next');
-  previous = () => this.move('previous');
-  restart = () => this.move('first');
+  restart = () => this.navigate('first');
   closeSelection = () => {
     this.clearDetail();
     if (this.state.kind === 'ready') this.update({ ...this.state, selection: { kind: 'none' } });
@@ -292,30 +289,23 @@ export class HostedHistoryVisit {
         this.clearDetail();
         this.update({ kind: 'failed', cursor, error: outline.error });
       } else {
-        if (outline.kind === 'ready' && detail.navigation.staged)
-          detail.navigation = admitVersionAddress(detail.navigation, detail.navigation.staged);
         this.update({
           ...this.state,
-          selection: { ...outline, entry, hasPrevious: detail.navigation.predecessors.length > 0 },
+          selection: { ...outline, entry, navigation: window.navigation },
         });
       }
     });
-    this.detail = { window, unsubscribe, navigation: initialVersionNavigation() };
-    await this.moveOutline('first');
+    this.detail = { window, unsubscribe };
+    await window.load();
   };
 
-  private async moveOutline(movement: VersionMovement | 'retry') {
+  async navigateOutline(movement: VersionMovement | 'retry') {
     const detail = this.detail;
     if (!detail) return;
     const outline = detail.window.snapshot();
-    if (movement !== 'first' && (movement === 'retry' ? outline.kind !== 'failed' : outline.kind !== 'ready')) return;
-    const next = outline.kind === 'ready' ? outline.page.nextCursor : null;
-    const address = versionAddress(detail.navigation, movement, next);
-    if (!address) return;
-    detail.navigation = { ...detail.navigation, staged: address };
-    await detail.window.load(address.cursor);
+    if (movement === 'retry') {
+      if (outline.kind === 'failed') await detail.window.load();
+    } else if (outline.kind === 'ready') await detail.window.move(movement);
   }
-  retryOutline = () => this.moveOutline('retry');
-  nextOutline = () => this.moveOutline('next');
-  previousOutline = () => this.moveOutline('previous');
+  retryOutline = () => this.navigateOutline('retry');
 }

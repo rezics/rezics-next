@@ -1,3 +1,6 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { RecoveryPageAction } from './receiving';
+import type { RecoveryWindowSnapshot } from './controller';
 import { archivedResourceLabel } from './resource';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { entityPickerDistinction, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -102,19 +105,15 @@ function CollectionOption({
 export function ArchiveCollectionChooser({
   page,
   busy,
-  canPrevious,
+  window,
   onChoose,
-  onFirst,
-  onPrevious,
-  onNext,
+  onPage,
 }: {
   page: RecoveryCollectionsPage;
   busy: boolean;
-  canPrevious: boolean;
+  window?: RecoveryWindowSnapshot;
   onChoose: (collection: RecoveryCollection) => void;
-  onFirst: (event: MouseEvent<HTMLButtonElement>) => void;
-  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
-  onNext: (cursor: string, event: MouseEvent<HTMLButtonElement>) => void;
+  onPage: RecoveryPageAction;
 }) {
   return (
     <div className="grid min-w-0 gap-4">
@@ -123,27 +122,14 @@ export function ArchiveCollectionChooser({
           <h2 id="recovery-collections-title" tabIndex={-1} className="text-lg font-semibold">
             {m.library_archive_recovery_collections_title()}
           </h2>
-          <div className="flex flex-wrap gap-2">
-            {canPrevious ? (
-              <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onPrevious}>
-                {m.library_window_previous()}
-              </Button>
-            ) : null}
-            <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onFirst}>
-              {m.library_archive_recovery_first_page()}
-            </Button>
-            {page.next ? (
-              <Button
-                variant="outline"
-                className={actionClass}
-                type="button"
-                disabled={busy}
-                onClick={(event) => onNext(page.next!, event)}
-              >
-                {m.library_archive_recovery_next_page()}
-              </Button>
-            ) : null}
-          </div>
+          <VisitedPageNavigation
+            section={m.library_archive_recovery_collections_title()}
+            current={window?.current ?? undefined}
+            trail={window?.trail}
+            offered={page.next}
+            busy={busy}
+            onSelect={onPage}
+          />
         </div>
         {page.collections.length ? (
           <ul role="list" className="divide-y divide-border">
@@ -236,9 +222,7 @@ export function ArchiveOccurrenceChooser({
   onReview,
   showReviewAction = true,
   onPage,
-  onFirst,
-  canPrevious,
-  onPrevious,
+  window,
   onCollections,
 }: {
   page: RecoveryOccurrencesPage;
@@ -248,10 +232,8 @@ export function ArchiveOccurrenceChooser({
   onTogglePage: (rows: readonly RecoveryOccurrence[]) => void;
   onReview?: () => void;
   showReviewAction?: boolean;
-  onPage: (cursor: string, event: MouseEvent<HTMLButtonElement>) => void;
-  onFirst: (event: MouseEvent<HTMLButtonElement>) => void;
-  canPrevious: boolean;
-  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
+  onPage: RecoveryPageAction;
+  window?: RecoveryWindowSnapshot;
   onCollections: () => void;
 }) {
   const rows = page.occurrences;
@@ -276,14 +258,6 @@ export function ArchiveOccurrenceChooser({
         >
           {m.library_archive_recovery_select_page()}
         </Button>
-        <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onFirst}>
-          {m.library_archive_recovery_first_page()}
-        </Button>
-        {canPrevious ? (
-          <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onPrevious}>
-            {m.library_window_previous()}
-          </Button>
-        ) : null}
         {showReviewAction && onReview ? (
           <Button
             variant="outline"
@@ -295,18 +269,15 @@ export function ArchiveOccurrenceChooser({
             {m.library_archive_recovery_open_review()}
           </Button>
         ) : null}
-        {page.next ? (
-          <Button
-            variant="outline"
-            className={actionClass}
-            type="button"
-            disabled={busy}
-            onClick={(event) => onPage(page.next!, event)}
-          >
-            {m.library_archive_recovery_next_page()}
-          </Button>
-        ) : null}
       </div>
+      <VisitedPageNavigation
+        section={m.library_archive_recovery_occurrences_title()}
+        current={window?.current ?? undefined}
+        trail={window?.trail}
+        offered={page.next}
+        busy={busy}
+        onSelect={onPage}
+      />
       {rows.length ? (
         <ol role="list" className="divide-y divide-border" aria-label={m.library_archive_recovery_occurrences_title()}>
           {rows.map((row, index) => (
@@ -323,7 +294,11 @@ export function ArchiveOccurrenceChooser({
         </ol>
       ) : (
         <p role="status" className="text-muted-foreground">
-          {m.library_archive_recovery_empty_occurrences()}
+          {page.next
+            ? m.public_read_sparse()
+            : window?.current
+              ? m.library_dynamic_page_reader_empty()
+              : m.library_archive_recovery_empty_occurrences()}
         </p>
       )}
     </section>

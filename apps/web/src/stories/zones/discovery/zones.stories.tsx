@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -160,7 +161,7 @@ async function laterPage(context: { canvasElement: HTMLElement }) {
   await expect(current?.router.state.location.publicHref).toBe(
     `/${locale}${path}?directoryCursor=${nextCursor}#directory`,
   );
-  const first = await canvas.findByRole('link', { name: m.zone_directory_first_page() });
+  const first = await canvas.findByRole('link', { name: visitedPageName('first') });
   await expect(first).toHaveAttribute('href', `/${locale}${path}?view=all`);
   return { canvas, locale, anime, first };
 }
@@ -179,12 +180,12 @@ export const CatalogueJourney: Story = {
   play: async (context) => {
     const { canvas, locale, anime, first } = await laterPage(context);
     await userEvent.click(first);
-    const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
+    const next = await canvas.findByRole('link', { name: visitedPageName('next') });
     await expect(next).toHaveAttribute('href', `/${locale}${path}?directoryCursor=${nextCursor}`);
     await userEvent.click(next);
     await expect(await canvas.findByRole('article', { name: anime })).toBeVisible();
-    await userEvent.click(await canvas.findByRole('link', { name: m.zone_directory_first_page() }));
-    await expect(await canvas.findByRole('link', { name: m.zone_directory_next_page() })).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName('first') }));
+    await expect(await canvas.findByRole('link', { name: visitedPageName('next') })).toBeVisible();
     const main = within(canvas.getByRole('main'));
     await userEvent.click(main.getByRole('link', { name: m.rw_shell_discover() }));
     const featured = within(await main.findByRole('region', { name: m.rw_shell_discover() }));
@@ -228,7 +229,7 @@ export const ExpiredLanguagePage: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.rw_zones_expired())).toBeVisible();
     expect(canvas.queryByRole('article')).toBeNull();
-    expect(canvas.queryByRole('link', { name: m.zone_directory_next_page() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
     const first = canvas.getByRole('link', { name: m.zone_directory_first_page() });
     const destination = `/${getLocale()}${path}?primaryLanguage=en`;
     expect(first).toHaveAttribute('href', destination);
@@ -249,7 +250,7 @@ export const WithheldBinding: Story = {
     const retry = await canvas.findByRole('link', { name: m.status_retry() });
     await expect(withheldReadAnonymous).toBe(true);
     await expect(retry).toHaveAttribute('href', `/${locale}/zones`);
-    await expect(canvas.queryByRole('link', { name: m.zone_directory_next_page() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
     await expect(current?.router.state.location.publicHref).toBe(`/${locale}/zones`);
   },
 };
@@ -374,16 +375,16 @@ export const LargeDirectoryPagination: Story = {
         .map((row) => within(row).getByRole('heading').textContent);
     const first = await currentRows();
     await expect(first).toHaveLength(12);
-    await userEvent.click(canvas.getByRole('link', { name: m.zone_directory_next_page() }));
+    await userEvent.click(canvas.getByRole('link', { name: visitedPageName('next') }));
     await waitFor(async () => {
       const next = await currentRows();
       await expect(next).toHaveLength(12);
       await expect(next.some((label) => first.includes(label))).toBe(false);
     });
-    await userEvent.click(canvas.getByRole('link', { name: m.zone_directory_next_page() }));
+    await userEvent.click(canvas.getByRole('link', { name: visitedPageName('next') }));
     await waitFor(async () => expect(await currentRows()).toHaveLength(1));
-    expect(canvas.queryByRole('link', { name: m.zone_directory_next_page() })).toBeNull();
-    await userEvent.click(canvas.getByRole('link', { name: m.zone_directory_first_page() }));
+    expect(canvas.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: visitedPageName('first') }));
     await waitFor(async () => expect(await currentRows()).toEqual(first));
   },
 };
@@ -449,13 +450,13 @@ export const ContinueAndOpen: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
-    const next = await canvas.findByRole('link', { name: m.zone_directory_next_page() });
+    const next = await canvas.findByRole('link', { name: visitedPageName('next') });
     await userEvent.click(next);
     const anime = pickZoneName({ labels: editions.anime.name, primaryLanguage: 'en' }, getLocale());
     await expect(await canvas.findByRole('article', { name: anime.text })).toBeVisible();
-    const first = await canvas.findByRole('link', { name: m.zone_directory_first_page() });
+    const first = await canvas.findByRole('link', { name: visitedPageName('first') });
     await userEvent.click(first);
-    await expect(await canvas.findByRole('link', { name: m.zone_directory_next_page() })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: visitedPageName('next') })).toBeVisible();
     const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, getLocale());
     const card = await canvas.findByRole('article', { name: book.text });
     const link = within(card).getByRole('link', { name: book.text });
@@ -506,11 +507,11 @@ export const KeyboardReturn: Story = {
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'English' }));
     await waitFor(() => expect(language()).toHaveTextContent('English'));
     await waitFor(() =>
-      expect(canvas.getByRole('link', { name: m.zone_directory_next_page() }).getAttribute('href')).toContain(
+      expect(canvas.getByRole('link', { name: visitedPageName('next') }).getAttribute('href')).toContain(
         'primaryLanguage=en',
       ),
     );
-    const next = canvas.getByRole('link', { name: m.zone_directory_next_page() });
+    const next = canvas.getByRole('link', { name: visitedPageName('next') });
     const windowHref = next.getAttribute('href');
     expect(windowHref).toContain('cursor=en-static-zone-sample-page-2');
     await userEvent.click(next);

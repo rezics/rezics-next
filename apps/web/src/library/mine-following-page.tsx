@@ -1,9 +1,12 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail } from '../search/visited-pages';
 import { FollowingDirectoryLinks } from './following-kind-navigation/directory';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { followingKindLabel } from './following-kind-navigation/labels';
 import type { FollowingKind } from './following-kind-navigation/address';
 import {
   acceptFollowingWindow,
+  followingTrail,
   emptyFollowingWindowHistory,
   reconcileFollowingAddress,
   reconcileFollowingAuthority,
@@ -20,7 +23,7 @@ import { Exposure, useOperation, useOperationAdmission } from '../kernel/exposur
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { MineFollowingPage } from './mine-following';
@@ -61,7 +64,7 @@ type ReviewFollow = (targetId: string) => Promise<FollowState | null>;
 type ReturnFocus = { targetId: string; admission: string };
 type FollowingWindowIdentity = { source: object; subject: string; locale: string; authorityEpoch: number };
 type FollowingWindowNavigation = {
-  previous: FollowingWindow | null;
+  trail: PageTrail;
   busy: boolean;
   unsettledRemoval: boolean;
   focusId?: number;
@@ -374,7 +377,7 @@ export function CurrentViewerMineFollowingPage({
     setNavigationRevision((revision) => revision + 1);
   };
   const windowNavigation: FollowingWindowNavigation = {
-    previous: currentNavigation.previous.at(-1) ?? null,
+    trail: followingTrail(currentNavigation, coordinate),
     busy: currentNavigation.staged !== null || directKindMovement.current !== null,
     unsettledRemoval: unsettledRemovals.current.size > 0,
     ...(currentNavigation.current?.focusId !== undefined ? { focusId: currentNavigation.current.focusId } : {}),
@@ -601,6 +604,7 @@ function MineFollowingPageState({
   const article = useRef<HTMLElement>(null);
 
   const locale = getLocale();
+  const router = useRouter();
   // Preserve the window and unrelated row commands. Following again creates an explicit edge.
   const prepared = useMemo(
     () =>
@@ -969,8 +973,6 @@ function MineFollowingPageState({
       </>
     ) : null;
   const sparseKind = !active.length && nextCursor ? followingKindLabel(kind) : null;
-  const nextLabel =
-    sparseKind && kind !== 'all' ? m.following_navigation_next_kind({ kind: sparseKind }) : m.library_next_page();
   const empty =
     !active.length && !addressRejected && !page.forbidden && page.signedIn && !status ? (
       <ResultEmptyState
@@ -995,71 +997,52 @@ function MineFollowingPageState({
         }
       />
     ) : null;
+  const pageLocation = (target: string | undefined) => ({
+    to: '/library/following' as const,
+    search: { ...(target === undefined ? {} : { cursor: target }), ...(kind === 'all' ? {} : { kind }) },
+  });
   const windowNavigation =
-    !addressRejected && !page.forbidden && page.signedIn && (nextCursor || restart || navigation?.previous) ? (
+    !addressRejected && !page.forbidden && page.signedIn && (nextCursor || restart) ? (
       <Exposure operation="follow.list">
-        <nav
-          aria-label={m.library_following_heading()}
-          className={
-            active.length ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap items-center justify-center gap-2'
-          }
-          aria-busy={navigation?.busy || undefined}
-        >
-          {navigation?.previous ? (
-            navigationDisabled ? (
-              <Button className="ui-control" variant="outline" disabled>
-                {m.following_navigation_previous()}
-              </Button>
-            ) : (
-              <Link
-                to="/library/following"
-                preload={false}
-                search={{
-                  ...(navigation.previous.cursor === null ? {} : { cursor: navigation.previous.cursor }),
-                  ...(navigation.previous.kind === 'all' ? {} : { kind: navigation.previous.kind }),
-                }}
-                onClick={(event) => navigate(event, navigation.previous!, 'previous')}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {m.following_navigation_previous()}
-              </Link>
-            )
-          ) : null}
-          {nextCursor ? (
-            navigationDisabled ? (
-              <Button className="ui-control" disabled>
-                {nextLabel}
-              </Button>
-            ) : (
-              <Link
-                to="/library/following"
-                preload={false}
-                search={{ cursor: nextCursor, ...(kind === 'all' ? {} : { kind }) }}
-                onClick={(event) => navigate(event, { cursor: nextCursor, kind }, 'next')}
-                className={buttonVariants({ variant: 'default' })}
-              >
-                {nextLabel}
-              </Link>
-            )
-          ) : null}
-          {restart && navigation?.previous?.cursor !== null ? (
-            navigationDisabled ? (
-              <Button className="ui-control" variant="outline" disabled>
-                {m.library_collections_first_page()}
-              </Button>
-            ) : (
-              <Link
-                to="/library/following"
-                preload={false}
-                search={kind === 'all' ? {} : { kind }}
-                onClick={(event) => navigate(event, { cursor: null, kind }, 'first')}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {m.library_collections_first_page()}
-              </Link>
-            )
-          ) : null}
-        </nav>
+        {restart && !cursor && !nextCursor ? (
+          navigationDisabled ? (
+            <Button className="ui-control" disabled>
+              {m.library_collections_first_page()}
+            </Button>
+          ) : (
+            <Link
+              {...pageLocation(undefined)}
+              preload={false}
+              className={buttonVariants({ variant: 'outline' })}
+              onClick={(event) => navigate(event, { cursor: null, kind }, 'first')}
+            >
+              {m.library_collections_first_page()}
+            </Link>
+          )
+        ) : (
+          <VisitedPageNavigation
+            section={m.library_following_heading()}
+            current={cursor ?? undefined}
+            offered={nextCursor}
+            trail={navigation?.trail}
+            busy={navigationDisabled}
+            {...(navigationDisabled
+              ? { onSelect: () => {} }
+              : {
+                  href: (target: string | undefined) => router.buildLocation(pageLocation(target)).publicHref,
+                  onMove: (
+                    { keyboard }: { keyboard: boolean },
+                    target: string | undefined,
+                    move: 'first' | 'previous' | 'next',
+                  ) => {
+                    const address = { cursor: target ?? null, kind };
+                    if (navigation && !navigation.move(address, move, keyboard)) return;
+                    reading.close(false);
+                    void router.navigate(pageLocation(target));
+                  },
+                })}
+          />
+        )}
       </Exposure>
     ) : null;
   const selected = reading.selection;

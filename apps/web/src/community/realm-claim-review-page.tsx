@@ -8,6 +8,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { staffHref } from '../staff/address';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { m } from '../paraglide/messages.js';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -810,20 +811,18 @@ function RealmClaimReviewContent({
                 </p>
               </div>
             )}
-            {page.next && state.outcome === 'idle' ? (
-              <Button
-                variant="outline"
-                className={claimAction}
-                aria-disabled={!editable}
-                onClick={(event) => {
-                  if (state.busy) return;
-                  rememberQueueActivation(event.detail);
-                  void control.next();
+            {state.outcome === 'idle' ? (
+              <VisitedPageNavigation
+                section={m.realm_review_queue()}
+                current={state.cursor}
+                offered={page.next}
+                busy={!editable}
+                onSelect={(target, _move, _trigger, keyboard) => {
+                  rememberQueueActivation(keyboard ? 0 : 1);
+                  if (target) void control.next();
+                  else void control.restart();
                 }}
-              >
-                {m.realm_review_next()}
-                <ArrowRight aria-hidden="true" />
-              </Button>
+              />
             ) : null}
           </>
         ) : null}

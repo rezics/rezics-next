@@ -19,9 +19,12 @@ import { admitRatingRetry } from './rating-retry-admission';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { RatingAggregate, RatingSourceStatus } from './subject-ratings-view';
 import { usePopulationPageFocus } from './population-page-focus';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageMove } from '../../search/visited-pages';
 import {
   acceptPopulationPage,
   nextPopulationPage,
+  previousPopulationPage,
   populationRequestKey,
   restartPopulationProgress,
   startPopulationProgress,
@@ -502,13 +505,18 @@ function PopulationVisit({
     wanted.current = { ...wanted.current, selectedKey: JSON.stringify([revision, next]) };
     setSelection({ ids: next, revision });
   };
-  const move = (restart = false, source?: HTMLElement) => {
-    if (!directoryGuard() || (!restart && (busy || pending))) return;
-    const next = restart ? restartPopulationProgress(pageState) : nextPopulationPage(pageState, page?.next ?? null);
+  const move = (movement: PageMove, source: HTMLElement, cursor?: string) => {
+    if (!directoryGuard() || (movement !== 'first' && (busy || pending))) return;
+    const next =
+      movement === 'first'
+        ? restartPopulationProgress(pageState)
+        : movement === 'previous'
+          ? previousPopulationPage(pageState, cursor)
+          : nextPopulationPage(pageState, page?.next ?? null);
     if (next === pageState) return;
     const nextKey = populationRequestKey(next.request);
     wanted.current = { ...wanted.current, cursorKey: nextKey };
-    if (source) pageFocus.capture(source, nextKey);
+    pageFocus.capture(source, nextKey);
     setPageState(next);
   };
   const retry = (kind: 'directory' | 'selected') => {
@@ -603,38 +611,28 @@ function PopulationVisit({
             {selected.length === POPULATION_LIMIT && (
               <p role="status">{m.rating_population_limit({ limit: String(POPULATION_LIMIT) }, options)}</p>
             )}
-            <div className="flex flex-wrap gap-5">
-              <Button
-                className={actionClass}
-                type="button"
-                variant="outline"
-                disabled={
-                  !pageState.stopped && !pageState.unusableContinuation && request.cursor === undefined && !pending
-                }
-                onClick={(event) => move(true, event.currentTarget)}
-              >
-                {m.rating_population_restart({}, options)}
-              </Button>
-              <Button
-                className={actionClass}
-                type="button"
-                variant="outline"
-                disabled={
-                  busy || pending || !!pageState.stopped || pageState.unusableContinuation || page.next === null
-                }
-                onClick={(event) => move(false, event.currentTarget)}
-              >
-                {m.rating_population_next({}, options)}
-              </Button>
-            </div>
+            {(!pending || busy) && !pageState.stopped && !pageState.unusableContinuation && (
+              <VisitedPageNavigation
+                current={acceptedRequest.cursor}
+                offered={page.next}
+                section={m.rating_population_choose({}, options)}
+                trail={pageState.trail}
+                allowEmptyCursor
+                locale={locale}
+                busy={busy || pending}
+                onSelect={(cursor, movement, control) => move(movement, control, cursor)}
+              />
+            )}
           </>
         )}
-        {!page && (request.cursor !== undefined || pageState.accepted || pageState.stopped) && (
+        {(pageState.stopped ||
+          pageState.unusableContinuation ||
+          ((pending || !page) && (request.cursor !== undefined || pageState.accepted))) && (
           <Button
             className={actionClass}
             type="button"
             variant="outline"
-            onClick={(event) => move(true, event.currentTarget)}
+            onClick={(event) => move('first', event.currentTarget)}
           >
             {m.rating_population_restart({}, options)}
           </Button>

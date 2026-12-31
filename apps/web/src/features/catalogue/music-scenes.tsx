@@ -4,7 +4,11 @@ import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { spoilerLevel } from '../pages/shared';
 import { SubjectListPreview } from '../pages/subject-list-preview';
-import type { ConnectionPageState, createConnectionWindow } from '../pages/subject-connections-window';
+import {
+  connectionPages,
+  type ConnectionPageState,
+  type createConnectionWindow,
+} from '../pages/subject-connections-window';
 import { connectionReturnWindow, subjectVisitReturn } from '../pages/subject-visit-navigation';
 import { candidateContext } from './candidate-context';
 import type { WorkOccurrence } from './work-connection-model';
@@ -75,21 +79,15 @@ export function MusicCueList({
         row.statement.id === wanted.statement &&
         spoilerLevel(row.statement) <= (profile.spoiler ?? 0),
     );
-  const current = page?.history[page.index]?.cursor;
   const navigation = page && (
     <VisitedPageNavigation
       section={label}
-      current={current}
       offered={next}
       locale={locale}
-      trail={{ page: page.page ?? null, prior: page.history.slice(0, page.index).map((entry) => entry.cursor) }}
-      onSelect={(cursor, move) => {
+      {...connectionPages(page, (direction, index) => {
         onMove();
-        if (move === 'next') return void visit.next('relations');
-        const prior = page.history.slice(0, page.index).find((entry) => entry.cursor === cursor);
-        if (!prior) return void visit.restartGroup('relations');
-        void visit.load('relations', { stream: page.stream, reading: prior.reading, ...(cursor ? { cursor } : {}) });
-      }}
+        void visit[direction]('relations', index);
+      })}
     />
   );
   const missing = wanted && !selected;

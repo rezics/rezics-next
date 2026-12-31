@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import { mountCatalogueReader } from './helpers/catalogue-reader';
 import { act, createElement } from 'react';
@@ -289,7 +290,7 @@ test('ordinary facts and exact release destinations retain source meaning across
     );
     expect(destination.target).toBe('');
     expect(mounted.host.querySelector(`a[href*="${editionId}"][href*="/release?"]`)).not.toBeNull();
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();
     expect(mounted.host.textContent).toContain(m.game_reader_unavailable());
     expect(mounted.host.textContent).toContain('Harbour Studio');
@@ -344,7 +345,7 @@ test('sparse release windows continue, cursor refusal restarts, and withheld rea
     expect(mounted.host.textContent).toContain(m.game_reader_editions_empty());
     expect(mounted.host.textContent).not.toContain(m.game_reader_window_complete());
     refuse = true;
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain(m.game_reader_window_restart());
     expect(mounted.host.textContent).toContain('+2024-05');
     refuse = false;
@@ -371,14 +372,13 @@ test('accepted release cursor cycles require refresh without another native read
     const fixture = gameExample();
     await mounted.render({ ...fixture.address, locale: 'en', source: fixture, reader: null, transport: fixture.read });
     fixture.respond({ ...fixture.first, next: 'opaque:second' });
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     fixture.respond(fixture.first);
-    await mounted.click(m.work_parts_more());
-    const calls = fixture.calls.length;
-    await mounted.click(m.work_parts_more());
-    expect(fixture.calls.length).toBe(calls);
+    await mounted.click(pageButton(mounted.host, 'next')!);
+    expect(pageButton(mounted.host, 'next')).toBeUndefined();
     expect(mounted.host.textContent).toContain(m.game_reader_window_restart());
-    expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();
+    expect(pageButton(mounted.host, 'first')).toBeDefined();
+    expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).not.toBeNull();
     expect(mounted.host.textContent).toContain('Harbour Studio');
   } finally {
     await mounted.close();
@@ -620,7 +620,7 @@ test.each([false, true])(
       if (!cursor) expect(readingText(mounted.host)).not.toContain(m.game_reader_compare_unavailable());
       if (cursor) {
         fixture.respond(broken);
-        await mounted.click(m.work_parts_more());
+        await mounted.click(pageButton(mounted.host, 'next')!);
       }
       expect(mounted.host.textContent).toContain('Harbour Studio');
       expect(mounted.host.textContent).toContain(m.game_reader_compare_unavailable());
@@ -644,7 +644,7 @@ test.each([false, true])(
       expect(mounted.host.textContent).not.toContain(m.game_reader_compare_unavailable());
       if (cursor) {
         // Retrying a successful continuation must not push that address into Previous again.
-        await mounted.click(m.game_reader_previous());
+        await mounted.click(pageButton(mounted.host, 'previous')!);
         expect(addresses.at(-1)).toEqual(fixture.address);
       }
     } finally {

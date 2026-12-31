@@ -14,7 +14,13 @@ import {
 } from './native';
 import { selectedArchiveRecoveryResults } from './results';
 import { ownRecoveryValue, recoverySelectionLimit, type RecoverySection } from './selection';
-import { ArchiveRecoveryVisit, type RecoveryBinding, type RecoveryReadDirection, type RecoveryRequest } from './visit';
+import {
+  ArchiveRecoveryVisit,
+  type RecoveryBinding,
+  type RecoveryReadDirection,
+  type RecoveryReaderPath,
+  type RecoveryRequest,
+} from './visit';
 
 type ResultPage = ReturnType<typeof selectedArchiveRecoveryResults>;
 type Confirmation = { uploadId: string; body: ArchiveConfirmation };
@@ -46,6 +52,25 @@ const sectionOf = (choice: ArchiveReviewItem): RecoverySection => {
 };
 export const supportedRecoverySection = (section: string): section is RecoverySection =>
   ['entries', 'labels', 'assignments', 'annotations', 'journals', 'provenance'].includes(section);
+
+function readTarget(
+  path: RecoveryReaderPath,
+  action: RecoveryReadDirection | 'retry',
+  next: number | null | undefined,
+  destination?: number,
+): { after: number; direction: RecoveryReadDirection } | undefined {
+  if (action === 'retry') return path.staged?.failed ? path.staged : undefined;
+  if (action === 'previous') {
+    if (destination === undefined || !path.previous.includes(destination)) return;
+    return { after: destination, direction: action };
+  }
+  if (action === 'next') {
+    if (next == null || (destination !== undefined && next !== destination)) return;
+    return { after: next, direction: action };
+  }
+  if (action === 'refresh' && path.current !== null) return { after: path.current, direction: action };
+  return { after: -1, direction: 'first' };
+}
 
 export class ArchiveEntryRecoveryJourney {
   readonly visit: Visit;
@@ -262,24 +287,10 @@ export class ArchiveEntryRecoveryJourney {
     );
     await this.#page(-1, 'first');
   }
-  async page(action: RecoveryReadDirection | 'retry' = 'first') {
-    const path = this.visit.state!.pageNavigation;
+  async page(action: RecoveryReadDirection | 'retry' = 'first', destination?: number) {
     const state = this.visit.state!;
-    if (action === 'retry') {
-      const target = path.staged!;
-      await this.#run(() => this.#page(target.after, target.direction));
-      return;
-    }
-    const after =
-      action === 'first'
-        ? -1
-        : action === 'previous'
-          ? path.previous.at(-1)!
-          : action === 'next'
-            ? state.page!.context.next!
-            : (path.current ?? -1);
-    const direction = action === 'refresh' && path.current === null ? 'first' : action;
-    await this.#run(() => this.#page(after, direction));
+    const target = readTarget(state.pageNavigation, action, state.page?.context.next, destination);
+    if (target) await this.#run(() => this.#page(target.after, target.direction));
   }
   async #page(after: number, direction: RecoveryReadDirection) {
     const uploadId = this.visit.state!.upload!.id;
@@ -454,24 +465,10 @@ export class ArchiveEntryRecoveryJourney {
       if (this.#cancelRequest && this.#cancelAcknowledged) this.visit.admitCancel(this.#cancelRequest);
     });
   }
-  async results(action: RecoveryReadDirection | 'retry' = 'refresh') {
+  async results(action: RecoveryReadDirection | 'retry' = 'refresh', destination?: number) {
     const state = this.visit.state!;
-    const path = state.resultsNavigation;
-    if (action === 'retry') {
-      const target = path.staged!;
-      await this.#readResults(target.after, target.direction, state.upload!.id);
-      return;
-    }
-    const after =
-      action === 'first'
-        ? -1
-        : action === 'previous'
-          ? path.previous.at(-1)!
-          : action === 'next'
-            ? state.results!.context.next!
-            : (path.current ?? -1);
-    const direction = action === 'refresh' && path.current === null ? 'first' : action;
-    await this.#readResults(after, direction, state.upload!.id);
+    const target = readTarget(state.resultsNavigation, action, state.results?.context.next, destination);
+    if (target) await this.#readResults(target.after, target.direction, state.upload!.id);
   }
   async #readResults(after: number, direction: RecoveryReadDirection, uploadId: string) {
     const request = this.visit.startResults(after, direction);

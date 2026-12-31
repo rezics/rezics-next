@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { flushSync } from 'react-dom';
 import { grainLabel, meaningExcerpt } from '../question-presentation';
 import type { QuestionLabel } from '@rezics/client';
@@ -192,40 +194,70 @@ export function QuestionManagementInspection({
   );
 }
 
-function WindowReturn({
-  previous,
-  first,
-  disabled = false,
+type SelectPage = (cursor: string | null, keyboard: boolean) => void;
+
+function QuestionPages({
+  current,
+  offered,
+  section,
+  nextLabel,
+  trail = startTrail(current ?? undefined),
+  disabled,
+  onMove,
 }: {
-  previous?: (keyboard: boolean) => void;
-  first?: (keyboard: boolean) => void;
-  disabled?: boolean;
+  current: string | null;
+  offered: string | null;
+  section: string;
+  nextLabel: string;
+  trail?: PageTrail | undefined;
+  disabled: boolean;
+  onMove?: SelectPage | undefined;
 }) {
-  if (!previous && !first) return null;
+  if (trail.page !== null)
+    return (
+      <VisitedPageNavigation
+        current={current ?? undefined}
+        offered={offered}
+        trail={trail}
+        section={section}
+        busy={disabled}
+        onSelect={(cursor, _movement, _trigger, keyboard) => onMove?.(cursor ?? null, keyboard)}
+      />
+    );
+  const previous = trail.prior.at(-1);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {previous ? (
+      {previous !== undefined && (
         <Button
           className="ui-control"
           type="button"
           variant="outline"
           disabled={disabled}
-          onClick={(event) => previous(event.detail === 0)}
+          onClick={(event) => onMove?.(previous, event.detail === 0)}
         >
           {m.realm_question_window_previous()}
         </Button>
-      ) : null}
-      {first ? (
+      )}
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        disabled={disabled}
+        onClick={(event) => onMove?.(null, event.detail === 0)}
+      >
+        {m.realm_question_window_first()}
+      </Button>
+      {offered && (
         <Button
           className="ui-control"
           type="button"
           variant="outline"
           disabled={disabled}
-          onClick={(event) => first(event.detail === 0)}
+          onClick={(event) => onMove?.(offered, event.detail === 0)}
         >
-          {m.realm_question_window_first()}
+          {nextLabel}
         </Button>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -234,9 +266,8 @@ export function QuestionManagementContent({
   page,
   address,
   onSelect,
-  onNext,
-  onPrevious,
-  onFirst,
+  onDirectoryPage,
+  directoryTrail,
   onDirectoryHeading,
   navigationBusy = false,
   onSelectedHeading,
@@ -248,9 +279,8 @@ export function QuestionManagementContent({
   commandStates = {},
   history: observedHistory,
   historyPending = false,
-  onMoreHistory,
-  onPreviousHistory,
-  onFirstHistory,
+  onHistoryPage,
+  historyTrail,
   onHistoryHeading,
   onRetryHistory,
   onRestartHistory,
@@ -261,9 +291,8 @@ export function QuestionManagementContent({
   page: QuestionManagementPageData;
   address: PageAddress;
   onSelect: (questionId: string) => void;
-  onNext: (cursor: string, keyboard?: boolean) => void;
-  onPrevious?: (keyboard: boolean) => void;
-  onFirst?: (keyboard: boolean) => void;
+  onDirectoryPage: SelectPage;
+  directoryTrail?: PageTrail;
   onDirectoryHeading?: (node: HTMLHeadingElement | null) => void;
   navigationBusy?: boolean;
   onSelectedHeading?: (node: HTMLHeadingElement | null) => void;
@@ -275,9 +304,8 @@ export function QuestionManagementContent({
   commandStates?: Partial<Record<QuestionManagementAction, QuestionManagementActionState>>;
   history?: QuestionManagementHistoryRead;
   historyPending?: boolean;
-  onMoreHistory?: (cursor: string, keyboard?: boolean) => void;
-  onPreviousHistory?: (keyboard: boolean) => void;
-  onFirstHistory?: (keyboard: boolean) => void;
+  onHistoryPage?: SelectPage;
+  historyTrail?: PageTrail;
   onHistoryHeading?: (node: HTMLHeadingElement | null) => void;
   onRetryHistory?: () => void;
   onRestartHistory?: () => void;
@@ -1029,22 +1057,15 @@ export function QuestionManagementContent({
                       </ol>
                     )}
                     <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                      <WindowReturn
-                        {...(onPreviousHistory ? { previous: onPreviousHistory } : {})}
-                        {...(onFirstHistory ? { first: onFirstHistory } : {})}
+                      <QuestionPages
+                        section={m.realm_question_caption_history()}
+                        current={history.cursor}
+                        offered={history.page.next}
+                        trail={historyTrail}
                         disabled={historyBusy}
+                        onMove={onHistoryPage}
+                        nextLabel={m.realm_question_history_more()}
                       />
-                      {history.page.next ? (
-                        <Button
-                          className="ui-control"
-                          type="button"
-                          variant="outline"
-                          disabled={historyBusy}
-                          onClick={(event) => onMoreHistory?.(history.page.next!, event.detail === 0)}
-                        >
-                          {m.realm_question_history_more()}
-                        </Button>
-                      ) : null}
                       {history.page.labels.length > 0 ? (
                         <div className="ms-auto hidden min-w-0 @3xl:block">{backToDefinition}</div>
                       ) : null}
@@ -1138,22 +1159,15 @@ export function QuestionManagementContent({
             </ul>
           )}
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
-            <WindowReturn
-              {...(onPrevious ? { previous: onPrevious } : {})}
-              {...(onFirst ? { first: onFirst } : {})}
+            <QuestionPages
+              section={m.rwcriteria_active_questions()}
+              current={address.cursor}
+              offered={page.directory.next}
+              trail={directoryTrail}
               disabled={navigationBusy}
+              onMove={onDirectoryPage}
+              nextLabel={m.home_questions_next()}
             />
-            {page.directory.next ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={navigationBusy}
-                onClick={(event) => onNext(page.directory.next!, event.detail === 0)}
-              >
-                {m.home_questions_next()}
-              </Button>
-            ) : null}
           </div>
         </section>
       </div>
@@ -1824,11 +1838,8 @@ export function QuestionManagementPage({
         page={page}
         address={address}
         onSelect={select}
-        onNext={(cursor, keyboard) => void next(cursor, keyboard)}
-        {...(windows.directory.previous !== undefined
-          ? { onPrevious: (keyboard: boolean) => void next(windows.directory.previous!, keyboard) }
-          : {})}
-        {...(address.cursor !== null ? { onFirst: (keyboard: boolean) => void next(null, keyboard) } : {})}
+        onDirectoryPage={(cursor, keyboard) => void next(cursor, keyboard)}
+        directoryTrail={windows.directory.trail}
         onDirectoryHeading={(node) => {
           directoryHeading.current = node;
         }}
@@ -1847,11 +1858,8 @@ export function QuestionManagementPage({
         onRetryOriginal={retryOriginal}
         commandStates={commandStates}
         {...(history === undefined ? {} : { history })}
-        onMoreHistory={(cursor, keyboard) => void moveHistory(cursor, keyboard)}
-        {...(windows.history.previous !== undefined
-          ? { onPreviousHistory: (keyboard: boolean) => void moveHistory(windows.history.previous!, keyboard) }
-          : {})}
-        {...(historyCursor !== null ? { onFirstHistory: (keyboard: boolean) => void moveHistory(null, keyboard) } : {})}
+        onHistoryPage={(cursor, keyboard) => void moveHistory(cursor, keyboard)}
+        historyTrail={windows.history.trail}
         onRetryHistory={() => setHistoryRetry((value) => value + 1)}
         onRestartHistory={() => void moveHistory(null, false, true)}
         refreshingConflict={requiresFreshInspection}

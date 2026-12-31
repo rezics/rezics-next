@@ -185,8 +185,14 @@ export function createConnectionWindow(
       reading: current.reading!,
       ...(page !== undefined ? { page } : {}),
     });
+    const begin = () => {
+      const address = point(undefined);
+      pages[group] = address.cursor
+        ? { stream: current.stream.key, history: [address], index: 0 }
+        : { stream: current.stream.key, history: [{ ...address, page: 1 }], index: 0, page: 1 };
+    };
     if (move.kind === 'stream' || move.kind === 'restart' || !prior || prior.stream !== current.stream.key) {
-      pages[group] = { stream: current.stream.key, history: [point(1)], index: 0, page: 1 };
+      begin();
       return;
     }
     if (move.kind === 'initial') {
@@ -200,10 +206,10 @@ export function createConnectionWindow(
           index: prior.index,
           ...(targetPage !== undefined ? { page: targetPage } : {}),
         };
-      } else pages[group] = { stream: current.stream.key, history: [point(1)], index: 0, page: 1 };
+      } else begin();
       return;
     }
-    if (move.kind === 'previous' && move.targetIndex !== undefined && prior.history[move.targetIndex]) {
+    if (move.targetIndex !== undefined && prior.history[move.targetIndex]) {
       const history = prior.history.map((entry) => ({ ...entry }));
       const targetPage = move.targetPage ?? history[move.targetIndex]!.page;
       history[move.targetIndex] = point(targetPage);
@@ -215,30 +221,7 @@ export function createConnectionWindow(
       };
       return;
     }
-    if (move.kind === 'next' && move.targetIndex !== undefined && prior.history[move.targetIndex]) {
-      const history = prior.history.map((entry) => ({ ...entry }));
-      const targetPage = move.targetPage ?? history[move.targetIndex]!.page;
-      history[move.targetIndex] = point(targetPage);
-      pages[group] = {
-        stream: current.stream.key,
-        history,
-        index: move.targetIndex,
-        ...(targetPage !== undefined ? { page: targetPage } : {}),
-      };
-      return;
-    }
-    if (move.kind === 'direct' && move.targetIndex !== undefined && prior.history[move.targetIndex]) {
-      const history = prior.history.map((entry) => ({ ...entry }));
-      const targetPage = move.targetPage ?? history[move.targetIndex]!.page;
-      history[move.targetIndex] = point(targetPage);
-      pages[group] = {
-        stream: current.stream.key,
-        history,
-        index: move.targetIndex,
-        ...(targetPage !== undefined ? { page: targetPage } : {}),
-      };
-      return;
-    }
+    if (move.kind !== 'next') return begin();
     const page = move.targetPage ?? (prior.page === undefined ? undefined : prior.page + 1);
     const history = prior.history.slice(0, prior.index + 1).map((entry) => ({ ...entry }));
     history.push(point(page));
@@ -376,11 +359,11 @@ export function createConnectionWindow(
         { kind: 'next', ...(retained ? { targetIndex } : {}), ...(targetPage !== undefined ? { targetPage } : {}) },
       );
     },
-    previous(group: ConnectionGroup) {
+    previous(group: ConnectionGroup, index?: number) {
       const state = pages[group];
-      const targetIndex = state?.index !== undefined ? state.index - 1 : -1;
+      const targetIndex = index ?? (state ? state.index - 1 : -1);
       const target = state?.history[targetIndex];
-      if (!state || targetIndex < 0 || !target) return Promise.resolve();
+      if (!state || targetIndex < 0 || targetIndex >= state.index || !target) return Promise.resolve();
       return issue(
         group,
         {
@@ -415,6 +398,24 @@ export function createConnectionWindow(
       clear();
       if (silent) snapshot = { pending: new Set() };
       else publish({ pending: new Set() });
+    },
+  };
+}
+
+/** Revisit an admitted reading directly, including the first when its fingerprint is retained. */
+export function connectionPages(
+  page: ConnectionPageState | undefined,
+  move: (action: 'previous' | 'next' | 'restartGroup', index: number | undefined, trigger: HTMLButtonElement) => void,
+) {
+  const prior = page?.history.slice(0, page.index).map((address) => address.cursor) ?? [];
+  return {
+    current: page?.history[page.index]?.cursor,
+    trail: { page: page?.page ?? null, prior },
+    onSelect(cursor: string | undefined, action: 'first' | 'previous' | 'next', trigger: HTMLButtonElement) {
+      if (action === 'next') return move('next', undefined, trigger);
+      const index = prior.lastIndexOf(cursor);
+      if (index < 0) return move('restartGroup', undefined, trigger);
+      move('previous', index, trigger);
     },
   };
 }

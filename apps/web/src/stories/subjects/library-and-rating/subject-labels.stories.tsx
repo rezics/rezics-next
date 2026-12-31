@@ -99,7 +99,9 @@ export const ExactNameAcrossPages: Story = {
     const input = await canvas.findByRole('textbox', { name: m.library_subject_label_name() });
     const draft = '  Cafe\u0301\u3000 读  ';
     await userEvent.type(input, draft);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_label_more() }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: (name) => name.startsWith(m.search_window_next()) }),
+    );
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Café 读 20' })).toHaveFocus());
     await expect(input).toHaveValue(draft);
     await expect(canvas.getByRole('button', { name: 'Café 读' })).toBeInTheDocument();

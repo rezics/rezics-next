@@ -133,7 +133,7 @@ export function issuePrice(index: number) {
 }
 export function archiveOffers() {
   const terms = creatorOfferFixture.contentEdition!;
-  return Array.from({ length: 35 }, (_, index) => {
+  return Array.from({ length: 99 }, (_, index) => {
     const issue = index % 8 === 6 ? index - 1 : index;
     const title =
       (issue === 8

@@ -20,7 +20,7 @@ import {
 import { createHomeWorkLibraryAdmission } from '../src/features/feed/home-work-library/admission';
 import { recordedBookState } from '../src/kernel/fake/library-entry-states';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
-import { m } from '../src/paraglide/messages.js';
+import { readerStateText } from '../src/shell/reader-facts';
 import { setLocale } from '../src/paraglide/runtime.js';
 
 const scope: HomeWorkLibraryScope = {
@@ -202,7 +202,7 @@ test('retained completions cannot reconcile after source withdrawal or a reader 
   expect(retainedLookup('occurrence-1', 'work-1')).toBeUndefined();
 });
 
-test('private ratings retire with the source or reader while Library navigation stays available', async () => {
+test('private status needs a current grant and retires with the source or reader independently of ratings', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.example/en' });
   const restoreDomGlobals = installReactGlobals(window, {
@@ -213,7 +213,19 @@ test('private ratings retire with the source or reader while Library navigation 
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
-  const current = projection();
+  const sample = projection();
+  const row = sample.page.rows[0]!;
+  const granted = {
+    ...row,
+    actions: {
+      state: 'current' as const,
+      allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+    },
+  };
+  const current: HomeWorkLibraryProjection = {
+    ...sample,
+    page: { state: 'ready', rows: [granted] },
+  };
   const client = new QueryClient();
   const reader = { state: 'signed-in', subject: scope.reader, csrfToken: 'credential' };
   client.setQueryData(['session'], reader);
@@ -225,11 +237,18 @@ test('private ratings retire with the source or reader while Library navigation 
         <HomeWorkLibraryAction
           rowKey="occurrence-1"
           subjectId="work-1"
+          subjectType="schema:Book"
           href={destination}
           title="Example"
           locale="en"
         />
-        <HomeWorkLibraryAction subjectId="work-1" href={destination} title="Example" locale="en" />
+        <HomeWorkLibraryAction
+          subjectId="work-1"
+          subjectType="schema:Book"
+          href={destination}
+          title="Example"
+          locale="en"
+        />
       </HomeWorkLibraryProvider>
     </QueryClientProvider>
   );
@@ -237,15 +256,32 @@ test('private ratings retire with the source or reader while Library navigation 
     setLocale('en', { reload: false });
     await act(async () => root.render(render()));
     const links = host.querySelectorAll('a');
-    expect(links[0]?.textContent).toBe(m.feed_action_in_library());
-    expect(links[1]?.textContent).toBe(m.library_heading());
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toBe(readerStateText('schema:Book', recordedBookState(1)!, 'en'));
+    expect(links[0]?.getAttribute('href')).toBe(destination + '?slot=collections');
     expect(host.textContent).toContain('8 / 10');
     expect(host.querySelector('button')).toBeNull();
     expect(host.querySelector('[role="status"]')).toBeNull();
 
+    for (const [index, candidate] of [
+      row,
+      { ...granted, entry: { state: 'unavailable' as const } },
+      {
+        ...granted,
+        entry: { state: 'present' as const, value: { subjectId: 'work-1', state: 'retired', revision: 1 } },
+      },
+      { ...granted, entry: { state: 'absent' as const } },
+    ].entries()) {
+      const fresh = { ...scope, observation: 'row-' + index };
+      const page = { state: 'ready' as const, rows: [candidate] };
+      await act(async () => root.render(render(fresh, { ...current, scope: fresh, page })));
+      if (candidate.entry.state === 'absent') {
+        expect(host.querySelector('a')?.textContent).toBe('');
+        expect(host.querySelector('a svg')).not.toBeNull();
+      } else expect(host.querySelector('a')).toBeNull();
+    }
     // A zero score is still a rating, even without permission to change it.
     const zeroScope = { ...scope, observation: 'zero' };
-    const row = current.page.rows[0]!;
     const zero: HomeWorkLibraryProjection = {
       ...current,
       scope: zeroScope,
@@ -262,6 +298,7 @@ test('private ratings retire with the source or reader while Library navigation 
     };
     await act(async () => root.render(render(zeroScope, zero)));
     expect(host.textContent).toContain('0 / 10');
+    expect(host.querySelector('a')).toBeNull();
     await act(async () => root.render(render({ ...scope, observation: 'withdrawn' })));
     await act(async () => root.render(render()));
     expect(host.textContent).not.toContain('/ 10');
@@ -285,7 +322,7 @@ test('private ratings retire with the source or reader while Library navigation 
     await act(async () => root.render(render()));
     expect(host.textContent).not.toContain('/ 10');
     expect(host.querySelector('[role="status"]')).toBeNull();
-    expect(host.querySelectorAll(`a[href="${destination}?slot=collections"]`)).toHaveLength(2);
+    expect(host.querySelector('a')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     host.remove();

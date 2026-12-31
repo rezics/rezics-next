@@ -19,9 +19,11 @@ import {
   bookLong,
   bookShort,
   bookCover,
+  bookSubjectMap,
   bookSubjects,
   bookSummary,
 } from '../fixtures/book-showcase';
+import { BOOK_TAG_LIMIT } from '@rezics/filter';
 import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { classicBook, classicSummary } from '../fixtures/classic-books';
@@ -266,6 +268,15 @@ function readingPage(
       }),
     );
     const chinese = locale.startsWith('zh');
+    const bookTags = bookSubjectMap
+      .get(id)
+      ?.statements['schema:keywords']?.flatMap(({ value }) => {
+        if (value.type !== 'value' || typeof value.content !== 'string') return [];
+        const topic = bookSubjectMap.get(value.content);
+        if (topic?.type !== 'skos:Concept') return [];
+        return [{ id: topic.id, label: bookSummary(topic.id, locale).label }];
+      })
+      .slice(0, Math.min(BOOK_TAG_LIMIT, 4 - authors.length));
     const about =
       id === book.id
         ? {
@@ -288,6 +299,7 @@ function readingPage(
       summary: {
         ...summary,
         authors,
+        ...(bookTags?.length && { bookTags }),
         about,
         subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
@@ -466,7 +478,10 @@ function readingPage(
                   units: 16,
                   revision: 2,
                 },
-                actions: { state: 'current', allowed: [] },
+                actions: {
+                  state: 'current',
+                  allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+                },
               },
               {
                 rowKey: featured.id,
@@ -481,7 +496,10 @@ function readingPage(
                     }
                   : { state: 'absent' },
                 vote: { state: 'absent', questionId: QUESTION, questionRevision: 1 },
-                actions: { state: 'current', allowed: [] },
+                actions: {
+                  state: 'current',
+                  allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+                },
               },
             ],
           },

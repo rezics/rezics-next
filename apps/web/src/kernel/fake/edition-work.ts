@@ -1,3 +1,5 @@
+import { recordedBookState } from './library-entry-states';
+import { storyAccountId, storyViewerId } from './identities';
 import { communityCurrentEntry, communityThreadPage } from './subject-community';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -247,7 +249,49 @@ export function traversalPage(
   };
 }
 
+const shelfSubjects = [traversalSubjects.original, traversalSubjects.namesake];
+
+export function traversalBookEntry(id: string) {
+  if (id !== traversalSubjects.original.id || storyAccountId() !== storyViewerId) return;
+  return {
+    subjectId: id,
+    state: recordedBookState('active')!,
+    audience: 'private' as const,
+    revision: 1,
+    incarnationId: rowId(931),
+    createdAt: '2025-01-05T00:00:00.000Z',
+    updatedAt: '2025-01-05T00:00:00.000Z',
+  };
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/libraryEntries\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const id = match![1]!;
+      if (!shelfSubjects.some((book) => book.id === id)) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const entry = traversalBookEntry(id);
+      return entry ? { status: 200, libraryEntry: entry } : { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
+      if (!resources.every(({ id, type }) => shelfSubjects.some((book) => book.id === id && book.type === type)))
+        return;
+      const viewerActions = request.headers.has('authorization')
+        ? [
+            { action: 'library_entry:read', operations: ['library_entry.get'] },
+            { action: 'library_entry:update', operations: ['library_entry.put'] },
+          ]
+        : [];
+      return { status: 200, resources: resources.map((resource) => ({ ...resource, viewerActions })) };
+    },
+  },
   {
     method: 'POST',
     path: '/v1/pages:read',

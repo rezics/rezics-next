@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { documentText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
@@ -419,23 +420,12 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
                   ))}
                 </ol>
               )}
-              <div className="flex flex-wrap gap-1 empty:hidden">
-                {answer.navigation.cursor && (
-                  <Button type="button" className="ui-control-sm" variant="ghost" onClick={() => move('first')}>
-                    {chapter ? m.studio_revision_first({}, options) : m.arc_entry_books_restart({}, options)}
-                  </Button>
-                )}
-                {answer.navigation.predecessors.length > 0 && (
-                  <Button type="button" className="ui-control-sm" variant="outline" onClick={() => move('previous')}>
-                    {chapter ? m.studio_revision_previous({}, options) : m.own_drafts_previous({}, options)}
-                  </Button>
-                )}
-                {answer.page.nextCursor && (
-                  <Button type="button" className="ui-control-sm" variant="outline" onClick={() => move('next')}>
-                    {chapter ? m.studio_book_history_older({}, options) : m.studio_workspace_next({}, options)}
-                  </Button>
-                )}
-              </div>
+              <VersionPages
+                navigation={answer.navigation}
+                next={answer.page.nextCursor}
+                section={chapter ? m.studio_revision_heading({}, options) : copy.title}
+                onMove={move}
+              />
             </>
           )}
         </>

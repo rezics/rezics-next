@@ -83,7 +83,7 @@ test('sparse Next, failed Previous and retry preserve the admitted page and exac
     expect(admitted.versionNavigation).toEqual({
       admitted: true,
       cursor: 'opaque:2?+/=',
-      predecessors: [null, 'opaque:1+/='],
+      trail: { page: 3, prior: [undefined, 'opaque:1+/='] },
       staged: null,
     });
     f.fail(true);
@@ -101,7 +101,7 @@ test('sparse Next, failed Previous and retry preserve the admitted page and exac
     f.fail(false);
     f.respond({ items: [], nextCursor: 'opaque:2?+/=' });
     await f.controller.navigateVersions('retry');
-    expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([null]);
+    expect(f.controller.snapshot().versionNavigation.trail.prior).toEqual([undefined]);
     // Empty pages do not prevent following their native continuation.
     await f.controller.navigateVersions('next');
     expect(f.port.versions).toHaveBeenLastCalledWith(
@@ -122,9 +122,17 @@ test('only eight predecessor cursors are retained; Previous rereads and explicit
       f.respond({ items: [], nextCursor: `page:${index + 1}` });
       await f.controller.navigateVersions('next');
     }
-    expect(f.controller.snapshot().versionNavigation.predecessors).toHaveLength(8);
-    for (let index = 0; index < 8; index++) await f.controller.navigateVersions('previous');
-    expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([]);
+    expect(f.controller.snapshot().versionNavigation.trail.prior).toHaveLength(8);
+    const retained = f.controller.snapshot().versionNavigation.trail;
+    expect(retained.page).toBe(12);
+    const before = f.requests.length;
+    expect(await f.controller.navigateVersions({ previous: 'never-admitted' })).toBe(false);
+    expect(f.requests).toHaveLength(before);
+    await f.controller.navigateVersions({ previous: retained.prior[3]! });
+    expect(f.controller.snapshot().versionNavigation.trail.page).toBe(7);
+    expect(f.requests).toHaveLength(before + 1);
+    for (let index = 0; index < 3; index++) await f.controller.navigateVersions('previous');
+    expect(f.controller.snapshot().versionNavigation.trail.prior).toEqual([]);
     const calls = f.requests.length;
     expect(await f.controller.navigateVersions('previous')).toBe(false);
     expect(f.port.versions).toHaveBeenCalledTimes(calls);
@@ -136,7 +144,7 @@ test('only eight predecessor cursors are retained; Previous rereads and explicit
     expect(f.controller.snapshot().versionNavigation).toEqual({
       admitted: true,
       cursor: null,
-      predecessors: [],
+      trail: { page: 1, prior: [] },
       staged: null,
     });
   } finally {
@@ -152,7 +160,7 @@ test('a failed first address remains retryable; document and visit replacement r
     expect(f.controller.snapshot().versionNavigation).toEqual({
       admitted: false,
       cursor: null,
-      predecessors: [],
+      trail: { page: 1, prior: [] },
       staged: { cursor: null, movement: 'first' },
     });
     f.fail(false);
@@ -162,7 +170,7 @@ test('a failed first address remains retryable; document and visit replacement r
     await f.controller.open('post');
     expect(f.controller.snapshot().historical).toBeNull();
     expect(f.controller.snapshot().versions).toBeNull();
-    expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([]);
+    expect(f.controller.snapshot().versionNavigation.trail.prior).toEqual([]);
     await f.controller.navigateVersions('first');
     f.retire();
     expect(await f.controller.navigateVersions('next')).toBe(false);

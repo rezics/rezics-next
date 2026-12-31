@@ -15,6 +15,7 @@ import { Check, Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldLabel, FieldDescription } from '@rezics/ui/shadcn/field';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { m } from '../paraglide/messages.js';
 import type { ContextResolution, SetupContextPicker } from './setup-context-picker';
 
@@ -168,7 +169,8 @@ export function SetupContextPickerField({
     }
   }, [disabled, picker, selectionVersion, selected]);
   const pageAction = (
-    event: MouseEvent<HTMLButtonElement>,
+    trigger: HTMLButtonElement,
+    keyboard: boolean,
     cursor: string | undefined,
     action: () => boolean | void,
   ) => {
@@ -176,8 +178,8 @@ export function SetupContextPickerField({
     if (!caller.active || disabled || picker.searchVersion() !== searchVersion) return;
     selectionPosition.current?.cancel();
     keyboardPosition.current?.cancel();
-    if (event.detail === 0) {
-      const document = event.currentTarget.ownerDocument;
+    if (keyboard) {
+      const document = trigger.ownerDocument;
       const owner = document.activeElement;
       const cancel = () => {
         if (keyboardPosition.current === pending) keyboardPosition.current = null;
@@ -192,7 +194,11 @@ export function SetupContextPickerField({
         if (event.target !== owner) cancel();
       };
       const focusLeft = (event: FocusEvent) => {
-        if ((owner?.isConnected && !owner.matches(':disabled')) || event.relatedTarget !== null) cancel();
+        if (event.relatedTarget !== null) return cancel();
+        // Chromium fires focusout while a button removed by the loading view is still connected.
+        queueMicrotask(() => {
+          if (owner?.isConnected && !owner.matches(':disabled')) cancel();
+        });
       };
       const pending = {
         picker,
@@ -457,27 +463,32 @@ export function SetupContextPickerField({
               ) : (
                 <p className="text-sm text-muted-foreground">{m.setup_context_empty()}</p>
               )}
-              {page.next !== null ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={disabled}
-                  aria-describedby={`${id}-results-reading`}
-                  onClick={(event) =>
-                    pageAction(event, page.next!, () =>
+              {/* Empty-string continuations are distinct from the native first page. */}
+              <VisitedPageNavigation
+                allowEmptyCursor
+                current={page.cursor}
+                trail={page.cursor === undefined ? undefined : { page: null, prior: [] }}
+                offered={page.next}
+                section={m.setup_context_results_label()}
+                busy={disabled}
+                onSelect={(_target, move, trigger, keyboard) => {
+                  if (move === 'first' && page.cursor !== undefined) {
+                    const cursor = page.cursor;
+                    pageAction(trigger, keyboard, undefined, () =>
+                      picker.restartSearch({ query: state.query, cursor, version: searchVersion }),
+                    );
+                  } else if (move === 'next' && page.next !== null) {
+                    pageAction(trigger, keyboard, page.next, () =>
                       picker.next({
                         query: state.query,
-                        ...(page.cursor === undefined ? {} : { cursor: page.cursor }),
+                        ...(page.cursor !== undefined ? { cursor: page.cursor } : {}),
                         next: page.next,
                         version: searchVersion,
                       }),
-                    )
+                    );
                   }
-                >
-                  {m.setup_context_next()}
-                </Button>
-              ) : null}
+                }}
+              />
             </>
           ) : null}
           {page.phase === 'unavailable' || page.phase === 'denied' ? (
@@ -493,7 +504,7 @@ export function SetupContextPickerField({
                   aria-describedby={`${id}-page-error-reading`}
                   disabled={disabled}
                   onClick={(event) =>
-                    pageAction(event, page.cursor, () =>
+                    pageAction(event.currentTarget, !event.detail, page.cursor, () =>
                       picker.retrySearch({
                         query: state.query,
                         ...(page.cursor === undefined ? {} : { cursor: page.cursor }),
@@ -512,7 +523,7 @@ export function SetupContextPickerField({
                     aria-describedby={`${id}-page-error-reading`}
                     disabled={disabled}
                     onClick={(event) =>
-                      pageAction(event, undefined, () =>
+                      pageAction(event.currentTarget, !event.detail, undefined, () =>
                         picker.restartSearch({ query: state.query, cursor: page.cursor!, version: searchVersion }),
                       )
                     }
