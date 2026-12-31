@@ -1,6 +1,7 @@
 /**
  * The contract entry: the single public surface for this module.
  */
+export { technicalHistoryEvent, semanticHistoryCheckpoint, TECHNICAL_EVENT_SUBJECTS } from './technical-events.ts';
 export {
   ACCOUNT_ROLES,
   ACCOUNT_ROLE_BITS,

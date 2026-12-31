@@ -55,7 +55,7 @@ import {
 } from '../database/pool.ts';
 import { isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { EVENT_CLASSIFICATIONS } from '../history/contract/index.ts';
+import { technicalHistoryEvent, semanticHistoryCheckpoint } from '../history/contract/index.ts';
 import { lookupEventType, sealEventTypes } from '../events/catalogue.ts';
 import { readPartition } from '../partition/partition.ts';
 import { commandPhase, countContentionRetry, measureCommandPhase } from './timing.ts';
@@ -1338,19 +1338,16 @@ async function executeCommand<T>(
             }
             const parameters: (typeof fenceStatement)['~reylo']['input'] = {
               partition_no: partition,
-              // Only the validated declaration can attest positive roles. A
-              // technical marker must have a closed nonpersonal catalogue type,
-              // no subject, no original requester and no receipt.
+              // Preserve an explicit empty anonymous association. The writer
+              // checks its exact native receipt and event together at commit.
+              // Maintenance has a separate closed resource-only catalogue.
               events: jsonParameter(
                 events.map((event, index) => ({
                   ...event,
                   historyRoles:
-                    historyWriter?.eventRoles[index] ||
+                    historyWriter?.eventRoles[index] ??
                     (!options.receipt &&
-                    !basis &&
-                    event.subject === undefined &&
-                    Object.hasOwn(EVENT_CLASSIFICATIONS, event.type) &&
-                    EVENT_CLASSIFICATIONS[event.type as keyof typeof EVENT_CLASSIFICATIONS].kind === 'non-personal'
+                    (basis ? semanticHistoryCheckpoint(event, basis, events.length) : technicalHistoryEvent(event))
                       ? 0
                       : null),
                 })),

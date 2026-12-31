@@ -54,6 +54,10 @@ export async function lockHistoryWriterCut(
   ).rows[0];
   if (!writer) return pending('history-writer-origin-unavailable');
   if (writer.gap !== null && writer.gap !== 'historical-writer-origin-unavailable') return pending(writer.gap);
+  const unresolved = await tx.query<{ producer: string }>(
+    'SELECT producer FROM core.history_writer_type WHERE observed AND NOT approved ORDER BY producer,kind_id,variant LIMIT 1 FOR SHARE',
+  );
+  if (unresolved.rows[0]) return pending('history-undeclared-writer:' + unresolved.rows[0].producer);
   const sdk = await ports.lockHistorySdkCoverage(tx, barrier, partition, epoch);
   if (sdk.state === 'pending') return { state: 'more', gap: sdk.gap };
   if (typeof sdk.cut !== 'string' || !sdk.cut || Buffer.byteLength(sdk.cut) > 256)
