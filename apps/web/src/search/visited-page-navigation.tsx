@@ -178,7 +178,7 @@ export function VisitedPageNavigation({
     if (page === null)
       return (
         <>
-          {action(first)}
+          {current !== undefined && action(first)}
           {prior.length > 0 && action({ cursor: prior.at(-1), move: 'previous' })}
           {next !== undefined && action({ cursor: next, move: 'next' })}
         </>

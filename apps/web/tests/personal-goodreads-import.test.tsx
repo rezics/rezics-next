@@ -268,7 +268,10 @@ test('preview and pagination read only, then one exact edition and independently
   await click(m.library_goodreads_review_choice(), rows[0]);
   expect(review.mock.calls[0]?.[0]).toEqual({ rowToken: 'first-row', targetId: editionTwo, state: 'reading' });
   expect(apply).not.toHaveBeenCalled();
-  await click(m.library_goodreads_next());
+  const navigation = [...host().querySelectorAll<HTMLElement>('nav')].find(
+    (nav) => nav.getAttribute('aria-label') === m.library_import_page_navigation(),
+  )!;
+  await click(m.prq_next(), navigation);
   expect(button(m.library_goodreads_reviewed(), rows[0]).disabled).toBe(true);
   await click(m.library_import_page_retry());
   expect(host().textContent).toContain(m.library_goodreads_duplicate());
