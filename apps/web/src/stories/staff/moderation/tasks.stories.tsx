@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { handoffNote } from './fixture';
+import { visitedPageName } from '../../support/visited-page-name';
 import { PageStory } from '../../page';
 import { backToStaff, rememberStaffVisit, prepareStaffFixture, staffViewer } from '../workspace/fixture';
 
@@ -27,13 +28,13 @@ export const AcceptHandoff: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, userEvent }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(await view.findByRole('button', { name: visitedPageName(2) }));
     await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await view.findByText(m.moderation_queue_submission());
     backToStaff(canvasElement);
     await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
-    await userEvent.click(view.getByRole('button', { name: m.moderation_workbench_previous() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName(1) }));
     const offer = await view.findByText(m.staff_triage_incoming());
     const href = offer.closest('a')!.getAttribute('href');
     await userEvent.click(offer);
