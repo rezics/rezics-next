@@ -1,24 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import { AgentError, manualAgentToken, previewRule, rezicsAgent, type RuleSelection } from '@rezics/client/agent';
-import { personalConnection } from './cli.ts';
-import { errorData } from './stdio.ts';
+import { personalConnection } from './personal.ts';
+import { errorData, terminalText } from './stdio.ts';
 
 const limit = 256 * 1024;
 
 function show(value: unknown) {
-  // Keep untrusted names, titles and excerpts inside quoted fields, including direction controls.
-  console.log(
-    JSON.stringify(value, null, 2).replace(
-      /[\p{Bidi_Control}\u0080-\u009f]/gu,
-      (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
-    ),
-  );
-}
-
-async function save(destination: string, value: unknown) {
-  const text = JSON.stringify(value, null, 2) + '\n';
-  if (Buffer.byteLength(text) > limit) throw new AgentError('This private record exceeds 256 KiB.');
-  await writeFile(destination, text, { flag: 'wx', mode: 0o600 });
+  console.log(terminalText(value));
 }
 
 // The person runs this in a private terminal. No tool can choose a path, issue approval or advance a visit.
@@ -26,14 +14,27 @@ async function review() {
   const [source, destination] = process.argv.slice(2);
   if (!source || !destination || !process.stdin.isTTY || !process.stdout.isTTY)
     throw new AgentError('Use an authenticated terminal with one request and one new private output file.');
+  if (process.env.REZICS_AGENT_POLICY_FILE !== undefined)
+    throw new AgentError('Unset REZICS_AGENT_POLICY_FILE before reviewing a rule in the owner terminal.');
   const personalSession = await personalConnection();
   const origin = personalSession?.origin ?? process.env.REZICS_ORIGIN;
   const accountId = personalSession?.accountId ?? process.env.REZICS_ACCOUNT_ID;
   const token = process.env.REZICS_ACCESS_TOKEN;
   if (!origin || !accountId || (!personalSession && !token))
     throw new AgentError('Connect your personal session or supply one site, account and token.');
+  const current = () =>
+    personalSession
+      ? personalSession.isActive() && Date.now() < personalSession.expiresAt
+      : manualAgentToken(accountId, token!) === token;
+  const save = async (value: unknown) => {
+    const text = JSON.stringify(value, null, 2) + '\n';
+    if (Buffer.byteLength(text) > limit) throw new AgentError('This private record exceeds 256 KiB.');
+    if (!current()) throw new AgentError('The connection changed. Review the rule again.');
+    await writeFile(destination, text, { flag: 'wx', mode: 0o600 });
+  };
   const host = rezicsAgent({
     topics: ['rules'],
+    host: { isCurrent: current },
     ...(personalSession ? { personalSession } : { origin, accountId, token: manualAgentToken(accountId, token!) }),
   });
   const file = Bun.file(source);
@@ -55,7 +56,13 @@ async function review() {
       const match = page.matches.find((item) => item.book.subjectId === subject);
       show({ origin, accountId, rule: page.request.rule, match, effect });
       if (effect.revision === 0) console.log('This also authorizes creating the private Read next queue.');
-      if (prompt('Type approve to authorize this append for 10 minutes.') !== 'approve') return;
+      if (
+        personalSession &&
+        (!personalSession.allows('collection_member.create') ||
+          (effect.revision === 0 && !personalSession.allows('collection.create')))
+      )
+        throw new AgentError('Review with a connection that can add books to Read next.');
+      if (prompt('Type approve to authorize this append for up to 10 minutes.') !== 'approve') return;
       const selection: RuleSelection = {
         origin: new URL(origin).origin,
         accountId,
@@ -63,9 +70,9 @@ async function review() {
         key: crypto.randomUUID(),
         request: page.request,
         effect,
-        expiresAt: Date.now() + 600_000,
+        expiresAt: Math.min(Date.now() + 600_000, personalSession?.expiresAt ?? Infinity),
       };
-      await save(destination, selection);
+      await save(selection);
       console.log('Saved one private selection. No command sent. Reopen this input after reconciliation.');
       return;
     }
@@ -80,7 +87,7 @@ async function review() {
     const choice = prompt('Type propose for a separate Collections preview, or press Enter to continue.');
     if (choice === null) return;
     if (choice === 'propose') {
-      await save(destination, { key: crypto.randomUUID(), change: page.proposal });
+      await save({ key: crypto.randomUUID(), change: page.proposal });
       console.log('Saved a request for library_operation_preview. Check the current destination and audience there.');
       return;
     }
@@ -88,7 +95,7 @@ async function review() {
   if (page.checkpoint) {
     const kind = page.end ? 'next visit' : 'next step';
     if (prompt('Type save after reviewing these results to record the ' + kind + '.') === 'save') {
-      await save(destination, { rule: input.rule, checkpoint: page.checkpoint });
+      await save({ rule: input.rule, checkpoint: page.checkpoint });
       console.log('Saved the ' + kind + '. Keep the last completed visit until this pass is complete.');
     }
   } else console.log('End of this selection. For a new visit use the original recipe without a checkpoint.');

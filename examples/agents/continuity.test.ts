@@ -17,7 +17,8 @@ import { runTaskDesk } from './task-desk.ts';
 import { taskSnapshot, webReview } from './task-web.ts';
 import type { Screen } from './task-terminal.ts';
 
-const token = (sub: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
+const token = (sub: string, exp?: number) =>
+  'fixture.' + Buffer.from(JSON.stringify({ sub, exp })).toString('base64url') + '.fixture';
 
 function example(path: string, count: number) {
   const accountId = crypto.randomUUID();
@@ -205,6 +206,42 @@ test('takeover fences an in-flight read and assignment, access and incarnation a
     await expect(next.call('continuity_status', {})).rejects.toThrow();
     expect(purgeContinuity(store).done).toBe(true);
     expect(JSON.stringify(store.load())).not.toContain(f.rows[0]!.subjectId);
+  }));
+
+test('local controls preserve a pending decision when the account, token or host approval changes', () =>
+  review(1, async (f) => {
+    class Approval {
+      live = true;
+      activity: string[] = [];
+      isCurrent() {
+        return this.live;
+      }
+      authorize() {
+        return this.live;
+      }
+      observe({ phase }: { phase: string }) {
+        this.activity.push(phase);
+      }
+    }
+    const host = new Approval();
+    const owner = f.owner({ host });
+    const initial = await owner.start({ kind: 'shelf', memoId: f.memo.memoId });
+    expect(host.activity).toEqual(['started', 'returned']);
+    const page = await owner.step(initial.version);
+    await owner.propose(page.version, page.preview!.previewId, [1], [{ position: 1, text: 'Keep this.' }]);
+    const { store } = f.selection();
+    const before = store.load();
+    const reads = f.reads.length;
+    for (const stale of [token(crypto.randomUUID()), token(f.connection.accountId, 1)]) {
+      const terminal = f.owner({ token: stale });
+      expect(() => terminal.control(before.version, 'assign')).toThrow();
+      expect(() => terminal.control(before.version, 'refresh')).toThrow();
+    }
+    host.live = false;
+    expect(() => owner.control(before.version, 'takeover')).toThrow();
+    expect(f.reads).toHaveLength(reads);
+    expect(store.load()).toEqual(before);
+    expect(f.owner().control(before.version, 'takeover')).toMatchObject({ state: 'paused' });
   }));
 
 test('a lost memo reply persists only the original key and operands, then cancellation preserves the receipt', () =>

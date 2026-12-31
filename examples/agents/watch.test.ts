@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -15,7 +15,8 @@ import { openPersonalSessionStore, openWatchStore } from './reader-store.ts';
 const uuid = () => crypto.randomUUID();
 const origin = 'https://kernel.test';
 const accountId = uuid();
-const token = (sub: string) => 'fixture.' + Buffer.from(JSON.stringify({ sub })).toString('base64url') + '.fixture';
+const token = (sub: string, exp?: number) =>
+  'fixture.' + Buffer.from(JSON.stringify({ sub, exp })).toString('base64url') + '.fixture';
 const options = { origin, accountId, token: token(accountId) };
 type Digest = Awaited<ReturnType<ReturnType<typeof createWatchHost>['digest']>>;
 
@@ -372,6 +373,15 @@ test('a lost native cursor restarts at the last completed revision without skipp
     f.reopen();
     const interrupted = inspectWatch(f.file('edits'));
     expect(interrupted).toMatchObject({ continuing: true });
+    const expires = Math.ceil(Date.now() / 1000) + 60;
+    const waiting = f.host({ ...connection, token: token(accountId, expires) }, 'edits');
+    try {
+      setSystemTime(new Date(expires * 1000));
+      expect(() => waiting.restart('edits', interrupted)).toThrow();
+      expect(inspectWatch(f.file('edits'))).toEqual(interrupted);
+    } finally {
+      setSystemTime();
+    }
     expect((await host().digest()).entries).toMatchObject([{ state: 'unavailable', next: 'restart' }]);
     expect(inspectWatch(f.file('edits'))).toEqual(interrupted);
     head = 43;
