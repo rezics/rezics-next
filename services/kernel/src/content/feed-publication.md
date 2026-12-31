@@ -154,11 +154,17 @@ Each viewer retains only the newest 2000 references and only the last 30 days, w
 is stricter. Delivery serializes per viewer and trims the overflow immediately; reads
 always apply the age cutoff. The default hourly retention schedule uses the existing
 shared schedule provisioner and bounded indexed deletion of 128 inventory and 128 inbox
-rows per transaction. One step makes at most sixteen such transactions. The hourly workflow
-records only whether another page is needed. Each page
-elects the oldest due home again, including after recovery. Target inventory is also
-age bounded. No request performs cleanup or archive backfill. Destinations lead to the
-owner's full history.
+rows per transaction. One step makes at most sixteen such transactions. The first
+step elects the oldest due home from the two expiry indexes. If the oldest home is
+fenced or moved, or the first step uses its budget, the sweep visits deterministic
+windows of sixteen partitions. Each writable home with due keys gets one transaction
+per round. Repeat only windows that filled a deletion page, after all other windows
+in the round. A later hourly sweep revisits skipped homes.
+
+The workflow reconstructs its place from completed steps and their boolean results.
+A retried window probes committed keys again. A transaction without deletions emits
+no expiration event. Target inventory is also age bounded. No request performs cleanup
+or archive backfill. Destinations lead to the owner's full history.
 
 The existing Content account-erasure authored phase drains at most 128 of that account's
 own private inbox rows before advancing. Terminal lifecycle fencing prevents delayed
