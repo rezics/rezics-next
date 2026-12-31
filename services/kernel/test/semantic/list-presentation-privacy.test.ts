@@ -35,7 +35,7 @@ import { composeSearchNativePorts } from '../../src/composition/search-native.ts
 import { openPreparedBookCardPage } from '../../src/search/book-card-opening.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
 import { BookCardPresentationStale } from '../../src/search/public-filter-coverage-page.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { activeRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts, relationSlotForApi } from '../../src/semantic/item.ts';
 import { writeFacts } from '../../src/semantic/subject.ts';
 import { latestAdoption } from '../../src/semantic/slots.ts';
@@ -176,6 +176,57 @@ test('100 raw inputs mix current Types, duplicates, sparse and unknown subjects 
       'schema:exampleOfWork': [{ kind: 'item', id: book, labels: { en: 'Native list subject' } }],
       'schema:inLanguage': [{ kind: 'code', value: 'fr' }],
     });
+    // An exact match can fall beyond the three raw locators. A requested genre or spoiler
+    // must never supply that tag, even when the Concept itself is visible.
+    const topics = new Map<string, string>();
+    for (const [en, fr] of [
+      ['Sea', 'Mer'],
+      ['Wind', 'Vent'],
+      ['Sky', 'Ciel'],
+      ['Island', 'Île'],
+    ] as const)
+      topics.set(await f.create('skos:Concept', {}, { en, fr }), fr);
+    const spoiler = await f.create('skos:Concept', {}, { en: 'Ending' });
+    const tagged = await f.create(
+      'schema:Book',
+      { 'schema:genre': fiction },
+      { en: 'A journey' },
+      {
+        'schema:keywords': [
+          ...Array.from(topics.keys(), (id) => citedValue('schema:keywords', id)),
+          {
+            ...citedValue('schema:keywords', spoiler),
+            qualifiers: [citedValue('rezics:spoilerLevel', quantity('+1'), false)],
+          },
+        ],
+      },
+    );
+    const { digest, head } = (await activeRelease(f.pool))!;
+    const tagOptions = (preferred: string[]) => ({
+      languages: ['fr'],
+      bookTopics: { kind: 'tags' as const, digest, head, preferred },
+    });
+    const prefix = await readListPresentationFacts(
+      { ...(await f.deps()), coLocatedHomes: true },
+      [tagged],
+      tagOptions([]),
+    );
+    const firstTags = prefix.get(tagged)!.facts['schema:keywords']!;
+    const outside = [...topics.keys()].find((id) => !firstTags.some((tag) => tag.kind === 'item' && tag.id === id))!;
+    const selectedTags = await prepareListPresentationFacts(
+      { ...(await f.deps('reader')), coLocatedHomes: true },
+      [tagged],
+      tagOptions([fiction, spoiler, outside]),
+    );
+    expect((await selectedTags.finish())!.get(tagged)?.facts).toEqual({
+      'schema:keywords': [
+        { kind: 'item', id: outside, labels: { fr: topics.get(outside) } },
+        firstTags[0],
+        firstTags[1],
+      ],
+    });
+    await f.hide(outside);
+    expect(await selectedTags.finish()).toBeNull();
     const options = bookCardOptions(
       {
         representation: 'discovery-v1',

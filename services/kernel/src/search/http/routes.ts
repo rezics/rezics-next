@@ -1201,10 +1201,10 @@ export function searchRoutes<App>(
                 scopeAccess !== undefined &&
                 scopeAccess === installedAccess?.(),
               ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
-              ...(publicBook &&
-                !composed &&
+              ...(!composed &&
                 showBookTags &&
-                body.bookPreviewDay === undefined && { bookTagCapacity: hasSpareCapacity }),
+                body.bookPreviewDay === undefined &&
+                hasPublicCatalogueShape(nativeBody) && { bookTagCapacity: hasSpareCapacity }),
               context: {
                 emptyRecovery: !collection && !characterSearch && !gameGenre && body.geo === undefined,
                 ...(visit !== null && {

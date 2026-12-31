@@ -87,6 +87,22 @@ Subject search, facet and suggestion entry copy bounded public request JSON (que
 and cursors) before the first await so later caller mutation cannot change the admitted invocation or continuation
 binding. Live Access, read-context and release objects stay by identity.
 
+### Book result tags
+
+For a standalone Book catalogue request or `discovery-v1` with descriptions and no
+explicit property list, a `schema:Book` hit may carry `bookTags`. Each entry is an item
+with a Concept ID and public labels chosen in the reader's language order. Keep the
+ordinary four `facts` properties available for author, date, length and genre.
+
+[Search](../book-topic-cards.ts) asks for up to three current direct `schema:keywords`
+per Book. A [positive exact selection](../../../../../packages/filter/src/search-card-properties.ts)
+can put a disclosed tag first. The selection supplies no link, label, scheme membership or
+evidence about a descendant. Exclude inverse, qualified, negated and alternative branches
+from this priority. Omit the field when [current disclosure](../../semantic/docs/lists.md)
+cannot supply labels or the [optional batch](cost-queries.md#live-book-and-edition-choices)
+does not fit. Omission says nothing about whether the Book has tags. It leaves the selected
+rows, order, counts and cursors unchanged.
+
 ### Public All Books preview
 
 The [Books Zone](../../../../../docs/capabilities/catalogue/book-discovery.md#visiting-the-books-zone) sends
