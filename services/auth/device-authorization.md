@@ -1,4 +1,4 @@
-# Authorize REZICS Library or its command-line host
+# Authorize an installed REZICS client
 
 [Auth service](README.md) · [`device-authorization`](src/device-authorization.ts) · [`device-grants`](src/device-grants.ts)
 
@@ -10,8 +10,8 @@ The issuing device and approving browser use different channels. Keep the code r
 
 ## Choice of flow
 
-REZICS Library supports cross-device sign-in and a headless command with outbound requests only. Its installed client
-has no registered redirect or inbound listener. Use [OAuth device authorization](https://www.rfc-editor.org/rfc/rfc8628.html#section-1)
+REZICS Library, its headless command and a personal agent host use outbound requests only. These installed
+clients have no registered redirect or inbound listener. Use [OAuth device authorization](https://www.rfc-editor.org/rfc/rfc8628.html#section-1)
 for these flows. Keep authentication in the external browser and credentials out of the renderer. The client is
 public and has no shared client secret. A future redirect-capable native flow should use the external browser,
 authorization code and S256 PKCE under [OAuth for Native Apps](https://www.rfc-editor.org/rfc/rfc8252.html#section-6).
@@ -21,9 +21,50 @@ and replay detection for this public client, with idle expiry and a fixed reappr
 [OAuth Security Best Current Practice, section 4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).
 The 30-day idle and 90-day absolute limits are product policy. The Library CLI uses a single short read. A settings command can request a named grant and revoke it on exit.
 
+## Personal agents
+
+When the native device admission port is present, [host startup](src/host.ts) uses trusted
+`registerClient` with `create-or-match`, the reserved public client `rezics-personal-agent`,
+**REZICS Personal Agent**, the first-party flag and the exact
+[personal permission ceiling](../../packages/auth-contract/src/personal-agent.ts). No shared secret,
+Developer Connect grant, Library registration or platform agent assignment is required. A current,
+active human account with its own interactive browser session may approve. Native account state,
+authentication epoch, browser installation policy, product gates and resource authority still apply.
+
+The [trusted host](../../examples/agents/personal.md) must send `device_name` and a nonempty selection of
+personal permissions. Each approval uses a fresh key. The name comes from the requesting host and does
+not prove identity. The browser shows the selected account, registered app, host name, exact scopes and
+durations. Enter only a code you just requested, as described in
+[RFC 8628 section 5.4](https://www.rfc-editor.org/rfc/rfc8628.html#section-5.4).
+
+Inspection returns `clientId` for either app and `lifetimes` only for the personal client. Personal approval
+requires one `lifetime` chosen by the browser. Denials and Library decisions omit that field. The sealed
+approval binds the selection to the reviewed request. Both personal token responses add `agent_lifetime`
+and the fixed `approval_expires_at` in Unix seconds.
+
+| Value | Maximum after redemption |
+| --- | --- |
+| `once` | Five minutes or one admitted Kernel request. The first non-catalogue admission atomically removes the session before dispatch. A later failure still spends the request. |
+| `session` | Eight hours. |
+| `day` | 24 hours. |
+| `extended` | 90 days with a 30-day idle window. |
+
+Only the last choice slides the personal idle deadline on rotation. An issuer renewal or status check
+does not extend a fixed lifetime. The host can discover the live OpenAPI index and operation details
+before spending one request. Kernel derives this exception from the mounted `openapi.read` operation.
+Neither a client header nor a query parameter can select it.
+
+The signed scopes identify reviewed capabilities. Kernel derives allowed native actions for the
+matched operation alone. For example, `agent_memos:create` enables `knowledge_memo.create` without
+authorizing a different route that uses `account:update`. Viewer OpenAPI uses the same operation list.
+A missing operation, unsupported capability, ordinary bearer or delegated identity fails closed.
+The sidebar update additionally rejects other preference fields. Split Main retains its progress-only
+route restrictions. Each connection appears under Security → Devices and sessions with its own
+reference, deadlines and permissions, independent of other hosts with the same name.
+
 ## Registration and exchange
 
-Use trusted `registerClient` with display name **REZICS Library**, the first-party flag and the exact
+For Library use trusted `registerClient` with display name **REZICS Library**, the first-party flag and the exact
 [`LIBRARY_DEVICE_SCOPES` ceiling](../../packages/auth-contract/src/device.ts). Discovery advertises the device
 endpoint, grants, public authentication and supported scopes when the registered client is ready and Access is
 composed. The reserved client can establish sessions only by redeeming approvals. A separate direct Global
@@ -43,7 +84,7 @@ the existing account information permission. Neither resource permission implies
 desktop renderer receives only admitted organization IDs, display names, handles, ownership flags
 and the next organizations cursor. A direct team ID uses the resource permissions alone.
 
-Device forms include `client_id=rezics-library` and the exact API `resource`. Use issuer HTTPS, no redirects,
+Both clients send their own `client_id` and the exact API `resource` on every device form. Use issuer HTTPS, no redirects,
 no cookies, no Authorization header, no browser Origin and no query parameters. Keep credentials, codes, reviews
 and protocol bodies out of logs and URLs. The browser uses only same-origin Auth JSON with its human session.
 
@@ -58,22 +99,22 @@ The indexed protocol expiry sweep reclaims expired digests.
 
 Kernel requests require `Authorization: DPoP <access_token>` and a new proof with `ath` equal to the
 base64url SHA-256 hash of the access token. The signed access token's `cnf.jkt` must match this key.
-Preserve the public Host and path at the TLS proxy. Kernel uses the configured HTTPS origin. Library device tokens are
-ineligible for bearer authentication.
+Preserve the public Host and path at the TLS proxy. Kernel uses the configured HTTPS origin. Both device clients require
+proof of possession on every API call.
 
 | Endpoint | Contract |
 | --- | --- |
-| `POST /device_authorization` | Unnamed form omits `scope` or sends exactly `DEVICE_AUTHORIZATION_SCOPES`. Named form includes `device_name` and a nonempty space-separated `scope` subset without duplicates. A name opts into renewal. Returns `device_code`, `user_code`, `verification_uri`, `expires_in=600` and `interval=5`. |
+| `POST /device_authorization` | The unnamed Library form omits `scope` or sends exactly `DEVICE_AUTHORIZATION_SCOPES`. Named form includes `device_name` and a nonempty space-separated `scope` subset without duplicates. A name opts into renewal. Returns `device_code`, `user_code`, `verification_uri`, `expires_in=600` and `interval=5`. |
 | `GET /device` | The person enters the user code in the external browser. |
-| `POST /device/verify/inspect`, `POST /device/verify/decide` | Browser JSON. Inspection returns registered application, account label, untrusted device name or null, exact sorted scopes and sealed review. Decision takes this review and explicit `approve` or `deny`. |
+| `POST /device/verify/inspect`, `POST /device/verify/decide` | Browser JSON. Inspection returns registered application, account label, untrusted device name or null, exact sorted scopes and sealed review. Decision takes this review and explicit `approve` or `deny`, plus `lifetime` on personal approval. |
 | `POST /token` | Use `grant_type=urn:ietf:params:oauth:grant-type:device_code` and the private `device_code`. Wait for the interval, continue on `authorization_pending` and add five seconds on each `slow_down`. |
 | `POST /token` | Use `grant_type=refresh_token` and the current `refresh_token`. Omit `scope` to accept the current grant, including browser reductions. A supplied subset permanently narrows the grant. |
-| `POST /revoke` | Send a refresh credential or live signed Library device access token as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
+| `POST /revoke` | Send a refresh credential or live signed device access token as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
 | `POST /device/reduce` | Browser JSON with `reviewed_session_id` of the viewer, target `session_id`, exact `reviewed_scopes` and a strict nonempty `scopes` subset. Returns `{ "status": "reduced" }`. Stale or foreign targets cannot be changed. Use `/sessions/revoke` to end the session. |
 
 Names are trimmed, printable labels up to 64 UTF-16 units under `isDeviceName`. Never populate one from a path,
 credential or stable installation identifier. Names may repeat. The sealed review binds the browser session,
-human proof, application label, attempt, device name and requested scopes. Account or session changes require a
+human proof, client ID, application label, attempt, device name and requested scopes. Account or session changes require a
 new review. Auth stores keyed code digests and allows eight concurrent approved attempts per browser session.
 Removing the approving browser cancels unredeemed approvals. Indexed maintenance reclaims expired unlogged
 attempts. Poll pacing uses an exact locked row. Consumption, session creation and signing commit together before
@@ -92,21 +133,22 @@ rotation counter and deadlines. The issuer authenticates a counter with a purpos
 issuer, resource, client, key thumbprint and family. It stores no refresh credential or token history. The current counter
 advances under the session row lock. A valid earlier counter deletes that family, including a racing winner.
 A forged value cannot trigger revocation. Session removal, eviction and account erasure remove the grant.
-The empty Library consent marker keeps the owner in the client reduction and erasure traversal. It grants
+Each client’s empty consent marker keeps the owner in the client reduction and erasure traversal. It grants
 no scopes and is omitted from the account consent list. The device session alone carries the approved subset.
 
 Kernel verifies the signed access token, then checks the device on **every** request, including signature cache
 hits. Route `POST /device/status` to the same trusted issuer over HTTPS or the in-process binding. Never cache
 the response. The [introspection caching risk](https://www.rfc-editor.org/rfc/rfc7662.html#section-4) would
-otherwise delay revocation. This private check accepts only a random grant ID, expiry, a SHA-256 binding of the
+otherwise delay revocation. The private check carries the verified client ID, a catalogue flag, a random grant ID,
+expiry, a SHA-256 binding of the
 signed session, subject, epoch, original authentication evidence, scopes and key thumbprint, the replay digest
 and a dedicated HMAC proof.
 It carries no JWT, refresh credential, account ID, cookie or session ID. The proof authorizes only that status
 check. Auth verifies it before reading live session, exact scopes, current registration and owner coverage,
-account state, floor and direct platform grant. Only HTTP 204 with `X-Rezics-Device-Status: active` admits the
+account state, floor and, for Library, the direct platform grant. Only HTTP 204 with `X-Rezics-Device-Status: active` admits the
 device. Unavailability fails closed. Normal Kernel account, client scope and action checks remain mandatory.
 
-After a committed removal, subsequent admissions fail for every outstanding bearer of that session. A scope
-reduction invalidates all broader bearers. Already admitted requests may finish. Neither action advances an
+After a committed removal, subsequent admissions fail for every outstanding access token of that session. A scope
+reduction invalidates all broader access tokens. Already admitted requests may finish. Neither action advances an
 account-wide floor. Other sessions retain their independent grants. Account-wide credential changes, client
 reductions and website refresh revocation retain their existing Access barriers.

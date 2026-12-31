@@ -24,7 +24,7 @@ import { ErrorAlert } from './alert';
 import { SecurityInventory, type InventorySource } from './security-inventory-view';
 import { ConnectedApplicationHistory } from './connected-application-review-view';
 import { loadSecurityPage, parseSecurityPage } from './security-inventory';
-import type { SecurityPageEnvelope, SecurityAdvice } from '@rezics/auth-contract';
+import { PERSONAL_AGENT_CLIENT_ID, type SecurityPageEnvelope, type SecurityAdvice } from '@rezics/auth-contract';
 import type { ConsentReviewHistory, ConsentReviewOperation } from './security-inventory';
 import { privateAuthRead } from './private-auth-read';
 import { waitForSecurityAction } from './security-target-operation';
@@ -49,7 +49,7 @@ import {
   PasskeySummary,
   SecurityActionReview,
   SecurityTargetReview,
-  sessionIdentity,
+  describeSessions,
   SessionSummary,
   SecurityTargetRecovery,
   securityTargetRow,
@@ -481,7 +481,7 @@ function SecurityPageView({
           ?.focus();
     } else if (recovery || registrationRecovery || (enrollment && enrollment.phase !== 'changed-account'))
       recoveryStatus.current?.focus();
-    else if (otherSessions?.phase === 'readback' || sessionNotice) sessionStatus.current?.focus();
+    else if (otherSessions?.phase === 'readback' || (!operation && sessionNotice)) sessionStatus.current?.focus();
   }, [operation, recovery, registrationRecovery, sessionNotice, enrollment, otherSessions]);
 
   useLayoutEffect(() => {
@@ -748,8 +748,12 @@ function SecurityPageView({
     if (result.presence === 'absent') {
       returnTargetFocus.current = target.kind;
       updateOperation(null);
-      if (target.kind === 'session') setSessionNotice(m.auth_security_session_absent());
-      else setPasskeyNotice(m.auth_security_passkey_absent());
+      if (target.kind === 'session') {
+        const agentEnded =
+          outcome === 'acknowledged' &&
+          sessions.some((session) => session.id === target.id && session.client_id === PERSONAL_AGENT_CLIENT_ID);
+        setSessionNotice(agentEnded ? m.auth_agent_session_ended() : m.auth_security_session_absent());
+      } else setPasskeyNotice(m.auth_security_passkey_absent());
     } else {
       updateOperation({
         kind: 'recovery',
@@ -819,7 +823,7 @@ function SecurityPageView({
       held.target.kind === target.kind &&
       held.target.id === target.id;
     if ((held && !retryAllowed) || activeAccount.current !== target.accountId || !target.accountId) return;
-    const selected = securityTargetRow(target, sessions, passkeyRows);
+    const selected = securityTargetRow(target, sessionRows, passkeyRows);
     if (!selected || !canAct(targetAdvice(selected))) return;
     targetOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const outcome = retryAllowed && held?.kind === 'recovery' ? held.outcome : null;
@@ -862,7 +866,7 @@ function SecurityPageView({
       activeAccount.current !== target.accountId
     )
       return;
-    const selected = securityTargetRow(target, sessions, passkeyRows);
+    const selected = securityTargetRow(target, sessionRows, passkeyRows);
     const advice = targetAdvice(selected);
     if (!selected || !canAct(advice)) {
       cancelTargetReview(held);
@@ -1535,9 +1539,10 @@ function SecurityPageView({
     operation.target.kind === kind &&
     operation.target.id === id;
   const passkeyRows = describePasskeys(passkeys);
+  const sessionRows = describeSessions(sessions);
   const activeTarget = targetReview ?? recovery;
-  const selected = activeTarget ? securityTargetRow(activeTarget.target, sessions, passkeyRows) : null;
-  const orderedSessions = [...sessions].sort((left, right) => Number(right.current) - Number(left.current));
+  const selected = activeTarget ? securityTargetRow(activeTarget.target, sessionRows, passkeyRows) : null;
+  const orderedSessions = sessionRows.sort((left, right) => Number(right.current) - Number(left.current));
   const showEmail = !initial || Boolean(securitySource?.emailChange);
   const showAuthenticator = !protectedAccount && (!initial || Boolean(securitySource?.authenticator));
 
@@ -1945,7 +1950,6 @@ function SecurityPageView({
                     ) : null}
                     <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
                       {orderedSessions.map((session) => {
-                        const { device } = sessionIdentity(session);
                         return (
                           <Item key={session.id} render={<li />}>
                             <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
@@ -1961,6 +1965,7 @@ function SecurityPageView({
                                     key={page.viewer.session_id}
                                     sessionId={session.id}
                                     device={session.device}
+                                    subject={session.subject}
                                     viewerId={page.viewer.session_id}
                                     disabled={operationBlocked}
                                     begin={() =>
@@ -1973,7 +1978,7 @@ function SecurityPageView({
                                     reduced={(scopes) => {
                                       const narrow = <T extends SecuritySession>(row: T) =>
                                         row.id === session.id && row.device
-                                          ? { ...row, device: { name: row.device.name, scopes } }
+                                          ? { ...row, device: { ...row.device, scopes } }
                                           : row;
                                       setSessions((rows) => rows.map(narrow));
                                       setPage((current) =>
@@ -1988,7 +1993,7 @@ function SecurityPageView({
                                           : current,
                                       );
                                       setSessionError('');
-                                      setSessionNotice(m.auth_device_reduced());
+                                      setSessionNotice('');
                                     }}
                                   />
                                 ) : null}
@@ -2005,7 +2010,7 @@ function SecurityPageView({
                                   onClick={() => void revoke(session)}
                                   disabled={operationBlocked || !canAct(session.revoke)}
                                   aria-busy={sessionPending === session.id}
-                                  aria-label={m.auth_security_sign_out_session({ device })}
+                                  aria-label={m.auth_security_sign_out_session({ device: session.subject })}
                                 >
                                   {m.auth_security_sign_out()}
                                 </Button>

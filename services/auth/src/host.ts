@@ -21,6 +21,9 @@ import {
   type AuthErasureObligationPorts,
   AUTH_PAGE_OPERATION_CLIENT_ID,
   AUTH_PAGE_OPERATION_SCOPES,
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_NAME,
+  PERSONAL_AGENT_SCOPES,
   PLATFORM_ADMIN_PROFILE,
   PUBLISHER_CLIENT_ID,
   PUBLISHER_SCOPES,
@@ -440,6 +443,16 @@ export async function createAuthHost<Context = WorkflowContext>(options: AuthHos
               mode: 'create-or-match',
             });
             assertNotStopping();
+            if (options.trustedAccess.canUseDeviceAuthorization) {
+              await auth.internal.registerClient({
+                clientId: PERSONAL_AGENT_CLIENT_ID,
+                displayName: PERSONAL_AGENT_NAME,
+                firstParty: true,
+                scopes: [...PERSONAL_AGENT_SCOPES],
+                mode: 'create-or-match',
+              });
+              assertNotStopping();
+            }
             if (options.trustedAccess.readConnectReadingPreview) {
               await auth.internal.registerClient({
                 clientId: AUTH_READING_PREVIEW_CLIENT_ID,

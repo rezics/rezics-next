@@ -284,12 +284,65 @@ test('a named Library session reviews a single removal and binds it to this view
   });
   await flush(() => view.calls[0]!.resolve(Response.json({ status: 'reduced' })));
   expect(view.host.textContent).toContain(m.auth_device_reduced());
+  expect(document.activeElement).toBe(labelled(m.auth_inventory_review_named({ name })));
   await flush(() => labelled(m.auth_inventory_review_named({ name })).click());
   expect(view.host.textContent).toContain('app_data:read');
   expect(view.host.textContent).not.toContain('app_data:write');
   await flush(() => labelled(m.auth_security_sign_out_session({ device: name })).click());
-  expect(view.host.querySelector('[role="dialog"]')?.textContent).toContain(
-    m.auth_security_launcher_session_consequence(),
-  );
+  const confirmation = view.host.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(document.activeElement).toBe(button(confirmation, m.auth_inventory_cancel()));
+  expect(confirmation.textContent).toContain(m.auth_security_launcher_session_consequence());
   expect(view.calls).toHaveLength(1);
+});
+
+test('two identical agent labels retain separate session references and sign out only the selected host', async () => {
+  const page = envelope();
+  if (page.sessions.kind !== 'ready') throw new Error('fixture');
+  const ids = ['4ae9c813-6d9c-45b2-a6e9-b5a16197990c', '4ae9c813-6d9c-45b2-b6e9-b5a16197990c'];
+  for (const id of ids) {
+    page.sessions.rows.push({
+      ...page.sessions.rows[0]!,
+      id,
+      current: false,
+      client_id: 'rezics-personal-agent',
+      client_display_name: 'REZICS Personal Agent',
+      device: { name: 'Reading desk', scopes: ['agent_memos:read'], lifetime: 'day' },
+    });
+  }
+  expect(parseSecurityPage(page)).toEqual(page);
+  const invalid = structuredClone(page.sessions);
+  invalid.rows.at(-1)!.device!.scopes = ['library_entry:list'];
+  expect(parseSecurityPage({ ...page, sessions: invalid })).toBeNull();
+  const remaining = page.sessions.rows.filter((row) => row.id !== ids[1]);
+  const signedOut: string[] = [];
+  const view = await open(
+    createElement(SecurityPage, {
+      ...props,
+      initial: ready(page),
+      securitySource: {
+        act: async ({ id }) => {
+          signedOut.push(id);
+          return { kind: 'accepted' };
+        },
+        read: async () => ({ kind: 'ready', sessions: remaining, passkeys: null, presence: 'absent' }),
+      },
+    }),
+    {},
+  );
+  const rows = [...view.host.querySelectorAll<HTMLElement>('#devices article')].filter((row) =>
+    row.textContent?.includes('Reading desk'),
+  );
+  const references = rows.map((row) => row.querySelector('h3 code')!.textContent!);
+  expect(references).toHaveLength(2);
+  expect(references[0]).not.toBe(references[1]);
+  await flush(() => button(rows[1]!, m.auth_security_sign_out())!.click());
+  const dialog = view.host.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(dialog.textContent).toContain(references[1]!);
+  expect(dialog.textContent).not.toContain(references[0]!);
+  expect(dialog.textContent).toContain(m.auth_agent_end());
+  await flush(() => button(dialog, m.auth_security_confirm_session())!.click());
+  expect(signedOut).toEqual([ids[1]!]);
+  expect(view.host.textContent).toContain(m.auth_agent_session_ended());
+  expect(rows[0]!.isConnected).toBe(true);
+  expect(rows[1]!.isConnected).toBe(false);
 });

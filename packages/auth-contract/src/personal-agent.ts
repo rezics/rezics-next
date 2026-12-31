@@ -1,0 +1,374 @@
+/** This public client has no standing consent. One named approval covers one working session. */
+export const PERSONAL_AGENT_CLIENT_ID = 'rezics-personal-agent';
+export const PERSONAL_AGENT_NAME = 'REZICS Personal Agent';
+export const PERSONAL_AGENT_LIFETIMES = Object.freeze(['once', 'session', 'day', 'extended'] as const);
+export type PersonalAgentLifetime = (typeof PERSONAL_AGENT_LIFETIMES)[number];
+
+export function isPersonalAgentLifetime(value: unknown): value is PersonalAgentLifetime {
+  return PERSONAL_AGENT_LIFETIMES.some((choice) => choice === value);
+}
+
+export function personalAgentLifetimeSeconds(value: PersonalAgentLifetime): number {
+  return { once: 300, session: 28_800, day: 86_400, extended: 90 * 86_400 }[value];
+}
+export const PERSONAL_AGENT_SCOPES = Object.freeze([
+  'agent_memos:read',
+  'agent_memos:create',
+  'agent_memos:revise',
+  'agent_notes:read',
+  'agent_notes:create',
+  'agent_notes:revise',
+  'agent_library:read',
+  'agent_library:write',
+  'agent_progress:read',
+  'agent_progress:write',
+  'agent_collections:read',
+  'agent_collections:write',
+  'agent_subjects:read',
+  'agent_studio:read',
+  'agent_studio:write',
+  'agent_community:read',
+  'agent_community:write',
+  'agent_chats:read',
+  'agent_chats:write',
+  'agent_feeds:read',
+  'agent_feeds:write',
+] as const);
+
+export type PersonalAgentScope = (typeof PERSONAL_AGENT_SCOPES)[number];
+
+export function isPersonalAgentScopeSet(value: unknown): value is PersonalAgentScope[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= PERSONAL_AGENT_SCOPES.length &&
+    new Set(value).size === value.length &&
+    value.every((scope) => PERSONAL_AGENT_SCOPES.includes(scope))
+  );
+}
+
+// The same native action can change unrelated private data or even publish. Pin the
+// allowed operations as well. A new route never inherits a host grant by action alone.
+type Rule = { scopes: readonly PersonalAgentScope[]; actions: readonly string[] };
+const operations = new Map<string, Rule>();
+function allow(scope: PersonalAgentScope | PersonalAgentScope[], actions: string[], ...ids: string[]) {
+  const rule = { scopes: Array.isArray(scope) ? scope : [scope], actions };
+  for (const id of ids) {
+    if (operations.has(id)) throw new Error('Duplicate personal agent operation ' + id);
+    operations.set(id, rule);
+  }
+}
+
+allow(
+  'agent_memos:read',
+  ['account:read'],
+  'knowledge_memo.list',
+  'knowledge_memo.search',
+  'knowledge_memo.read',
+  'knowledge_memo.history',
+);
+allow('agent_memos:create', ['account:update'], 'knowledge_memo.create');
+allow('agent_memos:revise', ['account:update'], 'knowledge_memo.revise');
+allow(
+  'agent_notes:read',
+  ['account:read'],
+  'knowledge_notebook.owned_list',
+  'knowledge_notebook.metadata',
+  'knowledge_notebook.outline',
+  'knowledge_notebook.search',
+  'knowledge_notebook.structure_history',
+  'knowledge_document.private_read',
+  'knowledge_document.backlinks',
+  'knowledge_document.history',
+  'knowledge_document.compare',
+  'knowledge_document.lifecycle',
+);
+allow(
+  'agent_notes:create',
+  ['account:update'],
+  'knowledge_notebook.create',
+  'knowledge_document.create',
+  'knowledge_document.copy',
+);
+allow(
+  'agent_notes:revise',
+  ['account:update'],
+  'knowledge_document.revise',
+  'knowledge_notebook.rename',
+  'knowledge_notebook.move_placement',
+);
+allow('agent_chats:read', ['account:read'], 'conversation.list', 'conversation.draft');
+allow('agent_chats:write', ['account:update'], 'conversation.create', 'conversation.append', 'conversation.replace');
+
+allow(
+  'agent_library:read',
+  ['library_entry:read', 'library_entry:list', 'copy:list', 'copy:read'],
+  'library_record.list',
+  'library_entry.list',
+  'library_entry.get',
+  'library_entry_personal.get',
+  'library_entry_state_history.list',
+  'library_entry_state_history.review',
+  'library_shelf.summary',
+  'library_shelf.types',
+  'library_label.list',
+  'library_label.assignment_list',
+  'copy.list',
+  'copy.get',
+);
+allow('agent_library:write', ['library_entry:update'], 'library_entry.put', 'library_entry_annotation.put');
+allow('agent_library:write', ['copy:create'], 'copy.create');
+allow('agent_library:write', ['copy:update'], 'copy.update');
+allow(
+  ['agent_library:read', 'agent_progress:read'],
+  ['library_entry:list', 'progress_session:list'],
+  'library_continue.list',
+);
+allow(
+  'agent_progress:read',
+  ['progress_session:read', 'progress_session:list'],
+  'progress_session.list',
+  'progress_session.discovery',
+  'progress_session.read',
+  'progress_session.units',
+  'progress_session.changes',
+  'progress_session.episodes',
+  'progress_session_journal.read',
+  'hosted_reading.get',
+  'hosted_reading.list',
+  'hosted_reading.metadata',
+  'library_diary.list',
+  'library_diary.cancel',
+  'library_reading_day.list',
+  'library_reading_insights.overview',
+  'library_reading_insights.assessments',
+  'library_reading_insights.profiles',
+  'library_reading_insights.report',
+  'library_consumption.summary',
+  'library_consumption.reported_year',
+  'reading_feedback.get',
+);
+allow(
+  'agent_progress:read',
+  ['post:read'],
+  'hosted_catalogue.for_subject',
+  'hosted_catalogue.children',
+  'hosted_catalogue.navigate',
+  'hosted_catalogue.occurrence_languages',
+  'hosted_catalogue.occurrence_body',
+);
+allow('agent_progress:write', ['progress_session:create'], 'progress_session.create');
+allow(
+  'agent_progress:write',
+  ['progress_session:update'],
+  'progress_session.record',
+  'progress_session.record_episodes',
+  'progress_session.complete',
+  'progress_session.reopen',
+  'progress_session.abandon',
+  'progress_session_journal.update',
+  'hosted_reading.save',
+  'reading_feedback.put',
+  'library_reading_day.update',
+);
+
+allow(
+  'agent_collections:read',
+  ['collection:read'],
+  'collection.list',
+  'collection.get',
+  'collection_member.list',
+  'collection_designation.get',
+  'collection_member.shared_context_get',
+  'subject_collection.list',
+);
+// Native private ownerManagement reads require both actions even for a read-only review.
+allow('agent_collections:read', ['collection:read', 'collection:update'], 'collection_member.shared_get');
+allow(
+  'agent_collections:read',
+  ['collection:update'],
+  'collection_rule.get',
+  'collection_publication.get',
+  'collection.structure_history_list',
+  'collection.structure_history_compare',
+  'collection.metadata_history_list',
+  'collection.metadata_history_change',
+);
+allow('agent_collections:read', ['collection:create'], 'collection.plan_preview', 'collection.copy_preview');
+allow(
+  ['agent_library:read', 'agent_collections:read'],
+  ['library_entry:list', 'collection:read', 'collection:update'],
+  'library_operation.get',
+  'library_operation.outcomes',
+);
+allow('agent_collections:write', ['collection:create'], 'collection.create');
+allow(
+  'agent_collections:write',
+  ['collection:update'],
+  'collection.update',
+  'collection_rule.update',
+  'collection_member.create',
+  'collection_member.update',
+  'collection_member.move',
+  'collection_member.transfer',
+);
+allow(
+  ['agent_collections:read', 'agent_collections:write'],
+  ['collection:read', 'collection:update'],
+  'collection_designation.put',
+);
+
+allow(
+  'agent_subjects:read',
+  ['subject:read'],
+  'subject.get',
+  'subject.relations',
+  'subject.links',
+  'subject.previews',
+  'subject.counts',
+  'subject.search',
+  'subject.search_about',
+  'subject.suggest',
+  'subject.facets',
+  'subject.members',
+  'subject.graph',
+  'subject.chapter_kinds',
+  'subject.chapter_facets',
+  'subject.search_chapters',
+  'subject.lookup_isbn',
+  'subject.list_candidates',
+  'subject.list_revisions',
+  'subject.read_revision',
+  'subject.list_source_updates',
+  'reading_signals.summary',
+  'knowledge_document.discover',
+  'knowledge_document.public_read',
+  'conversation.read',
+  'conversation.subject',
+  'benchmark.read',
+);
+allow(
+  'agent_subjects:read',
+  ['definitions:read'],
+  'definition_types.list',
+  'definition_types.read',
+  'definition_types.read_frame',
+  'definitions.read',
+  'definitions.read_active',
+  'definitions.read_release',
+);
+allow('agent_studio:read', ['account:read'], 'own_hosted_catalogues.list', 'own_hosted_catalogues.get');
+allow(
+  'agent_studio:read',
+  ['manuscript:revise'],
+  'manuscript.get_document',
+  'manuscript.list_documents',
+  'manuscript.list_revisions',
+  'manuscript.get_discovery',
+);
+allow('agent_studio:read', ['manuscript:edit_title'], 'manuscript.get_title');
+allow('agent_studio:read', ['manuscript:reorder_chapters'], 'manuscript.get_order');
+allow(
+  'agent_studio:read',
+  ['post:revise'],
+  'hosted_catalogue.history',
+  'hosted_catalogue.outline',
+  'hosted_catalogue.prepare_release_progress',
+  'hosted_catalogue.prepare_release_comparison',
+);
+allow('agent_studio:write', ['manuscript:revise'], 'manuscript.create_document', 'manuscript.revise_document');
+allow('agent_studio:write', ['manuscript:edit_title'], 'manuscript.edit_title');
+allow('agent_studio:write', ['manuscript:reorder_chapters'], 'manuscript.reorder_chapters');
+allow(
+  'agent_studio:write',
+  ['post:revise'],
+  'hosted_catalogue.insert_draft_point',
+  'hosted_catalogue.move_draft_point',
+  'hosted_catalogue.update_draft_point',
+);
+
+allow(
+  'agent_community:read',
+  ['account:read'],
+  'notifications.list',
+  'notifications.count',
+  'notifications.read_notice',
+  'watch.list',
+  'publication_place.get_watch',
+  'thread.read_frontier',
+  'thread.read_frontiers',
+  'thread.reading_position',
+  'thread.reading_positions',
+);
+allow('agent_community:read', ['follow:list', 'follow:read'], 'follow.list', 'follow.get', 'follow.records');
+allow(
+  'agent_community:read',
+  ['thread:read', 'post:read'],
+  'publication_place.threads',
+  'publication_place.search_discussions',
+  'thread.get',
+  'thread.reading_page',
+  'thread.reply_tail',
+  'post.list',
+  'post.get',
+  'post.locate',
+  'post.revision',
+  'post.history',
+);
+allow('agent_community:read', ['realm:read'], 'realm.home');
+allow('agent_community:read', ['thread:watch'], 'thread.watch_state');
+allow(
+  'agent_community:write',
+  ['account:update'],
+  'publication_place.set_watch',
+  'thread.set_read_frontier',
+  'thread.set_reading_position',
+);
+allow('agent_community:write', ['thread:watch'], 'thread.watch', 'thread.unwatch');
+allow('agent_community:write', ['follow:create'], 'follow.put');
+allow('agent_community:write', ['follow:delete'], 'follow.delete');
+allow('agent_community:write', ['account:read'], 'notifications.mark_one_seen', 'notifications.mark_seen');
+
+allow('agent_feeds:read', ['account:read'], 'account.read_preferences');
+allow(['agent_feeds:read', 'agent_feeds:write'], ['account:update'], 'account.set_preferences');
+allow(
+  'agent_feeds:read',
+  ['feed_item:list', 'follow:list', 'library_entry:list', 'progress_session:list', 'subject:search'],
+  'feed_item.list',
+);
+
+export function personalAgentAllows(scopes: readonly string[], operation: string) {
+  return (
+    operation === 'openapi.read' || operations.get(operation)?.scopes.every((scope) => scopes.includes(scope)) === true
+  );
+}
+
+// Only Kernel's mounted ID selects actions. The catalogue also needs the original
+// capabilities to filter other operations with the same action.
+export function personalAgentActions(scopes: readonly string[], operation: string): string[] | undefined {
+  if (!isPersonalAgentScopeSet(scopes) || !personalAgentAllows(scopes, operation)) return;
+  if (operation === 'openapi.read') {
+    const actions = new Set(['openapi:read', ...scopes]);
+    for (const [id, rule] of operations)
+      if (personalAgentAllows(scopes, id)) for (const action of rule.actions) actions.add(action);
+    return [...actions].sort();
+  }
+  const actions = new Set(operations.get(operation)!.actions);
+  // Optional source filters and edit advice are also bounded by explicit approvals.
+  if (operation.startsWith('knowledge_') && scopes.includes('agent_subjects:read')) actions.add('subject:read');
+  if (
+    (operation === 'collection.get' || operation === 'collection.list' || operation === 'collection_member.list') &&
+    scopes.includes('agent_collections:write')
+  )
+    actions.add('collection:update');
+  if (operation === 'account.read_preferences' && scopes.includes('agent_feeds:write')) actions.add('account:update');
+  if (operation.startsWith('progress_session.') && scopes.includes('agent_progress:write'))
+    actions.add('progress_session:update');
+  if (operation.startsWith('copy.') && scopes.includes('agent_library:write')) actions.add('copy:update');
+  if (operation === 'library_record.list' && scopes.includes('agent_collections:read')) actions.add('collection:read');
+  if (operation === 'subject.search' || operation === 'subject.facets') {
+    if (scopes.includes('agent_collections:read')) actions.add('collection:read');
+    if (scopes.includes('agent_library:read')) actions.add('library_entry:list');
+  }
+  return [...actions].sort();
+}

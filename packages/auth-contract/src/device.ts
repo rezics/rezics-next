@@ -1,3 +1,11 @@
+import {
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_SCOPES,
+  isPersonalAgentScopeSet,
+  isPersonalAgentLifetime,
+  type PersonalAgentLifetime,
+} from './personal-agent.ts';
+
 /** The headless command is always a single short read, without a refresh token. */
 export const DEVICE_AUTHORIZATION_CLIENT_ID = 'rezics-library';
 export const DEVICE_AUTHORIZATION_SCOPES = Object.freeze(['library_entry:list', 'progress_session:list'] as const);
@@ -61,10 +69,29 @@ export function deviceStatusBinding(
   return JSON.stringify([session, subject, epoch, authTime, methods, scope, jkt]);
 }
 
-export type NamedDevice = { name: string; scopes: string[] };
+export type NamedDevice = { name: string; scopes: string[]; lifetime?: PersonalAgentLifetime };
 
-export function isNamedDevice(value: unknown): value is NamedDevice {
+export type DeviceClientId = typeof DEVICE_AUTHORIZATION_CLIENT_ID | typeof PERSONAL_AGENT_CLIENT_ID;
+
+export function isDeviceClientId(value: unknown): value is DeviceClientId {
+  return value === DEVICE_AUTHORIZATION_CLIENT_ID || value === PERSONAL_AGENT_CLIENT_ID;
+}
+
+export function deviceScopeCeiling(clientId: DeviceClientId): readonly string[] {
+  return clientId === PERSONAL_AGENT_CLIENT_ID ? PERSONAL_AGENT_SCOPES : LIBRARY_DEVICE_SCOPES;
+}
+
+export function isDeviceScopeSet(clientId: DeviceClientId, value: unknown): value is string[] {
+  return clientId === PERSONAL_AGENT_CLIENT_ID
+    ? isPersonalAgentScopeSet(value)
+    : clientId === DEVICE_AUTHORIZATION_CLIENT_ID && isLibraryDeviceScopeSet(value);
+}
+
+export function isNamedDevice(value: unknown, clientId: DeviceClientId): value is NamedDevice {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
-  return Object.keys(row).length === 2 && isDeviceName(row.name) && isLibraryDeviceScopeSet(row.scopes);
+  if (!isDeviceName(row.name) || !isDeviceScopeSet(clientId, row.scopes)) return false;
+  return clientId === PERSONAL_AGENT_CLIENT_ID
+    ? Object.keys(row).length === 3 && isPersonalAgentLifetime(row.lifetime)
+    : Object.keys(row).length === 2;
 }

@@ -56,11 +56,16 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
-OAuth Device Authorization uses the grant-only `device_authorization` group at review, approval, exchange,
-renewal and each Launcher bearer admission. Assign `gate:device_authorization` directly to the human through
+Library device authorization uses the grant-only `device_authorization` group at review, approval, exchange,
+renewal and each Launcher request. Assign `gate:device_authorization` directly to the human through
 ordinary Global access controls. The bounded native probe uses one read-only checkout and at most two partition
 keys, one active account and floor check and one exact temporal grant. Revoking the gate closes admission even
 for previously signed tokens. Product gates, scopes and resource grants remain independent.
+
+[Personal agents](../../../../auth/device-authorization.md#personal-agents) have a different registered
+client. The same live admission port checks the active human and exact epoch in the account partition.
+Kernel admits only mounted operations covered by the reviewed personal capabilities. The current
+product gates and native resource checks apply. The personal client cannot use Launcher authority.
 
 Provision `rezics-library` through trusted Auth `registerClient` using `create-or-match`,
 the display name **REZICS Library**, the first-party flag

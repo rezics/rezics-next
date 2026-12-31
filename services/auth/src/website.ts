@@ -1,9 +1,4 @@
-import {
-  allowedWebsiteScope,
-  isSignInAuthenticationMethods,
-  LIBRARY_DEVICE_SCOPES,
-  WEBSITE_CLIENT_ID,
-} from '@rezics/auth-contract';
+import { allowedWebsiteScope, isSignInAuthenticationMethods, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { WEBSITE_ORIGIN_LIMIT } from '../../../packages/auth-contract/src/website-origins.ts';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -685,13 +680,13 @@ export function websiteRoutes(input: {
               issuer: options.issuer,
               authorization_endpoint: `${options.issuer}/authorize`,
               token_endpoint: `${options.issuer}/token`,
-              revocation_endpoint: website ? `${options.issuer}/revoke` : undefined,
+              revocation_endpoint: website || device ? `${options.issuer}/revoke` : undefined,
               end_session_endpoint: website ? `${options.issuer}/logout` : undefined,
               ...(!website && { grant_types_supported: scopes.length ? ['authorization_code'] : [] }),
               jwks_uri: `${options.issuer}/.well-known/jwks.json`,
               token_endpoint_auth_methods_supported: ['private_key_jwt'],
               token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-              scopes_supported: device ? [...new Set([...scopes, ...LIBRARY_DEVICE_SCOPES])] : scopes,
+              scopes_supported: device ? [...new Set([...scopes, ...device.scopes])] : scopes,
               ...(device && {
                 device_authorization_endpoint: device.endpoint,
                 dpop_signing_alg_values_supported: ['ES256'],

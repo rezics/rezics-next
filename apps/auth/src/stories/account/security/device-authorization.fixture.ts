@@ -1,4 +1,11 @@
-import { DEVICE_AUTHORIZATION_SCOPES } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  DEVICE_AUTHORIZATION_SCOPES,
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_LIFETIMES,
+  PERSONAL_AGENT_NAME,
+  isPersonalAgentLifetime,
+} from '@rezics/auth-contract';
 import { deviceLoginQuery, type DeviceReview } from '../../../device-verification';
 import type { SignInPage } from '../../../signin-page';
 
@@ -7,7 +14,7 @@ export const launcherName = 'REZICS Library';
 export const accountLabel = 'launcher-reader@example.test';
 const accountId = '01940000-0000-7000-8000-000000000417';
 
-export type DeviceScenario = 'signed-out' | 'granted' | 'forbidden' | 'stale';
+export type DeviceScenario = 'signed-out' | 'granted' | 'forbidden' | 'stale' | 'agent';
 export type DeviceRequest = 'viewer' | 'inspect' | 'approve' | 'deny' | 'invalid';
 
 const viewerPath = '/signin/page';
@@ -61,8 +68,19 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
       if (decided) return Response.json({ error: 'invalid_grant' }, { status: 404 });
       const signature = scenario === 'stale' && !stale ? 'B' : 'A';
       pendingReview = `${'R'.repeat(43)}.${signature.repeat(43)}`;
+      if (scenario === 'agent')
+        return Response.json({
+          review: pendingReview,
+          clientId: PERSONAL_AGENT_CLIENT_ID,
+          clientName: PERSONAL_AGENT_NAME,
+          accountLabel,
+          deviceName: 'Reading desk',
+          scopes: ['agent_memos:create', 'agent_memos:read'],
+          lifetimes: PERSONAL_AGENT_LIFETIMES,
+        });
       const advice: DeviceReview = {
         review: pendingReview,
+        clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
         clientName: launcherName,
         accountLabel,
         deviceName: null,
@@ -71,8 +89,11 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
       return Response.json(advice);
     }
 
+    const chooseLifetime = scenario === 'agent' && body.decision === 'approve';
     if (
-      keys !== 'decision,review' ||
+      (chooseLifetime
+        ? keys !== 'decision,lifetime,review' || !isPersonalAgentLifetime(body.lifetime)
+        : keys !== 'decision,review') ||
       pendingReview === null ||
       body.review !== pendingReview ||
       (body.decision !== 'approve' && body.decision !== 'deny')

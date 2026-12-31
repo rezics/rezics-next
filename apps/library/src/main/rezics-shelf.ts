@@ -1,7 +1,7 @@
 import { DEVICE_AUTHORIZATION_SCOPES } from '@rezics/auth-contract';
 import type { Instance, RezicsLibraryQuery } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader, type DeviceAccess } from '@rezics/launcher-core';
-import { createRezicsDeviceClient } from '../../scripts/rezics-device-authorization';
+import { createLibraryDeviceClient } from '@rezics/client/device';
 import type { createRezicsDevice } from './rezics-device';
 import type { RezicsShelfApi, ShelfFailure, ShelfKind, ShelfOffer, ShelfPage } from '../shared/rezics-shelf';
 
@@ -52,7 +52,7 @@ type Offer = ShelfOffer | { status: 'reading' };
 export function createRezicsShelf(
   options: RezicsShelfOptions,
   installations: (signal: AbortSignal) => Promise<Instance[]>,
-  time?: Parameters<typeof createRezicsDeviceClient>[3],
+  time?: Parameters<typeof createLibraryDeviceClient>[3],
   device?: Pick<ReturnType<typeof createRezicsDevice>, 'currentAccount' | 'authorize'>,
 ) {
   let current: Pending | undefined;
@@ -71,9 +71,9 @@ export function createRezicsShelf(
     const signal = session
       ? AbortSignal.any([operation.controller.signal, session.signal])
       : operation.controller.signal;
-    let client: ReturnType<typeof createRezicsDeviceClient>;
+    let client: ReturnType<typeof createLibraryDeviceClient>;
     try {
-      client = createRezicsDeviceClient(options.issuer, options.catalogUrl, options.fetcher, time);
+      client = createLibraryDeviceClient(options.issuer, options.catalogUrl, options.fetcher, time);
     } catch {
       return { status: 'configuration' };
     }

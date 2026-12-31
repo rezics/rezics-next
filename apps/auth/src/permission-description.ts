@@ -1,4 +1,29 @@
+import type { PersonalAgentScope } from '@rezics/auth-contract';
 import { m } from './paraglide/messages.js';
+
+const agentPermissions = {
+  'agent_chats:read': m.auth_agent_chats_read,
+  'agent_chats:write': m.auth_agent_chats_write,
+  'agent_collections:read': m.auth_agent_collections_read,
+  'agent_collections:write': m.auth_agent_collections_write,
+  'agent_community:read': m.auth_agent_community_read,
+  'agent_community:write': m.auth_agent_community_write,
+  'agent_feeds:read': m.auth_agent_feeds_read,
+  'agent_feeds:write': m.auth_agent_feeds_write,
+  'agent_library:read': m.auth_agent_library_read,
+  'agent_library:write': m.auth_agent_library_write,
+  'agent_memos:create': m.auth_agent_memos_create,
+  'agent_memos:read': m.auth_agent_memos_read,
+  'agent_memos:revise': m.auth_agent_memos_revise,
+  'agent_notes:create': m.auth_agent_notes_create,
+  'agent_notes:read': m.auth_agent_notes_read,
+  'agent_notes:revise': m.auth_agent_notes_revise,
+  'agent_progress:read': m.auth_agent_progress_read,
+  'agent_progress:write': m.auth_agent_progress_write,
+  'agent_studio:read': m.auth_agent_studio_read,
+  'agent_studio:write': m.auth_agent_studio_write,
+  'agent_subjects:read': m.auth_agent_subjects_read,
+} satisfies Record<PersonalAgentScope, () => string>;
 
 // Keep grant administration distinct from the corresponding hosted media operation.
 const hostedMediaPermissions = [
@@ -126,6 +151,8 @@ const hostedMediaPermissions = [
  * Unknown tokens (including familiar prefixes) deliberately keep the fallback.
  */
 export function permissionDescription(scope: string): { label: string; detail: string; unknown?: true } {
+  if (Object.hasOwn(agentPermissions, scope))
+    return { label: agentPermissions[scope as PersonalAgentScope](), detail: m.auth_device_scope_limit() };
   for (const [action, gate, label, detail] of hostedMediaPermissions) {
     if (scope === action) return { label: label(), detail: detail() };
     if (scope === gate)

@@ -1,3 +1,4 @@
+import { PERSONAL_AGENT_CLIENT_ID } from '@rezics/auth-contract';
 import { memoizedValue } from '../memoized.ts';
 import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import { readLifecycleReview } from './lifecycle-review.ts';
@@ -1298,6 +1299,12 @@ export function accessRoutes(
       async ({ params, body, headers, actor, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         if (actor.accountId !== params.accountId) throw new ProblemError('forbidden');
+        // A feed approval covers only the sidebar, even if a host bypasses the tool.
+        if (
+          actor.clientId === PERSONAL_AGENT_CLIENT_ID &&
+          (!body.sidebar || Object.keys(body).some((key) => key !== 'sidebar' && key !== 'expectedVersion'))
+        )
+          throw new ProblemError('forbidden');
         try {
           const outcome = await admission.run('normal', job, async () => {
             try {

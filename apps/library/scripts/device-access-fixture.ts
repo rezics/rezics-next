@@ -1,5 +1,5 @@
 import { createProofKey } from '@rezics/auth-contract/dpop';
-import { deviceAccess } from './rezics-device-authorization';
+import { deviceAccess } from '@rezics/client/device';
 
 const key = await createProofKey();
 

@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import { calculateJwkThumbprint, SignJWT, generateKeyPair, exportJWK } from 'jose';
 import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
-import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
+import { isDeviceClientId } from '@rezics/auth-contract';
 import { createKernelClient } from '@rezics/client';
 import type { createKernel } from '../../src/http/kernel.ts';
 
@@ -19,7 +19,7 @@ export const firstPartyAuth = {
 export function firstPartyCredentials(kernel: Pick<ReturnType<typeof createKernel>, 'handle'>) {
   const auth = firstPartyAuth;
   return async function credential(accountId: string, scope: string, clientId: string, requestedBy?: string) {
-    const key = clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? await createProofKey() : null;
+    const key = isDeviceClientId(clientId) ? await createProofKey() : null;
     const bearer = await new SignJWT({
       client_id: clientId,
       scope,
@@ -47,8 +47,8 @@ export function firstPartyCredentials(kernel: Pick<ReturnType<typeof createKerne
         const request = new Request(input, init);
         if (key) request.headers.set('DPoP', await signDPoP(key, request.method, new URL(request.url), bearer));
         const response = await kernel.handle(request);
-        const exposure = new URL(request.url).pathname === '/v1/platform/exposure';
-        expect(response.headers.get('cache-control')).toBe(exposure ? 'no-store' : 'private, no-store');
+        const catalogue = ['/v1/platform/exposure', '/v1/openapi.json'].includes(new URL(request.url).pathname);
+        expect(response.headers.get('cache-control')).toBe(catalogue ? 'no-store' : 'private, no-store');
         return response;
       }) as typeof fetch,
     });

@@ -1,5 +1,5 @@
 import {
-  DEVICE_AUTHORIZATION_CLIENT_ID,
+  isDeviceClientId,
   isNamedDevice,
   securityResponseLimits as limits,
   type NamedDevice,
@@ -28,8 +28,12 @@ function text(value: unknown): value is string {
 
 export function projectNamedDevice(row: Record<string, unknown>): NamedDevice | undefined {
   if (row.device_name == null) return;
-  const device = { name: row.device_name, scopes: text(row.device_scopes) ? row.device_scopes.split(' ') : [] };
-  if (row.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID || !isNamedDevice(device))
+  const device = {
+    ...(row.agent_lifetime != null && { lifetime: row.agent_lifetime }),
+    name: row.device_name,
+    scopes: text(row.device_scopes) ? row.device_scopes.split(' ') : [],
+  };
+  if (!isDeviceClientId(row.client_id) || !isNamedDevice(device, row.client_id))
     throw new Error('Invalid named device');
   return device;
 }
@@ -65,7 +69,7 @@ export async function composeSecurityPage(database: Pool, viewer: Viewer): Promi
       `SELECT s.id,s."clientId" AS client_id,
               CASE WHEN c.display_name_writer=1 AND NOT c.erasure_fenced THEN c.display_name END AS client_display_name,
               s."createdAt" AS created_at,s."expiresAt" AS expires_at,s."userAgent" AS user_agent,
-              s.device_name,CASE WHEN s.device_name IS NOT NULL THEN s."grantedScope" END AS device_scopes,
+              s.device_name,s.agent_lifetime,CASE WHEN s.device_name IS NOT NULL THEN s."grantedScope" END AS device_scopes,
               u.sessions_bounded
        FROM session s JOIN "user" u ON u.id=s."userId" LEFT JOIN auth_client c ON c.client_id=s."clientId"
        WHERE s."userId"=$1 AND s.id>$2 ORDER BY s.id LIMIT 65`,

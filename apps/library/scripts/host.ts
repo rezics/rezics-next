@@ -20,7 +20,7 @@ import { automationFrameLimit, sendAutomation } from '../src/main/automation-tra
 import { createLibraryHost, LibraryProfileBusyError, type LibraryHost } from '../src/main/host';
 import { optionalText, record, text } from '../src/main/rpc-values';
 import { readPackagedMinecraftClientId } from '../src/shared/minecraft-client';
-import { createRezicsDeviceClient, deviceAccess } from './rezics-device-authorization';
+import { createLibraryDeviceClient, deviceAccess } from '@rezics/client/device';
 
 declare const REZICS_PACKAGED_LIBRARY_HOST: boolean;
 const resources =
@@ -354,7 +354,7 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
   }
 
   if (!device) return report(readToken);
-  const client = createRezicsDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
+  const client = createLibraryDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
   const cancel = new AbortController();
   const interrupt = () => cancel.abort(new Error('The Library command was interrupted.'));
   process.on('SIGINT', interrupt);
@@ -384,7 +384,7 @@ async function withSettingsApproval<T>(request: Record<string, unknown>, sync: (
     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(accountId)
   )
     throw new Error('Choose an account and a sync action.');
-  const client = createRezicsDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
+  const client = createLibraryDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
   const scopes = ['app_data:read'];
   if (action === 'push' || action === 'clear') scopes.push('app_data:write');
   const cancel = new AbortController();

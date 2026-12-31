@@ -10,6 +10,8 @@
     "./offline-queue": "./src/offline-queue.ts",
     "./account-key": "./src/account-key.ts",
     "./automation": "./src/automation.ts",
+    "./device": "./src/device.ts",
+    "./personal-agent": "./src/personal-agent.ts",
     "./reading-shelf": "./src/reading-shelf.ts",
     "./read-next": "./src/read-next.ts",
     "./book-transfer": "./src/book-transfer/index.ts",

@@ -147,6 +147,21 @@ export const SignedOut = {
   },
 };
 
+export const DeviceCode = {
+  render: () => <DeviceEntry scenario="granted" />,
+  parameters: { docs: { description: { story: 'Use the sample code BCDFG-HJKLM to review the Library request.' } } },
+};
+
+export const PersonalAgent = {
+  render: () => <DeviceEntry scenario="agent" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await inspect(canvasElement);
+    await waitFor(() => canvasElement.querySelector('#device-review-heading'));
+    expectRequests(canvasElement, 'viewer', 'inspect');
+    expectCodePrivate(canvasElement);
+  },
+};
+
 export const GrantedApproval = {
   render: () => <DeviceEntry scenario="granted" />,
   play: async ({ canvasElement }: Interaction) => {

@@ -241,7 +241,7 @@ including the default kernel and native workflows. These actions have no default
 | --- | --- |
 | `gate:any` | `gates/admission.ts` and `gates/visibility.ts` check ordinary Global exposure. `grant-command.ts` checks gate delegation authority. |
 | `gate:account_authenticator` | `authenticator-access.ts` checks the direct Global account grant for factor management. |
-| `gate:device_authorization` | Device authorization checks the direct Global account grant in the native Account binding. |
+| `gate:device_authorization` | Library checks the direct Global account grant in the native Account binding. [Personal hosts](../../../auth/device-authorization.md#personal-agents) have a separate client and a live human account check. |
 | `gate:vault` | `gates/vault-admission.ts` checks the direct Global account grant for hosted Sync. |
 | `gate:realm_discussion_classification` and `gate:realm_book_labels` | [Account administration](management-contract.md#platform-administration) checks each direct Global product grant independently. The Website client receives the mounted operation scopes separately. |
 | `account:manage` | `agent-verification.ts` checks non-self status, request, withdrawal and release; `index.ts` checks the credential floor bridge; `workflow-approvals.ts` checks credentials, automation and operator changes; `lifecycle.ts` checks automated rename/deletion; `session-revocation.ts` checks own session revocation; `committed-deletion-work.ts` and `operator-fence-work.ts` compose management checks. |

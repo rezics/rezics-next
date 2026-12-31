@@ -3,7 +3,11 @@
 Private ESM shapes, host ports, and browser-response ceilings shared by Auth, Access, and trusted composition. It does not store credentials or execute workflows. Product identity, delegation, consent, and preferences stay in [Accounts, authentication and access](../../docs/capabilities/accounts/README.md).
 
 `package.json` exports [`src/index.ts`](./src/index.ts) as the package root. Import from `@rezics/auth-contract`.
-The separate Node entry `@rezics/auth-contract/dpop` signs and verifies [Launcher request proofs](../../services/auth/device-authorization.md#device-authorization) with JOSE. The issuer consumes the returned replay digest once.
+The separate Node entry `@rezics/auth-contract/dpop` signs and verifies [installed client request proofs](../../services/auth/device-authorization.md#device-authorization) with JOSE. The issuer consumes the returned replay digest once.
+
+[Device client IDs and scope validation](src/device.ts) distinguish Library from a
+[personal host](src/personal-agent.ts). A personal capability authorizes only named operations.
+The native admission port receives the verified client ID on every live check.
 
 ## Boundaries
 

@@ -1,5 +1,5 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createRezicsDeviceClient } from '../../library/scripts/rezics-device-authorization.ts';
+import { createLibraryDeviceClient } from '@rezics/client/device';
 import { createRezicsLibraryReader, type DeviceAccess } from '../../../packages/launcher-core/src/rezics-library.ts';
 import { resolve } from 'node:path';
 import { decodeJwt } from 'jose';
@@ -144,7 +144,7 @@ function startLibraryClient(stack: Stack, revoke: boolean, signal: AbortSignal) 
   const code = Promise.withResolvers<string>();
   const stop = new AbortController();
   const lifetime = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(120_000)]);
-  const access = createRezicsDeviceClient(stack.issuer, stack.kernel).authorize((value, uri) => {
+  const access = createLibraryDeviceClient(stack.issuer, stack.kernel).authorize((value, uri) => {
     requireStep(uri === stack.issuer + '/device', 'REZICS Library showed another issuer');
     code.resolve(value);
   }, lifetime);

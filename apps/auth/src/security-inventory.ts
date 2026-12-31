@@ -4,7 +4,8 @@ import { AUTH_POST_TIMEOUT_MS } from './api';
 import { readConsent, parseConsentDecisionError, isKnownConsentRefusal } from './consent';
 import {
   CONSENT_REDUCTION_MAX_RESPONSE_BYTES,
-  DEVICE_AUTHORIZATION_CLIENT_ID,
+  PERSONAL_AGENT_CLIENT_ID,
+  isDeviceClientId,
   isNamedDevice,
   CONSENT_REDUCTION_MAX_ERROR_BYTES,
   CONSENT_PAGE_MAX_SCOPES,
@@ -236,8 +237,9 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
           typeof row.current !== 'boolean' ||
           row.current !== (row.id === viewer.session_id) ||
           !advice(row.revoke) ||
+          (row.client_id === PERSONAL_AGENT_CLIENT_ID && row.device === undefined) ||
           (row.device !== undefined &&
-            (row.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID || row.current || !isNamedDevice(row.device))) ||
+            (!isDeviceClientId(row.client_id) || row.current || !isNamedDevice(row.device, row.client_id))) ||
           (row.client_display_name !== null && typeof row.client_display_name !== 'string') ||
           (row.user_agent !== null && typeof row.user_agent !== 'string')
         )
@@ -288,7 +290,13 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
                 user_agent,
                 current,
                 revoke,
-                ...(device && { device: { name: device.name, scopes: [...device.scopes] } }),
+                ...(device && {
+                  device: {
+                    name: device.name,
+                    scopes: [...device.scopes],
+                    ...(device.lifetime && { lifetime: device.lifetime }),
+                  },
+                }),
               }),
             ),
           },

@@ -4,6 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as client,
   DEVICE_AUTHORIZATION_SCOPES,
+  PERSONAL_AGENT_CLIENT_ID as agent,
+  PERSONAL_AGENT_NAME,
+  PERSONAL_AGENT_SCOPES,
+  PERSONAL_AGENT_LIFETIMES,
   LIBRARY_DEVICE_SCOPES,
   deviceStatusBinding,
 } from '@rezics/auth-contract';
@@ -99,13 +103,19 @@ beforeAll(async () => {
       async authorizeProvisioning(accountId) {
         return { accountId };
       },
-      async canUseDeviceAuthorization({ accountId, authnEpoch }) {
-        return gate.has(accountId) && actors.get(accountId)?.authnEpoch === authnEpoch;
+      async canUseDeviceAuthorization({ clientId, accountId, authnEpoch }) {
+        return (clientId === agent || gate.has(accountId)) && actors.get(accountId)?.authnEpoch === authnEpoch;
       },
       async invalidateAccount() {
         throw new Error('Device revocation must never advance the account epoch');
       },
     }),
+  });
+  await service.internal.registerClient({
+    clientId: agent,
+    displayName: PERSONAL_AGENT_NAME,
+    firstParty: true,
+    scopes: [...PERSONAL_AGENT_SCOPES],
   });
   await service.internal.registerClient({ clientId: browserClient, firstParty: true, scopes: ['read'] });
   await service.internal.registerClient({
@@ -301,6 +311,7 @@ async function live(
   bearer: string,
   scope?: string,
   replay = createHash('sha256').update(randomUUID()).digest('base64url'),
+  catalogue = false,
 ) {
   const p = decodeJwt(bearer);
   const binding = createHash('sha256')
@@ -320,7 +331,15 @@ async function live(
     new Request(issuer + '/device/status', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ grant_id: p.grant_id, device_check: p.device_check, binding, exp: p.exp, replay }),
+      body: JSON.stringify({
+        client_id: p.client_id,
+        catalogue,
+        grant_id: p.grant_id,
+        device_check: p.device_check,
+        binding,
+        exp: p.exp,
+        replay,
+      }),
     }),
   );
 }
@@ -527,4 +546,123 @@ test('redeemed grants survive browser sign-out, and their credentials stay out o
   // Simulate regular native session removal by the owner's lifecycle.
   await database.query('DELETE FROM session WHERE device_grant_id=$1', [device.grant_id]);
   expect((await live(device.access_token)).status).toBe(401);
+}, 30000);
+
+const personalRequest = { client_id: agent, device_name: 'Reading desk', scope: 'agent_memos:create agent_memos:read' };
+const redeemPersonal = (device_code: string) =>
+  form('/token', { client_id: agent, grant_type: grantType, device_code });
+
+test('a personal approval binds the application and spends exactly one non-catalogue admission', async () => {
+  const owner = await person();
+  await expectError(
+    await form('/device_authorization', { client_id: agent, scope: personalRequest.scope }),
+    400,
+    'invalid_request',
+  );
+  for (const scope of ['account:update', 'library_entry:list', 'agent_memos:read account:read']) {
+    await expectError(await form('/device_authorization', { ...personalRequest, scope }), 400, 'invalid_scope');
+  }
+  expect(
+    (
+      await json('/signin', {
+        account_id: owner.id,
+        client_id: agent,
+        password,
+        scope: personalRequest.scope.split(' '),
+      })
+    ).ok,
+  ).toBe(false);
+  const offer = await begin(personalRequest);
+  const reviewed = await (await inspect(offer.user_code, owner.cookie)).json();
+  expect(reviewed).toMatchObject({
+    clientId: agent,
+    clientName: PERSONAL_AGENT_NAME,
+    deviceName: personalRequest.device_name,
+    scopes: personalRequest.scope.split(' '),
+    lifetimes: PERSONAL_AGENT_LIFETIMES,
+  });
+  await expectError(await decide(reviewed.review, 'approve', owner.cookie), 400, 'invalid_request');
+  expect(
+    (
+      await json(
+        '/device/verify/decide',
+        {
+          review: reviewed.review,
+          decision: 'approve',
+          lifetime: 'once',
+        },
+        owner.cookie,
+      )
+    ).status,
+  ).toBe(200);
+  await due();
+  await expectError(await poll(offer.device_code), 400, 'expired_token');
+  const grant = await (await redeemPersonal(offer.device_code)).json();
+  expect(grant).toMatchObject({ agent_lifetime: 'once', account_id: owner.id, scope: personalRequest.scope });
+  expect(grant.refresh_expires_in).toBeLessThanOrEqual(300);
+  await expectError(await renew(grant.refresh_token), 400, 'invalid_grant');
+  expect((await form('/revoke', { token: grant.refresh_token })).status).toBe(200);
+  expect((await live(grant.access_token, undefined, undefined, true)).status).toBe(204);
+  const racing = await Promise.all([live(grant.access_token), live(grant.access_token)]);
+  expect(racing.map((reply) => reply.status).sort()).toEqual([204, 401]);
+  await expectError(await renew(grant.refresh_token, { client_id: agent }), 400, 'invalid_grant');
+}, 30000);
+
+test('Security narrows one personal host without renewing its day or giving it standing consent', async () => {
+  const owner = await person();
+  const offer = await begin(personalRequest);
+  const { review } = await (await inspect(offer.user_code, owner.cookie)).json();
+  expect(
+    (await json('/device/verify/decide', { review, decision: 'approve', lifetime: 'day' }, owner.cookie)).status,
+  ).toBe(200);
+  await due();
+  const grant = await (await redeemPersonal(offer.device_code)).json();
+  expect(grant.refresh_expires_in).toBeGreaterThan(86000);
+  expect(grant.refresh_expires_in).toBeLessThanOrEqual(86400);
+  const page = await (
+    await service.handler(
+      new Request(issuer + '/security-page', {
+        headers: { origin: issuer, cookie: owner.cookie },
+      }),
+    )
+  ).json();
+  const id = decodeJwt(grant.access_token).sid;
+  const scopes = personalRequest.scope.split(' ');
+  expect(page.sessions.rows).toContainEqual(
+    expect.objectContaining({
+      id,
+      client_id: agent,
+      device: { name: personalRequest.device_name, lifetime: 'day', scopes },
+    }),
+  );
+  expect(
+    (await database.query('SELECT scopes FROM auth_consent WHERE account_id=$1 AND client_id=$2', [owner.id, agent]))
+      .rows,
+  ).toEqual([{ scopes: [] }]);
+  expect(
+    (
+      await json(
+        '/device/reduce',
+        {
+          reviewed_session_id: page.viewer.session_id,
+          session_id: id,
+          reviewed_scopes: scopes,
+          scopes: ['agent_memos:read'],
+        },
+        owner.cookie,
+      )
+    ).status,
+  ).toBe(200);
+  expect((await live(grant.access_token)).status).toBe(401);
+  const next = await (await renew(grant.refresh_token, { client_id: agent })).json();
+  expect(next).toMatchObject({
+    agent_lifetime: 'day',
+    approval_expires_at: grant.approval_expires_at,
+    scope: 'agent_memos:read',
+  });
+  expect((await live(next.access_token)).status).toBe(204);
+  expect((await json('/sessions/revoke', { session_id: id }, owner.cookie)).status).toBe(200);
+  expect((await live(next.access_token)).status).toBe(401);
+  await expectError(await renew(next.refresh_token, { client_id: agent }), 400, 'invalid_grant');
+  expect(actors.get(owner.id)?.authnEpoch).toBe(1);
 }, 30000);

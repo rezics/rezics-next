@@ -4,7 +4,12 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { AuthIdentifier } from './auth-identifier';
 import { m } from './paraglide/messages.js';
-import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  PERSONAL_AGENT_CLIENT_ID,
+  personalAgentLifetimeSeconds,
+} from '@rezics/auth-contract';
+import { agentLifetimeLabel } from './agent-lifetime';
 import { formatSecurityDate, securityDevice, type SecuritySession, type SecurityPasskey } from './security';
 import type { SecurityTarget } from './security-reconciliation';
 
@@ -26,11 +31,31 @@ export function describePasskeys(rows: SecurityPasskey[]) {
   });
 }
 
+// The permissions and sign-out controls name the host alone. Keep the same
+// reference there and in confirmation, including when dates and names match.
+export function describeSessions(rows: SecuritySession[]) {
+  const peers = identityPeers(
+    rows,
+    (row) => row.id,
+    (row) => [sessionIdentity(row).device],
+  );
+  return rows.map((row) => {
+    const { device } = sessionIdentity(row);
+    const namesakes = peers.get(row.id);
+    const reference =
+      row.device && (namesakes || row.client_id === PERSONAL_AGENT_CLIENT_ID)
+        ? identifierPreview(row.id, namesakes ?? [])
+        : undefined;
+    return { ...row, reference, subject: reference ? `${device} · ${reference.text}` : device };
+  });
+}
+
+type SessionRow = ReturnType<typeof describeSessions>[number];
 type PasskeyRow = ReturnType<typeof describePasskeys>[number];
-export type TargetRow = { kind: 'session'; row: SecuritySession } | { kind: 'passkey'; row: PasskeyRow };
+export type TargetRow = { kind: 'session'; row: SessionRow } | { kind: 'passkey'; row: PasskeyRow };
 export function securityTargetRow(
   target: SecurityTarget,
-  sessions: SecuritySession[],
+  sessions: SessionRow[],
   passkeys: PasskeyRow[],
 ): TargetRow | null {
   if (target.kind === 'session') {
@@ -44,7 +69,7 @@ export function targetAdvice(selected: TargetRow | null) {
   return selected?.kind === 'session' ? selected.row.revoke : selected?.row.remove;
 }
 
-export function sessionIdentity(row: SecuritySession) {
+function sessionIdentity(row: SecuritySession) {
   const parsedDevice = securityDevice(row.user_agent);
   const clientName =
     row.client_display_name?.trim() ||
@@ -99,7 +124,7 @@ export function SessionSummary({
   historical,
   id,
 }: {
-  session: SecuritySession;
+  session: SessionRow;
   locale: string;
   historical?: boolean;
   id?: string;
@@ -107,14 +132,19 @@ export function SessionSummary({
   const { device, clientName, rawClientId, knownDevice } = sessionIdentity(session);
   const client = <bdi className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</bdi>;
   const equipment = <bdi>{device}</bdi>;
+  const lifetime = session.device?.lifetime;
   return (
     <div id={id} className="grid min-w-0 gap-1 text-sm wrap-anywhere">
       <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
         {knownDevice ? equipment : client}
+        {session.reference && <AuthIdentifier value={session.id} preview={session.reference} label={device} />}
         {session.current && <Badge variant="secondary">{m.auth_security_this_device()}</Badge>}
       </h3>
       {historical && <span>{m.auth_security_target_historical()}</span>}
-      <span>{knownDevice ? client : equipment}</span>
+      <span>
+        {knownDevice ? client : equipment}
+        {lifetime && <> · {agentLifetimeLabel(lifetime)}</>}
+      </span>
       <span className="flex flex-wrap gap-x-4 text-muted-foreground">
         <span>
           {m.auth_security_created_at()}{' '}
@@ -124,6 +154,16 @@ export function SessionSummary({
           {m.auth_security_expires_at()}{' '}
           <time dateTime={session.expires_at}>{formatSecurityDate(session.expires_at, locale)}</time>
         </span>
+        {lifetime === 'extended' ? (
+          <span>
+            {m.auth_agent_extended_limit({
+              date: formatSecurityDate(
+                new Date(Date.parse(session.created_at) + personalAgentLifetimeSeconds(lifetime) * 1000).toISOString(),
+                locale,
+              ),
+            })}
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -147,18 +187,20 @@ export function SecurityTargetReview({
   return (
     <SecurityActionReview
       title={isSession ? m.auth_security_review_session() : m.auth_security_review_passkey()}
-      subject={!isSession && selected.row.reference ? selected.row.subject : undefined}
+      subject={selected.row.reference ? selected.row.subject : undefined}
       confirmLabel={isSession ? m.auth_security_confirm_session() : m.auth_security_confirm_passkey()}
       consequence={
         <>
           <p>
             {!isSession
               ? m.auth_security_passkey_remove_confirmation()
-              : selected.row.client_id === DEVICE_AUTHORIZATION_CLIENT_ID
-                ? m.auth_security_launcher_session_consequence()
-                : selected.row.current
-                  ? m.auth_security_current_consequence()
-                  : m.auth_security_session_consequence()}
+              : selected.row.client_id === PERSONAL_AGENT_CLIENT_ID
+                ? m.auth_agent_end()
+                : selected.row.client_id === DEVICE_AUTHORIZATION_CLIENT_ID
+                  ? m.auth_security_launcher_session_consequence()
+                  : selected.row.current
+                    ? m.auth_security_current_consequence()
+                    : m.auth_security_session_consequence()}
           </p>
           {!isSession ? <p>{m.auth_security_passkey_removal_rule()}</p> : null}
           {retry ? <p>{m.auth_security_retry_explanation()}</p> : null}

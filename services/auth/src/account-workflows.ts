@@ -1,4 +1,4 @@
-import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
+import { isDeviceClientId } from '@rezics/auth-contract';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { checkoutNativeRoleTransaction } from './erasure-coverage.ts';
@@ -213,7 +213,7 @@ export function clientAuthority(
       const ceiling = normalize(scopes);
       // Device approvals are session-specific. Keep the owner in the client
       // reduction frontier without granting authority to account-wide consumers.
-      const granted = clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? [] : ceiling;
+      const granted = isDeviceClientId(clientId) ? [] : ceiling;
       // Repeated proof signing reuses an established consent. Scheduling a writer
       // here can wait on the client lock held by the credential transaction that
       // called us. The issuance barrier keeps this exact current read stable.
@@ -720,7 +720,7 @@ export function clientAuthority(
               SELECT account_id FROM auth_erasure WHERE account_id=owner.id LIMIT 1
             ) AS erased ON true
             WHERE erased.account_id IS NULL ON CONFLICT (account_id,client_id) DO NOTHING`,
-            [items, input.clientId, input.clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? [] : coverage.scopes],
+            [items, input.clientId, isDeviceClientId(input.clientId) ? [] : coverage.scopes],
           );
         const next = rows.length > input.limit ? page.at(-1)!.traversal_ordinal : null;
         const ready = next === null && coverage.drained;

@@ -287,6 +287,7 @@ export function createApp({
                     pool,
                     deadline: job.deadline,
                     signal: job.signal,
+                    ...(operation && { operationId: operation }),
                   });
                 } catch (error) {
                   throwAccessUnavailable(error, job.deadline);

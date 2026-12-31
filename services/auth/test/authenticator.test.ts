@@ -6,6 +6,7 @@ import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
+  PERSONAL_AGENT_CLIENT_ID,
   LIBRARY_DEVICE_SCOPES,
   managementOperationProfile,
 } from '@rezics/auth-contract';
@@ -84,6 +85,8 @@ beforeAll(async () => {
         expect(request.headers.has('authorization') || request.headers.has('cookie')).toBe(false);
         expect(Object.keys(await request.clone().json()).sort()).toEqual([
           'binding',
+          'catalogue',
+          'client_id',
           'device_check',
           'exp',
           'grant_id',
@@ -852,3 +855,64 @@ test('device authorization requires a completed MFA browser and preserves its au
   await expect(authenticateDevice(bearer)).rejects.toMatchObject({ status: 401 });
   expect((await request('/session', undefined, browser)).status).toBe(200);
 }, 120_000);
+
+test('a normal human can pair the built-in personal client without acquiring broad account actions', async () => {
+  const subject = await person(false);
+  const browser = sessionCookie(await signin(subject));
+  const key = await createProofKey();
+  const form = async (path: string, fields: Record<string, string>) =>
+    host.handler(
+      new Request(issuer + path, {
+        method: 'POST',
+        headers: { dpop: await signDPoP(key, 'POST', new URL(issuer + path)) },
+        body: new URLSearchParams({ client_id: PERSONAL_AGENT_CLIENT_ID, resource: audience, ...fields }),
+      }),
+    );
+  const offer = await (
+    await form('/device_authorization', {
+      device_name: 'My desk',
+      scope: 'agent_memos:create',
+    })
+  ).json();
+  const { review } = await (await request('/device/verify/inspect', { user_code: offer.user_code }, browser)).json();
+  expect(
+    (await request('/device/verify/decide', { review, decision: 'approve', lifetime: 'session' }, browser)).status,
+  ).toBe(200);
+  await authPool.query(
+    "UPDATE auth_device_authorization SET next_poll_at=clock_timestamp()-interval '1 second' WHERE status='approved'",
+  );
+  const grant = await (
+    await form('/token', {
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+      device_code: offer.device_code,
+    })
+  ).json();
+  const token = grant.access_token;
+  const memo = '/v1/accounts/' + subject.accountId + '/knowledge/memos';
+  async function authenticateHost(path: string, operationId?: string) {
+    const target = new URL(path, audience);
+    const proof = await signDPoP(key, 'POST', target, token);
+    return nativeAccess.authenticate(
+      token,
+      {
+        pool: kernelPool,
+        deadline: Date.now() + 10_000,
+        ...(operationId && { operationId }),
+      },
+      new Request(target, { method: 'POST', headers: { authorization: 'DPoP ' + token, dpop: proof } }),
+    );
+  }
+  expect(await authenticateHost(memo, 'knowledge_memo.create')).toMatchObject({
+    accountId: subject.accountId,
+    clientId: PERSONAL_AGENT_CLIENT_ID,
+    scopes: ['account:update'],
+  });
+  await expect(authenticateHost(memo)).rejects.toMatchObject({ status: 401 });
+  await expect(authenticateHost(memo + ':search', 'knowledge_memo.search')).rejects.toMatchObject({ status: 401 });
+  await expect(authenticateHost(memo + '/' + randomUUID() + ':trash', 'knowledge_memo.trash')).rejects.toMatchObject({
+    status: 401,
+  });
+  expect((await form('/revoke', { token: grant.refresh_token })).status).toBe(200);
+  await expect(authenticateHost(memo, 'knowledge_memo.create')).rejects.toMatchObject({ status: 401 });
+  expect((await request('/session', undefined, browser)).status).toBe(200);
+}, 60_000);

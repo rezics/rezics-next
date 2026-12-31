@@ -1,4 +1,4 @@
-import type { TrustedAccessPorts } from '@rezics/auth-contract';
+import { PERSONAL_AGENT_CLIENT_ID, isDeviceClientId, type TrustedAccessPorts } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import { readPartition } from '../../partition/partition.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
@@ -10,12 +10,15 @@ import { DEVICE_AUTHORIZATION_GATE, GLOBAL_CONTEXT, readExplicitExposureGrant } 
 export function createDeviceAuthorizationAdmission(
   pool: Pool,
 ): NonNullable<TrustedAccessPorts['canUseDeviceAuthorization']> {
-  return async ({ accountId, authnEpoch, deadline }) => {
+  return async ({ clientId, accountId, authnEpoch, deadline }) => {
+    if (!isDeviceClientId(clientId)) return false;
     const route = routeOf(accountId);
     if (route === null || !Number.isSafeInteger(authnEpoch) || authnEpoch < 1) return false;
     return withManagementReadSnapshot(pool, deadline, async (client) => {
-      // Read both native anchors in one snapshot. A former home cannot supply admission.
-      for (const home of new Set([partitionOf(GLOBAL_CONTEXT.route), partitionOf(route)])) {
+      // Library also needs the independent grant on Global. Both clients require a live human.
+      const homes = new Set([partitionOf(route)]);
+      if (clientId !== PERSONAL_AGENT_CLIENT_ID) homes.add(partitionOf(GLOBAL_CONTEXT.route));
+      for (const home of homes) {
         const partition = await readPartition(client, home);
         if (!partition) throw new CommandUnavailableError('overloaded', home);
         if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', home, partition.movedTo);
@@ -30,7 +33,9 @@ export function createDeviceAuthorizationAdmission(
         account.minimumAuthnEpoch !== BigInt(authnEpoch)
       )
         return false;
-      return readExplicitExposureGrant(client, DEVICE_AUTHORIZATION_GATE, accountId);
+      return (
+        clientId === PERSONAL_AGENT_CLIENT_ID || readExplicitExposureGrant(client, DEVICE_AUTHORIZATION_GATE, accountId)
+      );
     });
   };
 }

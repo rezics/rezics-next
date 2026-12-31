@@ -188,13 +188,18 @@ test('platform gates are granted and revoked through the ordinary grant routes',
   expect(still.rows[0].n).toBe(0);
 }, 60_000);
 
-test('device authorization requires a direct Global grant and leaves other account sessions intact', async () => {
+test('only Library requires the direct device grant, both clients require the live human epoch', async () => {
   const admit = createDeviceAuthorizationAdmission(pool);
   const request = (person: Person, epoch = decodeJwt(person.bearer).authn_epoch as number) => ({
+    clientId: 'rezics-library' as const,
     accountId: person.accountId,
     authnEpoch: epoch,
     deadline: Date.now() + 10_000,
   });
+  expect(await admit({ ...request(recipient), clientId: 'rezics-personal-agent' })).toBe(true);
+  expect(
+    await admit({ ...request(recipient, request(recipient).authnEpoch + 1), clientId: 'rezics-personal-agent' }),
+  ).toBe(false);
   expect((await readExposure(pool, DEVICE_AUTHORIZATION_GATE, new Date(), Date.now() + 10_000)).open).toBe(false);
   expect(await admit(request(staff))).toBe(false);
   expect(await admit(request(recipient))).toBe(false);
