@@ -61,8 +61,8 @@ Select the active tool again to close it. T widens the picture under the header 
 W fills the browser window. F toggles device fullscreen. Returning from fullscreen keeps the same cut
 and playback position.
 
-Expand the three-line description to read the synopsis, source details and links to reviews,
-topics and questions. **Chapters** and **Transcript** have their own
+Expand the description to read the synopsis, source details and links to reviews, topics and
+questions. Select **Chapters** or **Transcript** inside the expanded description to open the
 [watch panel](https://storybook.rezics.com/?path=/story/pages-library-games--video-transcript).
 Check the chapter images before playing when the source permits previews. Selecting a chapter or
 transcript line seeks on the same cut. A paused picture stays paused. Opening the transcript prepares

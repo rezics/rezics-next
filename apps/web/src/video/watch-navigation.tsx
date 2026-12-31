@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ContextType,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -102,7 +103,11 @@ export function useWatchNavigation(media: Media | undefined) {
         if (!restore) return;
         requestAnimationFrame(() => {
           const button = current?.trigger;
-          if (button?.isConnected) button.focus({ preventScroll: true });
+          if (!button?.isConnected) return;
+          const target = button.getClientRects().length
+            ? button
+            : button.closest('[data-slot="expandable-content"]')?.querySelector<HTMLButtonElement>(':scope > button');
+          target?.focus({ preventScroll: true });
         });
       },
     }),
@@ -110,9 +115,15 @@ export function useWatchNavigation(media: Media | undefined) {
   );
 
   useLayoutEffect(() => {
-    const reader = pane.current;
-    if (!current || !reader || reader.contains(reader.ownerDocument.activeElement)) return;
-    (reader.querySelector<HTMLElement>('[aria-selected=true]') ?? reader).focus({ preventScroll: true });
+    if (!current) return;
+    // The reader's portal mounts when a tool opens. Its launcher can be far down the description.
+    const frame = requestAnimationFrame(() => {
+      const reader = pane.current;
+      if (!reader || reader.contains(reader.ownerDocument.activeElement)) return;
+      (reader.querySelector<HTMLElement>('[aria-selected=true]') ?? reader).focus({ preventScroll: true });
+      if (current.trigger.closest('[data-slot="video-description"]')) reader.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [current]);
 
   if (!media) return;
@@ -122,7 +133,9 @@ export function useWatchNavigation(media: Media | undefined) {
 }
 
 type Navigation = ReturnType<typeof useWatchNavigation>;
-export const NavigationContext = createContext<Navigation>(undefined);
+export const NavigationContext = createContext<{ source: VideoSource | undefined; actions: ReactNode } | undefined>(
+  undefined,
+);
 
 export function WatchNavigation({
   value,
@@ -133,26 +146,74 @@ export function WatchNavigation({
   description: ReactNode;
   locale: string;
 }) {
-  const register = useContext(SequenceContext)?.setStage;
+  const sequence = useContext(SequenceContext);
+  const register = sequence?.setStage;
   const panel = value?.panel;
   useLayoutEffect(() => {
     if (!panel || !register) return;
     register(panel);
     return () => register(undefined);
   }, [register, panel]);
+  const sections = value ? watchSections(value, locale, sequence) : [];
+  const reading = value?.current;
+  const picker = sections.find(({ tab }) => tab === 'sequence');
+  const tools = sections.filter(({ tab }) => tab !== 'sequence');
+  function button({ tab, label }: WatchSection) {
+    if (!panel) return null;
+    return (
+      <button
+        type="button"
+        key={tab}
+        className="ui-touch-target"
+        aria-expanded={panel.tab === tab}
+        aria-controls={reading && panel.id}
+        onClick={(event) => (panel.tab === tab ? panel.close() : panel.show(tab, event.currentTarget))}
+      >
+        <WatchIcon tab={tab} />
+        {label}
+      </button>
+    );
+  }
+  const actions = tools.length > 0 && (
+    <div className={styles.actions} data-slot="watch-tools">
+      {tools.map(button)}
+    </div>
+  );
   return (
-    <NavigationContext value={value}>
-      {value && <Reader key={value.media.key} navigation={value} locale={locale} />}
+    <NavigationContext value={{ source: value?.media.source, actions }}>
+      {value && (picker || reading) && (
+        <WatchTools key={value.media.key}>
+          {picker && (
+            <div className={styles.actions} hidden={!!reading}>
+              {button(picker)}
+            </div>
+          )}
+          {reading && (
+            <WatchReader
+              id={value.panel.id}
+              pane={value.pane}
+              locale={locale}
+              active={reading.tab}
+              sections={sections}
+              select={(tab) => value.panel.show(tab, reading.trigger)}
+              close={() => value.panel.close()}
+            />
+          )}
+        </WatchTools>
+      )}
       {description}
     </NavigationContext>
   );
 }
 
-function Reader({ navigation, locale }: { navigation: NonNullable<Navigation>; locale: string }) {
-  const { media, panel, pane, chapters, sheet, transcript, seek, current: reading } = navigation;
+function watchSections(
+  navigation: NonNullable<Navigation>,
+  locale: string,
+  sequence: ContextType<typeof SequenceContext>,
+) {
+  const { media, chapters, sheet, transcript, seek, current: reading } = navigation;
   const { video, playback } = media;
   const o = { locale: locale as never };
-  const sequence = useContext(SequenceContext);
   const sections: WatchSection[] = [];
   if (sequence?.label)
     sections.push({
@@ -210,35 +271,5 @@ function Reader({ navigation, locale }: { navigation: NonNullable<Navigation>; l
         )),
     });
   }
-  if (!sections.length) return null;
-  return (
-    <WatchTools>
-      <div className={styles.actions} data-slot="watch-tools" hidden={!!reading}>
-        {sections.map(({ tab, label }) => (
-          <button
-            type="button"
-            key={tab}
-            className="ui-touch-target"
-            aria-expanded={reading?.tab === tab}
-            aria-controls={reading && panel.id}
-            onClick={(event) => panel.show(tab, event.currentTarget)}
-          >
-            <WatchIcon tab={tab} />
-            {label}
-          </button>
-        ))}
-      </div>
-      {reading && (
-        <WatchReader
-          id={panel.id}
-          pane={pane}
-          locale={locale}
-          active={reading.tab}
-          sections={sections}
-          select={(tab) => panel.show(tab, reading.trigger)}
-          close={() => panel.close()}
-        />
-      )}
-    </WatchTools>
-  );
+  return sections;
 }

@@ -2,6 +2,9 @@
   min-width: 0;
   --excerpt-width: 38em;
 }
+.description [data-slot='watch-tools'] {
+  margin-block-start: 0.75rem;
+}
 .facts {
   display: flex;
   flex-wrap: wrap;
