@@ -173,7 +173,7 @@ independent. See [Web reading and citation](../../../../apps/web/src/threads/rea
 author takes precedence over the original event actor. The creation event's `activityAt` supplies the
 original creation time, including microseconds. The `itemId` of `thread.created.v1` is the opening post.
 The index records both the thread and opening post identities. The current Thread determines where
-its opening appears. [Video comments](discussions-contract.md#video-comments) appear alongside replies
+its opening appears. [Video comments](thread-reading-contract.md#video-comments) appear alongside replies
 on the author's Posts page. Other openings appear with their Thread. Both discussion and review threads retain
 their kind, and replies retain their containing thread. Erasure and
 restoration read the retained post's author by primary key in the thread's partition and release that connection before

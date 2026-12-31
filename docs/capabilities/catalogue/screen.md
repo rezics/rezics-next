@@ -22,7 +22,7 @@ video's own page. Duration, host and playback availability do not choose the for
 Both forms share the [watch tools](../creation/video.md#watch-a-cut) and the
 [Post comment reader](../../../apps/web/src/threads/video-comments.tsx).
 Each top-level comment opens an independent reply thread on the current video in its publication
-place. Use the [comment range](../../../services/kernel/src/content/discussions-contract.md#video-comments)
+place. Use the [comment range](../../../services/kernel/src/content/thread-reading-contract.md#video-comments)
 to sort and continue. A gallery placement, another topic about the video or a Post quoting it
 cannot supply the comment target.
 

@@ -28,6 +28,25 @@ mandatory. A head consumer and metered work retain the separate statements. With
 group inverse and no Global, delegated or explicit branch, the ordinary root and Realm
 checks use the same direct point formula at their own authorization times.
 
+## Video comments
+
+Read `GET /v1/subjects/{id}/threads?place={placeId}&kind=discussion&comments=1` for one
+`rezics:VideoWork` in Global or an accessible Realm. An empty first read creates no content.
+The [Subject index](subject-thread-index.ts) selects independent opening Posts by first publication
+and Thread ID. Sort by `newest` (default) or `oldest`. Replies and edits preserve the order.
+A concealed root can shorten the page. Pass `next` as `cursor` with the same viewer, scope and sort.
+
+Use `entry.actions.createThread` and the current place's classification policy to offer the composer.
+Send `POST /v1/threads` with `comment: true`, `title: null`, `visibility: "published"`,
+`subjectId`, `placeId`, `body`, `licence`, any media and the required Realm classification.
+The command checks the Subject and place again. Each author owns their own Thread. Editing the
+opening Post preserves its null title, single video reference and place.
+
+Use the [reading page](#current-thread-reading-page) to expand replies, including those beneath an
+erased opening. Render erased Posts as placeholders. Send replies to `POST /v1/threads/{id}/posts`
+with the selected Post as parent. See the [mounted cases](../../test/content/subject-community-feed.test.ts)
+and the [client example](../../../../packages/client/video.md#read-and-publish-video-comments).
+
 ## Compose private reader choices
 
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
@@ -138,7 +157,7 @@ Missing or concealed initial/final sources return only the selected key with `st
 placeholders return `state: "erased"` without body, author, reaction or post controls. A readable source or place
 that changes during hydration fails with `dependency_unavailable` so the caller can retry its same selection. Missing
 reaction-total coverage makes the ordinary card reaction component unavailable and carries no counts or viewer selection.
-[Video comment cards](discussions-contract.md#video-comments) select only opening Post reactions.
+[Video comment cards](#video-comments) select only opening Post reactions.
 They retain the signed-in viewer's confirmed choice on each current Post and expose totals only for Posts
 with native coverage. An uncovered Post has no totals and marks its reaction component unavailable. Missing
 action, Accounts or watch dependencies keep their component unavailable; no role or ownership inference fills it in.

@@ -40,7 +40,7 @@ discards the reply and stops any subsequent transfer request.
 
 ## Read and publish video comments
 
-Use the [Kernel client](README.md) for [video comments](../../services/kernel/src/content/discussions-contract.md#video-comments).
+Use the [Kernel client](README.md) for [video comments](../../services/kernel/src/content/thread-reading-contract.md#video-comments).
 Select the video work ID and its publication place. Follow `data.next` as `cursor` with the same viewer and sort.
 The page returns the opening Posts in `data.threads` and publication advice in `data.entry.actions.createThread`.
 
