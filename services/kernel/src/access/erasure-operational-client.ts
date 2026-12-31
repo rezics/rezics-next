@@ -29,7 +29,7 @@ export async function withErasureOperationalClient<T>(
   pool: Pool,
   body: (client: ErasureOperationalClient) => Promise<T>,
 ) {
-  const client = await openErasureOperationalClient(pool);
+  const client = await openErasureOperationalClient(pool, { preserveSchedules: true });
   try {
     return await body(client);
   } finally {

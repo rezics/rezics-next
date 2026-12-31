@@ -36,7 +36,7 @@ export async function recordMainLifecycleHistory(
         artifactType: 'outbox-event/v1',
         accounts: lifecycleRoles({
           subject: event.subject,
-          operator: tombstone ? terminal?.priorOperatorAccountId ?? null : null,
+          operator: tombstone ? (terminal?.priorOperatorAccountId ?? null) : null,
         }),
       };
     }),

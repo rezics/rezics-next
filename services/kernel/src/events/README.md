@@ -178,6 +178,12 @@ the original `CloudEvent`. `relayEffects` runs all matching hooks in envelope-po
 registration order inside one short transaction from the native relay pool. It commits and releases that connection
 before `enqueue` starts any workflow. Effects without the hook keep the existing enqueue path.
 
+A native subscriber with `deferCompletion` reserves a new slot in the relay transaction. Its
+third argument carries the envelope, event index and exact workflow ID. The owner keeps the
+receipt open until the last native page commits. The relay never creates a generic job for it or
+claims a pre-existing open receipt on replay. The owner must enroll any required erasure locator
+in that same transaction and settle it with the corresponding work.
+
 Each owner uses the hook for one idempotent keyed insert per event in its own work table, with conflicts as no-ops so
 existing processed state is retained. Admission uses bounded exact native keys on the supplied client only, including a committed obligation
 when needed for applicability; it does not call the network or hold a connection while a workflow is enqueued.

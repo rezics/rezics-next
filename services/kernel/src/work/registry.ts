@@ -32,6 +32,26 @@ export type WorkContext = {
   addService(start: () => WorkService | Promise<WorkService>, options?: { servesOriginals: true }): void;
 };
 export type WorkModule = { name: string; register(context: WorkContext): void | Promise<void> };
+
+/** Retire only the exact recurring producer replaced by a native service.
+ * No queued run, receipt or permanent SDK writer evidence is removed. */
+export async function retireWorkSchedule(
+  { client, drainOriginals }: Pick<WorkContext, 'client' | 'drainOriginals'>,
+  expected: { scheduleName: string; workflowName: string; schedule: string; queueName: string | null },
+): Promise<void> {
+  if (drainOriginals || client.preserveSchedules) return;
+  const row = await client.getSchedule(expected.scheduleName);
+  if (!row) return;
+  if (
+    row.scheduleName !== expected.scheduleName ||
+    row.workflowName !== expected.workflowName ||
+    row.queueName !== expected.queueName ||
+    row.schedule !== expected.schedule
+  )
+    throw new Error(`Unexpected owner for schedule ${expected.scheduleName}`);
+  await client.deleteSchedule(expected.scheduleName);
+}
+
 export type WorkOptions = {
   databaseUrl: string;
   executorId?: string;

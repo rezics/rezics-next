@@ -57,7 +57,10 @@ export type NativeEffect = {
   name: string;
   types: string[];
   delivery: 'native';
-  admit(client: PoolClient, event: CloudEvent): Promise<void>;
+  /** A page consumer claims only a freshly inserted receipt, in this very
+   * transaction. The original remains open until the owner settles the slot. */
+  deferCompletion?: true;
+  admit(client: PoolClient, event: CloudEvent, slot?: EffectSlot): Promise<void>;
   /** Handles durable generic deliveries queued before this consumer moved to native admission. */
   run?: Effect['run'];
 };
@@ -151,7 +154,7 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
         typeof confirm !== 'function' ||
         effect.admit ||
         effect.isNoop ||
-        effect.coordinateInput ||
+        effect.coordinateInput?.idleAtAdmission ||
         effect.queue ||
         effect.transferLocatorSources ||
         ERASURE_LOCATOR_EFFECTS.has(effect.name) ||
@@ -314,6 +317,14 @@ export function registerEffects(effects: RegisteredEffect[], pool: Pool): Regist
           }
           // The callback sees all preceding receipts and its own row before it can transfer native custody.
           if (pending.length) await flush();
+          if (effect.delivery === 'native' && effect.deferCompletion) {
+            const fresh = await insertConsumerReceipts(client, [receipt], true);
+            // A pre-existing open receipt may still belong to an older SDK
+            // delivery. A replay must never take it over or reopen a closed one.
+            if (fresh?.rowCount === 1)
+              await effect.admit(client, event, { envelope, eventSeq, workflowId: receipt[4] });
+            continue;
+          }
           await insertConsumerReceipts(client, [receipt]);
           await effect.admit(client, event);
           if (effect.delivery === 'native')

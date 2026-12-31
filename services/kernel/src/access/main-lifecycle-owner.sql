@@ -3,10 +3,13 @@
 SELECT (c.source_epoch, c.revision) >= (d.source_epoch, d.revision)
    AND o.epoch = d.epoch AND o.event_count = d.event_count
    AND o.type IN ('com.rezics.access.account-updated.v1', 'com.rezics.access.account-tombstoned.v1')
-   AND o.subject = o.data->>'accountId'
-   AND (o.subject = :account_id::text OR (
-     o.type = 'com.rezics.access.account-tombstoned.v1' AND o.data->>'priorOperatorAccountId' = :account_id
-   )) AS ready
+   AND (
+     (o.payload_state = 'minimized' AND o.subject IS NULL AND o.data = '{}'::jsonb)
+     OR (o.payload_state = 'present' AND o.subject = o.data->>'accountId'
+         AND (o.subject = :account_id::text OR (
+           o.type = 'com.rezics.access.account-tombstoned.v1' AND o.data->>'priorOperatorAccountId' = :account_id
+         )))
+   ) AS ready
 FROM access.main_lifecycle_delivery d
 JOIN access.main_lifecycle_checkpoint c USING (partition_no)
 JOIN core.outbox o USING (partition_no, position)

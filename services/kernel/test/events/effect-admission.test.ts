@@ -144,7 +144,26 @@ const originalEffect: Effect = {
     received.push(event.id);
   },
 };
-const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect, inventoryEffect, originalEffect];
+const deferredClaims: string[] = [];
+const deferredEffect: NativeEffect = {
+  name: 'native_deferred',
+  types: ['com.rezics.test.deferred.v1'],
+  delivery: 'native',
+  deferCompletion: true,
+  async admit(_client, event, slot) {
+    if (!slot || slot.envelope.events[slot.eventSeq] !== event) throw new Error('Missing deferred slot');
+    deferredClaims.push(slot.workflowId);
+  },
+};
+const subscribers = [
+  ownerEffect,
+  legacyEffect,
+  rollbackEffect,
+  nativeEffect,
+  inventoryEffect,
+  originalEffect,
+  deferredEffect,
+];
 const effects = registerEffects(subscribers, relayPool);
 const enqueue = effects.enqueue.bind(effects);
 
@@ -492,6 +511,37 @@ test.serial(
     expect(new Set(legacyRuns)).toEqual(new Set(work));
   },
 );
+
+test.serial('native deferred work takes only a fresh slot and never completes the historical delivery', async () => {
+  const partition = freshPartition();
+  const envelope = envelopeAt(partition, 1, 1n);
+  const events = [0, 1].map(() => ({
+    ...eventFor(crypto.randomUUID(), new Date().toISOString()),
+    type: deferredEffect.types[0]!,
+  }));
+  const page = { ...envelope, events };
+  const ids = events.map((_, index) => effectWorkflowId(page, index, deferredEffect.name));
+  await withConnection(relayPool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      await client.query(
+        'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id) VALUES($1,1,0,$2,$3)',
+        [partition, deferredEffect.name, ids[0]],
+      );
+      await effects.admit!(client, [page]);
+      await effects.admit!(client, [page]);
+      expect(deferredClaims).toEqual([ids[1]]);
+      const rows = await client.query(
+        'SELECT state FROM core.history_event_consumer WHERE workflow_id=ANY($1::text[])',
+        [ids],
+      );
+      expect(rows.rows).toEqual([{ state: 'open' }, { state: 'open' }]);
+    } finally {
+      await client.query('ROLLBACK');
+      deferredClaims.length = 0;
+    }
+  });
+});
 
 test.serial('pure effect receipts enter in bounded native batches and replay the same rows', async () => {
   const partition = freshPartition();
