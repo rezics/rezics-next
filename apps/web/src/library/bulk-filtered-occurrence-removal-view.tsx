@@ -109,7 +109,8 @@ export function FilteredOccurrenceRemovalReview({
   const operation = state.operation;
   const read = canRead ? state.read : undefined;
   const result = read?.state === 'ready' ? read : null;
-  const observing = state.phase === 'confirmed' || state.phase === 'confirmation_uncertain';
+  const observing =
+    (state.phase === 'previewed' && !read) || state.phase === 'confirmed' || state.phase === 'confirmation_uncertain';
   const retryPreview = ['unavailable', 'preview_uncertain'].includes(state.phase);
   return (
     <section

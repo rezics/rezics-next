@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { act } from 'react';
+import { controlledReadTimers } from './support/controlled-read-timers';
+import { installReactGlobals } from './support/dom-globals';
 import { renderToStaticMarkup } from 'react-dom/server';
 import collection from '../src/kernel/recorded/library-collection.json';
 import members from '../src/kernel/recorded/library-collection-members.json';
@@ -69,7 +72,7 @@ const outcome = (ordinal: string, state: RemovalOutcome['state'] = 'pending'): R
   deletion: null,
   memberDeletion: null,
 });
-function setup(sender: RemovalSender, allowed = () => true) {
+function setup(sender: RemovalSender, allowed = () => true, changed = () => {}) {
   const manifest = filteredOccurrenceRemovalManifest(
     source,
     undefined,
@@ -88,7 +91,7 @@ function setup(sender: RemovalSender, allowed = () => true) {
         next: address.cursor ? null : 'later',
       },
     }),
-    () => {},
+    changed,
   );
   return { manifest, journey };
 }
@@ -123,16 +126,39 @@ test('whole-filtered review uses all persisted occurrence IDs, preserving duplic
   const calls: Parameters<RemovalSender['preview']>[0][] = [];
   port.preview = async (call) => {
     calls.push(call);
+    if (calls.length === 1) return { state: 'preparing' };
     return { state: 'ready', operation: operation() };
   };
-  const { journey } = setup(port);
-  expect(await journey.preview()).toBe(true);
+  let repaint = () => {};
+  const { journey } = setup(port, undefined, () => repaint());
+  expect(await journey.preview()).toBe(false);
+  const { Window } = await import('happy-dom');
+  const window = new Window();
+  const restore = installReactGlobals(window, { getComputedStyle: window.getComputedStyle.bind(window) });
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(document.createElement('div'));
+  const clock = controlledReadTimers(0, 1000);
+  try {
+    repaint = () => root.render(<FilteredOccurrenceRemovalReview journey={journey} canPreview canConfirm canRead />);
+    await act(async () => repaint());
+    await clock.fireNext();
+    expect(calls[1]).toBe(calls[0]);
+    expect(journey.state.phase).toBe('previewed');
+    await clock.fireNext();
+    expect(clock.timers.size).toBe(0);
+    expect(journey.state.phase).toBe('previewed');
+  } finally {
+    repaint = () => {};
+    clock.restore();
+    await act(async () => root.unmount());
+    await window.happyDOM.close();
+    restore();
+  }
   expect(JSON.parse(calls[0]!.body)).toEqual({
     action: 'remove_from_collection',
     collectionId: source.id,
     selection: { kind: 'query', sourceId: source.id, sort: 'id' },
   });
-  await journey.read();
   expect(journey.state.read?.state === 'ready' && journey.state.read.page.outcomes.map((x) => x.memberId)).toEqual([
     'native-member-0',
     'native-member-1',

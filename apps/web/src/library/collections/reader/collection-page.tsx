@@ -1600,9 +1600,7 @@ function CollectionPageLifetime({
       );
       filteredRemovalRef.current = journey;
       setFilteredRemoval(journey);
-      void journey.preview().then((ok) => {
-        if (ok) void journey.read();
-      });
+      void journey.preview();
     } catch {
       setFailure(m.library_filtered_occurrence_remove_unavailable());
     }
