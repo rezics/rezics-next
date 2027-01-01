@@ -10,6 +10,7 @@ import {
   giveawaySearch,
   inventorySearch,
   isMarketId,
+  isSpotId,
   isWalletRecipientHandle,
   marketSearch,
   walletSearch,
@@ -20,7 +21,14 @@ import { requestGiveaway } from './giveaways/native';
 import { shopRequest, type ShopResult } from './asset-shop';
 import { requestShop } from './asset-shop-native';
 import { readCommand, type CommandOutcome } from './commands';
-import { readEconomy, readEconomyMenuDestinations, runEconomyCommand, type EconomyPage } from './native';
+import {
+  readEconomy,
+  readEconomyMenuDestinations,
+  readSpotSettlements,
+  runEconomyCommand,
+  type SpotSettlementRead,
+  type EconomyPage,
+} from './native';
 import {
   readWalletFundingIntent,
   readWalletRecipient,
@@ -119,6 +127,31 @@ export const readEconomyTransferRecipient = createServerFn({ method: 'GET' })
     const authorization = await currentAuthorization(data.subject);
     if (!authorization) return { kind: 'denied' };
     return readWalletRecipient(kernelClient(data.locale, authorization), data.handle);
+  });
+
+export const readEconomySpotSettlements = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    const { instrument, order, cursor, revision } = input;
+    if (
+      !isSpotId(instrument) ||
+      !isSpotId(order) ||
+      typeof revision !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(revision) ||
+      (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 4096))
+    )
+      throw new Error('Invalid fill receipt');
+    return { ...viewerInput(input), instrument, order, ...(cursor && { cursor }), revision };
+  })
+  .handler(async ({ data }): Promise<SpotSettlementRead> => {
+    try {
+      const explicit = getRequest().headers.has('authorization');
+      const authorization = await currentAuthorization(data.subject);
+      if (!authorization || explicit) return { kind: 'denied' };
+      return readSpotSettlements(kernelClient(data.locale, authorization), data);
+    } catch {
+      return { kind: 'unavailable' };
+    }
   });
 
 export const readEconomyFundingIntent = createServerFn({ method: 'GET' })

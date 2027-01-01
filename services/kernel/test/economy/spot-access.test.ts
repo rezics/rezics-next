@@ -748,6 +748,8 @@ test('a private order fill page merges both matching roles and exposes only the 
   };
   const response = await call(app, bid, secondToken);
   expect(response.status).toBe(200);
+  const revision = response.headers.get('rezics-spot-fills-revision');
+  expect(revision).toMatch(/^[0-9a-f]{64}$/);
   expect(await response.json()).toEqual({ fills: [pending, settled], next: null });
   expect(await (await call(app, path('early-ask'), sellerToken)).json()).toEqual({
     fills: [{ ...settled, quoteFeeUnits: expectedFee(price, makerFeeBps, 7n) }],
@@ -764,6 +766,7 @@ test('a private order fill page merges both matching roles and exposes only the 
   const first = await start.json();
   expect(start.status).toBe(200);
   expect(first).toEqual({ fills: [pending], next: expect.stringMatching(/^[A-Za-z0-9_-]+$/) });
+  expect(start.headers.get('rezics-spot-fills-revision')).not.toBe(revision);
   expect(Buffer.from(first.next, 'base64url').includes(Buffer.from(makerFill))).toBe(false);
   const follow = `?limit=1&cursor=${first.next}`;
   const laterClaim = await work.claimFill(makerFill);
@@ -775,7 +778,9 @@ test('a private order fill page merges both matching roles and exposes only the 
     settledAt,
   ]);
   expect(await (await call(app, `${bid}${follow}`, secondToken)).json()).toEqual({ fills: [settled], next: null });
-  expect(await (await call(app, bid, secondToken)).json()).toEqual({
+  const posted = await call(app, bid, secondToken);
+  expect(posted.headers.get('rezics-spot-fills-revision')).toBe(revision);
+  expect(await posted.json()).toEqual({
     fills: [{ ...pending, status: 'settled', settledAt, statementOperations: settled.statementOperations }, settled],
     next: null,
   });

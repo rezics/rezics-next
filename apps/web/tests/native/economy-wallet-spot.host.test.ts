@@ -293,7 +293,6 @@ nativeTest(
 
       const claim = value(await work.claimFill(fillId), 'claim the protected partial fill');
       value(await work.settleFill(fillId, claim.token), 'settle the protected partial fill');
-      await page.getByRole('button', { name: 'Refresh', exact: true }).click();
       const linked = selected.getByRole('link', { name: `${programme.assetId} statement`, exact: true });
       await expectPage(linked).toBeVisible();
       const linkedUrl = new URL((await linked.getAttribute('href'))!, stack.web);
@@ -426,7 +425,6 @@ nativeTest(
 
       const sellClaim = value(await work.claimFill(sellFillId), 'claim the protected sell fill');
       value(await work.settleFill(sellFillId, sellClaim.token), 'settle the protected sell fill');
-      await sellerPage.getByRole('button', { name: 'Refresh', exact: true }).click();
       await expectPage(sellerFill.getByText('Settled', { exact: true })).toBeVisible();
 
       const sellFills = await stack.kernel(`${ordersPath}/${sellId}/fills`, {}, 'bob');

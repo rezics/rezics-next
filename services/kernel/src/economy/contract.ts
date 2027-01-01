@@ -152,7 +152,12 @@ export type SpotOrderFill = Readonly<
       | { status: 'settled'; settledAt: string; statementOperations: Readonly<{ base: string; quote: string }> }
     )
 >;
-export type SpotOrderFillsPage = Readonly<{ fills: SpotOrderFill[]; after: string | null }>;
+// Internal only. The owner route binds the complete page to its immutable fills
+// and removes every native ID before returning the ordinary buyer or seller view.
+export type SpotOrderFillsPage = Readonly<{
+  fills: (SpotOrderFill & Readonly<{ fillId: string }>)[];
+  after: string | null;
+}>;
 
 export type SpotDiscoveryPage<T> = Readonly<{ entries: T[]; after: string | null }>;
 

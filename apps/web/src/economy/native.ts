@@ -240,6 +240,55 @@ async function wallet(client: KernelClient, search: WalletSearch, allowed: Econo
   return { directory, balance, statement, ...(funding ? { funding } : {}), ...(usage ? { usage } : {}) };
 }
 
+export type FillVisit = {
+  instrument: string;
+  order: string;
+  cursor?: string;
+  revision: string;
+};
+
+type Settlement =
+  | { status: 'pending' }
+  | {
+      status: 'settled';
+      settledAt: string;
+      statementOperations: { base: string; quote: string };
+    };
+export type SpotSettlementRead =
+  | { kind: 'current'; revision: string; settlements: Settlement[] }
+  | { kind: 'denied' | 'missing' | 'unavailable' | 'changed' };
+
+async function orderFills(client: KernelClient, instrumentId: string, orderId: string, cursor?: string) {
+  const result = await client.economy.spot({ instrumentId }).orders({ orderId }).fills.get(page(cursor));
+  const data = resultData(result);
+  const revision = result.response.headers.get('rezics-spot-fills-revision');
+  return { ...data, ...(revision && /^[0-9a-f]{64}$/.test(revision) && { revision }) };
+}
+
+/** A single owner-page read. Neither fresh amounts nor unrecognized rows cross the receipt boundary. */
+export async function readSpotSettlements(client: KernelClient, visit: FillVisit): Promise<SpotSettlementRead> {
+  try {
+    const page = await orderFills(client, visit.instrument, visit.order, visit.cursor);
+    if (page.revision !== visit.revision || !page.fills.length || page.fills.length > limit) return { kind: 'changed' };
+    const settlements: Settlement[] = [];
+    for (const fill of page.fills) {
+      if (fill.status === 'pending') settlements.push({ status: 'pending' });
+      else if (
+        fill.status === 'settled' &&
+        Number.isFinite(Date.parse(fill.settledAt)) &&
+        isWalletTransactionId(fill.statementOperations?.base) &&
+        isWalletTransactionId(fill.statementOperations?.quote)
+      ) {
+        const { base, quote } = fill.statementOperations;
+        settlements.push({ status: 'settled', settledAt: fill.settledAt, statementOperations: { base, quote } });
+      } else return { kind: 'unavailable' };
+    }
+    return { kind: 'current', revision: page.revision, settlements };
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
+}
+
 async function spot(client: KernelClient, search: MarketSearch) {
   const spot = client.economy.spot;
   const directory = resultData(await spot.get(page(search.instruments)));
@@ -253,7 +302,7 @@ async function spot(client: KernelClient, search: MarketSearch) {
     route.orders.get(page(search.orders)).then(resultData),
     route.trades.get(page(search.trades)).then(resultData),
     ownOrder?.get({ fetch }).then(resultData) ?? null,
-    ownOrder?.fills.get(page(search.fills)).then(resultData) ?? null,
+    search.order ? orderFills(client, instrumentId, search.order, search.fills) : null,
   ]);
   return { directory, selected: { instrument, quote, orders, trades, order, fills } };
 }
