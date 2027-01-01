@@ -1,5 +1,4 @@
-import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
-import { membershipDelays } from '../membership-progress';
+import { usePublicationChecks } from '../use-publication-checks';
 import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
@@ -82,19 +81,6 @@ export function RealmMembersPage(props: Parameters<typeof MembersView>[0]) {
       <MembersView {...props} />
     </AuthoringDepartureBoundary>
   );
-}
-
-/** The accepted address or receipt keeps one finite budget across readback states. */
-function usePublicationChecks(receipt: object | undefined, enabled: boolean, read: () => void) {
-  const [turn, setTurn] = useState<{ receipt: object; count: number }>();
-  const count = turn && turn.receipt === receipt ? turn.count : 0;
-  const delay = receipt && enabled ? (membershipDelays[count + 1] ?? null) : null;
-  useVisibleRead(receipt, delay, () => {
-    if (!receipt) return;
-    setTurn({ receipt, count: count + 1 });
-    read();
-  });
-  return delay !== null;
 }
 
 function MembersView({
@@ -468,7 +454,7 @@ function MembersView({
             realmId,
             current: () => visit.isCurrent() && visit.snapshot().read === read && !visit.snapshot().selection,
           }}
-          checkMembership={(accountId) => void visit.inspectAccount(accountId)}
+          checkMembership={visit.checkApproval}
         />
       )}
       {read.kind === 'ready' && !selection ? (

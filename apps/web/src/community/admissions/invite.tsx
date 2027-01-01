@@ -1,3 +1,4 @@
+import { readSparseWindows } from '../../search/read-sparse-windows';
 import type { Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CopyLink } from '../../media/copy-link';
@@ -27,9 +28,21 @@ export function InviteOption({
   review: () => void;
   trigger: Ref<HTMLButtonElement>;
 }) {
-  const { observed, refresh } = useAdmissionRead(owner, null, (signal) =>
-    owner.source.queue(owner.realmId, null, signal),
-  );
+  const { observed, refresh } = useAdmissionRead(owner, accountId, async (signal) => {
+    const page = await readSparseWindows({
+      cursor: null,
+      signal,
+      current: owner.current,
+      read: (cursor, request) => owner.source.queue(owner.realmId, cursor, request),
+      next: (value) =>
+        value.kind === 'ready' &&
+        !value.value.items.length &&
+        (value.value.joinPolicy === 'approval_required' || value.value.joinPolicy === 'invite_only')
+          ? value.value.next
+          : null,
+    });
+    return page.value;
+  });
   if (owner.source.reader === accountId) return null;
   if (!observed) return <span role="status">{m.realm_membership_loading()}</span>;
   if (observed.kind !== 'ready')

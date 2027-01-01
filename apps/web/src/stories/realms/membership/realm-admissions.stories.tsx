@@ -105,6 +105,21 @@ export const ReviewRequest: Story = {
     await expect(group.getByRole('button', { name: m.container_lifecycle_confirm() })).toHaveFocus();
   },
 };
+export const ApproveRequest: Story = {
+  render: managers,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('link', { name: m.realm_members_heading() }));
+    await userEvent.click(await view.findByText(m.realm_entry_queue()));
+    const queue = within(await view.findByRole('region', { name: m.realm_entry_queue() }));
+    await userEvent.click(await queue.findByRole('button', { name: m.realm_entry_approve() }));
+    const group = within(await queue.findByRole('group', { name: m.realm_entry_approve() }));
+    await userEvent.click(group.getByRole('button', { name: m.container_lifecycle_confirm() }));
+    await expect(await queue.findByText(m.realm_entry_approved())).toBeVisible();
+    await expect(await queue.findByText(m.realm_members_current(), {}, { timeout: 4000 })).toBeVisible();
+    await expect(queue.queryByRole('button', { name: m.realm_members_check_status() })).toBeNull();
+  },
+};
 export const InviteAccount: Story = {
   render: managers,
   play: async ({ canvasElement }) => {
@@ -140,8 +155,7 @@ export const ReopenInvitation: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByRole('button', { name: m.realm_entry_accept() }));
     await expect(await view.findByText(m.realm_entry_processing())).toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.realm_membership_retry() }));
-    await userEvent.click(await view.findByRole('button', { name: m.realm_entry_open() }));
-    await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.realm_membership_retry() })).toBeNull();
+    await expect(await view.findByRole('button', { name: m.realm_joined() }, { timeout: 4000 })).toBeVisible();
   },
 };

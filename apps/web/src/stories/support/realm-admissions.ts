@@ -85,6 +85,7 @@ export function prepareAdmissions(role: 'applicant' | 'manager' | 'invitee' | 'g
     };
     let items: AdmissionItem[] = [{ ...entry, identity: { displayName: 'Mina Lee', handle: 'mina-books' } }];
     let member = false;
+    let published = false;
     globalThis.fetch = (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
       const path = url.pathname;
@@ -132,6 +133,8 @@ export function prepareAdmissions(role: 'applicant' | 'manager' | 'invitee' | 'g
       if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return missing();
       if (path === base + '/members' && role === 'manager' && request.method === 'GET') {
         const accountId = url.searchParams.get('accountId');
+        const visible = published;
+        if (accountId === applicant && member) published = true;
         return Response.json({
           realmId,
           realmLabel: title,
@@ -140,7 +143,7 @@ export function prepareAdmissions(role: 'applicant' | 'manager' | 'invitee' | 'g
           viewer: { accountId: realmSettingsOwnerId, authority: 'review-window' },
           items: [],
           next: null,
-          selected: accountId ? selected(accountId, member && accountId === applicant) : null,
+          selected: accountId ? selected(accountId, visible && accountId === applicant) : null,
         });
       }
       const mine = path === base + '/admissions/me';
@@ -155,6 +158,8 @@ export function prepareAdmissions(role: 'applicant' | 'manager' | 'invitee' | 'g
           }
           return result;
         }
+        if (items.length && !url.searchParams.has('cursor'))
+          return Response.json({ realmId, title, joinPolicy: 'approval_required', items: [], next: 'review-page' });
         return Response.json({ realmId, title, joinPolicy: 'approval_required', items, next: null });
       }
       if (!request.headers.get('idempotency-key')) return new Response(null, { status: 400 });

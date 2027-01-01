@@ -1,3 +1,6 @@
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
+import { usePublicationChecks } from '../use-publication-checks';
+import type { RealmMembersVisit } from '../members/visit';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -16,7 +19,7 @@ import {
 } from './operation';
 import type { AdmissionItem } from './source';
 
-type Props = { owner: AdmissionOwner; checkMembership: (accountId: string) => void };
+type Props = { owner: AdmissionOwner; checkMembership: RealmMembersVisit['checkApproval'] };
 type Decision = 'approve' | 'reject' | 'revoke';
 
 export function PendingAdmissions(props: Props) {
@@ -32,6 +35,26 @@ function identity(item: AdmissionItem) {
   const reference = item.identity?.handle ? '@' + item.identity.handle : item.accountId;
   const label = item.identity?.displayName || (item.identity?.handle ? reference : m.realm_bans_details_account());
   return { reference, label, accountId: item.accountId };
+}
+
+function ApprovalStatus({ owner, checkMembership, accountId }: Props & { accountId: string }) {
+  const [receipt] = useState({});
+  const { observed, refresh } = useAdmissionRead(owner, accountId, async (signal) => ({
+    kind: 'ready',
+    value: await checkMembership(accountId, signal),
+  }));
+  const status = observed?.kind === 'ready' ? observed.value : null;
+  const checking = usePublicationChecks(receipt, status === 'pending', refresh);
+  if (!observed || checking) return <p role="status">{m.realm_members_loading()}</p>;
+  if (status === 'current') return <p role="status">{m.realm_members_current()}</p>;
+  return (
+    <>
+      <p role="status">{status === 'pending' ? m.realm_members_pending() : m.realm_membership_unavailable()}</p>
+      <Button type="button" variant="outline" className="ui-control text-start" onClick={refresh}>
+        {m.realm_members_check_status()}
+      </Button>
+    </>
+  );
 }
 
 function Queue({ owner, checkMembership }: Props) {
@@ -56,6 +79,14 @@ function Queue({ owner, checkMembership }: Props) {
   const saved = command.state?.result.kind === 'saved' ? command.state.intent.body : null;
   const labels = { approve: m.realm_entry_approve(), reject: m.realm_entry_reject(), revoke: m.realm_entry_revoke() };
   const blocked = !!review || command.locked;
+  const { pending, cycle } = useSparseNavigation({
+    cursor: cursor ?? null,
+    next: !blocked && page && !page.items.length ? page.next : null,
+    prior: trail.prior,
+    replace: (target) => {
+      if (owner.current()) setCursor(target);
+    },
+  });
   const reviewing = review && page?.items.includes(review.item) ? review : null;
   useEffect(() => {
     if (reviewing && !command.locked) {
@@ -88,7 +119,7 @@ function Queue({ owner, checkMembership }: Props) {
           type="button"
           className="ui-control"
           variant="outline"
-          disabled={blocked || !observed}
+          disabled={blocked || !observed || pending}
           onClick={() => {
             command.clear();
             firstPage();
@@ -97,7 +128,7 @@ function Queue({ owner, checkMembership }: Props) {
           {m.managed_refresh()}
         </Button>
       </div>
-      {saved && 'accountId' in saved && (
+      {saved && 'accountId' in saved && observed?.kind !== 'denied' && (
         <ManagementNotice>
           <p>
             {saved.action === 'approve'
@@ -108,22 +139,22 @@ function Queue({ owner, checkMembership }: Props) {
           </p>
           <ResourceIdentifier label={m.realm_bans_details_account()} value={saved.accountId} />
           {saved.action === 'approve' && (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              onClick={() => checkMembership(saved.accountId)}
-            >
-              {m.realm_members_check_status()}
-            </Button>
+            <ApprovalStatus
+              key={command.state?.intent.key}
+              owner={owner}
+              accountId={saved.accountId}
+              checkMembership={checkMembership}
+            />
           )}
         </ManagementNotice>
       )}
       {!reviewing && <DecisionFeedback command={command} onRefresh={firstPage} />}
-      {!observed ? (
+      {!observed || pending ? (
         <p role="status">{m.realm_members_loading()}</p>
       ) : !page ? (
         <p role="alert">{observed.kind === 'denied' ? m.realm_members_denied() : m.realm_entry_changed()}</p>
+      ) : cycle ? (
+        <p role="alert">{m.realm_entry_changed()}</p>
       ) : !page.items.length && !page.next ? (
         <p role="status">{m.realm_entry_empty()}</p>
       ) : (
@@ -254,10 +285,10 @@ function Queue({ owner, checkMembership }: Props) {
           })}
         </ul>
       )}
-      {page && (
+      {page && !pending && (
         <VisitedPageNavigation
           current={cursor}
-          offered={page.next}
+          offered={cycle ? null : page.next}
           trail={trail}
           busy={blocked}
           section={m.realm_entry_queue()}

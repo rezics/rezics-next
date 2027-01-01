@@ -661,6 +661,31 @@ export class RealmMembersVisit {
     return result;
   };
 
+  /** Confirm the approved account without leaving the manager's request queue. */
+  checkApproval = async (accountId: string, signal: AbortSignal): Promise<'current' | 'pending' | 'unavailable'> => {
+    const { read } = this.value;
+    if (!this.admitted() || read.kind !== 'ready' || this.value.selection || signal.aborted) return 'unavailable';
+    const address = { realmId: this.realmId, accountId, authority: read.page.authority };
+    const status = await this.source.readSelected(address, signal);
+    if (signal.aborted || !this.admitted() || this.value.read !== read || this.value.selection) return 'unavailable';
+    if (status.kind === 'denied' || (status.kind === 'ready' && status.authority !== address.authority)) {
+      this.denyRoster();
+      return 'unavailable';
+    }
+    if (status.kind === 'preparing') return 'pending';
+    if (
+      status.kind !== 'ready' ||
+      status.realmId !== address.realmId ||
+      status.identity.accountId !== accountId ||
+      !status.membershipEpisode
+    )
+      return 'unavailable';
+    if (status.membership === 'current' && status.membershipEpisode === status.membershipInterval) return 'current';
+    return (status.membership === 'pending' || status.membership === 'none') && status.membershipInterval === null
+      ? 'pending'
+      : 'unavailable';
+  };
+
   /** Only an admitted exact Account read can show that the reviewed episode ended. */
   checkRemoval = async () => {
     const { read, removal, selection } = this.value;

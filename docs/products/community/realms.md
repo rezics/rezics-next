@@ -23,8 +23,9 @@ only by link. Sign in with the account you want to use.
   before accepting or declining. Invitations last seven days. Forwarding the link gives
   another account no access.
 
-After approval or acceptance, membership can take a moment to appear. Check your status
-before sending another request. **Getting started** suggests a discussion or offers to start
+After approval or acceptance, the page checks while membership is being set up. It
+opens the group here when you become a member. If setup takes longer, choose
+**Check membership**. **Getting started** suggests a discussion or offers to start
 one when you can participate. Open a thread to see whether you can reply.
 
 In **Your Realms**, choose the group name to open it. Expand **Membership** to check when you
@@ -332,8 +333,8 @@ you chose the wrong person.
 To admit someone directly without waiting for their response, choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
 Enter the person's profile link on this site, handle or exact account ID. Compare the
 handle when names match. Cancel a wrong selection or confirm once for the right account.
-Choose **Check member status** to see whether the membership is current. If the read
-fails, retry the status check. A member can reopen the original link or use **Your Realms**.
+After an approval, addition or removal, the page checks that account's membership.
+If the check fails or takes longer, choose **Check member status**. A member can reopen the original link or use **Your Realms**.
 Removing the member ends access through that membership. Other access can remain.
 
 To add an encyclopedia, open **Encyclopedia catalogue (optional)** in **Settings** and
