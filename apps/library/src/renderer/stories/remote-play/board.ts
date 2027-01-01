@@ -1,3 +1,4 @@
+import type { GameText } from '../../game-text';
 import type { Move } from './pair';
 
 export type Board = { x: number; y: number; score: number };
@@ -20,12 +21,16 @@ export function sail(board: Board, direction: Move) {
   return { x, y, score: board.score + Number(x === a && y === b) };
 }
 
-export function description(board: Board) {
+export function description(board: Board, t: GameText) {
   const [x, y] = destination(board);
-  return `Boat at ${board.x + 1}, ${board.y + 1}. Beacon at ${x + 1}, ${y + 1}. ${board.score} reached.`;
+  return t(
+    `Boat at ${board.x + 1}, ${board.y + 1}. Beacon at ${x + 1}, ${y + 1}. ${board.score} reached.`,
+    `小船在第 ${board.x + 1} 列第 ${board.y + 1} 行，信标在第 ${x + 1} 列第 ${y + 1} 行。已抵达 ${board.score} 次。`,
+    `小船位於第 ${board.x + 1} 欄第 ${board.y + 1} 列，信標位於第 ${x + 1} 欄第 ${y + 1} 列。已抵達 ${board.score} 次。`,
+  );
 }
 
-export function paint(board: Board, canvas: HTMLCanvasElement) {
+export function paint(board: Board, canvas: HTMLCanvasElement, t: GameText) {
   const ctx = canvas.getContext('2d')!;
   const sky = ctx.createLinearGradient(0, 0, 800, 440);
   sky.addColorStop(0, '#0d223d');
@@ -34,10 +39,10 @@ export function paint(board: Board, canvas: HTMLCanvasElement) {
   ctx.fillRect(0, 0, 800, 440);
   ctx.fillStyle = '#f8fcff';
   ctx.font = '600 24px system-ui';
-  ctx.fillText('Beacon run', 32, 43);
+  ctx.fillText(t('Beacon run', '追寻信标', '追尋信標'), 32, 43);
   ctx.font = '500 22px system-ui';
   ctx.textAlign = 'right';
-  ctx.fillText('Beacons   ' + board.score, 766, 43);
+  ctx.fillText(t('Beacons   ', '信标   ', '信標   ') + board.score, 766, 43);
   ctx.textAlign = 'left';
   const [x, y] = destination(board);
   for (let j = 0; j < 4; j++)
