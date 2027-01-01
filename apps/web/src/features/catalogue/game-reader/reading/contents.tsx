@@ -1,5 +1,6 @@
 import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
-import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
+import { usePageTurn } from './page-turn';
+import { firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -146,7 +147,15 @@ function ContentRow({
       </div>
       {open && includes && (
         <div className="ms-2 mb-2 border-s-2 border-border ps-4 text-sm">
-          <ContentGroup {...scope} id={id} group="included" owner={address} preview={undefined} returning={nested} />
+          <ContentGroup
+            {...scope}
+            addonPages={undefined}
+            id={id}
+            group="included"
+            owner={address}
+            preview={undefined}
+            returning={nested}
+          />
         </div>
       )}
     </div>
@@ -192,13 +201,22 @@ function ContentGroup(props: Group) {
   });
   const page = query.data?.ok ? query.data : undefined;
   const next = page?.next;
+  const exact = returning && returning.cursor === cursor;
+  const { pending, navigation } = usePageTurn(
+    history,
+    next,
+    !!page?.caughtUp && !page.rows.length && !query.isFetching && !exact,
+    turnPage,
+    setHistory,
+  );
+  const Heading = preview ? 'h3' : 'h2';
   const section = names[group];
   useEffect(() => {
-    if (group === 'included' || !page || window.location.hash !== '#' + section) return;
+    if (group === 'included' || pending || !page || window.location.hash !== '#' + section) return;
     const node = heading.current;
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'start' });
-  }, [!!page, group, section]);
+  }, [!!page, pending, group, section]);
   const editable = group !== 'included' && context === candidateContext && !realm && !preview;
   const empty = group !== 'included' && page && !page.rows.length && !next && !cursor && page.caughtUp;
   if (empty && !editable) return null;
@@ -215,11 +233,11 @@ function ContentGroup(props: Group) {
       className="min-w-0 scroll-mt-32"
       id={group === 'included' ? undefined : section}
       aria-label={title}
-      aria-busy={query.isFetching}
+      aria-busy={query.isFetching || pending}
     >
       {group !== 'included' && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-          <h3
+          <Heading
             className="flex min-h-11 min-w-0 scroll-mt-32 flex-wrap items-center gap-x-2 gap-y-1 font-semibold"
             tabIndex={-1}
             ref={heading}
@@ -239,11 +257,11 @@ function ContentGroup(props: Group) {
               ) : (
                 <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
               ))}
-          </h3>
+          </Heading>
           {editable && <Creation group={group} id={id} locale={locale} />}
         </div>
       )}
-      {query.isPending ? (
+      {query.isPending || pending ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.subject_relation_loading({}, o)}
         </p>
@@ -278,18 +296,17 @@ function ContentGroup(props: Group) {
               })}
             </ul>
           ) : !empty ? (
-            <p className="pb-2 text-sm text-muted-foreground">{m.subject_relation_empty_page({}, o)}</p>
+            <p className="pb-2 text-sm text-muted-foreground">
+              {navigation.offered && !preview ? m.public_read_sparse({}, o) : m.subject_relation_empty_page({}, o)}
+            </p>
           ) : null}
-          {!page.caughtUp && <p role="status">{m.subject_connections_truncated({}, o)}</p>}
+          {(!page.caughtUp || (next && !navigation.offered)) && (
+            <p role="status">{m.subject_connections_truncated({}, o)}</p>
+          )}
         </>
       )}
       {!preview && (
-        <VisitedPageNavigation
-          locale={locale}
-          section={title}
-          busy={query.isFetching}
-          {...cursorPageNavigation(history, next, turnPage)}
-        />
+        <VisitedPageNavigation locale={locale} section={title} busy={query.isFetching || pending} {...navigation} />
       )}
     </section>
   );
@@ -324,7 +341,9 @@ export function GameContent({
               {...{ group, id, context, locale, realm, release, spoiler, origin }}
               preview={preview ? href : undefined}
               addonPages={group === 'addon' ? addonPages : undefined}
-              returning={returning?.group === group ? returning : undefined}
+              returning={
+                returning?.group === group || (group === 'addon' && returning?.group === 'arc') ? returning : undefined
+              }
             />
           ) : null,
         )}

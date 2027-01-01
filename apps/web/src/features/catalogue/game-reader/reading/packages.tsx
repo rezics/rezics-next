@@ -6,7 +6,8 @@ import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
-import { firstCursorPage, cursorPageNavigation, type CursorPage } from '../../../../search/visited-pages';
+import { usePageTurn } from './page-turn';
+import { firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { subjectHref } from '../../../../subject/subject-href';
 import type { GameSlot, PackageEvidence } from '../../game-content-visit';
 import { PackageChoices, Sources } from './package-choice';
@@ -107,7 +108,15 @@ function PackageWindow({
     (row) => !choices.some((item) => item.holder === row.holder && item.statement === row.statement),
   );
   const next = page?.next;
-  const navigation = cursorPageNavigation(history, next, turn);
+  const { pending, navigation } = usePageTurn(
+    history,
+    next,
+    !!page?.caughtUp && !rows.length && !restoring,
+    turn,
+    (pages) => {
+      if (current()) setHistory(pages);
+    },
+  );
   const restart = next && !navigation.offered;
   function turn(pages: CursorPage[]) {
     if (!current()) return;
@@ -121,7 +130,7 @@ function PackageWindow({
       ref={section}
       tabIndex={-1}
       className="@container min-w-0 scroll-mt-24 space-y-2 pb-3 md:scroll-mt-64"
-      aria-busy={query.isFetching}
+      aria-busy={query.isFetching || pending}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-4">
         <p className="font-medium">
@@ -133,7 +142,7 @@ function PackageWindow({
           locale={locale}
         />
       </div>
-      {query.isFetching ? (
+      {query.isFetching || pending ? (
         <p role="status">{m.candidate_loading({}, o)}</p>
       ) : !page ? (
         <div role="alert" className="space-y-2">
@@ -250,7 +259,7 @@ function PackageWindow({
       <VisitedPageNavigation
         locale={locale}
         section={m.game_reader_package_compare({}, o)}
-        busy={query.isFetching}
+        busy={query.isFetching || pending}
         {...navigation}
       />
     </div>

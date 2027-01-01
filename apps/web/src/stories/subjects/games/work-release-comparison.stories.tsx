@@ -23,11 +23,13 @@ function WorkReleaseComparisonStory({ scenario = 'partial' }: { scenario?: Compa
   const fixture = useMemo(() => workReleaseComparisonExample(scenario, locale), [scenario, locale]);
   const transport = useMemo<GameReaderTransport>(
     () => async (address) => {
+      if (scenario === 'sparse' && address.cursor === 'current-release')
+        return workReleaseComparisonExample('partial', locale).read(address);
       if (scenario === 'retirement' && address.cursor)
         fixture.respond({ ...fixture.last, workReleaseCards: { state: 'available', cards: [] } });
       return fixture.read(address);
     },
-    [fixture, scenario],
+    [fixture, locale, scenario],
   );
   return (
     <PatternStory path={`/subjects/${fixture.address.id}/harbour-game`} visitor="Signed Out">
@@ -191,9 +193,9 @@ export const SparseReleaseWindow: Story = {
   args: { scenario: 'sparse' },
   play: async ({ canvasElement }) => {
     const releases = await editions(canvasElement);
-    await expect(await releases.findByText(m.game_reader_editions_empty())).toBeVisible();
-    await expect(releases.queryByRole('button', { name: m.game_reader_inspect() })).toBeNull();
-    await expect(releases.queryByText(m.game_reader_compare_title())).toBeNull();
+    await expect(await releases.findByRole('button', { name: m.game_reader_inspect() })).toBeVisible();
+    await expect(releases.queryByText(m.game_reader_editions_empty())).toBeNull();
+    await expect(releases.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 export const RetiredComparisonAfterContinuation: Story = {

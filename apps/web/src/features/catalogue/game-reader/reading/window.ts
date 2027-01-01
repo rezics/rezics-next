@@ -4,7 +4,7 @@ import type { GameReaderAddress, GameReaderRead, GameReaderReady, GameReaderTran
 
 const historyLimit = 8;
 
-type Intent = 'next' | 'previous' | 'start' | 'section' | 'retry';
+type Intent = 'next' | 'fill' | 'previous' | 'start' | 'section' | 'retry';
 type Request = { address: GameReaderAddress; intent: Intent };
 type Position = { page: number | undefined; address: GameReaderAddress; checkpoint: CursorCheckpoint | undefined };
 
@@ -36,7 +36,7 @@ export function useEditionWindow(input: {
   const [revision, setRevision] = useState(0);
   const [requested, setRequested] = useState<GameReaderAddress>(address);
   const mounted = useRef(false);
-  const flight = useRef(false);
+  const flight = useRef<AbortController | undefined>(undefined);
   const turn = useRef(0);
   const pending = useRef<Request>({ address, intent: initial?.ok && initial.editionFailure ? 'section' : 'start' });
   const accepted = useRef<Position | undefined>(undefined);
@@ -49,22 +49,23 @@ export function useEditionWindow(input: {
 
   const read = async (request: Request) => {
     if (!mounted.current || !current() || flight.current) return false;
-    flight.current = true;
+    const controller = new AbortController();
+    flight.current = controller;
     const sequence = ++turn.current;
     pending.current = request;
     const { address: target, intent } = request;
     setRequested(target);
     // Even a failed revisit removes the old edition destinations. Work evidence may remain
     // within this live admission, but is never presented as a successful new window.
-    replaced();
+    if (intent !== 'fill') replaced();
     setPage((previous) =>
       intent !== 'start' && previous
         ? { ...previous, editions: [], workReleaseCards: { state: 'unavailable' }, next: null }
         : undefined,
     );
     setFailure(undefined);
-    if (intent === 'next' && target.cursor && repeated(target.cursor)) {
-      flight.current = false;
+    if ((intent === 'next' || intent === 'fill') && target.cursor && repeated(target.cursor)) {
+      flight.current = undefined;
       setBusy(false);
       setFailure({ ok: false, reason: 'restart' });
       return false;
@@ -72,18 +73,20 @@ export function useEditionWindow(input: {
     setBusy(true);
     let result: GameReaderRead;
     try {
-      result = await transport(target);
+      result = await transport(target, controller.signal);
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
     if (!mounted.current || !current() || sequence !== turn.current) return false;
-    flight.current = false;
+    flight.current = undefined;
     setBusy(false);
     if (
       result.ok &&
       result.public.subject.id === address.id &&
       result.public.subject.context === address.context &&
-      result.public.subject.type === address.type
+      result.public.subject.type === address.type &&
+      (intent !== 'fill' ||
+        (!!page && result.digest === page.digest && result.public.subject.revision === page.public.subject.revision))
     ) {
       if (intent === 'start') {
         history.current = [];
@@ -102,10 +105,17 @@ export function useEditionWindow(input: {
       } else if (intent === 'next' && accepted.current) {
         history.current = [...history.current, accepted.current].slice(-historyLimit);
         accepted.current = position(target, accepted.current);
+      } else if (intent === 'fill' && accepted.current && target.cursor) {
+        accepted.current = {
+          ...accepted.current,
+          address: target,
+          checkpoint: advanceCheckpoint(accepted.current.checkpoint, target.cursor),
+        };
       } else if (intent !== 'retry') {
         accepted.current = position(target);
       }
       setPage(result);
+      if (intent === 'fill') return true;
       setRevision((value) => value + 1);
       // Equal payloads also replace the observation of the selected row and spoiler gates.
       replaced();
@@ -129,7 +139,8 @@ export function useEditionWindow(input: {
     else if (initial.ok && !initial.editionFailure) accepted.current = position(address);
     return () => {
       mounted.current = false;
-      flight.current = false;
+      flight.current?.abort();
+      flight.current = undefined;
       turn.current++;
       history.current = [];
       accepted.current = undefined;
@@ -139,6 +150,7 @@ export function useEditionWindow(input: {
     page,
     failure,
     busy,
+    filling: pending.current.intent === 'fill',
     revision,
     requested,
     repeated: !!page?.next && repeated(page.next),
@@ -149,6 +161,7 @@ export function useEditionWindow(input: {
         ? accepted.current?.page
         : undefined,
     start: () => read({ address, intent: 'start' }),
+    fill: (cursor: string) => read({ address: { ...address, cursor }, intent: 'fill' }),
     next: (cursor: string) => read({ address: { ...address, cursor }, intent: 'next' }),
     back: (cursor?: string) => {
       const target = history.current.find((entry) => entry.address.cursor === cursor)?.address;

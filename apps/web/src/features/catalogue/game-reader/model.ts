@@ -47,7 +47,7 @@ export type GameReaderField = {
   date: boolean;
   statements: GameStatement[];
 };
-export type GameReaderTransport = (address: GameReaderAddress) => Promise<GameReaderRead>;
+export type GameReaderTransport = (address: GameReaderAddress, signal?: AbortSignal) => Promise<GameReaderRead>;
 export type GameReaderReady = Extract<GameReaderRead, { ok: true }>;
 
 /** The ordinary reader owns works. Add-ons and game releases retain their separate readers. */

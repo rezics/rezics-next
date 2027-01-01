@@ -10,7 +10,7 @@ import { gameReleaseType } from '../work-release-cards';
 import { GameExternalLinks, type GameExternalLinkProps } from './reading/external';
 import { GameContent, type GameContentProps } from './reading/contents';
 
-const transport: GameReaderTransport = (data) => loadGameReader({ data });
+const transport: GameReaderTransport = (data, signal) => loadGameReader({ data, ...(signal && { signal }) });
 export function GameOverview(props: Omit<Parameters<typeof GameWork>[0], 'transport' | 'refresh'>) {
   const router = useRouter();
   return (
