@@ -117,8 +117,14 @@ test('a current signed-out observation preserves the localized document redirect
       csrfToken: null,
     });
     const settings = '/fr/settings?from=account';
-    const shortcuts = ['#contribution-progress', '#muted-discussions'];
-    for (const hash of ['#security', ...shortcuts, '#contribution-progress-other', '#muted-discussions-other']) {
+    const shortcuts = ['#contribution-progress', '#muted-discussions', '#trash'];
+    for (const hash of [
+      '#security',
+      ...shortcuts,
+      '#contribution-progress-other',
+      '#muted-discussions-other',
+      '#trash?ticket=private',
+    ]) {
       const target = shortcuts.includes(hash) ? settings + hash : settings;
       const access = requireSignedIn({ context: { queryClient }, location: location(settings + hash) });
       await expect(access).rejects.toMatchObject({

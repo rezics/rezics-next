@@ -853,7 +853,7 @@ function SettingsSections({
             {selected === 'account' && owner.isCurrent() && (
               <Fragment key={page.accountId}>
                 <SyncSelection owner={page.accountId} openGameSaves={gameSavesAdmitted ? openGameSaves : undefined} />
-                <TrashPanel owner={owner} />
+                <TrashPanel owner={owner} requested={hash === 'trash'} />
               </Fragment>
             )}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}

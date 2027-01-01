@@ -9,7 +9,11 @@ and custody rules.
 
 ## Trash
 
-In **Settings → Account → Trash**, [review a withdrawn item](trash.tsx), restore selected items,
+Open `/settings#trash` from a removal receipt to go directly to **Settings → Account → Trash**.
+The shortcut opens and focuses the current viewer’s inventory. It carries no item or account identifier,
+loads no previews and never opens a staff inventory. Other visits leave the panel closed.
+
+In **Trash**, [review a withdrawn item](trash.tsx), restore selected items,
 clear them or empty the current set. Show the deadline before confirmation. Surface a failed
 item and completed count when a batch stops. Discard stale pages and previews on identity changes.
 [Account retention policy](../../../../docs/capabilities/accounts/deletion.md) governs every route.
