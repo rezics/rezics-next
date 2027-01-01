@@ -36,7 +36,16 @@ export function useGameDownloads(api: GameDownloadApi, snapshot?: TaskSnapshot) 
   );
   const items = read.error
     ? []
-    : (read.data?.items ?? []).filter((item) => !item.repairInstanceId || !repairing.has(item.repairInstanceId));
+    : (read.data?.items ?? []).filter((item) =>
+        item.repairInstanceId
+          ? !repairing.has(item.repairInstanceId)
+          : !snapshot?.tasks.some(
+              (task) =>
+                activeTask(task) &&
+                task.release?.packageId === item.packageId &&
+                task.release.releaseId === item.releaseId,
+            ),
+      );
   const empty = !cursor && !read.pending && !!read.data && !read.error && !items.length && !read.data.nextCursor;
   return { paging, read, items, empty };
 }

@@ -1,3 +1,30 @@
+export type GameTransferPlan = {
+  limitKiB: number;
+  playingKiB: number;
+  fromHour: number;
+  untilHour: number;
+  parallel: 1 | 2;
+};
+export const defaultTransferPlan: GameTransferPlan = {
+  limitKiB: 0,
+  playingKiB: 0,
+  fromHour: 0,
+  untilHour: 0,
+  parallel: 2,
+};
+export type GameTransferStatus = {
+  plan: GameTransferPlan;
+  playing: boolean;
+  allowed: boolean;
+  limitKiB: number;
+};
+export const defaultTransfers: GameTransferStatus = {
+  plan: defaultTransferPlan,
+  playing: false,
+  allowed: true,
+  limitKiB: 0,
+};
+
 export const taskNames = {
   backup: 'Back up saves',
   restore: 'Restore saves',
@@ -35,7 +62,12 @@ export interface LocalTask {
   updatedAt: number;
   /** Active transfers only. Never retained in history. */
   liveTitle?: string;
-  livePhase?: 'downloading' | 'verifying';
+  release?: import('@rezics/launcher-contract').ReleaseRef;
+  livePhase?: 'downloading' | 'verifying' | 'staging';
+  networkBytes?: number;
+  bytesPerSecond?: number;
+  etaSeconds?: number;
+  issue?: 'disk' | 'verification' | 'network' | 'review' | 'space';
   progress?: { completed: number; total: number };
 }
 
@@ -54,6 +86,7 @@ export function retryableRepair(task: LocalTask, tasks: LocalTask[]) {
 }
 
 export type TaskSnapshot = {
+  transfers: GameTransferStatus;
   revision: number;
   /** Recheck saved files on transfer boundaries and remote discard, never on each byte update. */
   gameDownloadsRevision: number;
@@ -61,6 +94,8 @@ export type TaskSnapshot = {
   tasks: LocalTask[];
 };
 export interface TaskHubApi {
+  setGameTransferPlan(plan: GameTransferPlan): Promise<void>;
+  prioritizeGameDownload(id: string): Promise<void>;
   readTasks(): Promise<TaskSnapshot>;
   cancelTask(id: string): Promise<boolean>;
   retryTask(id: string): Promise<void>;

@@ -18,7 +18,11 @@ export function createPackageInstallations(
   async function runWithResult<T>(
     attemptId: string,
     install: (control: PackageInstallControl) => Promise<T>,
-    target: { kind: 'package' | 'mod-install' | 'game-install'; instanceId?: string | undefined } = {
+    target: {
+      kind: 'package' | 'mod-install' | 'game-install';
+      instanceId?: string | undefined;
+      release?: import('@rezics/launcher-contract').ReleaseRef;
+    } = {
       kind: 'game-install',
     },
   ) {
@@ -28,27 +32,32 @@ export function createPackageInstallations(
     const attempt = { controller, cancellable: true, settled: finished.promise };
     active.set(attemptId, attempt);
     try {
-      return await tasks.run({ ...target, signal: controller.signal }, async ({ signal, commit, progress }) => {
-        signal.addEventListener(
-          'abort',
-          () => {
-            attempt.cancellable = false;
-          },
-          { once: true },
-        );
-        return install({
-          signal,
-          beginCommit() {
-            commit();
-            attempt.cancellable = false;
-          },
-          report(value) {
-            if (signal.aborted) return;
-            if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase);
-            publish?.(attemptId, value);
-          },
-        });
-      });
+      return await tasks.run(
+        { ...target, signal: controller.signal },
+        async ({ signal, commit, progress, receiveBytes, staging }) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              attempt.cancellable = false;
+            },
+            { once: true },
+          );
+          return install({
+            signal,
+            ...(target.kind === 'game-install' && { receiveBytes }),
+            beginCommit() {
+              commit();
+              attempt.cancellable = false;
+            },
+            report(value) {
+              if (signal.aborted) return;
+              if (value.phase === 'staging' && target.kind === 'game-install') staging();
+              if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase);
+              publish?.(attemptId, value);
+            },
+          });
+        },
+      );
     } catch (error) {
       if (error instanceof TaskCancelled) return false as const;
       throw error;

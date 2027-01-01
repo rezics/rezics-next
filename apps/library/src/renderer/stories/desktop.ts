@@ -1,3 +1,4 @@
+import { defaultTransfers } from '../../shared/task-hub';
 import {
   hasGameDestination,
   videoGameType,
@@ -236,7 +237,13 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       () => installed.publish(undefined),
       profile === 'mod-profiles' ? 'ready' : profile === 'mod-recovery' ? 'recovery' : 'empty',
     ),
-    readTasks: async () => ({ revision: 0, gameDownloadsRevision: 0, persistent: true, tasks: [] }),
+    readTasks: async () => ({
+      revision: 0,
+      transfers: defaultTransfers,
+      gameDownloadsRevision: 0,
+      persistent: true,
+      tasks: [],
+    }),
     listOpenSourceDownloads: async () => ({ items: [], nextCursor: null }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,

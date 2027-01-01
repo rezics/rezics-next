@@ -82,7 +82,11 @@ export const catalogCommands = {
       const fields = record(argument);
       const revision = reviewRevision(fields.revision, 'open-source release');
       const review = { ...releaseReference(fields), revision };
-      const value = await tasks.installGame((control) => core.installOpenSourceRelease(review, control), signal);
+      const value = await tasks.installGame(
+        (control) => core.installOpenSourceRelease(review, control),
+        signal,
+        review,
+      );
       return { value, installedChanged: true };
     },
   },

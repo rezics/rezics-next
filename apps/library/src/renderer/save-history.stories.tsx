@@ -1,3 +1,4 @@
+import { defaultTransfers } from '../shared/task-hub';
 import type { Snapshot } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DesktopApi } from '../shared/desktop';
@@ -40,6 +41,7 @@ function interrupted(): Partial<DesktopApi> {
   ];
   const hub: TaskSnapshot = {
     revision: 1,
+    transfers: defaultTransfers,
     gameDownloadsRevision: 0,
     persistent: true,
     tasks: [

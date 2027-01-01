@@ -32,11 +32,13 @@ class PartialGame implements ResumableArtifactFile {
     public bytes: number,
     private readonly signal?: AbortSignal,
     private readonly report?: TransferProgress,
+    private readonly receiveBytes?: (bytes: number) => Promise<void>,
   ) {}
 
   async write(data: Uint8Array, position: number, source: ArtifactSource) {
     if (position > this.bytes || data.byteLength > this.artifact.size - position)
       throw new Error('Unexpected game download position.');
+    await this.receiveBytes?.(data.byteLength);
     let offset = 0;
     while (offset < data.byteLength && position < this.bytes) {
       this.signal?.throwIfAborted();
@@ -88,6 +90,7 @@ export async function downloadGame(
   fetcher: typeof fetch,
   signal?: AbortSignal,
   report?: TransferProgress,
+  receiveBytes?: (bytes: number) => Promise<void>,
 ) {
   signal?.throwIfAborted();
   const flags = constants.O_RDWR | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
@@ -100,7 +103,7 @@ export async function downloadGame(
       (previous && (previous.dev !== info.dev || previous.ino !== info.ino || previous.size !== info.size))
     )
       throw new Error('The saved game download changed.');
-    const file = new PartialGame(handle, path, artifact, Number(info.size), signal, report);
+    const file = new PartialGame(handle, path, artifact, Number(info.size), signal, report, receiveBytes);
     report?.('downloading', file.bytes);
     await resumeArtifact(artifact, { fetcher, signal }, file);
     signal?.throwIfAborted();
