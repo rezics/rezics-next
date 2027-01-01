@@ -240,9 +240,9 @@ test('preparation retries the exact cursor after Retry-After, while changed chec
     }),
   );
   await click();
-  await click('Stop checking');
+  await click(m.search_collection_check_stop());
   expect(calls).toEqual(['opaque-cursor']);
-  expect(host.textContent).toContain('Resume search');
+  expect(host.textContent).toContain(m.search_collection_check_start());
   expect(host.textContent).toContain('Additional result types are being prepared.');
 
   const preparedCalls: string[] = [];

@@ -1,6 +1,8 @@
 import { hashKey } from '@tanstack/react-query';
 import { useFeedContinuity } from '../../feeds/continuity';
 import { savedFeedPosition, type FeedPlace } from '../../feeds/reading-place';
+import { useSparseFeed } from '../../feeds/sparse-feed';
+import { preparationDelay, SearchProgress } from '../../search/search-window/progress';
 import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
 import { feedSort, compareDates, type FeedOrder } from './page-sort';
 import { useRouter } from '@tanstack/react-router';
@@ -502,6 +504,38 @@ export function HomeFeed({
   const retryIncomplete = !!retryBatch && retryBatch.result === incomplete?.result;
   const canRequest = !!next && !!onNext && !stale && !refreshing && !retryBatch;
   const canContinue = canRequest && !appending;
+  const mayFollow =
+    mounted &&
+    bindings &&
+    displayed &&
+    (signedIn ? readerReady : signedOut) &&
+    !refreshFailure &&
+    !failure &&
+    !retryBatch;
+  const checking =
+    mayFollow &&
+    incomplete &&
+    !incomplete.result.page.feedItems.length &&
+    incompleteHomeSource(incomplete.result.page) === 'preparing'
+      ? incomplete
+      : undefined;
+  const sparse = useSparseFeed({
+    owner: JSON.stringify([locale, reader ?? null, tabId, requestKey]),
+    position: { cursor: displayed?.cursor, trail },
+    next:
+      mayFollow && onPage && !incomplete && !batches.some((batch) => batch.result.page.feedItems.length)
+        ? next
+        : undefined,
+    busy: stale || appending || !!refreshing || panelOpen,
+    preparing: !!checking,
+    move: ({ cursor, trail }) => {
+      if (!displayed || !bindings || bindings.window.snapshot() !== bindings.snapshot || !onPage) return false;
+      if (!paged && cursor && onNext) onNext(cursor);
+      else onPage(atPosition(displayed, cursor), trail);
+    },
+    limit: 3,
+  });
+  const hasEarlier = !!batches[0]?.input.cursor && trail.page !== batches.length;
   const canReverse = !paged && !!previous && !!onPrevious && !stale && !refreshing && !retryBatch;
   const rememberReadingRow = useContinuousList({
     region: boundary,
@@ -560,7 +594,7 @@ export function HomeFeed({
     order: selection,
     onOrder: setOrder,
     ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (!signedIn || readerReady),
-    paused: panelOpen,
+    paused: panelOpen || !!checking || !!sparse.progress,
     repeatableTab: !!(signedIn && onSelect),
     returning: !!router && returnReading.get(router)?.key === router.history.location.state.__TSR_key,
     busy: busy || appending || !!refreshing || !!retryBatch,
@@ -759,8 +793,8 @@ export function HomeFeed({
         {tuning.dialog}
       </header>
       <div className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+0.5rem)]" ref={pageTop}>
-        {pages()}
-        {!paged && batches[0]?.input.cursor && items.length > 0 && failure?.state !== 'cursor' && onRestart && (
+        {!sparse.progress && !sparse.stalled && !checking && pages()}
+        {!paged && hasEarlier && items.length > 0 && failure?.state !== 'cursor' && onRestart && (
           <div className="flex flex-wrap items-center justify-center gap-2 py-2">
             {previousFailure && !backward && (
               <p role="alert" className="text-sm">
@@ -875,7 +909,7 @@ export function HomeFeed({
             />
           ))}
           onRetry={
-            refreshFailure
+            refreshFailure || checking
               ? undefined
               : incomplete && bindings && (earlier?.length || retryIncomplete)
                 ? () => void bindings.window.refreshBatch(incomplete)
@@ -884,17 +918,30 @@ export function HomeFeed({
           onRestart={onRestart}
           suppressResultMessage={suppressResultMessage || loading || (busy && !!page)}
           nextControl={
-            paged ? (
-              items.length > 3 ? (
-                pages(true)
-              ) : undefined
-            ) : failure?.state === 'cursor' ? (
+            checking && bindings ? (
+              <SearchProgress
+                key={JSON.stringify([locale, reader ?? null, tabId, requestKey, checking.input.cursor])}
+                locale={locale}
+                receipt={checking.result}
+                delay={preparationDelay}
+                limit={8}
+                suspended={panelOpen || stale || appending || !!refreshing}
+                canRead={() => bindings.window.snapshot() === bindings.snapshot}
+                read={() => void bindings.window.refreshBatch(checking)}
+              />
+            ) : sparse.progress ? (
+              sparse.progress
+            ) : sparse.stalled || failure?.state === 'cursor' ? (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span role="alert">{resultMessages.failure.cursor}</span>
                 <Button ref={edge} variant="outline" className="ui-control" onClick={restart}>
                   {resultMessages.restart}
                 </Button>
               </div>
+            ) : paged ? (
+              items.length > 3 ? (
+                pages(true)
+              ) : undefined
             ) : next && onNext ? (
               <div className="grid w-full justify-items-center gap-2">
                 {failure && !appending && (
@@ -1639,20 +1686,14 @@ export function HomeFeedConsumer({
       onNext={(cursor, beforeAutomaticCommit) => {
         if (window.snapshot() !== snapshot || loadRefusal(snapshot.input)) return;
         const generation = restoreGeneration.current;
-        void window.append(cursor, beforeAutomaticCommit).then(() => {
-          const accepted = window.snapshot();
-          if (
-            generation !== restoreGeneration.current ||
-            accepted.input.cursor !== cursor ||
-            accepted.result.state !== 'ready'
-          )
-            return;
+        void window.append(cursor, beforeAutomaticCommit, (input) => {
+          if (generation !== restoreGeneration.current) return;
           // Replace only the current entry. Back remains one step to the preceding selection.
           if (
             router?.state.status !== 'pending' &&
-            homeFeedNavigationDescriptor(accepted.input, globalThis.window.location, locale)
+            homeFeedNavigationDescriptor(input, globalThis.window.location, locale)
           )
-            saveNavigation(accepted.input, 'replace');
+            saveNavigation(input, 'replace');
         });
       }}
     />
