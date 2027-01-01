@@ -14,7 +14,7 @@ determine the visible actions. Removing an entry point leaves Kernel authorizati
 | `/drive?item={id}` | Inspect the item and previously issued links. Each retained version has its own download, share and publication controls. |
 | `/drive?view=uploads` | Resume a reservation with the original file or cancel it. |
 | `/drive?view=trash` | Restore an eligible item or open account Trash for historical versions. |
-| `/settings#account` | Inspect, restore or clear your eligible files, folders, projects and historical versions. |
+| `/settings#trash` | Inspect, restore or clear your eligible files, folders, projects and historical versions. |
 | `/drive?view=sent` | Revoke a delivery or cancel an ownership offer. |
 | `/drive?view=received` | Download a share or inspect the sender and storage impact before accepting or declining ownership. |
 | `/drive?view=published` | Browse approved releases with download access. |

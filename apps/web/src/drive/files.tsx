@@ -212,7 +212,7 @@ function FolderView({
           {trash && (
             <Link
               to="/settings"
-              hash="account"
+              hash="trash"
               preload={false}
               className="text-sm font-medium underline underline-offset-4"
             >
