@@ -127,8 +127,11 @@ repair commands.
 The package path and alternatives for an unavailable release list published versions. When versions match,
 each choice shows a short release reference and uses the same reference in its link name. Copying the
 reference gives the exact release ID. The selected release page names the game and version first. Open
-the comparison below the downloads to check or copy the full release ID and each platform and architecture’s
-SHA-256 checksum.
+**Continue on a computer** below the downloads to check or copy the full release ID and each platform
+and architecture’s SHA-256 checksum. A copied build link opens a public Web release page. Its fragment
+identifies the version, platform, architecture, byte count and digest. It contains no activation ticket.
+An unmatched fragment stops handoff. Choose a published build explicitly to start again. If the system
+has no handler, the original direct downloads remain available.
 
 On the existing exact Web release page, a signed-in account with the explicit Global Context grant
 `gate:launcher_release_handoff` can prepare a link and then choose **Open in REZICS Library**. The browser
@@ -137,7 +140,9 @@ that address to its version and published build identities. The release page kee
 HTTPS downloads, byte sizes and SHA-256 digests available. Preparing the link requires no purchase.
 
 The Windows installer registers `rezics-install` for system activation. A cold or warm activation opens the
-existing installation Review for the exact compatible build. Launcher checks the ticket and live release
+existing installation Review for the exact compatible build. For a copied build link, Library also
+compares that specific selection to the compatible build in the resolved ticket before review or
+receipt lookup and again at confirmation. A mismatch stops the request. Launcher checks the ticket and live release
 again at confirmation before transferring bytes. An expired or mismatched link, a withdrawn release awaiting
 installation or an unsupported platform and architecture stops that handoff. After confirmation, Launcher
 opens that installation's existing release receipt. A valid matching link can reopen the same receipt,

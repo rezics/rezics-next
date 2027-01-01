@@ -17,8 +17,8 @@ type ReleaseActivationApi = Pick<
 
 function activationKey(request: LibraryActivation) {
   if ('kind' in request) return 'copies/' + request.subjectId;
-  const { subjectId, packageId, releaseId, ticket } = request;
-  return `${subjectId}/${packageId}/${releaseId}/${ticket}`;
+  const { subjectId, packageId, releaseId, ticket, build } = request;
+  return `${subjectId}/${packageId}/${releaseId}/${ticket}/${build ?? ''}`;
 }
 
 export function ReleaseActivation({

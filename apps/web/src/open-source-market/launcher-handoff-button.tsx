@@ -11,6 +11,7 @@ type Props = {
   releaseId: string;
   version: string;
   locale: string;
+  build?: string;
 };
 
 export function LauncherHandoffButton(props: Props) {
@@ -20,7 +21,7 @@ export function LauncherHandoffButton(props: Props) {
   const { subjectId, packageId, releaseId, version } = props;
   return (
     <LauncherHandoffControl
-      key={JSON.stringify([subject, csrfToken, subjectId, packageId, releaseId, version])}
+      key={JSON.stringify([subject, csrfToken, subjectId, packageId, releaseId, version, props.build])}
       {...props}
       viewer={subject}
       csrfToken={csrfToken}
@@ -62,7 +63,12 @@ function LauncherHandoffControl({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {state.kind === 'ready' && (
-        <a ref={launch} className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })} href={state.href} rel="noreferrer">
+        <a
+          ref={launch}
+          className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
+          href={state.href}
+          rel="noreferrer"
+        >
           {m.launcher_handoff_open({}, o)}
         </a>
       )}
@@ -80,6 +86,9 @@ function LauncherHandoffControl({
             ? m.launcher_handoff_preparing({}, o)
             : m.launcher_handoff_prepare({}, o)}
       </Button>
+      {state.kind === 'ready' && (
+        <p className="w-full text-sm text-muted-foreground">{m.launcher_handoff_retry({}, o)}</p>
+      )}
       {state.kind === 'unavailable' && (
         <p className="text-sm text-muted-foreground" role="status">
           {m.launcher_handoff_unavailable({}, o)}

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
+  launcherBuildPin,
   launcherReleaseActivationHref,
   launcherReleaseActivationScheme,
   type LauncherReleaseActivation,
@@ -39,6 +40,15 @@ test('cold process arguments and warm single-instance data resolve the same exac
   expect(releaseActivationArgument(['REZICS Library.exe', 'rezics-library://app/'])).toBeUndefined();
   expect(secondInstanceReleaseActivation({ releaseActivation: activation })).toBeUndefined();
   expect(secondInstanceReleaseActivation({ releaseActivation: `${link}#override` })).toBeUndefined();
+});
+
+test('a copied build selection survives both launch paths without accepting a second target', () => {
+  const build = launcherBuildPin({ platform: 'win32', arch: 'arm64', size: 123, sha256: 'f'.repeat(64) });
+  const pinned = { ...activation, build };
+  const link = launcherReleaseActivationHref(pinned)!;
+  expect(releaseActivationArgument([link])?.activation).toEqual(pinned);
+  expect(secondInstanceReleaseActivation({ releaseActivation: link })).toEqual(pinned);
+  expect(releaseActivationArgument([link + '&build=' + build])).toBeUndefined();
 });
 
 test('the renderer receives a held cold activation and subsequent warm activation once acknowledged', () => {
