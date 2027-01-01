@@ -1,3 +1,4 @@
+import { insightHeaders } from '../reader-visit';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -24,7 +25,8 @@ export function ParticipationPage(props: Props) {
   const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const locale = getLocale();
   const origin = privateReaderSessionSource(client);
-  const owner = JSON.stringify(['participation', origin.id, origin.snapshot(), revision, locale, props.realmId]);
+  const generation = useSyncExternalStore(origin.subscribe, origin.snapshot, source.serverSnapshot);
+  const owner = JSON.stringify(['participation', origin.id, generation, revision, locale, props.realmId]);
   const signedIn = source.read()?.state === 'signed-in';
   return signedIn ? (
     <Visit key={owner} {...props} owner={owner} revision={revision} />
@@ -56,9 +58,7 @@ function Visit(props: Props & { owner: string; revision: number }) {
   if (!busy && filtersChanged) setDisplayed(filters);
   // A visit from a retained row would send Back to the incoming page.
   const replacing =
-    busy &&
-    applied?.result.kind === 'ready' &&
-    (applied.result.selection.cursor !== address.cursor || filtersChanged);
+    busy && applied?.result.kind === 'ready' && (applied.result.selection.cursor !== address.cursor || filtersChanged);
   const paging = usePeriodPages(props.owner, applied?.result, replacing);
 
   useEffect(() => {
@@ -73,6 +73,7 @@ function Visit(props: Props & { owner: string; revision: number }) {
       if (event.persisted) setRefresh((version) => version + 1);
     };
     const stop = source.subscribe(retire);
+    const stopOrigin = privateReaderSessionSource(client).subscribe(retire);
     window.addEventListener('pagehide', retire);
     window.addEventListener('pageshow', restore);
     const accept = (result: Result) => {
@@ -81,12 +82,18 @@ function Visit(props: Props & { owner: string; revision: number }) {
     void observeParticipation(
       client,
       request.selection,
-      () => loadParticipation({ data: request.selection, signal }),
+      async () =>
+        loadParticipation({
+          data: request.selection,
+          signal,
+          headers: await insightHeaders(client, request.selection, signal),
+        }),
       signal,
     ).then(accept, () => accept({ kind: 'unavailable' }));
     return () => {
       controller.abort();
       stop();
+      stopOrigin();
       window.removeEventListener('pagehide', retire);
       window.removeEventListener('pageshow', restore);
     };

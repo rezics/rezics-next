@@ -1,3 +1,4 @@
+import { useInsightContinuation } from '../continuation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { FeedCard } from '@rezics/ui/feed-card';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -265,6 +266,7 @@ function DiscussionList({
 type Props = Controls & {
   owner: string;
   realmId: string;
+  cursor?: string | null;
   result: Result | null;
   busy: boolean;
   onRead?: () => void;
@@ -273,8 +275,9 @@ type Props = Controls & {
 export function ParticipationView({
   owner,
   realmId,
-  result,
-  busy,
+  result: observed,
+  cursor = null,
+  busy: reading,
   replacing = false,
   paging,
   current,
@@ -283,6 +286,20 @@ export function ParticipationView({
   onFilter,
 }: Props) {
   const locale = getLocale();
+  const visible = observed?.kind === 'ready' ? observed : null;
+  const continuation = useInsightContinuation({
+    scope: owner,
+    cursor,
+    current,
+    prior: paging?.trail.prior,
+    next: !reading && visible && !visible.missingDates && !visible.discussions.length ? visible.next : null,
+    expired: !reading && observed?.kind === 'expired',
+    href: (target) => localizeHref(participationHref(realmId, filters, target)),
+    follow: (address): Promise<void> => navigation.follow(address),
+    arrived: (destination, target) => paging?.arrived(destination, target),
+  });
+  const result = continuation.pending ? null : continuation.interrupted ? ({ kind: 'unavailable' } as const) : observed;
+  const busy = reading || continuation.pending;
   const page = result?.kind === 'ready' ? result : null;
   const origin = page && managementOrigin(filters.from, { id: realmId, address: page.address }, locale);
   const applied = { days: filters.days, window: filters.window, ...(origin ? { from: origin } : {}) };
@@ -357,6 +374,11 @@ export function ParticipationView({
             </div>
           )}
         </header>
+        {page && continuation.restarted && (
+          <p role="status" className={subtle}>
+            {m.search_stale_cursor_restarted()}
+          </p>
+        )}
         {!result && (
           <div role="status" className="space-y-3">
             <span className="sr-only">{m.route_loading_page()}</span>

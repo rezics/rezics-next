@@ -93,14 +93,14 @@ const outline = (entry = structure): HostedOutlineWindowPage => ({
 });
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 const signal = () => new AbortController().signal;
-function nativeResponse(data: unknown, status = 200) {
+function nativeResponse(data: unknown, status = 200, headers: HeadersInit = {}) {
   const calls: URL[] = [];
   const native = createHostedBookNative(
     createKernelClient('https://kernel.test', {
       fetch: Object.assign(
         async (input: Parameters<typeof fetch>[0]) => {
           calls.push(new URL(input instanceof Request ? input.url : String(input)));
-          return Response.json(data, { status });
+          return Response.json(data, { status, headers });
         },
         { preconnect: () => {} },
       ),
@@ -173,6 +173,21 @@ test('external metadata rejects mixed catalogues, duplicate IDs, invalid kinds, 
     const { native } = nativeResponse({}, status);
     expect(await native.listHistory(catalogueId, 'retained', signal())).toMatchObject({ ok: false, error: { kind } });
   }
+});
+
+test('a service wait on a rejected continuation does not request a new history, outline or inventory', async () => {
+  const { native, calls } = nativeResponse({}, 409, { 'Retry-After': '30' });
+  const wait = { ok: false, error: { kind: 'unavailable' } };
+  expect(await native.listHistory(catalogueId, 'retained', signal())).toMatchObject(wait);
+  expect(await native.listOwn(accountId, 'retained', signal())).toMatchObject(wait);
+  const { revisionId, kind, sourceRevisionId } = release;
+  expect(
+    await native.readOutlineWindow(
+      { revision: { catalogueId, revisionId, kind, sourceRevisionId }, cursor: 'retained' },
+      signal(),
+    ),
+  ).toMatchObject(wait);
+  expect(calls).toHaveLength(3);
 });
 
 test('paging retries the failed cursor, removes prior rows, and never converts errors to empty history', async () => {

@@ -77,10 +77,10 @@ function fixture(mode: Mode) {
       if (unavailable) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
       const cursor = url.searchParams.get('cursor');
       const last = mode === 'questions' && cursor === lastCursor;
-      if (cursor && cursor !== 'more/+page=' && !last)
+      const sparse = mode === 'sparse' && cursor === 'empty/+gap=';
+      if (cursor && cursor !== 'more/+page=' && !last && !sparse)
         return Response.json({ code: 'invalid_cursor' }, { status: 400 });
-      const sparse = mode === 'sparse' && !cursor;
-      const items = sparse || last || mode === 'empty' ? [] : rows;
+      const items = sparse || last || mode === 'empty' ? [] : mode === 'sparse' && !cursor ? rows.slice(0, 1) : rows;
       const questions: PublicationThreadsResponse['questions'] = [
         answered
           ? {
@@ -111,7 +111,14 @@ function fixture(mode: Mode) {
           status: id === first.id && !answered ? 'none' : 'present',
         })),
         ...(mode === 'questions' ? { questions: last ? [] : questions } : {}),
-        next: sparse ? 'more/+page=' : mode === 'questions' && cursor === 'more/+page=' ? lastCursor : null,
+        next:
+          mode === 'sparse' && !cursor
+            ? 'empty/+gap='
+            : sparse
+              ? 'more/+page='
+              : mode === 'questions' && cursor === 'more/+page='
+                ? lastCursor
+                : null,
         rankRefreshedAt: null,
       } satisfies PublicationThreadsResponse;
       return Response.json(page);
@@ -377,13 +384,13 @@ export const Sparse: Story = {
     const page = await activity(canvasElement);
     const source = loaded.source as Fixture;
     await expect(page.getByText(m.rw_activity_empty_page())).toBeVisible();
-    await expect(page.getAllByText(m.rw_insights_unknown())).toHaveLength(2);
+    await expect(page.getByText(m.rw_insights_unknown())).toBeVisible();
     const next = page.getByRole('link', {
       name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rw_activity_title()].join(' · '),
     });
     await expect(next).toHaveAttribute(
       'href',
-      expect.stringContaining('days=28&window=previous&cursor=more%2F%2Bpage%3D'),
+      expect.stringContaining('days=28&window=previous&cursor=empty%2F%2Bgap%3D'),
     );
     const reads = source.reads();
     source.delay();
@@ -400,6 +407,8 @@ export const Sparse: Story = {
     await expect(page.getByRole('heading', { name: m.rw_activity_title(), level: 1 })).toHaveFocus();
     await expect(page.queryByText(m.rw_insights_covered())).toBeNull();
     const origin = source.href();
+    await expect(origin).toContain('days=28&window=previous&cursor=more%2F%2Bpage%3D');
+    await expect(source.reads()).toBe(reads + 2);
     opener.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await within(canvasElement).findByRole('heading', { level: 1, name: thread.title })).toBeVisible();
@@ -503,11 +512,13 @@ export const ReplacingWindow: Story = {
 };
 
 export const Expired: Story = {
-  loaders: [load('manager', path + '?cursor=expired')],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.board_directory_restart() }));
-    await activity(canvasElement);
+  loaders: [load('manager', path + '?days=28&window=previous&cursor=expired')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await activity(canvasElement);
+    await expect(page.getByText(m.search_stale_cursor_restarted())).toBeVisible();
+    const source = loaded.source as Fixture;
+    await expect(source.href()).toBe(localizeHref(path + '?days=28&window=previous'));
+    await expect(source.reads()).toBe(2);
   },
 };
 

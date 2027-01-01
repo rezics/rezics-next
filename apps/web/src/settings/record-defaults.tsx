@@ -15,6 +15,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   RecordAudienceField,
+  audienceLabel,
   defaultAudienceQuery,
   followAudienceHelp,
   type AudienceDefaults,
@@ -67,9 +68,9 @@ export function RecordDefaults({
   const [baseline, setBaseline] = useState(initial);
   const [edits, setEdits] = useState<AudienceDefaults>({});
   const [retry, setRetry] = useState<PreferenceChange | null>(null);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'reading' | 'saved' | 'failed' | 'conflict' | 'reload'>(
-    'idle',
-  );
+  const [status, setStatus] = useState<
+    'idle' | 'saving' | 'verify' | 'reading' | 'unknown' | 'saved' | 'failed' | 'conflict' | 'reload'
+  >('idle');
   const [retryAt, setRetryAt] = useState(0);
   const waiting = usePreferenceRetry(undefined, retryAt);
   const flight = useRef(false);
@@ -99,7 +100,7 @@ export function RecordDefaults({
   const dirty = Object.keys(edits).length > 0;
   const canRefresh = !retry && (status === 'idle' || status === 'saved' || status === 'conflict');
   const stale = version > baseline.version;
-  const busy = status === 'saving' || status === 'reading';
+  const busy = status === 'saving' || status === 'reading' || status === 'verify';
   const locked = !enabled || busy || !!retry || status === 'reload';
   useLayoutEffect(() => {
     if (canRefresh && initial.version > baseline.version && initial.version >= floor.current && current()) {
@@ -107,7 +108,11 @@ export function RecordDefaults({
       setStatus(changedAudiences(baseline, initial, edits) ? 'conflict' : 'idle');
     }
   }, [canRefresh, initial, edits, baseline, owner]);
-  useVisibleRead(version, active && canRefresh && stale && !waiting ? 0 : null, () => void synchronize('read'));
+  useVisibleRead(
+    status === 'verify' ? retry : version,
+    active && ((canRefresh && stale) || status === 'verify') && !waiting ? 0 : null,
+    () => void synchronize('read'),
+  );
   useSettingsNavigationDraft('record-defaults', dirty, () => dirty);
   async function synchronize(action: 'read' | 'save') {
     if (flight.current || !current() || retryAt > ambient.now()) return;
@@ -127,8 +132,11 @@ export function RecordDefaults({
         if (!current()) return;
         if (result && !result.ok) setRetryAt(preferenceRetryDeadline(result.failure?.retryAfter, ambient.now()));
         if (!result || (!result.ok && result.reason !== 'conflict')) {
-          if (!result || result.reason === 'unavailable') setRetry(input);
-          setStatus('failed');
+          if (!result || result.reason === 'unavailable' || result.reason === 'preparing') setRetry(input);
+          const lost =
+            !result ||
+            (result.reason === 'unavailable' && result.failure?.status == null && !result.failure?.retryAfter);
+          setStatus(lost ? 'verify' : 'failed');
           return;
         }
         setRetry(null);
@@ -161,6 +169,11 @@ export function RecordDefaults({
       onVersionChange(page.preferences.version);
       if (dirty && receiptVersion !== page.preferences.version)
         void client.invalidateQueries({ queryKey: defaultAudienceQuery });
+      // An observed match can describe current visibility, but only the original receipt confirms this save.
+      if (!write && retry) {
+        setStatus('unknown');
+        return;
+      }
       const confirmed = options.every(
         ([kind]) =>
           edits[kind] === undefined || edits[kind] === (page.preferences.shelf?.recordAudiences?.[kind] ?? 'private'),
@@ -214,6 +227,13 @@ export function RecordDefaults({
                 setStatus('idle');
               }}
             />
+            {edits[kind] !== undefined && (status === 'unknown' || status === 'conflict') && (
+              <p className="col-span-2 text-muted-foreground">
+                {m.settings_privacy_current({
+                  visibility: audienceLabel(baseline.shelf?.recordAudiences?.[kind] ?? 'private'),
+                })}
+              </p>
+            )}
             {help && (
               <p className="col-span-2 text-muted-foreground">
                 {help}{' '}
@@ -268,7 +288,7 @@ export function RecordDefaults({
           <p ref={feedback} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
             {waiting
               ? m.settings_retry_wait()
-              : status === 'reading'
+              : status === 'reading' || status === 'verify'
                 ? m.settings_sections_loading()
                 : status === 'conflict'
                   ? m.library_conflict()

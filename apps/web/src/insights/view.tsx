@@ -71,7 +71,7 @@ function Queue({ activity }: { activity: RealmActivity }) {
 }
 
 function Books({ page, days, later }: { page: Inventory; days: Days; later: boolean }) {
-  const coverage = page.binding.scope.crossHome;
+  const coverage = page.partial ? 'partial' : page.binding.scope.crossHome;
   const titles = identityPeers(
     page.books,
     (book) => book.id,
@@ -221,6 +221,11 @@ export function InsightsView({ request, result, busy, days, onDays, onRead, visi
           </div>
         )}
       </header>
+      {ready && request.restarted && (
+        <p className={subtle} role="status">
+          {m.search_stale_cursor_restarted()}
+        </p>
+      )}
       {result === null && (
         <div role="status" className="space-y-4">
           <span className="sr-only">{m.route_loading_page()}</span>

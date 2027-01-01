@@ -551,12 +551,6 @@ export const SparseReviewsRecovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
-    const next = await page.findByRole('link', {
-      name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rwcreatorreply_pages()].join(' · '),
-    });
-    await expect(page.queryByText(review.title!)).toBeNull();
-    await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'review', cursor: null }]);
-    await userEvent.click(next);
     await destination(page, review);
     await expect((loaded.source as Fixture).reads).toEqual([
       { kind: 'review', cursor: null },
@@ -574,9 +568,7 @@ export const ExpiredRecovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
-    const restart = await page.findByRole('link', { name: m.board_directory_restart() });
-    await expect(page.queryByText(review.title!)).toBeNull();
-    await userEvent.click(restart);
+    await expect(await page.findByText(m.search_stale_cursor_restarted())).toBeVisible();
     await destination(page, review);
     await expect((loaded.source as Fixture).reads).toEqual([
       { kind: 'review', cursor: 'expired' },
@@ -625,26 +617,13 @@ export const ResumedArchive: Story = {
   loaders: [load('archive', path + '?cursor=' + encodeURIComponent(continuation))],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
-    const next = await page.findByRole('link', { name: visitedPageName('next') });
-    await expect(next.closest('nav')?.querySelector('[aria-current="page"]')).toBeNull();
+    await destination(page, archive()[20]!);
+    const first = await page.findByRole('link', { name: visitedPageName('first') });
+    await expect(first.closest('nav')?.querySelector('[aria-current="page"]')).toBeNull();
     await expect(page.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-    const previous = await page.findByRole('link', { name: visitedPageName('previous') });
-    await expect(previous).toHaveAttribute(
-      'href',
-      expect.stringContaining('cursor=' + encodeURIComponent(continuation)),
-    );
-    await userEvent.click(previous);
-    await expect(await page.findByRole('link', { name: visitedPageName('next') })).toBeVisible();
     await userEvent.click(page.getByRole('link', { name: visitedPageName('first') }));
     await expect(await page.findByRole('link', { name: visitedPageName(2) })).toBeVisible();
-    await expect((loaded.source as Fixture).reads.map((row) => row.cursor)).toEqual([
-      continuation,
-      archiveEnd,
-      continuation,
-      null,
-    ]);
+    await expect((loaded.source as Fixture).reads.map((row) => row.cursor)).toEqual([continuation, archiveEnd, null]);
   },
 };
 
@@ -707,9 +686,6 @@ export const ArchiveReturn: Story = {
       await userEvent.keyboard('{Enter}');
     }
     await next(2);
-    const empty = await page.findByText(m.rwcreatorreply_sparse());
-    await waitFor(() => expect(empty.closest('[role=status]')).toHaveFocus());
-    await next(3);
     const rows = archive();
     const earlier = await destination(page, rows[20]!);
     await waitFor(() => expect(earlier).toHaveFocus());

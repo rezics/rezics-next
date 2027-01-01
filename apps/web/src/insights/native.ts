@@ -123,7 +123,7 @@ async function readAuthor(
     const page = await native.listOwn(subject, scope.page?.cursor ?? null, signal, scope.page?.expected);
     if (!page.ok) return failure(page.error);
     const { items, viewer, scope: coverage, nextCursor } = page.value;
-    if (nextCursor && nextCursor === scope.page?.cursor) return { kind: 'stale' };
+    if (nextCursor && nextCursor === scope.page?.cursor) return unavailable;
     return {
       kind: 'inventory',
       books: items.map(({ catalogueId, title, createdAt }) => ({ id: catalogueId, title: title ?? null, createdAt })),
@@ -135,7 +135,7 @@ async function readAuthor(
   const { id } = scope;
   const owner = await native.readOwn(subject, id, signal);
   signal.throwIfAborted();
-  if (!owner.ok) return failure(owner.error);
+  if (!owner.ok) return owner.error.kind === 'stale' ? unavailable : failure(owner.error);
   const { title = null, createdAt } = owner.value.item;
   if (scope.kind === 'version') {
     const revision = await native.readMetadata(
@@ -143,11 +143,11 @@ async function readAuthor(
       signal,
     );
     signal.throwIfAborted();
-    if (!revision.ok) return failure(revision.error);
+    if (!revision.ok) return revision.error.kind === 'stale' ? unavailable : failure(revision.error);
     const outline = await native.readOutlineWindow({ revision: revision.value, cursor: scope.cursor }, signal);
     if (!outline.ok) return failure(outline.error);
     const { items, nextCursor } = outline.value;
-    if (nextCursor && nextCursor === scope.cursor) return { kind: 'stale' };
+    if (nextCursor && nextCursor === scope.cursor) return unavailable;
     return {
       kind: 'version',
       id,

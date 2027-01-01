@@ -70,7 +70,15 @@ export function usePeriodPages(owner: string, result: Result | undefined, replac
     pending.current = stop;
   }
 
-  return { previous, trail, track };
+  function arrived(destination: string, target: string | null) {
+    const retained = target
+      ? recent.filter((entry) => entry.owner === owner && entry.key !== displayed).slice(1 - limit)
+      : [];
+    if (target)
+      retained.push({ owner, key: destination, index: history.location.state.__TSR_index, cursor: target, trail });
+    entries.set(history, retained);
+  }
+  return { previous, trail, track, arrived };
 }
 
 export type PeriodPages = ReturnType<typeof usePeriodPages>;

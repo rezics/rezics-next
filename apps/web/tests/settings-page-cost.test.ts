@@ -33,6 +33,10 @@ function harness(version: number, method: 'GET' | 'POST') {
       counts.D += 1;
       return { status: 'active', subject: 'alice', accessToken: 'page-token', csrfToken };
     },
+    async credentialIfFresh() {
+      counts.D += 1;
+      return { status: 'active', subject: 'alice', accessToken: 'page-token', csrfToken };
+    },
     async signedIn() {
       counts.D += 1;
       return { signedIn: true, subject: 'alice', csrfToken };
@@ -89,6 +93,22 @@ test('a settings change is one write however often the settings changed before',
     });
     expect(paths).toEqual(['PATCH /v1/accounts/alice/preferences']);
     expect(counts).toEqual(bound);
+  }
+});
+
+test('a mounted preference read stops before fetching another account or a replacement visit', async () => {
+  for (const [reader, token, admitted] of [
+    ['alice', csrfToken, true],
+    ['bob', csrfToken, false],
+    ['alice', 'B'.repeat(22), false],
+  ] as const) {
+    const { client, env, request, counts, paths } = harness(7, 'GET');
+    request.headers.set('X-Settings-Reader', reader);
+    request.headers.set('X-CSRF-Token', token);
+    const page = await loadSettingsPage(client, request, env);
+    expect(page.signedIn).toBe(admitted);
+    expect(paths).toEqual(admitted ? ['GET /v1/accounts/alice/preferences'] : []);
+    expect(counts).toEqual({ ...bound, K: admitted ? 1 : 0 });
   }
 });
 

@@ -1,4 +1,4 @@
-import { selectInsightWindow, startInsightWindow } from './windows';
+import { readInsightWindow, selectInsightWindow, startInsightWindow } from './windows';
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseWorkbenchCaseSearch } from '../moderation/workbench-case/read-model';
@@ -46,6 +46,28 @@ test('a return uses the binding that issued that inventory cursor even after cov
   expect(back?.trail.page).toBe(2);
   expect(selectInsightWindow(third, complete, 'unvisited', 'previous')).toBeUndefined();
   expect(selectInsightWindow(third, { kind: 'denied' }, undefined, 'first')).toBeUndefined();
+});
+
+test('a sparse inventory keeps its viewer on expiry and never counts a skipped address as Back', async () => {
+  const binding: Inventory['binding'] = {
+    viewer: { accountId: id, authnEpoch: 4 },
+    scope: { kind: 'all-homes', route: 1, crossHome: 'partial' },
+  };
+  const first = startInsightWindow({ kind: 'inventory', page: null });
+  const opened = await readInsightWindow(
+    first,
+    new AbortController().signal,
+    async (scope) => {
+      if (scope.kind !== 'inventory') throw new Error();
+      if (scope.page) return { kind: 'stale' };
+      return { kind: 'inventory', binding, books: [], next: 'expired' };
+    },
+    () => true,
+  );
+  expect(opened.result).toEqual({ kind: 'stale' });
+  expect(opened.request.trail).toEqual({ page: 1, prior: [] });
+  const replacement = selectInsightWindow(opened.request, opened.result, undefined, 'first');
+  expect(replacement?.scope).toEqual({ kind: 'inventory', page: { cursor: null, expected: binding } });
 });
 
 test('East Asian period labels keep UTC boundaries and omit only shared date units', () => {

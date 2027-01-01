@@ -24,13 +24,18 @@ const entries = new WeakMap<RouterHistory, Entry[]>();
 const pending = new WeakMap<RouterHistory, { entry: Entry; dispose: () => void }>();
 function prepareFocus(history: RouterHistory, entry: Entry, document: Document) {
   const controller = new AbortController();
-  const stop = history.subscribe(({ location }) => {
-    if (location.state.__TSR_key !== entry.key) dispose();
+  const stop = history.subscribe(({ action, location }) => {
+    // An accepted empty page can transfer this same keyboard request to the replacement.
+    if (action.type === 'REPLACE') {
+      queueMicrotask(() => {
+        if (location.state.__TSR_key !== entry.key) dispose();
+      });
+    } else if (location.state.__TSR_key !== entry.key) dispose();
   });
   function dispose() {
     controller.abort();
     stop();
-    pending.delete(history);
+    if (pending.get(history)?.entry === entry) pending.delete(history);
   }
   pending.set(history, { entry, dispose });
   const options = { capture: true, signal: controller.signal };
@@ -88,5 +93,13 @@ export function conversationFrontier(history: RouterHistory, scope: string, curs
     request.dispose();
     return true;
   }
-  return { previous, trail, track, takeFocus, choice: entry?.choice };
+  function arrived(destination: string, target: Cursor) {
+    const position = entry ?? { key: destination, index, scope, cursor, trail, choice: undefined };
+    position.key = destination;
+    position.cursor = target;
+    if (!target) position.trail = startTrail(undefined);
+    const retained = target ? recent.filter((item) => item !== position && item.scope === scope).slice(1 - limit) : [];
+    entries.set(history, [...retained, position]);
+  }
+  return { previous, trail, track, takeFocus, choice: entry?.choice, arrived };
 }

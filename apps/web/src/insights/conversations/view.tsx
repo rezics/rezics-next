@@ -1,3 +1,4 @@
+import { useInsightContinuation } from '../continuation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { Menu } from '@rezics/ui/menu';
 import { FilterButton } from '@rezics/ui/filter-panel';
@@ -22,6 +23,7 @@ import { PullToRefresh } from '../../features/feed/pull-to-refresh';
 type Props = {
   owner: string;
   pagingScope?: string;
+  cursor?: string | null;
   kind: ConversationKind;
   order: Observation['selection']['order'];
   result: Result | null;
@@ -194,14 +196,39 @@ function conversationHref(page: Observation) {
   return path + '?' + search;
 }
 
-export function ConversationView({ result, kind, order, owner, pagingScope, current, busy, replaced, onRead }: Props) {
-  const page = result?.kind === 'ready' ? result : undefined;
+export function ConversationView({
+  result: observed,
+  kind,
+  order,
+  owner,
+  pagingScope,
+  cursor = null,
+  current,
+  busy: reading,
+  replaced,
+  onRead,
+}: Props) {
   const router = useRouter();
   const entry = router.state.location.state.__TSR_key;
+  const next = observed?.kind === 'ready' ? observed.next : null;
   const frontier =
-    page && pagingScope && entry && entry === router.history.location.state.__TSR_key
-      ? conversationFrontier(router.history, pagingScope, page.selection.cursor, page.next)
+    pagingScope && entry && entry === router.history.location.state.__TSR_key
+      ? conversationFrontier(router.history, pagingScope, cursor, next)
       : undefined;
+  const continuation = useInsightContinuation({
+    scope: pagingScope,
+    cursor,
+    current,
+    prior: frontier?.trail.prior,
+    next: !reading && observed?.kind === 'ready' && !observed.items.length ? next : null,
+    expired: !reading && observed?.kind === 'expired',
+    href: (target) =>
+      router.buildLocation({ to: path, search: target ? { kind, order, cursor: target } : { kind, order } }).publicHref,
+    arrived: (destination, target) => frontier?.arrived(destination, target),
+  });
+  const result = continuation.pending ? null : continuation.interrupted ? ({ kind: 'unavailable' } as const) : observed;
+  const busy = reading || continuation.pending;
+  const page = result?.kind === 'ready' ? result : undefined;
   const root = useRef<HTMLElement>(null);
   const refresh =
     !busy && onRead
@@ -212,7 +239,7 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
   const { titleRef, remember } = useInsightReadFocus(busy, result);
   useLayoutEffect(() => {
     const article = titleRef.current?.closest('article');
-    if (!article || !current() || !frontier?.takeFocus()) return;
+    if (!article || !page || !current() || !frontier?.takeFocus()) return;
     const document = article.ownerDocument;
     if (document.activeElement !== document.body && document.activeElement !== document.getElementById('main-content'))
       return;
@@ -265,6 +292,11 @@ export function ConversationView({ result, kind, order, owner, pagingScope, curr
           <div className="h-6 w-2/3 rounded-md bg-muted motion-safe:animate-pulse" />
           <div className="h-32 rounded-md bg-muted motion-safe:animate-pulse" />
         </div>
+      )}
+      {page && continuation.restarted && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.search_stale_cursor_restarted()}
+        </p>
       )}
       {page && (
         <ConversationRows

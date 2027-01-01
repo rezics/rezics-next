@@ -45,7 +45,10 @@ alongside the request and any newer draft. The title opens the collection, and B
 admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
 
 Presence, record preferences and the Collection inventory each make Privacy available independently.
-Record defaults have a separate Save and departure decision. A default applies to a future action.
+Record defaults have a separate Save and departure decision. A lost reply checks the same account’s
+current preferences once when visible. Show the confirmed audience next to each submitted choice.
+Even a match cannot confirm the write. Keep its exact key for an explicit retry. A failed check
+offers a read retry first. Respect a refusal or requested wait. A default applies to a future action.
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
 does not update any future default. From Privacy, open earlier public records
 in the owner’s list with the appropriate filter. Keep the departure decision for unsaved settings.
@@ -175,7 +178,10 @@ A current Settings read can update untouched fields with the values and advice r
 viewer. A version alone cannot supply another section's values. If the active form lacks the
 matching response, Reading, Notifications, Shelf and visibility defaults each request one current read
 on selection. Overlapping sections share an in-flight read until a command completes. Hidden sections wait. An unsuccessful read retains explicit retry. A delayed response
-cannot lower the shared version or reach a replacement viewer.
+cannot lower the shared version or reach a replacement viewer. Mounted Settings and editor reads
+with a browser credential bind the account and exact session in private request headers. A changed
+account or credential stops before the native read. These reads do not refresh a session. Initial
+route reads and read-only sessions keep their existing authorization.
 
 A sibling update never submits or discards a local choice. Keep a pending command, conflict or draft
 with its editor. A visibility receipt remains final if the subsequent current read fails. Retry reads

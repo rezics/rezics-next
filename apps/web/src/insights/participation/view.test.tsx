@@ -41,6 +41,7 @@ function show(result: Result | null, applied = filters, busy = false, previous?:
           prior: previous ? [previous] : [],
         },
         track: () => {},
+        arrived: () => {},
       }}
       current={() => true}
       onFilter={() => {}}
