@@ -1,3 +1,6 @@
+import { minimumAccounts, observationStages, type GameInsights, type InsightsQuery } from './contract.ts';
+import metricCounts from './metric-counts.sql';
+import metricBuild from './metric-build.sql';
 import activeChannel from './channel-current.sql';
 import type { GameChannel } from './contract.ts';
 import gameReviews from './game-review-history.sql';
@@ -338,6 +341,44 @@ export function getGameChannel(
       paused: row.paused || row.retired,
       rollout: row.rollout,
       ...(row.previous_live && row.previous_release_id ? { previousReleaseId: row.previous_release_id } : {}),
+    };
+  });
+}
+
+export function getGameInsights(
+  config: ReadConfig,
+  check: AccessCheck,
+  accountId: string,
+  query: InsightsQuery,
+  deadline: number,
+): Promise<GameInsights> {
+  return read<GameInsights>(config, deadline, async (db) => {
+    if (!(await check(db))) throw new ProblemError('forbidden');
+    const { day, packageId, releaseId, platform, arch } = query;
+    const date = new Date(day + 'T00:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day || day.startsWith('0000'))
+      throw new ProblemError('invalid_request');
+    const target = { package_id: packageId, release_id: releaseId, platform, arch };
+    const build = await metricBuild.run(db, target);
+    if (!build?.subject_id || routeOf(build.subject_id) === null) throw new ProblemError('forbidden');
+    const subjectId = build.subject_id;
+    const [subject] = await readSubjectPublicStates(db, [subjectId]);
+    if (subject?.visibility !== 'visible') throw new ProblemError('forbidden');
+    const rows = await metricCounts.run(db, { ...target, day, account_id: accountId, subject_id: subjectId });
+    if (!rows.length) throw new ProblemError('forbidden');
+    const counts = new Map(rows.map((row) => [row.stage, Number(row.accounts)] as const));
+    return {
+      ...query,
+      subjectId,
+      unit: 'consenting-account-day' as const,
+      minimumAccounts,
+      stages: (['participants', ...observationStages] as const).map((stage) => {
+        const count = counts.get(stage);
+        return {
+          stage,
+          accounts: count !== undefined && Number.isSafeInteger(count) && count >= minimumAccounts ? count : null,
+        };
+      }),
     };
   });
 }

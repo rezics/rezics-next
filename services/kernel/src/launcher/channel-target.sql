@@ -2,4 +2,4 @@
 SELECT id FROM launcher.release
 WHERE package_id = :package_id::text AND id = :release_id::text AND artifacts IS NOT NULL
   AND withdrawn_at IS NULL AND revoked_at IS NULL
-FOR SHARE;
+LIMIT 1 FOR SHARE;

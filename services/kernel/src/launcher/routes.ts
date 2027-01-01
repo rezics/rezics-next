@@ -9,6 +9,7 @@ import { routeOf } from '../route/route.ts';
 import { AuthenticationError } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import {
+  getGameInsights,
   getGameChannel,
   listGameReviews,
   getExtensionStatus,
@@ -20,6 +21,7 @@ import {
   listLauncherReleases,
 } from './catalogue.ts';
 import {
+  recordObservation,
   changeGameChannel,
   bindStudioGame,
   submitGame,
@@ -32,6 +34,10 @@ import {
   withdrawLauncherRelease,
 } from './commands.ts';
 import {
+  gameObservation,
+  observationReceipt,
+  insightsQuery,
+  gameInsights,
   gameChannel,
   channelReference,
   channelChange,
@@ -109,7 +115,7 @@ function writeDetail(verb: 'publish' | 'withdraw' | 'revoke' | 'moderate') {
 
 export function launcherDistributionRoutes(
   app: ReturnType<typeof createApp>,
-  config: { pool: Pool; clock: () => Date; tokens: KeyRing },
+  config: { pool: Pool; clock: () => Date; tokens: KeyRing; routeKey: Uint8Array },
 ) {
   const decision = t.Object({ decisionId: subjectId }, { additionalProperties: false });
   const { gameSubmission, catalogueRelease, publishedRelease, handoffTicket, handoffResolveInput } =
@@ -144,6 +150,62 @@ export function launcherDistributionRoutes(
   };
   const reports = '/v1/launcher/reports';
   return app
+    .post(
+      '/v1/launcher/studio/observations',
+      {
+        headers,
+        body: gameObservation,
+        response: { 200: observationReceipt, ...failedWrite },
+        detail: {
+          ...ownerDetail('report'),
+          operationId: 'launcher.record_game_observation',
+          'x-private-response': true,
+          'x-body-limit': 2048,
+        },
+      },
+      async ({ actor, headers, body, job, session, set, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(
+          accountResource(actor.accountId),
+          () => new ProblemError('forbidden'),
+        );
+        const outcome = await admission.run('normal', job, () =>
+          recordObservation(config, { actor, deadline: job.deadline, key, authorization }, body),
+        );
+        session.record(outcome);
+        set.status = 200;
+        return outcome.value;
+      },
+    )
+    .get(
+      '/v1/launcher/studio/insights',
+      {
+        query: insightsQuery,
+        response: {
+          200: gameInsights,
+          ...failedRead,
+          401: problemSchema('authentication_required', 'invalid_credentials'),
+          403: problemSchema('forbidden', 'platform_closed'),
+        },
+        detail: {
+          operationId: 'launcher.game_insights',
+          'x-action': 'launcher:submit',
+          'x-private-response': true,
+          'x-authority-anchor': 'own-account',
+          'x-authority-resource-types': ['access.account'],
+          'x-exposure': 'gate:launcher_distribution',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ actor, query, job, admission, set, authorize }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const check = await authorize(accountResource(actor.accountId));
+        return admission.run('normal', job, () => getGameInsights(config, check, actor.accountId, query, job.deadline));
+      },
+    )
     .post(
       '/v1/launcher/studio/channels',
       {

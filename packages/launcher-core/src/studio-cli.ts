@@ -12,6 +12,8 @@ const usage = `bun run studio <command>
   bind BINDING_JSON
   channel PACKAGE_ID stable|preview|test
   change CHANNEL_JSON
+  observe CONSENTED_STAGES_JSON
+  insights BUILD_WINDOW_JSON [SECOND_BUILD_WINDOW_JSON]
 Online commands use REZICS_API_ORIGIN. Private commands need REZICS_TOKEN.
 Set a fresh UUID in REZICS_COMMAND_KEY for each write. Inspect the exact submission before approval.`;
 
@@ -41,6 +43,12 @@ export async function studioCommand([command, a, b, c, ...rest]: string[]): Prom
     return response(
       api().packages({ packageId: pkg.id }).releases.post({ package: pkg, release, submittedBy: b }, writeOptions()),
     );
+  }
+  if (command === 'insights') {
+    type Window = NonNullable<Parameters<Launcher['studio']['insights']['get']>[0]>['query'];
+    const windows = [load<Window>(a), ...(b ? [load<Window>(b)] : [])];
+    const studio = api().studio;
+    return Promise.all(windows.map((query) => response(studio.insights.get({ query, fetch: transport() }))));
   }
   if (command === 'find') {
     return response(
@@ -74,6 +82,7 @@ export async function studioCommand([command, a, b, c, ...rest]: string[]): Prom
   }
   if (b !== undefined) throw new UsageError(usage);
   if (command === 'member') return response(api().studio.members.post(load(a), writeOptions()));
+  if (command === 'observe') return response(api().studio.observations.post(load(a), writeOptions()));
   if (command === 'change') return response(api().studio.channels.post(load(a), writeOptions()));
   if (command === 'bind') return response(api().studio.bindings.post(load(a), writeOptions()));
   throw new UsageError(usage);

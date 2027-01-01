@@ -1,8 +1,10 @@
+import { createHash, createHmac } from 'node:crypto';
+import metricBuild from './metric-build.sql';
+import metricRecord from './metric-record.sql';
 import activeChannel from './channel-current.sql';
 import saveChannel from './channel-save.sql';
 import channelTarget from './channel-target.sql';
 import canonicalize from 'canonicalize';
-import { createHash } from 'node:crypto';
 import { readSubjectPublicStates } from '../semantic/index.ts';
 import { artifactSources, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { ExtensionSubmission } from '@rezics/launcher-contract/registry';
@@ -42,6 +44,7 @@ import {
   type PublishLauncherRelease,
   type StudioMember,
   type ChannelChange,
+  type GameObservation,
   type GameChannel,
   type StudioBinding,
   type StudioSubmission,
@@ -376,7 +379,7 @@ function studioDigest(pkg: LauncherPackage, release: LauncherRelease) {
     .digest('hex');
 }
 
-export async function requireGameSubject(tx: CommandTransaction, subjectId: string) {
+async function requireGameSubject(tx: CommandTransaction, subjectId: string) {
   if (routeOf(subjectId) === null) throw new ProblemError('invalid_request');
   const [subject] = await readSubjectPublicStates(tx, [subjectId]);
   if (
@@ -521,6 +524,57 @@ export function changeGameChannel(config: CommandConfig, context: CommandContext
         },
         events: [studioEvent(newId(0))],
       };
+    },
+  );
+}
+
+export function recordObservation(
+  config: CommandConfig & { routeKey: Uint8Array },
+  context: CommandContext,
+  input: GameObservation,
+) {
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'report', input, 'launcher.studio.observe'),
+    async (tx, { time }) => {
+      const { packageId, releaseId, platform, arch, day } = input;
+      if (day !== new Date(authoritativeTimeValue(time)).toISOString().slice(0, 10))
+        throw new ProblemError('invalid_request');
+      const target = { package_id: packageId, release_id: releaseId, platform, arch };
+      const build = await metricBuild.run(tx, target);
+      if (!build?.subject_id || build.retired) throw new ProblemError('not_found');
+      await requireGameSubject(tx, build.subject_id);
+      // Distinct, short-lived retry markers. Never store an account, session or device on an observation.
+      const key = createHmac('sha256', config.routeKey).update('launcher.daily-stage.v1').digest();
+      const stages = ['participants', ...new Set(input.stages)];
+      const claims = stages.map((stage) =>
+        createHmac('sha256', key)
+          .update(
+            JSON.stringify([
+              'launcher.daily-stage',
+              day,
+              build.subject_id,
+              packageId,
+              releaseId,
+              platform,
+              arch,
+              stage,
+              context.actor.accountId,
+            ]),
+          )
+          .digest('hex'),
+      );
+      const counted = await metricRecord.run(tx, {
+        ...target,
+        subject_id: build.subject_id,
+        day,
+        stages,
+        claims,
+        buckets: claims.map((claim) => parseInt(claim.slice(0, 2), 16) % 32),
+      });
+      const value = { accepted: true as const };
+      if (!counted?.changed) return noEffect(value);
+      return { value, events: [studioEvent(newId(0))] };
     },
   );
 }
