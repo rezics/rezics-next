@@ -160,7 +160,7 @@ export function KnowledgeTransferCaller({
         return exported;
       },
       prepare: () => prepareKnowledgeTransferRequest({ data: expected, headers }),
-      navigate: (request) => readKnowledgeNavigationVisit({ data: { request, expected }, headers }),
+      navigate: (request, signal) => readKnowledgeNavigationVisit({ data: { request, expected }, headers, signal }),
       copy: (intent) => copyKnowledgeTransferRequest({ data: { ...intent, ...intent.binding }, headers }),
       readback: (receipt) => readKnowledgeCopyRequest({ data: { receipt, expected }, headers }),
     };

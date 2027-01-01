@@ -191,17 +191,15 @@ export async function copyKnowledgeTransfer(
     { headers, fetch: fetchOptions },
   );
   if (!result.response || result.status >= 500) return { state: 'uncertain' };
-  if (result.status === 412 && 'expectedPublicationId' in intent.source) {
+  if (result.status === 412) {
     const problem = record(result.error) && result.error.value;
-    if (
-      record(problem) &&
-      problem.code === 'precondition_failed' &&
-      problem.reason === 'source_changed' &&
-      problem.effect_status === 'not_applied'
-    )
+    if (!record(problem) || problem.code !== 'precondition_failed' || problem.effect_status !== 'not_applied')
+      return { state: 'uncertain' };
+    if (problem.reason === 'source_changed' && 'expectedPublicationId' in intent.source)
       return { state: 'source-changed' };
+    if (problem.reason === undefined) return { state: 'conflict' };
+    return { state: 'unavailable' };
   }
-  if (result.status === 412 || result.status === 409) return { state: 'conflict' };
   if (result.error || (result.status !== 201 && result.status !== 200)) return failure(result.status);
   const receipt = result.data;
   if (

@@ -85,8 +85,8 @@ test('mounted review shows native empty destination, confirms once and waits for
     );
     await h.click('Create a private copy');
     await h.click('Private study notebook');
-    expect(h.text()).toContain('No documents are available at this level.');
-    await h.click('Review this destination');
+    expect(h.text()).toContain('Notebook root');
+    expect(copies).toBe(0);
     expect(h.text()).toContain(shortenIdentifier(id(20)));
     await h.click('Confirm private copy');
     expect(copies).toBe(1);

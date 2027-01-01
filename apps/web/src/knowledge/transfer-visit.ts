@@ -1,3 +1,5 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readWithin } from '../kernel/read-deadline';
 import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { clickDownloadLink } from '../shell/local-download';
 import type {
@@ -22,7 +24,7 @@ import {
 export type KnowledgeTransferOperations = Readonly<{
   export: (source: KnowledgeTransferSource) => Promise<KnowledgeExportResult | { state: 'changed' }>;
   prepare: () => Promise<KnowledgePrivatePreparation>;
-  navigate: (request: KnowledgeNavigationRequest) => Promise<KnowledgeNavigationResult>;
+  navigate: (request: KnowledgeNavigationRequest, signal: AbortSignal) => Promise<KnowledgeNavigationResult>;
   copy: (intent: KnowledgeCopyIntent) => Promise<KnowledgeCopyResult>;
   readback: (receipt: KnowledgeDocumentReceipt) => Promise<KnowledgeCopyReadback>;
   current: () => boolean;
@@ -37,10 +39,8 @@ export type KnowledgeTransferSnapshot = Readonly<{
     | 'idle'
     | 'preparing'
     | 'choosing'
-    | 'review'
     | 'pending'
     | 'uncertain'
-    | 'conflict'
     | 'readback'
     | 'copied'
     | 'dismissed'
@@ -49,7 +49,7 @@ export type KnowledgeTransferSnapshot = Readonly<{
   page: KnowledgeNavigationPage | null;
   notebook: (KnowledgeNotebookRow & { reference?: string | undefined }) | null;
   parents: readonly { placementId: string; title: string }[];
-  reviewed: boolean;
+  destinationChanged: boolean;
   receipt: KnowledgeDocumentReceipt | null;
 }>;
 const initial = (): KnowledgeTransferSnapshot => ({
@@ -60,7 +60,7 @@ const initial = (): KnowledgeTransferSnapshot => ({
   page: null,
   notebook: null,
   parents: [],
-  reviewed: false,
+  destinationChanged: false,
   receipt: null,
 });
 
@@ -95,7 +95,7 @@ export class KnowledgeTransferVisit {
     return this.pageAddresses;
   }
   private generation = 0;
-  private navigationSequence = 0;
+  private readingDestination: AbortController | null = null;
   private connection = 0;
   private readingCopy = false;
   private stop: (() => void) | null = null;
@@ -141,7 +141,7 @@ export class KnowledgeTransferVisit {
   retire = () => {
     if (this.value.retired) return;
     this.generation++;
-    this.navigationSequence++;
+    this.readingDestination?.abort();
     this.stop?.();
     this.stop = null;
     this.binding = null;
@@ -228,28 +228,53 @@ export class KnowledgeTransferVisit {
       !!this.value.receipt || ['pending', 'uncertain', 'readback', 'copied', 'dismissed'].includes(this.value.copyState)
     );
   }
-  async readDestination(request: KnowledgeNavigationRequest, pages?: CursorPage[]) {
+  private async readDestination(request: KnowledgeNavigationRequest, pages?: CursorPage[], changed = false) {
     if (!this.current() || !this.binding || this.locked() || this.value.navigationState === 'preparing') return;
-    const generation = this.generation,
-      sequence = ++this.navigationSequence;
+    const generation = this.generation;
+    this.readingDestination?.abort();
+    this.readingDestination = new AbortController();
+    const { signal } = this.readingDestination;
+    const current = () => !signal.aborted && this.current(generation);
     this.pageAddresses = pages ?? (this.navigation === request ? this.pageAddresses : firstCursorPage(request.cursor));
     this.navigation = request;
-    this.publish({ page: null, reviewed: false, navigationState: 'preparing' });
+    this.publish({ page: null, destinationChanged: changed, navigationState: 'preparing' });
+    const read = () => readWithin((active) => this.operations.navigate(this.navigation, active), signal, 15_000);
     let result: KnowledgeNavigationResult;
     try {
-      result = await this.operations.navigate(request);
+      if (changed) await nextVisibleRead(signal);
+      if (!current()) return;
+      result = await read();
+      // An expired continuation can restart once at the same parent. Never fall back to a wider destination.
+      if (current() && result.state === 'changed' && request.cursor) {
+        const { cursor: _, ...address } = request;
+        this.navigation = address;
+        this.pageAddresses = firstCursorPage();
+        await nextVisibleRead(signal);
+        if (!current()) return;
+        result = await read();
+      }
     } catch {
-      if (this.current(generation) && sequence === this.navigationSequence)
-        this.publish({ navigationState: 'unavailable' });
+      if (current()) this.publish({ navigationState: 'unavailable' });
       return;
     }
-    if (!this.current(generation) || sequence !== this.navigationSequence) return;
+    if (!current()) return;
     if (result.state !== 'ready') {
       if (!this.lost(result.state))
         this.publish({ navigationState: result.state === 'changed' ? 'changed' : 'unavailable' });
       return;
     }
-    this.publish({ page: result.page, navigationState: 'ready' });
+    const { page } = result;
+    if (
+      request.kind !== page.kind ||
+      (request.kind === 'outline' &&
+        (page.kind !== 'outline' ||
+          page.notebookId !== request.notebookId ||
+          page.parentPlacementId !== request.parentPlacementId))
+    ) {
+      this.publish({ navigationState: 'unavailable' });
+      return;
+    }
+    this.publish({ page, navigationState: 'ready' });
   }
   chooseNotebook(row: KnowledgeNotebookRow, reference?: string) {
     if (!this.current() || this.locked() || this.value.navigationState === 'preparing') return;
@@ -258,7 +283,7 @@ export class KnowledgeTransferVisit {
   }
   cancelCopy() {
     if (!this.current() || this.locked() || this.value.copyState === 'preparing') return;
-    ++this.navigationSequence;
+    this.readingDestination?.abort();
     this.navigation = { kind: 'owned' };
     this.pageAddresses = firstCursorPage();
     this.intent = null;
@@ -295,42 +320,28 @@ export class KnowledgeTransferVisit {
     const cursor = pages.at(-1)?.cursor;
     void this.readDestination({ ...request, ...(cursor ? { cursor } : {}) }, pages);
   }
-  refresh() {
-    if (!this.current() || this.locked()) return;
-    this.intent = null;
-    this.publish({ copyState: 'choosing', reviewed: false });
-    const { cursor: _cursor, ...address } = this.navigation;
-    void this.readDestination(address);
-  }
   retryNavigation() {
-    void this.readDestination(this.navigation);
+    void this.readDestination(this.navigation, undefined, this.value.destinationChanged);
   }
-  review() {
-    if (
-      !this.current() ||
-      this.locked() ||
-      this.value.navigationState !== 'ready' ||
-      this.value.page?.kind !== 'outline'
-    )
-      return;
-    this.publish({ copyState: 'review', reviewed: true });
-  }
-  confirm() {
+  confirm(reviewed: KnowledgeNavigationPage | null) {
     if (
       !this.current() ||
       this.value.exportState === 'preparing' ||
       !this.binding ||
       !this.value.notebook ||
-      !this.value.reviewed ||
-      this.value.copyState !== 'review' ||
-      this.value.page?.kind !== 'outline'
+      this.value.copyState !== 'choosing' ||
+      this.value.navigationState !== 'ready' ||
+      reviewed !== this.value.page ||
+      reviewed?.kind !== 'outline' ||
+      reviewed.notebookId !== this.value.notebook.notebookId ||
+      reviewed.parentPlacementId !== (this.value.parents.at(-1)?.placementId ?? null)
     )
       return;
     this.intent = sealKnowledgeCopy({
       source: this.source,
       notebookId: this.value.notebook.notebookId,
-      expectedStructureRevisionId: this.value.page.structureRevisionId,
-      parentPlacementId: this.value.page.parentPlacementId,
+      expectedStructureRevisionId: reviewed.structureRevisionId,
+      parentPlacementId: reviewed.parentPlacementId,
       binding: this.binding,
     });
     void this.send();
@@ -355,7 +366,7 @@ export class KnowledgeTransferVisit {
     // invalidates the public review and its download.
     if (result.state === 'acknowledged') {
       this.intent = null;
-      this.publish({ receipt: result.receipt, copyState: 'readback', reviewed: false });
+      this.publish({ receipt: result.receipt, copyState: 'readback' });
       await this.readCopied();
     } else if (result.state === 'uncertain') this.publish({ copyState: 'uncertain' });
     else if (result.state === 'source-changed') {
@@ -363,10 +374,19 @@ export class KnowledgeTransferVisit {
       this.onSourceLost();
     } else if (result.state === 'conflict') {
       this.intent = null;
-      this.publish({ copyState: 'conflict', reviewed: false });
+      this.publish({ copyState: 'choosing', page: null, destinationChanged: true });
+      await this.readDestination(
+        {
+          kind: 'outline',
+          notebookId: intent.notebookId,
+          parentPlacementId: intent.parentPlacementId,
+        },
+        undefined,
+        true,
+      );
     } else if (!this.lost(result.state)) {
       this.intent = null;
-      this.publish({ copyState: 'unavailable', reviewed: false });
+      this.publish({ copyState: 'unavailable' });
     }
   }
   dismissReadback() {
@@ -379,7 +399,7 @@ export class KnowledgeTransferVisit {
     )
       return;
     // The copy already exists. Releasing the receipt must never reopen the confirmed command.
-    this.publish({ receipt: null, copyState: 'dismissed', reviewed: false });
+    this.publish({ receipt: null, copyState: 'dismissed' });
   }
   async readCopied() {
     const receipt = this.value.receipt;

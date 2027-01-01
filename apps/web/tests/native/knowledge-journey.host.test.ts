@@ -752,7 +752,6 @@ nativeTest(
     await expect(page.getByRole('button', { name: text.reuseNotebook, exact: true })).toBeVisible();
     await page.getByRole('button', { name: text.reuseNotebook, exact: true }).click();
     await expect(page.getByText(text.reuseSeedTitle)).toBeVisible();
-    await knowledgeJourneyClick(page, copy.reviewDestination);
     const confirmCopy = page.getByRole('button', { name: copy.confirmCopy, exact: true });
     const destinationReview = page.getByRole('region', { name: text.reuseNotebook, exact: true });
     await destinationReview.getByText(m.knowledge_workspace_notebook_details(), { exact: true }).click();

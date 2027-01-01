@@ -715,7 +715,11 @@ Every public copy, including one started from a live URL, carries the displayed 
 `projectionSha256` as `expectedPublicationId` and `expectedProjectionSha256`. A 412 with `source_changed`
 retires the source reading, review and retained download. Read again at the original address and confirm
 a new copy. An exact citation stays closed if the same revision was republished under another publication.
-A destination structure conflict only calls for a fresh placement review. A generic denial or absence could
+The visible notebook, parent and copy scope form the review. Confirm the private copy there. A confirmed
+destination structure conflict drops the old confirmation and reads the same parent once. Check the revised
+destination before confirming again. A rejected continuation can restart once at that level. Missing parents
+never redirect the copy to the root. An uncertain result retains the original request for explicit retry.
+A generic denial or absence could
 describe the private destination, so it retires the transfer controls without claiming the public source
 disappeared. A source-only export refusal may retire that source reading. Session or reader replacement
 closes all old transfer controls and their retained bytes.
