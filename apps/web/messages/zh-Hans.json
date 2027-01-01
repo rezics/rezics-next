@@ -21865,7 +21865,7 @@
   "subject_classification_assessment_changes": "变更",
   "subject_classification_assessment_community_unavailable": "社区评估暂不可用。",
   "subject_classification_assessment_confirm": "确认撤回",
-  "subject_classification_assessment_conflict": "这项投票已在别处更改。重新加载后再编辑。",
+  "subject_classification_assessment_conflict": "这项投票已在别处更改。本次更改未保存。",
   "subject_classification_assessment_denied": "这项关联无法评估。",
   "subject_classification_assessment_discard": "放弃更改",
   "subject_classification_assessment_done": "返回标签列表",

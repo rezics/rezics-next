@@ -51,8 +51,9 @@ use that criterion again. See [personal questions](../../../services/kernel/src/
 To compare scores across books, open **My ratings → My questions**. The same link is available
 under **Ratings** in your Library records. Pick active or retired questions and search by the start
 of the name. Read the meaning before choosing between two questions called *Characterization*.
-You see your highest scores first. The count covers the answers shown on this page. Keep going if
-a page is empty and offers **Next page**.
+You see your highest scores first. The count covers the answers shown on this page. Book questions
+and score comparisons skip empty windows, checking up to four at a time. **Next page** continues
+a longer search.
 
 If a book becomes a series or merges into another book, the original answer stays separate. For
 example, a merged book can still have your 0 while the destination has your 8. Check the date,
@@ -265,8 +266,9 @@ Show the saved vote and flag together. Changing Support to Oppose or vice versa 
 false-positive flag. Point out the retained flag beside its checkbox so the reader can remove it
 without withdrawing the vote. Show both draft values before saving. Discarding restores both saved values.
 Confirm withdrawal of the whole answer. Keep an interrupted request distinct from the last read and
-retry only the original request. After a successful request on the work page, read the current slot
-and aggregate once.
+retry only the original request. After a successful request or a conflicting edit on the work page,
+read the current slot and aggregate once. Compare a conflicting vote and flag with the retained draft.
+A conflicting withdrawal never establishes who removed a ballot.
 A disclosed retained answer links to its original pair in My classification assessments when the
 private inventory is available. After a confirmed withdrawal and a fresh absent result, link to the
 inventory without selecting the former slot. Keep a pending withdrawal distinct from an absent answer.

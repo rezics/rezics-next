@@ -1,3 +1,7 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { UncertainPersonalAnswer } from '../../ratings/personal-questions/uncertain-answer';
+import { RatingConflictView } from './rating-conflict';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { PersonalDefinition, PersonalDirectoryPage } from '@rezics/client';
@@ -33,6 +37,7 @@ export type PersonalRetry = {
   bindingKey: string;
   action: Exclude<QuestionAction, { kind: 'read' }>;
   question: PersonalQuestion | null;
+  deferRead?: boolean;
 };
 type Props = {
   binding: SubjectPersonalLease;
@@ -97,9 +102,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const [confirm, setConfirm] = useState<'clear' | 'retire' | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [notice, setNotice] = useState('');
+  const [stale, setStale] = useState<Extract<QuestionAction, { kind: 'answer' | 'lifecycle' }>>();
   const [reload, setReload] = useState<{
     read: QuestionRead;
     acknowledged: boolean;
+    automatic?: boolean;
   }>();
   const [denied, setDenied] = useState<'denied' | 'saved-denied' | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -118,7 +125,8 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       active.current?.abort();
       active.current = null;
       setPending(false);
-      setReload({ read: { kind: 'read', state: section }, acknowledged: false });
+      setTrail(startTrail(undefined));
+      setReload({ read: { kind: 'read', state: section }, acknowledged: false, automatic: true });
     }
   }, [directory, prefix, section, step]);
   useLayoutEffect(() => {
@@ -136,6 +144,21 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
       previousFocus.current = null;
     }
   }, [confirm]);
+
+  function deny(saved: boolean) {
+    retry.current = null;
+    setStale(undefined);
+    setTrail(startTrail(undefined));
+    setDenied(saved ? 'saved-denied' : 'denied');
+    setQuestion(null);
+    setPage(undefined);
+    setCursor(undefined);
+    setPrefix('');
+    setSection('active');
+    setStep('list');
+    setLabel('');
+    setMeaning('');
+  }
 
   async function request(action: QuestionRead | PersonalRetry['action'], signal: AbortSignal): Promise<ReadResult> {
     const expected = { expectedReader: binding.reader, expectedCredential: credential };
@@ -163,38 +186,61 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     return result;
   }
 
-  async function send(action: QuestionRead | PersonalRetry['action'], acknowledged = false) {
+  useVisibleRead(reload, reload?.automatic && !disabled && !pending ? 0 : null, () => {
+    if (reload) void send(reload.read, reload.acknowledged);
+  });
+
+  async function send(action: QuestionRead | PersonalRetry['action'], acknowledged = false, destination = trail) {
     if (!binding.isCurrent() || active.current || disabled) return;
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
-    setNotice('');
+    if (action.kind !== 'read' || !action.questionId || !stale) {
+      setStale(undefined);
+      setNotice('');
+    }
     previousFocus.current = null;
     setConfirm(null);
     setUndo(false);
     setReload(undefined);
     if (action.kind !== 'read') retry.current = { credential, bindingKey: binding.key, action, question };
     let result: ReadResult;
+    let attempted = action;
     try {
-      result = await request(action, controller.signal);
+      if (action.kind === 'read' && !action.questionId) {
+        const turn = await readSparseWindows<ReadResult>({
+          cursor: action.cursor ?? null,
+          prior: destination.prior,
+          signal: controller.signal,
+          current: () => binding.isCurrent(),
+          read: (cursor, signal) => {
+            attempted = cursor ? { ...action, cursor } : action;
+            return request(attempted, signal);
+          },
+          next: (value) =>
+            (value.kind === 'page' || value.kind === 'directory') && !value.page.questions.length
+              ? value.page.next
+              : null,
+        });
+        result = turn.reason === 'cycle' ? { kind: 'unavailable' } : turn.value;
+      } else result = await request(action, controller.signal);
     } catch {
       result = { kind: action.kind === 'read' ? 'unavailable' : 'uncertain' };
     }
     if (controller.signal.aborted || !binding.isCurrent()) return;
     active.current = null;
     setPending(false);
-    if (result.kind === 'uncertain') return;
+    if (attempted.kind === 'read' && !attempted.questionId) {
+      setCursor(attempted.cursor);
+      setTrail(destination);
+    }
+    if (result.kind === 'uncertain') {
+      if (result.deferRead && retry.current) retry.current = { ...retry.current, deferRead: true };
+      return;
+    }
     retry.current = null;
     if (result.kind === 'denied' || result.kind === 'saved-denied') {
-      setDenied(acknowledged ? 'saved-denied' : result.kind);
-      setQuestion(null);
-      setPage(undefined);
-      setCursor(undefined);
-      setPrefix('');
-      setSection('active');
-      setStep('list');
-      setLabel('');
-      setMeaning('');
+      deny(acknowledged || result.kind === 'saved-denied');
       return;
     }
     if (result.kind === 'saved') {
@@ -210,6 +256,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
         if (!matches) setNotice(m.rating_personal_state_changed({}, options));
         else if (action.state === 'active') setNotice(m.rating_personal_restored({}, options));
         setSection('active');
+        setTrail(startTrail(undefined));
         setCursor(undefined);
       } else if (action.kind === 'answer') {
         const current = result.current.answer;
@@ -227,28 +274,24 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     if ((result.kind === 'page' || result.kind === 'directory') && action.kind === 'read') {
       if (result.kind === 'page' && action.questionId) {
         setQuestion(result.page.questions[0]!);
+        if (stale) setNotice(m.rating_conflict_notice({}, options));
         setStep('answer');
       } else {
         setPage(result.page);
-        setTrail(
-          action.cursor
-            ? advanceTrail(trail, cursor, action.cursor, trail.prior.includes(action.cursor) ? 'previous' : 'next')
-            : startTrail(undefined),
-        );
-        setCursor(action.cursor);
         setStep('list');
         setQuestion(null);
       }
       return;
     }
-    if (action.kind === 'read') {
+    if (attempted.kind === 'read') {
       setNotice(
         acknowledged ? m.rating_personal_saved({}, options) : m.subject_rating_control_unavailable({}, options),
       );
-      setReload({ read: action, acknowledged });
+      setReload({ read: attempted, acknowledged });
     } else if ((action.kind === 'answer' || action.kind === 'lifecycle') && result.kind === 'conflict') {
+      setStale(action);
       setNotice(m.rating_conflict_notice({}, options));
-      setReload({ read: { kind: 'read', questionId: action.questionId }, acknowledged: false });
+      setReload({ read: { kind: 'read', questionId: action.questionId }, acknowledged: false, automatic: true });
     } else setNotice(m.rating_personal_failed({}, options));
   }
 
@@ -264,7 +307,14 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     setStep('list');
     setQuestion(null);
     setPage(undefined);
-    void send({ kind: 'read', state, ...(search && { prefix: search }), ...(next && { cursor: next }) });
+    const destination = next
+      ? advanceTrail(trail, cursor, next, trail.prior.includes(next) ? 'previous' : 'next')
+      : startTrail(undefined);
+    void send(
+      { kind: 'read', state, ...(search && { prefix: search }), ...(next && { cursor: next }) },
+      false,
+      destination,
+    );
   }
   function save(units: number | null) {
     if (!question || (question.targetChanged && units !== null)) return;
@@ -294,12 +344,23 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     setConfirm(reason);
   }
 
-  const locked = pending || !!original;
+  const checking = pending || !!reload?.automatic;
+  const locked = checking || !!original;
   const answer = question?.answer;
   const retired = question?.lifecycle.state === 'retired';
   const retiredList = section === 'retired';
   const backToOverall = denied || question?.targetChanged || (step === 'list' && !retiredList);
-  const paged = !!cursor || !!page?.next;
+  const paged = trail.page !== 1 || !!page?.next;
+  const comparison =
+    !checking &&
+    !reload &&
+    question &&
+    stale?.kind === 'answer' &&
+    stale.questionId === question.id &&
+    edit === 'available' &&
+    (stale.units === null || (!retired && !question.targetChanged))
+      ? stale
+      : undefined;
   const sameName = page?.questions.filter((item) => item.label === question?.label).map((item) => item.id) ?? [];
   return (
     <>
@@ -333,6 +394,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 setReload(undefined);
                 setPage(undefined);
                 setCursor(undefined);
+                setStale(undefined);
                 setPrefix('');
               } else if (step === 'list') list(undefined, 'active');
               else list(cursor);
@@ -362,9 +424,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
               <p className="text-sm text-muted-foreground">{m.rating_personal_privacy({}, options)}</p>
               {question && (
                 <div className="space-y-1">
-                  <p className="whitespace-pre-wrap text-sm" dir="auto">
-                    {question.meaning}
-                  </p>
+                  {!comparison && (
+                    <p className="whitespace-pre-wrap text-sm" dir="auto">
+                      {question.meaning}
+                    </p>
+                  )}
                   {(paged || sameName.length > 1) && (
                     <ResourceIdentifier
                       label={m.rating_population_source_question({}, options)}
@@ -374,12 +438,12 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                   )}
                 </div>
               )}
-              {notice && (
+              {notice && !comparison && (
                 <p role="status" className="text-sm">
                   {notice}
                 </p>
               )}
-              {pending && (
+              {checking && (
                 <p role="status" className="text-sm">
                   {original
                     ? m.subject_rating_control_saving({}, options)
@@ -397,7 +461,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
               )}
               {original && !pending ? (
                 <div className="space-y-2">
-                  <p role="status">{m.realm_question_action_uncertain({}, options)}</p>
+                  <p role="status">
+                    {original.action.kind === 'create'
+                      ? m.realm_question_action_uncertain({}, options)
+                      : m.subject_rating_control_uncertain({}, options)}
+                  </p>
                   <p>
                     {original.action.kind === 'create'
                       ? original.action.label
@@ -415,11 +483,32 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                   {original.action.kind === 'create' && (
                     <p className="whitespace-pre-wrap text-sm">{original.action.meaning}</p>
                   )}
-                  <Button type="button" className="ui-control" onClick={() => void send(original.action)}>
-                    {m.subject_section_retry({}, options)}
-                  </Button>
+                  {original.action.kind === 'create' ? (
+                    <Button type="button" className="ui-control" onClick={() => void send(original.action)}>
+                      {m.subject_section_retry({}, options)}
+                    </Button>
+                  ) : (
+                    <UncertainPersonalAnswer
+                      current={() => binding.isCurrent() && retry.current === original}
+                      deferRead={original.deferRead}
+                      read={async (signal) => {
+                        if (original.action.kind === 'create') return { kind: 'unavailable' };
+                        const result = await request({ kind: 'read', questionId: original.action.questionId }, signal);
+                        return result.kind === 'directory' ? { kind: 'unavailable' } : result;
+                      }}
+                      denied={() => deny(false)}
+                      retry={() => void send(original.action)}
+                      label={
+                        original.action.kind === 'lifecycle'
+                          ? m.subject_section_retry({}, options)
+                          : original.action.units === null
+                            ? m.subject_rating_control_retry_clear({}, options)
+                            : m.subject_rating_control_retry_save({}, options)
+                      }
+                    />
+                  )}
                 </div>
-              ) : reload ? (
+              ) : reload?.automatic ? null : reload ? (
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
@@ -457,9 +546,11 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                   )}
                   {page.questions.length === 0 && (prefix || paged || retiredList) && (
                     <p role="status">
-                      {prefix || paged
-                        ? m.rating_personal_no_match({}, options)
-                        : m.rating_personal_retired_empty({}, options)}
+                      {page.next
+                        ? m.work_rating_directory_next({}, options)
+                        : prefix || paged
+                          ? m.rating_personal_no_match({}, options)
+                          : m.rating_personal_retired_empty({}, options)}
                     </p>
                   )}
                   <ul className="divide-y">
@@ -529,6 +620,23 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                     </Button>
                   )}
                 </>
+              ) : comparison && question ? (
+                <RatingConflictView
+                  conflict={{
+                    question: { ...question, revision: 1 },
+                    draft: { units: comparison.units },
+                    reading: 'ready',
+                  }}
+                  current={{ units: answer?.units ?? null }}
+                  locale={locale}
+                  onRead={() => void send({ kind: 'read', questionId: question.id })}
+                  onKeep={() => {
+                    setNotice('');
+                    setStale(undefined);
+                    heading.current?.focus();
+                  }}
+                  onSave={() => save(comparison.units)}
+                />
               ) : step === 'create' ? (
                 <>
                   <DefinitionTextField field="label" personal value={label} disabled={pending} onChange={setLabel} />

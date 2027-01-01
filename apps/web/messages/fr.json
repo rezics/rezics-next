@@ -21865,7 +21865,7 @@
   "subject_classification_assessment_changes": "Modifications",
   "subject_classification_assessment_community_unavailable": "Avis de la communauté indisponible.",
   "subject_classification_assessment_confirm": "Confirmer le retrait",
-  "subject_classification_assessment_conflict": "Ce vote a changé ailleurs. Rechargez-le avant de modifier à nouveau.",
+  "subject_classification_assessment_conflict": "Ce vote a été modifié ailleurs. Votre modification n’a pas été enregistrée.",
   "subject_classification_assessment_denied": "Cette association ne peut pas être évaluée.",
   "subject_classification_assessment_discard": "Annuler les modifications",
   "subject_classification_assessment_done": "Retour aux tags",

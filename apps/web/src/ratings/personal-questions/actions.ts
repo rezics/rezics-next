@@ -1,6 +1,7 @@
 import type { KernelClient, PersonalQuestionPage } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { admitRatingRetryAfter } from '../../features/pages/rating-retry-admission';
 import { validVoteRevision } from '../question-contract';
 import { createOwnVoteClient } from '../own-votes/transport';
 import type { SessionEnv } from '../../session/client';
@@ -24,7 +25,8 @@ type Request = ExpectedReader & { targetId: string; action: QuestionAction };
 export type QuestionResult =
   | { kind: 'page'; page: PersonalQuestionPage }
   | { kind: 'saved'; questionId: string; current: PersonalQuestion | null }
-  | { kind: 'unavailable' | 'denied' | 'saved-denied' | 'conflict' | 'uncertain' | 'rejected' };
+  | { kind: 'uncertain'; deferRead?: boolean }
+  | { kind: 'unavailable' | 'denied' | 'saved-denied' | 'conflict' | 'rejected' };
 
 function id(value: unknown): value is string {
   return (
@@ -90,7 +92,7 @@ async function resolvePersonalQuestions(
       if (action.kind === 'create') {
         const result = await questions.post({ label: action.label, meaning: action.meaning }, options);
         if (result.status === 201 && id(result.data?.id)) selected = result.data.id;
-        else return failure(result.status);
+        else return failure(result);
       } else if (action.kind === 'lifecycle') {
         const result = await questions({ questionId: action.questionId }).lifecycle.put(
           { state: action.state, expectedLifecycleRevision: action.expectedLifecycleRevision },
@@ -103,7 +105,7 @@ async function resolvePersonalQuestions(
           result.data.lifecycle.revision === action.expectedLifecycleRevision + 1
         )
           selected = action.questionId;
-        else return failure(result.status);
+        else return failure(result);
       } else {
         const result = await questions({ questionId: action.questionId }).answers({ targetId }).put(
           {
@@ -116,7 +118,7 @@ async function resolvePersonalQuestions(
         // A formerly valid work may have changed type. Read its exact slot before offering another edit.
         if (result.status === 400) return { kind: 'conflict' };
         if (result.status !== 200 || result.data?.revision !== (action.expectedRevision ?? 0) + 1)
-          return failure(result.status);
+          return failure(result);
         selected = action.questionId;
       }
     } catch {
@@ -136,8 +138,7 @@ async function resolvePersonalQuestions(
   try {
     const { status, data } = await questions.get({ query, headers: { authorization }, fetch });
     // A newly merged Book can lose this exact read after the account already accepted the change.
-    if (status === 401 || status === 403 || status === 404)
-      return { kind: selected ? 'saved-denied' : 'denied' };
+    if (status === 401 || status === 403 || status === 404) return { kind: selected ? 'saved-denied' : 'denied' };
     if (
       status === 200 &&
       data &&
@@ -175,10 +176,13 @@ async function resolvePersonalQuestions(
   return selected ? { kind: 'saved', questionId: selected, current: null } : { kind: 'unavailable' };
 }
 
-function failure(status: number): QuestionResult {
+function failure(result: { status: number }): QuestionResult {
+  const { status } = result;
+  const headers = 'headers' in result ? result.headers : undefined;
   if (status === 409) return { kind: 'conflict' };
   if (status === 401 || status === 403 || status === 404) return { kind: 'denied' };
   if (status === 400 || status === 422) return { kind: 'rejected' };
+  if (status === 429 || admitRatingRetryAfter(headers) !== undefined) return { kind: 'uncertain', deferRead: true };
   return { kind: 'uncertain' };
 }
 

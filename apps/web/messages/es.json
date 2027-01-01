@@ -21865,7 +21865,7 @@
   "subject_classification_assessment_changes": "Cambios",
   "subject_classification_assessment_community_unavailable": "La valoración de la comunidad no está disponible.",
   "subject_classification_assessment_confirm": "Confirmar retirada",
-  "subject_classification_assessment_conflict": "Este voto cambió en otro lugar. Vuelve a cargarlo antes de editarlo otra vez.",
+  "subject_classification_assessment_conflict": "Este voto cambió en otro lugar. Tu cambio no se guardó.",
   "subject_classification_assessment_denied": "Esta asociación no se puede valorar.",
   "subject_classification_assessment_discard": "Descartar cambios",
   "subject_classification_assessment_done": "Volver a las etiquetas",

@@ -1,3 +1,4 @@
+import type { ClassificationWindow } from './subject-classification-window';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronDown } from 'lucide-react';
 import { IdentifierDetail } from '../../resource-identifier';
@@ -12,7 +13,17 @@ import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../../ratings/own-
 import { ownClassificationsHref } from '../../ratings/own-classifications/link';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { typeExtends } from '@rezics/definitions/contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -171,6 +182,7 @@ type DetailProps = {
 };
 
 type Result = {
+  conflict?: ClassificationCommand['operands'] | undefined;
   snapshot: ClassificationAssessmentSnapshot;
   busy: boolean;
   onCommand: (command: ClassificationCommand) => void;
@@ -178,6 +190,7 @@ type Result = {
 };
 
 function Ballot({
+  conflict,
   snapshot,
   busy,
   withdrawn,
@@ -190,8 +203,9 @@ function Ballot({
   const o = localeOptions(locale);
   const own = snapshot.own;
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
-  const [choice, setChoice] = useState(current?.assessment ?? null);
-  const [flag, setFlag] = useState(current?.falsePositive ?? false);
+  const initial = conflict?.kind === 'set' ? conflict : current;
+  const [choice, setChoice] = useState(initial?.assessment ?? null);
+  const [flag, setFlag] = useState(initial?.falsePositive ?? false);
   const [withdrawing, setWithdrawing] = useState(false);
   const withdraw = useRef<HTMLButtonElement>(null);
   const uncertain = snapshot.command?.kind === 'uncertain';
@@ -351,7 +365,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
     if (document.activeElement === document.body) closeButton.current?.focus({ preventScroll: true });
   }, [props.busy, snapshot]);
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
-  const withdrawn = requestedWithdrawal && own.kind === 'absent';
+  const withdrawn = requestedWithdrawal && !props.conflict && own.kind === 'absent';
   if (
     !sameClassificationAssociation(snapshot.identity, association) ||
     reader.reader !== snapshot.reader ||
@@ -397,6 +411,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
           {props.workTag
             ? props.workTag.meaning
             : conceptMeaning(reader, association, locale, props.spoilerThreshold ?? 0)}
+          {props.conflict && current && <p role="status">{m.subject_classification_assessment_conflict({}, o)}</p>}
           {reader.session === 'signed-out' ? (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -422,11 +437,13 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
           ) : (
             <div role="status">
               {ownStatusText(own, locale)}
-              {reader.reader && (own.kind === 'unavailable' || own.kind === 'conflict' || own.kind === 'stale') && (
-                <Button className={actionClass} type="button" variant="link" onClick={onRetry}>
-                  {m.own_classifications_readback({}, o)}
-                </Button>
-              )}
+              {reader.reader &&
+                snapshot.command?.kind !== 'conflict' &&
+                (own.kind === 'unavailable' || own.kind === 'conflict' || own.kind === 'stale') && (
+                  <Button className={actionClass} type="button" variant="link" onClick={onRetry}>
+                    {m.own_classifications_readback({}, o)}
+                  </Button>
+                )}
             </div>
           )}
           <AggregateResult aggregate={snapshot.aggregate} locale={locale} />
@@ -672,7 +689,44 @@ function SubjectClassificationRows(
     () => ({}),
     [props.related, definitions, props.spoilerThreshold, reader?.session, reader?.csrfToken],
   );
+  const visibleRows = useCallback(
+    (property?: string, result?: ClassificationWindow) => {
+      const related = result?.related ?? props.related;
+      const supplied = property ? { [property]: result?.statements ?? [] } : subject.statements;
+      return Object.entries(supplied).flatMap(([property, items]) => {
+        if (!classificationProperty(definitions, subject.type, property)) return [];
+        const propertyLabel = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
+        const statements = (items ?? []) as unknown as Stmt[];
+        return (subject.relationCounts ? statements : bestRank(statements)).flatMap((statement) => {
+          if (
+            statement.property.id !== property ||
+            statement.value.type !== 'value' ||
+            typeof statement.value.content !== 'string'
+          )
+            return [];
+          const target = pageText(related[statement.value.content]?.labels, locale).text;
+          if (!propertyLabel.trim() || !target.trim()) return [];
+          const label = `${propertyLabel} · ${target}`;
+          const binding = bindDisclosedClassificationAssociation({
+            subjectId: subject.id,
+            contextId: subject.context,
+            statement,
+            related,
+            spoilerThreshold: props.spoilerThreshold,
+          });
+          if ('kind' in binding) return [];
+          return [{ statement, label }];
+        });
+      });
+    },
+    [subject, props.related, definitions, locale, props.spoilerThreshold],
+  );
+  const empty = useCallback(
+    (property: string, result: ClassificationWindow) => !visibleRows(property, result).length,
+    [visibleRows],
+  );
   const browser = useClassificationBrowser({
+    empty,
     subject,
     locale,
     source,
@@ -694,32 +748,7 @@ function SubjectClassificationRows(
     : [];
   const { page, result } = browser;
   const related = result?.related ?? props.related;
-  const supplied = page ? { [page.property]: result?.statements ?? [] } : subject.statements;
-  const rows = Object.entries(supplied).flatMap(([property, items]) => {
-    if (!classificationProperty(definitions, props.subject.type, property)) return [];
-    const propertyLabel = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
-    const statements = (items ?? []) as unknown as Stmt[];
-    return (props.subject.relationCounts ? statements : bestRank(statements)).flatMap((statement) => {
-      if (
-        statement.property.id !== property ||
-        statement.value.type !== 'value' ||
-        typeof statement.value.content !== 'string'
-      )
-        return [];
-      const target = pageText(related[statement.value.content]?.labels, locale).text;
-      if (!propertyLabel.trim() || !target.trim()) return [];
-      const label = `${propertyLabel} · ${target}`;
-      const binding = bindDisclosedClassificationAssociation({
-        subjectId: subject.id,
-        contextId: props.subject.context,
-        statement,
-        related,
-        spoilerThreshold: props.spoilerThreshold,
-      });
-      if ('kind' in binding) return [];
-      return [{ statement, label }];
-    });
-  });
+  const rows = visibleRows(page?.property, result);
   if (!rows.length && !fields.length) return null;
   const peers = identityPeers(
     rows,

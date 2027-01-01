@@ -21865,7 +21865,7 @@
   "subject_classification_assessment_changes": "変更",
   "subject_classification_assessment_community_unavailable": "コミュニティの評価は現在表示できません。",
   "subject_classification_assessment_confirm": "撤回を確定",
-  "subject_classification_assessment_conflict": "この票は別の場所で変わりました。編集する前に再読み込みしてください。",
+  "subject_classification_assessment_conflict": "別の場所で投票内容が変わりました。今回の変更は保存されていません。",
   "subject_classification_assessment_denied": "この関連付けは評価できません。",
   "subject_classification_assessment_discard": "変更を破棄",
   "subject_classification_assessment_done": "タグ一覧に戻る",

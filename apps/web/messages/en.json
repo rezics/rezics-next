@@ -21865,7 +21865,7 @@
   "subject_classification_assessment_changes": "Changes",
   "subject_classification_assessment_community_unavailable": "Community assessment unavailable.",
   "subject_classification_assessment_confirm": "Confirm withdrawal",
-  "subject_classification_assessment_conflict": "This ballot changed elsewhere. Reload it before editing again.",
+  "subject_classification_assessment_conflict": "This ballot changed elsewhere. Your change wasn’t saved.",
   "subject_classification_assessment_denied": "This association cannot be assessed.",
   "subject_classification_assessment_discard": "Discard changes",
   "subject_classification_assessment_done": "Back to tags",

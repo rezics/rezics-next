@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { ConceptMeaningReader } from '../catalogue/source-concept-explorer';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -29,6 +30,7 @@ export function useClassificationAssessmentVisit(
 ) {
   const [snapshot, setSnapshot] = useState(() => emptyClassificationSnapshot(session, identity, reader));
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState<ClassificationCommand['operands']>();
   const generation = useRef(0);
   const sending = useRef(false);
 
@@ -53,17 +55,23 @@ export function useClassificationAssessmentVisit(
     };
   }, []);
 
+  useVisibleRead(snapshot.command, snapshot.command?.kind === 'conflict' ? 0 : null, () => void refresh());
+
   async function send(command: ClassificationCommand) {
     if (sending.current || !commandMatchesVisit(command, { identity, reader, csrfToken })) return;
     sending.current = true;
     setBusy(true);
+    setConflict(undefined);
     const visit = ++generation.current;
     const next = await dispatchClassificationCommand(snapshot, command, transport);
     if (generation.current !== visit) return;
     sending.current = false;
     setBusy(false);
     if (next.command?.kind === 'accepted' || next.command?.kind === 'pending') await refresh();
-    else setSnapshot(next);
+    else {
+      if (next.command?.kind === 'conflict') setConflict(next.command.command.operands);
+      setSnapshot(next);
+    }
   }
 
   function retry() {
@@ -72,5 +80,5 @@ export function useClassificationAssessmentVisit(
     else if (!sending.current) void refresh();
   }
 
-  return { snapshot, busy, onCommand: send, onRetry: retry };
+  return { snapshot, busy, conflict, onCommand: send, onRetry: retry };
 }

@@ -21865,7 +21865,7 @@
   "subject_classification_assessment_changes": "Änderungen",
   "subject_classification_assessment_community_unavailable": "Die Bewertung der Community ist nicht verfügbar.",
   "subject_classification_assessment_confirm": "Rücknahme bestätigen",
-  "subject_classification_assessment_conflict": "Diese Stimme wurde an anderer Stelle geändert. Lade sie neu, bevor du sie wieder bearbeitest.",
+  "subject_classification_assessment_conflict": "Diese Stimme wurde an anderer Stelle geändert. Deine Änderung wurde nicht gespeichert.",
   "subject_classification_assessment_denied": "Diese Zuordnung kann nicht bewertet werden.",
   "subject_classification_assessment_discard": "Änderungen verwerfen",
   "subject_classification_assessment_done": "Zurück zu den Tags",
