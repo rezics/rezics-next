@@ -209,6 +209,10 @@ bun --no-env-file examples/assets/shop.ts credit --order "$SALE" --revision "$RE
 bun --no-env-file examples/assets/shop.ts sales
 ```
 
+The `pageSummary` covers only the returned orders and settlement unit. Compare `paid` less
+`refunded` with `net`, and `fee` plus `proceeds` with that same net amount. Keep
+`projectedShare` separate from `settledShare`. For another page use `sales --before "$NEXT"`.
+Each order has its own revision and payout references. Re-read changed orders before reporting.
 Inspect `ownShare` for the seller's part of the proceeds and `transactions` for a settled payout.
 
 ## Submit and sign a release

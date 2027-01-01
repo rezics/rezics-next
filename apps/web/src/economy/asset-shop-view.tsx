@@ -26,6 +26,7 @@ import {
   matchingPurchases,
   PurchaseFilter,
   ShopReceipt,
+  SellerReport,
   supportFacts,
 } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
@@ -459,6 +460,7 @@ export function AssetShop({
             <div inert={busy} className="space-y-3">
               {history ? (
                 <>
+                  {selling && page.orders.length > 0 && <SellerReport page={page} locale={locale} />}
                   {!selling && (page.orders.length > 1 || purchaseQuery || before || page.next) && (
                     <PurchaseFilter value={purchaseQuery} change={setPurchaseQuery} />
                   )}

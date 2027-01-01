@@ -3,7 +3,13 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { downloadShopFile, uploadShopFile } from './shop-transfer.ts';
 import { parseArgs } from 'node:util';
-import { createKernelClient, reviewedLines, type ShopProposal, type ShopSubmissionPage } from '@rezics/client';
+import {
+  createKernelClient,
+  reviewedLines,
+  sellerSummary,
+  type ShopProposal,
+  type ShopSubmissionPage,
+} from '@rezics/client';
 
 class ShopError extends Error {}
 
@@ -197,7 +203,10 @@ async function run() {
     case 'sales': {
       only('before');
       const query = values.before === undefined ? {} : { before: required(values.before, uuid, 'before') };
-      if (action === 'sales') return result(await shop.sales.get({ query }));
+      if (action === 'sales') {
+        const page = result(await shop.sales.get({ query }));
+        return { ...page, pageSummary: sellerSummary(page) };
+      }
       const page = result(await shop.get({ query }));
       if (action === 'browse') return page;
       return { assetId: page.assetId, orders: page.orders, next: page.next };

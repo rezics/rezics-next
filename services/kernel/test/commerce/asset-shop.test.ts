@@ -6,6 +6,7 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAssetShop } from '../../src/composition/asset-shop.ts';
 import { periodEnds } from '../../src/commerce/subscription-period.ts';
 import { readAssetShopConfig } from '../../src/composition/asset-shop.ts';
+import { previewSharing } from '../../src/commerce/asset-sharing-preview.ts';
 import { requestAssetChanges, reviewPage } from '../../src/commerce/asset-review.ts';
 import { prepareStock } from '../../scripts/asset-shop-catalogue.ts';
 import { assetSaleFixture } from '../economy/fixtures/asset-sale-native.ts';
@@ -344,6 +345,60 @@ test('partner consent requires the same proposal and upload retries cannot mutat
   ).toEqual([{ body: bytes }]);
   await expect(shop.publish(seller(), command)).rejects.toMatchObject({ code: 'not_found' });
   await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
+});
+
+test('sharing previews keep gift decisions and household seats independent of actual licence access', async () => {
+  const { inventory, shop, other } = await fixture();
+  const item = inventory.offers[0]!;
+  const { offer, benefit } = previewSharing(item);
+  const gift = {
+    offer,
+    benefit,
+    kind: 'gift',
+    eligible: true,
+    expiresAt: 3,
+    recipientEligible: true,
+    recipientAlreadyOwns: false,
+  };
+  expect(
+    previewSharing(item, {
+      ...gift,
+      events: [
+        { at: 1, action: 'refund' },
+        { at: 2, action: 'accept' },
+      ],
+    }),
+  ).toMatchObject({
+    giftingAvailable: false,
+    preview: [{ state: 'refunded' }, { state: 'refunded', blocked: 'no_pending_gift' }],
+  });
+  expect(previewSharing(item, { ...gift, events: [{ at: 3, action: 'accept' }] })).toMatchObject({
+    preview: [{ state: 'expired' }],
+  });
+  const members = [
+    { child: false, guardianAllows: true },
+    { child: true, guardianAllows: true },
+  ];
+  const events = [
+    { member: 0, action: 'start' },
+    { member: 1, action: 'start' },
+    { member: 0, action: 'leave' },
+    { member: 1, action: 'start' },
+    { member: 1, action: 'block' },
+  ];
+  expect(
+    previewSharing(item, { offer, benefit, kind: 'household', eligible: true, members, concurrentCopies: 1, events }),
+  ).toMatchObject({
+    householdAvailable: false,
+    preview: [
+      { saveSlot: 0 },
+      { blocked: 'all_copies_in_use' },
+      { active: false },
+      { saveSlot: 1, active: true },
+      { saveSlot: 1, active: false },
+    ],
+  });
+  expect((await shop.page(other(), false)).offers.some((row) => row.owned)).toBe(false);
 });
 
 test('one private support case follows the order through a credit and refund without moving funds itself', async () => {

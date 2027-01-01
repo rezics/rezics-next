@@ -4,7 +4,7 @@ import { economyHref } from './address';
 import { formatEconomyAmount } from './amount';
 import type { ShopPage } from './asset-shop';
 
-type LibraryOfferPage = Pick<ShopPage, 'assetId' | 'scale'> & { rows: ReturnType<typeof libraryOffers> };
+export type LibraryOfferPage = Pick<ShopPage, 'assetId' | 'scale'> & { rows: ReturnType<typeof libraryOffers> };
 
 export function LibraryOfferList({ locale, page }: { locale: string; page: LibraryOfferPage }) {
   const units = (value: string) => formatEconomyAmount(locale, value, page.scale);

@@ -229,6 +229,32 @@ Buyers review the original subtotal, savings, net amount and terms. Resubmit the
 checkout. When a code is invalid, exhausted or worse than the automatic discount, get a fresh
 quote without it. A returned order never replenishes the campaign budget.
 
+### Compare market proposals and reconcile sales
+
+From `services/kernel`, compare up to eight independently authored test definitions offline.
+Each named directory must contain its own private `store.json` with the intended unit, prices
+and campaigns. Use the same release, files, licence and dependencies in every definition.
+Each price is expressed in that definition's minor units.
+
+```sh
+bun scripts/asset-shop-pricing.ts --market TW="$TW_STOCK" --market DE="$DE_STOCK" \
+  --id festival-kit --code QUAY10 --return quay-locale --at 2027-01-01T00:00:00.000Z
+```
+
+The preview uses the native package and promotion rules. Repeat `--owned OFFER` for existing
+licences and `--sale OFFER,BASIS_POINTS,UTC_START,UTC_END` to simulate scheduled prices.
+Use millisecond UTC timestamps. The initial buyer has unused campaign limits and no membership.
+A simulated full line return reports the paid units and requotes the original selection without
+a code, preserving the remaining licences and campaign use. An invalid code or conflicting
+selection blocks the comparison. The output omits a checkout token.
+
+The labels have no authority to route buyers or infer residence. A configured shop still settles
+in exactly one unit. No conversion, FX rate or campaign capacity is reserved by the preview.
+For actual seller orders, open **Sales on this page** or read the CLI `sales` page summary.
+Check list price less discount against paid units, then subtract refunds to reconcile the fee and
+creator proceeds. Check settled shares against each order's own Wallet payouts. Held shares are
+projections. Only sales on the current page are included. Paid membership periods are separate.
+
 ## Manage subscriptions
 
 Open **Subscriptions** in the Wallet shop or use the [typed commands](../../../examples/assets/SHOP.md#subscribe-and-claim-a-release).
@@ -325,6 +351,35 @@ A single expiry per file would conflate a temporary licence with a separate clai
 The references cover documented behaviour and source only. The
 [Web example](../../../apps/web/src/stories/commerce/economy/shop-records.stories.tsx)
 uses synthetic reads with all command and file capabilities disabled.
+
+## Evaluate proposed gift and household rules
+
+The development shop currently grants no gifts or household access. The operator can compare
+hypothetical outcomes without involving accounts, messaging, money, saves or file delivery.
+Neither a personal [loan](../library/loans.md) nor a workspace seat supplies such rights.
+From `services/kernel`, identify a test offer and its benefit fingerprint first.
+
+```sh
+bun scripts/asset-shop-sharing.ts --stock "$DIRECTORY" --id quay-chime
+bun scripts/asset-shop-sharing.ts --stock "$DIRECTORY" --id quay-chime --scenario "$SCENARIO"
+```
+
+Prepare a private JSON file with that `offer`, its `benefit`, a proposed `eligible` boolean and
+one scenario from the [preview contract](../../../services/kernel/src/commerce/asset-sharing-preview.ts).
+Use synthetic values only.
+
+- For `kind: "gift"`, supply `recipientEligible`, `recipientAlreadyOwns`, an exclusive
+  `expiresAt` and ordered `events` with integer `at` and `action`. Try `accept`, `decline`,
+  `refund` or `inspect`. Refund models an already returned payment before acceptance. It
+  never initiates a refund. A completed gift cannot answer another pending-gift action.
+- For `kind: "household"`, supply `concurrentCopies` and synthetic `members` with `child`
+  and `guardianAllows` flags. Each event has a zero-based `member` and a `start`, `stop`,
+  `block` or `leave` action. Compare one busy copy, a blocked child and a departing member.
+  A member keeps a distinct simulated save slot after releasing a session.
+
+The preview never creates an invitation, membership, managed save or right. Active rules for
+eligible releases, recipients, age and consent checks, expiry, concurrency, refunds and
+revocation require a separate product decision.
 
 ## Get order support
 
