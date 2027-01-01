@@ -2658,7 +2658,7 @@
   "books_discovery_unhide": "重新显示",
   "books_discovery_unpin": "取消置顶「{label}」",
   "bulk_operation_cancel_effect": "取消会尽可能停止剩余工作。已经做出的更改会保留。",
-  "bulk_operation_cancelled": "已请求取消。请再次查看当前进度。",
+  "bulk_operation_cancelled": "已请求取消。",
   "bulk_operation_collection": "收藏集",
   "bulk_operation_empty_completed": "此已完成的操作在本页没有结果。",
   "bulk_operation_empty_page": "本页还没有结果。",

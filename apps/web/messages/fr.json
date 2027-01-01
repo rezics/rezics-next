@@ -2658,7 +2658,7 @@
   "books_discovery_unhide": "Réafficher",
   "books_discovery_unpin": "Détacher « {label} »",
   "bulk_operation_cancel_effect": "L’annulation arrête le travail restant lorsque cela est possible. Les modifications déjà effectuées sont conservées.",
-  "bulk_operation_cancelled": "Annulation demandée. Vérifiez à nouveau pour connaître la progression actuelle.",
+  "bulk_operation_cancelled": "Annulation demandée.",
   "bulk_operation_collection": "Collection",
   "bulk_operation_empty_completed": "Cette opération terminée n’a aucun résultat sur cette page.",
   "bulk_operation_empty_page": "Aucun résultat sur cette page pour le moment.",

@@ -2658,7 +2658,7 @@
   "books_discovery_unhide": "Wieder anzeigen",
   "books_discovery_unpin": "„{label}“ lösen",
   "bulk_operation_cancel_effect": "Der Abbruch stoppt die verbleibende Arbeit, wo das möglich ist. Bereits vorgenommene Änderungen bleiben bestehen.",
-  "bulk_operation_cancelled": "Abbruch angefordert. Prüfen Sie erneut, um den aktuellen Fortschritt zu sehen.",
+  "bulk_operation_cancelled": "Abbruch angefordert.",
   "bulk_operation_collection": "Sammlung",
   "bulk_operation_empty_completed": "Dieser abgeschlossene Vorgang hat auf dieser Seite keine Ergebnisse.",
   "bulk_operation_empty_page": "Auf dieser Seite gibt es noch keine Ergebnisse.",

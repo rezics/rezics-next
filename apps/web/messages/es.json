@@ -2658,7 +2658,7 @@
   "books_discovery_unhide": "Volver a mostrar",
   "books_discovery_unpin": "Desfijar «{label}»",
   "bulk_operation_cancel_effect": "La cancelación detiene el trabajo pendiente cuando es posible. Los cambios ya realizados se mantienen.",
-  "bulk_operation_cancelled": "Cancelación solicitada. Vuelve a comprobar el progreso actual.",
+  "bulk_operation_cancelled": "Cancelación solicitada.",
   "bulk_operation_collection": "Colección",
   "bulk_operation_empty_completed": "Esta operación completada no tiene resultados en esta página.",
   "bulk_operation_empty_page": "Todavía no hay resultados en esta página.",

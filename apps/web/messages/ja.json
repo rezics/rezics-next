@@ -2658,7 +2658,7 @@
   "books_discovery_unhide": "再表示",
   "books_discovery_unpin": "「{label}」の固定を解除",
   "bulk_operation_cancel_effect": "キャンセルすると、可能な範囲で残りの処理が止まります。すでに行った変更はそのまま残ります。",
-  "bulk_operation_cancelled": "キャンセルを要求しました。現在の進捗を、もう一度確認してください。",
+  "bulk_operation_cancelled": "キャンセルを要求しました。",
   "bulk_operation_collection": "コレクション",
   "bulk_operation_empty_completed": "この完了した操作には、このページに結果がありません。",
   "bulk_operation_empty_page": "このページには、まだ結果がありません。",

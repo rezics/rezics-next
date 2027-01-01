@@ -2658,7 +2658,7 @@
   "books_discovery_unhide": "다시 표시",
   "books_discovery_unpin": "{label} 고정 해제",
   "bulk_operation_cancel_effect": "취소하면 가능한 범위에서 남은 작업이 중지됩니다. 이미 적용된 변경은 유지됩니다.",
-  "bulk_operation_cancelled": "취소를 요청했습니다. 현재 진행 상황을 다시 확인하세요.",
+  "bulk_operation_cancelled": "취소를 요청했습니다.",
   "bulk_operation_collection": "컬렉션",
   "bulk_operation_empty_completed": "완료된 이 작업의 결과가 이 페이지에 없습니다.",
   "bulk_operation_empty_page": "이 페이지에는 아직 결과가 없습니다.",
