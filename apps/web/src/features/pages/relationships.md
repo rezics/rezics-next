@@ -22,6 +22,12 @@ returns keep their requested window. Changing the viewer, query or group retires
 Rate limits, refused or malformed results and repeated positions stop the turn. A fresh continuation
 after the bound remains available as a deliberate next step.
 
+The [Subject view loader](subject-frame-model.ts) fills a selected, released Contents or Editions list
+for books and manga before returning the composed window. A selected Global collection list uses
+its own bounded endpoint. These reads stop at the first row or after three more native windows,
+without selecting among unrequested groups or following a different Context or release.
+The overview is read once. The general relationship reader handles its own continuations.
+
 The [Connections window](subject-connections-window.ts) keeps eight addresses per group.
 One visible turn can follow three concealed-only addresses per group. At most three groups can be open.
 Each successor is an ordinary bounded read for that group. It checks the same Subject, release,
