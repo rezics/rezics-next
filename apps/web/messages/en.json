@@ -6330,6 +6330,7 @@
   "erasure_completed_at": "Routine data removal finished",
   "erasure_denied": "You do not currently have permission to see this account’s deletion progress. This does not tell us whether data removal has finished.",
   "erasure_details": "Technical status details",
+  "erasure_following": "Checking for updates while this page is open.",
   "erasure_frontier_no": "No work that started before deletion is reported as still pending.",
   "erasure_frontier_yes": "Some service work started before deletion still needs to finish or be confirmed.",
   "erasure_late_no": "No items found after deletion are reported as awaiting removal.",

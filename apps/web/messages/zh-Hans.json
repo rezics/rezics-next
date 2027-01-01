@@ -6330,6 +6330,7 @@
   "erasure_completed_at": "常规数据删除完成时间",
   "erasure_denied": "您目前没有权限查看此账号的删除进度。这无法说明数据是否已删除完毕。",
   "erasure_details": "技术状态详情",
+  "erasure_following": "此页面打开期间会自动检查进度。",
   "erasure_frontier_no": "没有报告在删除前开始的工作仍待处理。",
   "erasure_frontier_yes": "部分在删除前开始的服务工作仍需完成，或确认其完成情况。",
   "erasure_late_no": "没有报告在删除后发现的项目仍待移除。",

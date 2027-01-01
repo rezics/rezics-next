@@ -83,7 +83,7 @@ const ready = (value: ErasureStatus): Page => ({
   viewerId: '019a0000-0000-7000-8000-000000000002',
   value,
 });
-export const Pending: Story = { args: { page: ready(value) } };
+export const Pending: Story = { args: { page: ready(value), following: true } };
 export const ReviewPending: Story = {
   args: {
     page: ready({
@@ -98,17 +98,14 @@ export const ReviewPending: Story = {
         'delivery-records-' + 'a'.repeat(47),
       ],
     }),
-    reload: fn(),
+    following: true,
   },
-  play: async ({ canvasElement, args, userEvent }) => {
+  play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
-    const refresh = main.getByRole('button', { name: m.erasure_reload() });
+    await expect(main.getByText(m.erasure_following())).toBeVisible();
     const progress = main.getByRole('region', { name: m.erasure_title() });
     await expect(within(progress).getByText(m.erasure_not_reported())).toBeVisible();
-    expect(args.reload).not.toHaveBeenCalled();
-    refresh.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(args.reload).toHaveBeenCalledTimes(1);
+    await expect(main.queryByRole('button', { name: m.erasure_reload() })).not.toBeInTheDocument();
   },
 };
 export const MissingParticipantProof: Story = {
