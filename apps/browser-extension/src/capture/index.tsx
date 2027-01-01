@@ -268,7 +268,7 @@ export function Capture({
 
               <section className="stack" hidden={view !== 'subjects'}>
                 <h1>Find a Subject</h1>
-                <Subjects webOrigin={webOrigin} />
+                <Subjects webOrigin={webOrigin} active={active && view === 'subjects' && !current} />
               </section>
             </>
           )}

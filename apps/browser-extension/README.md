@@ -75,7 +75,7 @@ Keep the selection bar above rows and sets accessible. **Clear** focuses the hea
 
 ## Finding saved work
 
-**Web clipper → Subjects → Search this device** finds saved conversations by title or source,
+**Web clipper → Subjects** finds saved conversations by title or source,
 clips and private notes. Temporary imports stay separate. **Look up** sends the query to REZICS.
 
 In [Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey),
@@ -85,7 +85,7 @@ page. Return to **Conversations** page two, open **Old ferry steps** and return 
 
 [Related](src/capture/related.tsx) pages clips by cursor. It scans the [conversation index](src/library-store.ts)
 by descending save time and ID, yielding every 64 summaries and stopping at match 21.
-Editing cancels the search. Rerun for new saves.
+Editing cancels the previous search. Local results follow the query and changes from other windows.
 
 [Message search](src/message-choice.tsx) shows eight per page by number (`#10`), speaker or phrase.
 Branch, comparison and context previews use the reviewed numbering. Trace answer nine in
@@ -143,7 +143,13 @@ background listener. Closing Connect leaves the file for manual removal.
 Try [passage search and Read later](../../docs/products/applications/connect.md#resume-an-article-offline).
 The side panel and `index.html?clips` share [IndexedDB](src/capture/saved.ts).
 Create clips, sets, selections and all three clip indexes together. The tab opens saved
-material only. During capture, one index lookup compares the exact source address,
+material only. After a write commits, [Connect](src/device-changes.ts) broadcasts only the affected
+store name. A duplicate check without a write sends nothing. Other windows coalesce changes, wait
+while hidden and reread the current page with its filters. A clean open clip follows its saved
+revision. A competing edit leaves the draft intact and requires a decision. Account transfers,
+exports and searches on the Web still need a separate request.
+
+During capture, one index lookup compares the exact source address,
 mode and saved Markdown. Keep the original title searchable after a rename. No read
 fetches the source page.
 
@@ -231,7 +237,7 @@ A rare phrase can require reading every clip. Changing the phrase cancels the
 previous scan. There is no persistent text index.
 
 Call `openMatch(port, search, row)` with the same search to verify the copy
-and set revisions. Refresh changed results or choose the set again. Only the
+and set revisions. Retry a failed read or choose a changed set again. Only the
 open copy retains offsets for each occurrence. Its `at(index)` returns the
 field and zero-based UTF-16 range with an exclusive end. Matching trims the
 query, preserves internal whitespace and uses Unicode case-insensitive,
@@ -258,7 +264,7 @@ single draft, overlap and size limits. Recheck the saved ID, capture,
 text, revision, notes and marks before editing or writing. A search
 scoped to a set reads just the member against that set's revision.
 The write transaction still checks the clip revision. A failed read or
-changed source clears the old results. Refresh or choose the set again.
+changed source clears the old results. Retry the search or choose the set again.
 
 After a local edit, rebuild offsets for just that copy. Body matches
 precede note matches so a new note can change the total without moving
@@ -535,7 +541,7 @@ In **Web clipper → New clip**, preview a passage, article or site template and
 | Narrow the queue | **To read** includes **Unread** and **In progress**. **All** includes finished copies. **Single part** applies across pages with any state, search, type, exact tag or annotation filter. |
 | Resume | Select words and choose **Save place**, or choose it first and pick a line by character number. **Read later** also queues an unlisted copy. Reopening focuses the first selected word. **Saved place** returns from a highlight. **Next** and **Previous** remember the new part. Scrolling preserves position. **Text size** applies to this profile. |
 | Finish | **Mark read** stays in the reader. **Mark read & return** keeps the place and restores the filtered page. If the row disappears, focus the next or last remaining row. **Mark unread & restart** clears the place. |
-| Change state in the list | Use **Mark read** (double check) or **Read → Reopen** (curved arrow) to resume at the saved word. **Undo** restores the last change until you switch views or act on another clip. Refresh after a conflicting edit. Highlights, drafts and set selections survive. |
+| Change state in the list | Use **Mark read** (double check) or **Read → Reopen** (curved arrow) to resume at the saved word. **Undo** restores the last change until you switch views or act on another clip. Check the current copy after a conflicting edit. Highlights, drafts and set selections survive. |
 | Compare with the site | Use **Clip details** for annotation, export and the panel’s **Find passage**. The live source can change or disappear. After a failed match use **Open offline copy**. **New clip** saves a separate version. |
 
 **Remove from Read later** clears the place and keeps the clip, annotation and set references.

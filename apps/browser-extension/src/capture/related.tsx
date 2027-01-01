@@ -1,3 +1,4 @@
+import { useDeviceVersion } from '../device-changes';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,26 +10,39 @@ import { useCapture } from './services';
 
 type Page<Row, Cursor> = { entries: Row[]; next?: Cursor };
 
-function useResults<Row, Cursor>(read: (after: Cursor | undefined, signal: AbortSignal) => Promise<Page<Row, Cursor>>) {
+function useResults<Row, Cursor>(
+  changes: number,
+  active: boolean,
+  read: (after: Cursor | undefined, signal: AbortSignal) => Promise<Page<Row, Cursor>>,
+) {
   const [path, go] = useState<Cursor[]>([]);
   const [page, show] = useState<Page<Row, Cursor>>();
   const [error, fail] = useState(false);
   const [firstCount, count] = useState(0);
   const load = useEffectEvent(read);
   useEffect(() => {
+    if (!active) return;
     const control = new AbortController();
-    load(path.at(-1), control.signal).then(
-      (result) => {
-        if (control.signal.aborted) return;
-        if (!path.length) count(result.entries.length);
-        show(result);
-      },
-      () => {
-        if (!control.signal.aborted) fail(true);
-      },
+    fail(false);
+    const timer = setTimeout(
+      () =>
+        load(path.at(-1), control.signal).then(
+          (result) => {
+            if (control.signal.aborted) return;
+            if (!path.length) count(result.entries.length);
+            show(result);
+          },
+          () => {
+            if (!control.signal.aborted) fail(true);
+          },
+        ),
+      path.length ? 0 : 180,
     );
-    return () => control.abort();
-  }, [path]);
+    return () => {
+      clearTimeout(timer);
+      control.abort();
+    };
+  }, [path, changes, active]);
 
   function move(next: Cursor[]) {
     fail(false);
@@ -152,7 +166,7 @@ function RelatedClip({ item }: { item: Entry }) {
           <ChevronDown aria-hidden className={clip ? 'rotate-180' : undefined} />
         </Button>
       </div>
-      {error && <p role="alert">This clip may have changed or been removed. Search this device again.</p>}
+      {error && <p role="alert">This clip may have changed or been removed. Try opening the current copy.</p>}
       {clip && (
         <>
           <a href={clip.url} target="_blank" rel="noreferrer">
@@ -175,15 +189,22 @@ function RelatedClip({ item }: { item: Entry }) {
   );
 }
 
-function DeviceResults({ term }: { term: string }) {
-  const { searchSaved } = useConversations();
+export function Related({ term, active }: { term: string; active: boolean }) {
+  const { searchSaved, observeSaved } = useConversations();
   const { listClips } = useCapture();
-  const chats = useResults<Summary, SavedCursor>((after, signal) => searchSaved(term, after, signal));
-  const clips = useResults<Entry, ClipCursor>((after, signal) => listClips(term, after, undefined, signal));
+  const chats = useResults<Summary, SavedCursor>(
+    useDeviceVersion('conversations', observeSaved),
+    active,
+    (after, signal) => searchSaved(term, after, signal),
+  );
+  const clips = useResults<Entry, ClipCursor>(useDeviceVersion('clips'), active, (after, signal) =>
+    listClips(term, after, undefined, signal),
+  );
   const [view, choose] = useState<'chats' | 'clips'>('chats');
   const switchable = !!chats.firstCount && !!clips.firstCount && chats.firstCount + clips.firstCount > 5;
   return (
     <>
+      <h3>On this device</h3>
       {switchable && (
         <div className="row" role="group" aria-label="On this device">
           <Button
@@ -223,17 +244,5 @@ function DeviceResults({ term }: { term: string }) {
         </Results>
       )}
     </>
-  );
-}
-
-export function Related({ term }: { term: string }) {
-  const [attempt, search] = useState(0);
-  return (
-    <section className="stack">
-      <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => search(attempt + 1)}>
-        Search this device
-      </Button>
-      {!!attempt && <DeviceResults key={attempt} term={term} />}
-    </section>
   );
 }

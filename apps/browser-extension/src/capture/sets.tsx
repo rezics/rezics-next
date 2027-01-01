@@ -1,7 +1,8 @@
+import { useDeviceVersion } from '../device-changes';
 import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogFooter } from '@rezics/ui/shadcn/alert-dialog';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, FolderOpen, RefreshCw, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, FolderOpen, Trash2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -30,30 +31,31 @@ export function SetList({
   const { listSets, writeSet } = useCapture();
   const [history, page] = useState<string[]>([]);
   const [result, show] = useState<Awaited<ReturnType<typeof listSets>>>();
-  const [version, refresh] = useState(0);
+  const changes = useDeviceVersion('sets');
   const [confirm, ask] = useState<{ set: ResearchSet; action: 'replace' | 'remove' }>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  useEffect(() => show(undefined), [history]);
+
   useEffect(() => {
     let active = true;
     fail('');
-    show(undefined);
     ask(undefined);
     void listSets(history.at(-1)).then(
       (page) => {
         if (active) show(page);
       },
       () => {
-        if (active) fail('Could not load sets. Refresh to try again.');
+        if (active) fail('Could not load sets.');
       },
     );
     return () => {
       active = false;
     };
-  }, [history, listSets, version]);
+  }, [history, listSets, changes]);
 
   async function remove(set: ResearchSet) {
     wait(true);
@@ -64,7 +66,7 @@ export function SetList({
       page([]);
       heading.current?.focus();
     } catch (error) {
-      fail(error instanceof Error ? error.message : 'Could not delete the set. Refresh to try again.');
+      fail(error instanceof Error ? error.message : 'Could not delete the set.');
     } finally {
       wait(false);
       ask(undefined);
@@ -82,18 +84,15 @@ export function SetList({
         <h2 tabIndex={-1} ref={heading}>
           Research sets
         </h2>
-        <Button
-          className="ui-touch-target"
-          variant="ghost"
-          size="icon-sm"
-          disabled={busy}
-          aria-label="Refresh research sets"
-          onClick={() => refresh(version + 1)}
-        >
-          <RefreshCw />
-        </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div className="row">
+          <p role="alert">{error}</p>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => page([...history])}>
+            Retry loading sets
+          </Button>
+        </div>
+      )}
       {!result && !error && <p role="status">Loading sets…</p>}
       {result && !result.sets.length && (
         <p>{history.length ? 'No more sets.' : 'Select clips and choose Review to save an ordered set here.'}</p>

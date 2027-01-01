@@ -138,7 +138,7 @@ export function createCapture(record: (message: string) => void, options: Option
     },
     async getClip(id) {
       const item = clips.get(id);
-      if (!item) throw Error('This clip was deleted. Refresh the list.');
+      if (!item) throw Error('This clip was deleted.');
       return item;
     },
     async updateClip(clip, action = 'save') {

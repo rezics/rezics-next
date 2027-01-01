@@ -1,3 +1,4 @@
+import { deviceChanged } from '../device-changes';
 import { excerpt, location, readingParts, savedText } from './highlights';
 import { pickedHighlight, type PickedHighlight } from './reading-note';
 import { setPageSize, transaction, type SavedClip } from './saved';
@@ -27,7 +28,7 @@ export class SelectionChanged extends Error {}
 
 export function checkSelection(previous: KeptHighlights, current?: KeptHighlights) {
   if (!current || current.revision !== previous.revision)
-    throw new SelectionChanged('This selection changed or was forgotten. Refresh the list.');
+    throw new SelectionChanged('This selection changed or was forgotten. Choose a current selection.');
   return current;
 }
 
@@ -144,6 +145,7 @@ function resolve(selection: KeptHighlights, saving?: PickedHighlight[]) {
 
 export async function saveSelection(name: string, picks: PickedHighlight[]) {
   await resolve(keptHighlights(name, picks), picks);
+  deviceChanged('selections');
 }
 
 export function reopenSelection(selection: KeptHighlights) {
@@ -157,6 +159,7 @@ export function forgetSelection(selection: KeptHighlights) {
       try {
         checkSelection(selection, request.result);
         store.delete(selection.key);
+        store.transaction.addEventListener('complete', () => deviceChanged('selections'));
         done();
       } catch (error) {
         fail(error instanceof Error ? error : 'Could not forget this selection.');

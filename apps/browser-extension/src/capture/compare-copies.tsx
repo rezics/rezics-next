@@ -1,3 +1,4 @@
+import { useDeviceVersion } from '../device-changes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -142,7 +143,7 @@ export function CompareCopies({
   const [source, select] = useState<SavedClip>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
-  const [version, refresh] = useState(0);
+  const changes = useDeviceVersion('clips');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (source) return;
@@ -158,7 +159,7 @@ export function CompareCopies({
       },
     );
     return () => controller.abort();
-  }, [port, target, marked, history, source, version]);
+  }, [port, target, marked, history, source, changes]);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -170,7 +171,7 @@ export function CompareCopies({
     try {
       const pair = await port.readSelection([row.id, target.id]);
       const other = pair.get(row.id);
-      if (!other || other.revision !== row.revision) throw Error('Source changed or deleted. Refresh copies.');
+      if (!other || other.revision !== row.revision) throw Error('Source changed or deleted. Choose a current copy.');
       if (pair.get(target.id)?.revision !== target.revision)
         throw Error('Destination changed or deleted. Reopen it from Saved.');
       select(other);
@@ -251,9 +252,9 @@ export function CompareCopies({
                 variant="outline"
                 className="ui-control-sm"
                 disabled={busy}
-                onClick={() => refresh(version + 1)}
+                onClick={() => turn([...history])}
               >
-                Refresh copies
+                Retry loading copies
               </Button>
             )}
             {!result && !error && <p role="status">Looking for local copies…</p>}
