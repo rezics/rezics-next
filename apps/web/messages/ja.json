@@ -8321,7 +8321,7 @@
   "knowledge_lifecycle_restore": "ドキュメントを復元",
   "knowledge_lifecycle_restore_confirm": "復元を確定",
   "knowledge_lifecycle_restore_counts": "処理済みドキュメント: {processed}。保留中の配置: {pending}。",
-  "knowledge_lifecycle_restore_running": "復元中は編集できません。更新して最新の状態を確認してください。",
+  "knowledge_lifecycle_restore_running": "復元が終わると編集を再開できます。公開は取り下げたままです。",
   "knowledge_lifecycle_restoring": "ドキュメントと子ページを復元中",
   "knowledge_lifecycle_save_first": "編集内容を保存または解決し、他の操作を完了してから状態を変更してください。",
   "knowledge_lifecycle_subtree_scope": "このドキュメントをゴミ箱に移すと、子ページも非表示になり、それらの公開が取り消されます。",

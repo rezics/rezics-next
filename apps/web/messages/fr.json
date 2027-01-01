@@ -8321,7 +8321,7 @@
   "knowledge_lifecycle_restore": "Restaurer le document",
   "knowledge_lifecycle_restore_confirm": "Confirmer la restauration",
   "knowledge_lifecycle_restore_counts": "Documents traités : {processed}. Emplacements en attente : {pending}.",
-  "knowledge_lifecycle_restore_running": "La restauration est en cours. La modification reste indisponible. Actualisez pour consulter le dernier état.",
+  "knowledge_lifecycle_restore_running": "Vous pourrez reprendre la modification à la fin de la restauration. Les publications resteront retirées.",
   "knowledge_lifecycle_restoring": "Restauration du document et de ses sous-pages",
   "knowledge_lifecycle_save_first": "Enregistrez ou résolvez vos modifications et terminez les autres opérations avant de changer l’état du document.",
   "knowledge_lifecycle_subtree_scope": "Placer ce document dans la corbeille masque aussi ses sous-pages et retire leurs publications.",

@@ -21,6 +21,7 @@ import {
   type KnowledgePrivateOperations,
   type KnowledgePrivatePageAccess,
 } from '../../../knowledge/private-page';
+import type { KnowledgeLifecycle } from '../../../knowledge/lifecycle';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
 import {
   knowledgeBody,
@@ -127,6 +128,37 @@ function riverJournal(withHidden = false): KnowledgePrivateHead {
 }
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
+  if (scenario === 'restore') {
+    let reads = 0;
+    let lifecycle: KnowledgeLifecycle = {
+      documentId: knowledgeDocumentId,
+      notebookId,
+      generation: '1',
+      structureRevisionId: knowledgeRevisionId,
+      state: 'trashed',
+      restoreUntil: '2099-12-01T00:00:00Z',
+      restoreProgress: null,
+    };
+    return {
+      ...scenarioOperations('resume'),
+      lifecycle: {
+        read: async () => {
+          if (lifecycle.restoreProgress && ++reads > 1)
+            lifecycle = { ...lifecycle, state: 'active', generation: '3', restoreUntil: null, restoreProgress: null };
+          return { state: 'ready', lifecycle, binding: { viewer, csrfToken: session.csrfToken, credential } };
+        },
+        change: async ({ action }) => {
+          if (action !== 'restore' || lifecycle.restoreProgress) return { state: 'unavailable', status: 503 };
+          lifecycle = {
+            ...lifecycle,
+            generation: '2',
+            restoreProgress: { processedDocuments: '64', pendingPlacements: '3' },
+          };
+          return { state: 'acknowledged', receipt: { ...lifecycle, complete: false, reason: 'restoring' } };
+        },
+      },
+    };
+  }
   if (scenario.startsWith('extract')) {
     const source = scenario.startsWith('extract-briefing') ? weeklyBriefing(head) : riverJournal(true);
     return extractionVisit(scenarioOperations('sections'), source, scenario, {
@@ -249,7 +281,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
   const operations = useMemo(() => scenarioOperations(scenario), [scenario]);
   const address = useMemo(
     () =>
-      scenario.startsWith('writing') || scenario.startsWith('extract') || ['resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
+      scenario.startsWith('writing') || scenario.startsWith('extract') || ['restore', 'resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
         ? { kind: 'resume' as const, notebookId, documentId: knowledgeDocumentId }
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
@@ -258,6 +290,8 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
     () =>
       scenario === 'signed-out'
         ? { state: 'signed-out' }
+        : scenario === 'restore'
+          ? { ...session, lifecycleRead: 'available', restore: 'available' }
         : scenario.startsWith('writing')
           ? { ...session, metadata: 'available' }
         : scenario === 'extract'
@@ -426,6 +460,8 @@ export const ResumedEditor: Story = {
     await expect(canvas.getByText('A private note prepared for this Subject.', { selector: 'p' })).toBeVisible();
   },
 };
+
+export const RestoreSubtree: Story = { args: { scenario: 'restore' } };
 
 export const WriteContinuously: Story = { args: { scenario: 'writing' } };
 export const RetryWhileWriting: Story = { args: { scenario: 'writing-retry' } };

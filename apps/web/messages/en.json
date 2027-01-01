@@ -8321,7 +8321,7 @@
   "knowledge_lifecycle_restore": "Restore document",
   "knowledge_lifecycle_restore_confirm": "Confirm restore",
   "knowledge_lifecycle_restore_counts": "Processed documents: {processed}. Pending placements: {pending}.",
-  "knowledge_lifecycle_restore_running": "Restoration is in progress. Editing stays unavailable. Refresh to read the latest status.",
+  "knowledge_lifecycle_restore_running": "Editing will reopen when restoration finishes. Publications stay withdrawn.",
   "knowledge_lifecycle_restoring": "Restoring document subtree",
   "knowledge_lifecycle_save_first": "Save or resolve your edits and finish other commands before changing document status.",
   "knowledge_lifecycle_subtree_scope": "Moving this document to trash also hides its child pages and withdraws their publications.",

@@ -8321,7 +8321,7 @@
   "knowledge_lifecycle_restore": "還原文件",
   "knowledge_lifecycle_restore_confirm": "確認還原",
   "knowledge_lifecycle_restore_counts": "已處理文件：{processed}。待處理位置：{pending}。",
-  "knowledge_lifecycle_restore_running": "還原期間無法編輯。重新整理以查看最新狀態。",
+  "knowledge_lifecycle_restore_running": "還原完成後即可繼續編輯。已撤回的內容不會重新發佈。",
   "knowledge_lifecycle_restoring": "正在還原文件及子頁面",
   "knowledge_lifecycle_save_first": "請先儲存或處理編輯內容，並完成其他操作，再變更文件狀態。",
   "knowledge_lifecycle_subtree_scope": "將此文件移至垃圾桶也會隱藏其子頁面，並撤回這些頁面的發布。",

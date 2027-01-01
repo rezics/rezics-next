@@ -60,7 +60,7 @@ export function KnowledgeLifecyclePanel({
   // A command result survives later reads. Only the current observation describes recovery availability.
   const resultState =
     controller.unresolved ||
-    commandState === 'acknowledged' ||
+    (commandState === 'acknowledged' && !progress) ||
     (readState === 'ready' && (commandState === 'conflict' || commandState === 'not-found'))
       ? commandState
       : null;
@@ -77,10 +77,12 @@ export function KnowledgeLifecyclePanel({
       ) : null}
       {readState === 'ready' && lifecycle ? (
         <>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {m.knowledge_lifecycle_subtree_scope({}, options)}
-          </p>
-          {trashed ? (
+          {!trashed && !intent ? (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {m.knowledge_lifecycle_subtree_scope({}, options)}
+            </p>
+          ) : null}
+          {trashed && !progress && !intent ? (
             <p className="text-sm leading-relaxed text-muted-foreground">{m.knowledge_lifecycle_hidden({}, options)}</p>
           ) : null}
           {progress ? (
@@ -94,7 +96,7 @@ export function KnowledgeLifecyclePanel({
               </p>
             </div>
           ) : null}
-          {trashed && observed?.restoreUntil ? (
+          {trashed && !progress && observed?.restoreUntil ? (
             <p>
               {m.knowledge_lifecycle_window({}, options)}{' '}
               <time dateTime={observed.restoreUntil}>
@@ -104,10 +106,10 @@ export function KnowledgeLifecyclePanel({
               </time>
             </p>
           ) : null}
-          {expired || commandState === 'expired' ? (
+          {!progress && (expired || commandState === 'expired') ? (
             <p role="status">{m.knowledge_lifecycle_expired({}, options)}</p>
           ) : null}
-          {blocked && showBlockedMessage ? <p role="status">{m.knowledge_lifecycle_save_first({}, options)}</p> : null}
+          {!progress && blocked && showBlockedMessage ? <p role="status">{m.knowledge_lifecycle_save_first({}, options)}</p> : null}
           {!progress && controller.actionAdmission !== 'available' ? (
             <p role="status">{m.knowledge_lifecycle_action_unavailable({}, options)}</p>
           ) : null}
@@ -127,9 +129,6 @@ export function KnowledgeLifecyclePanel({
                 {intent.action === 'trash'
                   ? m.knowledge_lifecycle_confirm_trash({}, options)
                   : m.knowledge_lifecycle_confirm_restore({}, options)}
-              </p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {m.knowledge_lifecycle_subtree_scope({}, options)}
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button
@@ -223,7 +222,10 @@ export function KnowledgeLifecyclePanel({
           ) : null}
         </section>
       ) : null}
-      {readState !== 'preparing' && (readState !== 'ready' || trashed) && !intent ? (
+      {readState !== 'preparing' &&
+      !controller.followingRestore &&
+      (readState !== 'ready' || progress || expired || commandState === 'expired') &&
+      !intent ? (
         <Button
           type="button"
           variant="outline"
