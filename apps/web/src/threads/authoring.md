@@ -362,3 +362,17 @@ Keep revision and erase idempotency keys as RFC 8941 quoted strings.
 Exercise [edit conflict recovery](../../tests/post-edit-conflict-recovery.test.tsx)
 and [own drafts](own-drafts/README.md). A private draft remains separate from the
 submitted public revision.
+
+### Player-reported review details
+
+Game, edition, add-on and software release composers can insert a plain paragraph in the draft.
+Only the play date is required to insert it. Preview the platform, language, build, optional device,
+minutes and source before inserting. No Footprint, ownership or Library data is read. The source is
+a player statement, never proof. Edit the paragraph or remove it like any other text. Published
+revisions retain their original text, so omit private details before publication.
+
+A review search such as `played=2026-01-01..2026-01-31 · linux · * · 1.2` matches a single visible
+paragraph in the current opening. The dates are inclusive and either bound may be empty. The three
+slots match platform, language and version exactly after ordinary review normalization. A star in
+a slot accepts omissions too. Search and totals use the same current reads as other review text.
+Publication order and this reported play date are independent.

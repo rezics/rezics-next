@@ -63,6 +63,7 @@ import type { AuthorEdit } from '../interactive/author/model';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import type { OpeningClassification, PublicationScope, SubjectPublicationScope } from './publication-scope';
+import { gameReviewType, PlayReview } from './play-review';
 import { ReviewSources } from './review-sources';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';
@@ -770,6 +771,7 @@ type PostComposerProps<T, Context> = {
   publishingRestricted?: boolean;
   opening?: {
     review?: boolean;
+    reviewType?: string | undefined;
     reviewSubject?: string | undefined;
     reviewReturn?: string | undefined;
     reviewWriting?: RefObject<ReviewWriting | null> | undefined;
@@ -1987,6 +1989,28 @@ function PostComposerContent<T, Context = undefined>({
         </div>
       </div>
       {opening?.review && recovery}
+      {opening?.review &&
+        gameReviewType(opening.reviewType) &&
+        canStart &&
+        editorReady &&
+        !submitting &&
+        !replyIntent.current.unresolved &&
+        !acknowledged &&
+        snapshotPhase === 'ready' &&
+        pendingUploads === 0 && (
+          <PlayReview
+            mode="insert"
+            locale={locale}
+            append={(blocks) =>
+              lifetime.current() &&
+              !submittingRef.current &&
+              !pendingRef.current &&
+              snapshotPhaseRef.current === 'ready' &&
+              body === bodyRef.current &&
+              !!appendBlocks.current?.(body, blocks)
+            }
+          />
+        )}
       {opening?.review && <div className="mt-3 min-w-0">{opening.options}</div>}
       {opening && !opening.review ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
