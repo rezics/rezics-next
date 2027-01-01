@@ -709,10 +709,12 @@ test('a retained batch beyond the direct outline limit survives retry and source
 
 test('a sparse review pins the candidate before activation and the same two keys recover a lost publication', async () => {
   const cursor = 'next-delta';
-  const reviewPage = { ...selection, items: [], nextCursor: cursor };
+  const part = { kind: 'part', title: 'Morning', ordinal: 1, parentId: null, parentTitle: null };
+  const outline = [{ occurrenceId: routed(), unavailable: false, before: part, after: { ...part, ordinal: 0 } }];
+  const reviewPage = { ...selection, outline, items: [], nextCursor: cursor };
   const after = { title: 'Gate', isDefault: true, target: { ...address, revisionId, sha256: 'c'.repeat(64) } };
   const change = { occurrenceId: routed(), language: 'fr', change: 'added', before: null, after };
-  const last = { ...selection, items: [change], nextCursor: null };
+  const last = { ...selection, outline: [], items: [change], nextCursor: null };
   const wrong = { ...retained, candidate: { ...retained.candidate, generationId: routed() } };
   const activated = { ...ready, state: 'activated', publicationId: routed() };
   const { sent, agent } = transport(
@@ -728,7 +730,11 @@ test('a sparse review pins the candidate before activation and the same two keys
     json(200, activated),
   );
   const draft = agent('draft');
-  expect(await draft.call('studio_release_review', selection)).toMatchObject({ review: null, nextCursor: cursor });
+  expect(await draft.call('studio_release_review', selection)).toMatchObject({
+    review: null,
+    outline,
+    nextCursor: cursor,
+  });
   await expect(draft.call('studio_release_review', { ...selection, cursor })).rejects.toThrow('selection');
   const result = (await draft.call('studio_release_review', { ...selection, cursor })) as {
     review: Record<string, unknown>;

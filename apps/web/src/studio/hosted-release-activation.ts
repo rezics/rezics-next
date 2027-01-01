@@ -297,7 +297,7 @@ export class HostedReleaseActivationVisit {
         // Every successful native window has an address, including automatically
         // traversed empty ones. An explicit return stops on the selected page.
         navigation = admitVersionAddress(navigation, target);
-        if (exact || page.items.length || !page.nextCursor) {
+        if (exact || page.outline.length || page.items.length || !page.nextCursor) {
           // Reopening must show this page again until the writer explicitly moves past it.
           this.comparisonPosition.remember(cursor || exact ? { cursor, exact: true } : null);
           this.update({ ...this.state, comparison: { kind: 'ready', navigation, cursor, page } });

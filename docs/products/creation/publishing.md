@@ -92,7 +92,10 @@ Review the work and edition before adding a reference in **Book opening** → **
 For a long book, use **Prepare the whole Book** and confirm the draft and release versions.
 Choose **Start whole-draft preparation** or **Choose chapters across draft pages**. For a
 selection, include every parent part and choose **Freeze stored selection**. When ready,
-choose **Seal private candidate**. The current release stays public. Choose **Check this
+choose **Seal private candidate**. The current release stays public. Choose **Review release
+changes** to compare part names, positions and chapter versions. Each position counts parts
+and chapters from the start of the book. Match repeated titles by placement ID.
+Choose **Check this
 sealed candidate** and **Check all remaining targets**. You can pause between batches.
 After checking, choose **Activate this exact release** to publish.
 If you publish a chapter in the meantime, review the new release before preparing again.

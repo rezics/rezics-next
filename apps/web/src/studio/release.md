@@ -175,7 +175,10 @@ The final Activate action is separate. Progress, pass identity and decimal count
 
 Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
 page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
-the returned source revision and publication before showing added, changed or removed chapter-language targets.
+the returned source revision and publication before showing outline and chapter-language changes.
+When a page contains only outline changes, stop for review. Match by occurrence ID and show the part
+or chapter, its parent and the one-based position in each full outline, including parts. A move
+or a renamed part alone does not indicate a changed chapter body.
 Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
 order. A details-only change requires matching source kind, source IDs, revision and digest.
 Show the change, language, titles and default or alternative role first. Technical details provide the exact

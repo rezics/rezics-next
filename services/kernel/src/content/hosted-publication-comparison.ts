@@ -16,7 +16,7 @@ import {
   type OrderedHostedPlacement,
 } from './hosted-chapters-model.ts';
 import { selectHostedCatalogue } from './hosted-chapters-reads.ts';
-import { readHostedChapterRanks } from './hosted-version-read-pages.ts';
+import { readHostedSequenceRanks } from './hosted-version-read-pages.ts';
 import { rankVersionedOutlineSequenceNodes } from './versioned-outline-sequence.ts';
 import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
 import { HostedPublicationStagingConflictError } from './hosted-publication-staging-model.ts';
@@ -32,7 +32,7 @@ import type { ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 
 const LIMIT = 20;
-const CHAPTER_WINDOW = 100;
+const OUTLINE_WINDOW = 100;
 type Chapter = Pick<
   Extract<OrderedHostedPlacement, { kind: 'chapter' }>,
   'occurrenceId' | 'title' | 'target' | 'bodyLanguages'
@@ -81,8 +81,18 @@ function sameBody(before: Body | null, after: Body): boolean {
   );
 }
 
-/** The chapter root skips Parts at any depth. Verify membership in the other
- * snapshot in one batch, including when an occurrence is absent from that root. */
+type Place = Readonly<{
+  occurrenceId: string;
+  kind: 'part' | 'chapter';
+  ordinal: number;
+  title: string;
+  parentId: string | null;
+  parentTitle: string | null;
+  chapter: Chapter | null;
+}>;
+type OrderChange = Readonly<{ occurrenceId: string; before: Place | null; after: Place | null }>;
+
+/** A temporal row alone does not prove membership. Match ranks in both sealed trees before reading labels. */
 async function comparisonWindow(
   client: AccessClient,
   source: Source,
@@ -91,70 +101,105 @@ async function comparisonWindow(
   limit: number,
 ) {
   const { snapshot } = source;
-  const remaining = snapshot.chapterCount - BigInt(ordinal);
+  const remaining = snapshot.placementCount - BigInt(ordinal);
   if (remaining <= 0n) return [];
-  const window = await readHostedChapterRanks(
-    { access: createHostedVersionSequenceReadAccess(client, snapshot, 'chapter'), rootId: snapshot.chapterRootId },
+  const window = await readHostedSequenceRanks(
+    { access: createHostedVersionSequenceReadAccess(client, snapshot, 'preorder'), rootId: snapshot.preorderRootId },
     BigInt(ordinal),
     Number(remaining > BigInt(limit) ? BigInt(limit) : remaining),
-    snapshot.chapterCount,
+    snapshot.placementCount,
   );
   const ids = window.map(({ nodeId }) => nodeId);
-  const chapters = async (version: HostedVersionSnapshot, keys: string[]) => {
+  const places = async (version: HostedVersionSnapshot, ranks: readonly (bigint | null)[]) => {
+    const keys = ids.filter((_, index) => ranks[index] != null);
     const rows = await readHostedVersionOccurrences<HostedVersionPointValue>(client, version, keys);
-    const result = new Map<string, Chapter>();
-    for (const occurrenceId of keys) {
-      const value = rows.get(occurrenceId)?.value;
-      if (value?.kind !== 'chapter' || !value.target)
-        throw new HostedPublicationStagingConflictError('Missing chapter at the selected rank');
-      result.set(occurrenceId, { ...value, occurrenceId, target: value.target });
+    const parents = await readHostedVersionOccurrences<HostedVersionPointValue>(
+      client,
+      version,
+      [...rows.values()].flatMap((row) => (row.parentOccurrenceId ? [row.parentOccurrenceId] : [])),
+    );
+    const result = new Map<string, Place>();
+    for (const [index, occurrenceId] of ids.entries()) {
+      const rank = ranks[index];
+      if (rank == null) continue;
+      const row = rows.get(occurrenceId);
+      if (!row || rank < 0n || rank >= BigInt(Number.MAX_SAFE_INTEGER))
+        throw new HostedPublicationStagingConflictError('Missing placement at the selected rank');
+      const { value, parentOccurrenceId: parentId } = row;
+      const parent = parentId ? parents.get(parentId)?.value : null;
+      if ((parentId && parent?.kind !== 'part') || (value.kind === 'chapter') !== !!value.target)
+        throw new HostedPublicationStagingConflictError('Invalid placement in the selected outline');
+      result.set(occurrenceId, {
+        occurrenceId,
+        kind: value.kind,
+        ordinal: Number(rank),
+        title: value.title,
+        parentId,
+        parentTitle: parent?.title ?? null,
+        chapter: value.target ? { ...value, occurrenceId, target: value.target } : null,
+      });
     }
     return result;
   };
-  const current = await chapters(snapshot, ids);
-  if (!counterpart) return ids.map((id) => ({ chapter: current.get(id)!, opposite: null }));
+  const current = await places(
+    snapshot,
+    window.map(({ rank }) => rank),
+  );
+  if (!counterpart) return ids.map((id) => ({ place: current.get(id)!, oppositePlace: null }));
   const other = counterpart.snapshot;
   const ranks = await rankVersionedOutlineSequenceNodes(
-    createHostedVersionSequenceReadAccess(client, other, 'chapter'),
-    ids.map((nodeId) => ({ nodeId, rootId: other.chapterRootId })),
+    createHostedVersionSequenceReadAccess(client, other, 'preorder'),
+    ids.map((nodeId) => ({ nodeId, rootId: other.preorderRootId })),
   );
-  const opposite = await chapters(
-    other,
-    ids.filter((_, index) => ranks[index] !== null),
-  );
-  return ids.map((id) => ({ chapter: current.get(id)!, opposite: opposite.get(id) ?? null }));
+  const opposite = await places(other, ranks);
+  return ids.map((id) => ({ place: current.get(id)!, oppositePlace: opposite.get(id) ?? null }));
 }
 
-/** Compare up to one bounded rank window. Only a proven equal pair with no
- * language selections can skip the detailed comparison and disclosure budget. */
+/** A language continuation resumes within a placement. Report its order once, at the default body. */
 async function deltaPage(client: AccessClient, selected: Source, previous: Source | null, start: Frontier) {
   const items: Delta[] = [];
+  const outline: OrderChange[] = [];
   let next: Frontier = start;
   let examined = 0;
   let scanned = 0;
-  while (scanned < CHAPTER_WINDOW && examined < LIMIT) {
+  while (scanned < OUTLINE_WINDOW && examined < LIMIT) {
     const { side }: Frontier = next;
     const source = side === 'selected' ? selected : previous;
     if (!source) throw new InvalidHostedCursorError();
     const counterpart = side === 'selected' ? previous : selected;
-    const rows = await comparisonWindow(client, source, counterpart, next.ordinal, CHAPTER_WINDOW - scanned);
+    const rows = await comparisonWindow(client, source, counterpart, next.ordinal, OUTLINE_WINDOW - scanned);
     scanned += rows.length;
-    for (const { chapter, opposite } of rows) {
+    for (const { place, oppositePlace } of rows) {
       const { ordinal, after }: Frontier = next;
-      const { occurrenceId } = chapter;
-      if (
+      const { occurrenceId, chapter } = place;
+      const opposite = oppositePlace?.chapter ?? null;
+      const changedOrder =
         !after &&
-        !chapter.bodyLanguages &&
-        opposite &&
-        !opposite.bodyLanguages &&
-        sameBody(canonical(opposite), canonical(chapter))
-      ) {
+        (!oppositePlace ||
+          (side === 'selected' &&
+            (place.ordinal !== oppositePlace.ordinal ||
+              place.parentId !== oppositePlace.parentId ||
+              place.kind !== oppositePlace.kind ||
+              (place.kind === 'part' && place.title !== oppositePlace.title))));
+      const same =
+        !after &&
+        !chapter?.bodyLanguages &&
+        !opposite?.bodyLanguages &&
+        (!chapter || (!!opposite && sameBody(canonical(opposite), canonical(chapter))));
+      if (!changedOrder && same) {
         next = { side, ordinal: ordinal + 1, after: null };
         continue;
       }
       if (examined >= LIMIT) break;
       next = { side, ordinal: ordinal + 1, after: null };
       if (after === null) examined++;
+      if (changedOrder)
+        outline.push({
+          occurrenceId,
+          before: side === 'selected' ? oppositePlace : place,
+          after: side === 'selected' ? place : null,
+        });
+      if (!chapter || same) continue;
       const compare = async (language: string | null, body: Body) => {
         const other = await readBody(client, counterpart, opposite, language);
         if (side === 'selected' && !sameBody(other, body))
@@ -195,11 +240,11 @@ async function deltaPage(client: AccessClient, selected: Source, previous: Sourc
         break;
       }
     }
-    if (BigInt(next.ordinal) < source.snapshot.chapterCount) break;
-    if (side === 'previous' || !previous?.snapshot.chapterCount) return { items, next: null };
+    if (BigInt(next.ordinal) < source.snapshot.placementCount) break;
+    if (side === 'previous' || !previous?.snapshot.placementCount) return { items, outline, next: null };
     next = { side: 'previous', ordinal: 0, after: null };
   }
-  return { items, next };
+  return { items, outline, next };
 }
 
 function cursorFrontier(keys: readonly unknown[]): Frontier {
@@ -242,7 +287,13 @@ export async function readHostedPublicationComparison(
     limit: LIMIT,
   });
   binding.operation = RELEASE_COMPARISON;
-  binding.parameters = { ...binding.parameters, stageId, candidateGenerationId, expectedPublicationId };
+  binding.parameters = {
+    ...binding.parameters,
+    order: 'preorder',
+    stageId,
+    candidateGenerationId,
+    expectedPublicationId,
+  };
   const now = deps.clock().getTime();
   const decoded = query.cursor === undefined ? null : readHostedReleaseCursor(deps.tokens, binding, query.cursor, now);
   if (decoded && decoded.epoch !== owner.epoch) throw new InvalidHostedCursorError();
@@ -303,31 +354,39 @@ export async function readHostedPublicationComparison(
   if (page.anchor.epoch !== owner.epoch) throw new HostedPublicationStagingConflictError();
   const anchors = [page.anchor];
   const items = [];
+  const targets = new Map<string, HostedChapterTarget>();
+  const observations = new Map<string, boolean>();
+  async function observe(occurrenceId: string, language: string | null, body: Body | null, previous: boolean) {
+    if (!body) return true;
+    if (body.title == null) return false;
+    const targetKey = hostedTargetKey(body.target);
+    const key = JSON.stringify([occurrenceId, language, previous, targetKey]);
+    if (observations.has(key)) return observations.get(key)!;
+    const disclosed = previous
+      ? expectedPublicationId !== null &&
+        (await discloseHostedBookTargetMetadata(
+          deps,
+          body.target,
+          { catalogueId, publicationId: expectedPublicationId, occurrenceId, sourceRevisionId: body.target.revisionId },
+          context,
+          language,
+          owner.consents,
+        ))
+      : await (await prepareHostedTargetMetadata(deps, body.target, context))?.final();
+    observations.set(key, !!disclosed);
+    if (!disclosed) return false;
+    targets.set(targetKey, body.target);
+    anchors.push(disclosed.anchor);
+    return true;
+  }
   for (const { occurrenceId, language, before, after } of page.value.items) {
-    const disclosedBefore =
-      before?.title != null && expectedPublicationId !== null
-        ? await discloseHostedBookTargetMetadata(
-            deps,
-            before.target,
-            {
-              catalogueId,
-              publicationId: expectedPublicationId,
-              occurrenceId,
-              sourceRevisionId: before.target.revisionId,
-            },
-            context,
-            language,
-            owner.consents,
-          )
-        : null;
-    const disclosedAfter =
-      after?.title != null ? await (await prepareHostedTargetMetadata(deps, after.target, context))?.final() : null;
-    if ((before && !disclosedBefore) || (after && !disclosedAfter)) {
+    if (
+      !(await observe(occurrenceId, language, before, true)) ||
+      !(await observe(occurrenceId, language, after, false))
+    ) {
       items.push({ occurrenceId, language: null, change: 'unavailable' as const, before: null, after: null });
       continue;
     }
-    if (disclosedBefore) anchors.push(disclosedBefore.anchor);
-    if (disclosedAfter) anchors.push(disclosedAfter.anchor);
     items.push({
       occurrenceId,
       language,
@@ -338,12 +397,20 @@ export async function readHostedPublicationComparison(
   }
   // A later row can outlive an earlier Post consent or manuscript. Close both sides of the
   // comparison with the stage and opening, without changing the opaque raw-page continuation.
-  const targets: HostedChapterTarget[] = [];
-  for (const { before, after } of items) {
-    if (before) targets.push(before.target);
-    if (after) targets.push(after.target);
+  const withheld = new Set<string>();
+  for (const { occurrenceId, before, after } of page.value.outline) {
+    for (const place of [before, after]) {
+      const chapter = place?.chapter;
+      if (chapter && !(await observe(occurrenceId, defaultKey(chapter), canonical(chapter), place === before)))
+        withheld.add(occurrenceId);
+    }
   }
-  const final = await owner.finishChapters(targets, requireCurrent);
+  const final = await owner.finishChapters([...targets.values()], requireCurrent);
+  const position = (place: Place | null) => {
+    if (!place) return null;
+    const { kind, ordinal, title, parentId, parentTitle } = place;
+    return { kind, ordinal, title, parentId, parentTitle };
+  };
   anchors.push(...final.anchors);
   const next = page.value.next;
   const nextCursor =
@@ -362,6 +429,16 @@ export async function readHostedPublicationComparison(
       candidateGenerationId,
       expectedPublicationId,
       sourceRevisionId: owner.view.revisionId,
+      outline: page.value.outline.map(({ occurrenceId, before, after }) => {
+        const unavailable =
+          withheld.has(occurrenceId) || [before, after].some((p) => p?.chapter && !final.admits(p.chapter.target));
+        return {
+          occurrenceId,
+          unavailable,
+          before: unavailable ? null : position(before),
+          after: unavailable ? null : position(after),
+        };
+      }),
       items: items.map((item) =>
         (item.before && !final.admits(item.before.target)) || (item.after && !final.admits(item.after.target))
           ? {

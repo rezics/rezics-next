@@ -175,8 +175,8 @@ separately authorized host.
    or an empty candidate. Reader access stays unchanged.
 4. Pass the returned `selection` fields directly to `studio_release_review`. Check additions,
    replacements and removals for every occurrence and language, including the default.
-   Continue even when no changes appear on a page. Check order and Parts separately
-   against the pinned outline. Resolve missing access before proceeding. Keep the last
+   Follow every page, including empty pages. Match `outline` entries by occurrence ID
+   and review part names, parents and zero-based positions including parts. Resolve missing access before proceeding. Keep the last
    page's complete `review` object. A changed stage, candidate, source or prior publication
    requires fresh review.
 

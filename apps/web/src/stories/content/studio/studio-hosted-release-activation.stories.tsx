@@ -20,7 +20,7 @@ import { HostedReleasePreparationVisit } from '../../../studio/hosted-release-pr
 import { HostedReleasePreparationView } from '../../../studio/hosted-release-preparation-view';
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
-type Scenario = 'continuous' | 'checking' | 'restart' | 'lost-reply' | 'changes';
+type Scenario = 'order' | 'continuous' | 'checking' | 'restart' | 'lost-reply' | 'changes';
 const owner: HostedOwnedBook = {
   viewer: { accountId: id(10), authnEpoch: 1 },
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
@@ -87,9 +87,9 @@ async function prepare(scenario: Scenario, locale: Locale) {
       csrfReady: true,
     }),
   };
-  const total = scenario === 'continuous' ? 514 : 22;
+  const total = scenario === 'continuous' || scenario === 'order' ? 514 : 22;
   const stage = structuredClone(prepared);
-  if (scenario === 'continuous' && stage.candidate) {
+  if (total === 514 && stage.candidate) {
     stage.stage.candidateCount = stage.candidate.placementCount = String(total);
     stage.stage.sourceFrontier = stage.candidate.afterSourceOrder = stage.candidate.chapterCount = String(total - 1);
   }
@@ -137,6 +137,13 @@ async function prepare(scenario: Scenario, locale: Locale) {
       }
       return { ok: true, value };
     };
+  const placement = (ordinal: number, title: string, parentTitle: string | null) => ({
+    ordinal,
+    title,
+    kind: parentTitle ? ('chapter' as const) : ('part' as const),
+    parentId: parentTitle ? id(62) : null,
+    parentTitle,
+  });
   const readComparison: ReadComparison = async ({
     catalogueId,
     stageId,
@@ -151,21 +158,60 @@ async function prepare(scenario: Scenario, locale: Locale) {
       candidateGenerationId,
       expectedPublicationId,
       sourceRevisionId: id(4),
-      items: cursor
-        ? [
-            {
-              occurrenceId: id(61),
-              language: 'fr',
-              change: 'added',
-              before: null,
-              after: {
-                title: 'Les mares de marée',
-                isDefault: false,
-                target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+      outline:
+        scenario === 'order' && cursor
+          ? [
+              {
+                occurrenceId: id(62),
+                unavailable: false,
+                before: placement(510, 'Winter', null),
+                after: placement(510, 'Winter crossings', null),
               },
-            },
-          ]
-        : [],
+              {
+                occurrenceId: id(63),
+                unavailable: false,
+                before: placement(512, 'Night ferry', 'Winter'),
+                after: placement(511, 'Night ferry', 'Winter crossings'),
+              },
+              {
+                occurrenceId: id(64),
+                unavailable: false,
+                before: placement(511, 'Night ferry', 'Winter'),
+                after: placement(512, 'Night ferry', 'Winter crossings'),
+              },
+              { occurrenceId: id(65), unavailable: false, before: placement(514, 'Postscript', 'Winter'), after: null },
+            ]
+          : [],
+      items:
+        cursor && scenario === 'order'
+          ? [
+              {
+                occurrenceId: id(65),
+                language: null,
+                change: 'removed',
+                after: null,
+                before: {
+                  title: 'Postscript',
+                  isDefault: true,
+                  target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                },
+              },
+            ]
+          : cursor
+            ? [
+                {
+                  occurrenceId: id(61),
+                  language: 'fr',
+                  change: 'added',
+                  before: null,
+                  after: {
+                    title: 'Les mares de marée',
+                    isDefault: false,
+                    target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                  },
+                },
+              ]
+            : [],
       nextCursor: cursor ? null : 'later-changes',
     },
   });
@@ -184,7 +230,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
       },
     }),
     admitPublic: async () => true,
-    ...(scenario === 'changes' ? { readComparison } : {}),
+    ...(scenario === 'changes' || scenario === 'order' ? { readComparison } : {}),
   });
   const visit = new HostedReleasePreparationVisit({
     owner,
@@ -259,6 +305,10 @@ async function checkToReady(canvasElement: HTMLElement) {
   await expect(await canvas.findByRole('button', { name: copy.activate })).toBeEnabled();
   return { canvas, copy };
 }
+export const OutlineOrder: Story = {
+  name: 'Compare moved chapters with the same title',
+  args: { scenario: 'order' },
+};
 export const Continuous: Story = {
   name: 'Check 513 chapters and pause between batches',
   args: { scenario: 'continuous' },

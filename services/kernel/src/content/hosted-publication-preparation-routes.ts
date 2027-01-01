@@ -160,6 +160,19 @@ export function hostedPublicationPreparationRoutes(
     t.Null(),
     t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
   ]);
+  const outlinePosition = t.Union([
+    t.Null(),
+    t.Object(
+      {
+        kind: t.Union([t.Literal('part'), t.Literal('chapter')]),
+        ordinal: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER - 1 }),
+        title: t.String(),
+        parentId: t.Union([HostedIdSchema, t.Null()]),
+        parentTitle: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  ]);
   const comparisonResponse = t.Object(
     {
       catalogueId: HostedIdSchema,
@@ -167,6 +180,18 @@ export function hostedPublicationPreparationRoutes(
       candidateGenerationId: HostedIdSchema,
       sourceRevisionId: HostedIdSchema,
       expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
+      outline: t.Array(
+        t.Object(
+          {
+            occurrenceId: HostedIdSchema,
+            unavailable: t.Boolean(),
+            before: outlinePosition,
+            after: outlinePosition,
+          },
+          closed,
+        ),
+        { maxItems: 20 },
+      ),
       items: t.Array(
         t.Object(
           {

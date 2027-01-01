@@ -704,7 +704,7 @@ const comparisonRequestAnchors = {
   candidateGenerationId: id(31),
   expectedPublicationId: id(5),
 };
-const comparisonAnchors = { ...comparisonRequestAnchors, sourceRevisionId: id(4) };
+const comparisonAnchors = { ...comparisonRequestAnchors, outline: [], sourceRevisionId: id(4) };
 
 function bodyPin(title: string, revision: number, isDefault = false): ComparisonBody {
   return {
@@ -812,6 +812,37 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
       f.visit.dispose();
     });
     container.remove();
+  }
+});
+
+test('review pauses for a move even when no chapter body changed', async () => {
+  const f = fixture();
+  const before = {
+    kind: 'chapter' as const,
+    ordinal: 512,
+    title: 'Night ferry',
+    parentId: id(60),
+    parentTitle: 'Winter',
+  };
+  const outline = [{ occurrenceId: id(61), unavailable: false, before, after: { ...before, ordinal: 511 } }];
+  const first = { ...comparisonAnchors, outline, items: [], nextCursor: 'later' };
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: {
+      ...f.native,
+      readComparison: async ({ cursor }) => ({
+        ok: true,
+        value: cursor ? { ...first, outline: [], nextCursor: null } : first,
+      }),
+    },
+  });
+  try {
+    await visit.readComparison();
+    expect(visit.snapshot().comparison).toMatchObject({ kind: 'ready', page: first });
+    expect(v.is(comparisonPage, { ...first, outline: [{ ...outline[0], unavailable: true }] })).toBe(false);
+  } finally {
+    visit.dispose();
+    f.visit.dispose();
   }
 });
 
