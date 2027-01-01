@@ -8,6 +8,7 @@ import { preparedPrivateReaderOrigin } from '../moderation/private-reader-origin
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { insightsInput, type Response } from './contract';
+import { insightReadKey } from './reader-visit';
 import { readInsights } from './native';
 
 export const loadInsights = createServerFn({ method: 'GET' })
@@ -15,9 +16,9 @@ export const loadInsights = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<Response> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    await prepareSession(request, env as Partial<SessionEnv>);
+    await prepareSession(request, env as Partial<SessionEnv>, { refresh: !request.headers.has('X-Moderation-Visit') });
     const credential = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, credential);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, credential, insightReadKey(data));
     if (!credential || !readerOrigin) return { readerOrigin: null, result: { kind: 'denied' } };
     if (!hasKernelOrigin()) return { readerOrigin, result: { kind: 'unavailable' } };
     const client = kernelClient(data.locale, credential);

@@ -109,19 +109,24 @@ The server prepares one session and passes one authenticated client, a shared te
 through native calls. Server input cannot select an acting account. The client checks the actual reader origin
 against the original browser session and matches the response scope. Locale, route, session replacement (including
 the same account), failed session and page departure retire the old observation. A refresh keeps approved rows
-while pending. Denial or failed replacement removes them. Retry repeats the exact request, and a rejected
-continuation offers an explicit restart. No evidence, reporter identity, chapter body or native command enters
-the analytics result.
+while pending. Denial or failed replacement removes them. Private browser reads bind the prepared reader
+to the requested scope before reading native rows. Retry repeats the exact failed request. An expired
+Studio continuation returns to page one once with the original viewer and home coverage or the exact
+publication revision. A repeated cursor, service interruption or requested wait stops the turn. No
+evidence, reporter identity, chapter body or native command enters the analytics result.
 
 - Realm costs one identity GET and two report GETs, each capped at 20 raw candidates plus the native
   lookahead. Both seek by route, discussion board, creation time and report ID in opposite directions. No
   refill or enrichment runs. Duplicate report IDs within a page invalidate it. A filing and decision can each
   contribute one event, giving at most 40 dated rows. Pending observations are never added to filings.
-- Studio costs one owner page per picker action, at most 20 books. Book comparison costs one exact owner
+- Studio reads at most 20 books per owner page. Book comparison costs one exact owner
   read, one 20-row history seek by route, catalogue, descending creation time and revision ID, plus at most
   four first-slot reads. The existing decoder rejects mixed catalogues and duplicate revisions. A version
   request costs one owner read, one exact metadata read and one outline page of at most 20 entries.
   All bounds include the additional native authorization and source checks in their respective owner contracts.
+  An empty picker or outline page can follow up to three more native windows, one visible read at
+  a time. Each has the same authorization checks and deadline. The first visible result stops the
+  turn. A partial inventory stays marked and a later empty outline cannot establish withdrawal.
   Web keeps one applied result and at most one in-flight replacement. The Book picker and exact outline
   each retain up to eight prior request addresses in the visit. Their numbered buttons repeat a private
   read with the original inventory viewer and coverage binding or the exact Book revision. A direct

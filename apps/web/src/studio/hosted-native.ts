@@ -131,6 +131,11 @@ export function createHostedBookNative(
         }),
       );
       if (signal.aborted) return missing();
+      if (
+        (response.status === 400 || response.status === 409 || response.status === 412) &&
+        response.response?.headers.has('Retry-After')
+      )
+        return missing();
       if (response.status === 400 || response.status === 409)
         return hostedFailure('stale', 'This outline continuation is no longer valid. Reopen the exact book version.');
       if (response.error || response.status !== 200) return failure(response.status, false);
@@ -253,6 +258,7 @@ export function createHostedBookNative(
       if (signal.aborted) return unavailableHistory();
       if (response.status === 401 || response.status === 403)
         return hostedFailure('denied', 'Your current session cannot browse this book history. Reopen the book.');
+      if (response.status !== 200 && response.response?.headers.has('Retry-After')) return unavailableHistory();
       if (response.status === 400 || response.status === 409)
         return hostedFailure('stale', 'This history continuation is no longer valid. Restart history.');
       if (response.error || response.status !== 200) return unavailableHistory();
@@ -291,6 +297,7 @@ export function createHostedBookNative(
       if (signal.aborted) return listUnavailable();
       if (response.status === 401 || response.status === 403 || response.status === 404)
         return hostedFailure('denied', m.arc_entry_books_denied({}, options));
+      if (response.status !== 200 && response.response?.headers.has('Retry-After')) return listUnavailable();
       if (cursor !== null && (response.status === 400 || response.status === 409))
         return hostedFailure('stale', m.arc_entry_books_page_stale({}, options));
       if ([400, 409, 412, 413, 422].includes(response.status))

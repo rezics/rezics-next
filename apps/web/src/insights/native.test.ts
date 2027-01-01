@@ -202,7 +202,7 @@ test('sparse author inventory retains the native viewer and scope, then rejects 
   });
   if (first.kind !== 'inventory') return;
   expect(await api.read({ kind: 'inventory', page: { cursor: 'next', expected: first.binding } })).toEqual({
-    kind: 'stale',
+    kind: 'unavailable',
   });
 });
 
