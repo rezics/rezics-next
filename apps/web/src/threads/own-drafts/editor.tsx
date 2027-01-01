@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { InteractiveAttachment } from '@rezics/operations/interactive-post';
 import { useDiscussionForm } from '../discussion-form';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -48,7 +49,8 @@ export function OwnDraftEditor({
   const key = useRef(crypto.randomUUID());
   const controller = useRef<AbortController | null>(null);
   const uncertainPublication = useRef<string | null>(null);
-  const [uncertain, setUncertain] = useState<AbortSignal | null>(null);
+  const [pending, setPending] = useState<{ signal: AbortSignal; observe: boolean } | null>(null);
+  const uncertain = pending?.signal;
   const [lockedThread, setLockedThread] = useState<string>();
   const [readback, setReadback] = useState<{ sequence: number; result: OwnDraftReadback } | 'reading' | null>(null);
   const readVisit = useId();
@@ -71,6 +73,9 @@ export function OwnDraftEditor({
     disabled: !!uncertain,
   });
   const body = source === 'browser' ? browserWriting?.payload.body : selection.post.body;
+  useVisibleRead(uncertain, body && pending?.observe && !readback ? 0 : null, () => {
+    void readCurrent();
+  });
   if (!body) return null;
   const mediaIds = source === 'server' ? entry.mediaIds : [];
   // The browser source chooses only the body. It cannot establish or replace a Thread title.
@@ -126,7 +131,7 @@ export function OwnDraftEditor({
         return { ok: false as const, reason: 'invalid' as const };
       const request = new AbortController();
       const filing = writeAction === 'publish' ? publication.classification : undefined;
-      const unknown = () => {
+      const unknown = (observe = true) => {
         if (!request.signal.aborted && current()) {
           if (
             writeAction === 'publish' &&
@@ -135,13 +140,13 @@ export function OwnDraftEditor({
             entry.kind === 'discussion'
           )
             uncertainPublication.current = idempotencyKey;
-          setUncertain(request.signal);
+          setPending({ signal: request.signal, observe });
         }
         return { ok: false as const, reason: 'unavailable' as const };
       };
       controller.current?.abort();
       controller.current = request;
-      setUncertain(null);
+      setPending(null);
       setReadback(null);
       lastAction.current = writeAction;
       try {
@@ -164,7 +169,7 @@ export function OwnDraftEditor({
         if (request.signal.aborted || !current()) return { ok: false as const, reason: 'unavailable' as const };
         // A denied replay cannot decide whether the first promotion was committed.
         if (!result.ok && (result.reason === 'unavailable' || uncertainPublication.current === idempotencyKey))
-          return unknown();
+          return unknown(result.reason === 'unavailable' && result.retryAfter === undefined);
         if (!result.ok && result.reason === 'thread-locked') setLockedThread(entry.threadId);
         if (!result.ok && result.reason === 'stale' && result.currentPost) {
           const post = result.currentPost;
@@ -238,19 +243,18 @@ export function OwnDraftEditor({
       {uncertain ? (
         <div className="mt-3 min-w-0 space-y-3">
           <p className="text-sm text-muted-foreground">{m.own_drafts_write_recovery_hint({}, { locale })}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={readback === 'reading'}
-            onClick={readCurrent}
-          >
-            {m.own_drafts_readback({}, { locale })}
-          </Button>
+          {(!pending?.observe && readback === null) ||
+          (readback && readback !== 'reading' && readback.result === 'unavailable') ? (
+            <Button type="button" variant="outline" className="ui-control" onClick={readCurrent}>
+              {m.own_drafts_readback({}, { locale })}
+            </Button>
+          ) : null}
           {readback === 'reading' ? (
             <p role="status">{m.own_drafts_readback_reading({}, { locale })}</p>
           ) : readback && typeof readback.result === 'object' ? (
             <OwnDraftCurrentPost
+              key={readback.sequence}
+              compact
               readback={readback.result}
               visitKey={JSON.stringify([readVisit, readback.sequence, entry.id, readback.result.revision])}
               locale={locale}

@@ -16,7 +16,7 @@ import type { OwnDraftCommandTransport, OwnDraftVisit } from '../src/threads/own
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 const { useOwnDraftVisit } = await import('../src/threads/own-drafts/visit');
-import { accountId, mountOwnDrafts, row, selected } from './own-drafts-fixture';
+import { nextDraftRead, accountId, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
 const localWritingReader: OwnDraftLocalWritingReader = { load: async () => null };
 const entry = row();
@@ -110,8 +110,8 @@ test('mounted route carries the learned epoch into body reads and a late readbac
       revisionId: entry.revisionId,
     });
 
-    await fixture.click('Read current post');
-    await fixture.click('Return to drafts');
+    await nextDraftRead();
+    expect(pendingReadbacks).toHaveLength(1);
     await fixture.click('Inspect draft privately');
     await fixture.click('Use server-saved body in editor');
     await fixture.click('Save changes');
@@ -164,7 +164,7 @@ test('signed-in null-CSRF route still lists and inspects but does not mount writ
     await fixture.click('Inspect draft privately');
     expect(fixture.host.textContent).toContain('Selected server body');
     expect(fixture.host.textContent).not.toContain('Use server-saved body in editor');
-    expect(fixture.host.textContent).not.toContain('Erase draft');
+    expect(fixture.host.textContent).not.toContain(m.own_drafts_erase());
   } finally {
     await fixture.close();
   }

@@ -7,7 +7,15 @@ import { m } from '../src/paraglide/messages.js';
 import { prepareWriting } from '../src/threads/local-writing-draft';
 import { admittedOwnDraftAction, type OwnDraftReader, type OwnDraftWriteInput } from '../src/threads/own-drafts/model';
 import type { RevisedPost } from '../src/threads/actions';
-import { accountId, footnoteDocument, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
+import {
+  nextDraftRead,
+  accountId,
+  footnoteDocument,
+  identity,
+  mountOwnDrafts,
+  row,
+  selected,
+} from './own-drafts-fixture';
 
 const loadForm = mock(readDiscussionForm);
 mock.module('../src/threads/discussion-form-transport', () => ({ readDiscussionForm: loadForm }));
@@ -28,7 +36,17 @@ test('native command advice belongs to the selected author, resource and revisio
   }
 });
 
-test('erase review retries the same uncertain intent and readback does not claim concealed erasure', async () => {
+async function showCurrentText(fixture: Awaited<ReturnType<typeof mountOwnDrafts>>) {
+  const disclosure = fixture.host.querySelector<HTMLDetailsElement>('article > details')!;
+  expect(disclosure.open).toBe(false);
+  expect(disclosure.querySelector('[data-slot="post-reading-body"]')).toBeNull();
+  await act(async () => {
+    disclosure.open = true;
+    disclosure.dispatchEvent(new fixture.window.Event('toggle'));
+  });
+}
+
+test('erase review retries the same uncertain intent and links to Trash without claiming proof from concealment', async () => {
   const entry = row();
   const reader: OwnDraftReader = {
     list: async ({ cursor }) => ({
@@ -63,32 +81,32 @@ test('erase review retries the same uncertain intent and readback does not claim
     });
     await fixture.click('Inspect draft privately');
     expect(erasures).toHaveLength(0);
-    await fixture.click('Erase draft');
-    expect(fixture.host.querySelector('[role="alertdialog"]')?.textContent).toContain('Review draft erasure');
+    await fixture.click(m.own_drafts_erase());
+    expect(fixture.host.querySelector('[role="alertdialog"]')?.textContent).toContain(m.own_drafts_erase_review());
     expect(erasures).toHaveLength(0);
     await fixture.click('Cancel');
-    expect(fixture.window.document.activeElement?.textContent).toBe('Erase draft');
+    expect(fixture.window.document.activeElement?.textContent).toBe(m.own_drafts_erase());
     expect(erasures).toHaveLength(0);
-    await fixture.click('Erase draft');
-    await fixture.click('Confirm erase');
+    await fixture.click(m.own_drafts_erase());
+    await fixture.click(m.own_drafts_erase_confirm());
     await fixture.click('Return to drafts');
     expect(fixture.window.document.activeElement?.textContent).toBe('Inspect draft privately');
-    expect(fixture.host.textContent).toContain('Retry the same erase');
+    expect(fixture.host.textContent).toContain(m.own_drafts_retry_erase());
     await fixture.click('Inspect draft privately');
     expect(fixture.host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(erasures).toHaveLength(1);
     const exactIntent = structuredClone(erasures[0]);
-    await fixture.click('Retry the same erase');
+    await fixture.click(m.own_drafts_retry_erase());
     expect(erasures).toHaveLength(2);
     expect(erasures[1]).toEqual(exactIntent);
     expect(fixture.window.document.activeElement?.textContent).toContain(m.own_drafts_ack_erase());
-    await fixture.click('Return to drafts');
+    await nextDraftRead();
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
     await fixture.move('next');
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_erase());
-    await fixture.click('Read current post');
-    expect(fixture.host.textContent).toContain(m.own_drafts_readback_no_proof());
-    expect(fixture.host.textContent).not.toContain('The draft was erased');
+    expect(fixture.host.textContent).not.toContain(m.own_drafts_readback());
+    expect(fixture.host.querySelector('a[href$="/settings#trash"]')?.textContent).toBe(m.trash_title());
+    expect(fixture.host.textContent).not.toContain(m.own_drafts_readback_no_proof());
   } finally {
     await fixture.close();
   }
@@ -192,7 +210,8 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(JSON.stringify(writes[0]?.body)).toContain('"type":"footnoteDefinition"');
     expect(JSON.stringify(writes[0]?.body)).toContain('"label":"Server-1"');
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_save());
-    await fixture.click('Read current post');
+    await nextDraftRead();
+    await showCurrentText(fixture);
     expect(fixture.host.textContent).toContain(m.own_drafts_readback_draft({ revision: 'saved-revision' }));
     expect(fixture.host.querySelector('article h2')?.textContent).toBe('Published current body');
     expect(fixture.host.querySelector('article blockquote')?.textContent).toBe('Current quotation');
@@ -206,7 +225,7 @@ test('server and browser footnotes survive explicit source submission and later 
     const reveal = fixture.host.querySelector<HTMLElement>('article button.document-spoiler')!;
     await act(async () => reveal.click());
     expect(fixture.host.querySelector('article .document-spoiler-revealed')?.textContent).toBe('Current secret');
-    await fixture.click('Return to drafts');
+    expect(fixture.host.textContent).not.toContain(m.own_drafts_return());
     await fixture.click('Inspect draft privately');
     expect(fixture.host.textContent).toContain('Footnote Browser-1');
     await fixture.click('Use browser-saved body in editor');
@@ -227,6 +246,9 @@ test('server and browser footnotes survive explicit source submission and later 
     expect(JSON.stringify(writes[1]?.body)).toContain('"type":"footnoteReference"');
     expect(JSON.stringify(writes[1]?.body)).toContain('"type":"footnoteDefinition"');
     expect(JSON.stringify(writes[1]?.body)).toContain('"label":"Browser-1"');
+    await nextDraftRead();
+    expect(fixture.host.textContent).toContain(m.own_drafts_readback_draft({ revision: 'saved-revision' }));
+    expect(writes).toHaveLength(2);
     expect(writes[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
     expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
     await fixture.click('Return to drafts');
@@ -245,8 +267,8 @@ test('server and browser footnotes survive explicit source submission and later 
     await fixture.click(m.thread_recovery_retry_original());
     expect(writes[3]).toEqual(writes[1]);
     expect(fixture.host.textContent).toContain(m.own_drafts_ack_publish());
-    expect(fixture.host.textContent).not.toContain(m.own_drafts_readback_published({ revision: 'published-revision' }));
-    await fixture.click('Read current post');
+    await nextDraftRead();
+    await showCurrentText(fixture);
     expect(fixture.host.textContent).toContain(m.own_drafts_readback_published({ revision: 'published-revision' }));
     expect(fixture.host.textContent).toContain('Published current body');
     const currentDetails = fixture.host.querySelector(
@@ -305,11 +327,12 @@ test('a changed native credential epoch retires private command readback', async
     await fixture.click('Inspect draft privately');
     await fixture.click('Use server-saved body in editor');
     await fixture.click('Save changes');
-    await fixture.click('Read current post');
+    await nextDraftRead();
+    await showCurrentText(fixture);
     expect(fixture.host.textContent).toContain('Private readback from the old credential');
 
     authnEpoch = 3;
-    await fixture.click('Return to drafts');
+    await fixture.click(m.own_drafts_refresh());
     expect(fixture.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_denied({}, { locale: 'en' }));
     expect(fixture.host.textContent).not.toContain('Private readback from the old credential');
   } finally {

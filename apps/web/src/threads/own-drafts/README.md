@@ -9,8 +9,8 @@ and return from Studio read the exact retained coordinate. A first visible page 
 Operational failure keeps the exact staged target for Retry, while a stale cursor requires the existing explicit
 restart policy. Unknown and concealed selections share one message, and an operational body-read failure retains the
 exact selection for retry. Returning from inspection restores focus to the opener on the same admitted page.
-A concealed or changed selection drops its metadata, opener and action advice. The writer can reload the source
-page at its retained cursor or restart from the first page. Neither action opens a replacement draft.
+A concealed or changed selection drops its metadata, opener and action advice. Read the retained
+coordinate again and preserve the query. Show the reason at the inventory heading. Never open a replacement draft.
 
 While the private index is preparing, keep usable rows and check that coordinate after 2, 5, 12,
 22 and 30 visible online seconds. A new incomplete response authorizes each interval. Stop, opening a
@@ -36,8 +36,10 @@ timestamp. When a save or publication is uncertain, show the request state besid
 later edits from the submitted version. Retrying sends only the original. Keeping text in the editor does
 not establish a saved browser copy or make it available on another device.
 
-An uncertain save or publication offers **Read current post** beside the recovery guidance. Each explicit read
-shows the current visibility, revision and supplied body under its own reading visit. It cannot acknowledge
+After losing a save or publication response, check the same post once when visible and online.
+Do not start that check after a refusal or while subject to a server wait. Keep **Read current post**
+for an unavailable check or an unresolved publication after a refused retry. Each read shows current
+visibility and revision. Expand **View current text** to inspect the supplied body in its own visit. It cannot acknowledge
 the request, replace either writing source or change the revision used for retry. Retrying the original command
 or leaving the editor retires that reading. A publication refused with HTTP 412 stays refused even when the
 separate request for comparison fails.
@@ -86,9 +88,10 @@ and body. This choice and an attached poll are mutually exclusive, including an 
 does not offer this choice. Saving binds the draft visibility to the original request and retry. Only an
 acknowledged draft matching the author, place, writing and references leads to the private drafts list.
 Draft titles stay out of thread addresses and the shared slug cache. Publishing requires a separate author
-action. On acknowledgement show the outcome before the submitted revision details. Offer an exact thread
-link only after a separate current read shows the published post. Let the thread reader resolve its title.
-Return to drafts requests the retained page again.
+action. Acknowledgement restores the inventory at its retained position. For the selected save or publication,
+automatically check the same post once. Present this separately from the submitted revision details. Offer an
+exact thread link only when that current read shows a published post. Let the thread reader resolve its title.
+An acknowledged removal links to the private Trash panel. Concealment cannot confirm removal.
 For an eligible Realm opening, [classification](../authoring.md#classify-a-realm-discussion) applies
 only to Publish. Reopen the selected draft to read the current Realm policy. Keep Save changes
 available even when a required field is empty or the form is unavailable. A title edit and a
@@ -139,8 +142,8 @@ page and viewer epoch. Restore the committed query only if the same Studio opene
 Restore focus only while the user has not moved it. The handoff keeps the bounded cursor path and
 opener ID without retaining a row, body or command. A session change invalidates it.
 
-When inspection fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
-inventory heading. A replacement reader can restore focus only to that heading, and only if inspection held
+An unavailable inspection focuses its exact retry with the reason attached. When a changed or concealed
+selection returns to the inventory, restore the heading only while inspection still owns focus. A replacement reader can restore focus only to that heading, and only if inspection held
 focus. A late response leaves focus outside inspection alone.
 
 Keep the current page visible during movement, suspend selection until admission and withdraw it immediately on
@@ -267,12 +270,10 @@ Execution, rich-document keyboard interaction and visual review belong to the se
   `own-drafts-commands.test.tsx` pins exact account/resource/revision action advice, including malformed and absolute
   paths. Native 256/1024/4096 history and partition growth remain Content acceptance.
 
-Decision: a concealed or changed selected head discards the retained inventory metadata and action advice; retrying
-or restarting the inventory is explicit.
-
 Decision: Retain one unresolved erase episode under the active private reader, independently of inventory and
 inspection; show its original title/revision and exact retry on either surface, block replacement writes until it
-settles, and retain erase acknowledgement for deliberate readback across navigation. Review alone remains cancellable.
+settles, and retain its receipt across navigation. If another draft is already open, keep it open and
+place the receipt below that inspection. Refresh affected metadata on return. Review alone remains cancellable.
 
 Decision: Bind `/drafts` reads to the shared browser observation and one irreversible address lease; each command
 intent keeps its first owned CSRF credential, while retired leases suppress later dispatch and late effects.

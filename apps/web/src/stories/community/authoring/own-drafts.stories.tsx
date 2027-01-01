@@ -130,6 +130,7 @@ type StoryArgs = {
     | 'uncertain'
     | 'read-only'
     | 'erase-review'
+    | 'late-erase'
     | 'long'
     | 'structured-server'
     | 'structured-recovery'
@@ -149,7 +150,8 @@ const longTitles: Record<OwnDraftLocale, string> = {
   'zh-Hant': '為了之後繼續編輯而保留完整脈絡的草稿',
 };
 
-function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): OwnDraftReader {
+type Move = { removed?: string; finish?: () => void };
+function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale, move: Move): OwnDraftReader {
   const structured = scenario.startsWith('structured-') || scenario === 'browser-unknown';
   let withdrawnId: string | undefined;
   let listed = false;
@@ -204,9 +206,10 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
           },
         }),
       ];
-      return nativePage(drafts.filter((draft) => draft.id !== withdrawnId));
+      return nativePage(drafts.filter((draft) => draft.id !== withdrawnId && draft.id !== move.removed));
     },
     async resume(request) {
+      if (move.finish) requestAnimationFrame(move.finish);
       if (scenario === 'concealed') {
         withdrawnId = request.id;
         return 'concealed';
@@ -236,7 +239,7 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
   };
 }
 
-function commandsFor(scenario: StoryArgs['scenario']): OwnDraftCommands {
+function commandsFor(scenario: StoryArgs['scenario'], move: Move): OwnDraftCommands {
   return {
     async write(input) {
       if (scenario === 'conflict')
@@ -249,7 +252,15 @@ function commandsFor(scenario: StoryArgs['scenario']): OwnDraftCommands {
         return { ok: true, post: examplePost(input.body, input.action === 'publish' ? 'published' : 'draft') };
       return { ok: false, reason: 'unavailable' };
     },
-    async erase() {
+    async erase({ postId }) {
+      if (scenario === 'late-erase')
+        return new Promise<{ ok: true }>((resolve) => {
+          move.finish = () => {
+            delete move.finish;
+            move.removed = postId;
+            resolve({ ok: true });
+          };
+        });
       return { ok: false, reason: 'unavailable' };
     },
     async readback() {
@@ -297,10 +308,11 @@ function OwnDraftStory(args: StoryArgs) {
     source: 'content',
     address: '/drafts',
   };
-  const reader = useMemo(() => readerFor(args.scenario, locale), [locale, args.scenario]);
+  const move = useMemo<Move>(() => ({}), [locale, args.scenario]);
+  const reader = useMemo(() => readerFor(args.scenario, locale, move), [locale, args.scenario, move]);
   const commands = useMemo(
-    () => (args.scenario === 'read-only' ? undefined : commandsFor(args.scenario)),
-    [args.scenario],
+    () => (args.scenario === 'read-only' ? undefined : commandsFor(args.scenario, move)),
+    [args.scenario, move],
   );
   const localWritingReader = useMemo(() => browserReaderFor(args.scenario), [args.scenario]);
   return (
@@ -400,13 +412,8 @@ export const SelectedUnavailable: Story = {
     const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'fox{Enter}');
     await userEvent.keyboard('{Enter}');
-    const reload = await view.findByRole('button', { name: m.rwdraftcontinue_reload() });
-    await expect(reload).toHaveAccessibleDescription(m.own_drafts_selection_unavailable());
-    await expect(reload).toHaveFocus();
-    await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
+    await expect(await view.findByText(m.own_drafts_selection_unavailable())).toBeVisible();
     await expect(view.queryByRole('article')).not.toBeInTheDocument();
-    await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
-    await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('searchbox', search)).toHaveValue('fox');
     await expect(view.getByText(m.rwdraftfind_no_match({ total: 2 }))).toBeVisible();
     await expect(view.queryByRole('listitem')).toBeNull();
@@ -497,6 +504,26 @@ export const EraseReview: Story = {
     await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
     await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase() }));
     await expect(view.getByRole('alertdialog')).toHaveTextContent(m.own_drafts_erase_review());
+  },
+};
+
+export const LaterInspection: Story = {
+  args: { scenario: 'late-erase' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const rows = () => view.findAllByRole('button', { name: m.own_drafts_inspect() });
+    await userEvent.click((await rows())[0]!);
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase() }));
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase_confirm() }));
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_return() }));
+    await userEvent.click((await rows())[2]!);
+    await expect(await view.findByText(m.own_drafts_ack_erase())).toBeVisible();
+    await expect(view.getByRole('heading', { level: 1 })).toHaveTextContent('A desert drawn from memory');
+    await expect(view.getByRole('link', { name: m.trash_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/settings#trash`,
+    );
+    await expect(await view.findByText(/watercolours seem spare/)).toBeVisible();
   },
 };
 
@@ -591,9 +618,12 @@ const readStructured: NonNullable<Story['play']> = async (context) => {
     }),
   );
   await expect(view.queryByRole('heading', { name: 'Current post field notes / 観測記録' })).not.toBeInTheDocument();
-  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_readback() }));
   const readback = within(await view.findByRole('article', { name: m.own_drafts_readback_heading() }));
-  await expect(readback.getByRole('heading', { name: 'Current post field notes / 観測記録' })).toBeVisible();
+  await expect(view.queryByRole('button', { name: m.own_drafts_readback() })).toBeNull();
+  await expect(view.queryByRole('button', { name: m.own_drafts_return() })).toBeNull();
+  await expect(readback.queryByText('Current post field notes / 観測記録')).toBeNull();
+  await userEvent.click(readback.getByText(m.own_drafts_show_current()));
+  await expect(await readback.findByRole('heading', { name: 'Current post field notes / 観測記録' })).toBeVisible();
   await expect(readback.getByRole('table')).toBeVisible();
   await expect(readback.getByRole('button', { name: m.thread_reveal_spoiler() })).toHaveAttribute(
     'aria-expanded',

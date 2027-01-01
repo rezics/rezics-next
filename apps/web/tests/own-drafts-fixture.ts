@@ -105,6 +105,13 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
+/** Let one visible, zero-delay read run after a committed receipt. */
+export async function nextDraftRead() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 export async function mountOwnDrafts() {
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');

@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import type { OwnDraftPageData, OwnDraftReader } from '../src/threads/own-drafts/model';
-import { accountId, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
+import { nextDraftRead, accountId, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
 function page(title: string | null, next: string | null, state: OwnDraftPageData['state'] = 'ready') {
   return {
@@ -466,15 +466,10 @@ test.each(['stale', 'concealed'] as const)('%s selection reloads its page withou
     expect(requests).toEqual([undefined, 'older']);
     expect(f.host.textContent).not.toContain('Original title');
     expect(f.host.querySelector('a[href*="/studio?"]')).toBeNull();
-    const reload = button(f.host, m.rwdraftcontinue_reload());
-    expect(f.window.document.activeElement).toBe(reload);
-    expect(f.window.document.getElementById(reload.getAttribute('aria-describedby')!)?.textContent).toBe(
+    await nextDraftRead();
+    expect(f.host.textContent).toContain(
       failure === 'stale' ? m.rwdraftcontinue_changed() : m.own_drafts_selection_unavailable(),
     );
-    await act(async () => {
-      reload.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      reload.click();
-    });
     expect(requests).toEqual([undefined, 'older', 'older']);
     expect(inspections).toBe(1);
     expect(f.host.textContent).toContain('Replacement window');
