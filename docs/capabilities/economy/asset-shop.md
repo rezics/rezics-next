@@ -352,6 +352,35 @@ The references cover documented behaviour and source only. The
 [Web example](../../../apps/web/src/stories/commerce/economy/shop-records.stories.tsx)
 uses synthetic reads with all command and file capabilities disabled.
 
+## Evaluate proposed gift and household rules
+
+The development shop currently grants no gifts or household access. The operator can compare
+hypothetical outcomes without involving accounts, messaging, money, saves or file delivery.
+Neither a personal [loan](../library/loans.md) nor a workspace seat supplies such rights.
+From `services/kernel`, identify a test offer and its benefit fingerprint first.
+
+```sh
+bun scripts/asset-shop-sharing.ts --stock "$DIRECTORY" --id quay-chime
+bun scripts/asset-shop-sharing.ts --stock "$DIRECTORY" --id quay-chime --scenario "$SCENARIO"
+```
+
+Prepare a private JSON file with that `offer`, its `benefit`, a proposed `eligible` boolean and
+one scenario from the [preview contract](../../../services/kernel/src/commerce/asset-sharing-preview.ts).
+Use synthetic values only.
+
+- For `kind: "gift"`, supply `recipientEligible`, `recipientAlreadyOwns`, an exclusive
+  `expiresAt` and ordered `events` with integer `at` and `action`. Try `accept`, `decline`,
+  `refund` or `inspect`. Refund models an already returned payment before acceptance. It
+  never initiates a refund. A completed gift cannot answer another pending-gift action.
+- For `kind: "household"`, supply `concurrentCopies` and synthetic `members` with `child`
+  and `guardianAllows` flags. Each event has a zero-based `member` and a `start`, `stop`,
+  `block` or `leave` action. Compare one busy copy, a blocked child and a departing member.
+  A member keeps a distinct simulated save slot after releasing a session.
+
+The preview never creates an invitation, membership, managed save or right. Active rules for
+eligible releases, recipients, age and consent checks, expiry, concurrency, refunds and
+revocation require a separate product decision.
+
 ## Get order support
 
 **My purchases** → **Order support** keeps one case on the exact order. Choose a missing

@@ -74,6 +74,7 @@ export function Terms({
       <div className="space-y-2">
         <p className="font-semibold">{license.name}</p>
         <p className="whitespace-pre-wrap">{license.terms}</p>
+        <p className="text-muted-foreground">{m.economy_shop_sharing_unavailable()}</p>
         <EconomyFacts
           entries={[
             [m.economy_shop_commercial(), yesNo(license.commercial)],
