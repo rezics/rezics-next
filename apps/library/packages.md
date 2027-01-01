@@ -15,6 +15,20 @@ the original input and submit it to `install-open-source-release`. Start the ret
 with `start-game` on the running host. If `launch-report` calls for repair, run
 `repair-open-source-game <instance-id>` to restore that installation's pinned build.
 
+### Optional game diagnostics
+
+Desktop build reporting starts off. To participate for one signed-in account, set
+`REZICS_GAME_METRICS_ACCOUNT` to your own account UUID when opening the desktop and allow
+`launcher:report` on this device. Remove that setting and reopen the desktop to stop. Switching
+accounts, going offline or losing access stops reporting. Signing in alone leaves reporting off.
+
+The desktop reports the reviewed package and build IDs, OS, architecture, UTC day and the relevant
+review, download, verification, first successful process start, retry, repair or failure stage.
+It omits local folder names, game logs, handoff tickets, play duration and save data. A successful
+process start does not prove a player reached the title screen. Only [daily aggregates](../../services/kernel/src/launcher/README.md#build-insights)
+with at least five consenting accounts per count are visible to approved studio analysts.
+Failed submissions are dropped without delaying launch or saving a local activity queue.
+
 ### Resume or discard a download
 
 With the desktop open on this profile, terminal installs and repairs share its task queue. Keep

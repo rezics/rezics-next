@@ -189,6 +189,59 @@ export const extensionHistoryEntry = t.Object(
   },
   closed,
 );
+export const observationStages = [
+  'impression',
+  'wishlist',
+  'download',
+  'downloaded',
+  'verified',
+  'first-launch',
+  'retry',
+  'download-error',
+  'verification-error',
+  'launch-error',
+  'update-error',
+  'recovered',
+] as const;
+const observationTarget = {
+  ...releaseReference.properties,
+  ...nativeBuildFields,
+  day: t.String({ pattern: `^[0-9]{4}-[0-9]{2}-[0-9]{2}${end}` }),
+};
+export const gameObservation = t.Object(
+  {
+    ...observationTarget,
+    consent: t.Literal(true),
+    stages: t.Array(t.Enum(observationStages), { minItems: 1, maxItems: observationStages.length, uniqueItems: true }),
+  },
+  closed,
+);
+export const observationReceipt = t.Object({ accepted: t.Literal(true) }, closed);
+export const insightsQuery = t.Object(observationTarget, closed);
+export const minimumAccounts = 5;
+export const gameInsights = t.Object(
+  {
+    ...observationTarget,
+    subjectId,
+    unit: t.Literal('consenting-account-day'),
+    minimumAccounts: t.Literal(minimumAccounts),
+    stages: t.Array(
+      t.Object(
+        {
+          stage: t.Enum(['participants', ...observationStages] as const),
+          accounts: t.Union([t.Integer({ minimum: minimumAccounts }), t.Null()]),
+        },
+        closed,
+      ),
+      { maxItems: observationStages.length + 1 },
+    ),
+  },
+  closed,
+);
+export type GameObservation = Static<typeof gameObservation>;
+export type InsightsQuery = Static<typeof insightsQuery>;
+export type GameInsights = Static<typeof gameInsights>;
+
 export const channelName = t.Enum(['stable', 'preview', 'test'] as const);
 export const channelReference = t.Object({ packageId, channel: channelName }, closed);
 const channelTarget = {

@@ -113,6 +113,35 @@ Each change appends one revision, and a stale edit fails. Lookup seeks one revis
 exact releases. Rollback leaves the failed build available for inspection and never changes another
 lane or removes a local installation. Withdraw a broken download separately.
 
+## Build insights
+
+Run `bun run studio insights FIRST_JSON SECOND_JSON` to compare two exact builds, or supply one file
+for a single report. Each JSON file specifies `packageId`, `releaseId`, `platform`, `arch` and a UTC
+`day` such as `2027-01-01`. The CLI reads `GET /v1/launcher/studio/insights`. A signed-in account
+needs its own `launcher:submit` scope and an analyst or producer role on the current public Subject
+with the exact publisher. Binding changes isolate prior Subject totals. A withdrawn build can still
+be investigated. No player list or personal history is available to the studio.
+
+The unit is a consenting account per UTC day, platform, architecture and build. `participants`
+counts the accounts contributing any stage. Compare `downloaded`, `verified`, `first-launch` and
+errors against `download` as separate daily counts. A returning player can launch without downloading
+on the same day. These figures describe observed stages, not a conversion probability. Every cell
+below five accounts, including zero, returns null. Reporting is voluntary and may be incomplete.
+
+[Library](../../../../apps/library/packages.md#optional-game-diagnostics) reports opted-in observations.
+Other first-party clients can send the same exact target plus `consent: true` and a nonempty `stages`
+array to `POST /v1/launcher/studio/observations` with their own `launcher:report` authorization or
+`bun run studio observe CONSENTED_STAGES_JSON`. Use only a person's explicit selection and only
+the actual build in that action. A store can report `wishlist` when a player chooses that exact build.
+Never infer a build from a game's general wishlist totals. The other stages are `impression`,
+`download`, `downloaded`, `verified`, `first-launch`, `retry`, `download-error`, `verification-error`,
+`launch-error`, `update-error` and `recovered`. Only the current UTC day is accepted.
+
+Retry markers are keyed digests scoped to one day, build and stage. A command inserts at most 13
+markers and increments the corresponding counters once. Each accepted change reclaims up to 16
+markers older than the previous UTC day. The report reads up to 13 stages across 32 counter shards
+each. Marker derivation is independent of cursor and handoff key rotation.
+
 ## Publish a workbench extension
 
 An author and a curator use the [registry CLI](../../../../packages/launcher-core/src/registry-cli.ts).

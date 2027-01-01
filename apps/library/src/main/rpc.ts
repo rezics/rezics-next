@@ -1,3 +1,4 @@
+import { gameInsights } from './game-insights';
 import { manualModDesktop } from './manual-mods';
 import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
@@ -139,6 +140,7 @@ export function createDesktopRpc(
   }
 
   const device = createRezicsDevice(shelfOptions);
+  const metrics = gameInsights(core, device, shelfOptions);
   resources.connect(resourceDesktop(device, shelfOptions, getWindow));
   const library = resourceRpc(resources, pick);
   const shelf = createRezicsShelf(shelfOptions, () => core.listInstances(), undefined, device);
@@ -306,12 +308,15 @@ export function createDesktopRpc(
     launch(id, mode, setupRevision, ...extra) {
       if (extra.length || (mode !== undefined && mode !== 'handoff' && mode !== 'confirm'))
         throw new Error('Invalid tracking mode.');
-      return core.launch(
-        text(id),
-        mode,
-        setupRevision === undefined || setupRevision === null
-          ? setupRevision
-          : reviewRevision(setupRevision, 'launch setup'),
+      const instanceId = text(id);
+      return metrics.launch(instanceId, () =>
+        core.launch(
+          instanceId,
+          mode,
+          setupRevision === undefined || setupRevision === null
+            ? setupRevision
+            : reviewRevision(setupRevision, 'launch setup'),
+        ),
       );
     },
     stopGame: (id) => core.stopGame(text(id)),
@@ -401,7 +406,10 @@ export function createDesktopRpc(
         reviewRevision(key, 'saved game download'),
         reviewRevision(revision, 'saved game download'),
       ),
-    reviewOpenSourceRelease: (ref) => core.reviewOpenSourceRelease(releaseReference(record(ref))),
+    reviewOpenSourceRelease(input) {
+      const ref = releaseReference(record(input));
+      return metrics.impression(ref, () => core.reviewOpenSourceRelease(ref));
+    },
     openOpenSourceCommit(review) {
       const fields = record(review);
       return core.openOpenSourceCommit({
@@ -413,26 +421,29 @@ export function createDesktopRpc(
       const fields = record(review);
       const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
       const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
-        core.installOpenSourceRelease(ref, control),
+        metrics.transfer(ref, control, (observed) => core.installOpenSourceRelease(ref, observed)),
       );
       if (instance) publishInstalled();
       return instance;
     },
     resolveReleaseActivation(activation) {
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
-      return core.resolveReleaseActivation(activation);
+      return metrics.impression(activation, () => core.resolveReleaseActivation(activation));
     },
     async installReleaseActivation(activation, revision, attempt) {
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       const pinned = reviewRevision(revision, 'open-source release');
       const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
-        core.installReleaseActivation(activation, pinned, control),
+        metrics.transfer(activation, control, (observed) =>
+          core.installReleaseActivation(activation, pinned, observed),
+        ),
       );
       if (instance) publishInstalled();
       return instance;
     },
     async repairOpenSourceGame(id) {
-      const instance = await tasks.repairGame(text(id), core.repairOpenSourceGame);
+      const instanceId = text(id);
+      const instance = await metrics.repair(instanceId, () => tasks.repairGame(instanceId, core.repairOpenSourceGame));
       publishInstalled();
       return instance;
     },

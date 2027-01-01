@@ -89,6 +89,25 @@ CREATE TABLE launcher.submission (
     CONSTRAINT submission_pkey PRIMARY KEY (account_id, package_id)
 );
 
+CREATE TABLE launcher.game_metric_claim (
+    claim text PRIMARY KEY,
+    day date NOT NULL
+);
+
+CREATE TABLE launcher.game_metric_count (
+    subject_id uuid NOT NULL,
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    platform text NOT NULL,
+    arch text NOT NULL,
+    day date NOT NULL,
+    stage text NOT NULL,
+    bucket integer NOT NULL CHECK (bucket BETWEEN 0 AND 31),
+    accounts bigint NOT NULL CHECK (accounts > 0),
+    PRIMARY KEY (subject_id, package_id, release_id, platform, arch, day, stage, bucket),
+    FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id)
+);
+
 CREATE TABLE launcher.game_channel (
     package_id text NOT NULL COLLATE pg_catalog."C",
     channel text NOT NULL CHECK (channel IN ('stable','preview','test')),
@@ -127,6 +146,7 @@ CREATE TABLE launcher.game_review (
 );
 
 -- Indexes
+CREATE INDEX game_claim_expiry ON launcher.game_metric_claim (day, claim);
 CREATE INDEX game_review_history ON launcher.game_review (package_id, release_id, reviewed_at DESC, id DESC);
 CREATE INDEX studio_by_owner ON launcher.studio_member (account_id, route, subject_id);
 

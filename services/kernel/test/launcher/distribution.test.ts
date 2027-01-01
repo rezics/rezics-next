@@ -540,6 +540,7 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
   expect((await status(await send('steward', 'GET', audit), 200)).items).toMatchObject([
     { decision: 'approved', subjectId: game },
   ]);
+  await compareGameInsights(packageId, member);
   const update = (input: Record<string, unknown>) =>
     send('steward', 'POST', studio + 'channels', { packageId, channel: 'test', ...input });
   const baseline = {
@@ -581,6 +582,60 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
   expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', paused: true });
   await status(await update({ ...baseline, expectedRevision: 4 }), 404);
 }, 120_000);
+
+async function compareGameInsights(
+  packageId: string,
+  member: { subjectId: string; publisher: string; accountId: string },
+) {
+  const { send } = fixture;
+  const studio = '/v1/launcher/studio/';
+  const day = new Date().toISOString().slice(0, 10);
+  const target = { packageId, platform: 'linux', arch: 'x64', day };
+  const report = (releaseId: string) =>
+    send('outsider', 'GET', studio + 'insights?' + new URLSearchParams({ ...target, releaseId }));
+  await status(await report('first'), 403);
+  await status(await send('steward', 'POST', studio + 'members', { ...member, role: 'producer' }), 200);
+  const observation = { ...target, releaseId: 'second', stages: ['download', 'downloaded', 'verification-error'] };
+  await status(await send('outsider', 'POST', studio + 'observations', observation), 400);
+  // Four consenting accounts per build form the private side of the reporting threshold.
+  await fixture.pool.query(
+    `INSERT INTO launcher.game_metric_count (subject_id, package_id, release_id, platform, arch, day, stage, bucket, accounts)
+     SELECT $1::uuid, $2, r, 'linux', 'x64', $3::date, s, 0, 4
+     FROM unnest(ARRAY['first','second']) r CROSS JOIN unnest(ARRAY['participants','download','downloaded','verified','first-launch','verification-error']) s`,
+    [member.subjectId, packageId, day],
+  );
+  async function counts(id: string) {
+    const result = await status(await report(id), 200);
+    expect(result.unit).toBe('consenting-account-day');
+    return Object.fromEntries(
+      result.stages.map(({ stage, accounts }: { stage: string; accounts: number | null }) => [stage, accounts]),
+    );
+  }
+  expect(Object.values(await counts('second')).every((count) => count === null)).toBeTrue();
+  const observe = async (releaseId: string, stages: string[]) =>
+    status(
+      await send('outsider', 'POST', studio + 'observations', { ...target, releaseId, stages, consent: true }),
+      200,
+    );
+  await observe('second', observation.stages);
+  await observe('second', [...observation.stages, 'retry']);
+  await observe('first', ['download', 'downloaded', 'verified', 'first-launch']);
+  expect(await counts('first')).toMatchObject({
+    participants: 5,
+    downloaded: 5,
+    verified: 5,
+    'first-launch': 5,
+    'verification-error': null,
+  });
+  expect(await counts('second')).toMatchObject({
+    participants: 5,
+    downloaded: 5,
+    verified: null,
+    'first-launch': null,
+    'verification-error': 5,
+    retry: null,
+  });
+}
 
 test('cursor pages use title order and exact release order and reject reuse under a different query', async () => {
   // Seed released fixture facts directly to exercise growth without introducing an HTTP batch publisher.
