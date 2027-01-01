@@ -145,6 +145,8 @@ Other first-party clients can send the same exact target plus `consent: true` an
 array to `POST /v1/launcher/studio/observations` with their own `launcher:observe` authorization or
 `bun run studio observe CONSENTED_STAGES_JSON`. Use only a person's explicit selection and only
 the actual build in that action. Extension reporting has its own independent `launcher:report` action.
+Only an observing client can initiate the command. It has [no displayed target](../../../../docs/capabilities/catalogue/viewer-actions.md#actions-and-operations)
+on an account page.
 A store can report `wishlist` when a player chooses that exact build.
 Never infer a build from a game's general wishlist totals. The other stages are `impression`,
 `download`, `downloaded`, `verified`, `first-launch`, `retry`, `download-error`, `verification-error`,

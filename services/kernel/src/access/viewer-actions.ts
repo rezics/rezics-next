@@ -98,12 +98,24 @@ export function compileViewerActionBindings(
     if (types === undefined && alternatives === undefined) continue;
     if (
       !Array.isArray(types) ||
-      !types.length ||
       types.some((v) => typeof v !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]*(?::[A-Za-z][A-Za-z0-9_.-]*)?$/.test(v)) ||
       new Set(types).size !== types.length
     )
       throw new Error(`${route.method} ${route.path}: invalid x-authority-resource-types`);
     const action = actionLabelOfMountedRoute(route);
+    // A private command can act on the signed-in account without applying to any
+    // displayed resource. Its sealed action still has to enforce account ownership.
+    if (!types.length) {
+      const declared = actions?.get(action);
+      if (
+        authority !== 'own-account' ||
+        declared?.authority !== 'own-account' ||
+        declared.anonymous ||
+        detail['x-private-response'] !== true ||
+        direct !== undefined
+      )
+        throw new Error(`${route.method} ${route.path}: invalid empty x-authority-resource-types`);
+    }
     const accountAuthority = detail['x-account-authority'];
     if (
       accountAuthority !== undefined &&

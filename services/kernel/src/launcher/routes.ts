@@ -89,7 +89,8 @@ function ownerDetail(verb: 'submit' | 'report' | 'observe') {
     'x-action': `launcher:${verb}`,
     'x-exposure': 'gate:launcher_distribution',
     'x-authority-anchor': 'own-account',
-    'x-authority-resource-types': ['access.account'],
+    // Only an opted-in client with an observed build can initiate a diagnostic.
+    'x-authority-resource-types': verb === 'observe' ? [] : ['access.account'],
     'x-private-response': true,
     'x-rate-limit': defineRateLimit({ family: verb === 'submit' ? 'write' : 'report', units: 1 }),
     security: [{ bearerAuth: [] }],
@@ -160,7 +161,6 @@ export function launcherDistributionRoutes(
         detail: {
           ...ownerDetail('observe'),
           operationId: 'launcher.record_game_observation',
-          'x-private-response': true,
           'x-body-limit': 2048,
         },
       },

@@ -88,6 +88,7 @@ afterAll(async () => {
 
 test('the real Account viewer-action registry exposes only actually authorized mounted management operations and the current profile consumes them without fabricated UI authority', async () => {
   const bindings = compileViewerActionBindings(kernel.routes, actionCatalogue(kernel)).get('access.account')!;
+  expect(bindings.some((binding) => binding.operationId === 'launcher.record_game_observation')).toBe(false);
   expect(bindings.find((binding) => binding.operationId === 'account.update')?.accountAuthority).toBe('profile');
   const own = await actions(owner.accountId, owner.bearer);
   expect(offers(own, 'account:update', 'account.update')).toBe(true);
