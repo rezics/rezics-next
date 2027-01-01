@@ -40,6 +40,27 @@ export async function followReadBatches<T>({ signal, current, limit, step, more 
   }
 }
 
+/** Count only serial reads, keeping hidden time between them outside this allowance. */
+export function createReadBudget(limitMs: number, now: () => number = () => performance.now()) {
+  if (!Number.isFinite(limitMs) || limitMs <= 0) throw new RangeError('Invalid read budget');
+  let spent = 0;
+  return {
+    get exhausted() {
+      return spent >= limitMs;
+    },
+    async measure<T>(read: () => Promise<T>) {
+      const start = now();
+      try {
+        return await read();
+      } finally {
+        // An unreliable interval stops the next read without discarding this one.
+        const elapsed = now() - start;
+        spent += Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : limitMs;
+      }
+    },
+  };
+}
+
 /** A pause can interrupt the visibility wait without terminating the scanner. */
 export async function waitForReadWindow(scope: AbortSignal, pause: AbortSignal) {
   scope.throwIfAborted();

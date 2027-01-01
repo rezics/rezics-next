@@ -1,4 +1,5 @@
-import { followReadBatches, waitForReadWindow } from '../search/read-batches';
+import { readWithin } from '../kernel/read-deadline';
+import { createReadBudget, followReadBatches, waitForReadWindow } from '../search/read-batches';
 import { getLocale } from '../paraglide/runtime.js';
 import { rememberCursor, seenCursor, type CursorHistory } from '../search/visited-pages';
 import type { FolderStep } from './folder-plan';
@@ -113,9 +114,10 @@ async function checkDestination(
   expected: Owner,
   current: () => boolean,
   previous?: FolderRecovery['destination'],
+  signal?: AbortSignal,
 ) {
   if (!current() || record.viewer !== expected.viewer) throw new Error();
-  const target = await folderDestination(record.notebookId, expected);
+  const target = await folderDestination(record.notebookId, expected, signal);
   if (
     !current() ||
     !target ||
@@ -131,16 +133,24 @@ async function checkDestination(
   return target;
 }
 
-export type FolderReadWindow = { scope: AbortSignal; pause: AbortSignal };
+export type FolderReadWindow = { scope: AbortSignal; pause: AbortSignal; budget?: ReturnType<typeof createReadBudget> };
 export type FolderCheck = AsyncGenerator<{ examined: number; interrupted: boolean }, FolderRecovery>;
 
-export function checkFolderPages(scan: FolderCheck, window: FolderReadWindow, current: () => boolean) {
+export function checkFolderPages(
+  scan: FolderCheck,
+  window: FolderReadWindow,
+  current: () => boolean,
+  now?: () => number,
+) {
+  // A single continuation can cross several page groups but never renews its own time.
+  const budget = createReadBudget(45_000, now);
+  window.budget = budget;
   return followReadBatches({
     current,
     signal: window.scope,
     limit: 3,
     step: () => scan.next(),
-    more: (step) => !step.done && !step.value.interrupted && !window.pause.aborted,
+    more: (step) => !step.done && !step.value.interrupted && !window.pause.aborted && !budget.exhausted,
   });
 }
 
@@ -164,8 +174,14 @@ export async function* recoverFolder(
       yield { examined, interrupted: false };
     }
   }
+  function observe<T>(request: (signal: AbortSignal) => Promise<T>) {
+    const attempt = () => readWithin(request, window?.scope, 20_000);
+    return window?.budget ? window.budget.measure(attempt) : attempt();
+  }
   if (window) yield* wait();
-  const destination = await checkDestination(record, expected, current, inspect?.recovery.destination);
+  const destination = await observe((signal) =>
+    checkDestination(record, expected, current, inspect?.recovery.destination, signal),
+  );
   const { structureRevisionId } = destination;
   const verified = new Map<string, KnowledgeDocumentReceipt>();
   const references = new Map<string, Set<string>>();
@@ -183,19 +199,28 @@ export async function* recoverFolder(
     retained = verified.size;
     yield { examined, interrupted };
     if (window) yield* wait();
-    await checkDestination(record, expected, current, destination);
+    await observe((signal) => checkDestination(record, expected, current, destination, signal));
     reads = probes = 0;
   }
 
-  async function* read<T extends { state: string }>(request: () => Promise<T>, kind?: 'outline' | 'probe') {
+  async function* read<T extends { state: string }>(
+    request: (signal: AbortSignal) => Promise<T>,
+    kind?: 'outline' | 'probe',
+  ) {
     for (;;) {
-      if ((kind === 'outline' && reads === 512) || (kind === 'probe' && probes === 128)) yield* pause();
-      if (window && !(await waitForReadWindow(window.scope, window.pause))) yield* pause();
+      if (window?.budget?.exhausted || (kind === 'outline' && reads === 512) || (kind === 'probe' && probes === 128)) {
+        yield* pause();
+        continue;
+      }
+      if (window && !(await waitForReadWindow(window.scope, window.pause))) {
+        yield* pause();
+        continue;
+      }
       if (!current()) throw new Error();
       if (window?.pause.aborted) continue;
       if (kind === 'outline') reads++;
       if (kind === 'probe') probes++;
-      const result = await request().catch(() => null);
+      const result = await observe(request).catch(() => null);
       if (!current()) throw new Error();
       if (result && result.state !== 'unavailable') return result;
       yield* pause(true);
@@ -204,7 +229,10 @@ export async function* recoverFolder(
 
   async function* readHead(documentId: string, probe: boolean) {
     const data = { address: { documentId, notebookId }, expected };
-    const visit = yield* read(() => readKnowledgePrivateVisit({ data, headers }), probe ? 'probe' : undefined);
+    const visit = yield* read(
+      (signal) => readKnowledgePrivateVisit({ data, headers, signal }),
+      probe ? 'probe' : undefined,
+    );
     if (visit.state === 'not-found' && !probe) return;
     if (visit.state !== 'ready' || !sameHead(visit, expected, destination, documentId)) throw new Error();
     return visit.head;
@@ -217,7 +245,11 @@ export async function* recoverFolder(
     used.add(documentId);
     positions.set(path, cursor);
     verified.set(path, {
-      documentId, notebookId, placementId: head.placement!.placementId, revisionId, structureRevisionId,
+      documentId,
+      notebookId,
+      placementId: head.placement!.placementId,
+      revisionId,
+      structureRevisionId,
     });
     references.set(
       path,
@@ -253,7 +285,10 @@ export async function* recoverFolder(
     let history: CursorHistory | undefined;
     for (;;) {
       const request = { kind: 'outline' as const, notebookId, parentPlacementId, ...(cursor ? { cursor } : {}) };
-      const visit = yield* read(() => readKnowledgeNavigationVisit({ data: { expected, request }, headers }), 'outline');
+      const visit = yield* read(
+        (signal) => readKnowledgeNavigationVisit({ data: { expected, request }, headers, signal }),
+        'outline',
+      );
       if (
         visit.state !== 'ready' ||
         visit.page.kind !== 'outline' ||
@@ -300,7 +335,7 @@ export async function* recoverFolder(
       const head = yield* readHead(documentId, false);
       if (!head) {
         const data = { address: { documentId, notebookId }, expected };
-        const state = yield* read(() => readKnowledgeLifecycleVisit({ data, headers }));
+        const state = yield* read((signal) => readKnowledgeLifecycleVisit({ data, headers, signal }));
         if (state.state === 'ready') {
           if (state.lifecycle.structureRevisionId !== structureRevisionId) throw new Error();
           if (state.lifecycle.state === 'trashed') findings.set(path, 'trashed');

@@ -539,8 +539,9 @@ in **Import folder** in that notebook. Choose **Check a transfer record**
 and inspect **Verified pages**. A record from before the reply may help
 locate a matching page. Older records exclude later batches. The check follows
 up to three groups of 512 outline pages or 128 possible matches each.
-Pause and continue in place. Hidden or offline visits wait before reading
-again. If a read fails, retry at the last checked entry.
+It pauses before the next read after 45 seconds of requests. You can also
+pause earlier and continue in place. Hidden or offline visits wait before
+reading again. If a read fails, retry at the last checked entry.
 
 Check the outline before duplicating an unconfirmed, moved, edited or
 trashed page. Missing files never delete pages. New files can link to

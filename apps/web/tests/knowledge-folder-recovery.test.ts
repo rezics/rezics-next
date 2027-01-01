@@ -125,6 +125,22 @@ test('a paused check resumes across 128 namesakes without asking again inside th
   expect(book.probes).toEqual(Array.from({ length: 129 }, (_, index) => index + 1));
 });
 
+test('slow reads pause inside a sibling page and resume with the first unchecked namesake', async () => {
+  book.total = 2;
+  book.matches.add(2);
+  const window = { scope: new AbortController().signal, pause: new AbortController().signal };
+  const scan = check(undefined, source, window);
+  // Destination, first sibling page and one probe consume the whole active read allowance.
+  let clock = 0;
+  const step = await checkFolderPages(scan, window, () => book.current, () => (clock += 15_000));
+  expect(step).toEqual({ done: false, value: { examined: 1, interrupted: false } });
+  expect(book.probes).toEqual([1]);
+  const final = await checkFolderPages(scan, window, () => book.current);
+  expect(final.done && final.value.verified.get(path)).toEqual(receipt(2));
+  expect(book.probes).toEqual([1, 2]);
+  expect(book.windows).toEqual([0, 0, 0]);
+});
+
 test.each(['duplicate', 'edit', 'structure', 'sharing', 'retirement'])(
   'a partial match cannot survive %s during retry',
   async (change) => {
