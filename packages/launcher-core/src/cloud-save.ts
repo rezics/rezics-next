@@ -130,7 +130,7 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
 export async function decodeCloudSave(
   file: FileHandle,
   folder: string,
-  scope: Scope,
+  scope: Scope & { savedAt?: string; gameVersion?: string | null },
   generation: number,
   signal: AbortSignal,
 ) {
@@ -158,6 +158,13 @@ export async function decodeCloudSave(
   if (header?.version !== 1 || header.profileId !== scope.profileId || header.kind !== (local ? scope.kind : undefined))
     throw new Error(invalid);
   const manifest = portableManifest(header.manifest, scope);
+  if (
+    (scope.savedAt !== undefined && scope.savedAt !== manifest.snapshot.createdAt) ||
+    (scope.gameVersion !== undefined &&
+      manifest.snapshot.minecraft &&
+      scope.gameVersion !== manifest.snapshot.minecraft.version)
+  )
+    throw new Error(invalid);
   const guard = local ? new LocalSaveGuard() : undefined;
   const decoder = new TextDecoder('utf8', { fatal: true, ignoreBOM: true });
   let entries = 0;

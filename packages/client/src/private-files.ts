@@ -6,6 +6,9 @@ const maxBytes = 2 * 1024 ** 3;
 
 export type PrivateFileInput = {
   snapshotId: string;
+  savedAt: string;
+  sourceDevice: string;
+  gameVersion: string | null;
   profileId: string;
   kind: 'vn-save' | 'minecraft-world' | 'local-save';
   worldId: string | null;
@@ -19,14 +22,18 @@ export type PrivateFileSnapshot = PrivateFileInput & {
   nextChunk: number;
   state: 'uploading' | 'complete';
 };
-export type PrivateFileList = {
+type PrivateFileInventory = {
   snapshots: PrivateFileSnapshot[];
+  usedFiles: number;
+  reservedFiles: number;
+  quotaFiles: number | null;
   usedBytes: number;
   chargedBytes: number;
   reservedBytes: number;
   quotaBytes: number | null;
 };
-export type PrivateFilePage = PrivateFileList & { next: number | null };
+export type PrivateFileList = PrivateFileInventory & { trashFiles: number; trashBytes: number };
+export type PrivateFilePage = PrivateFileInventory & { next: number | null };
 
 export class PrivateFileError extends Error {
   constructor(readonly status: number) {
@@ -52,6 +59,12 @@ function valid(value: unknown): value is PrivateFileInput & Record<string, unkno
   return (
     object(value) &&
     matches(value.snapshotId, uuid) &&
+    typeof value.savedAt === 'string' &&
+    Number.isFinite(Date.parse(value.savedAt)) &&
+    new Date(value.savedAt).toISOString() === value.savedAt &&
+    matches(value.sourceDevice, /^[0-9a-f]{12}$/u) &&
+    (value.gameVersion === null ||
+      (typeof value.gameVersion === 'string' && value.gameVersion.length > 0 && value.gameVersion.length <= 128)) &&
     matches(value.profileId, portable) &&
     (((value.kind === 'vn-save' || value.kind === 'local-save') && value.worldId === null) ||
       (value.kind === 'minecraft-world' && matches(value.worldId, portable))) &&
@@ -64,7 +77,7 @@ function valid(value: unknown): value is PrivateFileInput & Record<string, unkno
 function snapshot(value: unknown): PrivateFileSnapshot {
   if (
     !valid(value) ||
-    Object.keys(value).length !== 11 ||
+    Object.keys(value).length !== 14 ||
     !count(value.generation, 2147483647) ||
     value.generation === 0 ||
     typeof value.createdAt !== 'string' ||
@@ -76,6 +89,9 @@ function snapshot(value: unknown): PrivateFileSnapshot {
     throw new PrivateFileError(502);
   return {
     snapshotId: value.snapshotId,
+    savedAt: value.savedAt,
+    sourceDevice: value.sourceDevice,
+    gameVersion: value.gameVersion,
     profileId: value.profileId,
     kind: value.kind,
     worldId: value.worldId,
@@ -129,6 +145,9 @@ export async function listPrivateFilePage(
   if (
     !object(result) ||
     (result.quotaBytes !== null && !count(result.quotaBytes, Number.MAX_SAFE_INTEGER)) ||
+    (result.quotaFiles !== null && !count(result.quotaFiles, Number.MAX_SAFE_INTEGER)) ||
+    !count(result.usedFiles, Number.MAX_SAFE_INTEGER) ||
+    !count(result.reservedFiles, Number.MAX_SAFE_INTEGER) ||
     !count(result.usedBytes, Number.MAX_SAFE_INTEGER) ||
     !count(result.chargedBytes, result.usedBytes) ||
     !count(result.reservedBytes, Number.MAX_SAFE_INTEGER) ||
@@ -149,6 +168,9 @@ export async function listPrivateFilePage(
   return {
     snapshots,
     next: result.next,
+    usedFiles: result.usedFiles,
+    reservedFiles: result.reservedFiles,
+    quotaFiles: result.quotaFiles,
     usedBytes: result.usedBytes,
     chargedBytes: result.chargedBytes,
     reservedBytes: result.reservedBytes,
@@ -163,12 +185,15 @@ export async function listPrivateFiles(
   signal?: AbortSignal,
 ): Promise<PrivateFileList> {
   const first = await listPrivateFilePage(client, accountId, undefined, signal);
-  const { snapshots, quotaBytes, usedBytes, chargedBytes, reservedBytes } = first;
+  const { snapshots, quotaBytes, usedBytes, chargedBytes, reservedBytes, usedFiles, reservedFiles, quotaFiles } = first;
   let next = first.next;
   while (next !== null) {
-    if (snapshots.length >= usedBytes + reservedBytes) throw new PrivateFileError(502);
+    if (snapshots.length >= usedFiles + reservedFiles) throw new PrivateFileError(502);
     const page = await listPrivateFilePage(client, accountId, next, signal);
     if (
+      page.usedFiles !== usedFiles ||
+      page.reservedFiles !== reservedFiles ||
+      page.quotaFiles !== quotaFiles ||
       page.usedBytes !== usedBytes ||
       page.chargedBytes !== chargedBytes ||
       page.reservedBytes !== reservedBytes ||
@@ -179,20 +204,36 @@ export async function listPrivateFiles(
     snapshots.push(...page.snapshots);
     next = page.next;
   }
+  let files = 0;
   let used = 0;
   let reserved = 0;
   for (const file of snapshots) {
-    if (file.state === 'complete') used += file.bytes;
-    else reserved += file.bytes;
+    if (file.state === 'complete') {
+      files++;
+      used += file.bytes;
+    } else reserved += file.bytes;
   }
   if (
+    files !== usedFiles ||
+    snapshots.length - files > reservedFiles ||
     used !== usedBytes ||
     // Only visible in-flight transfers are listed. Trash retains its reservations.
     reserved > reservedBytes ||
     new Set(snapshots.map((file) => file.snapshotId)).size !== snapshots.length
   )
     throw new PrivateFileError(502);
-  return { snapshots, usedBytes, chargedBytes, reservedBytes, quotaBytes };
+  return {
+    snapshots,
+    usedBytes,
+    chargedBytes,
+    reservedBytes,
+    quotaBytes,
+    usedFiles,
+    reservedFiles,
+    quotaFiles,
+    trashBytes: reservedBytes - reserved,
+    trashFiles: reservedFiles - (snapshots.length - files),
+  };
 }
 
 export async function beginPrivateFile(
@@ -202,7 +243,7 @@ export async function beginPrivateFile(
   signal?: AbortSignal,
 ) {
   const body = structuredClone(input);
-  if (!valid(body) || Object.keys(body).length !== 7) throw new PrivateFileError(400);
+  if (!valid(body) || Object.keys(body).length !== 10) throw new PrivateFileError(400);
   const current = snapshot(data(await endpoint(client, accountId).post(body, command(signal))));
   if (Object.entries(body).some(([key, value]) => current[key as keyof PrivateFileInput] !== value))
     throw new PrivateFileError(502);

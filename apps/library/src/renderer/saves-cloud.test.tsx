@@ -19,6 +19,9 @@ test('an imported game shows its folder and file review, then downloads to histo
       snapshotId: 'remote',
       worldId: null,
       parentId: null,
+      savedAt: '2026-01-01T00:00:00.000Z',
+      sourceDevice: '123456789abc',
+      gameVersion: null,
       profileId,
       state: 'complete',
       nextChunk: 1,
@@ -28,7 +31,17 @@ test('an imported game shows its folder and file review, then downloads to histo
       sha256: 'b'.repeat(64),
       diverged: false,
     };
-    const quota = { usedBytes: 640, chargedBytes: 256, reservedBytes: 0, quotaBytes: null };
+    const quota = {
+      usedFiles: 1,
+      reservedFiles: 0,
+      quotaFiles: 128,
+      trashFiles: 0,
+      trashBytes: 0,
+      usedBytes: 640,
+      chargedBytes: 256,
+      reservedBytes: 0,
+      quotaBytes: null,
+    };
     const review = { revision: 'checked' };
     const applyCloudSave = mock(async (ticket: string, _parent: string | null, _confirmed?: boolean) =>
       ticket === 'upload' ? null : imported,
@@ -82,6 +95,10 @@ test('an imported game shows its folder and file review, then downloads to histo
     await click('Show all backups');
     expect(text()).toContain('1 backup · 256 B counted');
     expect(text()).toContain('640 B in backups');
+    expect(text()).toContain('1 of 128 slots used');
+    expect(text()).toContain('Backup made');
+    expect(text()).toContain('Upload started');
+    expect(text()).toContain('Device 123456789abc');
     expect(text()).toContain('Local game');
     expect(text()).toContain('Generation 4');
     const verification = window.document.querySelector('details');

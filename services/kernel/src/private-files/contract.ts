@@ -10,6 +10,12 @@ const portableId = t.String({ pattern: '^[A-Za-z0-9_-]{1,128}$' });
 export const start = t.Object(
   {
     snapshotId: id,
+    savedAt: t.String({
+      format: 'date-time',
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$',
+    }),
+    sourceDevice: t.String({ pattern: '^[0-9a-f]{12}$' }),
+    gameVersion: t.Union([t.String({ minLength: 1, maxLength: 128 }), t.Null()]),
     profileId: portableId,
     kind: t.Union([t.Literal('vn-save'), t.Literal('minecraft-world'), t.Literal('local-save')]),
     worldId: t.Union([portableId, t.Null()]),
@@ -33,6 +39,9 @@ export const inventory = t.Object(
   {
     snapshots: t.Array(snapshot, { maxItems: pageSize }),
     next: t.Union([t.Integer({ minimum: 1, maximum: 2147483647 }), t.Null()]),
+    usedFiles: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    reservedFiles: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    quotaFiles: t.Union([t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }), t.Null()]),
     usedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
     chargedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
     reservedBytes: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),

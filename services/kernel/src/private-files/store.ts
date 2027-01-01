@@ -23,7 +23,7 @@ import trash from './trash-file.sql';
 
 export type Db = Pick<PoolClient, 'query'>;
 export type Owner = { route: number; id: string };
-type Row = Omit<Snapshot, 'bytes' | 'createdAt'> & { bytes: string; createdAt: Date };
+type Row = Omit<Snapshot, 'bytes' | 'createdAt' | 'savedAt'> & { bytes: string; savedAt: Date; createdAt: Date };
 type Locked = {
   state: Snapshot['state'];
   next_chunk: number;
@@ -42,7 +42,12 @@ export function declareFileHistory(db: Db, owner: Owner, changed: boolean) {
 }
 
 function snapshot(row: Row): Snapshot {
-  return { ...row, bytes: Number(row.bytes), createdAt: row.createdAt.toISOString() };
+  return {
+    ...row,
+    bytes: Number(row.bytes),
+    savedAt: row.savedAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 export async function findFile(db: Db, owner: Owner, id: string) {
@@ -55,14 +60,20 @@ export async function listFiles(db: Db, owner: Owner, before = 2147483647) {
   const { rows } = await db.query<Row>(list.sql, nativeQueryValues(list, { ...owner, before }));
   const policy = await storagePolicy(db, owner.id, 'save');
   const totals = (
-    await db.query<{ used_bytes: string; charged_bytes: string; reserved_bytes: string }>(
-      usage.sql,
-      nativeQueryValues(usage, { id: owner.id }),
-    )
+    await db.query<{
+      files: string;
+      reserved_files: string;
+      used_bytes: string;
+      charged_bytes: string;
+      reserved_bytes: string;
+    }>(usage.sql, nativeQueryValues(usage, { id: owner.id }))
   ).rows[0];
   return {
     snapshots: rows.slice(0, pageSize).map(snapshot),
     next: rows[pageSize]?.generation ?? null,
+    usedFiles: Number(totals?.files ?? 0),
+    reservedFiles: Number(totals?.reserved_files ?? 0),
+    quotaFiles: policy.mode === 'enforce' ? policy.limitFiles : null,
     usedBytes: Number(totals?.used_bytes ?? 0),
     chargedBytes: Number(totals?.charged_bytes ?? 0),
     reservedBytes: Number(totals?.reserved_bytes ?? 0),
