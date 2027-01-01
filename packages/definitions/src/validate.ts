@@ -12,6 +12,7 @@ import { checkDocument, documentContainsMedia, serializeDocument } from '@rezics
 import spdxLicenseIds from 'spdx-license-ids';
 import { catalogueDestinationUrl, catalogueWebUrl, isGameDestinationProperty } from './game-destinations.ts';
 import { isPostPlacement, aboutPostPath, aboutPostStatement } from './about-post.ts';
+import { checkEventCreation, checkEventStatement } from './event-admission.ts';
 import { checkGameRequirement } from './game-requirements-admission.ts';
 import { catalogueWatchUrl } from './watch-url.ts';
 
@@ -397,6 +398,8 @@ export function checkSubjectRelease(
   if (violations.length) return result;
   const type = catalogueOnly ? undefined : release.types![input.type as string]!;
   if (!record(input.statements)) return result;
+  if (!catalogueOnly && (input.type === 'schema:Event' || type?.bases?.includes('schema:Event')))
+    checkEventCreation(input.statements, add);
 
   const sourceUrl = (content: unknown): boolean => {
     if (typeof content !== 'string' || !/^https?:\/\//iu.test(content) || /[\u0000-\u0020\u007f-\u009f]/u.test(content))
@@ -567,6 +570,7 @@ export function checkSubjectRelease(
         add(`${pointer}/value/content/${field}`, 'invalid_format');
       }
       checkGameRequirement(id, statement, pointer, add);
+      checkEventStatement(id, statement, pointer, add);
       if (watch && record(statement.value) && statement.value.type !== 'value') add(`${pointer}/value`, 'required');
       if (
         ['rezics:softwareLicense', 'rezics:licenseName', 'schema:license'].includes(id) &&

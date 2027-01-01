@@ -61,7 +61,7 @@ const labels = {
   'schema:AdministrativeArea': ['行政区', '行政區', '行政区域'],
   'schema:City': ['城市', '城市', '都市'],
   'schema:Country': ['国家', '國家', '国'],
-  'schema:Event': ['活动', '活動', 'イベント'],
+  'schema:Event': ['事件', '事件', '出来事'],
   'schema:MusicVenue': ['音乐场所', '音樂場所', '音楽会場'],
   'schema:MusicEvent': ['音乐活动', '音樂活動', '音楽イベント'],
   'wd:Q34379': ['乐器', '樂器', '楽器'],

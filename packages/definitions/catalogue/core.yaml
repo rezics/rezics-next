@@ -252,9 +252,22 @@ classes:
       - furtherReadingUrl
       - descriptiveLink
       - location
+      - pointInTime
       - startDate
       - endDate
+      - storyWork
+      - eventKind
+      - eventTopic
+      - eventParticipant
+      - eventWork
+      - superEvent
+      - previousEvent
+      - eventEffect
     annotations:
+      facets: pointInTime startDate endDate eventKind eventTopic location eventParticipant eventWork storyWork
+      list_presentation:
+        imageAspect: landscape
+        keyFacts: [wdt:P585, schema:startDate, rezics:eventKind, schema:location]
       schema_org_type: https://schema.org/Event
   ReleaseGroup:
     is_a: Organization
@@ -434,6 +447,7 @@ slots:
       - wd:P580
     annotations:
       datatype: time
+      qualifiers: approximate
   endDate:
     slot_uri: schema:endDate
     description: The stated end of the subject's time span, preserving the source's precision and calendar.
@@ -442,6 +456,7 @@ slots:
       - wd:P582
     annotations:
       datatype: time
+      qualifiers: approximate
   encodingFormat:
     slot_uri: schema:encodingFormat
     description: The published file format or media type, such as glTF or image/png.
@@ -1000,6 +1015,7 @@ slots:
       - wd:P585
     annotations:
       datatype: time
+      qualifiers: approximate
   abstract:
     slot_uri: schema:abstract
     description: A formatted description of the subject without embedded media, usually one per language.
@@ -1328,7 +1344,7 @@ slots:
       datatype: string
   detailedRole:
     slot_uri: wdt:P3831
-    description: A concept specifying the detailed staff position or appearance role.
+    description: A concept specifying a staff position, appearance role or role in an event.
     range: Concept
     annotations:
       datatype: wikibase-item

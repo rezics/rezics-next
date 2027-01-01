@@ -1,0 +1,15 @@
+all:
+  labels:
+    en: All events
+    zh-Hant: 所有事件
+    zh-Hans: 所有事件
+    ja: すべての出来事
+    ko: 모든 사건
+    de: Alle Ereignisse
+    fr: Tous les événements
+    es: Todos los acontecimientos
+  filter:
+    type:
+      in:
+        - schema:Event
+        - schema:MusicEvent
