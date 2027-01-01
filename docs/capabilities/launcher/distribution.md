@@ -52,6 +52,16 @@ install returns the existing instance. Another release is a separate explicit in
 private verified copy per installed release. Where the filesystem supports copy-on-write, Launcher can share
 storage blocks with the executable. Launch reads one executable to verify the pinned digest.
 
+### Declaring saves
+
+A native artifact can include `saves` with `directory`, `format` and `portable`. For example,
+Linux can declare `{"directory":"saves/linux","format":"puzzle-1","portable":true}` and
+Windows can use `saves/windows` under the same release. Use `saves` or one portable child
+directory. Match the format across builds only after verifying that each can load the other’s saves.
+Keep unrelated files outside it. This declaration is part of the exact release review. The Web
+activation proof contains only platform, architecture, byte count and SHA-256. No declaration or
+`portable: false` keeps backups local. See [player controls](saves.md#publisher-declared-native-saves).
+
 ### Pause and resume
 
 There is no game-specific size or duration limit. Publication, Web handoff and Library use positive

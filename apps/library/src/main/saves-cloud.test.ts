@@ -245,6 +245,7 @@ test('a malformed resumed download never reaches import and the next attempt sta
     parentId: null,
     savedAt: '2026-01-01T00:00:00.000Z',
     sourceDevice: '123456789abc',
+    nativeScope: null,
     gameVersion: null,
     createdAt: new Date().toISOString(),
     nextChunk: 2,

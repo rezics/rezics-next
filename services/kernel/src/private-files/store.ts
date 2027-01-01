@@ -82,7 +82,11 @@ export async function listFiles(db: Db, owner: Owner, before = 2147483647) {
 }
 
 export async function beginFile(db: Db, owner: Owner, input: Input, now: string, configured: boolean): Promise<Change> {
-  if ((input.kind === 'minecraft-world') !== (input.worldId !== null) || input.parentId === input.snapshotId)
+  if (
+    (input.nativeScope !== null && input.kind !== 'local-save') ||
+    (input.kind === 'minecraft-world') !== (input.worldId !== null) ||
+    input.parentId === input.snapshotId
+  )
     throw new ProblemError('invalid_request');
   const existing = await findFile(db, owner, input.snapshotId);
   if (existing) {
@@ -97,6 +101,7 @@ export async function beginFile(db: Db, owner: Owner, input: Input, now: string,
       parent?.state !== 'complete' ||
       parent.kind !== input.kind ||
       parent.profileId !== input.profileId ||
+      parent.nativeScope !== input.nativeScope ||
       parent.worldId !== input.worldId
     )
       throw new ProblemError('conflict');

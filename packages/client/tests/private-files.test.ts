@@ -17,6 +17,7 @@ const input: PrivateFileInput = {
   parentId: null,
   savedAt: '2026-01-01T00:00:00.000Z',
   sourceDevice: '123456789abc',
+  nativeScope: null,
   gameVersion: null,
   worldId: null,
   kind: 'vn-save',

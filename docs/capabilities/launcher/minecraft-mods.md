@@ -35,12 +35,14 @@ and corresponding CLI operations.
 
 ## Check for updates
 
-**Check for updates** queries up to 20 visible provider mods per request, one at a time. Use the installed
+**Check for updates** reads up to 20 provider release pages per batch, one at a time. Use the installed
 filters to narrow the selection. **Continue checking** advances to the next batch. **Stop checking**
 prevents further requests after the current one. The check downloads no JARs.
 
 Modrinth suggestions consider all stable releases in the compatible version response. REZICS suggestions
-use the first returned page and require an exact Fabric game match. Launcher compares one to five
+require an exact Fabric game match across the project's release pages. A partially checked project
+keeps its cursor and best match until you continue or change the installed selection. The checked count
+and suggestions include only completed projects. Launcher compares one to five
 numeric components with up to nine digits each, treating missing trailing components as zeros. It suggests
 a different release only when its version compares higher than the installed version. For qualifiers,
 custom labels or other builds, inspect **Versions** directly. An empty suggestion list does not guarantee

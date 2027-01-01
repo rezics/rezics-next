@@ -1,3 +1,4 @@
+import type { Instance } from '@rezics/launcher-contract';
 import { PRIVATE_FILE_CHUNK_BYTES as chunkSize, type PrivateFileSnapshot } from '@rezics/client';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -8,6 +9,12 @@ export class SaveProblem extends Error {}
 
 export function digest(data: string | Uint8Array) {
   return createHash('sha256').update(data).digest('hex');
+}
+
+export function nativeSaveScope(game: Instance) {
+  const release = game.openSource;
+  if (!release?.saves?.portable) return null;
+  return digest(JSON.stringify([release.packageId, release.releaseId, release.saves.format]));
 }
 
 export async function* chunks(source: AsyncIterable<Buffer>) {

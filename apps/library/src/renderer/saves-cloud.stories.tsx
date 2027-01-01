@@ -14,6 +14,7 @@ function backup(generation: number, day: number, upload: number, sourceDevice: s
     savedAt: '2026-12-' + day + 'T18:20:00.000Z',
     createdAt: '2026-12-' + upload + 'T18:26:00.000Z',
     sourceDevice,
+    nativeScope: null,
     gameVersion: null,
     profileId: 'harbor',
     state: 'complete',
@@ -53,13 +54,44 @@ const api = {
   }),
 } as unknown as CloudProps['api'];
 
-function SaveComparison() {
+function SaveComparison({ managed = false }: { managed?: boolean }) {
+  const selected = managed
+    ? {
+        ...game,
+        kind: 'local' as const,
+        openSource: {
+          packageId: 'studio.harbor',
+          releaseId: 'stable',
+          version: '1.2',
+          saves: { directory: 'saves/linux', format: 'harbor-1', portable: true },
+        },
+      }
+    : game;
+  const active = managed
+    ? {
+        ...api,
+        listCloudSaves: async () => ({
+          ...usage,
+          profileId: 'harbor',
+          folder: '/Library/Harbor/saves/linux',
+          local: [],
+          worlds: [],
+          remote: remote.map((row) => ({
+            ...row,
+            kind: 'local-save' as const,
+            diverged: false,
+            gameVersion: '1.2',
+            incompatible: row.generation === 3,
+          })),
+        }),
+      }
+    : api;
   return (
     <div className="mx-auto grid min-w-0 max-w-4xl gap-5 p-4">
       <CloudPanel
-        api={api}
-        instance={game}
-        instances={[game]}
+        api={active}
+        instance={selected}
+        instances={[selected]}
         openGame={() => {}}
         accountId="owner"
         refresh={() => {}}
@@ -71,3 +103,4 @@ function SaveComparison() {
 const meta = { title: 'Library/Cloud saves', component: SaveComparison } satisfies Meta<typeof SaveComparison>;
 export default meta;
 export const LaterUpload: StoryObj<typeof meta> = {};
+export const Managed: StoryObj<typeof meta> = { args: { managed: true } };

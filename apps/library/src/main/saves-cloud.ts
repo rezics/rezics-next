@@ -20,7 +20,7 @@ import {
 } from '@rezics/launcher-core';
 import type { MinecraftWorld, Snapshot } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { lstat, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   privateSaveKind,
@@ -36,6 +36,7 @@ import {
   cacheDirectory,
   cleanDownloads,
   digest,
+  nativeSaveScope,
   measure,
   partialName,
   receiveSave,
@@ -62,6 +63,25 @@ function safeError(error: unknown) {
   return new Error(
     'Private backup unavailable or interrupted. Check the connection and local storage, then review and retry.',
   );
+}
+
+// The same managed build has a deterministic instance id on every PC. Keep a
+// separate opaque source label in this account's local transfer directory.
+async function deviceLabel(cache: string) {
+  const path = join(cache, 'device-label');
+  const id = digest(randomUUID()).slice(0, 12);
+  try {
+    await writeFile(path, id, { flag: 'wx', mode: 0o600 });
+    return id;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  const info = await lstat(path);
+  if (info.isFile() && info.size === 12 && info.nlink === 1) {
+    const value = await readFile(path, 'utf8');
+    if (/^[0-9a-f]{12}$/u.test(value)) return value;
+  }
+  throw new SaveProblem('This device’s save label is unavailable.');
 }
 
 export function describeSaves(
@@ -115,7 +135,8 @@ function revision(remote: PrivateFileSnapshot[], worldId: string | null) {
     JSON.stringify(
       remote
         .filter((s) => s.worldId === worldId)
-        .map((s) => [s.snapshotId, s.state, s.nextChunk, s.generation, s.parentId, s.sha256, s.bytes]),
+        .toSorted((a, b) => b.generation - a.generation)
+        .map((s) => [s.nativeScope, s.snapshotId, s.state, s.nextChunk, s.generation, s.parentId, s.sha256, s.bytes]),
     ),
   );
 }
@@ -156,8 +177,9 @@ export function createCloud(
     if (expected !== undefined && profileId !== expected) throw new SaveProblem(changed);
     const game = (await ctx.core.listInstances()).find((i) => i.id === instanceId);
     const kind = game && privateSaveKind(game);
-    if (!game || !kind) throw new SaveProblem('Choose an imported game, a visual novel or a Minecraft installation.');
+    if (!game || !kind) throw new SaveProblem('Choose an installation with portable saves.');
     signal.throwIfAborted();
+    const nativeScope = nativeSaveScope(game);
     const cache = await cacheDirectory(ctx.dataDir, JSON.stringify([origin, accountId]));
     async function check() {
       if (profileId !== (await lookupProfile(ctx.dataDir, ctx.catalogUrl, accountId, instanceId)))
@@ -220,19 +242,41 @@ export function createCloud(
         ...usage,
         local,
         worlds,
-        remote: describeSaves(snapshots, worlds, local),
+        remote: [
+          ...describeSaves(
+            snapshots.filter((s) => s.nativeScope === nativeScope),
+            worlds,
+            local,
+          ),
+          ...snapshots
+            .filter((s) => s.nativeScope !== nativeScope)
+            .map((s) => ({ ...s, diverged: false, incompatible: true })),
+        ],
       };
       return { data, folderRevision: history.folder?.revision };
     }
     async function bundleFor(dir: string, local: Snapshot, revision: string | undefined, request: AbortSignal) {
-      const scope = scopeOf(profileId, kind!, local);
+      const scope = { ...scopeOf(profileId, kind!, local), nativeScope };
       if (kind === 'local-save' && !revision) throw new SaveProblem(localSaveChanged);
       const folder = revision
         ? await ctx.core.exportLocalCloudSnapshot(instanceId, local.id, dir, revision, request)
         : await ctx.core.exportSnapshot(instanceId, local.id, dir);
       return encodeCloudSave(folder, scope, request);
     }
-    return { game, signal, accountId, kind, profileVersion, check, client, cache, list, inventory, bundleFor };
+    return {
+      game,
+      nativeScope,
+      signal,
+      accountId,
+      kind,
+      profileVersion,
+      check,
+      client,
+      cache,
+      list,
+      inventory,
+      bundleFor,
+    };
   }
 
   const handlers: CloudApi = {
@@ -272,7 +316,7 @@ export function createCloud(
             }),
           );
           hashes = result.hashes;
-          const same = remote.filter((s) => s.worldId === worldId);
+          const same = remote.filter((s) => s.worldId === worldId && !s.incompatible);
           const parents = same.filter((s) => s.state === 'complete');
           const matching = [...parents, ...same].find((s) => s.sha256 === result.sha256 && s.bytes === result.bytes);
           if (!matching && data.quotaFiles !== null && data.usedFiles + data.reservedFiles >= data.quotaFiles)
@@ -297,6 +341,10 @@ export function createCloud(
         } else {
           const target = remote.find((s) => s.snapshotId === id);
           if (!target || (action === 'download' && target.state !== 'complete')) throw new SaveProblem(changed);
+          if (action === 'download' && target.incompatible)
+            throw new SaveProblem(
+              'This backup requires a different release or save format. Both copies are unchanged.',
+            );
           worldId = target.worldId;
           review = { action, ticket, profileId, remote: target, ...(action === 'download' && folder && { folder }) };
         }
@@ -353,9 +401,9 @@ export function createCloud(
               if (matching?.state === 'complete') throw new SaveProblem('This exact backup is already stored.');
               const input: PrivateFileInput = {
                 ...scopeOf(profileId, kind, local),
+                nativeScope: session.nativeScope,
                 savedAt: local.createdAt,
-                sourceDevice:
-                  matching?.sourceDevice ?? digest(JSON.stringify([origin, accountId, instanceId])).slice(0, 12),
+                sourceDevice: matching?.sourceDevice ?? (await deviceLabel(cache)),
                 gameVersion: matching
                   ? matching.gameVersion
                   : (local.minecraft?.version ?? session.game.openSource?.version ?? null),
@@ -396,6 +444,7 @@ export function createCloud(
               await rm(join(cache, partialName(remote)), { force: true });
               return null;
             }
+            if (remote.nativeScope !== session.nativeScope) throw new SaveProblem(changed);
             return receiveSave(
               cache,
               remote,

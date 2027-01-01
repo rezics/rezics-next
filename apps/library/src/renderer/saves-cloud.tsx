@@ -192,7 +192,14 @@ function TransferReview({
   );
 }
 
-function Backups({ api, instance, instances, openGame, refresh }: CloudProps & { instance: Instance }) {
+function Backups({
+  api,
+  instance,
+  instances,
+  openGame,
+  refresh,
+  stop,
+}: CloudProps & { instance: Instance; stop?: () => void }) {
   const t = useGameText();
   const instanceId = instance.id;
   const edition = useMemo(() => editionNames(instances).get(instanceId), [instances, instanceId]);
@@ -258,6 +265,11 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
 
   return (
     <>
+      {stop && (
+        <Button variant="outline" className="justify-self-start" disabled={disabled} onClick={stop}>
+          Use local saves only
+        </Button>
+      )}
       {inventory.pending && <Pending>Checking backups…</Pending>}
       <Failure error={inventory.error} retry={inventory.reload} />
       <Failure error={action.error} />
@@ -379,7 +391,12 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
             <div className="grid gap-2 wrap-anywhere">
               {data.folder ? (
                 <p>
-                  Selected save folder · <bdi className="select-all">{data.folder}</bdi>
+                  {instance.openSource ? 'Publisher save folder' : 'Selected save folder'} ·{' '}
+                  <bdi className="select-all">{data.folder}</bdi>
+                </p>
+              ) : instance.openSource ? (
+                <p role="status">
+                  The publisher’s save folder is unavailable. Keep playing locally or check the installation.
                 </p>
               ) : (
                 <p role="status">
@@ -388,8 +405,11 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                 </p>
               )}
               <p className="muted">
-                Choose a folder with only this game’s saves, such as .sav and .dat files. Programs, links, suspected
-                credentials and unsupported files block transfer. The archive must fit in 2 GiB.
+                {instance.openSource
+                  ? 'Review the files in the declared folder.'
+                  : 'Choose a folder with only this game’s saves, such as .sav and .dat files.'}{' '}
+                Programs, links, suspected credentials and unsupported files block transfer. The archive must fit in 2
+                GiB.
               </p>
               {!!data.excluded && (
                 <p className="muted">
@@ -421,6 +441,15 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                   <div className="section-heading">
                     <div className="row-text wrap-anywhere">
                       <strong>#{save.generation}</strong> {save.diverged && <Badge variant="secondary">Variant</Badge>}
+                      {save.incompatible && (
+                        <p role="status">
+                          {t(
+                            'Different release or save format. Both copies are retained.',
+                            '发行版本或存档格式不同。已保留两份存档。',
+                            '發行版本或存檔格式不同。已保留兩份存檔。',
+                          )}
+                        </p>
+                      )}
                       {save.state !== 'complete' && <Badge variant="secondary">Partial upload</Badge>}
                       <MetaLine
                         className="muted"
@@ -431,7 +460,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                       />
                     </div>
                     <div className="actions">
-                      {save.state === 'complete' && (
+                      {save.state === 'complete' && !save.incompatible && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -533,12 +562,45 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
   );
 }
 
+function ManagedBackups(props: CloudProps & { instance: Instance }) {
+  const [enabled, enable] = useState(false);
+  const saves = props.instance.openSource?.saves;
+  if (!saves?.portable)
+    return <p>This release keeps saves on this computer. Open Save history to back up or restore.</p>;
+  return (
+    <>
+      <h3>
+        {props.instance.name} · {props.instance.openSource?.version}
+      </h3>
+      <p>
+        Only <code>{saves.directory}</code> can travel to another build of this release with format{' '}
+        <code>{saves.format}</code>. Link both installations to the same game profile.
+      </p>
+      {enabled ? (
+        <Backups {...props} stop={() => enable(false)} />
+      ) : (
+        <>
+          <p>
+            Play offline or check this game’s private backups before play and after exit. Each transfer requires a
+            separate review.
+          </p>
+          <Button variant="outline" className="justify-self-start" onClick={() => enable(true)}>
+            Check private backups
+          </Button>
+        </>
+      )}
+    </>
+  );
+}
+
 export function CloudPanel(props: CloudProps) {
   const { instance } = props;
   return (
     <section className="stack" aria-label="Cloud saves">
       <h2>Cloud saves</h2>
-      {instance && privateSaveKind(instance) ? (
+      {instance?.openSource ? (
+        <ManagedBackups key={props.accountId + '-' + instance.id} {...props} instance={instance} />
+      ) : instance && privateSaveKind(instance) ? (
         <Backups key={instance.id} {...props} instance={instance} />
       ) : (
         <p>Select a linked imported game, visual novel or Minecraft installation to manage its private backups.</p>

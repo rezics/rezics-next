@@ -4,7 +4,7 @@ import type { Instance, MinecraftWorld, Snapshot } from '@rezics/launcher-contra
 export function privateSaveKind(game: Instance): PrivateFileSnapshot['kind'] | undefined {
   if (game.kind === 'minecraft') return 'minecraft-world';
   if (game.kind === 'visual-novel') return 'vn-save';
-  if (game.kind === 'local' && !game.openSource) return 'local-save';
+  if (game.kind === 'local' && (!game.openSource || game.openSource.saves?.portable)) return 'local-save';
 }
 
 export const saveKindNames = {
@@ -13,7 +13,12 @@ export const saveKindNames = {
   'local-save': 'Local game',
 } satisfies Record<PrivateFileSnapshot['kind'], string>;
 
-export type StoredSave = PrivateFileSnapshot & { worldName?: string; diverged: boolean; commonGeneration?: number };
+export type StoredSave = PrivateFileSnapshot & {
+  worldName?: string;
+  diverged: boolean;
+  incompatible?: boolean;
+  commonGeneration?: number;
+};
 export type SaveUsage = Omit<PrivateFileList, 'snapshots'>;
 export type SaveInventory = SaveUsage & {
   profileId: string;

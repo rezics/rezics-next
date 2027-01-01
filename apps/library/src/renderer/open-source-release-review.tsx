@@ -133,6 +133,16 @@ export function OpenSourceReleaseReviewView({
           <ReviewDetail label="Compatible build">
             {openSourceTarget(reviewed.artifact)} · {formatSize(reviewed.artifact.size)}
           </ReviewDetail>
+          <ReviewDetail label="Saves" wide>
+            {reviewed.artifact.saves ? (
+              <>
+                {reviewed.artifact.saves.directory} · {reviewed.artifact.saves.format} ·{' '}
+                {reviewed.artifact.saves.portable ? 'Optional private backups for matching builds' : 'Local only'}
+              </>
+            ) : (
+              'Local only'
+            )}
+          </ReviewDetail>
           <ReviewDetail label="Declared source licence">{reviewed.release.provenance.license}</ReviewDetail>
           {reviewed.release.changes && (
             <ReviewDetail label="Release notes" wide>

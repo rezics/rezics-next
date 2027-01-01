@@ -12,6 +12,7 @@ function backup(n: number, overrides: Partial<PrivateFileSnapshot> = {}): Privat
     parentId: null,
     savedAt: '2026-01-01T00:00:00.000Z',
     sourceDevice: '123456789abc',
+    nativeScope: null,
     gameVersion: null,
     bytes: 68972,
     sha256: String(n).repeat(64),

@@ -14,6 +14,7 @@ export const start = t.Object(
       format: 'date-time',
       pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$',
     }),
+    nativeScope: t.Union([digest, t.Null()]),
     sourceDevice: t.String({ pattern: '^[0-9a-f]{12}$' }),
     gameVersion: t.Union([t.String({ minLength: 1, maxLength: 128 }), t.Null()]),
     profileId: portableId,

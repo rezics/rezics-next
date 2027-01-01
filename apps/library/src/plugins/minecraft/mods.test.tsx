@@ -490,6 +490,43 @@ test('update suggestions exclude previews and unrelated projects and always open
     expect(props.calls.installMod).not.toHaveBeenCalled();
   }));
 
+test('a compatible REZICS release after page one survives a partial update check', () =>
+  withDesktop(async ({ root, click, text }) => {
+    const item: InstalledPackage = {
+      id: 'studio.oak',
+      title: 'Oak tools',
+      version: '1.0',
+      source: 'rezics',
+      releaseId: 'oak-1',
+      enabled: false,
+    };
+    const release = (id: string, version: string, gameVersion: string): CatalogRelease => ({
+      packageId: item.id,
+      id,
+      version,
+      compatibility: { kind: 'minecraft-mod', loader: 'fabric', gameVersion },
+      artifact: { url: 'https://example.invalid/mod.jar', size: 8, sha256: 'f'.repeat(64) },
+      requires: [],
+    });
+    const listReleases = mock(async (_id: string, cursor?: string) => {
+      const page = Number(cursor ?? 1);
+      const items =
+        page === 1
+          ? Array.from({ length: 25 }, (_, i) => release('unrelated-' + i, '99.0', '1.18'))
+          : [release('oak-' + page, page === 2 ? '3.0' : '2.0', '1.21.1')];
+      return { items, nextCursor: page < 21 ? String(page + 1) : null };
+    });
+    const props = fixture({ listInstalled: async () => [item], listReleases });
+    await renderMods(root, props);
+    await click('Check for updates');
+    expect(text()).toContain('Partially checked');
+    expect(text()).not.toContain('1.0 →');
+    await click('Continue checking');
+    expect(listReleases).toHaveBeenLastCalledWith(item.id, '21');
+    expect(text()).toContain('1.0 → 3.0');
+    expect(text()).toContain('1 checked');
+  }));
+
 test('update checks are bounded, stop between calls and continue where the player left off', () =>
   withDesktop(async ({ root, click, text }) => {
     const pending = Promise.withResolvers<ModrinthVersion[]>();

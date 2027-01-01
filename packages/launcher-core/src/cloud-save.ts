@@ -12,7 +12,12 @@ const directory = 0xffffffff;
 const maxHeader = 1024 ** 2;
 const maxBytes = 2 * 1024 ** 3;
 const invalid = 'The private backup is damaged or has a different save scope.';
-type Scope = { profileId: string; kind: 'minecraft-world' | 'vn-save' | 'local-save'; worldId: string | null };
+type Scope = {
+  profileId: string;
+  kind: 'minecraft-world' | 'vn-save' | 'local-save';
+  nativeScope?: string | null;
+  worldId: string | null;
+};
 
 export function cloudWorldId(name: string) {
   return createHash('sha256').update(name.normalize('NFC')).digest('hex');
@@ -73,7 +78,15 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
   // A VN can also have a "selected" root. Bind local saves explicitly without changing existing archive digests.
   const local = scope.kind === 'local-save';
   const kind = local ? scope.kind : undefined;
-  const metadata = Buffer.from(JSON.stringify({ version: 1, profileId: scope.profileId, kind, manifest }));
+  const metadata = Buffer.from(
+    JSON.stringify({
+      version: 1,
+      profileId: scope.profileId,
+      kind,
+      ...(scope.nativeScope && { nativeScope: scope.nativeScope }),
+      manifest,
+    }),
+  );
   const files: { name: string; bytes: number }[] = [];
   if (metadata.length > maxHeader) throw new Error(invalid);
   const length = Buffer.alloc(4);
@@ -157,6 +170,7 @@ export async function decodeCloudSave(
   const local = scope.kind === 'local-save';
   if (header?.version !== 1 || header.profileId !== scope.profileId || header.kind !== (local ? scope.kind : undefined))
     throw new Error(invalid);
+  if (header.nativeScope !== (scope.nativeScope ?? undefined)) throw new Error(invalid);
   const manifest = portableManifest(header.manifest, scope);
   if (
     (scope.savedAt !== undefined && scope.savedAt !== manifest.snapshot.createdAt) ||

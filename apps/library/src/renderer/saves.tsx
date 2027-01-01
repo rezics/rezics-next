@@ -407,6 +407,25 @@ export function Saves({
       {minecraft && !worldAvailable && !worlds.pending && (
         <Failure error="The selected world is unavailable. Choose another world or back up all worlds." />
       )}
+      {instance.openSource?.saves && (
+        <div className="grid gap-1 wrap-anywhere" role="status">
+          <strong>
+            {instance.openSource.saves.directory} · {instance.openSource.saves.format}
+          </strong>
+          {backupState === 'idle' && snapshots && (
+            <p>
+              {snapshots[0]
+                ? 'Last local backup · ' + new Date(snapshots[0].createdAt).toLocaleString()
+                : 'No local backups yet.'}
+            </p>
+          )}
+          <p className="muted">
+            {instance.openSource.saves.portable
+              ? 'Play offline or review Cloud saves before playing and after closing the game. Uploads always need your approval.'
+              : 'This publisher supports local saves only.'}
+          </p>
+        </div>
+      )}
       <Failure error={history.error} retry={history.reload} />
       <Failure error={automatic.error} retry={automatic.reload} />
       {backupState === 'running' && <Pending>Backing up saves…</Pending>}

@@ -43,6 +43,7 @@ const vn = (bytes: Buffer): PrivateFileInput => ({
   parentId: null,
   savedAt: '2026-01-01T00:00:00.000Z',
   sourceDevice: '123456789abc',
+  nativeScope: null,
   gameVersion: null,
   bytes: bytes.length,
   sha256: sha256(bytes),

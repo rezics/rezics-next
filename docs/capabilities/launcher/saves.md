@@ -222,7 +222,20 @@ keep independent histories. Signing in and closing a game never transfer a save.
 5. Review deletion for the exact cloud generation. This also lets you cancel an unfinished upload or
    finish an interrupted deletion. Other generations and local backups remain independently recoverable.
 
-### Imported local games
+### Publisher-declared native saves
+
+**Cloud saves** starts in local-only mode for each managed game. Check the publisher's directory
+and format before play or after exit. Link the same game profile, then choose **Check private backups**
+for this visit. **Use local saves only** closes that review. Nothing uploads at launch or exit.
+Local history and offline restore remain available when disconnected.
+
+Both builds must declare portable saves on the same package and release with the same format.
+The Linux and Windows directories may differ. Only the declared directory travels. Other scopes
+remain visible but unavailable for transfer. The archive repeats the scope so a mismatch stops
+before import. Re-check the exact receiving folder before confirming. Imported-game file rules
+below also apply to managed backups.
+
+## Imported local games
 
 1. In the imported game's **Settings**, select an existing **Save folder** used only by this
    installation. For cloud transfer, explicitly select the folder even when the game already uses
@@ -242,7 +255,7 @@ keep independent histories. Signing in and closing a game never transfer a save.
 A local fingerprint ties each eligible backup to the installation, executable, working directory and
 chosen save path. It stays out of portable files. Transfer and restore also check for overlaps with
 other installed games’ configured save folders. Earlier snapshots without this record, default-folder
-backups, ordinary portable imports and managed package installs stay local. A cloud download carries a
+backups and ordinary portable imports stay local. A cloud download carries a
 distinct `local-save` header because visual novels can also have a manually selected folder.
 
 The [file checks](../../../packages/launcher-core/src/local-cloud-save.ts) accept one nonempty save tree,

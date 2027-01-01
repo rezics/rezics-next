@@ -60,7 +60,17 @@ export function modRequest(input: unknown): ModRequest;
 export function modRequest(input: unknown, base: string): LoaderRequest;
 export function modRequest(input: unknown, base?: string): LoaderRequest {
   const target = loaderSelection(input);
-  const { action, name, direction, enabled, file } = record(input);
+  const { action, name, direction, enabled, file, files } = record(input);
+  if (action === 'order' && Array.isArray(files) && files.length <= 512) {
+    return {
+      ...target,
+      action,
+      files: files.map((row) => {
+        const mod = record(row);
+        return { name: text(mod.name, 200), enabled: packageEnabled(mod.enabled) };
+      }),
+    };
+  }
   if (action === 'restore') return { ...target, action };
   if (action === 'import' && base) return { ...target, action, file: resolve(base, text(file, 32767)) };
   if (action === 'toggle') return { ...target, action, name: text(name, 200), enabled: packageEnabled(enabled) };
