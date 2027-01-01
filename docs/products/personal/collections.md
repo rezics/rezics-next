@@ -100,7 +100,8 @@ pair. Use the arrows to put the chapters in reading order.
 
 Keep the comparison open until the additions are confirmed. If the result is uncertain,
 choose **Retry original add**. If the list changed or there are still steps after a retry,
-choose **Review remaining steps**. Check the destination again before **Add remaining steps**.
+the destination refreshes. Check it before **Add remaining steps**. If the destination
+couldn’t load, choose **Review remaining steps** to try the read again.
 If you leave the comparison, check the end of the list before starting a new selection.
 
 ### Follow one or two characters
@@ -124,16 +125,17 @@ editions to consider. Anyone with the file can identify those choices.
 1. In **Lists → Reading plan**, choose **Review a series**. Open the proposal and choose
    **Check my Library**. The file stays separate from chapter plans.
 2. Open **Sources** to check the series and edition. **My records** opens the exact book.
-   If the next book is unverified, choose **Continue checking order** when available.
-   You can continue through empty pages without losing your selections. A new book in
-   the catalogue can clear a possible gap. Checking never adds it to your list.
+   The reviewer checks through empty pages without losing your selections. Pause updates
+   to stop checking. If a long check pauses, choose **Continue checking order**.
+   A new book in the catalogue can clear a possible gap. Checking never adds it to your list.
    A gap between numbers can mean missing information. An owned copy can be unread and
    a finished work can have an edition you haven’t started. Check access separately.
 3. Select only the entries you want. Compare the short IDs for matching titles. Move choices
    up or remove them before **Add in this order**. Each adds one entry to your private
    **Read next** list, even if the same book already appears there. Your progress stays unchanged.
 4. Choose **Open Read next** to revisit the list. If confirmation fails, keep the page open
-   and choose **Retry original add**. Check the remaining entries again before adding them.
+   and choose **Retry original add**. Confirmed additions stay visible while the remaining
+   entries are checked again. Select the ones you still want to add.
    If you left the page, check the end of the list before starting over.
 
 ## Make a reading list

@@ -1,4 +1,5 @@
 import { parseSeriesProposal, selectedSubject, type SeriesProposal } from '@rezics/client/series-review';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, LockKeyhole } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -26,8 +27,11 @@ function checkFailure(review: Extract<Check, { kind: string }>) {
 export function SeriesReviewer({ port, initial }: { port: ReviewPort; initial?: Round }) {
   const locale = getLocale();
   const [loaded, load] = useState(initial);
+  const [round, advance] = useState(0);
   const [proposal, select] = useState<SeriesProposal>();
   const [remaining, setRemaining] = useState(false);
+  const [saved, setSaved] = useState<Suggestion[]>([]);
+  const [changed, setChanged] = useState(false);
   const [issue, warn] = useState('');
   const [busy, setBusy] = useState(false);
   const attempt = useRef<AbortController | null>(null);
@@ -40,7 +44,9 @@ export function SeriesReviewer({ port, initial }: { port: ReviewPort; initial?: 
     setBusy(false);
   }
 
-  function reset(remainder?: SeriesProposal) {
+  function reset(remainder?: SeriesProposal, added: Suggestion[] = [], conflict = false) {
+    setSaved((current) => (remainder ? [...current, ...added] : []));
+    setChanged(conflict);
     cancel();
     load(undefined);
     select(remainder);
@@ -81,6 +87,7 @@ export function SeriesReviewer({ port, initial }: { port: ReviewPort; initial?: 
         warn(checkFailure(review));
         return;
       }
+      advance((current) => current + 1);
       load({ proposal: file, review });
       heading.current?.focus();
     } catch {
@@ -103,8 +110,21 @@ export function SeriesReviewer({ port, initial }: { port: ReviewPort; initial?: 
           {m.series_review_title()}
         </PageHeading>
       </header>
+      {saved.length > 0 && (
+        <section className="space-y-1">
+          <h2 className="font-medium">{m.series_review_added()}</h2>
+          <ol className="list-decimal space-y-1 ps-5">
+            {saved.map((row) => (
+              <li key={targetId(row)}>
+                <ChoiceLabel row={row} peers={saved.map(targetId)} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {changed && <p role="alert">{m.series_review_changed()}</p>}
       {loaded ? (
-        <Choices {...loaded} port={port} reset={reset} />
+        <Choices key={round} {...loaded} port={port} reset={reset} />
       ) : (
         <div className="space-y-4">
           {remaining ? (
@@ -153,7 +173,10 @@ function Choices({
   review,
   port,
   reset,
-}: Round & { port: ReviewPort; reset: (remaining?: SeriesProposal) => void }) {
+}: Round & {
+  port: ReviewPort;
+  reset: (remaining?: SeriesProposal, added?: Suggestion[], conflict?: boolean) => void;
+}) {
   const locale = getLocale();
   const [order, arrange] = useState<Suggestion[]>([]);
   const [added, setAdded] = useState(0);
@@ -165,13 +188,29 @@ function Choices({
   const { title, queue } = review;
   const [rows, refresh] = useState(review.rows);
   const [checking, setChecking] = useState<Suggestion>();
-  const [failure, setFailure] = useState<{ row: Suggestion; message: string; restart: boolean }>();
+  const [failure, setFailure] = useState<{ row: Suggestion; message: string; restart: boolean; retryMs?: number }>();
+  const [steps, setSteps] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const seen = useRef(new Set<string>());
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const peers = rows.map(targetId);
   const done = added > 0 && added === order.length;
   const locked = busy || !!added || !!uncertain || !!stop;
   const plan = (remaining: Suggestion[]): SeriesProposal => ({ ...proposal, items: remaining.map((row) => row.item) });
+
+  // A continuation is one exact item and a fresh proof. Check the proposed rows in order,
+  // sharing a budget across the file, even when every next window is empty.
+  const pending = rows.find((row) => row.orderNote?.kind === 'incomplete' && row.orderNote.next);
+  const observing = !locked && !!pending && !paused && (!!checking || steps < 8);
+  useVisibleRead(steps, observing && !checking ? (failure?.retryMs ?? (steps === 0 ? 0 : 350)) : null, () => {
+    if (pending) void checkOrder(pending);
+  });
+  // A recovered add settles just that request. Show a fresh review of the untouched choices
+  // with the known receipts above it, without selecting or adding the remaining entries.
+  useVisibleRead(stop, stop && !busy ? 0 : null, () => {
+    if (port.current()) reset(plan(order.slice(added)), order.slice(0, added), stop === 'changed');
+  });
 
   function cancelOrder() {
     request.current?.abort();
@@ -184,20 +223,35 @@ function Choices({
       return;
     const task = new AbortController();
     request.current = task;
+    setSteps((n) => n + 1);
     setChecking(row);
     setFailure(undefined);
     const cursor = failure?.row === row && failure.restart ? undefined : row.orderNote.next;
     const active = () => !task.signal.aborted && port.current();
+    function fail(message: string, restart: boolean, wait?: number) {
+      const delay = wait && Number.isFinite(wait) && wait > 0 ? wait * 1_000 : 0;
+      setFailure({ row, message, restart, ...(delay && { retryMs: delay }) });
+      if (!delay) setPaused(true);
+    }
     try {
       const checked = await port.check(plan([row]), task.signal, cursor);
       if (!active()) return;
       if ('kind' in checked) {
-        setFailure({ row, message: checkFailure(checked), restart: checked.kind === 'changed' });
+        fail(checkFailure(checked), checked.kind === 'changed', checked.wait);
         return;
       }
       const fresh = checked.rows[0];
-      if (!fresh || !Value.Equal(row.item, fresh.item)) {
-        setFailure({ row, message: m.series_review_missing(), restart: true });
+      if (cursor) seen.current.add(cursor);
+      if (
+        !fresh ||
+        checked.rows.length !== 1 ||
+        checked.unavailable ||
+        fresh.cursor !== cursor ||
+        !Value.Equal(checked.series, proposal.series) ||
+        !Value.Equal(row.item, fresh.item) ||
+        (fresh.orderNote?.kind === 'incomplete' && fresh.orderNote.next && seen.current.has(fresh.orderNote.next))
+      ) {
+        fail(m.series_review_missing(), true);
         return;
       }
       // Keep checked editions and the reader's order. Never replace an item with its new neighbor.
@@ -205,7 +259,7 @@ function Choices({
       refresh(update);
       arrange(update);
     } catch {
-      if (active()) setFailure({ row, message: m.subject_section_failed(), restart: false });
+      if (active()) fail(m.subject_section_failed(), false);
     } finally {
       if (active()) cancelOrder();
     }
@@ -280,10 +334,21 @@ function Choices({
             peers={peers}
             checked={order.includes(row)}
             disabled={locked || !queue}
-            checking={checking === row}
-            checkDisabled={locked || !!checking}
-            checkOrder={() => void checkOrder(row)}
-            cancelOrder={cancelOrder}
+            following={observing}
+            toggleOrder={
+              pending === row && !locked
+                ? () => {
+                    if (observing) {
+                      cancelOrder();
+                      setPaused(true);
+                    } else {
+                      seen.current.clear();
+                      setSteps(0);
+                      setPaused(false);
+                    }
+                  }
+                : undefined
+            }
             error={failure?.row === row ? failure.message : ''}
             choose={(checked) => {
               if (port.current() && !locked) arrange(checked ? [...order, row] : order.filter((item) => item !== row));
@@ -335,22 +400,17 @@ function Choices({
             )}
             {busy && <p role="status">{m.library_collection_save_pending()}</p>}
             {!busy && uncertain && <p role="alert">{m.collection_save_unknown_help()}</p>}
-            {!busy && stop === 'changed' && <p role="alert">{m.series_review_changed()}</p>}
+            {!busy && stop && <p role="status">{m.discovery_loading()}</p>}
             <div className="flex flex-wrap gap-2">
-              {!done &&
-                (stop ? (
-                  <Button className={action} onClick={() => reset(plan(order.slice(added)))}>
-                    {planCopy[locale].reviewRest}
-                  </Button>
-                ) : (
-                  <Button
-                    className={action}
-                    disabled={busy || !!checking || !order.length}
-                    onClick={() => void append()}
-                  >
-                    {uncertain ? m.library_collection_add_retry_action() : m.series_review_add({ count: order.length })}
-                  </Button>
-                ))}
+              {!done && !stop && (
+                <Button
+                  className={action}
+                  disabled={busy || !!checking || (observing && !!pending && order.includes(pending)) || !order.length}
+                  onClick={() => void append()}
+                >
+                  {uncertain ? m.library_collection_add_retry_action() : m.series_review_add({ count: order.length })}
+                </Button>
+              )}
             </div>
           </div>
         </>
