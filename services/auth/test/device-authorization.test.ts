@@ -434,6 +434,7 @@ test('named Security permissions are exact, owner-only and narrower across subse
   const grant = await named(owner, 'Studio', [
     ...dataScopes,
     'launcher:report',
+    'launcher:observe',
     'library_resource:read',
     'library_resource:write',
     'account:read',

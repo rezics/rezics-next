@@ -26,6 +26,7 @@ async function distributionFixture() {
       'exposure:open',
       'launcher:read',
       'launcher:report',
+      'launcher:observe',
       'launcher:submit',
       'launcher:moderate',
       'launcher:revoke',
@@ -644,6 +645,18 @@ async function compareGameInsights(
   await status(await send('steward', 'POST', studio + 'members', { ...member, role: 'producer' }), 200);
   const observation = { ...target, releaseId: 'second', stages: ['download', 'downloaded', 'verification-error'] };
   await status(await send('outsider', 'POST', studio + 'observations', observation), 400);
+  const reportsOnly = await fixture.auth.bearerFor('outsider', ['launcher:report']);
+  await status(
+    await send(
+      'outsider',
+      'POST',
+      studio + 'observations',
+      { ...observation, consent: true },
+      randomUUID(),
+      reportsOnly,
+    ),
+    403,
+  );
   // Four consenting accounts per build form the private side of the reporting threshold.
   await fixture.pool.query(
     `INSERT INTO launcher.game_metric_count (subject_id, package_id, release_id, platform, arch, day, stage, bucket, accounts)

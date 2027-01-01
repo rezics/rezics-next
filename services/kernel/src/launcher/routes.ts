@@ -83,7 +83,7 @@ function readDetail(
   return { operationId: `launcher.${verb}`, 'x-action': 'launcher:read', 'x-exposure': 'public', security: [{}] };
 }
 
-function ownerDetail(verb: 'submit' | 'report') {
+function ownerDetail(verb: 'submit' | 'report' | 'observe') {
   return {
     operationId: `launcher.${verb}`,
     'x-action': `launcher:${verb}`,
@@ -91,7 +91,7 @@ function ownerDetail(verb: 'submit' | 'report') {
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': ['access.account'],
     'x-private-response': true,
-    'x-rate-limit': defineRateLimit({ family: verb === 'report' ? 'report' : 'write', units: 1 }),
+    'x-rate-limit': defineRateLimit({ family: verb === 'submit' ? 'write' : 'report', units: 1 }),
     security: [{ bearerAuth: [] }],
   };
 }
@@ -158,7 +158,7 @@ export function launcherDistributionRoutes(
         body: gameObservation,
         response: { 200: observationReceipt, ...failedWrite },
         detail: {
-          ...ownerDetail('report'),
+          ...ownerDetail('observe'),
           operationId: 'launcher.record_game_observation',
           'x-private-response': true,
           'x-body-limit': 2048,

@@ -65,13 +65,13 @@ type CommandContext = {
 function commandOptions(
   config: CommandConfig,
   context: CommandContext,
-  action: 'publish' | 'withdraw' | 'submit' | 'report' | 'moderate' | 'revoke',
+  action: 'publish' | 'withdraw' | 'submit' | 'report' | 'observe' | 'moderate' | 'revoke',
   input: unknown,
   operation = `launcher.release.${action}`,
 ) {
   const { actor, deadline, key, authorization } = context;
   const resource =
-    action === 'submit' || action === 'report'
+    action === 'submit' || action === 'report' || action === 'observe'
       ? { id: actor.accountId, route: routeOf(actor.accountId) }
       : PLATFORM_RESOURCE;
   if (
@@ -548,7 +548,7 @@ export function recordObservation(
 ) {
   return runCommand(
     config.pool,
-    commandOptions(config, context, 'report', input, 'launcher.studio.observe'),
+    commandOptions(config, context, 'observe', input, 'launcher.studio.observe'),
     async (tx, { time }) => {
       const { packageId, releaseId, platform, arch, day } = input;
       if (day !== new Date(authoritativeTimeValue(time)).toISOString().slice(0, 10))

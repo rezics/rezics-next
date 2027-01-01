@@ -142,9 +142,10 @@ below five accounts, including zero, returns null. Reporting is voluntary and ma
 
 [Library](../../../../apps/library/packages.md#optional-game-diagnostics) reports opted-in observations.
 Other first-party clients can send the same exact target plus `consent: true` and a nonempty `stages`
-array to `POST /v1/launcher/studio/observations` with their own `launcher:report` authorization or
+array to `POST /v1/launcher/studio/observations` with their own `launcher:observe` authorization or
 `bun run studio observe CONSENTED_STAGES_JSON`. Use only a person's explicit selection and only
-the actual build in that action. A store can report `wishlist` when a player chooses that exact build.
+the actual build in that action. Extension reporting has its own independent `launcher:report` action.
+A store can report `wishlist` when a player chooses that exact build.
 Never infer a build from a game's general wishlist totals. The other stages are `impression`,
 `download`, `downloaded`, `verified`, `first-launch`, `retry`, `download-error`, `verification-error`,
 `launch-error`, `update-error` and `recovered`. Only the current UTC day is accepted.

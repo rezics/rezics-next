@@ -97,6 +97,11 @@ receives the two actions through the mounted catalogue. Kernel checks
 [`gate:personal_library` and current authority](../kernel/src/library/cost-personal.md#portable-resources)
 on each request, including continuation and replay.
 
+A named device can request `launcher:observe` to submit voluntary game diagnostics for its account.
+Library also requires the player's separate [local choice](../../apps/library/packages.md#optional-game-diagnostics).
+The extension reporting permission `launcher:report` stays independent. Neither permission is
+part of the unnamed CLI request.
+
 A named Library device can separately request `account:read` for on-demand team discovery. This is
 the existing account information permission. Neither resource permission implies it. Library calls
 `GET /v1/me/managedAccounts` with the signed viewer and an optional `organizationsCursor`. The
