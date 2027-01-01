@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { LibraryApp } from '../../main';
 import { withDesktop } from '../../stories/desktop';
+import { libraryFor } from '../../stories/library';
 
 const meta = {
   title: 'Library/Installed Games',
@@ -21,6 +22,28 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ReturningPlayer: Story = { beforeEach: withDesktop('returning') };
+export const DamagedRecord: Story = {
+  beforeEach: withDesktop('returning', () => {
+    const library = structuredClone(libraryFor('returning'));
+    const missing = library.instances.splice(1, 1)[0]!;
+    return {
+      async readGameLibrary() {
+        return library.instances.includes(missing)
+          ? library
+          : {
+              ...library,
+              damaged: [
+                { id: missing.id, reason: 'invalid', recovery: { name: missing.name, revision: '1'.repeat(64) } },
+              ],
+            };
+      },
+      async restoreInstallationRecord() {
+        library.instances.push(missing);
+        return missing;
+      },
+    };
+  }),
+};
 export const Servers: Story = {
   beforeEach: withDesktop('returning'),
   play: async ({ canvas, userEvent }) => {

@@ -253,6 +253,11 @@ export function createDesktopRpc(
     forgetCreativeTool: (revision) => core.creativeTools.forget(text(revision, 36)),
     editGameLibrary: (change) => core.library.edit(change),
     listInstances: () => core.listInstances(),
+    async restoreInstallationRecord(id, revision) {
+      const game = await core.restoreInstallationRecord(text(id), reviewRevision(revision, 'installation record'));
+      publishInstalled();
+      return game;
+    },
     listArchivedInstances: () => core.listArchivedInstances(),
     setLocalGameArchived(id, archived) {
       if (typeof archived !== 'boolean') throw new Error('Choose whether to archive or restore the local game.');
