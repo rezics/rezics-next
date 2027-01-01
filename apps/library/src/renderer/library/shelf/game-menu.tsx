@@ -1,3 +1,4 @@
+import { useGameText } from '../../game-text';
 import { installedFrom, type Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@rezics/ui/shadcn/context-menu';
@@ -29,6 +30,7 @@ export function GameMenu({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [steam, setSteam] = useState(false);
+  const t = useGameText();
   if (!actions) return children;
   const items = (
     <>
@@ -37,7 +39,7 @@ export function GameMenu({
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setSteam(true)}>
-            <ListPlus /> Add to Steam
+            <ListPlus /> {t('Add to Steam', '添加到 Steam', '加入 Steam')}
           </DropdownMenuItem>
         </>
       )}
@@ -52,8 +54,10 @@ export function GameMenu({
             variant="ghost"
             size={tile ? 'icon-sm' : 'icon-xs'}
             className={tile ? 'ui-touch-target' : 'ui-touch-target text-muted-foreground'}
-            aria-label={(tile ? 'Options for ' : 'Game options for ') + label}
-            title={game ? 'Game options' : 'Item options'}
+            aria-label={
+              (tile ? t('Options for ', '选项 ', '選項 ') : t('Game options for ', '游戏选项 ', '遊戲選項 ')) + label
+            }
+            title={game ? t('Game options', '游戏选项', '遊戲選項') : t('Item options', '项目选项', '項目選項')}
           />
         }
       >

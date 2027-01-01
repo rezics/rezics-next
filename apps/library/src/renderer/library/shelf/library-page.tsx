@@ -1,3 +1,4 @@
+import { useGameText } from '../../game-text';
 import type { CreativeTool, Instance } from '@rezics/launcher-contract';
 import type { BindingLocation, LibraryDesktopApi, LibraryRef, LibraryResource } from '@rezics/library-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -99,6 +100,7 @@ export function LibraryPage({
     () => shelfEntries(results.games, library.index.lastPlayed, results.tools, results.saved),
     [results, library.index.lastPlayed],
   );
+  const t = useGameText();
   const Summary = current && collectionSummaries.get(current.id);
   const outside =
     current && library.index.groups.find((group) => group.id === current.id)?.games.length !== current.games.length;
@@ -112,7 +114,7 @@ export function LibraryPage({
     (showingTools && !!tools.error);
   const existingAction = addExisting && (
     <Button className="ui-control-sm" variant="outline" size="sm" onClick={addExisting}>
-      <Plus /> Add existing
+      <Plus /> {t('Add existing', '添加现有项目', '新增現有項目')}
     </Button>
   );
   const heading = (
@@ -139,26 +141,26 @@ export function LibraryPage({
           {saved.findBy}
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button id="library-add" size="sm" variant="outline" />}>
-              <Plus /> Add to library
+              <Plus /> {t('Add to library', '添加到库', '加入遊戲庫')}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={saved.create}>
-                <FilePlus2 /> New resource
+                <FilePlus2 /> {t('New resource', '新建资源', '新增資源')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={findGame}>
-                <Gamepad2 /> Find a game
+                <Gamepad2 /> {t('Find a game', '查找游戏', '尋找遊戲')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={tools.choose} disabled={!tools.data || !!tools.error || tools.picker.pending}>
-                <AppWindow /> Add tool
+                <AppWindow /> {t('Add tool', '添加工具', '新增工具')}
               </DropdownMenuItem>
               {addExisting && (
                 <DropdownMenuItem onClick={addExisting}>
-                  <LibraryBig /> Add existing
+                  <LibraryBig /> {t('Add existing', '添加现有项目', '新增現有項目')}
                 </DropdownMenuItem>
               )}
               {!hasGames && (
                 <DropdownMenuItem onClick={() => create('local')}>
-                  <Upload /> Import a game
+                  <Upload /> {t('Import a game', '导入游戏', '匯入遊戲')}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -168,7 +170,7 @@ export function LibraryPage({
               <ToolbarButton
                 variant="outline"
                 compact
-                label="Import a game"
+                label={t('Import a game', '导入游戏', '匯入遊戲')}
                 icon={<Upload />}
                 onClick={() => create('local')}
               />
@@ -176,8 +178,8 @@ export function LibraryPage({
                 variant="ghost"
                 size="icon-sm"
                 onClick={archive}
-                aria-label="Archived instances"
-                title="Archived instances"
+                aria-label={t('Archived instances', '归档实例', '封存的執行個體')}
+                title={t('Archived instances', '归档实例', '封存的執行個體')}
               >
                 <Archive />
               </Button>

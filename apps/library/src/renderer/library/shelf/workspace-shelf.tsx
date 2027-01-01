@@ -1,3 +1,4 @@
+import { useGameText } from '../../game-text';
 import type { WorkbenchContext } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -81,13 +82,19 @@ export function WorkspaceShelf({
     }
   }
 
+  const t = useGameText();
   const gamesOnly = entries.every((item) => item.type === 'game');
-  const noun = gamesOnly ? 'games' : 'items';
-  const kindLabel = gamesOnly ? 'Game type' : 'Type';
+  const noun = gamesOnly ? t('games', '游戏', '遊戲') : t('items', '项目', '項目');
+  const kindLabel = gamesOnly ? t('Game type', '游戏类型', '遊戲類型') : t('Type', '类型', '類型');
   const mixed = entries.some((item) => item.kind !== entries[0]?.kind);
-  const sortOptions: { value: GameSort['field']; label: string }[] = [{ value: 'title', label: 'Title' }];
+  const sortOptions: { value: GameSort['field']; label: string }[] = [
+    { value: 'title', label: t('Title', '标题', '標題') },
+  ];
   if (sort.field === 'recent' || entries.some((item) => item.time))
-    sortOptions.push({ value: 'recent', label: gamesOnly ? 'Last played' : 'Last used' });
+    sortOptions.push({
+      value: 'recent',
+      label: gamesOnly ? t('Last played', '上次游玩', '上次遊玩') : t('Last used', '上次使用', '上次使用'),
+    });
   if (mixed || sort.field === 'kind') sortOptions.push({ value: 'kind', label: kindLabel });
 
   function changeOrder(change: Partial<GameSort>) {
@@ -119,24 +126,24 @@ export function WorkspaceShelf({
           !layout &&
           items.length > 1 && (
             <SortMenu<GameSort['field'], GameSort['group']>
-              label={'Sort ' + noun}
+              label={t('Sort ', '排序 ', '排序 ') + noun}
               options={sortOptions}
               value={sort.field}
               onValueChange={(field) => changeOrder({ field, direction: field === 'recent' ? 'desc' : 'asc' })}
               direction={{
-                label: 'Direction',
+                label: t('Direction', '方向', '方向'),
                 value: sort.direction,
-                ascending: sort.field === 'recent' ? 'Oldest first' : 'A to Z',
-                descending: sort.field === 'recent' ? 'Newest first' : 'Z to A',
+                ascending: sort.field === 'recent' ? t('Oldest first', '最早优先', '最早優先') : 'A to Z',
+                descending: sort.field === 'recent' ? t('Newest first', '最新优先', '最新優先') : 'Z to A',
                 onValueChange: (direction) => changeOrder({ direction }),
               }}
               group={
                 mixed || sort.group !== 'none'
                   ? {
-                      label: 'Group by',
+                      label: t('Group by', '分组', '分組'),
                       value: sort.group,
                       options: [
-                        { value: 'none', label: 'No grouping' },
+                        { value: 'none', label: t('No grouping', '不分组', '不分組') },
                         { value: 'kind', label: kindLabel },
                       ],
                       onValueChange: (group) => changeOrder({ group }),
@@ -155,7 +162,11 @@ export function WorkspaceShelf({
                 value={layout?.id ?? builtIn}
                 onValueChange={(value) => changeLayout(value)}
               >
-                <SelectTrigger aria-label="Library layout" title={layout?.extension} className="library-layout-trigger">
+                <SelectTrigger
+                  aria-label={t('Library layout', '游戏库布局', '遊戲庫版面配置')}
+                  title={layout?.extension}
+                  className="library-layout-trigger"
+                >
                   <SelectValue className="min-w-0 truncate">{layout?.title ?? 'Default layout'}</SelectValue>
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -170,11 +181,11 @@ export function WorkspaceShelf({
               </Select>
             )}
             <ViewPair
-              label="Library view"
+              label={t('Library view', '游戏库视图', '遊戲庫檢視')}
               value={layout ? undefined : workspace.layout}
               options={[
-                { value: 'grid', label: 'Cover grid', icon: <LayoutGrid /> },
-                { value: 'list', label: 'List view', icon: <List /> },
+                { value: 'grid', label: t('Cover grid', '封面网格', '封面格狀'), icon: <LayoutGrid /> },
+                { value: 'list', label: t('List view', '列表视图', '清單檢視'), icon: <List /> },
               ]}
               onValueChange={(mode: Workspace['layout']) => changeLayout(builtIn, mode)}
             />
@@ -184,7 +195,7 @@ export function WorkspaceShelf({
       {introduction}
       {temporary && (
         <p className="muted" role="alert">
-          Could not save this layout for next time.
+          {t('Could not save this layout for next time.', '无法保存此布局。', '無法儲存此版面配置。')}
         </p>
       )}
       {items.length ? (
@@ -194,7 +205,13 @@ export function WorkspaceShelf({
               Show previous {noun} ({previous})
             </Button>
           )}
-          <ul className="library-grid" data-layout={mode} aria-label={gamesOnly ? 'Installed games' : 'Library items'}>
+          <ul
+            className="library-grid"
+            data-layout={mode}
+            aria-label={
+              gamesOnly ? t('Installed games', '已安装游戏', '已安裝遊戲') : t('Library items', '库项目', '遊戲庫項目')
+            }
+          >
             {rows.map(({ item, position }, index) => (
               <Fragment key={item.id}>
                 {grouped && (index === 0 || rows[index - 1]?.item.kind !== item.kind) && (

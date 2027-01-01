@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DesktopApi } from '../shared/desktop';
+import { useGameText } from './game-text';
 import { Failure, Pending, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { useConnection, useOfflineMode } from './library-mode';
@@ -68,6 +69,7 @@ export function ReleaseActivation({
 }
 
 function ReleaseAccess({ dismiss, children }: { dismiss: () => void; children: ReactNode }) {
+  const t = useGameText();
   const offline = useOfflineMode();
   const online = useConnection();
   // Grant access to one incoming link. Keep a review or installation mounted if connectivity changes.
@@ -81,17 +83,25 @@ function ReleaseAccess({ dismiss, children }: { dismiss: () => void; children: R
       }}
     >
       <DialogContent>
-        <DialogTitle>Game release from REZICS</DialogTitle>
+        <DialogTitle>{t('Game release from REZICS', '来自 REZICS 的游戏版本', '來自 REZICS 的遊戲版本')}</DialogTitle>
         <DialogDescription>
           {online
-            ? 'Reviewing this link contacts REZICS. Library will stay in offline mode.'
-            : 'Connect to review this release or close the link and continue using your local library.'}
+            ? t(
+                'Reviewing this link contacts REZICS. Library will stay in offline mode.',
+                '核对此链接将连接 REZICS，游戏库仍处于离线模式。',
+                '核對此連結將連線至 REZICS，遊戲庫仍處於離線模式。',
+              )
+            : t(
+                'Connect to review this release or close the link and continue using your local library.',
+                '联网核对此版本，或关闭链接继续使用本地游戏库。',
+                '連線核對此版本，或關閉連結繼續使用本機遊戲庫。',
+              )}
         </DialogDescription>
         <div className="actions">
           <Button disabled={!online} onClick={() => setAccepted(true)}>
-            Review online
+            {t('Review online', '在线核对', '線上核對')}
           </Button>
-          <DialogClose render={<Button variant="outline" />}>Close link</DialogClose>
+          <DialogClose render={<Button variant="outline" />}>{t('Close link', '关闭链接', '關閉連結')}</DialogClose>
         </div>
       </DialogContent>
     </Dialog>
@@ -120,6 +130,7 @@ function ReleaseActivationDialog({
   const receipt = installed ?? (result?.kind === 'installed' ? result.instance : undefined);
   useLoadingFeedback(resolution.pending && !receipt, 'cover');
   const review = result?.kind === 'review' ? result.review : undefined;
+  const t = useGameText();
   const installing = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -142,16 +153,29 @@ function ReleaseActivationDialog({
         showCloseButton={false}
       >
         <DialogTitle ref={title} tabIndex={-1} className="wrap-anywhere">
-          {receipt ? 'Installation receipt' : (review?.package.title ?? 'Game release from REZICS')}
+          {receipt
+            ? t('Installation receipt', '安装记录', '安裝紀錄')
+            : (review?.package.title ??
+              t('Game release from REZICS', '来自 REZICS 的游戏版本', '來自 REZICS 的遊戲版本'))}
         </DialogTitle>
         {nextReady && (
           <p role="status" className="muted">
-            Another release link is ready. Close this request to open it.
+            {t(
+              'Another release link is ready. Close this request to open it.',
+              '还有一个版本链接。关闭当前请求后可打开。',
+              '還有一個版本連結。關閉目前的要求後即可開啟。',
+            )}
           </p>
         )}
         {receipt ? (
           <>
-            <InstalledReleaseCatalogue api={api} instance={receipt} back={dismiss} backLabel="Close" inDialog />
+            <InstalledReleaseCatalogue
+              api={api}
+              instance={receipt}
+              back={dismiss}
+              backLabel={t('Close', '关闭', '關閉')}
+              inDialog
+            />
             <Button
               className="justify-self-start"
               onClick={() => {
@@ -159,7 +183,7 @@ function ReleaseActivationDialog({
                 dismiss();
               }}
             >
-              View installed game
+              {t('View installed game', '查看已安装游戏', '檢視已安裝遊戲')}
             </Button>
           </>
         ) : review ? (
@@ -183,9 +207,15 @@ function ReleaseActivationDialog({
           />
         ) : (
           <>
-            {resolution.pending && <Pending>Checking this REZICS release…</Pending>}
+            {resolution.pending && (
+              <Pending>
+                {t('Checking this REZICS release…', '正在核对此 REZICS 版本…', '正在核對此 REZICS 版本…')}
+              </Pending>
+            )}
             <Failure error={resolution.error} retry={resolution.reload} />
-            <DialogClose render={<Button className="justify-self-start" variant="outline" />}>Close</DialogClose>
+            <DialogClose render={<Button className="justify-self-start" variant="outline" />}>
+              {t('Close', '关闭', '關閉')}
+            </DialogClose>
           </>
         )}
       </DialogContent>

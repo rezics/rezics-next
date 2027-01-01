@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -528,7 +529,7 @@ function InstalledRow({
                 aria-label={instanceId ? 'Versions for ' + item.title : undefined}
                 render={<Button variant="outline" />}
               >
-                Versions
+                {t('Versions', '版本', '版本')}
               </DialogTrigger>
               <DialogContent className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto overscroll-contain sm:max-w-2xl">
                 <DialogTitle className="pe-6 leading-snug wrap-anywhere">
@@ -783,9 +784,10 @@ export function OpenSourceGames({
   onInstall: (instance: Instance) => void;
   installedRelease?: { instance: Instance; back: () => void };
 }) {
+  const t = useGameText();
   return (
     <section className="stack" aria-labelledby="open-source-games-heading">
-      <h2 id="open-source-games-heading">Open-source games</h2>
+      <h2 id="open-source-games-heading">{t('Open-source games', '开源游戏', '開源遊戲')}</h2>
       {installedRelease ? (
         <InstalledReleaseCatalogue
           key={installedRelease.instance.id}
@@ -814,7 +816,8 @@ function VersionGroup({ label, pending, children }: { label: string; pending: bo
   const [expanded, setExpanded] = useState(false);
   // A new search can leave the old page visible until the new results arrive.
   if (pending && expanded) setExpanded(false);
-  const name = 'Versions for ' + label;
+  const t = useGameText();
+  const name = t('Versions for ', '版本列表 · ', '版本清單 · ') + label;
   return (
     <>
       <Button
@@ -840,6 +843,7 @@ function VersionGroup({ label, pending, children }: { label: string; pending: bo
 }
 
 function CatalogBrowser(props: CatalogBrowserProps) {
+  const t = useGameText();
   const { api, kind } = props;
   const [query, setQuery] = useState('');
   const paging = usePaging();
@@ -861,13 +865,21 @@ function CatalogBrowser(props: CatalogBrowserProps) {
       <SearchField
         key={kind}
         search={search}
-        placeholder={catalogSearchLabel[kind]}
+        placeholder={
+          kind === 'native-game'
+            ? t(catalogSearchLabel[kind], '搜索开源游戏', '搜尋開源遊戲')
+            : catalogSearchLabel[kind]
+        }
         suggestions={kind === 'minecraft-mod'}
       />
       {kind === 'minecraft-mod' && packages.pending && !packages.data && <Pending>Searching REZICS…</Pending>}
       <Failure error={packages.error} retry={packages.reload} />
       {!packages.error && packages.data?.items.length === 0 && (
-        <EmptyState density="compact" headingLevel={3} title="No packages found." />
+        <EmptyState
+          density="compact"
+          headingLevel={3}
+          title={t('No packages found.', '没有找到软件包。', '找不到套件。')}
+        />
       )}
       {!packages.error && packages.data && (
         <ul className="rows" aria-busy={packages.pending || undefined}>
@@ -881,7 +893,7 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                     {item.summary && ` · ${item.summary}`}
                   </span>
                   {props.kind === 'minecraft-mod' && props.installed.some(({ id }) => id === item.id) && (
-                    <Badge variant="secondary">Installed here</Badge>
+                    <Badge variant="secondary">{t('Installed here', '已在此安装', '已於此處安裝')}</Badge>
                   )}
                 </div>
               </div>
@@ -902,6 +914,7 @@ function CatalogBrowser(props: CatalogBrowserProps) {
 }
 
 function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps; packageId: string }) {
+  const t = useGameText();
   const { api } = browser;
   const locked = browser.kind === 'native-game' ? false : browser.locked;
   const installedReleaseIds = new Set(
@@ -933,7 +946,13 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
   return (
     <div className="version-list">
       <Failure error={releases.error} retry={releases.reload} />
-      {page?.items.length === 0 && <EmptyState density="compact" headingLevel={4} title="No releases available." />}
+      {page?.items.length === 0 && (
+        <EmptyState
+          density="compact"
+          headingLevel={4}
+          title={t('No releases available.', '没有可用版本。', '沒有可用版本。')}
+        />
+      )}
       {page && (
         <ul className="rows" aria-busy={releases.pending || undefined}>
           {items.map((release) => {
@@ -950,7 +969,13 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                   <div className="row-text">
                     <strong>
                       {release.version}
-                      {'artifacts' in release && ' · ' + (release.channel ?? 'stable')}
+                      {'artifacts' in release &&
+                        ' · ' +
+                          (release.channel === 'test'
+                            ? t('test', '测试', '測試')
+                            : release.channel === 'preview'
+                              ? t('preview', '预览', '預覽')
+                              : t('stable', '稳定', '穩定'))}
                     </strong>
                     {'artifacts' in release && release.changes && (
                       <span className="wrap-anywhere">{release.changes}</span>
@@ -984,7 +1009,11 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                     }
                     onClick={() => setSelected(release.id)}
                   >
-                    {installed ? 'Installed' : incompatible ? 'Incompatible' : 'Review install'}
+                    {installed
+                      ? t('Installed', '已安装', '已安裝')
+                      : incompatible
+                        ? t('Incompatible', '不兼容', '不相容')
+                        : t('Review install', '查看安装', '檢視安裝')}
                   </Button>
                 </div>
                 {selected === release.id &&
@@ -1397,6 +1426,7 @@ function SearchField({
   search: (query: string) => void;
   suggestions?: boolean;
 }) {
+  const t = useGameText();
   const fieldId = useId();
   const [query, setQuery] = useState('');
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1420,7 +1450,7 @@ function SearchField({
           />
         </Field>
         <Button variant="outline" type="submit">
-          <Search aria-hidden="true" data-icon="inline-start" /> Search
+          <Search aria-hidden="true" data-icon="inline-start" /> {t('Search', '搜索', '搜尋')}
         </Button>
       </FieldGroup>
       {suggestions && (

@@ -1,3 +1,4 @@
+import { useGameText, recoveryMessage } from './game-text';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -92,14 +93,15 @@ export function Failure({
   error?: string | undefined;
   retry?: (() => void) | undefined;
 }) {
+  const t = useGameText();
   if (!error) return null;
   return (
     <Alert ref={reveal ? revealFailure : undefined} className="failure" variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertDescription className="col-start-2 [overflow-wrap:anywhere]">{error}</AlertDescription>
+      <AlertDescription className="col-start-2 [overflow-wrap:anywhere]">{recoveryMessage(error, t)}</AlertDescription>
       {retry && (
         <Button className="col-start-2 mt-1 justify-self-start" size="sm" variant="outline" onClick={retry}>
-          Retry
+          {t('Retry', '重试', '重試')}
         </Button>
       )}
     </Alert>
@@ -124,14 +126,15 @@ export function Pager({
   previous: () => void;
   next: (() => void) | undefined;
 }) {
+  const t = useGameText();
   if (!cursor && !next) return null;
   return (
-    <nav className="actions pager" aria-label="Results pagination">
+    <nav className="actions pager" aria-label={t('Results pagination', '结果分页', '結果分頁')}>
       <Button variant="outline" disabled={!cursor} onClick={previous}>
-        Previous page
+        {t('Previous page', '上一页', '上一頁')}
       </Button>
       <Button variant="outline" disabled={!next} onClick={next}>
-        Next page
+        {t('Next page', '下一页', '下一頁')}
       </Button>
     </nav>
   );
