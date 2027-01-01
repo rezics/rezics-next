@@ -51,7 +51,7 @@ export async function gameSpace(request: SpaceRequest): Promise<PackageInstallSp
   const transfer = remaining(artifact.size, retained) + remaining(artifact.payload?.size ?? 0, retainedIndex);
   const archive = allocation(artifact.size, to.unit);
   const playable = verifiedIndex ? await gameAllocation(verifiedIndex, artifact, to.unit, signal) : archive;
-  const staging = playable + allocation(artifact.payload?.size ?? 0, to.unit);
+  const staging = playable + (request.repair ? allocation(artifact.payload?.size ?? 0, to.unit) : 0n);
   if (request.restoreDirectory) {
     // Restore retained files in place. The full unpublished stage must survive
     // until the last destination member has been checked and the receipt is saved.

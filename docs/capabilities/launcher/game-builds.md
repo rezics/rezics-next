@@ -43,6 +43,17 @@ bytes actually read through that reader. `stagedBytes` adds the full recovery ar
 its index and the playable files once each. Allow extra capacity for filesystem metadata,
 block rounding and temporary lookup tables. The temporary files are removed at the end.
 
+To include the local file reuse available to an installed player, append
+`--installed DIRECTORY` after the previous ZIP and JSON. The directory must contain
+`game/` and the previous `verified-game.index`. The tool checks the index and uses
+only named publisher files. It never scans saves. Close the game before inspection.
+
+The update report counts bytes written into the new archive in `archiveBytesWritten`.
+`extractedBytes` counts data streamed from that archive into playable files.
+`clonedBytes` counts files installed through a verified filesystem clone instead.
+The index is a separate copy of `indexBytes` bytes. These counters describe file
+operations. The filesystem determines physical writes and shared space.
+
 ## Why a stored ZIP and a separate index
 
 A browser can save an ordinary ZIP. Library can request the same file in ranges.
@@ -86,9 +97,12 @@ stage while copying verified files back. Review the space for both copies, inclu
 the original game volume when you moved the installation to another drive.
 
 Pause or reopen the [download](tasks.md#resume-a-game-download) to reuse its retained
-prefix. If the complete archive fails verification, Library compares ranges with
+prefix. An interrupted installation recovers both the ZIP and its index from staging.
+Publishing the installation consumes both files together.
+If the complete archive fails verification, Library compares ranges with
 the pinned index, requests adjacent damaged ranges together, and repeats the full
-digest check. It can fall back to a full download when range recovery fails.
+digest check. An interrupted range transfer keeps the other blocks for the next
+attempt. A source without range support can require a full download.
 The old installation remains independent. Repair can work offline from the
 verified ZIP and index. It replaces declared files only, leaving saves and other player
 files in place. An unavailable index or recovery file requires the original release

@@ -238,6 +238,7 @@ export type Launcher = LauncherApi & {
 };
 
 export { visualNovelInstallationKey } from './visual-novel-discovery.ts';
+export { CatalogRequestError } from './catalog.ts';
 export { createRezicsLibraryReader, type DeviceAccess } from './rezics-library.ts';
 export { searchCatalogueSubjects } from './catalogue-subjects.ts';
 export { parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';

@@ -141,7 +141,8 @@ export async function getJson(
 ): Promise<unknown> {
   const timeout = AbortSignal.timeout(20_000);
   const response = await fetcher(url, {
-    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body), cache: 'no-store' as const }),
+    cache: 'no-store',
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     headers: {
       accept: 'application/json',
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),

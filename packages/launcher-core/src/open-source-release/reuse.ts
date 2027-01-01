@@ -1,4 +1,4 @@
-import { fillArtifactGap, type PublishedArtifact } from '@rezics/distribution/artifacts';
+import type { PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { OpenSourceArtifact } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -6,7 +6,7 @@ import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { blockBytes, gameBlocks, gameIndex, matchesGameFile } from './game-files.ts';
-import { partialInfo, type PartialGame } from './partial.ts';
+import { fillGameGap, partialInfo, type PartialGame } from './partial.ts';
 
 export const verifiedGameFile = 'verified-game';
 export type GameSource = { home: string; artifact: OpenSourceArtifact; transfer?: true };
@@ -123,7 +123,7 @@ export async function reuseGameBlocks(
       if (!row) continue;
       const data = await verifiedBlock(input, buffer, Number(row.pos), size, sha256).catch(() => undefined);
       if (!data) continue;
-      if (file.bytes < offset && !(await fillArtifactGap(artifact, { fetcher, signal }, file, offset))) return;
+      if (file.bytes < offset && !(await fillGameGap(artifact, { fetcher, signal }, file, offset))) return;
       const retained = file.bytes - offset;
       if (retained < 0 || retained > size) throw new Error('The game download position changed.');
       await file.append(data, retained);

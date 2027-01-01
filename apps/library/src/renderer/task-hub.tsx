@@ -256,8 +256,8 @@ function TaskRow({
                 ? task.kind === 'restore' && task.state === 'interrupted'
                   ? t(
                       'Preview a backup to compare it with current saves. A “Before restore” backup alone does not prove the restore finished.',
-                      '请预览备份并和当前存档比较。有“恢复前”备份也可能尚未完成恢复。',
-                      '請預覽備份並與目前的存檔比較。即使有「復原前」備份也可能尚未完成復原。',
+                      '请预览备份并和当前存档比较。有“Before restore”备份也可能尚未完成恢复。',
+                      '請預覽備份並與目前的存檔比較。即使有「Before restore」備份也可能尚未完成還原。',
                     )
                   : t('Check save history before trying again.', '请查看存档历史再重试。', '請檢視存檔紀錄再重試。')
                 : task.kind === 'game-repair'
