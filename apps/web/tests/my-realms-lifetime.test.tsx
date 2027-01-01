@@ -379,11 +379,11 @@ test.each(['empty', 'sparse', 'member'] as const)(
       state === 'empty'
         ? 'You have not joined any Realms yet.'
         : state === 'sparse'
-          ? m.realm_list_details_sparse_page_empty()
+          ? m.thread_review_realms_loading()
           : 'Current account realm';
-    resetReader(async () => {
-      const current = page('Current account realm', next, true);
-      return state === 'member' ? current : { ...current, realms: [] };
+    resetReader(async ({ cursor }) => {
+      const current = page('Current account realm', cursor ? null : next, true);
+      return state === 'member' || cursor ? current : { ...current, realms: [] };
     });
     const server = await createSurface();
     const browser = await createSurface();
@@ -406,9 +406,12 @@ test.each(['empty', 'sparse', 'member'] as const)(
       const caller = myRealmsCallerForVisit(browser.client, visit);
       await until(() => caller.isCurrent(), 'browser caller verification');
       expect(hydrationErrors).toEqual([]);
-      expect(readCalls).toEqual([{}]);
-      await until(() => visiblePrivateNames(browser).includes(expected), `hydrated ${state} inventory`);
-      expect(Boolean(browser.host.querySelector('nav a[rel="next"]'))).toBe(Boolean(next));
+      await until(
+        () => visiblePrivateNames(browser).includes(next ? 'Current account realm' : expected),
+        `hydrated ${state} inventory`,
+      );
+      expect(readCalls).toEqual(next ? [{}, { cursor: next }] : [{}]);
+      expect(browser.host.querySelector('nav a[rel="next"]')).toBeNull();
       if (state === 'member') {
         await clickButton(browser, m.realm_leave());
         expect(visiblePrivateNames(browser)).toContain(m.my_realms_leave_review());
@@ -448,7 +451,11 @@ test('one selected leave requires review, cancels cleanly, and retries an uncert
       () => membershipCommands.length === 1 && surface.host.querySelector('[data-phase="uncertain"]') !== null,
       'uncertain selected leave',
     );
-    expect(standingReads).toEqual([]); // A read cannot settle an uncertain write.
+    await untilMounted(
+      () => standingReads.length === 1 && visiblePrivateNames(surface).includes(m.realm_members_current()),
+      'current standing after a lost reply',
+    );
+    // A standing read does not supply the original command receipt.
     const original = membershipCommands[0];
     expect(surface.host.querySelector('[data-phase="uncertain"]')).not.toBeNull();
     await clickButton(surface, m.realm_leave_retry_same());
@@ -469,7 +476,7 @@ test('one selected leave requires review, cancels cleanly, and retries an uncert
       'my-realms-workflow',
     );
     await untilMounted(
-      () => standingReads.length >= 4 && visiblePrivateNames(surface).includes(m.realm_members_current()),
+      () => standingReads.length >= 5 && visiblePrivateNames(surface).includes(m.realm_members_current()),
       'current membership standing after acceptance',
     );
     expect(surface.host.querySelector('[data-phase="pending"]')).not.toBeNull();
@@ -477,10 +484,10 @@ test('one selected leave requires review, cancels cleanly, and retries an uncert
 
     await clickButton(surface, m.realm_membership_retry());
     await untilMounted(
-      () => standingReads.length >= 8 && visiblePrivateNames(surface).includes(m.realm_members_current()),
+      () => standingReads.length >= 9 && visiblePrivateNames(surface).includes(m.realm_members_current()),
       'explicit current-standing refresh',
     );
-    expect(standingReads).toHaveLength(8);
+    expect(standingReads).toHaveLength(9);
     expect(surface.host.querySelector('[data-phase="pending"]')).not.toBeNull();
     expect(membershipCommands).toHaveLength(2); // Refresh never retries the command.
   } finally {
@@ -798,7 +805,7 @@ async function moveInventory(surface: Surface, label: 'previous' | 'first' | 'ne
   await until(() => readCalls.length > count && surface.router.state.status === 'idle', label);
 }
 
-test('the shell keeps a sparse visit and its keyboard return path through a delayed continuation', async () => {
+test('a direct sparse visit keeps its First link without inventing a predecessor or moving focus', async () => {
   const sparse = 'opaque/sparse?keep=%2F';
   const next = 'opaque/next?keep=%26';
   const pending = deferred<MyRealmsPage>();
@@ -807,25 +814,17 @@ test('the shell keeps a sparse visit and its keyboard return path through a dela
   try {
     await surface.load();
     await surface.mount();
+    await until(() => readCalls.length === 2, 'the pending private read');
     const visit = surface.host.querySelector('[data-slot="my-realms-visit"]');
     expect(visit).not.toBeNull();
-    expect(inventoryLink(surface, 'previous')).toBeUndefined();
-    await activateLink(inventoryLink(surface, 'next'), 0);
-    await until(() => readCalls.length === 2, 'the pending private read');
-    expect(surface.host.querySelector('[data-slot="my-realms-visit"]')).toBe(visit);
     expect(surface.host.querySelector('[data-route-pending]')).toBeNull();
-
     pending.resolve(page('Second window'));
     await until(() => surface.router.state.status === 'idle', 'the admitted continuation');
     expect(visiblePrivateNames(surface)).toContain('Second window');
-    expect(window.document.activeElement).toBe(surface.host.querySelector('h1'));
-    const previous = inventoryLink(surface, 'previous');
-    expect(new URL(previous.href).searchParams.get('cursor')).toBe(sparse);
-    await moveInventory(surface, 'previous');
-    expect(surface.host.textContent).toContain(m.realm_list_details_sparse_page_empty());
+    expect(window.document.activeElement).not.toBe(surface.host.querySelector('h1'));
     expect(inventoryLink(surface, 'previous')).toBeUndefined();
     expect(inventoryLink(surface, 'first').getAttribute('href')).toBe('/en/realms');
-    expect(readCalls).toEqual([{ cursor: sparse }, { cursor: next }, { cursor: sparse }]);
+    expect(readCalls).toEqual([{ cursor: sparse }, { cursor: next }]);
   } finally {
     await surface.dispose();
   }
@@ -840,15 +839,19 @@ test('three guarded native windows return through sparse and terminal pages, ret
     return cursor === third
       ? { ...page('Terminal'), realms: [] }
       : cursor === second
-        ? { ...page('Sparse', third), realms: [] }
-        : page('First', second);
+        ? page('Second', third)
+        : cursor === 'sparse'
+          ? { ...page('Sparse', second), realms: [] }
+          : page('First', 'sparse');
   });
   const surface = await createSurface();
   try {
     await surface.load();
     await surface.mount();
-    await moveInventory(surface, 'next');
-    expect(surface.host.textContent).toContain(m.realm_list_details_sparse_page_empty());
+    await moveInventory(surface, 'next', true);
+    await until(() => visiblePrivateNames(surface).includes('Second'), 'visible window after empty continuation');
+    expect(window.document.activeElement).toBe(surface.host.querySelector('section h1'));
+    expect(inventoryLink(surface, 'previous').getAttribute('href')).toBe('/en/realms');
     await moveInventory(surface, 'next', true);
     expect(surface.host.textContent).toContain(m.realms_empty());
     expect(window.document.activeElement).toBe(surface.host.querySelector('section h1'));
@@ -858,18 +861,19 @@ test('three guarded native windows return through sparse and terminal pages, ret
     expect(surface.host.querySelector('section[aria-labelledby] h1')).toBeNull();
     failure = undefined;
     await act(async () => surface.host.querySelector('button')!.click());
-    await until(() => readCalls.length === 5 && surface.router.state.status === 'idle', 'exact Previous Retry');
+    await until(() => readCalls.length === 6 && surface.router.state.status === 'idle', 'exact Previous Retry');
     expect(inventoryLink(surface, 'previous').getAttribute('href')).toBe('/en/realms');
     failure = null;
     await moveInventory(surface, 'first');
     expect(surface.router.state.location.search).toEqual({});
     failure = undefined;
     await act(async () => surface.host.querySelector('button')!.click());
-    await until(() => readCalls.length === 7 && surface.router.state.status === 'idle', 'exact First Retry');
+    await until(() => readCalls.length === 8 && surface.router.state.status === 'idle', 'exact First Retry');
     expect(surface.host.textContent).toContain('First');
     expect(inventoryLink(surface, 'previous')).toBeUndefined();
     expect(readCalls).toEqual([
       {},
+      { cursor: 'sparse' },
       { cursor: second },
       { cursor: third },
       { cursor: second },
