@@ -108,8 +108,9 @@ result and read current native state. A label refresh cannot erase an unresolved
 Same-home guarded effects complete through Content's writer; foreign homes remain `atomic_guard_unavailable` through
 Semantic's same-home fence. No local vote writer, resolver or permission mechanism is introduced. Successful producer
 admission is followed by `readOwnVote`; receipts are never displayed as current votes.
-The page's `currentScoreVote` comes from a fresh native Rating reader on each visit, independently of retained
-review baselines and effect outcomes. The owner Entry reader remains the page's current Library state source. Whole-list positive/changed-reimport,
+For a reviewed score with a target, each page reads `currentScoreVote` from the native Rating reader
+independently of retained review baselines and effect outcomes. A null field without a reviewed score does
+not establish absence. An applied score prompts one read of the same owner page to show the current vote. The owner Entry reader remains the page's current Library state source. Whole-list positive/changed-reimport,
 effect-before-ack retry, all native fences and mounted caller acceptance remain required after producer integration.
 
 Bounds: 4 MiB JSON wire body (413 beyond it), 2 MiB decoded XML UTF-8 (400 beyond it), 500 rows, depth 16, pages/apply batches of 20, 64 selected fields, 48 MiB retained evidence per upload, three active uploads per

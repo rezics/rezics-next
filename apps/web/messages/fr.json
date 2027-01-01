@@ -11890,7 +11890,7 @@
   "library_mal_question_loaded": "Question actuelle : {label}, révision {revision}.",
   "library_mal_question_unavailable": "La question de note actuelle est indisponible.",
   "library_mal_read_current_vote": "Actualiser mon vote actuel",
-  "library_mal_read_question": "Lire la question de note actuelle",
+  "library_mal_read_question": "Actualiser la question de notation",
   "library_mal_reading_question": "Lecture de la question actuelle…",
   "library_mal_reason_evidence": "Conservé comme preuve privée de source",
   "library_mal_reason_measure": "Le nombre d’origine est conservé. Ce n’est pas une session datée.",

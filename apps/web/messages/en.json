@@ -11890,7 +11890,7 @@
   "library_mal_question_loaded": "Current question: {label}, revision {revision}.",
   "library_mal_question_unavailable": "The current score question is unavailable.",
   "library_mal_read_current_vote": "Refresh my current vote",
-  "library_mal_read_question": "Read the current score question",
+  "library_mal_read_question": "Refresh the score question",
   "library_mal_reading_question": "Reading the current question…",
   "library_mal_reason_evidence": "Retained as private source evidence",
   "library_mal_reason_measure": "The original count is kept. It is not a dated session.",

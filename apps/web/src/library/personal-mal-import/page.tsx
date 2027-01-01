@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportPageCoordinates, ImportPageReadRecovery } from '../personal-list-import/page-navigation';
@@ -141,6 +142,8 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   );
   const uploadId = useRef<string | null>(commandUploadId(restored?.command ?? null) ?? restored?.uploadId ?? null);
   const lastResult = useRef<MalApplyPage | null>(restored?.result ?? null);
+  const voteGeneration = useRef(0);
+  const [scoreReceipt, setScoreReceipt] = useState<MalApplyPage | null>(null);
   const confirmFlags = useRef({
     privacy: restored?.sourceConsent.privacy ?? false,
     timestamps: restored?.sourceConsent.timestamps ?? false,
@@ -153,6 +156,38 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   const resultsFocus = useRef<HTMLDivElement>(null);
   const recoveryFocus = useRef<HTMLParagraphElement>(null);
   const applyUnknown = unknownCommand?.kind === 'apply';
+
+  useVisibleRead(
+    page?.id,
+    stage === 'review' &&
+      page?.rows.length &&
+      !page.canceled &&
+      !busy &&
+      !unknownCommand &&
+      !question &&
+      !questionLoading &&
+      !questionUnavailable
+      ? 0
+      : null,
+    () => void readQuestion(),
+  );
+  useVisibleRead(
+    scoreReceipt,
+    scoreReceipt &&
+      result === scoreReceipt &&
+      stage === 'results' &&
+      !busy &&
+      !unknownCommand &&
+      page?.id === scoreReceipt.id &&
+      !page.canceled &&
+      scoreReceipt.outcomes.some((outcome) => outcome.score?.status === 'applied')
+      ? 0
+      : null,
+    () => {
+      setScoreReceipt(null);
+      if (scoreReceipt && page) void observeAppliedScores(scoreReceipt, page, after);
+    },
+  );
 
   useEffect(() => watchStageFocusMovement(stageFocus.current), []);
   useEffect(() => {
@@ -218,6 +253,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
     setPageRevision(0);
     setResult(null);
     lastResult.current = null;
+    setScoreReceipt(null);
     setQuestion(null);
     setQuestionLoading(false);
     setQuestionUnavailable(false);
@@ -250,6 +286,8 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   }
 
   function clearCurrentScoreReadings() {
+    voteGeneration.current++;
+    setScoreReceipt(null);
     setVoteReadbacks(new Map());
     setPage((current) => {
       if (!current) return current;
@@ -259,6 +297,54 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
           const next = { ...row };
           Reflect.deleteProperty(next, 'currentScoreVote');
           return next;
+        }),
+      };
+    });
+  }
+
+  // The owner page supplies each reviewed vote. Never turn a score receipt into current facts,
+  // replace drafts or move the reader to another page to obtain them.
+  async function observeAppliedScores(receipt: MalApplyPage, observed: MalPage, cursor: number) {
+    if (!live() || receipt !== lastResult.current || receipt.id !== uploadId.current) return;
+    const applied = new Set(
+      receipt.outcomes.filter((outcome) => outcome.score?.status === 'applied').map((item) => item.row),
+    );
+    const epoch = generation.current;
+    const votes = voteGeneration.current;
+    const response = await port.page({ kind: 'page', id: receipt.id, after: cursor }).catch(() => null);
+    if (
+      !live() ||
+      epoch !== generation.current ||
+      votes !== voteGeneration.current ||
+      lastResult.current !== receipt ||
+      unknownRef.current ||
+      response?.kind !== 'page' ||
+      response.page.id !== receipt.id ||
+      response.page.canceled ||
+      response.page.total !== observed.total
+    )
+      return;
+    const refreshed = new Map(response.page.rows.map((row) => [row.index, row]));
+    setPage((current) => {
+      if (current?.id !== receipt.id || current.canceled || votes !== voteGeneration.current) return current;
+      return {
+        ...current,
+        rows: current.rows.map((row) => {
+          const latest = refreshed.get(row.index);
+          const reviewed = row.review;
+          if (
+            !applied.has(row.index) ||
+            !reviewed?.score ||
+            !reviewed.target ||
+            !latest?.review?.score ||
+            latest.review.version !== reviewed.version ||
+            latest.review.target !== reviewed.target ||
+            latest.review.score.question.id !== reviewed.score.question.id ||
+            latest.review.score.question.revision !== reviewed.score.question.revision ||
+            latest.currentScoreVote === undefined
+          )
+            return row;
+          return { ...row, currentScoreVote: latest.currentScoreVote };
         }),
       };
     });
@@ -334,6 +420,8 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   }
 
   function acceptPage(nextPage: MalPage, cursor: number, switchToReview: boolean, preserveFields: boolean) {
+    voteGeneration.current++;
+    setScoreReceipt(null);
     const rows = withPreview(nextPage.rows).map((row) => {
       const review = row.review?.version === retiredReviews.current.get(row.index) ? null : row.review;
       const fields = reviewedFields.current.get(row.index);
@@ -590,16 +678,17 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
     clearCurrentScoreReadings();
     lastResult.current = response.result;
     setResult(response.result);
+    setScoreReceipt(response.result);
     setStage('results');
     queueSourceAdmissions(page, response.result.outcomes);
     await admitQueued();
   }
 
   async function readQuestion() {
-    if (busy || unknownCommand || !live()) return;
+    if (busy || questionLoading || unknownCommand || !live()) return;
     const token = generation.current;
     setQuestionLoading(true);
-    const response = await port.readQuestion();
+    const response = await port.readQuestion().catch(() => ({ kind: 'unavailable' as const }));
     if (!live() || token !== generation.current) return;
     setQuestionLoading(false);
     if (response.kind === 'question') {
@@ -617,8 +706,9 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
     if (!targetId || !questionId || busy || unknownCommand || !live()) return;
     const token = generation.current;
     const key = malVoteReadKey(row.index, targetId, questionId);
+    const votes = voteGeneration.current;
     const response = await port.readVote({ targetId, questionId });
-    if (!live() || token !== generation.current) return;
+    if (!live() || token !== generation.current || votes !== voteGeneration.current) return;
     const value = response.kind === 'vote' ? response.value : { kind: 'unavailable' as const };
     setVoteReadbacks((current) => new Map(current).set(key, value));
   }
@@ -812,6 +902,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
             onChangeDraft={(draft) => {
               const previous = drafts[draft.row] ?? draftFromRow(rowByIndex.get(draft.row)!);
               if (previous.target !== draft.target) {
+                voteGeneration.current++;
                 setVoteReadbacks(new Map());
                 setDrafts((current) => ({
                   ...current,
@@ -920,12 +1011,17 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
                   clearCurrentScoreReadings();
                   lastResult.current = response.result;
                   setResult(response.result);
+                  setScoreReceipt(response.result);
                   if (page) queueSourceAdmissions(page, response.result.outcomes);
                   await admitQueued();
                 }
               });
             }}
-            onReview={() => setStage('review')}
+            onReview={() => {
+              voteGeneration.current++;
+              setScoreReceipt(null);
+              setStage('review');
+            }}
             onReadVote={(row) => void readVote(row)}
           />
         </div>

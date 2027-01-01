@@ -11890,7 +11890,7 @@
   "library_mal_question_loaded": "Pregunta actual: {label}, revisión {revision}.",
   "library_mal_question_unavailable": "La pregunta de puntuación actual no está disponible.",
   "library_mal_read_current_vote": "Actualizar mi voto actual",
-  "library_mal_read_question": "Leer la pregunta de puntuación actual",
+  "library_mal_read_question": "Actualizar la pregunta de puntuación",
   "library_mal_reading_question": "Leyendo la pregunta actual…",
   "library_mal_reason_evidence": "Se conserva como evidencia privada de origen",
   "library_mal_reason_measure": "Se conserva el recuento original. No es una sesión con fecha.",

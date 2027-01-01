@@ -11890,7 +11890,7 @@
   "library_mal_question_loaded": "目前問題：{label}，修訂版 {revision}。",
   "library_mal_question_unavailable": "目前的評分問題無法使用。",
   "library_mal_read_current_vote": "重新整理我目前的投票",
-  "library_mal_read_question": "讀取目前的評分問題",
+  "library_mal_read_question": "重新整理評分問題",
   "library_mal_reading_question": "正在讀取目前問題…",
   "library_mal_reason_evidence": "作為私人來源證據保留",
   "library_mal_reason_measure": "原始計數會保留。這不是有日期的工作階段。",

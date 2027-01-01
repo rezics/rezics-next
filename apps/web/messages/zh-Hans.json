@@ -11890,7 +11890,7 @@
   "library_mal_question_loaded": "当前问题：{label}，修订版 {revision}。",
   "library_mal_question_unavailable": "当前评分问题不可用。",
   "library_mal_read_current_vote": "刷新我当前的投票",
-  "library_mal_read_question": "读取当前评分问题",
+  "library_mal_read_question": "刷新评分问题",
   "library_mal_reading_question": "正在读取当前问题…",
   "library_mal_reason_evidence": "作为私人来源证据保留",
   "library_mal_reason_measure": "原始计数已保留。这不是带日期的会话。",

@@ -11890,7 +11890,7 @@
   "library_mal_question_loaded": "Aktuelle Frage: {label}, Revision {revision}.",
   "library_mal_question_unavailable": "Die aktuelle Bewertungsfrage ist nicht verfügbar.",
   "library_mal_read_current_vote": "Meine aktuelle Stimme aktualisieren",
-  "library_mal_read_question": "Aktuelle Bewertungsfrage lesen",
+  "library_mal_read_question": "Bewertungsfrage aktualisieren",
   "library_mal_reading_question": "Aktuelle Frage wird gelesen…",
   "library_mal_reason_evidence": "Als privater Quellenbeleg behalten",
   "library_mal_reason_measure": "Die ursprüngliche Anzahl bleibt erhalten. Sie ist keine datierte Sitzung.",
