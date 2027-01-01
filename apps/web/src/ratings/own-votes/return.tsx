@@ -35,6 +35,7 @@ export type OwnVotesReturnReceipt = {
 
 export type OwnVotesCoordinateMove = {
   kind: 'first' | 'previous' | 'continue';
+  replaceEmpty?: true;
   cursor: string | null;
 };
 
@@ -229,13 +230,15 @@ export function OwnVotesReturnProvider({ children }: { children: ReactNode }) {
       if (visit?.authorityKey === authorityKey && visit.pending?.authorityKey === authorityKey) {
         const pending = visit.pending;
         if (pending.cursor === cursor) {
-          const trail = advanceTrail(
-            visit.trail,
-            visit.cursor ?? undefined,
-            cursor ?? undefined,
-            pending.kind === 'continue' ? 'next' : pending.kind,
-            OWN_VOTES_PREDECESSOR_LIMIT,
-          );
+          const trail = pending.replaceEmpty
+            ? visit.trail
+            : advanceTrail(
+                visit.trail,
+                visit.cursor ?? undefined,
+                cursor ?? undefined,
+                pending.kind === 'continue' ? 'next' : pending.kind,
+                OWN_VOTES_PREDECESSOR_LIMIT,
+              );
           publishCoordinates({ authorityKey, cursor, trail, pending: null });
           return;
         }

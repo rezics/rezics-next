@@ -27,8 +27,9 @@ type Answer = Pick<OwnVoteEntry['own'], 'units' | 'audience'>;
 export type OwnVoteFeedback =
   | { kind: 'saving' | 'clearing' | 'reviewing' }
   | { kind: 'saved'; previous?: Answer }
-  | { kind: 'cleared' | 'rejected' | 'readback-unavailable' | 'review-missing' }
-  | { kind: 'review-current'; value: number }
+  | { kind: 'cleared' | 'rejected' | 'readback-unavailable' }
+  | { kind: 'review-missing'; refused?: boolean }
+  | { kind: 'review-current'; value: number; refused?: boolean }
   | { kind: 'conflict'; failed?: boolean }
   | { kind: 'uncertain'; body: OwnVoteIntent['body']; reading: RatingAnswerRecovery };
 
@@ -84,7 +85,7 @@ export function OwnVoteEditor({
   const field = useRef<HTMLInputElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
   const clear = useRef<HTMLButtonElement>(null);
-  const check = useRef<HTMLButtonElement>(null);
+  const check = useRef<HTMLParagraphElement>(null);
   const wasEditing = useRef(false);
   const conflict = feedback?.kind === 'conflict';
   const recovering = feedback?.kind === 'uncertain' || conflict;
@@ -181,18 +182,19 @@ export function OwnVoteEditor({
       ) : null}
       {feedback?.kind === 'conflict' ? (
         <div className="space-y-2">
-          <p role="status">{m.rating_conflict_notice()}</p>
-          {feedback.failed && <p role="alert">{m.subject_rating_control_unavailable()}</p>}
-          <Button
-            ref={check}
-            type="button"
-            className="ui-control"
-            disabled={busy}
-            focusableWhenDisabled
-            onClick={onReview}
-          >
-            {m.library_my_ratings_review_original()}
-          </Button>
+          <p ref={check} tabIndex={-1} role="status">
+            {m.rating_conflict_notice()}
+          </p>
+          {feedback.failed ? (
+            <>
+              <p role="alert">{m.subject_rating_control_unavailable()}</p>
+              <Button type="button" className="ui-control" disabled={busy} onClick={onReview}>
+                {m.library_my_ratings_review_original()}
+              </Button>
+            </>
+          ) : (
+            <p role="status">{m.library_my_ratings_reviewing()}</p>
+          )}
         </div>
       ) : feedback?.kind === 'uncertain' ? (
         <RatingRecoveryView
@@ -373,5 +375,10 @@ function Feedback({
     }
   })();
   const alert = feedback.kind === 'rejected' || feedback.kind === 'readback-unavailable';
-  return <p role={alert ? 'alert' : 'status'}>{message}</p>;
+  return (
+    <>
+      {feedback.kind === 'review-current' && feedback.refused && <p role="status">{m.rating_conflict_notice()}</p>}
+      <p role={alert ? 'alert' : 'status'}>{message}</p>
+    </>
+  );
 }

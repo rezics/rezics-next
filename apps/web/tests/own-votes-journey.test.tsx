@@ -49,6 +49,7 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet,
   await import('@tanstack/react-router');
 const { OwnVotesReturnProvider, useOwnVotesReturn, useOwnVotesReturnReceipt } =
   await import('../src/ratings/own-votes/return');
+const { controlledReadTimers } = await import('./support/controlled-read-timers');
 const { OwnVotesWorkspace } = await import('../src/ratings/own-votes/page');
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -604,11 +605,17 @@ test('a stale clear reloads only the selected vote and needs fresh confirmation 
   };
   try {
     await click(view, button(view, m.library_my_ratings_view()));
-    await confirm();
+    const clock = controlledReadTimers(75);
+    try {
+      await confirm();
+      expect(view.host.textContent).toContain(m.rating_conflict_notice());
+      expect(view.host.textContent).not.toContain(m.subject_rating_control_retry_clear());
+      expect(view.reviewCalls).toHaveLength(0);
+      await clock.fireNext();
+    } finally {
+      clock.restore();
+    }
     expect(view.host.textContent).toContain(m.rating_conflict_notice());
-    expect(view.host.textContent).not.toContain(m.subject_rating_control_retry_clear());
-    expect(view.reviewCalls).toHaveLength(0);
-    await click(view, button(view, m.library_my_ratings_review_original()));
     expect(view.reviewCalls).toEqual([view.calls[0]!]);
     expect(view.calls).toHaveLength(1);
     expect(view.host.textContent).toContain(m.library_visibility_public());
