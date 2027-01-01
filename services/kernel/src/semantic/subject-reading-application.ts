@@ -1527,6 +1527,48 @@ async function supportedFacts(
   return supported.filter((_, index) => !gone.has(String(index)));
 }
 
+function termRevisionSources(rows: readonly SubjectReadRow[]) {
+  const sources = new Map<number, CandidateSource | null>();
+  for (const row of rows) {
+    if (row.fact_revision === null) continue;
+    if (row.native_revision) sources.set(row.fact_revision, null);
+    else if (row.fact_source != null) sources.set(row.fact_revision, row.fact_source);
+  }
+  return sources;
+}
+
+/** Read complete terms on an already admitted holder, preserving the ordinary Subject source fences. */
+export async function readSelectedSubjectTerms(client: PoolClient, routeKey: Uint8Array, subject: string) {
+  const rows = listed(
+    (await nativeSourceQuery(
+      client,
+      readSubjectStatement,
+      {
+        route: routeOf(subject)!,
+        subject_id: subject,
+        probe_global_properties: false,
+        public_detail: true,
+        include_term_sources: true,
+      },
+      'compiled',
+      'semantic_subject_detail_v6',
+    )) as SubjectReadRow[] | SubjectReadRow | null,
+  );
+  const root = rows[0];
+  if (!root || root.redirect) return;
+  const supported = await supportedFacts(client, routeKey, subject, currentTerms(asFacts(rows)), termRevisionSources(rows));
+  const labels: Record<string, string> = {};
+  const descriptions: Record<string, string> = {};
+  const aliases: Record<string, string[]> = {};
+  for (const { fact } of supported) {
+    if (!fact.language || typeof fact.body !== 'string') continue;
+    if (fact.kind === 'label') labels[fact.language] = fact.body;
+    else if (fact.kind === 'description') descriptions[fact.language] = fact.body;
+    else if (fact.kind === 'alias') (aliases[fact.language] ??= []).push(fact.body);
+  }
+  return { labels, descriptions, aliases, type: root.type, revision: root.revision };
+}
+
 /** Foreign item snaks need current original and terminal disclosure as well as the holder's permission. */
 async function disclosedTargets(
   pool: Pool,
@@ -2196,18 +2238,12 @@ async function readSubjectNative(
           }
         }
         if (!allowed) return null;
-        const sources = new Map<number, CandidateSource | null>();
-        for (const row of rows) {
-          if (row.fact_revision === null) continue;
-          if (row.native_revision) sources.set(row.fact_revision, null);
-          else if (row.fact_source != null) sources.set(row.fact_revision, row.fact_source);
-        }
         const supported = await supportedFacts(
           client,
           routeKey,
           subjectId,
           [...currentTerms(asFacts(rows)), ...statementFacts],
-          sources,
+          termRevisionSources(rows),
         );
         return {
           freshnessRetry: false as const,

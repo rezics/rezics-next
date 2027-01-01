@@ -531,6 +531,23 @@ export function normalizeSourceStatement(
   else if (definition?.datatype === 'time') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;
     const date = readNativeCalendarDate(content);
+    if (
+      (property === 'wdt:P585' || property === 'schema:startDate' || property === 'schema:endDate') &&
+      content &&
+      typeof content.time === 'string' &&
+      typeof content.precision === 'number' &&
+      typeof content.calendarmodel === 'string'
+    ) {
+      // Range facets deliberately exclude uncertain dates. Event timelines retain the original uncertainty.
+      statement.eventTime = {
+        time: content.time,
+        precision: content.precision,
+        calendarmodel: content.calendarmodel,
+        ...(typeof content.timezone === 'number' ? { timezone: content.timezone } : {}),
+        ...(typeof content.before === 'number' ? { before: content.before } : {}),
+        ...(typeof content.after === 'number' ? { after: content.after } : {}),
+      };
+    }
     statement.facet = date ? { kind: 'time', ...date } : { kind: 'time-unproven' };
   } else if (definition?.datatype === 'quantity') {
     const content = sourceObject(body.value) && sourceObject(body.value.content) ? body.value.content : undefined;

@@ -183,7 +183,7 @@ inventory bound, interrupts an affected traversal, changes its prefix and repeat
 
 Use [`isRelationProperty`](../core/item-projection.ts) with the write release. It recognizes
 the [relation groups](../../../../../packages/definitions/src/portable.ts) and the
-[three classifications selected by target](../../../../../packages/definitions/docs/relations.md#ordering-filters-and-repeated-roles).
+[classifications selected by target](../../../../../packages/definitions/docs/relations.md#ordering-filters-and-repeated-roles).
 Those classifications require an item property targeting only `skos:Concept`. Occupation also
 requires the Person property declaration. Use `statementRelationSlot` for the selection key and
 `MAX_SLOT_SELECTION` for its limit of 32 compact or adopted entries. An editor without a
