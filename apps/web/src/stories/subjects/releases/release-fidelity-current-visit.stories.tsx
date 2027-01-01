@@ -255,7 +255,9 @@ function prepareBuilds() {
     const path = packages + '/' + packageId;
     if (url.origin === storyKernelOrigin && url.pathname.startsWith(packages)) {
       if (url.pathname === packages && url.searchParams.get('subjectId') === visitRelease)
-        return Response.json({ items: [project], nextCursor: null });
+        return url.searchParams.get('cursor') === 'projects'
+          ? Response.json({ items: [project], nextCursor: null })
+          : Response.json({ items: [], nextCursor: 'projects' });
       if (url.pathname === path) return Response.json(project);
       if (url.pathname === path + '/releases') {
         if (url.searchParams.get('cursor') === 'older')
@@ -291,10 +293,9 @@ export const UnavailableLauncherRelease: Story = {
   render: () => (
     <PageStory visitor="Signed Out" prepareFixture={prepareBuilds} path={buildAddress('withdrawn', 'Linux arm64')} />
   ),
-  play: async ({ canvas, userEvent }) => {
-    await canvas.findByText(m.launcher_builds_count({ matches: 0, count: 25 }));
-    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName('next') }));
-    const link = await canvas.findByRole('link', { name: selectedBuild.release.version });
+  play: async ({ canvas }) => {
+    const link = await canvas.findByRole('link', { name: selectedBuild.release.version }, { timeout: 8000 });
+    await expect(canvas.getByText(m.launcher_builds_count({ matches: 1, count: 1 }))).toBeVisible();
     const address = new URL(link.getAttribute('href')!, document.baseURI);
     await expect(address.searchParams.get('launcherRelease')).toBe(selectedBuild.release.id);
     await expect(address.searchParams.get('after')).toBe('older');
@@ -316,6 +317,12 @@ export const SelectedLauncherRelease: Story = {
 };
 
 export const GamePackages: Story = {
+  play: async ({ canvas }) => {
+    const link = await canvas.findByRole('link', { name: selectedBuild.title }, { timeout: 8000 });
+    await expect(new URL(link.getAttribute('href')!, document.baseURI).searchParams.get('launcherPackage')).toBe(
+      packageId,
+    );
+  },
   render: () => (
     <PageStory
       visitor="Signed Out"

@@ -51,13 +51,7 @@ function visit(path: (member: boolean) => string, prepare: PreparePageFixture, a
   return function Address() {
     const member = useStoryVisitor() === 'Signed In';
     return (
-      <PageStory
-        path={path(member)}
-        accountId={accountId}
-        prepareFixture={prepare}
-        onReady={observe}
-        previewNewTabs
-      />
+      <PageStory path={path(member)} accountId={accountId} prepareFixture={prepare} onReady={observe} previewNewTabs />
     );
   };
 }
@@ -241,17 +235,6 @@ function bibliography() {
   return subjectViewHref(bookAuthor, getLocale(), 'relations', authorProperty);
 }
 
-async function sparseWindow(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByText(m.public_read_sparse());
-  const next = canvas.getByRole('link', { name: m.subject_relations_more() });
-  const target = new URL(next.getAttribute('href')!, window.location.origin);
-  await expect(target.searchParams.get('cursor')).toBeTruthy();
-  target.searchParams.delete('cursor');
-  await expect(target.pathname + target.search).toBe(bibliography());
-  return next;
-}
-
 async function fullWindow(canvasElement: HTMLElement) {
   const list = await waitFor(() => {
     const group = canvasElement.querySelector<HTMLElement>('[data-slot=relation-group]');
@@ -272,10 +255,11 @@ export const AuthorBooks: Story = {
 };
 
 export const SparseBibliography: Story = {
-  name: 'Continue past an empty window of books',
+  name: 'Read the first available books after an empty window',
   render: visit(bibliography, () => prepareBookShowcase('bibliography-gap')),
   play: async ({ canvasElement }) => {
-    await sparseWindow(canvasElement);
+    await fullWindow(canvasElement);
+    await expect(router?.state.location.publicHref).toBe(bibliography());
   },
 };
 
@@ -284,10 +268,8 @@ export const ContinueBooks: Story = {
   name: 'Continue to the last volume of River notebooks',
   tags: ['!dev', '!autodocs', 'interaction'],
   play: async ({ canvasElement }) => {
-    const next = await sparseWindow(canvasElement);
-    await userEvent.click(next);
     const list = await fullWindow(canvasElement);
-    await expect(router?.state.location.publicHref).toBe(next.getAttribute('href'));
+    await expect(router?.state.location.publicHref).toBe(bibliography());
     const last = within(list).getAllByRole('link').at(-1)!;
     await expect(last).toHaveTextContent(lastVolume);
     const destination = last.getAttribute('href');
@@ -300,7 +282,6 @@ export const ContinueBooks: Story = {
 };
 
 async function interruptedBooks(canvasElement: HTMLElement) {
-  await userEvent.click(await sparseWindow(canvasElement));
   const canvas = within(canvasElement);
   await canvas.findByText(m.subject_section_failed());
   const restart = canvas.getByRole('link', { name: m.subject_relation_restart() });

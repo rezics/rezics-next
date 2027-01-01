@@ -4,11 +4,17 @@ import { specialistPage, specialistTitle } from '../features/catalogue/specialis
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
-import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { useAdmittedWindow } from '../search/use-admitted-page-trail';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { SubjectHref } from '../subject/subject-href';
 import { ProjectRelease } from './project-release';
-import { buildTargets, projectBuildsHref, type BuildQuery, type BuildResults } from './project-release-data';
+import {
+  buildTargets,
+  projectBuildsHref,
+  validBuildCursor,
+  type BuildQuery,
+  type BuildResults,
+} from './project-release-data';
 import { ReleaseChoices } from './release-choices';
 
 type BuildPage = {
@@ -26,16 +32,8 @@ export function ProjectBuilds({ subject, label, type, query, results }: BuildPag
   const locale = getLocale();
   const packages = results.state === 'packages';
   const current = packages ? query.packagesAfter : query.after;
-  const next = 'next' in results ? results.next : null;
+  const next = 'next' in results && validBuildCursor(results.next) ? results.next : null;
   const section = packages ? m.drive_packages() : m.feeds_releases();
-  const scope = JSON.stringify([subject.params.id, query.launcherPackage, query.target]);
-  const trail = useAdmittedPageTrail(
-    scope,
-    current,
-    next,
-    'next' in results ? 'ready' : 'pending',
-    packages ? 'game-packages' : 'game-releases',
-  );
   const href = (cursor?: string) =>
     projectBuildsHref(subject, packages ? { packagesAfter: cursor } : { ...query, after: cursor });
   const packagesHref = projectBuildsHref(subject, { packagesAfter: query.packagesAfter });
@@ -44,8 +42,17 @@ export function ProjectBuilds({ subject, label, type, query, results }: BuildPag
       ? results.items.filter(({ targets }) => !query.target || targets.includes(query.target))
       : [];
 
+  const empty = results.state === 'packages' ? !results.items.length : results.state === 'releases' && !releases.length;
+  const { trail, pending, cycle } = useAdmittedWindow(
+    JSON.stringify([subject.params.id, locale, query.launcherPackage, query.launcherRelease, query.target]),
+    current,
+    next,
+    'next' in results ? 'ready' : 'pending',
+    packages ? 'game-packages' : 'game-releases',
+    empty ? (cursor) => void router.navigate({ href: href(cursor), replace: true, resetScroll: false }) : undefined,
+  );
   return (
-    <article className={specialistPage}>
+    <article className={specialistPage} aria-busy={pending}>
       <header className="space-y-2">
         <nav className="flex flex-wrap items-center gap-x-4">
           <a href={subject.href} className={link}>
@@ -84,7 +91,15 @@ export function ProjectBuilds({ subject, label, type, query, results }: BuildPag
             ))}
           </ul>
         ) : (
-          <p role="status">{m.launcher_builds_empty()}</p>
+          <p role="status">
+            {pending
+              ? m.subject_relation_loading()
+              : cycle
+                ? m.launcher_download_unavailable()
+                : next
+                  ? m.public_read_sparse()
+                  : m.launcher_builds_empty()}
+          </p>
         ))}
       {results.state === 'unavailable' && (
         <div>
@@ -122,11 +137,17 @@ export function ProjectBuilds({ subject, label, type, query, results }: BuildPag
               ]}
               value={query.target ?? ''}
               onValueChange={(target) =>
-                void router.navigate({ href: projectBuildsHref(subject, { ...query, target: target || undefined }) })
+                void router.navigate({
+                  href: projectBuildsHref(subject, { ...query, after: undefined, target: target || undefined }),
+                })
               }
             />
             <p role="status" className="text-sm text-muted-foreground">
-              {m.launcher_builds_count({ matches: releases.length, count: results.items.length })}
+              {pending
+                ? m.subject_relation_loading()
+                : cycle
+                  ? m.launcher_download_unavailable()
+                  : m.launcher_builds_count({ matches: releases.length, count: results.items.length })}
             </p>
           </div>
           <ReleaseChoices
@@ -137,11 +158,11 @@ export function ProjectBuilds({ subject, label, type, query, results }: BuildPag
           />
         </section>
       )}
-      {'next' in results && (
+      {'next' in results && !pending && (
         <VisitedPageNavigation
           section={section}
           current={current}
-          offered={next}
+          offered={cycle ? null : next}
           trail={trail}
           href={href}
           onMove={({ href }) => void router.navigate({ href })}

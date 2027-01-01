@@ -334,6 +334,7 @@ export const ChooseWorkScope: Story = {
   args: { state: 'discovery' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.thread_inspect_sections()));
     const jump = await canvas.findByRole('button', { name: m.rw_works_search() });
     jump.focus();
     await userEvent.keyboard('{Enter}');
