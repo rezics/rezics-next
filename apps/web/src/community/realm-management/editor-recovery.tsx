@@ -49,7 +49,7 @@ export function RealmEditorComparison({
   matches,
   children,
 }: {
-  state: Check | undefined;
+  state: Check | { kind: 'settings' } | undefined;
   check: () => void;
   resolve?: ((keep: boolean) => void) | undefined;
   matches: boolean;
@@ -67,7 +67,8 @@ export function RealmEditorComparison({
         </Button>
       </div>
     );
-  if (state.kind !== 'apps' && state.kind !== 'schedule') return <p role="status">{m.rw_realm_checking()}</p>;
+  if (state.kind !== 'apps' && state.kind !== 'schedule' && state.kind !== 'settings')
+    return <p role="status">{m.rw_realm_checking()}</p>;
   return (
     <div className="min-w-0 space-y-3 border-s-2 ps-3 text-sm wrap-anywhere">
       <div role="status" className="font-semibold">

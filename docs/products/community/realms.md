@@ -343,6 +343,14 @@ but you can't turn the encyclopedia off. Adding Subjects to the shelves requires
 publishing permission. Withdrawing a book leaves its [Catalogue entry](../knowledge/catalogue.md)
 and the Realm's discussions about it in place.
 
+## Choose Realms for a subject
+
+Under **Discussion → Realm settings**, choose up to four sources and the official
+Realm. If the settings change during your edit, the open panel checks them once.
+Continuing with your draft keeps the fields you edited and uses the current values
+for the others. You still choose whether to save. If a saved Realm is withheld,
+choose **Edit with available Realms** to start from the visible selection.
+
 ## Write rules readers can report
 
 In **Manage Realm**, choose **Write a rules post** or edit the attached Post. Give each rule
