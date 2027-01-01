@@ -105,6 +105,7 @@ type WithdrawalIntent = Readonly<{
   requestedAt: string;
 }>;
 type StatusPage = {
+  followUp?: boolean;
   read: RealmClaimStatusRead;
   busy: boolean;
   intent: WithdrawalIntent | null;
@@ -135,7 +136,7 @@ export function createRealmClaimStatus(
   let disconnected = false;
   const listeners = new Set<() => void>();
   function update(change: Partial<StatusPage>) {
-    state = { ...state, ...change };
+    state = { ...state, followUp: false, ...change };
     for (const listener of listeners) listener();
   }
   function callerCurrent() {
@@ -194,7 +195,7 @@ export function createRealmClaimStatus(
         result = { kind: 'unavailable' };
     }
     if (result.kind === 'unavailable') {
-      update({ read: unavailable, busy: false, outcome: 'uncertain' });
+      update({ read: unavailable, busy: false, outcome: 'uncertain', followUp: true });
       return;
     }
     if (result.kind === 'withdrawn' || result.kind === 'conflict') {

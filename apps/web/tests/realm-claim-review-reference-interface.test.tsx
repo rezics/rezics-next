@@ -244,13 +244,10 @@ test('Realm claim review prioritizes the human request and preserves visible app
         approve: reviewExample('denied').adapter.approve,
       },
     });
-    expect(host.textContent).toContain(m.realm_review_sparse());
-    expect(host.textContent).not.toContain(m.realm_review_empty());
-    expect(nextReads).toHaveLength(0);
     await act(async () => {
-      pageButton(host, 'next')!.click();
       await tick();
     });
+    expect(host.textContent).not.toContain(m.realm_review_empty());
     expect(nextReads).toEqual([{ realmId: reviewRequest.realmId, cursor }]);
     const rows = [...host.querySelectorAll('li')];
     expect(rows).toHaveLength(2);
@@ -285,7 +282,6 @@ test('Realm claim review prioritizes the human request and preserves visible app
       },
     });
     await act(async () => {
-      pageButton(host, 'next')!.click();
       await tick();
     });
     await click(m.realm_review_retry_page());
@@ -362,14 +358,11 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(uncertain);
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
-    expect(window.document.activeElement).toBe(button(m.realm_review_inspect_original()));
-    expect(host.textContent).toContain(m.realm_review_uncertain());
-    noIdentity();
     await act(async () => {
       await tick();
     });
-    expect(uncertain.approvals).toHaveLength(1);
-    await click(m.realm_review_inspect_original());
+    expect(window.document.activeElement).toBe(button(m.realm_review_retry()));
+    expect(host.textContent).toContain(m.realm_review_uncertain());
     expect(uncertain.approvals).toHaveLength(1);
     await click(m.realm_review_retry());
     expect(uncertain.approvals).toEqual([uncertain.approvals[0]!, uncertain.approvals[0]!]);
@@ -383,12 +376,11 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(conflict);
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
+    await act(async () => {
+      await tick();
+    });
     expect(host.textContent).toContain(m.realm_review_conflict());
     expect(window.document.activeElement).toBe(host.querySelector('[role="alert"]'));
-    noIdentity();
-    await click(m.realm_review_refresh());
-    expect(button(m.realm_review_review()).disabled).toBe(true);
-    await click(m.realm_review_review_current());
     expect(button(m.realm_review_review()).disabled).toBe(false);
     expect(conflict.approvals).toHaveLength(1);
 

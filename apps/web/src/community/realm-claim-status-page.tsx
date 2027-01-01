@@ -1,3 +1,4 @@
+import { useClaimRead } from './use-claim-read';
 import { localizeHref } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -62,8 +63,9 @@ export function RealmClaimStatusView({
     }
   }, [control, load, lifetime, connectionRevision]);
   const active = ready && lifetime.current();
+  const observed = useClaimRead(control, snapshot, active, control.refresh);
   const state = active
-    ? snapshot
+    ? observed
     : {
         read: initial.kind === 'signed-out' ? initial : { kind: 'unavailable' as const },
         busy: false,

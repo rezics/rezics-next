@@ -31,6 +31,7 @@ export type RealmClaimAdapter = {
 };
 export type RealmClaimIntent = Readonly<RealmClaimInput & { source: RealmClaimSnapshot }>;
 export type RealmClaimState = {
+  followUp?: boolean;
   read: RealmClaimRead;
   intent: RealmClaimIntent | null;
   request: RealmClaimReceipt | null;
@@ -76,7 +77,7 @@ export function mayRequestRealmClaim(state: RealmClaimState) {
     !state.busy &&
     !state.intent &&
     (state.recovery === 'none' || state.recovery === 'unused') &&
-    state.outcome === 'idle' &&
+    (state.outcome === 'idle' || (state.outcome === 'conflict' && state.reviewed)) &&
     state.read.kind === 'ready' &&
     state.read.admission === 'allowed' &&
     state.read.snapshot.ownershipState === 'orphaned'
@@ -134,7 +135,7 @@ export function createRealmClaim(
     callerCurrent() && connection === visit && (!lifetime || lifetime.owns(ticket));
   const listeners = new Set<() => void>();
   function update(change: Partial<RealmClaimState>) {
-    state = { ...state, ...change };
+    state = { ...state, followUp: false, ...change };
     for (const listener of listeners) listener();
   }
   async function refresh() {
@@ -188,6 +189,13 @@ export function createRealmClaim(
       busy: false,
       reviewed: read.kind === 'ready',
       outcome: recovered ? 'pending' : state.outcome,
+      ...(state.outcome === 'conflict' &&
+      state.intent &&
+      read.kind === 'ready' &&
+      read.admission === 'allowed' &&
+      sameRealmClaimSource(state.intent.source, read.snapshot)
+        ? { intent: null }
+        : {}),
     });
   }
   async function send(intent: RealmClaimIntent) {
@@ -222,10 +230,15 @@ export function createRealmClaim(
         busy: version === generation ? false : state.busy,
       });
     } else if (result.kind === 'unavailable') {
-      update({ outcome: 'uncertain', busy: version === generation ? false : state.busy });
+      update({
+        outcome: 'uncertain',
+        followUp: !!adapter.mine && version === generation,
+        busy: version === generation ? false : state.busy,
+      });
     } else {
       update({
         outcome: result.kind === 'conflict' ? 'conflict' : 'refused',
+        followUp: result.kind === 'conflict' && version === generation,
         busy: version === generation ? false : state.busy,
         read:
           version !== generation
@@ -260,6 +273,7 @@ export function createRealmClaim(
       generation++;
       update({
         read: { kind: 'ready', snapshot, admission: 'unavailable' },
+        followUp: !!adapter.mine,
         reviewed: false,
         busy: false,
         recovered: null,

@@ -195,8 +195,7 @@ export const StatusLookupUnavailable: Story = {
       let submitted = false;
       return {
         read: async () => eligible,
-        mine: async () =>
-          submitted ? { kind: 'unavailable' } : { kind: 'ready', source: orphan, claimRequest: null },
+        mine: async () => (submitted ? { kind: 'unavailable' } : { kind: 'ready', source: orphan, claimRequest: null }),
         request: async () => {
           submitted = true;
           return { kind: 'pending', request: receipt };
@@ -255,15 +254,38 @@ export const Refused: Story = {
   },
 };
 
+export const RecoveredRequest: Story = {
+  render: () => {
+    const adapter = useMemo<RealmClaimAdapter>(() => {
+      let sent = false;
+      return {
+        read: async () => eligible,
+        mine: async () => ({ kind: 'ready', source: orphan, claimRequest: sent ? approvedReceipt : null }),
+        request: async () => {
+          sent = true;
+          return { kind: 'unavailable' };
+        },
+      };
+    }, []);
+    return <ClaimPanelPage adapter={adapter} load />;
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const trigger = await view.findByRole('button', { name: m.realm_claim_request() });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('heading', { name: m.realm_claim_status_approved() })).toHaveFocus();
+    await expect(view.queryByRole('button', { name: m.realm_claim_retry() })).toBeNull();
+  },
+};
 export const ConflictNeedsReview: Story = {
   render: () => <ConflictReviewPage />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await userEvent.click(await view.findByRole('button', { name: m.realm_claim_request() }));
     await view.findByRole('alert');
-    await userEvent.click(view.getByRole('button', { name: m.realm_claim_refresh() }));
-    await userEvent.click(await view.findByRole('button', { name: m.realm_claim_review_current() }));
-    await expect(view.getByRole('button', { name: m.realm_claim_request() })).toBeVisible();
+    await expect(await view.findByRole('button', { name: m.realm_claim_request() })).toBeEnabled();
+    await expect(view.queryByRole('button', { name: m.realm_claim_review_current() })).toBeNull();
   },
 };
 

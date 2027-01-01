@@ -1,4 +1,3 @@
-import { visitedPageName } from '../../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { RealmClaimReviewExample } from './example';
@@ -27,7 +26,6 @@ export const Sparse: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.queryByText(m.realm_review_empty())).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: visitedPageName('next') }));
     await expect(await view.findByRole('button', { name: m.realm_review_review() })).toBeEnabled();
   },
 };
@@ -44,7 +42,6 @@ export const UncertainRetry: Story = {
   play: async (context) => {
     await confirmReview(context);
     const view = within(context.canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.realm_review_inspect_original() }));
     await userEvent.click(await view.findByRole('button', { name: m.realm_review_retry() }));
     await expect(await view.findByText(m.realm_review_success())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();

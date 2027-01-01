@@ -389,6 +389,7 @@ export const RecoverWithdrawal: Story = {
     await userEvent.keyboard('{Enter}');
     await userEvent.click(action(m.realm_claim_withdraw_confirm()));
     await expect(await page.findByText(m.realm_claim_withdraw_uncertain())).toBeVisible();
+    await waitFor(() => expect(action(m.realm_claim_withdraw_retry())).toBeEnabled());
     await userEvent.click(action(m.realm_claim_withdraw_retry()));
     await expect(await page.findByRole('heading', { name: m.realm_claim_status_withdrawn() })).toBeVisible();
     await expect(page.queryByRole('button', { name: m.realm_claim_withdraw() })).toBeNull();
