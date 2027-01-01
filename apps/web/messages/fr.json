@@ -11367,7 +11367,7 @@
   "library_following_subjects": "Sujets",
   "library_goodreads_applied": "Ajouté à votre bibliothèque",
   "library_goodreads_apply": "Ajouter à la bibliothèque privée",
-  "library_goodreads_apply_conflict": "La confirmation initiale a expiré ou a changé. Actualisez l’aperçu pour vérifier votre bibliothèque avant de refaire vos choix.",
+  "library_goodreads_apply_conflict": "La confirmation a expiré ou a changé. Vérifiez les données actuelles de la bibliothèque et revoyez vos choix. L’aperçu ne peut pas confirmer les modifications précédentes.",
   "library_goodreads_apply_failed": "L’import a été refusé. Retournez à la vérification pour contrôler vos choix.",
   "library_goodreads_apply_uncertain": "Le résultat n’a pas été reçu. Réessayez la confirmation d’origine.",
   "library_goodreads_changed": "Ce choix est indisponible. Vérifiez les correspondances actuelles.",

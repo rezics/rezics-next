@@ -11367,7 +11367,7 @@
   "library_following_subjects": "主題",
   "library_goodreads_applied": "ライブラリに追加しました",
   "library_goodreads_apply": "非公開ライブラリに追加",
-  "library_goodreads_apply_conflict": "元の確認が期限切れか変更されました。プレビューを更新し、現在のライブラリを確認してから選び直してください。",
+  "library_goodreads_apply_conflict": "確認の期限が切れたか、内容が変わりました。現在のライブラリと選択内容をもう一度確認してください。プレビューでは以前の変更は確認できません。",
   "library_goodreads_apply_failed": "インポートできませんでした。確認に戻って選択内容を確認してください。",
   "library_goodreads_apply_uncertain": "結果を受信できませんでした。同じ確認を再試行してください。",
   "library_goodreads_changed": "この選択は利用できません。現在の候補を確認してください。",

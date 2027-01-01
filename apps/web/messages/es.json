@@ -11367,7 +11367,7 @@
   "library_following_subjects": "Fichas",
   "library_goodreads_applied": "Añadido a tu biblioteca",
   "library_goodreads_apply": "Añadir a la biblioteca privada",
-  "library_goodreads_apply_conflict": "La confirmación original caducó o cambió. Actualiza la vista previa y consulta tu biblioteca antes de volver a elegir.",
+  "library_goodreads_apply_conflict": "La confirmación caducó o cambió. Revisa los datos actuales de la biblioteca y vuelve a comprobar tus elecciones. La vista previa no confirma cambios anteriores.",
   "library_goodreads_apply_failed": "Se rechazó la importación. Vuelve a la revisión para comprobar tus elecciones.",
   "library_goodreads_apply_uncertain": "No se recibió el resultado. Reintenta la confirmación original.",
   "library_goodreads_changed": "Esta elección ya no está disponible. Revisa las coincidencias actuales.",

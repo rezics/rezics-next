@@ -217,8 +217,10 @@ page the reader has never visited. A failed read leaves the prior view and its c
 The next unfinished row includes unvisited pages. A stale choice takes priority.
 
 Confirm up to eight reviewed choices across pages in source order. Changing an operand or reopening
-the choice removes its approval. A fresh preview can withdraw a changed choice. An expired batch
-requires a fresh preview and new reviews. A stale result leaves the corresponding row unfinished.
+the choice removes its approval. An expired review or batch reads the same preview page once with the
+already submitted CSV. A failed read offers recovery. Recheck affected choices against current matches
+before a fresh confirmation. This observation cannot settle an uncertain write. A stale result leaves
+the corresponding row unfinished.
 On a new upload, inspect current Entries again. Each new visit starts with zero approvals and no active skips.
 
 Confirmation through `:apply` accepts up to eight reviewed rows from one source with distinct ordinals and

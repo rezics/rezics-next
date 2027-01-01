@@ -11367,7 +11367,7 @@
   "library_following_subjects": "條目",
   "library_goodreads_applied": "已加入你的書架",
   "library_goodreads_apply": "加入個人書架",
-  "library_goodreads_apply_conflict": "原本的確認已過期或有變更。請重新讀取預覽，查看書架目前的狀態再選擇。",
+  "library_goodreads_apply_conflict": "確認已過期或發生變化。請核對書架目前的資訊，並重新檢查你的選擇。預覽無法確認先前的變更。",
   "library_goodreads_apply_failed": "匯入遭拒。請返回檢查選擇。",
   "library_goodreads_apply_uncertain": "尚未收到匯入結果。請重試原本的確認。",
   "library_goodreads_changed": "此選擇已無法使用。請核對目前的相符項目。",

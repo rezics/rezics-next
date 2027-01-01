@@ -11367,7 +11367,7 @@
   "library_following_subjects": "条目",
   "library_goodreads_applied": "已添加到你的书架",
   "library_goodreads_apply": "添加到个人书架",
-  "library_goodreads_apply_conflict": "原来的确认已过期或有变更。请刷新预览，查看书架当前的状态再选择。",
+  "library_goodreads_apply_conflict": "确认已过期或发生变化。请核对书架的当前信息，并重新检查你的选择。预览无法确认此前的更改。",
   "library_goodreads_apply_failed": "导入被拒绝。请返回检查选择。",
   "library_goodreads_apply_uncertain": "尚未收到导入结果。请重试原来的确认。",
   "library_goodreads_changed": "此选择已不可用。请核对当前匹配项。",

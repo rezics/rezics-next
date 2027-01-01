@@ -11367,7 +11367,7 @@
   "library_following_subjects": "Werke",
   "library_goodreads_applied": "Zur Bibliothek hinzugefügt",
   "library_goodreads_apply": "Zur privaten Bibliothek hinzufügen",
-  "library_goodreads_apply_conflict": "Die ursprüngliche Bestätigung ist abgelaufen oder hat sich geändert. Aktualisiere die Vorschau und prüfe deine Bibliothek, bevor du erneut auswählst.",
+  "library_goodreads_apply_conflict": "Die Bestätigung ist abgelaufen oder hat sich geändert. Prüfe die aktuellen Bibliotheksdaten und deine Auswahl erneut. Die Vorschau kann frühere Änderungen nicht bestätigen.",
   "library_goodreads_apply_failed": "Der Import wurde abgelehnt. Prüfe deine Auswahl erneut.",
   "library_goodreads_apply_uncertain": "Das Ergebnis liegt noch nicht vor. Wiederhole die ursprüngliche Bestätigung.",
   "library_goodreads_changed": "Diese Auswahl ist nicht mehr verfügbar. Prüfe die aktuellen Treffer.",

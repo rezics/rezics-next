@@ -11367,7 +11367,7 @@
   "library_following_subjects": "Subjects",
   "library_goodreads_applied": "Added to your Library",
   "library_goodreads_apply": "Apply to private Library",
-  "library_goodreads_apply_conflict": "The original confirmation has expired or changed. Refresh the preview to check your current Library before choosing again.",
+  "library_goodreads_apply_conflict": "The confirmation expired or changed. Check the current Library details and review your choices again. The preview cannot confirm earlier changes.",
   "library_goodreads_apply_failed": "The import was declined. Return to review to check the choices.",
   "library_goodreads_apply_uncertain": "The result has not been received. Retry the original confirmation.",
   "library_goodreads_changed": "This choice is no longer available. Check current matches.",
