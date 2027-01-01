@@ -56,6 +56,7 @@ function prepareWorks() {
   const release = prepareStoryServerRequests();
   const previous = globalThis.fetch;
   let preparing = true;
+  let waiting = true;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input instanceof Request ? input.clone() : input, init);
     const url = new URL(request.url);
@@ -92,6 +93,10 @@ function prepareWorks() {
         return Response.json({ subject: { id: item.id, labels: { en: item.label }, context: PAGE_GLOBAL_CONTEXT } });
       if (path === '/v1/subjects:search' && request.method === 'POST') {
         const body = await request.clone().json();
+        if (waiting) {
+          waiting = false;
+          return Response.json({ code: 'semantic_not_ready' }, { status: 503, headers: { 'Retry-After': '1' } });
+        }
         const excluded = body.filter?.and?.[0]?.and?.[1]?.not?.statement;
         const narrowed = excluded?.in?.[0] === deserts.id && excluded.concept?.scheme === settings.id;
         const hits = (narrowed ? [prince.subject] : [prince.subject, storySubjects[1]!]).map(
@@ -113,8 +118,8 @@ function prepareWorks() {
         );
         return Response.json({
           as_of,
-          hits,
-          next: null,
+          hits: body.cursor === 'private-first' ? hits : [],
+          next: body.cursor === 'private-first' ? null : 'private-first',
           freshness: { state: 'current' },
           kinds: { values: [], next: null },
           applicability: { type: 'all', statement: 'all' },
@@ -170,16 +175,24 @@ export const IncompleteCondition: Story = {
   ...ExcludeNamesake,
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
-    await page.findByRole('button', { name: m.search_book_add_tag() });
+    const scope = within(await page.findByRole('region', { name: m.rw_works_search() }));
+    const stop = await scope.findByRole('button', { name: m.search_collection_check_stop() });
+    await userEvent.click(stop);
+    await userEvent.click(await scope.findByRole('button', { name: m.search_collection_check_start() }));
+    await scope.findByRole('button', { name: m.search_book_add_tag() });
     const result = () =>
       canvasElement.querySelector<HTMLAnchorElement>('[data-slot="concept-tagged-works-results"] a[href*="via="]');
-    await waitFor(() => expect(result()).toBeVisible());
+    await waitFor(() => expect(result()).toBeVisible(), { timeout: 5000 });
+    await expect(page.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull();
+    const results = within(canvasElement.querySelector<HTMLElement>('[data-slot=concept-tagged-works-results]')!);
+    await expect(results.queryByRole('navigation', { name: m.rw_works_search() })).toBeNull();
     const original = result()!.href;
     await userEvent.click(page.getByText(m.condition_heading(), { selector: 'summary' }));
     await userEvent.click(await page.findByRole('button', { name: m.condition_add() }));
-    await expect(page.getByRole('button', { name: m.search_apply() })).toBeDisabled();
+    const conditions = within(canvasElement.querySelector('#concept-works-conditions')!.parentElement!);
+    await expect(conditions.getByRole('button', { name: m.search_apply() })).toBeDisabled();
     await expect(result()?.href).toBe(original);
-    await userEvent.click(page.getByRole('button', { name: m.action_cancel() }));
+    await userEvent.click(conditions.getByRole('button', { name: m.action_cancel() }));
     await expect(page.getByRole('button', { name: m.search_book_add_tag() })).toBeEnabled();
     await expect(result()?.href).toBe(original);
   },

@@ -1,5 +1,7 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
-import { cursorPageNavigation, firstCursorPage } from '../../../search/visited-pages';
+import { useAdmittedWindow } from '../../../search/use-admitted-page-trail';
+import { SearchProgress, preparationDelay } from '../../../search/search-window/progress';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
@@ -9,6 +11,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { browserSessionOwner } from '../../../session/browser-state';
 import { useSession } from '../../../session/query';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { subjectHref, type SubjectHrefInput } from '../../../subject/subject-href';
@@ -120,45 +123,44 @@ function ConceptWorksVisit({
   conceptReturnForResult,
   request,
   selectionKey,
+  active,
   selection,
 }: Props & {
   request: DiscoveryRequest | undefined;
   selectionKey: string;
+  active: () => boolean;
   selection: ConceptWorksSelection | undefined;
 }) {
   const session = useSession();
   const signedOut = session.state === 'signed-out';
-  const [publicState, setPublicState] = useState<DiscoveryState>(loading);
+  const [received, setReceived] = useState<{ key: string; state: DiscoveryState }>();
   const [editing, setEditing] = useState(false);
   const [retryNumber, setRetryNumber] = useState(0);
   const [lastReady, setLastReady] = useState<DiscoveryState>();
   const requestKey = JSON.stringify(request);
   const cursor = route.cursor;
-  const [pages, setPages] = useState(() => firstCursorPage(cursor));
-  const addresses = pages.at(-1)?.cursor === cursor ? pages : firstCursorPage(cursor);
+  const publicState = received?.key === requestKey ? received.state : loading;
   const publicRead = useRef(0);
   const publicLoad = readPublicConceptWorks;
 
   useEffect(() => {
-    if (!signedOut || !request) {
-      setPublicState(loading);
-      return;
-    }
+    if (!signedOut || !request || !selection) return;
     const readId = ++publicRead.current;
-    setPublicState(loading);
-    if (!selection) return;
-    void publicLoad({ data: { request, locale } })
+    const controller = new AbortController();
+    setReceived(undefined);
+    void publicLoad({ data: { request, locale }, signal: controller.signal })
       .then((result) => {
         if (publicRead.current !== readId) return;
         const state = boundedConceptWorksState(asDiscoveryState(result));
-        setPublicState(state);
-        if (state.status === 'ready') setLastReady(publicConceptWorksState(state));
+        setReceived({ key: requestKey, state });
+        if (state.status === 'ready' && state.page.hits.length) setLastReady(publicConceptWorksState(state));
       })
       .catch(() => {
-        if (publicRead.current === readId) setPublicState({ status: 'unavailable' });
+        if (publicRead.current === readId) setReceived({ key: requestKey, state: { status: 'unavailable' } });
       });
     return () => {
       publicRead.current++;
+      controller.abort();
     };
   }, [signedOut, requestKey, retryNumber, locale, selection]);
 
@@ -174,20 +176,54 @@ function ConceptWorksVisit({
   const current = signedOut ? publicState : session.state === 'signed-in' ? (personal.state ?? loading) : loading;
 
   useEffect(() => {
-    if (!signedOut && current.status === 'ready') setLastReady(publicConceptWorksState(current));
+    if (!signedOut && current.status === 'ready' && current.page.hits.length)
+      setLastReady(publicConceptWorksState(current));
   }, [signedOut, current]);
 
-  const continuing = !!cursor && !!request && current.status === 'loading' && lastReady?.status === 'ready';
+  const [restarted, setRestarted] = useState(false);
+  const restart = signedOut && !cursor && !restarted && current.status === 'restart';
+  useVisibleRead(current, restart && !editing ? 0 : null, () => {
+    if (!active()) return;
+    setRestarted(true);
+    setRetryNumber((value) => value + 1);
+  });
+  const waiting = current.status === 'preparing' || (current.status === 'not-ready' && current.retryAt !== undefined);
+  const pending = useRef<DiscoveryState | undefined>(undefined);
+  if (waiting) pending.current = current;
+  else if (current.status !== 'loading') pending.current = undefined;
+  const wait = pending.current;
+  const available = current.status === 'ready' ? current.page : undefined;
+  const next = available?.next && new TextEncoder().encode(available.next).length <= 4096 ? available.next : null;
+  const sparse = available && !available.hits.length && !!next;
+  const reading = useAdmittedWindow(
+    selectionKey,
+    cursor,
+    next,
+    available ? 'ready' : current.status === 'restart' || current.status === 'denied' ? 'reset' : 'pending',
+    'concept-works',
+    sparse && onChange && !editing && available.freshness?.state === 'current'
+      ? (target) => {
+          if (active()) onChange({ cursor: target }, { replace: true });
+        }
+      : undefined,
+  );
+  const continuing =
+    !!cursor &&
+    !!request &&
+    (current.status === 'loading' || waiting || reading.pending) &&
+    lastReady?.status === 'ready';
   const continuationFailure =
     !!cursor && (current.status === 'unavailable' || current.status === 'closed') && lastReady?.status === 'ready';
   // The selection lifetime includes the source revision, filters, visitor and session. Only a cursor can vary here.
   const source = (continuing || continuationFailure) && lastReady ? lastReady : current;
   const stalePublic = continuing || continuationFailure ? publicConceptWorksState(source) : source;
   const exactEmpty = conceptWorksExactEmpty(source);
-  const partialEmpty = source.status === 'ready' && source.page.hits.length === 0 && !exactEmpty;
-  const display: DiscoveryState = partialEmpty
-    ? { status: source.page.freshness?.state === 'unavailable' ? 'unavailable' : 'preparing' }
-    : stalePublic;
+  const partialEmpty = source.status === 'ready' && source.page.hits.length === 0 && !exactEmpty && !sparse;
+  const display: DiscoveryState = restart
+    ? loading
+    : partialEmpty
+      ? { status: source.page.freshness?.state === 'unavailable' ? 'unavailable' : 'preparing' }
+      : stalePublic;
   const page = source.status === 'ready' ? source.page : undefined;
   const noSelection = !request && !route.invalid;
   const invalid = route.invalid || (!request && (!!route.conditionText || !!route.tagQualifiersText));
@@ -448,7 +484,21 @@ function ConceptWorksVisit({
           className="space-y-3"
           data-slot="concept-tagged-works-results"
         >
-          {continuing && <p role="status">{m.candidate_loading({}, options)}</p>}
+          {(continuing || reading.pending) && <p role="status">{m.candidate_loading({}, options)}</p>}
+          {wait && (
+            <SearchProgress
+              key={cursor}
+              receipt={wait}
+              limit={8}
+              delay={preparationDelay}
+              retryAt={'retryAt' in wait ? wait.retryAt : undefined}
+              canRead={active}
+              suspended={editing || current.status === 'loading'}
+              read={() => setRetryNumber((value) => value + 1)}
+              locale={locale}
+            />
+          )}
+          {sparse && !reading.pending && <p role="status">{m.rw_works_sparse({}, options)}</p>}
           {continuationFailure && (
             <div role="alert" tabIndex={-1} className="space-y-2">
               <p>{m.concept_tagged_works_continuation_failed({}, options)}</p>
@@ -466,27 +516,31 @@ function ConceptWorksVisit({
           {source.status === 'ready' && source.page.hits.length > 0 && source.page.freshness?.state !== 'current' && (
             <p role="status">{m.concept_tagged_works_lagging({}, options)}</p>
           )}
-          <DiscoveryResults
-            state={display}
-            locale={locale}
-            restartHref={restartHref}
-            renderPersonal={continuing || continuationFailure ? undefined : personal.renderPersonal}
-            subjectHrefFor={(subject: SubjectHrefInput) => {
-              const returnAddress =
-                conceptReturnForResult?.(subject) ?? routeHref(read.public.subject.id, title, locale, route, false);
-              return subjectVisitHref(subjectHref(subject, locale).href, returnAddress);
-            }}
-          />
-          {page && !continuationFailure && onChange && (
+          {(!sparse || continuing) && (
+            <DiscoveryResults
+              state={display}
+              locale={locale}
+              restartHref={restartHref}
+              renderPersonal={continuing || continuationFailure ? undefined : personal.renderPersonal}
+              subjectHrefFor={(subject: SubjectHrefInput) => {
+                const returnAddress =
+                  conceptReturnForResult?.(subject) ?? routeHref(read.public.subject.id, title, locale, route, false);
+                return subjectVisitHref(subjectHref(subject, locale).href, returnAddress);
+              }}
+            />
+          )}
+          {page && !continuationFailure && onChange && !reading.pending && (
             <VisitedPageNavigation
               section={m.rw_works_search({}, options)}
               locale={locale}
-              busy={continuing || display.status !== 'ready'}
-              {...cursorPageNavigation(addresses, page.next, (pages, trigger, keyboard) => {
-                setPages(pages);
+              busy={editing || continuing || display.status !== 'ready'}
+              current={cursor}
+              offered={reading.cycle ? null : next}
+              trail={reading.trail}
+              onSelect={(target, _move, trigger, keyboard) => {
                 if (keyboard) trigger.ownerDocument.getElementById('concept-tagged-works-heading')?.focus();
-                onChange({ cursor: pages.at(-1)?.cursor });
-              })}
+                onChange({ cursor: target });
+              }}
             />
           )}
         </div>
@@ -560,7 +614,6 @@ export function ConceptTaggedWorks(props: Props) {
     props.read.public.subject.release,
     props.read.public.subject.revision,
     props.read.public.subject.context,
-    props.read.session,
     props.locale,
     role,
     scheme,
@@ -573,9 +626,9 @@ export function ConceptTaggedWorks(props: Props) {
     props.route.returnTo,
     session.state,
     session.subject,
-    session.csrfToken,
+    browserSessionOwner.getSnapshot().revision,
   ]);
-  const lifetime = useCatalogueLifetime(selectionKey);
+  const lifetime = useCatalogueLifetime(JSON.stringify([selectionKey, props.read.session, session.csrfToken]));
   const route = { ...props.route, ...(scheme ? { scheme } : {}) };
   return (
     <ConceptWorksVisit
@@ -584,6 +637,7 @@ export function ConceptTaggedWorks(props: Props) {
       route={route}
       request={request}
       selectionKey={selectionKey}
+      active={lifetime.active}
       selection={search.property && search.scheme ? search : undefined}
       onChange={props.onChange}
     />

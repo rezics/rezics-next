@@ -13,6 +13,7 @@ type Page = {
   turn: SparseTurn;
 };
 type Destination =
+  | 'concept-works'
   | 'collection-publication'
   | 'creator-editions'
   | 'footprint-timeline'

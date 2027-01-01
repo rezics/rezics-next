@@ -1,4 +1,5 @@
 import { COLLECTION_TYPE, parseCollectionCapabilities, type CollectionCapability } from '@rezics/definitions/contract';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { coverCrop } from '../media/cover-crop';
 import { accountContext } from './account-context/schema';
 import { resultFreshness } from './search-context/observation';
@@ -529,6 +530,7 @@ export type DiscoveryState =
         | 'invalid'
         | 'unsupported'
         | 'denied';
+      retryAt?: number;
     }
   | { status: 'ready'; page: DiscoveryPage };
 
@@ -815,7 +817,7 @@ export function discoveryFailure(status: number, error: unknown): Failure {
   return { status: 'unavailable' };
 }
 
-type Response = { status: number; data?: unknown; error?: unknown };
+type Response = { status: number; data?: unknown; error?: unknown; headers?: HeadersInit | undefined };
 export type DiscoverySender = (request: DiscoveryRequest) => Promise<Response>;
 
 /** Only ranked queries with a submitted cursor may restart here. */
@@ -829,8 +831,14 @@ async function readDiscoveryPage(
       restartRating && request.sort === 'rating'
         ? await readSearchPage(request, send)
         : { response: await send(request), restarted: false };
-    if (response.error || response.status !== 200)
-      return { discovery: discoveryFailure(response.status, response.error ?? response.data), restarted };
+    if (response.error || response.status !== 200) {
+      const discovery = discoveryFailure(response.status, response.error ?? response.data);
+      if (discovery.status === 'preparing' || discovery.status === 'not-ready') {
+        const deadline = parseRetryAfterDeadline(new Headers(response.headers ?? {}).get('retry-after'), Date.now());
+        if (deadline !== undefined) discovery.retryAt = deadline;
+      }
+      return { discovery, restarted };
+    }
     const result = parseDiscoveryPage(response.data);
     return { discovery: result ? { status: 'ready', page: result } : { status: 'unavailable' }, restarted };
   } catch (error) {

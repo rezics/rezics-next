@@ -26,6 +26,9 @@ a different Concept's parent-return descriptor stays attached to that parent.
 Additional conditions are local to the disclosed works selection. The Book tag picker and advanced editor
 share one draft. Only Apply replaces the submitted condition and clears its results cursor. Cancel discards
 the draft. The URL, results and their return links keep the submitted selection throughout editing.
+A submitted work search follows three empty, current continuations at most and preserves the visible page number.
+An explicit preparation or advised index wait offers Stop and Resume, with eight checks per batch. Editing suspends
+those checks. A retired guest search without a cursor gets one fresh read. Later and personal restarts remain explicit.
 Suggestions require the current release digest and its Concept type filter. These types never enter the
 work kinds. A selected tag carries its own scheme and matching mode independently of the source statement.
 The 65,536-byte projection indexes repeated type and property references against the metadata in that
