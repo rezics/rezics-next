@@ -8,6 +8,7 @@ import {
   type SyncStatus,
   journal,
   reconcile,
+  deliveryStatus,
   clearRemote,
   scope,
   setSyncEnabled,
@@ -288,7 +289,7 @@ export class CompanionClient {
         this.#failures = 0;
         follow = result.wrote;
         this.#show({
-          status: result.conflicts.length ? 'conflict' : 'current',
+          status: deliveryStatus(result, this.#pending),
           conflicts: result.conflicts,
           cursor: result.cursor,
         });
