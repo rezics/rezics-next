@@ -14302,6 +14302,7 @@
   "moderation_appeals_read_post_thread_scope": "Les recours concernent l’ensemble de la discussion, y compris les autres messages. Revenez aux Signalements pour voir le message sélectionné.",
   "moderation_appeals_read_restart": "Première page",
   "moderation_appeals_read_retry": "Réessayer cette page",
+  "moderation_appeals_read_restarted": "Cette page a expiré. Voici la première page des recours en attente.",
   "moderation_appeals_read_sparse": "Aucun recours visible sur cette page. Il peut y en avoir sur la suivante.",
   "moderation_appeals_read_stale": "Cette page de recours a expiré. Reprenez à la première page.",
   "moderation_appeals_read_thread_scope": "Recours en attente dans cette discussion.",

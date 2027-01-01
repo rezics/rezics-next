@@ -14302,6 +14302,7 @@
   "moderation_appeals_read_post_thread_scope": "申诉针对整个主题，包括其他帖子。请返回“举报”查看所选帖子。",
   "moderation_appeals_read_restart": "第一页",
   "moderation_appeals_read_retry": "重试当前页",
+  "moderation_appeals_read_restarted": "该页已过期，现显示待处理申诉的第一页。",
   "moderation_appeals_read_sparse": "当前页没有可见的申诉。下一页可能还有申诉。",
   "moderation_appeals_read_stale": "此申诉页面已过期。请从第一页重新开始。",
   "moderation_appeals_read_thread_scope": "此主题中待处理的申诉。",

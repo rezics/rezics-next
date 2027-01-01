@@ -14302,6 +14302,7 @@
   "moderation_appeals_read_post_thread_scope": "Appeals are for the whole thread, including other posts. Return to Reports to see the selected post.",
   "moderation_appeals_read_restart": "First page",
   "moderation_appeals_read_retry": "Retry this page",
+  "moderation_appeals_read_restarted": "That page expired. Showing the first page of pending appeals.",
   "moderation_appeals_read_sparse": "There are no visible appeals on this page. There may be more on the next page.",
   "moderation_appeals_read_stale": "This appeals page has expired. Start again from the first page.",
   "moderation_appeals_read_thread_scope": "Pending appeals in this thread.",

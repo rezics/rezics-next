@@ -23,6 +23,7 @@ export type ManuscriptAppealRead = {
   readerOrigin: PrivateReaderOrigin | null;
   documentId: string;
   cursor: string | null;
+  wait?: true;
 } & (
   | { state: 'ready'; appeals: PendingManuscriptAppeal[]; next: string | null }
   | { state: 'selected'; appeal: AppealReview; nativeSession: string }
@@ -99,6 +100,7 @@ export async function readManuscriptAppeals(
       fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
     signal?.throwIfAborted();
+    const wait = new Headers(result.headers).has('retry-after') ? { wait: true as const } : {};
     if (result.error || result.status !== 200 || !result.data) {
       const problem: unknown = result.error?.value;
       if (
@@ -106,7 +108,7 @@ export async function readManuscriptAppeals(
         ((result.status === 400 && problem.code === 'invalid_cursor') ||
           (result.status === 409 && problem.code === 'stale_cursor'))
       )
-        return { ...address, state: 'stale' };
+        return { ...address, ...wait, state: 'stale' };
       return { ...address, state: [401, 403, 404].includes(result.status) ? 'closed' : 'unavailable' };
     }
     const page = result.data;
@@ -147,6 +149,7 @@ export async function readManuscriptAppeals(
     if (!selection)
       return {
         ...address,
+        ...wait,
         state: 'ready',
         next: page.next,
         appeals: page.appeals.map(({ id, decisionId, createdAt }) => ({ id, decisionId, createdAt })),

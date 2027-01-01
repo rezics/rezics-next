@@ -14302,6 +14302,7 @@
   "moderation_appeals_read_post_thread_scope": "異議申し立てはスレッド全体が対象で、他の投稿も含まれます。選択した投稿を見るには、報告に戻ってください。",
   "moderation_appeals_read_restart": "最初のページ",
   "moderation_appeals_read_retry": "このページを再試行",
+  "moderation_appeals_read_restarted": "ページの有効期限が切れたため、審査待ちの異議申し立ての最初のページを表示しています。",
   "moderation_appeals_read_sparse": "このページに表示できる異議申し立てはありません。次のページに続く場合があります。",
   "moderation_appeals_read_stale": "この異議申し立てページは期限切れです。最初のページからやり直してください。",
   "moderation_appeals_read_thread_scope": "このスレッドの審査待ちの異議申し立てです。",

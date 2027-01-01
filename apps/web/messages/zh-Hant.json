@@ -14302,6 +14302,7 @@
   "moderation_appeals_read_post_thread_scope": "申訴適用於整個討論串，包括其他貼文。請返回檢舉以查看所選貼文。",
   "moderation_appeals_read_restart": "第一頁",
   "moderation_appeals_read_retry": "重試目前頁面",
+  "moderation_appeals_read_restarted": "該頁已過期，現顯示待處理申訴的第一頁。",
   "moderation_appeals_read_sparse": "目前頁面沒有可見的申訴。下一頁可能還有申訴。",
   "moderation_appeals_read_stale": "此申訴頁面已過期。請從第一頁重新開始。",
   "moderation_appeals_read_thread_scope": "此討論串中待處理的申訴。",

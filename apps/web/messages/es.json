@@ -14302,6 +14302,7 @@
   "moderation_appeals_read_post_thread_scope": "Las apelaciones corresponden a todo el hilo, incluidas otras publicaciones. Vuelve a Denuncias para ver la publicación seleccionada.",
   "moderation_appeals_read_restart": "Primera página",
   "moderation_appeals_read_retry": "Reintentar esta página",
+  "moderation_appeals_read_restarted": "La página ha caducado. Se muestra la primera página de apelaciones pendientes.",
   "moderation_appeals_read_sparse": "No hay apelaciones visibles en esta página. Puede haber más en la siguiente.",
   "moderation_appeals_read_stale": "Esta página de apelaciones ha caducado. Empieza de nuevo desde la primera página.",
   "moderation_appeals_read_thread_scope": "Apelaciones pendientes en este hilo.",
