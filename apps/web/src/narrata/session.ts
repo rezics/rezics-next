@@ -545,9 +545,36 @@ export class GamebookSession {
       }
       this.pending = undefined;
       if (kind === 'conflict' && !this.disposed) {
+        let retired = false;
         try {
           const server = await this.source.read();
-          if (server.generation !== generation || server.count < origin.timeline.page.count) {
+          retired = server.generation !== generation;
+          const shown = prior.reading;
+          const previous = origin.timeline.page;
+          const sameHistory =
+            server.generation === generation && server.count >= previous.count && server.revision > revision;
+          // A different visit is a choice. Keep a marker form mounted if a changed
+          // bookmark index could have moved its row off the current page.
+          const stableMarkers =
+            change.kind !== 'marker' ||
+            (server.writable &&
+              server.count === previous.count &&
+              (server.markers?.length ?? 0) === (previous.markers?.length ?? 0) &&
+              (server.markers ?? []).every((marker, index) => previous.markers?.[index]?.step === marker.step));
+          const emptyOpening =
+            change.kind !== 'marker' && server.generation > generation && server.count === 0 && server.revision === 0;
+          if (shown && shown.step === server.cursor && ((sameHistory && stableMarkers) || emptyOpening)) {
+            if (this.disposed) return false;
+            const timeline = new Timeline(server, this.source, this.scope.gamebookEntryId);
+            const next = await readStop(
+              timeline,
+              chapterReader(this.source, shown.preference),
+              shown.preference,
+              this.mode === 'play',
+            );
+            if (sameHistory) next.forkAnswer = shown.forkAnswer;
+            this.show({ reading: next, problem: 'conflict' });
+          } else if (server.generation !== generation || server.count < origin.timeline.page.count) {
             this.show({ problem: kind, refresh: true });
           } else {
             this.show({
@@ -559,8 +586,8 @@ export class GamebookSession {
           }
           return false;
         } catch (cause) {
-          if (problem(cause) === 'denied') {
-            this.show({ problem: 'denied', refresh: true });
+          if (retired || problem(cause) === 'denied') {
+            this.show({ problem: problem(cause), refresh: true });
             return false;
           }
         }

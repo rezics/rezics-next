@@ -159,9 +159,11 @@ offers recovery beside it. If the request could still advance the save, the read
 access to its destination before retrying.
 The Website uses
 the same Kernel client to read the saved page after acknowledgment, including on retry. It returns
-the page only if it still matches that receipt. A conflicting update shows both positions when
-the original save is still readable. Reload follows the current save. Returning to this device's
-visit requires another deliberate choice against the newly observed revision.
+the page only if it still matches that receipt. When the account and device still show the
+same visit, a newer revision refreshes that visit automatically. A changed bookmark index
+that could displace a draft still requires a decision. Different readable positions stay
+side by side. Reload follows the current save. Returning to this device's visit requires
+another deliberate choice against the newly observed revision.
 The [account store](../../../../services/kernel/src/application-data/README.md#gamebook-progress)
 retains independent histories for different releases. When the last played release differs, the
 reader can reopen it explicitly. Saved IDs never authorize reading its contents.

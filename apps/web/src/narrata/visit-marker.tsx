@@ -114,7 +114,7 @@ export function VisitMarker({
               />
             </label>
             {failed &&
-              (refresh || busy ? (
+              (refresh || busy || problem === 'conflict' ? (
                 <Recovery session={session} onMarkerVerified={() => finish(failed === 'remove')} />
               ) : problem ? (
                 <p role="alert">{copy.markFailed}</p>
