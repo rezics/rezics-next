@@ -27,6 +27,30 @@ The typed client exposes these owner-only methods under `libraryArchiveCollectio
 | `GET /:id/outcomes`                              | Page each selected occurrence's membership, note and ordering outcomes.                                        |
 | `DELETE /:id`                                    | Stop new work and retain already accepted native mutations and their precise outcomes.                         |
 
+### Advancing a confirmed review
+
+Once a person authorizes the complete reviewed set, continue with the same review ID and digest only when
+the **apply response** supplies `checkpoint`. Include that exact object in the next apply body. It names
+the new private Collection, its current revision and the pending step count. An applying state alone can
+also indicate a competing lease. A status read, outcomes page or lost acknowledgement supplies no
+continuation authority. A one-batch choice always stops after one request.
+
+An uninterrupted batch of 25 checkpointed effects can offer continuation. The next request locks the recovery
+and checks the active private destination, revision, pending count and current review before taking the lease.
+A stale checkpoint cannot start a new step or replay a disputed one. Cancellation, expiry or an outstanding
+effect ends automatic advancement. Keep the exact request for deliberate recovery after a lost reply.
+If another request already advanced that checkpoint or started an effect, an exact retry can return just
+the current status of that review. Display the recorded outcomes. Any further work needs a deliberate
+continuation. The status cannot establish which attempt performed any step.
+
+The additional progress query reads the private destination and one selected review through the
+`collection_archive_recovery_selected` index. The review admits at most 1,000 rows. Count pending
+member, note and ordering steps only for eligible rows and add a pending pin. Read this bound once when
+offering a checkpoint and again under the lock when consuming it. A zero count can still need the last
+request to finalize the native review. Each accepted checkpoint strictly reduces the remaining work.
+
+### Access and privacy
+
 Every response is `private, no-store`; cursors are sealed to the owner, upload, page size and review epoch. Admission
 uses the current Collections gate and the owner-account action `library_archive:read`; review and apply also require the
 native create/update scopes. Decision: `collection:read` remains the resource-level Collection action, so recovery does

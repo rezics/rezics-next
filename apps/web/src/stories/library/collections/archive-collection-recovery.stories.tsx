@@ -360,8 +360,8 @@ export const Review: Story = {
   render: () => <ReviewStory />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const apply = canvas.getByRole('button', { name: m.library_archive_recovery_apply_action() });
-    await expect(apply).toBeDisabled();
+    const apply = canvas.getByRole('button', { name: m.library_archive_recovery_apply_action({ count: 2 }) });
+    await expect(apply).toBeEnabled();
     await expect(canvas.getByText(m.library_archive_recovery_destination_private())).toBeVisible();
     await expect(canvas.getByText(m.library_archive_recovery_presentation_source_mixed())).toBeVisible();
     await expect(canvas.getByText(occurrenceRows[0]!.note!)).toBeVisible();
@@ -369,10 +369,6 @@ export const Review: Story = {
     const exact = await openResourceDetails(canvasElement, m.library_archive_progress_exact());
     await expect(exact.getByRole('heading', { name: m.library_archive_progress_exact() })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }));
-    await expect(apply).toBeEnabled();
-    await userEvent.click(apply);
-    await expect(apply).toBeDisabled();
   },
 };
 
@@ -381,8 +377,9 @@ export const UnsealedReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.rw_portability_preview_only())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeNull();
-    await expect(canvas.queryByRole('checkbox', { name: m.library_archive_recovery_confirm_private() })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action({ count: 2 }) }),
+    ).toBeNull();
     await expect(canvas.getByRole('button', { name: m.library_archive_recovery_review_action() })).toBeEnabled();
   },
 };
@@ -425,14 +422,15 @@ export const RepeatedNotes: Story = {
     const entry = (note: string) => canvas.getByText(note).closest('li')!;
     await expect(entry(first.note)).toHaveTextContent('1965');
     await expect(entry(fourth.note)).toHaveTextContent('1965');
-    await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }));
     await userEvent.click(
       within(entry(fourth.note)).getByRole('button', { name: new RegExp(m.library_archive_recovery_mapping_edit()) }),
     );
     const searches = canvas.getAllByRole('combobox');
     await expect(searches).toHaveLength(2);
     await expect(searches[0]).toHaveFocus();
-    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action({ count: 4 }) }),
+    ).toBeNull();
     await userEvent.type(searches[0]!, 'Dune');
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Dune.*1984/ }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_review_action() }));
@@ -441,9 +439,8 @@ export const RepeatedNotes: Story = {
     await expect(entry(third.note!)).toHaveTextContent('Dune Messiah');
     await expect(entry(occurrenceRows[1]!.note!)).toHaveTextContent(m.library_subject_unavailable());
     await expect(
-      canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }),
-    ).not.toBeChecked();
-    await expect(canvas.getByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeDisabled();
+      canvas.getByRole('button', { name: m.library_archive_recovery_apply_action({ count: 4 }) }),
+    ).toBeEnabled();
   },
 };
 
@@ -875,5 +872,171 @@ export const ExpiredRestart: Story = {
     await userEvent.upload(await canvas.findByLabelText(m.library_archive_recovery_file()), file);
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_upload_action() }));
     await expect(await canvas.findByText(m.library_archive_recovery_expired_help())).toBeVisible();
+  },
+};
+
+function BatchVisit() {
+  const [{ port, visit }] = useState(() => {
+    const controller = new AbortController();
+    const visit = {
+      subject: subject.id,
+      csrfToken: 'fixture',
+      controller,
+      current: () => !controller.signal.aborted,
+      retire: () => controller.abort(),
+    };
+    const notes = [
+      'The footbridge',
+      'Winter crossings',
+      'A ferry ticket',
+      'Low tide',
+      'Maps and distances',
+      'The upper reaches',
+      'A train at dusk',
+      'A bend in the river',
+      'The estuary',
+      'Home',
+    ];
+    const rows = notes.map((note, index) => ({
+      ...occurrenceRows[1]!,
+      note,
+      orderKey: 'a' + index,
+      sourceOccurrenceId: '00000000-0000-4000-8000-00000000004' + index,
+    }));
+    const source = {
+      ...collection,
+      title: 'The journey home',
+      memberCount: rows.length,
+      orderedCount: rows.length,
+      description: null,
+    };
+    const confirmation = { reviewId: '00000000-0000-4000-8000-000000000034', digest: 'b'.repeat(64) };
+    const summary = { completeMembership: true, completeOrder: true, selectedOccurrences: rows.length, mappings: [] };
+    const reviewed: RecoveryReview = {
+      ...status,
+      ...summary,
+      state: 'reviewed',
+      collectionId: null,
+      confirmation,
+      pin: { state: 'none', reason: null, reviewedRevision: null },
+      review: {
+        ...confirmation,
+        ...summary,
+        epoch: 1,
+        presentation: { kind: null, source: 'mixed', releaseDigest: null },
+        unavailableOccurrenceIds: [],
+      },
+    };
+    const checkpoint = { collectionId: status.collectionId!, revision: 25, remaining: 6 };
+    const done: RecoveryOutcomesPage = {
+      ...completed,
+      ...summary,
+      confirmation,
+      pin: { state: 'none', reason: null },
+      outcomes: rows.map((row, i) => ({
+        ...completed.outcomes[1]!,
+        ...row,
+        orderState: 'applied',
+        noteState: 'applied',
+        nativeMemberId: '00000000-0000-4000-8000-00000000005' + i,
+      })),
+    };
+    let sent = 0;
+    const unavailable = async () => ({ kind: 'unavailable' as const });
+    const port: RecoveryPort = {
+      upload: async () => ({ kind: 'ok', value: page }),
+      collections: async () => ({ kind: 'ok', value: { ...page, next: null, collections: [source] } }),
+      occurrences: async () => ({
+        kind: 'ok',
+        value: {
+          ...status,
+          state: 'preview',
+          collectionId: null,
+          selectedOccurrences: 0,
+          next: null,
+          collection: { ...source, ...presentationEvidence },
+          occurrences: rows,
+        },
+      }),
+      review: async (command) =>
+        command.body.selectedOccurrenceIds.length === rows.length
+          ? { kind: 'ok', value: reviewed }
+          : { kind: 'invalid' },
+      apply: async ({ body }) => {
+        if (body.reviewId !== confirmation.reviewId || body.digest !== confirmation.digest) return { kind: 'conflict' };
+        if (++sent === 1 && !body.checkpoint)
+          return {
+            kind: 'ok',
+            value: {
+              ...status,
+              ...summary,
+              pin: done.pin,
+              presentation: done.presentation,
+              confirmation,
+              state: 'applying',
+              checkpoint,
+            },
+          };
+        if (
+          sent === 2 &&
+          body.checkpoint?.revision === 25 &&
+          body.checkpoint.remaining === 6 &&
+          body.checkpoint.collectionId === checkpoint.collectionId
+        )
+          return { kind: 'ok', value: done };
+        return { kind: 'conflict' };
+      },
+      outcomes: async () => ({ kind: 'ok', value: done }),
+      receivingCollection: async () => ({
+        kind: 'ok',
+        value: {
+          id: status.collectionId!,
+          title: 'The journey home',
+          visibility: 'private',
+          presentationKind: null,
+          presentationKindSource: 'mixed',
+          memberCount: rows.length,
+          next: null,
+          members: rows.map((row, i) => ({
+            id: done.outcomes[i]!.nativeMemberId!,
+            subjectId: null,
+            resourceTitle: row.note,
+            note: row.note,
+            addedAt: '2026-11-14T00:00:00.000Z',
+          })),
+        },
+      }),
+      status: unavailable,
+      cancel: unavailable,
+    };
+    return { port, visit };
+  });
+  return (
+    <RecoveryPresentationTypesContext.Provider value={readPresentationTypes}>
+      <ArchiveCollectionRecoveryPortContext.Provider value={port}>
+        <PrivateArchiveCollectionRecoveryPage visit={visit} />
+      </ArchiveCollectionRecoveryPortContext.Provider>
+    </RecoveryPresentationTypesContext.Provider>
+  );
+}
+
+export const TenStories: Story = {
+  name: 'Recover ten selected posts across two batches',
+  render: () => <BatchVisit />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_archive_recovery_file()),
+      new File(['{}'], 'journey.json', { type: 'application/json' }),
+    );
+    await click(m.library_archive_recovery_upload_action());
+    await click(m.library_archive_recovery_choose_collection());
+    await click(m.library_archive_recovery_select_page());
+    await click(m.library_archive_recovery_open_review());
+    await click(m.library_archive_recovery_review_action());
+    await expect(
+      await canvas.findByRole('button', { name: m.library_archive_recovery_apply_action({ count: 10 }) }),
+    ).toBeEnabled();
   },
 };

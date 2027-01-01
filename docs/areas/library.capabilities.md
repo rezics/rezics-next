@@ -310,7 +310,7 @@ example covers only the first change of authority.
 ### Import and recovery
 
 - [Archive collection recovery](../../apps/web/src/stories/library/collections/archive-collection-recovery.stories.tsx)
-  `#Upload` `#PreparingArchive` `#ArchiveReadFailed` `#Review` `#UnsealedReview`
+  `#TenStories` `#Upload` `#PreparingArchive` `#ArchiveReadFailed` `#Review` `#UnsealedReview`
   `#StaleReviewConflict` `#PartialResult` `#UnsupportedCollectionsRemainVisible` `#SparseContinuation`
   `#UnknownApplicationRecovery` `#CompletedResult` `#ExplicitPresentationChoice`
   `#UnsupportedArchivedPresentation` `#SealedTypeReview` `#AdoptedPresentation` `#StalePresentation`

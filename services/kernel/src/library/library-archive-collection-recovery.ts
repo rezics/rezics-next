@@ -30,6 +30,7 @@ import type { LibraryArchiveManifest } from './library-export-format.ts';
 import { createPins } from './pins.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import { SubjectIdentityUnavailableError } from './contract/presentation.ts';
+import batchProgress from './archive-collection-batch.sql';
 import { isOrdinalKey } from './ordinal.ts';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -237,6 +238,8 @@ type RecoveryDependencies = {
   /** Test seam for a lost acknowledgement between a native receipt and the recovery checkpoint. */
   afterNativeEffect?: (kind: 'create' | 'member' | 'note' | 'order' | 'pin', sourceId?: string) => Promise<void>;
 };
+type RecoveryBatch = { collectionId: string; revision: number; remaining: number };
+type ApplyConfirmation = { reviewId: string; digest: string; checkpoint?: RecoveryBatch };
 type ReviewInput = {
   /** Omitted or null deliberately keeps the former mixed create. */
   presentationKind?: string | null;
@@ -1503,7 +1506,38 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     };
   }
 
-  async function acquireLease(root: RecoveryRoot, confirmation: { reviewId: string; digest: string }) {
+  async function currentBatch(client: PoolClient | Pool, root: RecoveryRoot): Promise<RecoveryBatch | undefined> {
+    const collectionId = root.nativeCollectionId;
+    const route = collectionId && routeOf(collectionId);
+    if (
+      !collectionId ||
+      typeof route !== 'number' ||
+      !root.selectedCollectionId ||
+      !root.reviewId ||
+      root.state !== 'applying' ||
+      root.inflightAction !== null ||
+      root.cancelRequested
+    )
+      return;
+    const progress = await batchProgress.run(client, {
+      route,
+      collection_id: collectionId,
+      owner_route: root.route,
+      account_id: root.accountId,
+      upload_id: root.uploadId,
+      source_id: root.selectedCollectionId,
+      review_id: root.reviewId,
+      expected: root.selectedCount,
+    });
+    if (!progress) return;
+    return {
+      collectionId,
+      revision: progress.revision,
+      remaining: progress.remaining + (root.pinState === 'pending' ? 1 : 0),
+    };
+  }
+
+  async function acquireLease(root: RecoveryRoot, confirmation: ApplyConfirmation) {
     const leaseId = newId(root.route);
     return withConnection(deps.pool, async (connection) => {
       await connection.query('BEGIN');
@@ -1532,6 +1566,20 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         ) {
           await connection.query('COMMIT');
           return null;
+        }
+        // A scheduled batch can only advance a known checkpoint. A concurrent lease,
+        // an unfinished effect or a changed destination never authorizes a replay.
+        if (confirmation.checkpoint) {
+          const actual = await currentBatch(connection, current);
+          if (
+            !actual ||
+            actual.collectionId !== confirmation.checkpoint.collectionId ||
+            actual.revision !== confirmation.checkpoint.revision ||
+            actual.remaining !== confirmation.checkpoint.remaining
+          ) {
+            await connection.query('COMMIT');
+            return null;
+          }
         }
         const until = new Date(Math.min(now + 30_000, recovering ? now + 30_000 : Date.parse(current.expiresAt)));
         const updated = await connection.query<{ lease_id: string | null }>(
@@ -1984,9 +2032,13 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     owner: OwnerActor,
     root: RecoveryRoot,
     leaseId: string,
-    confirmation: { reviewId: string; digest: string },
+    confirmation: ApplyConfirmation,
   ) {
     if (await refreshLease(root, leaseId)) return leaseId;
+    if (confirmation.checkpoint) {
+      await releaseLease(root, leaseId);
+      return null;
+    }
     const current = await load(owner, root.uploadId);
     if (
       current.state !== 'applying' ||
@@ -2003,12 +2055,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     return next;
   }
 
-  async function apply(
-    actor: Actor,
-    uploadId: string,
-    confirmation: { reviewId: string; digest: string },
-    signal?: AbortSignal,
-  ) {
+  async function apply(actor: Actor, uploadId: string, confirmation: ApplyConfirmation, signal?: AbortSignal) {
     const owner = await admit(actor, collectionRecoveryActions);
     abortIfRequested(signal);
     let root = await load(owner, uploadId);
@@ -2024,6 +2071,8 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     }
     if (active) {
       if (active.reviewId !== confirmation.reviewId || active.reviewDigest !== confirmation.digest) throw conflict();
+      if (confirmation.checkpoint)
+        return recoveryStatus(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
     } else if (
       !root.reviewId ||
       root.reviewId !== confirmation.reviewId ||
@@ -2043,6 +2092,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
     let leaseId = await acquireLease(root, confirmation);
     if (!leaseId) return recoveryStatus(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
     let commandCount = 0;
+    let checkpoint: RecoveryBatch | undefined;
     const runDraft = async (draft: EffectDraft) => {
       const effect = await beginEffect(root, leaseId!, draft);
       if (!effect) return false;
@@ -2057,6 +2107,7 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         if (!leaseId) break;
         root = await load(owner, uploadId);
         active = admittedEffect(root);
+        if (confirmation.checkpoint && (active || root.leaseId !== leaseId)) throw conflict();
         if (
           root.state === 'cancelled' ||
           (root.state === 'expired' && active === null) ||
@@ -2224,6 +2275,18 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         await finish(root, leaseId, confirmation.reviewId);
         break;
       }
+      if (commandCount === applyLimit() && leaseId) {
+        const latest = await load(owner, uploadId);
+        if (
+          latest.leaseId === leaseId &&
+          latest.reviewId === confirmation.reviewId &&
+          latest.reviewDigest === confirmation.digest &&
+          latest.leaseUntil &&
+          Date.parse(latest.leaseUntil) > deps.clock().getTime()
+        ) {
+          checkpoint = await currentBatch(deps.pool, latest);
+        }
+      }
     } finally {
       if (leaseId) await releaseLease(root, leaseId);
     }
@@ -2236,7 +2299,21 @@ export function createLibraryArchiveCollectionRecovery(deps: RecoveryDependencie
         [root.route, owner.accountId, uploadId, deps.clock().toISOString()],
       );
     }
-    return recoveryStatus(await currentRoot(owner, uploadId, signal, collectionRecoveryActions));
+    const latest = await currentRoot(owner, uploadId, signal, collectionRecoveryActions);
+    const observed = recoveryStatus(latest);
+    if (
+      !checkpoint ||
+      latest.state !== 'applying' ||
+      latest.cancelRequested ||
+      latest.leaseId ||
+      latest.inflightAction ||
+      latest.reviewId !== confirmation.reviewId ||
+      latest.reviewDigest !== confirmation.digest ||
+      latest.nativeCollectionId !== checkpoint.collectionId ||
+      (confirmation.checkpoint && checkpoint.remaining >= confirmation.checkpoint.remaining)
+    )
+      return observed;
+    return { ...observed, checkpoint };
   }
 
   function commandKey(root: RecoveryRoot, action: string, sourceId?: string) {

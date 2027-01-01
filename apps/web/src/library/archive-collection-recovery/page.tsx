@@ -1,5 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
@@ -9,6 +10,7 @@ import {
   createArchiveCollectionRecoveryJourney,
   type ArchiveCollectionRecoveryJourney,
   type RecoveryNotice,
+  type RecoverySnapshot,
 } from './controller';
 import { RECOVERY_APPLY_COMMANDS } from './contract';
 import { useArchiveCollectionRecoveryPort } from './port';
@@ -81,6 +83,47 @@ function ArchiveCollectionRecoveryPageForVisit({ current }: { current: RecoveryV
   return <RecoverySession key={`${visitKey(current)}:${operation}`} visit={current} />;
 }
 
+function RecoveryBatchControls({
+  snapshot,
+  journey,
+}: {
+  snapshot: RecoverySnapshot;
+  journey: ArchiveCollectionRecoveryJourney;
+}) {
+  const [paused, setPaused] = useState(false);
+  const { checkpoint, busy, notice, readRetry, status } = snapshot;
+  const canAdvance = checkpoint && !paused && !busy && !notice && !readRetry && !status?.cancelRequested;
+  useVisibleRead(checkpoint, canAdvance ? 1_000 : null, () => {
+    if (checkpoint) void journey.advance(checkpoint);
+  });
+  if (!checkpoint || status?.state !== 'applying') return null;
+  return (
+    <div className="grid gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <p role="status">{m.library_archive_recovery_remaining({ count: checkpoint.remaining })}</p>
+        <Button className={actionClass} variant="outline" type="button" onClick={() => setPaused(!paused)}>
+          {paused ? m.library_archive_recovery_resume() : m.library_archive_recovery_pause()}
+        </Button>
+      </div>
+      <p className="max-w-prose text-muted-foreground">{m.library_archive_recovery_pause_help()}</p>
+    </div>
+  );
+}
+
+function ConflictRead({ journey, busy }: { journey: ArchiveCollectionRecoveryJourney; busy: boolean }) {
+  const [attempted, setAttempted] = useState(false);
+  useVisibleRead(journey, !attempted && !busy ? 0 : null, () => {
+    setAttempted(true);
+    void journey.refreshConflict();
+  });
+  if (!attempted || busy) return <p role="status">{m.discovery_loading()}</p>;
+  return (
+    <Button variant="outline" className={actionClass} type="button" onClick={() => void journey.refreshConflict()}>
+      {m.library_archive_recovery_refresh()}
+    </Button>
+  );
+}
+
 function RecoverySession({ visit }: { visit: RecoveryVisit }) {
   const port = useArchiveCollectionRecoveryPort(visit);
   const journeyRef = useRef<ArchiveCollectionRecoveryJourney | null>(null);
@@ -108,6 +151,27 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
     Boolean(snapshot.uploadId) &&
     !terminalStage &&
     !['complete', 'partial', 'cancelled', 'expired'].includes(snapshot.status?.state ?? '');
+  const needOutcomes =
+    snapshot.stage === 'results' &&
+    !snapshot.checkpoint &&
+    !snapshot.outcomesPage &&
+    !snapshot.notice &&
+    !snapshot.busy &&
+    !snapshot.readRetry &&
+    !locked;
+  useVisibleRead(snapshot.status, needOutcomes ? 0 : null, () => void journey.loadOutcomes());
+  const readDestination =
+    snapshot.stage === 'results' &&
+    snapshot.status?.collectionId &&
+    !locked &&
+    ['complete', 'partial', 'cancelled'].includes(snapshot.status.state) &&
+    !snapshot.busy &&
+    !snapshot.receivingWindow.request;
+  useVisibleRead(
+    snapshot.status?.collectionId,
+    readDestination ? 0 : null,
+    () => void journey.readReceivingCollection(),
+  );
   const returnLink = (
     <a className={buttonVariants({ variant: 'link', className: actionClass })} href={localizeHref('/library')}>
       {m.library_archive_recovery_return_library()}
@@ -211,18 +275,16 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
         {m.library_archive_recovery_open_review()}
       </Button>
     ) : snapshot.stage === 'conflict' ? (
-      <Button
-        variant="outline"
-        className={actionClass}
-        type="button"
-        disabled={snapshot.busy || locked}
-        onClick={() => touch(journey.refreshConflict())}
-      >
-        {m.library_archive_recovery_refresh()}
-      </Button>
+      <ConflictRead journey={journey} busy={snapshot.busy || locked} />
     ) : snapshot.stage === 'results' && snapshot.status ? (
       <>
-        {snapshot.status.state === 'applying' ? (
+        {snapshot.checkpoint ? (
+          <RecoveryBatchControls snapshot={snapshot} journey={journey} />
+        ) : snapshot.status.state === 'applying' &&
+          !snapshot.status.cancelRequested &&
+          snapshot.status.confirmation?.reviewId === snapshot.review?.review?.reviewId &&
+          snapshot.status.confirmation?.digest &&
+          snapshot.status.confirmation.digest === snapshot.review?.review?.digest ? (
           <Button
             type="button"
             variant="outline"
@@ -233,15 +295,17 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             {m.library_archive_recovery_apply_next({ commands: RECOVERY_APPLY_COMMANDS })}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={actionClass}
-          disabled={snapshot.busy || locked || Boolean(snapshot.readRetry)}
-          onClick={() => touch(journey.loadOutcomes())}
-        >
-          {m.library_archive_recovery_read_outcomes()}
-        </Button>
+        {!snapshot.checkpoint && snapshot.notice && !snapshot.readRetry && !locked && (
+          <Button
+            type="button"
+            variant="outline"
+            className={actionClass}
+            disabled={snapshot.busy}
+            onClick={() => touch(journey.loadOutcomes())}
+          >
+            {m.library_archive_recovery_read_outcomes()}
+          </Button>
+        )}
       </>
     ) : null;
 
@@ -350,7 +414,12 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             onTarget={(sourceId, target) => journey.setTarget(sourceId, target)}
             onPresentationKind={(kind) => journey.setPresentationKind(kind)}
             onSubmit={() => touch(journey.reviewSelection())}
-            onApply={() => touch(journey.apply())}
+            onApply={(scope) => {
+              void journey.apply(scope).then(() => {
+                if (!visit.current() || document.activeElement !== document.body) return;
+                document.getElementById('recovery-results-title')?.focus({ preventScroll: true });
+              });
+            }}
           />
         </div>
       ) : null}
@@ -368,6 +437,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
           <ArchiveRecoveryResults
             status={snapshot.status}
             targets={snapshot.targets}
+            pendingBatch={!!snapshot.checkpoint}
             page={snapshot.outcomesPage}
             receiving={snapshot.receiving}
             busy={snapshot.busy || locked || Boolean(snapshot.readRetry)}
@@ -418,15 +488,17 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
               {m.library_archive_recovery_edit_selection()}
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control justify-self-start"
-            disabled={snapshot.busy || locked}
-            onClick={() => touch(journey.readStatus())}
-          >
-            {m.library_archive_recovery_read_status()}
-          </Button>
+          {!snapshot.checkpoint && snapshot.status.state !== 'complete' && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control justify-self-start"
+              disabled={snapshot.busy || locked}
+              onClick={() => touch(journey.readStatus())}
+            >
+              {m.library_archive_recovery_read_status()}
+            </Button>
+          )}
           {['complete', 'partial', 'cancelled'].includes(snapshot.status.state) ? (
             <Button
               type="button"
