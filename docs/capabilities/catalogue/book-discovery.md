@@ -86,16 +86,11 @@ and target disclosure in the actual Context and pinned release. Keep qualifiers 
 statement. Descendants require explicit selection and complete scheme closure. Exclude
 spoiler-gated evidence from default shortcuts, totals and ordering.
 
-**Same-year Editions on page two.** [Disambiguate](../../../apps/web/src/features/pages/catalogue-list-context/editions.ts)
-identical titles with current descriptions in the title language, then short IDs. On Back,
-[Search](../../../apps/web/src/search/results.md#return-focus-to-the-right-occurrence) rechecks
-the exact link or focuses Results, including empty or refused continuations. A [configured return](book-discovery-queries.md#a-bounded-native-page)
-matches section, row and destination. Keep the filters on loss. For browser Back from an
-ordinary Work, Edition or Game in a Zone, a [one-entry hint](../../../apps/web/src/zones/reading-origin.ts)
-can match the next or previous admitted member of the same list. Show the missing-row message
-even when a neighbor receives focus. Without a match, focus the surviving section. Repeated
-placements, chapter links and editorial selections require the exact occurrence.
-A failed read alone cannot prove withdrawal.
+**Same-year Editions on page two.** [Distinguish namesakes](../../../apps/web/src/features/pages/catalogue-list-context/editions.ts)
+by title-language description, then short ID. On Back, [Search](../../../apps/web/src/search/results.md#return-focus-to-the-right-occurrence)
+rechecks the link or focuses Results, even on an empty or refused continuation.
+A [Zone return](book-discovery-queries.md#a-bounded-native-page) keeps filters and can
+locate a surviving neighbor. Only a successful read establishes withdrawal.
 
 ### Choosing a printing in a Zone
 
