@@ -31,6 +31,12 @@ backup. On another computer import into local history, preview the destination a
 the game closed. Preserve conflicting versions. A Subject alone never selects a target. Keep programs,
 credentials, unrelated files and local path names out of portable metadata.
 
+## Prototype local game services
+
+Developers can [play a sample and download the SDK](game-sandbox.md) in Studio on Web or Desktop.
+Try device saves, offline event delivery, custom statistics, achievements and personal leaderboards.
+Practice runs have no public ranking or account transfer.
+
 ## Games that request saves
 
 A developer with a dedicated HTTPS origin can integrate the [browser SDK](game-save-sdk.md). The player's

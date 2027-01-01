@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { accountDraftDocument } from './account-port';
@@ -56,6 +56,8 @@ import { hostedBookAnchor, hostedOwnerBookHref } from './hosted-inventory';
 import { HostedWithdrawalEntry } from './hosted-withdrawal-entry';
 import { StudioMessage, StudioPreparing } from './visit-state';
 import type { StudioSearch } from './visit-search';
+
+const GameSandbox = lazy(() => import('./game-sandbox'));
 
 export default function StudioVisit({
   search,
@@ -134,6 +136,16 @@ export default function StudioVisit({
         csrfToken={csrfToken}
         locale={locale}
       />
+    );
+  }
+  if (search.section === 'game') {
+    if (!accountId) return <StudioMessage message={m.studio_authorization_changed({}, { locale })} />;
+    return (
+      <CreatorCenter section="game">
+        <Suspense fallback={<p role="status">{m.studio_workspace_loading({}, { locale })}</p>}>
+          <GameSandbox accountId={accountId} locale={locale} />
+        </Suspense>
+      </CreatorCenter>
     );
   }
   const section = search.books
