@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { answerPolicyFixture } from '../../../kernel/fake/answer-policy';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -155,10 +156,36 @@ export const AnswerConflict: Story = {
       visitor="Signed In"
       accountId={realmSettingsOwnerId}
       credentialMode="session"
-      prepareFixture={() => answerPolicyFixture(true)}
+      prepareFixture={() => {
+        const dispose = prepareStoryServerRequests();
+        const finish = answerPolicyFixture(true);
+        return () => {
+          finish();
+          dispose();
+        };
+      }}
       path={`${manage}?section=community`}
     />
   ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const policy = await view.findByRole('combobox', { name: m.board_answer_setting() });
+    await userEvent.click(policy);
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('option', { name: m.board_answer_questions() }),
+    );
+    await userEvent.click(view.getByRole('button', { name: m.board_answer_save() }));
+    await expect(await view.findByText(m.access_review_current() + ' · ' + m.board_answer_all())).toBeVisible();
+    await expect(view.getByRole('combobox', { name: m.board_answer_setting() })).toHaveTextContent(
+      m.board_answer_questions(),
+    );
+    await expect(view.getByRole('button', { name: m.board_answer_save() })).toBeEnabled();
+    await userEvent.click(view.getByRole('button', { name: m.action_cancel() }));
+    await expect(view.getByRole('combobox', { name: m.board_answer_setting() })).toHaveTextContent(
+      m.board_answer_all(),
+    );
+  },
 };
 
 export const ReportsOnly: Story = {
