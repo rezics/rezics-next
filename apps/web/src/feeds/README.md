@@ -162,3 +162,18 @@ two link reads and five detail reads. Keep only the hashed source key and two na
 never link metadata. Use the exact release identity for overlap and its publication day for order.
 The release link on a game activity leads to the underlying release directory. Studio credit
 feeds remain previews.
+
+## Game announcements and player discussions
+
+For each Subject discussion show the actual place and the admitted opening author. A publication
+earns **Official** only for the followed Subject whose designated Realm currently approves that
+direct link on this exact opening revision. The field name identifies the approval, for instance
+“Patch notes”. Editing the opening, withdrawing the designation or losing access to classification
+evidence removes the badge on the next read. A player discussion in the same Realm gets no badge
+from the Realm alone. The subscription link opens that exact approval filter in the Realm.
+Use Saved views to subscribe separately. The subscription follows the chosen Realm option even
+if the Realm later loses its designation.
+
+One social page can check at most five distinct Realm designations for a Subject and at most five
+exact classification records, sharing each designation across that Subject's rows. No audience
+expansion or directory walk. Missing evidence leaves the ordinary post readable.

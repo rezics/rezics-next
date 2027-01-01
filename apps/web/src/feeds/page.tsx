@@ -1,3 +1,4 @@
+import { managedHref } from '../community/realm-community/managed-address';
 import { subjectViewHref } from '../subject/subject-href';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChapterStatus, useChapterStatus } from './chapter-status';
@@ -324,6 +325,34 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
   );
 }
 
+export function DiscussionAttribution({ source }: { source: FeedSource }) {
+  const publication = source.publication;
+  if (!publication) return null;
+  const { author, place, realmId, delegated, approved } = publication;
+  const home = realmId && `/${getLocale()}/realms/${encodeURIComponent(realmId)}`;
+  return (
+    <span className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+      {author && <bdi className="font-medium">{author}</bdi>}
+      {delegated && <span className="text-muted-foreground">{m.publishing_byline()}</span>}
+      {home ? <a href={home} className="underline"><bdi>{place}</bdi></a> : <bdi>{place}</bdi>}
+      {home && approved && (
+        <>
+          <span className="font-medium text-primary">
+            {m.subject_discussion_realm_official()} · <bdi>{approved.field}</bdi>
+          </span>
+          <a
+            href={managedHref(home, { filters: approved.choice })}
+            className="ui-touch-target underline"
+            aria-description={m.rcv_private()}
+          >
+            {m.rcv_title()} · {m.rcv_start()}
+          </a>
+        </>
+      )}
+    </span>
+  );
+}
+
 function SourceContext({ source, followingOnly = false }: { source: FeedSource; followingOnly?: boolean }) {
   const labels = {
     author: m.realm_question_author(),
@@ -415,6 +444,7 @@ function Entry({
         </a>
       )}
       <SourceContext source={source} followingOnly={followingOnly} />
+      <DiscussionAttribution source={source} />
       {source.type === 'schema:VideoGame' && (item.event === 'releases' || item.event === 'updates') && (
         <a className="ui-touch-target underline" href={subjectViewHref({ id: source.id, label: source.title }, getLocale(), 'editions')}>
           {m.feeds_releases()}

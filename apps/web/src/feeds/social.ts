@@ -7,7 +7,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { isPublicationScopeId } from '../threads/publication-scope';
 import { threadLocation } from '../threads/thread-href';
 import { issuePassage, searchable, type PassagePlace } from './issue-passage';
-import type { FeedDefinition, FeedEntry, FeedSource } from './model';
+import type { DiscussionPublication, FeedDefinition, FeedEntry, FeedSource } from './model';
 
 const limit = 5;
 type Thread = PublicationThreadsResponse['threads'][number];
@@ -122,14 +122,66 @@ export async function readSocialEntries(
       case 'subject': {
         const query = { kind: 'discussion', limit: String(limit) } as const;
         const { entries } = page(await client.subjects({ id }).community.get({ query, fetch }));
-        return entries.flatMap((row) =>
-          row.kind === 'discussion' &&
-          row.context.subject.id === id &&
-          row.context.place.id === row.thread.placeId &&
-          row.thread.kind === 'discussion'
-            ? opening(locale, row.thread, 'discussions', row.publishedAt)
-            : [],
-        );
+        if (entries.length > limit) throw new Error('Oversize discussion page');
+        const designations = new Map<string, Promise<boolean>>();
+        function official(realmId: string) {
+          let lookup = designations.get(realmId);
+          if (!lookup) {
+            lookup = client.subjects({ id })['community-realms'].get({ query: { realmId }, fetch })
+              .then((result) => {
+                const [realm] = result.data?.realms ?? [];
+                return result.status === 200 && realm?.id === realmId && realm.official === true;
+              });
+            designations.set(realmId, lookup);
+          }
+          return lookup;
+        }
+        const items: FeedEntry[] = [];
+        for (const row of entries) {
+          if (row.kind !== 'discussion' || row.context.subject.id !== id ||
+              row.context.place.id !== row.thread.placeId || row.thread.kind !== 'discussion') continue;
+          const [item] = opening(locale, row.thread, 'discussions', row.publishedAt);
+          if (!item) continue;
+          const place = row.context.place;
+          const author = row.thread.card?.authors?.openingPost;
+          const identity = author?.state === 'current' ? author.identity : undefined;
+          const authorName = identity?.handle ? '@' + identity.handle : identity?.displayName;
+          const publication: DiscussionPublication = {
+            place: place.kind === 'realm' ? place.title : m.review_rating_global({}, { locale: locale as Locale }),
+            ...(place.kind === 'realm' ? { realmId: place.id } : {}),
+            ...(authorName ? { author: authorName } : {}),
+            ...(row.thread.firstPost.publishedByDelegate ? { delegated: true } : {}),
+          };
+          // A designated place may also host player conversations. Only a manager's approval
+          // of the direct Subject link on this exact opening attests the current text.
+          if (place.kind === 'realm' && realmPlace(place.id) && (row.source === 'direct' || row.source === 'both') && row.thread.firstPost.revisionId) {
+            try {
+              const realmId = place.id;
+              if (await official(realmId)) {
+                const result = await client.realms({ realmId }).discussionClassifications.get({
+                  query: { threadId: row.thread.id }, fetch,
+                });
+                const evidence = result.data;
+                const thread = evidence?.thread;
+                if (result.status === 200 && evidence?.realmId === realmId && thread?.id === row.thread.id &&
+                    thread.boardId === row.thread.boardId && thread.openingRevisionId === row.thread.firstPost.revisionId) {
+                  for (const field of evidence.fields) {
+                    if (field.source !== 'approval') continue;
+                    const option = field.options.find((choice) => choice.subjectId === id && thread.choices.includes(choice.id));
+                    if (!option) continue;
+                    publication.approved = { field: field.name, choice: option.id };
+                    break;
+                  }
+                }
+              }
+            } catch {
+              signal.throwIfAborted();
+              // Optional evidence may disappear while the ordinary discussion remains readable.
+            }
+          }
+          items.push({ ...item, publication });
+        }
+        return items;
       }
       case 'realm': {
         const query = { kind: 'discussion', sort: 'newest', limit } as const;

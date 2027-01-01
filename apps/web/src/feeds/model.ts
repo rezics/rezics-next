@@ -15,7 +15,16 @@ export type EventKind = FeedDefinition['events'][number];
 
 type Credit = 'author' | 'publisher' | 'developer';
 
+export type DiscussionPublication = {
+  place: string;
+  realmId?: string;
+  author?: string;
+  delegated?: true;
+  approved?: { field: string; choice: string };
+};
+
 export type FeedSource = {
+  publication?: DiscussionPublication;
   roles?: SourceKind[];
   credits?: Credit[];
   id: string;
@@ -30,6 +39,7 @@ export type FeedSource = {
 };
 
 export type FeedEntry = {
+  publication?: DiscussionPublication;
   id: string;
   event: EventKind;
   title: string;
@@ -41,7 +51,7 @@ export type FeedEntry = {
   credits?: Credit[];
 };
 
-export type Activity = Omit<FeedEntry, 'credits'> & { source: FeedSource; also?: FeedSource[] };
+export type Activity = Omit<FeedEntry, 'credits' | 'publication'> & { source: FeedSource; also?: FeedSource[] };
 // Reopen the same source and link page before using a publication cursor. No titles or links survive a visit.
 export type BookPosition = {
   source: string;

@@ -300,10 +300,14 @@ export async function readFeedPage(
           if ('versions' in result.value.next) (next.games ??= []).push(result.value.next);
           else (next.books ??= []).push(result.value.next);
         }
-        for (const { credits, ...entry } of result.value.entries) {
+        for (const { credits, publication, ...entry } of result.value.entries) {
           // Channel reads check the actual author ID. Discussion subjects and Realms are context only.
           const roles = entry.event === 'posts' || entry.event === 'replies' ? ['author' as const] : credits;
-          const source = roles ? { ...row.current, credits: roles } : row.current;
+          const source = {
+            ...row.current,
+            ...(roles ? { credits: roles } : {}),
+            ...(publication ? { publication } : {}),
+          };
           page.entries.push({ ...entry, source });
         }
       }
