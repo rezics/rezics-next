@@ -35,6 +35,7 @@ import { verifiedGameFile } from './downloads.ts';
 import { gameIndex, matchesGameFile, replaceGameFiles, stageGameArchive, verifyGameEntry } from './game-files.ts';
 import type { GameSource } from './reuse.ts';
 import { selectedTransfer } from './storage.ts';
+import { requireRepairSpace } from './space.ts';
 
 const repairFolder = '.open-source-repair';
 const releasePageSize = 25;
@@ -474,6 +475,7 @@ export class OpenSourceGames {
           artifact,
         });
       }
+      await requireRepairSpace(root, artifact, join(root, gameIndex), signal);
       return await installRepair();
     } finally {
       await rm(staging, { recursive: true, force: true });

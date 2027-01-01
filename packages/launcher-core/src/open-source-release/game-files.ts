@@ -145,6 +145,21 @@ export async function* gameBlocks(index: string, artifact: OpenSourceArtifact, s
   for await (const record of indexRecords(index, artifact, signal)) if ('offset' in record) yield record;
 }
 
+/** One allocation per regular file and one initial block for each distinct directory. */
+export async function gameAllocation(index: string, artifact: OpenSourceArtifact, unit: bigint, signal?: AbortSignal) {
+  let blocks = 1n;
+  let previous: string[] = [];
+  for await (const file of indexRecords(index, artifact, signal)) {
+    if (!('path' in file)) continue;
+    const directory = file.path.split('/').slice(0, -1);
+    let common = 0;
+    while (common < directory.length && directory[common] === previous[common]) common++;
+    blocks += BigInt(directory.length - common) + (BigInt(file.size) + unit - 1n) / unit;
+    previous = directory;
+  }
+  return blocks * unit;
+}
+
 export async function* gameFiles(home: string, artifact: OpenSourceArtifact, signal?: AbortSignal) {
   if (!artifact.payload) {
     yield { path: gameEntryName(artifact.platform), size: artifact.size, sha256: artifact.sha256 };

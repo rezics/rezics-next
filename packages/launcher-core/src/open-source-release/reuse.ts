@@ -59,6 +59,31 @@ async function verifiedBlock(handle: FileHandle, buffer: Buffer, offset: number,
   if (createHash('sha256').update(bytes).digest('hex') === sha256) return bytes;
 }
 
+// Only inspect ranges after a whole-file mismatch. Adjacent bad blocks share one
+// request. A valid range is never written again, even when it follows a damaged prefix.
+export async function repairGameBlocks(
+  index: string,
+  artifact: OpenSourceArtifact,
+  handle: FileHandle,
+  replace: (start: number, end: number) => Promise<boolean>,
+  signal?: AbortSignal,
+) {
+  const buffer = Buffer.allocUnsafe(blockBytes);
+  let first: number | undefined;
+  let changed = false;
+  for await (const { offset, size, sha256 } of gameBlocks(index, artifact, signal)) {
+    signal?.throwIfAborted();
+    if (!(await verifiedBlock(handle, buffer, offset, size, sha256))) {
+      first ??= offset;
+    } else if (first !== undefined) {
+      if (!(await replace(first, offset))) return false;
+      first = undefined;
+      changed = true;
+    }
+  }
+  return first === undefined ? changed : replace(first, artifact.size);
+}
+
 async function openSource(source: LocalArchive, db: DatabaseSync, signal?: AbortSignal) {
   const info = await partialInfo(source.archive);
   if (!info?.size) return;

@@ -1,5 +1,4 @@
 import type {
-  PackageInstallSpace,
   OpenSourceDownload,
   OpenSourceReleaseReview,
   PackageInstallControl,
@@ -7,17 +6,25 @@ import type {
 } from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import { nativeBuildIdentity } from '@rezics/launcher-contract';
-import { mkdir, opendir, rename, statfs, unlink } from 'node:fs/promises';
+import { mkdir, opendir, rename, unlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import * as v from 'valibot';
 import { openSourceArtifactIdentitySchema, releaseRef } from '../catalog.ts';
 import { instanceFolder } from '../instance-files.ts';
-import { reportPackageInstall, volumeDirectory } from '../installed.ts';
+import { reportPackageInstall } from '../installed.ts';
 import { fileInfo, reclaimLocalTree } from '../storage.ts';
 import { downloadGame, partialInfo, type TransferProgress } from './partial.ts';
-import { localArchive, reuseGameBlocks, reuseWholeFile, verifiedGameFile, type GameSource } from './reuse.ts';
+import {
+  localArchive,
+  repairGameBlocks,
+  reuseGameBlocks,
+  reuseWholeFile,
+  verifiedGameFile,
+  type GameSource,
+} from './reuse.ts';
 import { gameIndex } from './game-files.ts';
+import { gameSpace, requireGameSpace } from './space.ts';
 
 export { verifiedGameFile };
 const pageSize = 25;
@@ -60,32 +67,6 @@ function revision(key: string, generation: string, ...files: (PartialInfo | unde
       ].join(':'),
     )
     .digest('hex');
-}
-
-async function spaceFor(
-  path: string,
-  target: string,
-  artifact: Descriptor['artifact'],
-  retained: number,
-): Promise<PackageInstallSpace> {
-  try {
-    const [volume, installation] = await Promise.all([volumeDirectory(path), volumeDirectory(target)]);
-    if (volume.device !== installation.device) return { status: 'different-volume' };
-    const { bsize, bavail } = await statfs(volume.path, { bigint: true });
-    if (bsize <= 0n) return { status: 'unavailable' };
-    // The verified recovery file and an independent playable copy coexist, even without reflinks.
-    const blocks = (BigInt(artifact.size) + bsize - 1n) / bsize;
-    const index = (BigInt(artifact.payload?.size ?? 0) + bsize - 1n) / bsize;
-    const required = ((blocks + index) * 2n - BigInt(Math.min(retained, artifact.size)) / bsize) * bsize;
-    const available = bavail > 0n ? bavail * bsize : 0n;
-    return {
-      status: available < required ? 'insufficient' : 'ready',
-      requiredBytes: String(required),
-      availableBytes: String(available),
-    };
-  } catch {
-    return { status: 'unavailable' };
-  }
 }
 
 // The host owns one profile exclusively. Within it a transfer and a discard must never
@@ -189,11 +170,20 @@ export class GameDownloads {
 
   async preview(review: Offer) {
     const key = keyFor(describe(review));
-    const info = (await this.folder()) ? await partialInfo(this.file(key)) : undefined;
+    const [info, index] = (await this.folder())
+      ? await Promise.all([partialInfo(this.file(key)), partialInfo(this.file(key) + '.index')])
+      : [];
     const retained = Number(info?.size ?? 0n);
     return {
       ...(retained > 0 && { retainedBytes: retained }),
-      space: await spaceFor(this.directory, this.stages, review.artifact, retained),
+      ...(index?.size ? { retainedIndexBytes: Number(index.size) } : {}),
+      space: await gameSpace({
+        download: this.directory,
+        target: this.stages,
+        artifact: review.artifact,
+        retained: info?.size ?? 0n,
+        retainedIndex: index?.size ?? 0n,
+      }),
     };
   }
 
@@ -299,11 +289,18 @@ export class GameDownloads {
     return this.exclusive(key, async (path) => {
       await this.folder(true);
       const info = await partialInfo(path);
-      const target = repairInstanceId ? join(this.root, repairInstanceId) : this.stages;
-      const space = await spaceFor(this.directory, target, entry.artifact, Number(info?.size ?? 0n));
-      if (space.status === 'different-volume') throw new Error('The game and its download must be on the same volume.');
-      if (space.status === 'insufficient')
-        throw new Error('Free more space for the game and its recovery copy, then resume the download.');
+      const index = path + '.index';
+      const manifest = payload ? await partialInfo(index) : undefined;
+      const capacity = {
+        download: this.directory,
+        target: repairInstanceId ? (source?.home ?? join(this.root, repairInstanceId)) : this.stages,
+        artifact: review.artifact,
+        repair: !!repairInstanceId,
+        retained: info?.size ?? 0n,
+        retainedIndex: manifest?.size ?? 0n,
+        signal,
+      };
+      requireGameSpace(await gameSpace(capacity));
       signal?.throwIfAborted();
       await this.query(true, (db) =>
         db
@@ -311,38 +308,36 @@ export class GameDownloads {
           .run(key, randomUUID(), JSON.stringify(entry)),
       );
       try {
-        const index = path + '.index';
         if (payload) {
-          await downloadGame(
-            index,
-            await partialInfo(index),
-            payload,
-            fetcher,
+          await downloadGame(index, manifest, payload, fetcher, {
             signal,
             report,
-            control?.receiveBytes,
-            source?.transfer
-              ? (file) => reuseWholeFile(file, join(source.home, gameIndex), payload, onReuse, signal)
-              : undefined,
-          );
+            receiveBytes: control?.receiveBytes,
+            reuse:
+              source && (source.transfer || repairInstanceId)
+                ? (file) => reuseWholeFile(file, join(source.home, gameIndex), payload, onReuse, signal)
+                : undefined,
+          });
+          // The verified index now tells us how many filesystem blocks the expanded tree requires.
+          requireGameSpace(await gameSpace({ ...capacity, retainedIndex: BigInt(payload.size), verifiedIndex: index }));
           readingIndex = false;
           reusedBytes = 0;
         }
-        await downloadGame(
-          path,
-          info,
-          review.artifact,
-          fetcher,
+        await downloadGame(path, info, review.artifact, fetcher, {
           signal,
           report,
-          control?.receiveBytes,
-          payload && source
-            ? (file) =>
-                reuseGameBlocks(file, index, review.artifact, localArchive(source, index), fetcher, onReuse, signal)
-            : source?.transfer
-              ? (file) => reuseWholeFile(file, join(source.home, verifiedGameFile), review.artifact, onReuse, signal)
-              : undefined,
-        );
+          receiveBytes: control?.receiveBytes,
+          repair: payload
+            ? (handle, replace) => repairGameBlocks(index, review.artifact, handle, replace, signal)
+            : undefined,
+          reuse:
+            payload && source
+              ? (file) =>
+                  reuseGameBlocks(file, index, review.artifact, localArchive(source, index), fetcher, onReuse, signal)
+              : source?.transfer
+                ? (file) => reuseWholeFile(file, join(source.home, verifiedGameFile), review.artifact, onReuse, signal)
+                : undefined,
+        });
         const result = await stage(path);
         if (payload) await unlink(index).catch(() => {});
         return result;

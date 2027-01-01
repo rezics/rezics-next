@@ -1,4 +1,5 @@
 import { artifactSources } from '@rezics/distribution/artifacts';
+import { maxGameSubmissionBytes } from '@rezics/launcher-contract';
 import { constants } from 'node:fs';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -7,11 +8,12 @@ import * as v from 'valibot';
 import { openSourceArtifactSchema } from '../catalog.ts';
 import { gameFiles, gameIndex, matchesGameFile, stageGameArchive } from './game-files.ts';
 import { downloadGame, partialInfo } from './partial.ts';
-import { reuseGameBlocks, verifiedGameFile } from './reuse.ts';
+import { repairGameBlocks, reuseGameBlocks, verifiedGameFile } from './reuse.ts';
 
 async function loadArchive(archive: string, pin: string) {
   const descriptor = await partialInfo(pin);
-  if (!descriptor || descriptor.size > 128n * 1024n) throw new Error('Choose one game:pack JSON output file.');
+  if (!descriptor || descriptor.size > BigInt(maxGameSubmissionBytes))
+    throw new Error('Choose one game:pack JSON output file.');
   const artifact = v.parse(openSourceArtifactSchema, JSON.parse(await readFile(pin, 'utf8')));
   if (!artifact.payload) throw new Error('Choose a game ZIP with a file index.');
   artifactSources(artifact);
@@ -57,21 +59,16 @@ export async function inspectGame(archive: string, pin: string, previous?: { arc
     let verified = archive;
     if (prior) {
       verified = join(work, verifiedGameFile);
-      await downloadGame(
-        verified,
-        undefined,
-        artifact,
-        fetcher,
-        undefined,
-        undefined,
-        async (bytes) => {
+      await downloadGame(verified, undefined, artifact, fetcher, {
+        receiveBytes: async (bytes) => {
           fetchedBytes += bytes;
         },
-        (file) =>
+        repair: (handle, replace) => repairGameBlocks(index, artifact, handle, replace),
+        reuse: (file) =>
           reuseGameBlocks(file, index, artifact, prior, fetcher, (bytes) => {
             reusedBytes += bytes;
           }),
-      );
+      });
     }
     await stageGameArchive(verified, work, artifact);
     for await (const file of gameFiles(work, artifact)) {

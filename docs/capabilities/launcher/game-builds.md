@@ -67,9 +67,16 @@ index and writes matching bytes to a new file. Missing ranges can be requested
 together. A missing or damaged source falls back to the approved publisher files.
 Only the completed ZIP digest can authorize extraction. Reuse reduces network traffic.
 It still requires a separate, verified copy of the new build and disk space for staging.
+The initial space estimate assumes an expanded game as large as the archive. After
+reading the index, Library counts the disk blocks needed for individual files and
+directories. For a repair on another drive it checks both volumes. A game can still
+run out of space if storage usage changes while the transfer is in progress.
 
 Pause or reopen the [download](tasks.md#resume-a-game-download) to reuse its retained
-prefix. The old installation remains independent. Repair can work offline from the
+prefix. If the complete archive fails verification, Library compares ranges with
+the pinned index, requests adjacent damaged ranges together, and repeats the full
+digest check. It can fall back to a full download when range recovery fails.
+The old installation remains independent. Repair can work offline from the
 verified ZIP and index. It replaces declared files only, leaving saves and other player
 files in place. An unavailable index or recovery file requires the original release
 to be available for online repair. A different version is a new installation.

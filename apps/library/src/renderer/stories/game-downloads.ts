@@ -29,6 +29,7 @@ export function voyageReview(bytes: number, saved = voyage): OpenSourceReleaseRe
   const url = 'https://downloads.example.org/voyage' + (payload ? '.zip' : '.exe');
   const artifact = { ...build, url, ...(payload && { payload: { ...payload, url: url + '.index' } }) };
   return {
+    ...(saved.indexBytes && { retainedIndexBytes: saved.indexBytes }),
     package: { id: packageId, title, publisher: 'Tidewater Studio', summary: '', kind: 'native-game' },
     release: {
       packageId,

@@ -42,6 +42,7 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     let wire = 0;
     let ranges = 0;
     let offline = false;
+    let damagedRangeBytes = 0;
     const fetcher = (async (input, init) => {
       if (offline) throw new Error('Offline');
       const url = new URL(String(input));
@@ -51,12 +52,19 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
       const range = /^bytes=(\d+)-(\d*)$/u.exec(new Headers(init?.headers).get('Range') ?? '');
       if (!range) {
         wire += bytes.length;
+        if (url.pathname === '/dawn.zip') {
+          // A bad first map block must not cause a second full download.
+          const interrupted = Buffer.from(bytes);
+          interrupted[512] = 1;
+          return new Response(interrupted);
+        }
         return new Response(bytes);
       }
       ranges++;
       const start = Number(range[1]);
       const end = range[2] ? Number(range[2]) : bytes.length - 1;
       const body = bytes.subarray(start, end + 1);
+      if (url.pathname === '/dawn.zip') damagedRangeBytes += body.byteLength;
       wire += body.length;
       return new Response(body, {
         status: 206,
@@ -71,7 +79,9 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
       return games.install({ ...ref, revision });
     }
     const dawn = await install('dawn');
+    expect(damagedRangeBytes).toBe(1024 ** 2);
     wire = 0;
+    ranges = 0;
     const evening = await install('evening');
     expect(wire).toBeLessThan(4096);
     expect(ranges).toBeGreaterThan(0);

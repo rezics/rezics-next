@@ -1,4 +1,5 @@
 import {
+  fillArtifactGap,
   resumeArtifact,
   type PublishedArtifact,
   type ArtifactSource,
@@ -21,6 +22,14 @@ export async function partialInfo(path: string) {
 }
 
 type PartialInfo = Awaited<ReturnType<typeof partialInfo>>;
+type RepairRanges = (handle: FileHandle, replace: (start: number, end: number) => Promise<boolean>) => Promise<boolean>;
+type DownloadOptions = {
+  signal?: AbortSignal;
+  report?: TransferProgress;
+  receiveBytes?: (bytes: number) => Promise<void>;
+  reuse?: (file: PartialGame) => Promise<void>;
+  repair?: RepairRanges;
+};
 
 // A source can answer a range request with the entire file. Keep matching bytes on disk
 // if that response breaks off before catching up with the retained prefix.
@@ -28,21 +37,28 @@ export class PartialGame implements ResumableArtifactFile {
   private compare?: Buffer;
   private origin?: string;
   private lastReport = -Infinity;
+  private attemptedRepair = false;
 
   constructor(
     private readonly handle: FileHandle,
     private readonly path: string,
     private readonly artifact: PublishedArtifact,
     public bytes: number,
-    private readonly signal?: AbortSignal,
-    private readonly report?: TransferProgress,
-    private readonly receiveBytes?: (bytes: number) => Promise<void>,
+    private readonly fetcher: typeof fetch,
+    private readonly options: DownloadOptions,
   ) {}
+
+  private get signal() {
+    return this.options.signal;
+  }
+  private get report() {
+    return this.options.report;
+  }
 
   async write(data: Uint8Array, position: number, source: ArtifactSource) {
     if (position > this.bytes || data.byteLength > this.artifact.size - position)
       throw new Error('Unexpected game download position.');
-    await this.receiveBytes?.(data.byteLength);
+    await this.options.receiveBytes?.(data.byteLength);
     let offset = 0;
     while (offset < data.byteLength && position < this.bytes) {
       this.signal?.throwIfAborted();
@@ -79,11 +95,40 @@ export class PartialGame implements ResumableArtifactFile {
     }
   }
 
-  async verify() {
+  private async matches() {
     this.signal?.throwIfAborted();
     this.report?.('verifying', this.bytes, this.origin);
     await this.handle.sync();
     return (await hashArtifactFile(this.path, this.artifact.size, 'sha256', this.signal)) === this.artifact.sha256;
+  }
+
+  async verify() {
+    if (await this.matches()) return true;
+    if (this.attemptedRepair || !this.options.repair) return false;
+    this.attemptedRepair = true;
+    const replaced = await this.options.repair(this.handle, async (start, end) => {
+      // Keep later good blocks on disk during a repair, even on pause or network loss.
+      // The range has its own write cursor. It cannot truncate the parent download.
+      const cursor = new PartialGame(this.handle, this.path, this.artifact, start, this.fetcher, this.options);
+      return fillArtifactGap(
+        this.artifact,
+        { fetcher: this.fetcher, signal: this.signal },
+        {
+          get bytes() {
+            return cursor.bytes;
+          },
+          write: async (data, position, source) => {
+            if (position !== cursor.bytes || data.length > end - position) throw new Error('Unexpected repair range.');
+            await cursor.write(data, position, source);
+          },
+          reset: async () => {
+            cursor.bytes = start;
+          },
+        },
+        end,
+      );
+    });
+    return replaced && (await this.matches());
   }
 
   async reset() {
@@ -98,12 +143,9 @@ export async function downloadGame(
   previous: PartialInfo,
   artifact: PublishedArtifact,
   fetcher: typeof fetch,
-  signal?: AbortSignal,
-  report?: TransferProgress,
-  receiveBytes?: (bytes: number) => Promise<void>,
-
-  reuse?: (file: PartialGame) => Promise<void>,
+  options: DownloadOptions,
 ) {
+  const { signal, report, reuse } = options;
   signal?.throwIfAborted();
   const flags = constants.O_RDWR | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
   const handle = await open(path, previous ? flags : flags | constants.O_CREAT | constants.O_EXCL, 0o600);
@@ -115,7 +157,7 @@ export async function downloadGame(
       (previous && (previous.dev !== info.dev || previous.ino !== info.ino || previous.size !== info.size))
     )
       throw new Error('The saved game download changed.');
-    const file = new PartialGame(handle, path, artifact, Number(info.size), signal, report, receiveBytes);
+    const file = new PartialGame(handle, path, artifact, Number(info.size), fetcher, options);
     report?.('downloading', file.bytes);
     if (file.bytes < artifact.size) await reuse?.(file);
     await resumeArtifact(artifact, { fetcher, signal }, file);

@@ -505,8 +505,9 @@ export type OpenSourceReleaseReview = {
   package: CatalogPackage;
   release: OpenSourceRelease;
   artifact: OpenSourceArtifact;
-  /** Local observations. Neither is part of the publisher's release revision. */
+  /** Local observations are independent of the publisher's release revision. */
   retainedBytes?: number;
+  retainedIndexBytes?: number;
   space: PackageInstallSpace;
 };
 

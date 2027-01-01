@@ -158,7 +158,13 @@ export function OpenSourceReleaseReviewView({
             {reviewed.artifact.saves ? (
               <>
                 {reviewed.artifact.saves.directory} · {reviewed.artifact.saves.format} ·{' '}
-                {reviewed.artifact.saves.portable ? t('Optional private backups for matching builds', '可选择为匹配的版本备份私人存档', '可選擇為相符的版本備份私人存檔') : t('Local only', '仅保存在本机', '僅儲存在本機')}
+                {reviewed.artifact.saves.portable
+                  ? t(
+                      'Optional private backups for matching builds',
+                      '可选择为匹配的版本备份私人存档',
+                      '可選擇為相符的版本備份私人存檔',
+                    )
+                  : t('Local only', '仅保存在本机', '僅儲存在本機')}
               </>
             ) : (
               t('Local only', '仅保存在本机', '僅儲存在本機')
@@ -217,6 +223,12 @@ export function OpenSourceReleaseReviewView({
                 origins={artifactSources(reviewed.artifact.payload).map((source) => new URL(source.url).origin)}
               />
               <code>SHA-256 · {reviewed.artifact.payload.sha256}</code>
+              {!!reviewed.retainedIndexBytes && (
+                <div>
+                  {t('Saved on this device', '已保存在本机', '已儲存在本機')} ·{' '}
+                  {formatSize(reviewed.retainedIndexBytes)}
+                </div>
+              )}
             </ReviewDetail>
           )}
         </dl>
