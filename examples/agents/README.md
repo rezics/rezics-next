@@ -27,6 +27,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [Collections](../../apps/web/public/agents/skills/rezics-collections/SKILL.md) | [Review one list or filtered result](list-review.md), edit a saved rule and inspect, confirm or reconcile a bulk operation. |
 | [Community](../../apps/web/public/agents/skills/rezics-community/SKILL.md) | [Resume a discussion](discussion-reading.md), manage follows or [review one personal publication](community.md). |
 | [Studio](../../apps/web/public/agents/skills/rezics-studio/SKILL.md) | Compare chapter revisions, edit an outline and prepare a release for author review. |
+| [Pages and Blogs](../../apps/web/public/agents/skills/rezics-blog/SKILL.md) | Browse a publisher’s articles, prepare an exact revision or [approve one change](approval.md#review-a-change) with a scoped connection. |
 | [Changes](../../apps/web/public/agents/skills/rezics-changes/SKILL.md) | Follow scoped updates or [keep a private watch list](watch.md) across sessions. |
 | [Rules](../../apps/web/public/agents/skills/rezics-rules/SKILL.md) | [Edit a recipe](rules.md), preview the effect and approve only the selected change. |
 | [Continuity](../../apps/web/public/agents/skills/rezics-continuity/SKILL.md) | [Start or transfer a review](continuity.md) and inspect its results in the [interactive task desk](task-desk.md). |

@@ -86,7 +86,9 @@ export function Games({
         const reference = saved.get(subjectId);
         const group = peers.get(subjectId);
         const name = title || copies[0]?.name || 'Title unavailable';
-        const label = [name, gameCue(game)].filter(Boolean).join(' · ') + (!title || group ? ' ' + shortenIdentifier(subjectId, group) : '');
+        const label =
+          [name, gameCue(game)].filter(Boolean).join(' · ') +
+          (!title || group ? ' ' + shortenIdentifier(subjectId, group) : '');
         const first = copies[0];
         return (
           <li key={subjectId + '/' + position} className="row-item flex min-w-0 items-start gap-3 py-3">

@@ -14,6 +14,7 @@ export const MANUSCRIPT_ACTIONS: ActionCatalogue = new Map<string, ActionMetadat
 
 export const NATIVE_CONTENT_ACTIONS: ActionCatalogue = new Map<string, ActionMetadata>([
   ...MANUSCRIPT_ACTIONS,
+  ['page:read', { anonymous: true }],
   ['content_favorite:list', { anonymous: false, authority: 'own-account' }],
   ['content_favorite:manage', { anonymous: false, authority: 'own-account' }],
   // Commerce's native Post-sale preparation has no mounted client action.

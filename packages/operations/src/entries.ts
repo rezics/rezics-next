@@ -20,6 +20,7 @@ export const entryPaths = {
   openings: '/openings',
   realms: '/realms/directory',
   zones: '/zones',
+  pages: '/my/pages',
 } as const;
 
 // Existing Desktop keys also appear in startup preferences and installed shortcuts.

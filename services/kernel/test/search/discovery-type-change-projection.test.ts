@@ -19,7 +19,8 @@ import {
   discoveryGenerations,
 } from '../../src/search/generations.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
-import { CREDIT_HOLDER_REFRESH, DISCOVERY_CREDIT_POSITION_ADVANCED } from '../../src/search/query-events.ts';
+import { CREDIT_HOLDER_REFRESH } from '../../src/semantic/events.ts';
+import { DISCOVERY_CREDIT_POSITION_ADVANCED } from '../../src/search/query-events.ts';
 import type { IndexedSubject, SubjectSnapshot } from '../../src/search/source.ts';
 import { DiscoveryVersionCollision } from '../../src/search/write-actions.ts';
 import { createDiscoveryRepairWriter } from '../../src/search/writer-guard.ts';
@@ -685,7 +686,7 @@ test('active creator replay advances an idle Book home once and reopens the enti
     const beforeRefresh = walks;
     const refreshed = await runCommand(pool, { maintenance: true, partition: home }, async () => ({
       value: null,
-      events: [...ids, ids[0]!].map((subject) => ({ type: CREDIT_HOLDER_REFRESH, subject, data: {} })),
+      events: [{ type: CREDIT_HOLDER_REFRESH, data: { subjects: [...ids, ids[0]!] } }],
     }));
     expect(await relay.run(home)).toMatchObject({ position: refreshed.position });
     expect(walks).toBe(beforeRefresh);

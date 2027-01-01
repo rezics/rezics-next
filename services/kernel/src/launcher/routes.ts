@@ -1,3 +1,4 @@
+import { maxGameSubmissionBytes } from '@rezics/launcher-contract';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
@@ -216,7 +217,7 @@ export function launcherDistributionRoutes(
           ...writeDetail('publish'),
           operationId: 'launcher.change_game_channel',
           'x-private-response': true,
-          'x-body-limit': 4096,
+          'x-body-limit': 8192,
         },
       },
       async ({ actor, headers, body, job, session, set, admission, authorizeCommand }) => {
@@ -308,7 +309,7 @@ export function launcherDistributionRoutes(
           ...ownerDetail('submit'),
           operationId: 'launcher.submit_game',
           'x-private-response': true,
-          'x-body-limit': 16384,
+          'x-body-limit': maxGameSubmissionBytes,
         },
       },
       async ({ actor, headers, body, job, session, set, admission, authorizeCommand }) => {
@@ -628,7 +629,8 @@ export function launcherDistributionRoutes(
         params: packageParams,
         body: publishedRelease,
         response: { 201: catalogueRelease, ...failedWrite },
-        detail: { ...writeDetail('publish'), 'x-body-limit': 16_384 },
+        // An approved submission adds the reviewed member's submittedBy field.
+        detail: { ...writeDetail('publish'), 'x-body-limit': maxGameSubmissionBytes + 1024 },
       },
       async ({ actor, headers, params, body, job, session, set, admission, authorizeCommand }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');

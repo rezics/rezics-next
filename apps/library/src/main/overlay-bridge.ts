@@ -79,7 +79,13 @@ export class OverlayBridge {
   async updatePreferences(patch: Partial<OverlayPreferences>): Promise<OverlayPreferences> {
     if (this.#savingPreferences) throw new Error('Wait for the current Overlay settings to save.');
     const next = { ...this.#preferences, ...patch };
-    if (next.enabled === this.#preferences.enabled && next.shortcut === this.#preferences.shortcut)
+    if (
+      next.enabled === this.#preferences.enabled &&
+      next.shortcut === this.#preferences.shortcut &&
+      next.controller?.primary === this.#preferences.controller?.primary &&
+      next.controller?.large === this.#preferences.controller?.large &&
+      next.controller?.overlay === this.#preferences.controller?.overlay
+    )
       return this.preferences();
     const work = this.#savePreferences(next);
     this.#savingPreferences = work;
@@ -152,6 +158,8 @@ export class OverlayBridge {
     let child: ChildProcessWithoutNullStreams;
     try {
       const args = shortcut === defaultOverlayShortcut ? [] : ['--shortcut', shortcut];
+      const { controller } = this.#preferences;
+      if (controller?.overlay) args.push('--controller', controller.primary + (controller.large ? '-large' : ''));
       child = spawn(this.executable, args, { windowsHide: true, stdio: 'pipe' });
     } catch {
       this.#publish({ state: 'failed', reason: 'startup', sessionId, shortcut });

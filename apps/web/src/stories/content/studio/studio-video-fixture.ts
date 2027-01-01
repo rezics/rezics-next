@@ -125,11 +125,13 @@ export function videoExample({
   moderatorOnly,
   savedTransfer,
   contributor,
+  localClip,
 }: {
   interrupt: boolean;
   moderatorOnly: boolean;
   savedTransfer: boolean;
   contributor?: boolean;
+  localClip?: boolean;
 }): VideoClient {
   let freshCut = 340;
   function transferReply(record: VideoSubmission) {
@@ -181,6 +183,11 @@ export function videoExample({
   retained.reservedParts = retained.confirmedParts = retained.confirmedBytes = retained.verifiedParts = 0;
   delete retained.plan;
   delete retained.digest;
+  if (localClip) {
+    retained.actions = ['start', 'edit', 'cancel'];
+    retained.rights.retainMaster = false;
+    retained.title = 'Harbor · Night crossings';
+  }
   const transfer = items[3]!;
   const rejected = items[4]!;
   rejected.subjectId = lastSubmission.id;

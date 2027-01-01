@@ -936,6 +936,7 @@ function MineFollowingPageState({
                         following
                         disabled={!!status}
                         idempotencyKey={follow.idempotencyKey}
+                        removalLabel={follow.targetType === 'page' ? m.blog_reading_library_unfollow() : undefined}
                         menuTitle={m.library_follow_more_actions({ title: actionTitle })}
                         {...(navigation ? { onRemovalUnsettledChange: navigation.removalChanged } : {})}
                         onReview={onReview ? () => onReview(follow.targetId) : undefined}
@@ -987,7 +988,7 @@ function MineFollowingPageState({
         }
         description={sparseKind ? m.following_navigation_more({ kind: sparseKind }) : undefined}
         actions={
-          nextCursor || navigationDisabled ? null : kind !== 'all' && kind !== 'realm_category' ? (
+          nextCursor || navigationDisabled || kind === 'page' ? null : kind !== 'all' && kind !== 'realm_category' ? (
             <FollowingDirectoryLinks kind={kind} locale={locale} />
           ) : (
             <a href={`/${locale}/search`} className={buttonVariants({ variant: 'outline' })}>

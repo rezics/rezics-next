@@ -1,4 +1,9 @@
 SELECT
+  EXISTS(SELECT FROM content.page WHERE route=:route::integer AND owner_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.page_team WHERE account_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.blog_comment WHERE author_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.blog_article WHERE author_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.blog_revision WHERE editor_id=:account_id::uuid) OR
   EXISTS(SELECT 1 FROM content.manuscript WHERE route=:route::integer AND author_account_id=:account_id::uuid
     AND (NOT author_erased OR availability<>'erased')) OR
   EXISTS(SELECT 1 FROM content.manuscript_title_locator WHERE route=:route::integer AND editor_id=:account_id::uuid) OR

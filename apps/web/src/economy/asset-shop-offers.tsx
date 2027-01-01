@@ -50,10 +50,12 @@ export function Terms({
   offer,
   locale,
   labels,
+  sharingNotice = true,
 }: {
   offer: ShopOrder['offer'];
   locale: string;
   labels?: Record<string, string> | undefined;
+  sharingNotice?: boolean;
 }) {
   const { license } = offer;
   const catalogueEntry = (id: string, fallback: string) => {
@@ -74,7 +76,7 @@ export function Terms({
       <div className="space-y-2">
         <p className="font-semibold">{license.name}</p>
         <p className="whitespace-pre-wrap">{license.terms}</p>
-        <p className="text-muted-foreground">{m.economy_shop_sharing_unavailable()}</p>
+        {sharingNotice && <p className="text-muted-foreground">{m.economy_shop_sharing_unavailable()}</p>}
         <EconomyFacts
           entries={[
             [m.economy_shop_commercial(), yesNo(license.commercial)],
@@ -228,11 +230,32 @@ export function ShopOffers({
         <h3 className="font-semibold">
           {checkingRequirements ? m.economy_shop_check_requirements() : m.economy_review_purchase()}
         </h3>
-        {checkingRequirements && <p className="text-sm">{m.economy_shop_missing_price()}</p>}
+        {checkingRequirements && lines && (
+          <div className="space-y-2 text-sm">
+            {lines.some((line) => !line.offer.owned) && (
+              <ul className="space-y-1">
+                {lines
+                  .filter((line) => !line.offer.owned)
+                  .map(({ offer, units: amount }) => (
+                    <li key={offer.id} className="flex justify-between gap-4">
+                      <span className="min-w-0 wrap-anywhere">
+                        <bdi>{offer.title}</bdi> · <bdi>{offer.version}</bdi> · <bdi>{offer.license.name}</bdi>
+                      </span>
+                      <span className="tabular-nums">{units(amount)}</span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+            <p className="font-semibold">
+              {m.economy_shop_total({ amount: units(quote.total) + ' ' + quote.assetId })}
+            </p>
+            <p>{m.economy_shop_missing_price()}</p>
+          </div>
+        )}
         {lines ? (
           <>
             <ul className="divide-y">
-              {lines.map(({ offer, units: amount, required, discount }) => (
+              {lines.map(({ offer, units: amount, required, discount }, index) => (
                 <li key={offer.id} className="space-y-3 py-3">
                   <div className="flex flex-wrap justify-between gap-2 font-semibold">
                     <h4>
@@ -249,7 +272,7 @@ export function ShopOffers({
                       {units(amount)}
                     </span>
                   </div>
-                  <Terms offer={offer} locale={locale} />
+                  <Terms offer={offer} locale={locale} sharingNotice={index === 0} />
                 </li>
               ))}
             </ul>

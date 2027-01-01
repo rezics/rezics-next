@@ -4,6 +4,7 @@ import { BlocksSnapshotSchema, CoreSnapshotSchema, TextSnapshotSchema } from '@r
 import { musicRoutes } from './music/routes.ts';
 import { videoRoutes } from './video/routes.ts';
 import type { VideoDependencies } from './video/operations.ts';
+import { pageRoutes } from './pages/routes.ts';
 import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
 import { contentRoutes, likeRoutes, subjectReactionRoutes } from './routes.ts';
@@ -52,6 +53,7 @@ export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], depen
   tableRoutes(app, dependencies.content);
   revisionDisclosureRoutes(app, dependencies.content);
   knowledgeCollaborationRoutes(app, dependencies.content);
+  pageRoutes(app, dependencies.content);
   benchmarkRoutes(app, dependencies.content);
   conversationRoutes(app, dependencies.content);
   favoriteRoutes(app, dependencies.content);
@@ -76,6 +78,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof memoRoutes> &
   ReturnType<typeof tableRoutes> &
   ReturnType<typeof knowledgeCollaborationRoutes> &
+  ReturnType<typeof pageRoutes> &
   ReturnType<typeof benchmarkRoutes> &
   ReturnType<typeof conversationRoutes> &
   ReturnType<typeof noticeRoutes> &
@@ -87,6 +90,7 @@ export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof musicRoutes> &
   ReturnType<typeof videoRoutes>;
 
+export { readFollowablePage } from './pages/follow-target.ts';
 export { prepareContentHttpValidators } from './routes.ts';
 
 /** HTTP composition reads the same declaration as the worker: events, operations, permissions, work,

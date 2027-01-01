@@ -77,7 +77,7 @@ platform custody. Account erasure covers both active and retained private materi
 
 ## Venue withdrawal and content deletion
 
-Removing a Space or Realm withholds reads that depend on its current container. Withdrawing a Realm publication
+Removing a [Realm, Page or Zone](../../products/model.md#spaces) withholds reads that depend on that product. Withdrawing a Realm publication
 or unmounting a Zone source also closes the affected scoped read. Each remaining route requires its own current
 authority. Erasure of the referenced content requires a separate authorized command through its owning module.
 [Container removal and binding fences](../../../services/kernel/src/community/docs/erasure.md#realm-removal-and-binding-fences) ·

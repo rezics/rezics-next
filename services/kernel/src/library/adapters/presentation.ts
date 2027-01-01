@@ -188,6 +188,7 @@ export function createNativeLibraryPresentation(ports: NativeLibraryPresentation
         deadline: number;
         follow?: true;
         withholdChangedSource?: true;
+        publicFollowRecords?: boolean;
         nativeFollowTargets?: readonly import('../contract/index.ts').NativeFollowTargetAdapter[];
         followingRealms?: (
           actor: Actor,
@@ -232,7 +233,14 @@ export function createNativeLibraryPresentation(ports: NativeLibraryPresentation
       return full(view, body, {
         withholdChangedSource,
         ...(options.nativeFollowTargets
-          ? { nativeFollowTargets: { adapters: options.nativeFollowTargets, actor, deadline } }
+          ? {
+              nativeFollowTargets: {
+                adapters: options.nativeFollowTargets,
+                actor,
+                deadline,
+                publicRecords: options.publicFollowRecords === true,
+              },
+            }
           : {}),
         ...(options.followingRealms
           ? {

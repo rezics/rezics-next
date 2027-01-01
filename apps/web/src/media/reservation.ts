@@ -23,9 +23,15 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function imageFields(fields: Record<string, unknown>) {
   if (
-    (!['post-image', 'knowledge-image', 'manuscript-image', 'avatar', 'realm-icon', 'realm-banner'].includes(
-      String(fields.purpose),
-    ) &&
+    (![
+      'post-image',
+      'knowledge-image',
+      'blog-image',
+      'manuscript-image',
+      'avatar',
+      'realm-icon',
+      'realm-banner',
+    ].includes(String(fields.purpose)) &&
       !isZoneImagePurpose(fields.purpose)) ||
     typeof fields.mediaType !== 'string' ||
     !imageTypes.includes(fields.mediaType) ||
@@ -39,6 +45,7 @@ function imageFields(fields: Record<string, unknown>) {
     purpose: fields.purpose as
       | 'post-image'
       | 'knowledge-image'
+      | 'blog-image'
       | 'manuscript-image'
       | 'avatar'
       | 'realm-icon'
@@ -148,7 +155,10 @@ async function reservationInput(request: Request): Promise<SiteReservation> {
   if (hasContainer) {
     if (typeof fields.containerId !== 'string') throw invalidRequest();
     if (
-      (shared.purpose === 'avatar' || shared.purpose === 'knowledge-image' || shared.purpose === 'manuscript-image') &&
+      (shared.purpose === 'avatar' ||
+        shared.purpose === 'knowledge-image' ||
+        shared.purpose === 'blog-image' ||
+        shared.purpose === 'manuscript-image') &&
       !contentId.test(fields.containerId)
     )
       throw invalidRequest();

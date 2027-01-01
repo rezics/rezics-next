@@ -9,7 +9,7 @@ test('build diagnostics require the chosen account and report failed verificatio
   const boundary = new AbortController();
   const viewer = { accountId, signal: boundary.signal };
   const sent: unknown[] = [];
-  const received = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const received = Array.from({ length: 4 }, () => Promise.withResolvers<void>());
   const options = {
     catalogUrl,
     fetcher: (async (input, init) => {
@@ -64,6 +64,35 @@ test('build diagnostics require the chosen account and report failed verificatio
     { ...target, stages: ['download', 'downloaded', 'verification-error'] },
     { ...target, stages: ['retry', 'download', 'downloaded', 'verified', 'recovered'] },
   ]);
+  const zip = { ...ref, releaseId: 'zip' };
+  const index = { ...progress, total: 2, sourceOrigin: 'https://index.example.invalid' };
+  const payload = { ...index, position: 2, sourceOrigin: 'https://archive.example.invalid' };
+  await expect(
+    metrics.transfer(zip, {}, async ({ report }) => {
+      report?.({ ...index, phase: 'downloading', bytes: 0 });
+      report?.({ ...index, phase: 'verifying' });
+      report?.({ ...payload, phase: 'downloading', bytes: 0 });
+      throw new Error('Archive offline');
+    }),
+  ).rejects.toThrow('Archive offline');
+  await received[2]!.promise;
+  expect(sent[2]).toEqual({ ...target, releaseId: 'zip', stages: ['download', 'download-error'] });
+  await expect(
+    metrics.transfer({ ...zip, releaseId: 'update' }, {}, async ({ report }) => {
+      report?.({ ...index, phase: 'downloading', bytes: 0 });
+      report?.({ ...index, phase: 'verifying' });
+      report?.({ ...payload, phase: 'downloading', bytes: 0 });
+      report?.({ ...payload, phase: 'verifying' });
+      report?.({ phase: 'staging' });
+      throw new Error('Could not stage');
+    }),
+  ).rejects.toThrow('Could not stage');
+  await received[3]!.promise;
+  expect(sent[3]).toEqual({
+    ...target,
+    releaseId: 'update',
+    stages: ['download', 'downloaded', 'verified', 'update-error'],
+  });
   await metrics.impression(ref, async () => boundary.abort());
-  expect(authorized).toBe(2);
+  expect(authorized).toBe(4);
 });

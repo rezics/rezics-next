@@ -144,6 +144,7 @@ function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undef
   switch (purpose) {
     case 'post-image':
       return m.own_media_kind_post_image();
+    case 'blog-image':
     case 'manuscript-image':
       return m.editor_image();
     case 'knowledge-image':
@@ -176,6 +177,7 @@ function fileIcon(purpose: OwnMediaInventoryEntry['purpose']) {
     case 'knowledge-image':
     case 'manuscript-image':
       return BookOpenIcon;
+    case 'blog-image':
     case 'post-image':
       return ImageIcon;
     default:

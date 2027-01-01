@@ -11,6 +11,10 @@ local or proposed experience. Check access and evidence for the particular step.
 Try a [reader journey](../journeys/README.md) with sample data. Each task links to the guide,
 the relevant Storybook examples and what to check on return.
 
+Choosing a [Space](model.md#spaces)? Start a [Realm](community/realms.md) for participation,
+a [Zone](knowledge/zones.md) for curation or a [Page](community/pages.md) for a publisher.
+A [Blog](creation/blog.md) turns a Page into a standalone reading site.
+
 ## Explore a product
 
 - **[Across products](guides/README.md)** Follow a book, a song, a research claim or a game asset between tools.
@@ -29,7 +33,7 @@ It only covers part of this map. A product can share a page or live entirely on 
 
 | Start | Workspaces |
 | --- | --- |
-| Write or investigate | [Notes](personal/knowledge.md) · [Studio](creation/studio.md) · [Dialogue](personal/conversations.md) · [Research](personal/knowledge.md#follow-the-evidence) |
+| Write or investigate | [Notes](personal/knowledge.md) · [Blog](creation/blog.md) · [Studio](creation/studio.md) · [Dialogue](personal/conversations.md) · [Research](personal/knowledge.md#follow-the-evidence) |
 | Compare or document | [Compare](knowledge/analytics.md) · [Cite](knowledge/cite.md) |
 | Curate and share | [Lists](personal/collections.md) · [Rank](community/boards.md) · [Worlds](knowledge/atlas.md) |
 

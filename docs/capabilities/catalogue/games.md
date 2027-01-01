@@ -540,3 +540,25 @@ The release page offers the provider's form through its deadline. The provider m
 entry and revocation. An ended or ambiguous window suppresses the release's acquisition actions.
 An ended test keeps feedback and navigation to the related work's releases. No automatic fallback
 opens another release. A change of stage never edits Library status, grants or save data.
+
+### Compare editions and add-ons
+
+Choose **Compare editions and add-ons** from the game or open **Contents**. Use **Compare** on
+up to four entries and **View comparison** to return to the comparison. Select the actual release
+for each entry that has more than one. On a named content edition or bundle, `rezics:includedWork`
+describes the contents. A distribution links to that edition or bundle with
+`rezics:gameDistributionOf`. Add-on releases continue to use `schema:exampleOfWork`, with separate
+assertions when several works share a distribution.
+
+Each selection rereads its disclosed membership, one release page, one included-work page where
+applicable and at most one selected release. Use the full entry to inspect further contents.
+Only explicit, cited `rezics:gameIncludedRelease` and `rezics:gameRequiredRelease` assertions identify a
+particular package component or required base distribution. Use the software version qualifier
+for its exact version. Publish `rezics:gameMarket` and `rezics:softwareLicense` on the distribution.
+
+In Global, signed-in players with Wallet shop access can expand the private offer list. Select
+the base or component as well to compare its license. A single matching target and version on
+this Wallet page can establish a separate license or show the current listed price. Price
+differences compare unowned listings in that same asset before buyer-specific promotions and
+dependency costs. Wallet rechecks the exact offer and prepares the final quote. No inferred
+discount or grant follows from a shared work, a trial, local files or a release on another platform.

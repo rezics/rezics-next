@@ -17,8 +17,8 @@ and presentation. It must not require the browser to combine result sets.
 
 The [active registry](../../../services/kernel/src/search/discovery-owner-registry.ts) identifies
 the available producers, applicable predicates and summaries. Deduplicate on kind and canonical
-identity. A catalogue Person or Organisation and a verified Account may both match. A Realm's
-backing Space adds no second result. Use current owner disclosure for every field and destination.
+identity. A catalogue Person or Organisation and a verified Account may both match. A Realm uses its own
+identity. [Space](../../products/model.md#spaces) contributes no separate result. Use current owner disclosure for every field and destination.
 
 | Result                  | What can match                                                                                                                   |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |

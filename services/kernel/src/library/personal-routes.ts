@@ -483,6 +483,7 @@ const followSchema = t.Object(
       t.Literal('realm'),
       t.Literal('zone'),
       t.Literal('realm_category'),
+      t.Literal('page'),
     ]),
     state: t.Union([t.Literal('following'), t.Literal('unfollowed')]),
     reason: t.Union([t.Literal('explicit'), t.Literal('library'), t.Literal('membership')]),
@@ -696,6 +697,7 @@ const followResponse = t.Object({ follow: followSchema }, closed);
 const followDestinationSchema = t.Union([
   t.Object({ kind: t.Literal('realm'), realmId: id, address: nullable }, closed),
   t.Object({ kind: t.Literal('zone'), zoneId: id }, closed),
+  t.Object({ kind: t.Literal('page'), pageId: id }, closed),
   t.Object(
     {
       kind: t.Literal('realm_category'),
@@ -1476,7 +1478,7 @@ function accountLibraryRoutes(
           'x-required-actions': ENTRY_REVIEW_ACTIONS,
           'x-read-only': true,
           'x-private-response': true,
-          description: 'Read shelf choices for up to 50 exact Books, Editions and Games. An omitted result is unknown.',
+          description: 'Read available shelf choices for up to 50 exact Books, Editions and Games. An omitted result is unknown.',
         },
       },
       async ({ actor, body, admission, job, set }) => {
@@ -2661,7 +2663,13 @@ function accountLibraryRoutes(
       {
         params: t.Object({ targetId: id }),
         headers: headers(),
-        query: t.Object({ audience: t.Optional(recordAudience) }, closed),
+        query: t.Object(
+          {
+            audience: t.Optional(recordAudience),
+            pageSubscription: t.Optional(t.Union([t.Literal('yes'), t.Literal('no')])),
+          },
+          closed,
+        ),
         body: t.Optional(t.Never()),
         response: { 200: followResponse, ...failures() },
         detail: personalDetail('follow.put', 'follow:create'),
@@ -2672,7 +2680,18 @@ function accountLibraryRoutes(
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         return withFollowWork(job.deadline, async () => {
           const result = await admission.run('normal', job, () =>
-            command(() => follows().follow(actor, params.targetId, key, job.deadline, query.audience)),
+            command(() =>
+              follows().follow(
+                actor,
+                query.pageSubscription === undefined
+                  ? params.targetId
+                  : { targetType: 'page', targetId: params.targetId },
+                key,
+                job.deadline,
+                query.audience,
+                query.pageSubscription === undefined ? undefined : query.pageSubscription === 'yes',
+              ),
+            ),
           );
           if (result.command) session.record(result.command);
           return serializeFollowResponse({ follow: followView(result.follow) });
@@ -2684,7 +2703,13 @@ function accountLibraryRoutes(
       {
         params: t.Object({ targetId: id }),
         headers: headers(),
-        query: t.Object({ expectedAudience: t.Optional(recordAudience) }, closed),
+        query: t.Object(
+          {
+            expectedAudience: t.Optional(recordAudience),
+            targetType: t.Optional(t.Literal('page')),
+          },
+          closed,
+        ),
         response: { 200: followResponse, ...failures() },
         detail: personalDetail('follow.delete', 'follow:delete'),
       },
@@ -2694,7 +2719,15 @@ function accountLibraryRoutes(
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         return withFollowWork(job.deadline, async () => {
           const result = await admission.run('normal', job, () =>
-            command(() => follows().unfollow(actor, params.targetId, key, job.deadline, query.expectedAudience)),
+            command(() =>
+              follows().unfollow(
+                actor,
+                query.targetType === 'page' ? { targetType: 'page', targetId: params.targetId } : params.targetId,
+                key,
+                job.deadline,
+                query.expectedAudience,
+              ),
+            ),
           );
           if (result.command) session.record(result.command);
           return serializeFollowResponse({ follow: followView(result.follow) });
@@ -2783,6 +2816,7 @@ function accountLibraryRoutes(
                 realm: 'realm',
                 zone: 'zone',
                 realm_category: 'realm_category',
+                page: 'page',
               } as const),
             ),
             accountKind: t.Optional(t.Enum({ actor: 'actor', organization: 'organization' } as const)),

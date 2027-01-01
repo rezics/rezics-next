@@ -59,6 +59,7 @@ import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offe
 import { hostedBookEpubResponse } from './books/reader/epub.server';
 import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
 import { chapterPrintResponse } from './books/reader/chapter-print.server';
+import { blogFeedVisit, blogFeedResponse } from './blog/bridge/feed.server.ts';
 import { authorReleaseAtomId, authorReleaseFeedResponse } from './syndication/author-releases.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
@@ -467,6 +468,15 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean, context
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
 
+  const blogFeed = blogFeedVisit(url.pathname);
+  if (blogFeed) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      'blog-feed:' + (request.headers.get('CF-Connecting-IP') ?? ''),
+    );
+    return refused ?? blogFeedResponse(request, blogFeed, publicEnv.PUBLIC_ORIGIN);
+  }
   const atomAuthor = authorReleaseAtomId(url.pathname);
   if (atomAuthor !== undefined) {
     const refused = await limitRead(

@@ -84,6 +84,7 @@ export const LINKS_MOVING = 'com.rezics.semantic.links.moving.v1' as const;
 export const LINKS_CHANGED = 'com.rezics.semantic.links.changed.v1' as const;
 export const LINK_KEYS_CHANGED = 'com.rezics.semantic.links.keys-changed.v1' as const;
 export const LINKS_VISIBILITY_CHANGED = 'com.rezics.semantic.links.visibility-changed.v1' as const;
+export const CREDIT_HOLDER_REFRESH = 'com.rezics.semantic.links.holder-refresh.v1' as const;
 export const LINKS_PROJECTED = 'com.rezics.semantic.links.projected.v1' as const;
 export const RELATION_PUBLICATION_PROGRESS = 'com.rezics.semantic.relation-publication.progress.v1' as const;
 export const IDENTITY_PUBLIC_CAPTURE_PROGRESS = 'com.rezics.semantic.identity-public-capture.progress.v1' as const;
@@ -469,6 +470,10 @@ export const SEMANTIC_EVENTS = {
         Type.Object({ publication_id: UUID, slot_id: UUID }, { additionalProperties: false }),
       ),
     },
+    { additionalProperties: false },
+  ),
+  [CREDIT_HOLDER_REFRESH]: Type.Object(
+    { subjects: Type.Array(UUID, { minItems: 1, maxItems: 100 }) },
     { additionalProperties: false },
   ),
   'com.rezics.semantic.links.projected.v1': Type.Object(

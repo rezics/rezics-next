@@ -4013,10 +4013,14 @@
         "rezics:galleryVideo",
         "rezics:gameAccessStage",
         "rezics:gameDeviceTest",
+        "rezics:gameDistributionOf",
+        "rezics:gameIncludedRelease",
+        "rezics:gameMarket",
         "rezics:gameMinimumSystemRequirements",
         "rezics:gamePlayMode",
         "rezics:gamePlayUrl",
         "rezics:gameRecommendedSystemRequirements",
+        "rezics:gameRequiredRelease",
         "rezics:gameStoreUrl",
         "rezics:hasFile",
         "rezics:history",
@@ -19266,6 +19270,46 @@
         "skos:Concept"
       ]
     },
+    "rezics:gameDistributionOf": {
+      "iri": "https://rezics.com/vocab/gameDistributionOf",
+      "labels": {
+        "de": "Inhaltsedition oder Paket",
+        "en": "Content edition or bundle",
+        "es": "Edición o paquete",
+        "fr": "Édition ou lot",
+        "ja": "収録版・バンドル",
+        "ko": "콘텐츠 에디션 또는 묶음",
+        "zh-Hans": "内容版本或合集",
+        "zh-Hant": "內容版本或合輯"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:editionDistributions",
+        "inverseLabels": {
+          "de": "Veröffentlichungen dieser Edition oder dieses Pakets",
+          "en": "Releases of this edition or bundle",
+          "es": "Lanzamientos de esta edición o paquete",
+          "fr": "Versions de cette édition ou de ce lot",
+          "ja": "この版・バンドルのリリース",
+          "ko": "이 에디션 또는 묶음의 출시 버전",
+          "zh-Hans": "该版本或合集的发行记录",
+          "zh-Hant": "此版本或合輯的發行記錄"
+        }
+      },
+      "targets": [
+        "rezics:GameBundle",
+        "rezics:GameEdition"
+      ]
+    },
     "schema:downloadUrl": {
       "iri": "http://schema.org/downloadUrl",
       "labels": {
@@ -19345,6 +19389,38 @@
         "pattern": "^https?://[^\\s]+$"
       }
     },
+    "rezics:gameIncludedRelease": {
+      "iri": "https://rezics.com/vocab/gameIncludedRelease",
+      "labels": {
+        "de": "Enthaltene Version",
+        "en": "Included release",
+        "es": "Versión incluida",
+        "fr": "Version incluse",
+        "ja": "同梱バージョン",
+        "ko": "포함 버전",
+        "zh-Hans": "包含的发行版本",
+        "zh-Hant": "包含的發行版本"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:softwareVersion"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "none",
+        "acyclic": true
+      },
+      "targets": [
+        "wd:Q20631656"
+      ]
+    },
     "rezics:gameInterfaceLanguage": {
       "iri": "https://rezics.com/vocab/gameInterfaceLanguage",
       "labels": {
@@ -19366,6 +19442,29 @@
         "minLength": 1,
         "maxLength": 1500,
         "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+      }
+    },
+    "rezics:gameMarket": {
+      "iri": "https://rezics.com/vocab/gameMarket",
+      "labels": {
+        "de": "Märkte",
+        "en": "Markets",
+        "es": "Mercados",
+        "fr": "Territoires",
+        "ja": "発売地域",
+        "ko": "출시 지역",
+        "zh-Hans": "发行地区",
+        "zh-Hant": "發行地區"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
     "rezics:gameMinimumSystemRequirements": {
@@ -19563,6 +19662,38 @@
       "descriptions": {
         "en": "Name the platform for this exact release. Add the known components as qualifiers and cite the source."
       }
+    },
+    "rezics:gameRequiredRelease": {
+      "iri": "https://rezics.com/vocab/gameRequiredRelease",
+      "labels": {
+        "de": "Benötigte Grundspielversion",
+        "en": "Required base release",
+        "es": "Versión base necesaria",
+        "fr": "Version de base requise",
+        "ja": "必要な本編のバージョン",
+        "ko": "필요한 기본 게임 버전",
+        "zh-Hans": "所需本体版本",
+        "zh-Hant": "所需本篇版本"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:softwareVersion"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "none",
+        "acyclic": true
+      },
+      "targets": [
+        "wd:Q20631656"
+      ]
     },
     "rezics:gameRequirementArchitecture": {
       "iri": "https://rezics.com/vocab/gameRequirementArchitecture",

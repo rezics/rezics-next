@@ -23,7 +23,7 @@ WITH input AS NOT MATERIALIZED (
     AND NOT collection_pending AND (
       (i.deleted_at IS NOT NULL AND NOT erased AND state IN ('uploaded','available')
        AND NOT wiki_adopted AND claimed_realm_id IS NULL
-       AND (claimed_at IS NULL OR purpose NOT IN ('zone-avatar','zone-header-artwork'))
+       AND (claimed_at IS NULL OR purpose NOT IN ('zone-avatar','zone-header-artwork','blog-image'))
        AND (claimed_item_id IS NULL OR EXISTS (
          SELECT FROM content.post p WHERE p.route=i.route AND p.post_id=content.media.claimed_item_id
            AND p.author_account_id=content.media.uploader_id AND NOT p.author_erased

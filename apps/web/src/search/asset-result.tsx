@@ -159,19 +159,19 @@ export function useAssetInspection(
     if (controller.signal.aborted) return;
     const [result, other] = pair ?? [null, null];
     if (!result || (pin && !other)) return select({ key, result: null });
-    if (pin && (other?.status !== 'model' || !other.triangles))
-      return select({ key, result: { status: 'changed' } });
-    const previous = pin && other?.status === 'model' && other.triangles
-      ? {
-          id: pin.address.id,
-          title: pin.title,
-          href: pin.href,
-          format: pin.address.format,
-          version: pin.address.version,
-          revision: other.revision,
-          triangles: other.triangles,
-        }
-      : undefined;
+    if (pin && (other?.status !== 'model' || !other.triangles)) return select({ key, result: { status: 'changed' } });
+    const previous =
+      pin && other?.status === 'model' && other.triangles
+        ? {
+            id: pin.address.id,
+            title: pin.title,
+            href: pin.href,
+            format: pin.address.format,
+            version: pin.address.version,
+            revision: other.revision,
+            triangles: other.triangles,
+          }
+        : undefined;
     select({ key, result, previous });
   }
 

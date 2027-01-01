@@ -59,6 +59,15 @@ Open the session with the right start date and recorded time, or use the release
 play log to find an earlier session or start a new one. Your shortlist and estimates
 are temporary. They leave your recorded minutes and shelf status alone.
 
+## Can I follow a demo or price?
+
+In the wish list controls on the game or its exact release, open **Alerts on this device**.
+Choose release, demo or language pack. For an offered asset, choose the specific offer and
+license, then enter a maximum price. Preview the [rule](../../capabilities/library/labels.md#device-alerts)
+and choose a check interval. Check the same device's **Inbox** to adjust, cancel or read the
+one-time result. Keep a signed-in Web tab visible for checks. Following a release does not
+buy it or change your wish list.
+
 ## Which copy do I have?
 
 Use **Find downloads** on the game or a release for packages linked to that exact entry.

@@ -60,8 +60,10 @@ export function ArchivedInstances({
       )}
       <Failure error={instances.error} retry={instances.reload} />
       <Failure error={action.error} />
-      {instances.pending && <Pending>Reading archive…</Pending>}
-      {instances.data?.length === 0 && <EmptyState headingLevel={2} title="No archived instances" />}
+      {instances.pending && <Pending>{t('Reading archive…', '正在读取归档…', '正在讀取封存清單…')}</Pending>}
+      {instances.data?.length === 0 && (
+        <EmptyState headingLevel={2} title={t('No archived instances', '没有归档实例', '沒有封存的執行個體')} />
+      )}
       <ul className="rows">
         {instances.data?.map((instance) => (
           <li
@@ -71,7 +73,7 @@ export function ArchivedInstances({
             <div className="row-content">
               <p className="row-text">
                 <strong>{instance.name}</strong>
-                <MetaLine className="muted" items={installationMetadata(instance, editions.get(instance.id))} />
+                <MetaLine className="muted" items={installationMetadata(instance, editions.get(instance.id), t)} />
               </p>
               <div className="actions">
                 {instance.storageCleanup ? (
@@ -86,7 +88,10 @@ export function ArchivedInstances({
                     size="sm"
                     aria-label={
                       editions.has(instance.id)
-                        ? 'Restore instance · ' + instance.name + ' · ' + editions.get(instance.id)
+                        ? t('Restore instance · ', '恢复实例 · ', '復原執行個體 · ') +
+                          instance.name +
+                          ' · ' +
+                          editions.get(instance.id)
                         : undefined
                     }
                     disabled={action.pending}
@@ -107,9 +112,17 @@ export function ArchivedInstances({
                 )}
                 {instance.kind === 'minecraft' && (
                   <ConfirmAction
-                    label="Delete permanently"
-                    title={`Delete ${[instance.name, editions.get(instance.id)].filter(Boolean).join(' · ')}?`}
-                    description="This permanently deletes the archived instance, its worlds and backup history."
+                    label={t('Delete permanently', '永久删除', '永久刪除')}
+                    title={
+                      t('Delete ', '删除 ', '刪除 ') +
+                      [instance.name, editions.get(instance.id)].filter(Boolean).join(' · ') +
+                      '?'
+                    }
+                    description={t(
+                      'This permanently deletes the archived instance, its worlds and backup history.',
+                      '这将永久删除归档实例、其中的世界和备份历史。',
+                      '這將永久刪除封存的執行個體、其中的世界和備份紀錄。',
+                    )}
                     disabled={action.pending}
                     destructive
                     confirm={async () => {

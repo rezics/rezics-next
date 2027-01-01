@@ -1,4 +1,9 @@
-import { defaultOverlayShortcut, isOverlayShortcut, type OverlayPreferences } from '@rezics/launcher-contract';
+import {
+  defaultOverlayShortcut,
+  isControllerPreferences,
+  isOverlayShortcut,
+  type OverlayPreferences,
+} from '@rezics/launcher-contract';
 import { join } from 'node:path';
 import { fileInfo, readJson, writeJson } from './storage.ts';
 
@@ -11,7 +16,11 @@ export async function openOverlayPreferences(dataDir: string) {
       : undefined;
   const value: OverlayPreferences =
     typeof stored?.enabled === 'boolean' && isOverlayShortcut(stored.shortcut)
-      ? { enabled: stored.enabled, shortcut: stored.shortcut }
+      ? {
+          enabled: stored.enabled,
+          shortcut: stored.shortcut,
+          ...(isControllerPreferences(stored.controller) && { controller: stored.controller }),
+        }
       : { enabled: file === undefined, shortcut: defaultOverlayShortcut };
   return {
     value,

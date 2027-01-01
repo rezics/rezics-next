@@ -537,6 +537,16 @@ const releaseSpecs = [
     format: 29,
   },
 ] as const;
+const ferryRelease = subject(8050, 'wd:Q20631656', 'The Last Ferry · Windows DLC', [
+  gameStatement('schema:exampleOfWork', gameAddon.id, [gameSnak('wdt:P31', gameId(31))]),
+  gameStatement('schema:gamePlatform', gameId(20)),
+  gameStatement('schema:softwareVersion', '1.0'),
+  gameStatement('rezics:gameAccessStage', 'full'),
+  gameStatement('rezics:gameMarket', 'Japan'),
+  gameStatement('rezics:softwareLicense', 'Personal use'),
+  gameStatement('rezics:gameRequiredRelease', gameId(100), [gameSnak('schema:softwareVersion', '1.0')]),
+  gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/harbour/ferry'),
+]);
 export const gameReleases = releaseSpecs.map((spec, index) => {
   const date = gameStatement('schema:datePublished', spec.date);
   if (!spec.date) date.value = { type: 'somevalue' };
@@ -570,12 +580,29 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
     ],
     `${spec.name} (${spec.version}). ${spec.complete === 32 ? 'A trial containing the opening act, not the complete work.' : 'A complete release of Harbour Lights.'} ${spec.date ? 'Its date and languages are specific to this release.' : 'The release date has not been announced.'}`,
   );
+  item.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', spec.version)];
+  if (index === 0 || index === 1 || index === 3) {
+    item.statements['rezics:gameDistributionOf'] = [
+      gameStatement('rezics:gameDistributionOf', gamePackages[index === 0 ? 0 : index === 3 ? 1 : 2]!.id),
+    ];
+    item.statements['rezics:gameMarket'] = [gameStatement('rezics:gameMarket', index === 1 ? 'Taiwan' : 'Japan')];
+    item.statements['rezics:softwareLicense'] = [gameStatement('rezics:softwareLicense', 'Personal use')];
+  }
+  if (index === 1 || index === 3) {
+    item.statements['schema:exampleOfWork']!.push(
+      gameStatement('schema:exampleOfWork', gameAddon.id, [gameSnak('wdt:P31', gameId(31))]),
+    );
+  }
   if (index === 1) {
+    item.statements['schema:exampleOfWork']!.push(
+      gameStatement('schema:exampleOfWork', gameAddOns[1]!.id, [gameSnak('wdt:P31', gameId(31))]),
+    );
     item.descriptions.en += ' The Switch game card includes The Last Ferry and Jetty Field Notes.';
   }
   if (index === 3) {
-    // The native association is multivalued only when the installed release admits it. This catalogue
-    // describes the add-on in prose rather than inventing a second exampleOfWork assertion.
+    item.statements['rezics:gameIncludedRelease'] = [gameId(100), ferryRelease.id].map((id) =>
+      gameStatement('rezics:gameIncludedRelease', id, [gameSnak('schema:softwareVersion', '1.0')]),
+    );
     item.descriptions.en += ' Includes The Last Ferry add-on.';
     item.statements['schema:publisher']!.push(gameStatement('schema:publisher', gameCoPublisher.id));
     item.statements['rezics:releaseSupersedes'] = [gameStatement('rezics:releaseSupersedes', gameId(100))];
@@ -634,7 +661,6 @@ gameAddon.labels['zh-Hant'] = '末班渡輪';
 gameAddon.labels['zh-Hans'] = '末班渡轮';
 gameAddon.descriptions['zh-Hant'] = '跟著塔里克登上冬季航線的末班渡輪。遊玩此篇章需要《港灣燈火》本篇。';
 gameAddOns[1]!.descriptions['zh-Hant'] = '沿著棧橋重走巡燈路線，對照守塔人的手繪草圖與潮位筆記。';
-gameReleases[0]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.0')];
 gameReleases[0]!.statements['rezics:gameDeviceTest'] = [
   ['1.0', 'USB gamepad', 'player', 'works', '2028-06-01'],
   ['1.0', 'Touch', 'platform', 'limited', '2028-06-01'],
@@ -665,7 +691,6 @@ gameReleases[0]!.statements['schema:downloadUrl'] = [
     'https://files.north-quay.example/harbour/pc/1.0/HarbourLightsStandaloneWindowsOfflineEdition.zip',
   ),
 ];
-gameReleases[1]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.2')];
 gameReleases[1]!.statements['rezics:gameStoreUrl'] = [
   gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/harbour/card'),
 ];
@@ -1117,6 +1142,7 @@ export const gameSubjects = [
   ...gameContents,
   ...gameAddOns,
   ...gameRelated,
+  ferryRelease,
   ...gameReleases,
   subject(
     7,
@@ -1633,7 +1659,7 @@ export function gamePageSubjectRead(id: string, locale: string) {
   return { ...read, documents: { [document.candidateId]: document } };
 }
 
-export function gameReleaseCard(id: string, locale: string): WorkReleaseCard {
+export function gameReleaseCard(id: string, locale: string, statement?: string): WorkReleaseCard {
   const read = gameSubjectRead(id, locale);
   const properties = [
     'schema:gamePlatform',
@@ -1655,7 +1681,7 @@ export function gameReleaseCard(id: string, locale: string): WorkReleaseCard {
     subject: id,
     type: read.subject.type,
     summary: gameSummary(id, locale),
-    membership: read.subject.statements['schema:exampleOfWork']![0]!,
+    membership: read.subject.statements['schema:exampleOfWork']!.find((row) => !statement || row.id === statement)!,
     related,
     fields: Object.fromEntries(
       properties.map((property) => [

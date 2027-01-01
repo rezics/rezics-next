@@ -12,6 +12,7 @@
 # Native workspace imports and data read directly by the packages.
 !packages/access/src/**
 !packages/auth-contract/src/**
+!packages/blog/src/**
 !packages/bounds/src/**
 !packages/composition/src/**
 !packages/composition/profiles/*.json

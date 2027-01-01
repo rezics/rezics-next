@@ -199,6 +199,14 @@ function labelSubjects(links: string[]): Branch[] {
 
 function branches(name: string, links: string[], pairedLinks?: string[]): Branch[] | undefined {
   switch (name) {
+    case 'blog_release':
+      return [
+        { ...branch('release a selected article', 'page.change'), action: ['page.change', 'agent_blog:publish'] },
+      ];
+    case 'page_configure':
+      return [
+        { ...branch('Page setup, settings, theme or fields', 'page.change'), action: ['page.change', 'agent_blog:manage'] },
+      ];
     case 'reading_choices':
       return reading();
     case 'reading_report':
@@ -481,6 +489,7 @@ function branches(name: string, links: string[], pairedLinks?: string[]): Branch
     case 'library_hosted_chapters':
     case 'library_reading_summary':
     case 'follow_set':
+    case 'page_follow':
     case 'thread_watch_set':
       return links.map((id) => branch(id, id));
     default:

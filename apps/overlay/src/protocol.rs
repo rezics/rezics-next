@@ -15,7 +15,17 @@ pub enum Shortcut {
     CtrlShiftF10,
 }
 
-pub fn startup(args: &[String]) -> Result<(Option<u32>, Shortcut), &'static str> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Layout {
+    South,
+    East,
+    SouthLarge,
+    EastLarge,
+}
+
+pub fn startup(args: &[String]) -> Result<(Option<u32>, Shortcut, Option<Layout>), &'static str> {
+    let mut controller = None;
     let mut fixture = None;
     let mut shortcut = None;
     for pair in args.chunks(2) {
@@ -35,10 +45,23 @@ pub fn startup(args: &[String]) -> Result<(Option<u32>, Shortcut), &'static str>
                     _ => return Err("invalid Overlay shortcut"),
                 });
             }
-            _ => return Err("use --shortcut <preset> or --fixture <window process ID>"),
+            [flag, value] if flag == "--controller" && controller.is_none() => {
+                controller = Some(match value.as_str() {
+                    "south" => Layout::South,
+                    "east" => Layout::East,
+                    "south-large" => Layout::SouthLarge,
+                    "east-large" => Layout::EastLarge,
+                    _ => return Err("invalid controller layout"),
+                });
+            }
+            _ => {
+                return Err(
+                    "expected --shortcut <preset>, --controller <layout> or --fixture <window process ID>",
+                );
+            }
         }
     }
-    Ok((fixture, shortcut.unwrap_or_default()))
+    Ok((fixture, shortcut.unwrap_or_default(), controller))
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -416,11 +439,16 @@ mod tests {
     fn accepts_only_named_shortcut_presets_and_one_fixture() {
         let parse =
             |args: &[&str]| startup(&args.iter().map(|arg| (*arg).into()).collect::<Vec<_>>());
-        assert_eq!(parse(&[]), Ok((None, Shortcut::CtrlShiftSpace)));
+        assert_eq!(parse(&[]), Ok((None, Shortcut::CtrlShiftSpace, None)));
         assert_eq!(
             parse(&["--fixture", "123", "--shortcut", "ctrl-shift-f9"]),
-            Ok((Some(123), Shortcut::CtrlShiftF9))
+            Ok((Some(123), Shortcut::CtrlShiftF9, None))
         );
+        assert_eq!(
+            parse(&["--controller", "east-large"]),
+            Ok((None, Shortcut::CtrlShiftSpace, Some(Layout::EastLarge)))
+        );
+        assert!(parse(&["--controller", "unknown"]).is_err());
         assert!(parse(&["--shortcut", "ctrl-shift-f12"]).is_err());
         assert!(
             parse(&[

@@ -362,7 +362,6 @@ export function CoverList({
         returnTo?: string | undefined;
         holder?: string;
         details?: ReactNode;
-        returnTo?: string;
         href?: string;
         rowId?: string;
         linkLabel?: string;

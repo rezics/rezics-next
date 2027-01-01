@@ -521,9 +521,29 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
   );
   expect(await subjectPackages(edition)).toEqual([]);
   expect(await subjectPackages(game)).toEqual([{ ...card, subjectId: game }]);
+  // A mirrored archive and its index can legitimately exceed 16 KiB of JSON.
+  const mirrors = (file: string) =>
+    [1, 2, 3, 4].map((host) => 'https://mirror-' + host + '.example.test/' + 'a'.repeat(1950) + '/' + file);
+  const archive = {
+    ...release.artifacts[0]!,
+    url: 'https://example.test/coast.zip',
+    mirrors: mirrors('coast.zip'),
+    payload: {
+      url: 'https://example.test/coast.index',
+      mirrors: mirrors('coast.index'),
+      size: 85,
+      sha256: 'c'.repeat(64),
+    },
+  };
   const proposal = {
     package: { ...card, subjectId: game },
-    release: { ...release, id: 'second', channel: 'test', changes: 'New saves require updated mods.' },
+    release: {
+      ...release,
+      id: 'second',
+      channel: 'test',
+      changes: 'New saves require updated mods.',
+      artifacts: [archive],
+    },
   };
   const member = { subjectId: game, accountId: accounts.outsider, role: 'submitter', publisher: card.publisher };
   await status(await send('steward', 'POST', studio + 'members', member), 200);
@@ -590,6 +610,12 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
   const readChannel = async (channel: string) =>
     status(await send('anonymous', 'GET', collection + '/' + packageId + '/channels/' + channel), 200);
   expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', revision: 1, paused: false });
+  expect(await readChannel('test')).toMatchObject({
+    paused: true,
+    previousReleaseId: 'first',
+    previousCompatibilityNotes: baseline.compatibilityNotes,
+    compatibilityNotes: gradual.compatibilityNotes,
+  });
   await status(await update({ action: 'rollback', expectedRevision: 3 }), 200);
   expect(await readChannel('test')).toMatchObject({
     releaseId: 'first',

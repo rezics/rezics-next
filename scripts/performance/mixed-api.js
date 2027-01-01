@@ -6,7 +6,7 @@ import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
 import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchPage } from './search-evidence.js';
-import { arrivalBudget, arrivalCounts, arrivalTiming, offeredByOperation } from './arrival-budget.js';
+import { arrivalBudget, arrivalCounts, arrivalTiming, offeredByOperation, timeoutResponse } from './arrival-budget.js';
 import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
@@ -477,11 +477,6 @@ function traceStep(step, response, startedAtMs, finishedAtMs, correct, body) {
     ...(typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) && { requestId: id }),
     ...(typeof code === 'string' && /^[a-z0-9_]{1,80}$/.test(code) && { code }),
   };
-}
-
-function timeoutResponse(response) {
-  return response.error_code === 1050 || [408, 504].includes(response.status) ||
-    (response.status === 503 && value(response)?.code === 'deadline_exceeded');
 }
 
 function readBookJourney(row, steps, ordinal) {

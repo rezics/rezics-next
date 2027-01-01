@@ -36,7 +36,16 @@ type PackageRow = {
 
 type ReadConfig = { pool: Pool; tokens: KeyRing };
 
-function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): LauncherPackage {
+type SubjectState = Awaited<ReturnType<typeof readSubjectPublicStates>>[number];
+
+export function isPublicGame(subject?: SubjectState) {
+  return (
+    subject?.visibility === 'visible' &&
+    ['schema:VideoGame', 'wd:Q209163', 'wd:Q20631656'].includes(subject.type ?? '')
+  );
+}
+
+function packageView(row: PackageRow, subject?: SubjectState): LauncherPackage {
   const { id, kind, publisher, title, summary, subject_id } = row;
   if (
     kind !== 'overlay-panel' &&
@@ -52,7 +61,9 @@ function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): Lau
     publisher,
     title,
     summary,
-    ...(subject_id && visibleSubjects.has(subject_id) ? { subjectId: subject_id } : {}),
+    ...(subject_id && (kind === 'native-game' ? isPublicGame(subject) : subject?.visibility === 'visible')
+      ? { subjectId: subject_id }
+      : {}),
   };
 }
 
@@ -102,8 +113,8 @@ async function mapPackages(db: Database, rows: readonly PackageRow[]): Promise<L
     ...new Set(rows.flatMap(({ subject_id }) => (subject_id && routeOf(subject_id) !== null ? [subject_id] : []))),
   ];
   const states = ids.length ? await readSubjectPublicStates(db, ids) : [];
-  const visible = new Set(states.filter((state) => state.visibility === 'visible').map((state) => state.id));
-  return rows.map((row) => packageView(row, visible));
+  const subjects = new Map(states.map((state) => [state.id, state]));
+  return rows.map((row) => packageView(row, row.subject_id ? subjects.get(row.subject_id) : undefined));
 }
 
 export function listLauncherPackages(
@@ -340,7 +351,9 @@ export function getGameChannel(
       compatibilityNotes: row.compatibility_notes,
       paused: row.paused || row.retired,
       rollout: row.rollout,
-      ...(row.previous_live && row.previous_release_id ? { previousReleaseId: row.previous_release_id } : {}),
+      ...(row.previous_live && row.previous_release_id && row.previous_notes
+        ? { previousReleaseId: row.previous_release_id, previousCompatibilityNotes: row.previous_notes }
+        : {}),
     };
   });
 }
@@ -363,7 +376,7 @@ export function getGameInsights(
     if (!build?.subject_id || routeOf(build.subject_id) === null) throw new ProblemError('forbidden');
     const subjectId = build.subject_id;
     const [subject] = await readSubjectPublicStates(db, [subjectId]);
-    if (subject?.visibility !== 'visible') throw new ProblemError('forbidden');
+    if (!isPublicGame(subject)) throw new ProblemError('forbidden');
     const rows = await metricCounts.run(db, { ...target, day, account_id: accountId, subject_id: subjectId });
     if (!rows.length) throw new ProblemError('forbidden');
     const counts = new Map(rows.map((row) => [row.stage, Number(row.accounts)] as const));

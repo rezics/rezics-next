@@ -160,7 +160,11 @@ export class OpenSourceGames {
       if (current && 'artifacts' in current && hostBuild(current.artifacts))
         return { releaseId: target.releaseId, notes: target.compatibilityNotes };
     }
-    return { releaseId: target.previousReleaseId, notes: '', withheld: target.releaseId };
+    return {
+      releaseId: target.previousCompatibilityNotes ? target.previousReleaseId : undefined,
+      notes: target.previousCompatibilityNotes ?? '',
+      withheld: target.releaseId,
+    };
   }
 
   private async replacementPage(
@@ -208,7 +212,7 @@ export class OpenSourceGames {
         // A promoted test build keeps its immutable publication label. The channel pointer
         // governs update recommendations; the exact installation review still shows the original label.
         const lane = offer?.releaseId === release.id && channel !== 'pinned' ? channel : (release.channel ?? 'stable');
-        if (!build || build.sha256 === artifact.sha256 || (lane !== 'stable' && lane !== channel)) continue;
+        if (!build || sameNativeBuild(build, artifact) || (lane !== 'stable' && lane !== channel)) continue;
         const entry: OpenSourceReplacement = {
           id: release.id,
           version: release.version,

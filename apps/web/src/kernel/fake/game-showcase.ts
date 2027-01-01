@@ -463,7 +463,7 @@ export function gameRelationPage(
           workReleaseCards: {
             state: 'available',
             cards: page.rows.map((row) => {
-              const card = gameReleaseCard(row.subject, locale);
+              const card = gameReleaseCard(row.subject, locale, row.statement.id);
               if (scenario === 'release-withheld' && row.subject === gameReleases[4]!.id)
                 card.fields['schema:publisher'] = { state: 'withheld' };
               return card;

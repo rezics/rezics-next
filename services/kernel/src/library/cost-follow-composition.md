@@ -15,14 +15,17 @@ including legacy first touch. No-effect conflict fires no hook; dispatched row b
 bootstrap, target replacement and account withdrawal remain separate owner work, outside synchronous success.
 
 Core retains its live client and native controls, time, partition, receipt, event fence, rollback and bounded retries.
-One absolute deadline covers pre-run preparation and every attempted Collection/subject/Space candidate. Native Access
+One absolute deadline covers pre-run preparation and every attempted native follow candidate. Native Access
 owns account/action/group and original/current disclosure through its accounting port. SQL-only leaves retain zero
 engine requests alongside explicit eight-axis translation. Current account state/fence/authentication epoch/scopes
 precede receipt replay; deferred target failure preserves original authorized recovery. Stored originals never move.
 
-Create/refollow/removal bind exact upsert/readback/event. Stored removal reads no target home; absent removal uses
-the ordinary resolver. Unchanged mutation rolls back, emits no receipt/event and reads the current own edge.
-Membership preserves trusted original account/space/step and implied intent. Explicit negatives survive implied calls.
+Create, refollow and removal bind the exact upsert, readback and event. Stored removal reads no target home.
+An untyped removal without a stored edge uses the ordinary resolver. A [typed Page removal](cost-follows.md#page-follows)
+without a stored edge acknowledges only the supplied ID, skips target resolution and writes no edge.
+Typed Page requests and guarded removals retain a no-effect receipt on unchanged choices. Other unchanged
+mutations roll back and read the current own edge. None of these no-ops emits an event.
+Membership preserves trusted original account, Realm and step and implied intent. Explicit negatives survive implied calls.
 
 Private reads retain mounted Authentication admission. First fetch is `min(100,size+1)` with a separate one-row probe
 at size 100. Both indexed cursor arms charge discarded occurrences. Seals retain operation, owner, target and account selectors, following
@@ -48,7 +51,7 @@ of a live Subject follow uses the same bounded observation for one terminal key.
 private index. A missing current account attribution leaves the selected row unavailable.
 
 `test/library/following-kind-growth.test.ts` keeps the selected 102 Subject follows fixed. It measures first FULL
-pages, the FULL continuation after the first 100, empty Space exhaustion, and denied list admission while unrelated
+pages, the FULL continuation after the first 100, empty Realm exhaustion, and denied list admission while unrelated
 followers grow at 64, 512 and 4,096; it then holds that 4,096-row population fixed while Core receipt/outbox and
 Editorial write-basis history grow independently at the same scales. The captures retain the whole HTTP/native
 composition, emit dispatched page SQL and derived positional binds, plan nodes, result and relation rows, shared

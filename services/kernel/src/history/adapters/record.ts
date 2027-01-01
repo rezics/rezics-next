@@ -74,6 +74,7 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
     'content.discussion_list.set',
     'content.discussion_view.change',
     'content.thread.community_poll.ballot',
+    'content.page.change',
     'content.favorite.change',
     'content.knowledge.memo.create',
     'content.knowledge.memo.revise',

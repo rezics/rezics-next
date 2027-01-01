@@ -1,13 +1,11 @@
 # Content capability acceptance
 
-Follow [one Book](content/books.md) from a private draft to a published
-chapter, then [discuss it](#threads-and-boards), [review it](#ratings-and-reviews) and
-[check a decision](#moderation-reports-appeals). Use [the Content brief](content.md)
-to identify the owner and [public scope](../products/scope.md#public-systems) for availability.
+Publish [a Book](content/books.md), [discuss](#threads-and-boards) and [review](#ratings-and-reviews)
+it, then [moderate](#moderation-reports-appeals) a report. For journals, follow
+[Pages and Blogs](content/pages.md). See [ownership](content.md) and [scope](../products/scope.md#public-systems).
 
-For every case record the actual publication, audience and revision. Check with another
-reader and repeat after permission changes. Keep the author’s receipt, the current head and
-the exact version a reader can open distinct.
+Record the audience, receipt, head and readable revision separately. Check with a second reader
+and repeat after permission changes.
 
 ## Threads and boards
 

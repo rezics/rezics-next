@@ -21,9 +21,13 @@ review the offered folder to link it. Revisit the folder to find the project. To
 only a component of a larger project, follow the [repository guide](src/renderer/resources/README.md#create-and-share).
 
 Choose **Play** on an installation or open its cover to manage versions, mods and saves.
+Use [Clips](../../docs/capabilities/launcher/activity.md#make-a-local-clip) to edit a silent highlight on this device.
 Use **Add to library → Find a game** to search private sources or the public Catalogue.
 Save the exact game to your account or this device. Use **New resource** for a Roblox
 experience, a custom Minecraft instance or a world. They appear on the same shelf.
+
+To show a game to one guest, use [Watch a game on the local network](remote-play.md).
+Window sharing is silent and view only.
 
 ## Find the relevant guide
 

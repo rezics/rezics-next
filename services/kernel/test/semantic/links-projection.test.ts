@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { withQueryAccounting } from '../../src/database/pool.ts';
-import { CREDIT_HOLDER_REFRESH } from '../../src/search/query-events.ts';
-import { LINKS_PROJECTED, LINKS_VISIBILITY_CHANGED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
+import { CREDIT_HOLDER_REFRESH, LINKS_PROJECTED, LINKS_VISIBILITY_CHANGED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
 import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import readSource from '../../src/semantic/effect-source.sql';
 import { applyRelationProjection, LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
@@ -215,11 +214,14 @@ test('hidden and restored targets nominate both pages of inverse holders without
     }]);
     await projection.run(partition);
     await projection.run(partition);
-    const refreshed = await admin.query<{ subject: string; data: unknown }>(
-      'SELECT subject,data FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type=$3 ORDER BY subject',
+    const refreshed = await admin.query<{ subject: null; history_roles: number; data: { subjects: string[] } }>(
+      'SELECT subject,history_roles,data FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type=$3 ORDER BY position',
       [home, before.rows[0]!.position, CREDIT_HOLDER_REFRESH],
     );
-    expect(refreshed.rows).toEqual(holders.map((subject) => ({ subject, data: {} })));
+    expect(refreshed.rows).toEqual([
+      { subject: null, history_roles: 0, data: { subjects: holders.slice(0, 100) } },
+      { subject: null, history_roles: 0, data: { subjects: holders.slice(100) } },
+    ]);
   }
 });
 

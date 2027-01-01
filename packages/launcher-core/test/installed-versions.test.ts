@@ -24,6 +24,7 @@ test('published originals offer stable builds separately, respecting pin, test o
     url: 'https://example.org/play',
     sha256: '1'.repeat(64),
     size: 100,
+    payload: { url: 'https://example.org/play.index', size: 32, sha256: '1'.repeat(64) },
   } as const;
   const releases = [3, 2, 1].map((n) => ({
     packageId,
@@ -31,7 +32,8 @@ test('published originals offer stable builds separately, respecting pin, test o
     version: String(n),
     channel: n === 3 ? 'test' : 'stable',
     provenance: { repository: 'https://github.com/sample/voyage', commit: 'a'.repeat(40), license: 'MIT' },
-    artifacts: [{ ...artifact, sha256: String(n).repeat(64) }],
+    // The second build revises the ZIP index without repacking the archive.
+    artifacts: [{ ...artifact, payload: { ...artifact.payload, sha256: String(n).repeat(64) } }],
     compatibility: { kind: 'native-game' },
     requires: [],
   }));
@@ -49,7 +51,9 @@ test('published originals offer stable builds separately, respecting pin, test o
         channel: part,
         paused,
         rollout: 100,
-        compatibilityNotes: '',
+        revision: promoted ? 2 : 1,
+        compatibilityNotes: 'Update to the new save format.',
+        ...(promoted && { previousReleaseId: 'release-2', previousCompatibilityNotes: 'Use the old save format.' }),
       });
     return Response.json(releases.find((release) => release.id === part));
   }) as typeof fetch;
@@ -74,6 +78,10 @@ test('published originals offer stable builds separately, respecting pin, test o
   promoted = true;
   await games.setChannel(id, 'stable');
   expect((await games.readInstalledRelease(id)).recommendation?.releaseId).toBe('release-3');
+  paused = true;
+  const fallback = await games.readInstalledRelease(id);
+  expect(fallback.recommendation).toEqual({ releaseId: 'release-2', notes: 'Use the old save format.' });
+  expect(fallback.replacements?.items.map((item) => item.id)).toEqual(['release-2']);
   await games.setChannel(id, 'pinned');
   expect((await games.readInstalledRelease(id)).recommendation).toBeUndefined();
   expect((await instances.list())[0]?.openSource?.releaseId).toBe('release-1');

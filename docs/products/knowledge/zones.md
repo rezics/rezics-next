@@ -6,6 +6,10 @@ description: "Visit a themed site or publish a set of pages with its own name an
 A Zone collects pages for a particular audience. A reading group could make a site with a
 welcome page, a guide to the reading order and a page explaining how to join the discussion.
 
+For a project journal with an editorial team, archives and an independent theme, start a
+[Blog](../creation/blog.md) on a [Page](../community/pages.md). See [Spaces](../model.md#spaces)
+for how a site, publisher and community can work together.
+
 ## Visit a Zone
 
 Open the Zone directory or follow a shared page link. Use the site's navigation to move

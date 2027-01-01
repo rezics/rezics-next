@@ -1,4 +1,5 @@
 use crate::{
+    controller::{Button, Controller},
     game_job::GameJob,
     protocol::{self, Destination, Output, Panel, Session, Shortcut, WebCommand},
     visibility::{Foreground, PanelOpening, Visibility},
@@ -268,6 +269,7 @@ struct ViewSession<'a> {
 struct View<'a> {
     mode: Visibility,
     shortcut: Shortcut,
+    controller: Option<protocol::Layout>,
     session: Option<ViewSession<'a>>,
     interaction_id: Option<NonZeroU32>,
 }
@@ -277,6 +279,8 @@ struct Host {
     window: Window,
     fixture: bool,
     shortcut: Shortcut,
+    controller: Option<protocol::Layout>,
+    pad: Controller,
     ready: bool,
     mode: Visibility,
     opening: PanelOpening,
@@ -300,6 +304,7 @@ impl Host {
                         && self.process.as_ref().is_some_and(Process::alive)
                 });
         if !same_process {
+            self.pad = Controller::default();
             self.hide(true);
             self.process = session.as_ref().and_then(|next| {
                 let mut owner = Process::open(next.pid).ok()?;
@@ -457,10 +462,67 @@ impl Host {
         }
     }
 
+    fn poll_controller(&mut self) {
+        use windows_sys::Win32::UI::Input::XboxController::*;
+        if self.controller.is_none() || !self.ready || self.process.is_none() {
+            return;
+        }
+        let window = foreground_root();
+        let interactive = self.mode == Visibility::Interactive;
+        if (interactive && window != self.overlay_window())
+            || (!interactive
+                && !self
+                    .process
+                    .as_ref()
+                    .is_some_and(|process| process.owns(window)))
+        {
+            self.pad = Controller::default();
+            return;
+        }
+        let mut state = XINPUT_STATE::default();
+        let Some(port) = (0..4).find(|&i| unsafe { XInputGetState(i, &mut state) } == 0) else {
+            self.pad = Controller::default();
+            return;
+        };
+        let button = match state.Gamepad.wButtons {
+            0 => Button::Clear,
+            held if held == XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START => Button::Chord,
+            XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START => Button::Modifier,
+            XINPUT_GAMEPAD_DPAD_UP => Button::Action("up"),
+            XINPUT_GAMEPAD_DPAD_DOWN => Button::Action("down"),
+            XINPUT_GAMEPAD_DPAD_LEFT => Button::Action("left"),
+            XINPUT_GAMEPAD_DPAD_RIGHT => Button::Action("right"),
+            XINPUT_GAMEPAD_A => Button::Action("south"),
+            XINPUT_GAMEPAD_B => Button::Action("east"),
+            XINPUT_GAMEPAD_LEFT_SHOULDER => Button::Action("previous"),
+            XINPUT_GAMEPAD_RIGHT_SHOULDER => Button::Action("next"),
+            _ => Button::Other,
+        };
+        let Some(action) = self
+            .pad
+            .poll((window as usize, port), button, Instant::now())
+        else {
+            return;
+        };
+        if action == "toggle" {
+            self.close_or_open(window as usize);
+        } else if let Some(id) = self.opening.current(self.mode)
+            && foreground_root() == window
+        {
+            // Only fixed names reach the current interactive view. No raw device data crosses IPC.
+            let _ = self.webview.evaluate_script(&format!(
+                "window.dispatchEvent(new CustomEvent('rezics-controller', {{detail: {{interactionId: {id}, action: '{action}'}}}}));"
+            ));
+        }
+    }
+
     fn tracking_interval(&self) -> Option<Duration> {
         if self.mode.is_visible() {
             Some(TRACK_INTERVAL)
-        } else if self.mode == Visibility::SuspendedHud || self.fixture {
+        } else if self.mode == Visibility::SuspendedHud
+            || self.fixture
+            || (self.controller.is_some() && self.process.is_some())
+        {
             Some(IDLE_INTERVAL)
         } else {
             None
@@ -474,6 +536,7 @@ impl Host {
         let view = View {
             mode: self.mode,
             shortcut: self.shortcut,
+            controller: self.controller,
             interaction_id: self.opening.current(self.mode),
             session: self.session.as_ref().map(|session| ViewSession {
                 session_id: &session.session_id,
@@ -775,7 +838,7 @@ impl Drop for RegisteredHotkey {
 
 pub fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let (pid, shortcut) = protocol::startup(&args)?;
+    let (pid, shortcut, controller) = protocol::startup(&args)?;
     let fixture = pid.map(fixture_session).transpose()?;
     let (key, label) = match shortcut {
         Shortcut::CtrlShiftSpace => (VK_SPACE, "Ctrl+Shift+Space"),
@@ -872,6 +935,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         window,
         fixture: fixture.is_some(),
         shortcut,
+        controller,
+        pad: Controller::default(),
         ready: false,
         mode: Visibility::Hidden,
         opening: PanelOpening::default(),
@@ -933,6 +998,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             } => host.hide(true),
             Event::MainEventsCleared if Instant::now() >= next_check => {
                 host.track_window();
+                host.poll_controller();
                 if host.fixture && !host.process.as_ref().is_some_and(Process::alive) {
                     *flow = ControlFlow::Exit;
                     return;

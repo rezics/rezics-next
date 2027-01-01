@@ -97,8 +97,14 @@ export async function eraseAccountUploadItem(
         if (result.rowCount !== 1) throw new Error('Cannot detach a retained media owner');
         return { value: 'retained' as const, events: [erasureEvent()] };
       };
-      if (source.wiki_adopted || source.claimed_realm_id ||
-          (source.claimed_at && (source.purpose === 'zone-avatar' || source.purpose === 'zone-header-artwork')))
+      if (
+        source.wiki_adopted ||
+        source.claimed_realm_id ||
+        (source.claimed_at &&
+          (source.purpose === 'blog-image' ||
+            source.purpose === 'zone-avatar' ||
+            source.purpose === 'zone-header-artwork'))
+      )
         return retain();
       if (!canErase) return noEffect('pending');
       if (source.claimed_item_id) {

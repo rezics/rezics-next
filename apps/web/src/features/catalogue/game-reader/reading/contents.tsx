@@ -17,6 +17,7 @@ import { candidateContext } from '../../candidate-context';
 import { catalogueEntries } from '../../catalogue-entry';
 import { childCreateHref } from '../../child-create';
 import type { GameItemAddress, GameSlot } from '../../game-content-visit';
+import { ProductComparison, CompareItem } from './product-comparison';
 import { loadGameContent } from '../actions';
 import {
   gameMembershipAdmitted,
@@ -105,12 +106,12 @@ function ContentRow({
     (group === 'edition' || group === 'bundle') && release.types[summary.type]?.properties.includes(includedProperty);
   const body = (
     <div className="min-w-0">
-      <div className="grid min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
         <a
           ref={ref}
           href={href}
           lang={label.language}
-          className={linkClass + ' min-h-11 min-w-0 py-1 font-medium wrap-anywhere'}
+          className={linkClass + ' grow basis-48 min-h-11 min-w-0 py-1 font-medium wrap-anywhere'}
         >
           {cover && !cover.withheld && (
             <Cover
@@ -126,6 +127,9 @@ function ContentRow({
           )}
           {label.value}
         </a>
+        {!scope.preview && group !== 'included' && !row.spoiler && (
+          <CompareItem item={{ ...address, group }} title={label.value} />
+        )}
         {includes && (
           <Button
             variant="ghost"
@@ -310,15 +314,20 @@ export function GameContent({
   const addonPages = useState<Pages>(() =>
     firstCursorPage(returning?.group === 'arc' || returning?.group === 'addon' ? returning.cursor : undefined),
   );
-  return (
-    <div data-slot="game-content" className="min-w-0 space-y-4">
-      {preview && (
-        <OverviewHeading
-          headingId="game-contents"
-          title={m.subject_contents({}, { locale: locale as never })}
-          href={href}
-        />
-      )}
+  const groups = (
+    <>
+      {release &&
+        (['edition', 'bundle', 'addon'] as const).map((group) =>
+          gameMembershipAdmitted(release, group, type) ? (
+            <ContentGroup
+              key={group}
+              {...{ group, id, context, locale, realm, release, spoiler, origin }}
+              preview={preview ? href : undefined}
+              addonPages={group === 'addon' ? addonPages : undefined}
+              returning={returning?.group === group ? returning : undefined}
+            />
+          ) : null,
+        )}
       {release && (
         <WorkConnections
           id={id}
@@ -335,18 +344,34 @@ export function GameContent({
         />
       )}
       <GameAddonCursor value={addonPages[0].at(-1)?.cursor}>{children}</GameAddonCursor>
-      {release &&
-        (['edition', 'bundle', 'addon'] as const).map((group) =>
-          gameMembershipAdmitted(release, group, type) ? (
-            <ContentGroup
-              key={group}
-              {...{ group, id, context, locale, realm, release, spoiler, origin }}
-              preview={preview ? href : undefined}
-              addonPages={group === 'addon' ? addonPages : undefined}
-              returning={returning?.group === group ? returning : undefined}
-            />
-          ) : null,
-        )}
+    </>
+  );
+  return (
+    <div data-slot="game-content" className="min-w-0 space-y-4">
+      {preview && (
+        <OverviewHeading
+          headingId="game-contents"
+          title={m.subject_contents({}, { locale: locale as never })}
+          href={href}
+        />
+      )}
+      {preview && href && (
+        <a className={linkClass + ' text-sm'} href={href.split('#')[0] + '#game-compare'}>
+          {m.game_product_compare({}, { locale: locale as never })}
+        </a>
+      )}
+      {preview || !release ? (
+        groups
+      ) : (
+        <ProductComparison
+          key={JSON.stringify([id, locale, context, page.digest, spoiler, realm])}
+          {...{ id, locale, context, origin, realm }}
+          digest={page.digest}
+          definitions={release}
+        >
+          {groups}
+        </ProductComparison>
+      )}
     </div>
   );
 }

@@ -29,6 +29,7 @@ export const DRIVE_CATEGORIES = [
   'post',
   'book',
   'knowledge',
+  'blog',
   'avatar',
   'realm',
   'zone',

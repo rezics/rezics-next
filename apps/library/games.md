@@ -80,6 +80,9 @@ The command and desktop local game import reject an executable already registere
 even with a different working folder. Open the existing installation or restore it from the archive.
 Use `import-vn` for visual novels.
 
+[Game storage](packages.md#move-unlink-or-uninstall) distinguishes uninstall, unlink and move. An entry marked
+`removed: "uninstalled"` needs a confirmed install of the same published release to return to play.
+
 Use `list-installed` to select instances, `archive-local-games` to move them to Archived instances, and
 `list-archived-local-games` to find them there. Use `restore-archived-local-games` to bring them back.
 Both change commands take a JSON array of objects with an `instanceId`. Each result includes its input
@@ -202,7 +205,7 @@ host work after a restart. Close the terminal host and open that profile in desk
 | `stop-game`               | The exact live direct session ID. Force-stops its process. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                |
 | `restart-overlay`         | The exact live session ID. Requests a restart and returns the current Overlay status.                                                                                |
 | `overlay-preferences`     | No argument. Returns whether Overlay starts with games and the saved shortcut. Works while the profile is idle.                                                      |
-| `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut`, or both. Returns the saved preferences and applies them to the current game.                                           |
+| `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut` or local `controller` with `primary` (`south` or `east`), boolean `large` and boolean `overlay`. Returns the saved preferences and applies them to the current game.                                           |
 | `set-overlay-shortcut`    | JSON file with the live `sessionId` and `shortcut`. Use `ctrl-shift-space`, `ctrl-shift-f9` or `ctrl-shift-f10`.                                                     |
 
 An unavailable Overlay reports its startup or attachment failure in `game-status` while the game continues.

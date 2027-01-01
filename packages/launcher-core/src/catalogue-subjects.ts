@@ -60,14 +60,25 @@ export async function searchCatalogueSubjects<const T extends string>(
       .text.trim()
       .slice(0, 240);
     const date = facts?.['schema:datePublished']?.[0];
-    const cue = gameFacts && [
-      date?.kind === 'time' && date.year,
-      ...['wdt:P178', 'schema:gamePlatform'].map((key) => {
-        const fact = facts?.[key]?.[0];
-        return fact?.kind === 'item' && pickText(fact.labels ?? {}, locale).text.trim().slice(0, 80);
-      }),
-    ].filter(Boolean).join(' · ');
-    return [{ id: key, type, title, ...(cue && { cue }), ...(description && description !== title && { description }) }];
+    const cue =
+      gameFacts &&
+      [
+        date?.kind === 'time' && date.year,
+        ...['wdt:P178', 'schema:gamePlatform'].map((key) => {
+          const fact = facts?.[key]?.[0];
+          return (
+            fact?.kind === 'item' &&
+            pickText(fact.labels ?? {}, locale)
+              .text.trim()
+              .slice(0, 80)
+          );
+        }),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    return [
+      { id: key, type, title, ...(cue && { cue }), ...(description && description !== title && { description }) },
+    ];
   });
   return { matches, next: data.next };
 }

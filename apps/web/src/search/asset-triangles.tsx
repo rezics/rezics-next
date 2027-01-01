@@ -78,7 +78,10 @@ export function ModelTriangles({
           <p className="font-medium text-foreground">{label}</p>
           <dl className="max-w-md space-y-2">
             {[previous, current].map((row) => (
-              <div key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <div
+                key={row.id}
+                className="grid grid-cols-1 items-baseline gap-x-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"
+              >
                 <dt className="min-w-0">
                   <a
                     data-result-subject={row.id}

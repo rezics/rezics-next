@@ -4,6 +4,10 @@ import { m } from './paraglide/messages.js';
 type Message = () => string;
 
 const agentPermissions = {
+  'agent_blog:read': [m.auth_agent_blog_read, m.auth_agent_blog_read_detail],
+  'agent_blog:draft': [m.auth_agent_blog_draft, m.auth_agent_blog_draft_detail],
+  'agent_blog:manage': [m.auth_agent_blog_manage, m.auth_agent_blog_manage_detail],
+  'agent_blog:publish': [m.auth_agent_blog_publish, m.auth_agent_blog_publish_detail],
   'agent_chats:read': m.auth_agent_chats_read,
   'agent_chats:write': m.auth_agent_chats_write,
   'agent_collections:read': m.auth_agent_collections_read,

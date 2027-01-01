@@ -122,6 +122,9 @@ explain the removal and require discard access. Only after approval pass the unc
   review that audience and set `expectedAudience: "public"` under publish access.
   On conflict read the edge again and review the change. Membership and Library state
   are independent.
+- For publishers, use `follow_list` with `kind: "page"`. Use a visible destination's `pageId`
+  with the [Blog tools](../rezics-blog/SKILL.md) when available. An unavailable destination
+  retains its follow identity for removal.
 - For a private Author updates subscription use the `feeds` topic when available.
   Inspect `authorUpdates` in `feed_configuration_read`. Preview the complete list with
   `feed_configuration_preview` and retain other authors and their saved places.

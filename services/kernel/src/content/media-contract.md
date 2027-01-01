@@ -15,6 +15,7 @@ revisions of the same resource still occupies one binding.
 | Claim a post image | Current post author | Post |
 | Claim a manuscript image | Book author | Catalogue, including chapters |
 | Claim a Knowledge image | Notebook owner | Document |
+| Claim a [Blog image](pages/publication/README.md#add-an-image) | Page owner | Article or site page |
 | Select a profile image | Account | Profile |
 | Claim a Realm icon or banner | Realm | Realm |
 | Claim a Zone avatar or header | Zone | Zone |
@@ -23,7 +24,7 @@ revisions of the same resource still occupies one binding.
 
 The [native projection](../../db/content/schema.sql) updates each image binding, resource total and owner
 total in the same transaction. The independent post and book counts include text-only resources, including
-drafts. A chapter belongs to its book. A soft deletion hides the resource's logical usage until restoration,
+drafts. A chapter belongs to its book. For posts and books, soft deletion hides logical usage until restoration,
 while physical storage stays measurable. Ownership changes move the resource total once regardless of
 revision count. Permanent image erasure keeps measured bytes in staging until prefix deletion succeeds.
 

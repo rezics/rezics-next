@@ -4,6 +4,10 @@ types:
   wd:Q20631656: 'lanzamiento de videojuego'
   wd:Q209163: 'complemento'
 properties:
+  rezics:gameDistributionOf: "Edición o paquete"
+  rezics:gameIncludedRelease: "Versión incluida"
+  rezics:gameRequiredRelease: "Versión base necesaria"
+  rezics:gameMarket: "Mercados"
   rezics:gameAccessStage: "Fase de acceso"
   rezics:gameEligibility: "Quién puede participar"
   rezics:gameApplicationsThrough: "Cierre de solicitudes"
@@ -50,6 +54,7 @@ properties:
   schema:minValue: valor mínimo
   wdt:P8646: expansión de
 inverseProperties:
+  rezics:gameDistributionOf: "Lanzamientos de esta edición o paquete"
   wdt:P144: 'Adaptaciones'
   schema:game: "Servidores de este juego"
   schema:gamePlatform: 'Juegos en esta plataforma'

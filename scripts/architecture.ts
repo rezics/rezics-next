@@ -508,9 +508,11 @@ export function resolveSpecifier(
   return [...targets].sort();
 }
 
-function collectImports(source: string, file: string): { imports: ImportEdge[]; errors: string[] } {
+function collectImports(input: string, file: string): { imports: ImportEdge[]; errors: string[] } {
   const extension = extname(file);
   if (!CODE_EXTENSIONS.has(extension)) return { imports: [], errors: [] };
+  // Bun's import scanner rejects executable hashbangs. Keep offsets identical for both scanners.
+  const source = input.startsWith('#!') ? '//' + input.slice(2) : input;
   const loader =
     extension === '.tsx' || extension === '.jsx'
       ? 'tsx'

@@ -282,7 +282,7 @@ CREATE TABLE content.file_charge_rule (
 INSERT INTO content.file_charge_rule OVERRIDING SYSTEM VALUE VALUES (0,100,100,0,'owner','owner');
 
 CREATE TABLE content.file_charge_policy (
-  category text NOT NULL CHECK (category IN ('post','book','knowledge','avatar','music','video','save','drive','game','model','package')),
+  category text NOT NULL CHECK (category IN ('post','book','knowledge','blog','avatar','music','video','save','drive','game','model','package')),
   scope text NOT NULL CHECK (scope IN ('default','account','resource')),
   scope_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
   revision bigint GENERATED ALWAYS AS IDENTITY,
@@ -291,7 +291,7 @@ CREATE TABLE content.file_charge_policy (
   CHECK ((scope='default')=(scope_id='00000000-0000-0000-0000-000000000000'))
 );
 INSERT INTO content.file_charge_policy(category,scope)
-  SELECT c,'default' FROM unnest(ARRAY['post','book','knowledge','avatar','music','video','save','drive','game','model','package']) c;
+  SELECT c,'default' FROM unnest(ARRAY['post','book','knowledge','blog','avatar','music','video','save','drive','game','model','package']) c;
 CREATE INDEX file_charge_account ON content.file_charge_policy(scope_id) WHERE scope='account';
 
 CREATE FUNCTION content.file_effective_rule(p_category text,p_owner uuid,p_id uuid)
@@ -423,7 +423,7 @@ END $$;
 -- Byte and file ceilings change immediately, independently of the pinned charge calculation.
 CREATE TABLE content.file_policy_rule (
   account_id uuid, category text NOT NULL CHECK(category IN
-    ('drive','game','model','package','video','music','save','gallery_pending','avatar','book','knowledge','post')),
+    ('drive','game','model','package','video','music','save','gallery_pending','avatar','book','knowledge','blog','post')),
   mode text NOT NULL CHECK(mode IN ('observe','warn','enforce')),
   limit_bytes bigint CHECK(limit_bytes BETWEEN 0 AND 9007199254740991),
   limit_files integer CHECK(limit_files >= 0),
@@ -431,7 +431,7 @@ CREATE TABLE content.file_policy_rule (
   UNIQUE NULLS NOT DISTINCT (category,account_id),
   CHECK (mode='observe' OR limit_bytes IS NOT NULL OR limit_files IS NOT NULL),
   CHECK (category<>'gallery_pending' OR (mode='enforce' AND limit_bytes IS NOT NULL AND limit_files IS NOT NULL)),
-  CHECK (category NOT IN ('avatar','book','knowledge','post') OR mode<>'enforce')
+  CHECK (category NOT IN ('avatar','book','knowledge','blog','post') OR mode<>'enforce')
 );
 CREATE INDEX file_policy_account ON content.file_policy_rule(account_id,category) WHERE account_id IS NOT NULL;
 INSERT INTO content.file_policy_rule(category,mode,limit_bytes,limit_files) VALUES
@@ -440,7 +440,7 @@ INSERT INTO content.file_policy_rule(category,mode,limit_bytes,limit_files) VALU
   ('game','enforce',107374182400,NULL), ('model','enforce',53687091200,NULL),
   ('package','enforce',53687091200,NULL), ('gallery_pending','enforce',4000000000,8),
   ('avatar','observe',NULL,NULL), ('book','observe',NULL,NULL),
-  ('knowledge','observe',NULL,NULL), ('post','observe',NULL,NULL);
+  ('knowledge','observe',NULL,NULL), ('blog','observe',NULL,NULL), ('post','observe',NULL,NULL);
 
 -- Keep the two exact probes separate. A null ceiling on an override is intentionally unlimited.
 CREATE FUNCTION content.file_policy(p_account uuid, p_category text)
@@ -1062,6 +1062,9 @@ ALTER TABLE content.media
   ADD COLUMN wiki_credit_erased boolean NOT NULL DEFAULT false CHECK (NOT wiki_credit_erased OR wiki_adopted),
   ADD COLUMN storage_purged boolean NOT NULL DEFAULT false CHECK (NOT storage_purged OR (NOT trashed AND (erased OR state='rejected')));
 
+CREATE INDEX media_blog_erasure ON content.media(route,container_id,media_id)
+  WHERE purpose='blog-image' AND NOT storage_purged;
+
 -- Only the two current Global selections can have an active Subject use.
 -- Historical custody must never turn a replacement into a history scan.
 CREATE INDEX media_wiki_active ON content.media(route,container_id,media_id) WHERE wiki_active;
@@ -1072,6 +1075,7 @@ DECLARE
     WHEN 'post-image' THEN 'post'
     WHEN 'manuscript-image' THEN 'book'
     WHEN 'knowledge-image' THEN 'knowledge'
+    WHEN 'blog-image' THEN 'blog'
     WHEN 'avatar' THEN 'avatar'
     WHEN 'cover' THEN 'wiki'
     WHEN 'realm-icon' THEN 'realm'
@@ -1114,6 +1118,11 @@ BEGIN
           INTO owner_id,active FROM content.knowledge_document d
           LEFT JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
           WHERE d.route=m.route AND d.document_id=m.container_id;
+        WHEN 'blog' THEN
+          -- Private drafts and recoverable revisions stay in Page custody until permanent erasure.
+          SELECT p.owner_id INTO STRICT owner_id FROM content.blog_article a
+          JOIN content.page p USING(route,page_id)
+          WHERE a.route=m.route AND a.article_id=m.container_id;
         WHEN 'avatar' THEN owner_id := m.container_id;
         WHEN 'realm' THEN kind := 'realm'; owner_id := m.claimed_realm_id;
         WHEN 'zone' THEN kind := 'zone'; owner_id := m.container_id;

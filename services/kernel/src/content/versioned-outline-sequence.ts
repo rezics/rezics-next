@@ -313,8 +313,8 @@ async function rebuild<Value>(
     chapterCount: chapterWeightOf(node) + (left?.chapterCount ?? 0n) + (right?.chapterCount ?? 0n),
     ...(tracksSubtreeHeight
       ? {
-          maximumSubtreeHeight: maximum?.height ?? null,
-          maximumSubtreeOccurrenceId: maximum?.occurrenceId ?? null,
+          maximumSubtreeHeight: maximum?.maximumSubtreeHeight ?? null,
+          maximumSubtreeOccurrenceId: maximum?.maximumSubtreeOccurrenceId ?? null,
         }
       : {}),
   };

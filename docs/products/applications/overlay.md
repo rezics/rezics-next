@@ -10,6 +10,15 @@ the game in the Catalogue.
 
 ## Open the panel
 
+For controller access enable **Use controller in Overlay** in Library under
+**Settings → Controller**. This requires a tracked game and an XInput controller.
+Protected launches and games with manual closure have no Overlay. With the game
+in front, hold **View + Menu** for one second and release. Use the D-pad to move,
+**A** to choose, **B** to return to the game and **LB/RB** to scroll. Button swaps
+and larger controls follow Library settings. The game can also receive these inputs.
+With multiple controllers use the first connected XInput slot. If focus changes or
+a controller disconnects, release all buttons before resuming.
+
 With the game in front, press **Ctrl+Shift+Space** or the shortcut you chose in
 Library. Focus starts on the game title. **Tab** moves to **Return to game**.
 **Shift+Tab** goes straight to the last control. Keep pressing either shortcut

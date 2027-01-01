@@ -48,7 +48,6 @@ function familyOf(name: string) {
     base === 'search.identity_writer.changed.v1' ||
     base === 'search.trending.changed.v1' ||
     base === 'search.discovery.credit-position-advanced.v1' ||
-    base === 'search.credit-holder-refresh.v1' ||
     base === 'search.growth.freshness.v1' ||
     base === 'search.growth.reconcile.v1'
   )

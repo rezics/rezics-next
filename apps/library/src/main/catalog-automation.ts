@@ -1,3 +1,4 @@
+import { gameCommands } from './game-automation';
 import { gameChannels } from '@rezics/launcher-contract';
 import type { RegisteredAutomationHandler } from './automation-types';
 import {
@@ -12,6 +13,7 @@ import {
 } from './rpc-values';
 
 export const catalogCommands = {
+  ...gameCommands,
   'search-rezics-packages': {
     input: 'json',
     async run(core, argument) {

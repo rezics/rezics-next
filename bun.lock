@@ -61,6 +61,15 @@
         "vitest": "5.1.2",
       },
     },
+    "apps/blog": {
+      "name": "@rezics/blog-server",
+      "dependencies": {
+        "@rezics/blog-runtime": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+      },
+    },
     "apps/browser": {
       "name": "@rezics/browser-workspace",
       "version": "0.1.0",
@@ -206,6 +215,7 @@
         "electron-builder": "26.18.1",
         "happy-dom": "21.0.4",
         "lucide-react": "1.96.0",
+        "mediabunny": "1.66.8",
         "playwright": "1.66.1",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -339,6 +349,8 @@
         "@resvg/resvg-wasm": "2.6.2",
         "@rezics/account-sync": "workspace:*",
         "@rezics/auth-contract": "workspace:*",
+        "@rezics/blog": "workspace:*",
+        "@rezics/blog-theme": "workspace:*",
         "@rezics/client": "workspace:*",
         "@rezics/composition": "workspace:*",
         "@rezics/conversation-export": "workspace:*",
@@ -453,6 +465,68 @@
         "@types/bun": "1.5.0",
       },
     },
+    "packages/blog": {
+      "name": "@rezics/blog",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rezics/document": "workspace:*",
+        "typebox": "1.4.13",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+      },
+    },
+    "packages/blog-cli": {
+      "name": "@rezics/blog-cli",
+      "version": "0.1.0",
+      "bin": {
+        "rezics-blog": "./src/index.ts",
+      },
+      "dependencies": {
+        "@rezics/blog": "workspace:*",
+        "@rezics/blog-runtime": "workspace:*",
+        "@rezics/blog-theme": "workspace:*",
+        "@rezics/client": "workspace:*",
+        "@rezics/document": "workspace:*",
+        "typebox": "1.4.13",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+        "@types/node": "26.6.12",
+      },
+    },
+    "packages/blog-runtime": {
+      "name": "@rezics/blog-runtime",
+      "dependencies": {
+        "@rezics/blog": "workspace:*",
+        "@rezics/blog-theme": "workspace:*",
+        "@rezics/client": "workspace:*",
+        "@rezics/document": "workspace:*",
+        "@rezics/editor": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+        "@types/react": "19.3.4",
+        "@types/react-dom": "19.3.0",
+      },
+    },
+    "packages/blog-theme": {
+      "name": "@rezics/blog-theme",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rezics/blog": "workspace:*",
+        "@rezics/editor": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/react": "19.3.4",
+        "react": "19.3.1",
+      },
+      "peerDependencies": {
+        "react": "19.3.1",
+      },
+    },
     "packages/bounds": {
       "name": "@rezics/bounds",
       "version": "0.1.0",
@@ -486,6 +560,7 @@
         "@noble/hashes": "2.5.1",
         "@rezics/access": "workspace:*",
         "@rezics/auth-contract": "workspace:*",
+        "@rezics/blog": "workspace:*",
         "@rezics/composition": "workspace:*",
         "@rezics/conversation-export": "workspace:*",
         "@rezics/definitions": "workspace:*",
@@ -899,6 +974,7 @@
         "@rezics/access": "workspace:*",
         "@rezics/auth": "workspace:*",
         "@rezics/auth-contract": "workspace:*",
+        "@rezics/blog": "workspace:*",
         "@rezics/bounds": "workspace:*",
         "@rezics/composition": "workspace:*",
         "@rezics/definitions": "workspace:*",
@@ -1932,6 +2008,16 @@
     "@rezics/auth-contract": ["@rezics/auth-contract@workspace:packages/auth-contract"],
 
     "@rezics/auth-pages": ["@rezics/auth-pages@workspace:apps/auth"],
+
+    "@rezics/blog": ["@rezics/blog@workspace:packages/blog"],
+
+    "@rezics/blog-cli": ["@rezics/blog-cli@workspace:packages/blog-cli"],
+
+    "@rezics/blog-runtime": ["@rezics/blog-runtime@workspace:packages/blog-runtime"],
+
+    "@rezics/blog-server": ["@rezics/blog-server@workspace:apps/blog"],
+
+    "@rezics/blog-theme": ["@rezics/blog-theme@workspace:packages/blog-theme"],
 
     "@rezics/bot": ["@rezics/bot@workspace:services/bot"],
 

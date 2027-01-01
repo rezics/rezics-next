@@ -350,7 +350,7 @@ search finds Collections. Members GET lists placements. Neither exercises this o
 
 Use one admitted predicate, one ranked list and one continuation. Keep exact kind plus canonical
 identity. A Person and a verified Account may both appear with the same label. A Review is
-identified by its thread, a Space by its Space ID even when a public Realm enriches the result.
+identified by its thread and a Realm by its Realm ID, including when it has a public address.
 A template retains one identity across editions. A private draft cannot make the public template
 match. Inspect the authorized summaries without a follow-up read for each row.
 

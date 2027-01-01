@@ -10,6 +10,8 @@ export function gamePackCandidate(file: { name: string; size: number }) {
     /\.zip$/i.test(file.name) && Number.isSafeInteger(file.size) && file.size > 0 && file.size <= GAME_PACK_FILE_LIMIT
   );
 }
+
+export * from './game-clip.ts';
 import type {
   MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,
@@ -117,7 +119,23 @@ export const overlayShortcutLabels = {
   'ctrl-shift-f10': 'Ctrl+Shift+F10',
 } as const;
 export type OverlayShortcut = keyof typeof overlayShortcutLabels;
-export type OverlayPreferences = { enabled: boolean; shortcut: OverlayShortcut };
+export type ControllerPreferences = { primary: 'south' | 'east'; large: boolean; overlay: boolean };
+export type OverlayPreferences = { enabled: boolean; shortcut: OverlayShortcut; controller?: ControllerPreferences };
+
+export function isControllerPreferences(value: unknown): value is ControllerPreferences {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    Object.keys(value).length === 3 &&
+    'primary' in value &&
+    (value.primary === 'south' || value.primary === 'east') &&
+    'large' in value &&
+    typeof value.large === 'boolean' &&
+    'overlay' in value &&
+    typeof value.overlay === 'boolean'
+  );
+}
+
 export const defaultOverlayShortcut: OverlayShortcut = 'ctrl-shift-space';
 export function isOverlayShortcut(value: unknown): value is OverlayShortcut {
   return typeof value === 'string' && Object.hasOwn(overlayShortcutLabels, value);
@@ -466,6 +484,8 @@ export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   /** When present, the build is a stored ZIP and this file indexes its members and reusable byte ranges. */
   payload?: PublishedArtifact;
 };
+/** Maximum UTF-8 JSON metadata for a four-target game proposal, including ZIP indexes and mirrors. */
+export const maxGameSubmissionBytes = 128 * 1024;
 export const gameChannels = ['stable', 'preview', 'test'] as const;
 export type GameChannel = (typeof gameChannels)[number];
 export type GameUpdateChannel = GameChannel | 'pinned';

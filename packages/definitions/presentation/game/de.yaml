@@ -4,6 +4,10 @@ types:
   wd:Q20631656: 'Spielveröffentlichung'
   wd:Q209163: 'Add-on'
 properties:
+  rezics:gameDistributionOf: "Inhaltsedition oder Paket"
+  rezics:gameIncludedRelease: "Enthaltene Version"
+  rezics:gameRequiredRelease: "Benötigte Grundspielversion"
+  rezics:gameMarket: "Märkte"
   rezics:gameAccessStage: "Zugangsphase"
   rezics:gameEligibility: "Teilnahmebedingungen"
   rezics:gameApplicationsThrough: "Anmeldeschluss"
@@ -50,6 +54,7 @@ properties:
   schema:minValue: Mindestwert
   wdt:P8646: Erweiterung von
 inverseProperties:
+  rezics:gameDistributionOf: "Veröffentlichungen dieser Edition oder dieses Pakets"
   wdt:P144: 'Adaptionen'
   schema:game: "Server für dieses Spiel"
   schema:gamePlatform: 'Spiele auf dieser Plattform'

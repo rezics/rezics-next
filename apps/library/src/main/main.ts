@@ -22,6 +22,7 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron';
+import { installWindowPicker } from './window-picker';
 import type { RpcResult } from '../shared/desktop';
 import {
   automaticBackupChannel,
@@ -249,8 +250,7 @@ async function start() {
   });
 
   registerRendererRoutes();
-  session.defaultSession.setPermissionRequestHandler((_view, _permission, resolve) => resolve(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  installWindowPicker(session.defaultSession, () => (hiddenCheck || closing ? null : libraryWindow), rendererUrl);
   ipcMain.on(releaseActivationChannel, (event, acknowledged: unknown) => {
     const frame = launcherFrame(event);
     if (!frame || closing) return;
