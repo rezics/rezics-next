@@ -164,6 +164,7 @@ export function Saves({
   edition,
   initialWorld,
   initialRecoveryId,
+  onRecoveryOpened,
   running,
   automatic,
 }: {
@@ -171,6 +172,7 @@ export function Saves({
   edition?: string | undefined;
   initialWorld?: string | undefined;
   initialRecoveryId?: string | undefined;
+  onRecoveryOpened?(id: string): void;
   running: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
@@ -243,8 +245,16 @@ export function Saves({
     setFailedRestore({
       id: preview.snapshot.id,
       message: preview.fromReceipt
-        ? 'The backup of your previous saves is unavailable. Choose another backup.'
-        : 'This backup is no longer available. Choose another backup.',
+        ? t(
+            'The backup of your previous saves is unavailable. Choose another backup.',
+            '无法使用先前的存档备份。请选择其他备份。',
+            '無法使用先前的存檔備份。請選擇其他備份。',
+          )
+        : t(
+            'This backup is no longer available. Choose another backup.',
+            '此备份已不可用。请选择其他备份。',
+            '此備份已無法使用。請選擇其他備份。',
+          ),
     });
   }, [preview, previewMissing, action.pending]);
 
@@ -268,15 +278,25 @@ export function Saves({
     });
   }
 
-  const target = useRef(initialRecoveryId);
+  const openedRecovery = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!target.current || !snapshots || history.pending || history.error || action.pending) return;
-    const id = target.current;
-    target.current = undefined;
+    const id = initialRecoveryId;
+    if (!id || openedRecovery.current === id || !snapshots || history.pending || history.error || action.pending)
+      return;
+    openedRecovery.current = id;
+    onRecoveryOpened?.(id);
     const original = snapshots.find((snapshot) => snapshot.id === id);
     if (original) openPreview(original, true);
-    else setFailedRestore({ id, message: 'The backup of your previous saves is unavailable.' });
-  }, [snapshots, history.pending, history.error, action.pending]);
+    else
+      setFailedRestore({
+        id,
+        message: t(
+          'The backup of your previous saves is unavailable.',
+          '无法使用先前的存档备份。',
+          '無法使用先前的存檔備份。',
+        ),
+      });
+  }, [initialRecoveryId, onRecoveryOpened, snapshots, history.pending, history.error, action.pending]);
 
   async function restore(from: LocalPreview) {
     if (!from.review) return;
@@ -316,7 +336,7 @@ export function Saves({
     <section className="stack" aria-labelledby="saves-heading">
       <div className="section-heading">
         <h2 id="saves-heading" tabIndex={-1}>
-          Save history
+          {t('Save history', '存档历史', '存檔歷史')}
         </h2>
         <div className="actions">
           <Button
@@ -416,14 +436,20 @@ export function Saves({
           {backupState === 'idle' && snapshots && (
             <p>
               {snapshots[0]
-                ? 'Last local backup · ' + new Date(snapshots[0].createdAt).toLocaleString()
-                : 'No local backups yet.'}
+                ? t('Last local backup', '上次本地备份', '上次本機備份') +
+                  ' · ' +
+                  new Date(snapshots[0].createdAt).toLocaleString()
+                : t('No local backups yet.', '尚无本地备份。', '尚無本機備份。')}
             </p>
           )}
           <p className="muted">
             {instance.openSource.saves.portable
-              ? 'Play offline or review Cloud saves before playing and after closing the game. Uploads always need your approval.'
-              : 'This publisher supports local saves only.'}
+              ? t(
+                  'Play offline or review Cloud saves before playing and after closing the game. Uploads always need your approval.',
+                  '你可以离线游玩，或在启动游戏前和退出后检查云存档。每次上传都需要确认。',
+                  '你可以離線遊玩，或在啟動遊戲前和結束後檢查雲端存檔。每次上傳都需要確認。',
+                )
+              : t('This publisher supports local saves only.', '发行商仅支持本地存档。', '發行商僅支援本機存檔。')}
           </p>
         </div>
       )}
@@ -464,7 +490,7 @@ export function Saves({
               status
             ) : (
               <>
-                <strong className="text-foreground">Backup restored.</strong>
+                <strong className="text-foreground">{t('Backup restored.', '已恢复备份。', '已還原備份。')}</strong>
                 <p>
                   <bdi>{instanceName}</bdi>
                   {edition && (
@@ -505,9 +531,21 @@ export function Saves({
                 )}
                 {recoveryId &&
                   (history.pending ? (
-                    <p>Checking the backup of your previous saves…</p>
+                    <p>
+                      {t(
+                        'Checking the backup of your previous saves…',
+                        '正在检查先前的存档备份…',
+                        '正在檢查先前的存檔備份…',
+                      )}
+                    </p>
                   ) : history.error ? (
-                    <p>Refresh save history to check the backup of your previous saves.</p>
+                    <p>
+                      {t(
+                        'Refresh save history to check the backup of your previous saves.',
+                        '请刷新存档历史，检查先前的存档备份。',
+                        '請重新整理存檔歷史，檢查先前的存檔備份。',
+                      )}
+                    </p>
                   ) : recovery ? (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <Button
@@ -521,11 +559,21 @@ export function Saves({
                         {t('Preview replaced saves', '预览被替换的存档', '預覽被取代的存檔')}
                       </Button>
                       {references.has(recovery.id) && (
-                        <Identifier value={recovery.id} preview={references.get(recovery.id)} label="Replaced saves" />
+                        <Identifier
+                          value={recovery.id}
+                          preview={references.get(recovery.id)}
+                          label={t('Replaced saves', '被替换的存档', '被取代的存檔')}
+                        />
                       )}
                     </div>
                   ) : (
-                    <p>The backup of your previous saves is unavailable.</p>
+                    <p>
+                      {t(
+                        'The backup of your previous saves is unavailable.',
+                        '无法使用先前的存档备份。',
+                        '無法使用先前的存檔備份。',
+                      )}
+                    </p>
                   ))}
               </>
             )}
@@ -566,8 +614,13 @@ export function Saves({
           setPreview={(value) => {
             setPreview(value && { ...value, reference: preview.reference, fromReceipt: !!preview.fromReceipt });
             if (!value) {
-              const trigger = preview.fromReceipt ? recoveryButtonId : labelId + preview.snapshot.id;
-              requestAnimationFrame(() => document.getElementById(trigger)?.focus());
+              const trigger =
+                preview.fromReceipt && recoveryId === preview.snapshot.id
+                  ? recoveryButtonId
+                  : labelId + preview.snapshot.id;
+              requestAnimationFrame(() =>
+                (document.getElementById(trigger) ?? document.getElementById('saves-heading'))?.focus(),
+              );
             }
           }}
           restore={(from) => (from.minecraftVersionRisk ? action.run(() => restore(from)) : restore(from))}
@@ -589,10 +642,10 @@ export function Saves({
                     variant="outline"
                     disabled={action.pending}
                     id={labelId + snapshot.id}
-                    aria-label={backupAction('Preview restore', snapshot.id)}
+                    aria-label={backupAction(t('Preview restore', '预览恢复', '預覽還原'), snapshot.id)}
                     onClick={() => openPreview(snapshot)}
                   >
-                    Preview restore
+                    {t('Preview restore', '预览恢复', '預覽還原')}
                   </Button>
                   <Button
                     variant="ghost"

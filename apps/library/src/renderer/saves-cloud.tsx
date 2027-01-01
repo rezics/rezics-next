@@ -292,7 +292,7 @@ function Backups({
     <>
       {stop && (
         <Button variant="outline" className="justify-self-start" disabled={disabled} onClick={stop}>
-          Use local saves only
+          {t('Use local saves only', '仅使用本地存档', '僅使用本機存檔')}
         </Button>
       )}
       {inventory.pending && <Pending>Checking backups…</Pending>}
@@ -326,7 +326,7 @@ function Backups({
           >
             {t('Preview replaced saves', '预览被替换的存档', '預覽被取代的存檔')}
           </Button>
-          <Identifier value={recoveryId} label="Replaced saves" />
+          <Identifier value={recoveryId} label={t('Replaced saves', '被替换的存档', '被取代的存檔')} />
         </div>
       )}
       {review ? (
@@ -589,28 +589,45 @@ function Backups({
 
 function ManagedBackups(props: CloudProps & { instance: Instance }) {
   const [enabled, enable] = useState(false);
+  const t = useGameText();
   const saves = props.instance.openSource?.saves;
   if (!saves?.portable)
-    return <p>This release keeps saves on this computer. Open Save history to back up or restore.</p>;
+    return (
+      <p>
+        {t(
+          'This release keeps saves on this computer. Open Save history to back up or restore.',
+          '此版本使用本地存档。打开存档历史以备份或恢复。',
+          '此版本使用本機存檔。開啟存檔歷史以備份或還原。',
+        )}
+      </p>
+    );
   return (
     <>
       <h3>
         {props.instance.name} · {props.instance.openSource?.version}
       </h3>
       <p>
-        Only <code>{saves.directory}</code> can travel to another build of this release with format{' '}
-        <code>{saves.format}</code>. Link both installations to the same game profile.
+        {t('Save folder', '存档文件夹', '存檔資料夾')} · <code>{saves.directory}</code> · {t('Format', '格式', '格式')}{' '}
+        · <code>{saves.format}</code>.{' '}
+        {t(
+          'Only this folder can travel between builds of the same release and format. Link both installations to the same game profile.',
+          '仅此文件夹可在相同发行版本及存档格式的构建之间迁移。请将两个安装关联至同一个游戏档案。',
+          '僅此資料夾可在相同發行版本及存檔格式的組建之間移轉。請將兩個安裝連結至同一個遊戲設定檔。',
+        )}
       </p>
       {enabled ? (
         <Backups {...props} stop={() => enable(false)} />
       ) : (
         <>
           <p>
-            Play offline or check this game’s private backups before play and after exit. Each transfer requires a
-            separate review.
+            {t(
+              'Play offline or check this game’s private backups before play and after exit. Each transfer requires a separate review.',
+              '可以离线游玩，或在游戏开始前和退出后检查私有备份。每次传输都要单独确认。',
+              '可以離線遊玩，或在遊戲開始前和結束後檢查私人備份。每次傳輸都要單獨確認。',
+            )}
           </p>
           <Button variant="outline" className="justify-self-start" onClick={() => enable(true)}>
-            Check private backups
+            {t('Check private backups', '检查私有备份', '檢查私人備份')}
           </Button>
         </>
       )}
@@ -620,9 +637,10 @@ function ManagedBackups(props: CloudProps & { instance: Instance }) {
 
 export function CloudPanel(props: CloudProps) {
   const { instance } = props;
+  const t = useGameText();
   return (
-    <section className="stack" aria-label="Cloud saves">
-      <h2>Cloud saves</h2>
+    <section className="stack" aria-label={t('Cloud saves', '云存档', '雲端存檔')}>
+      <h2>{t('Cloud saves', '云存档', '雲端存檔')}</h2>
       {instance?.openSource ? (
         <ManagedBackups key={props.accountId + '-' + instance.id} {...props} instance={instance} />
       ) : instance && privateSaveKind(instance) ? (
