@@ -190,7 +190,9 @@ export function VisitedPageNavigation({
     const from = earliest <= 2 ? 1 : earliest;
     const to = next === undefined ? page : page + 1;
     const destination = (number: number): Position => {
-      if (number === 1) return first;
+      // A retained first result may start beyond skipped windows. A fresh start belongs
+      // to canonical first pages and to trails which no longer retain that address.
+      if (number === 1 && (earliest !== 1 || prior[0] === undefined)) return first;
       if (number === page + 1) return { cursor: next, move: 'next' };
       return { cursor: prior[number - earliest], move: 'previous' };
     };

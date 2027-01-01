@@ -30,6 +30,7 @@ type Gate = {
 };
 let nextGate: Gate | undefined;
 let directoryResult: DirectoryWorkspace | undefined;
+let directoryStart: DirectoryWorkspace | undefined;
 function hold(mode: Mode, token?: string) {
   const gate: Gate = { mode, entered: deferred<void>(), delivery: deferred<Delivery>(), ...(token ? { token } : {}) };
   nextGate = gate;
@@ -117,6 +118,7 @@ mock.module('@tanstack/react-start', () => ({
           const gate = nextGate?.mode === mode ? nextGate : undefined;
           if (gate) nextGate = undefined;
           const result = await handler({ data: validate ? validate(input.data) : input.data });
+          if (!gate && mode === 'directory' && !input.data?.cursor && directoryStart) return directoryStart;
           if (!gate) return mode === 'directory' && directoryResult ? directoryResult : result;
           gate.entered.resolve();
           const delivery = await gate.delivery.promise;
@@ -828,6 +830,20 @@ test('directory cursor replacements keep admitted history while query, deleted a
     expect(link('prev')!.getAttribute('href')).not.toContain('cursor=');
     await move('prev');
     expect(link('prev')).toBeNull();
+    directoryStart = { ...supplied, page: { kind: 'ready', value: { ...page, contexts: [], next: 'visible-first' } } };
+    ready('visible-second');
+    await act(async () => router.navigate({ href: '/en/my/contexts?query=Sparse' }));
+    await until(() => router.state.location.search.cursor === 'visible-first' && !!link('next'));
+    expect(link('prev')).toBeNull();
+    ready(null);
+    await move('next');
+    await until(() => !!link('prev'));
+    expect(link('prev')!.getAttribute('href')).toContain('cursor=visible-first');
+    ready('visible-second');
+    await move('prev');
+    expect(router.state.location.search.cursor).toBe('visible-first');
+    expect(link('prev')).toBeNull();
+    directoryStart = undefined;
     for (const replacement of ['query', 'deleted', 'same', 'aba'] as const) {
       ready('second');
       await act(async () => router.navigate({ href: '/en/my/contexts' }));
@@ -865,6 +881,7 @@ test('directory cursor replacements keep admitted history while query, deleted a
     expect(document.activeElement).toBe(search);
     expect(link('prev')).toBeNull();
   } finally {
+    directoryStart = undefined;
     directoryResult = undefined;
     await act(async () => root.unmount());
     client.clear();

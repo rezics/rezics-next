@@ -316,7 +316,8 @@ locale, admission, mode and actual departure begin a new visit; cursor address r
 
 Share the Accounts visited-position controls by the filters and below longer lists. Number from the first
 page and offer the first, two recent predecessors and the native continuation if distinct. A visited jump
-rereads its exact coordinate and trims subsequent positions on admission. An unranked direct link offers
+rereads its exact coordinate and trims subsequent positions on admission. This includes a retained
+first visible page after skipped windows. Once clipped, First page restarts the list. An unranked direct link offers
 relative actions only. Browser history invents no rank. The latest Context opener can carry the bounded
 trail back to its exact directory history key, index and address under the same admission. No rows or
 authority cross this boundary.
