@@ -42,7 +42,17 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Mode = 'ready' | 'empty' | 'denied' | 'unavailable' | 'stale' | 'loading' | 'conflict' | 'uncertain' | 'authority';
+type Mode =
+  | 'ready'
+  | 'sparse'
+  | 'empty'
+  | 'denied'
+  | 'unavailable'
+  | 'stale'
+  | 'loading'
+  | 'conflict'
+  | 'uncertain'
+  | 'authority';
 
 const subjects = classicBooks.map((book, index) => {
   const { types, label, cover } = classicSummary(book.id);
@@ -247,6 +257,8 @@ function Example({
       return { kind: 'ready', preparation };
     },
     publications: async ({ cursor }) => {
+      if (mode === 'sparse' && cursor === 'publications-next')
+        return { kind: 'page', items: [], next: 'further', unavailable: 1 };
       if (mode === 'loading') return new Promise(() => {});
       if (mode === 'denied' || mode === 'unavailable' || mode === 'stale') return { kind: mode };
       return { kind: 'page', items: cursor ? admitted().slice(-1) : admitted(), next: null, unavailable: 0 };
@@ -302,7 +314,7 @@ function Example({
     visibility: 'public',
     viewer: null,
     boards: [],
-    published: paged ? admitted().slice(0, -1) : admitted(),
+    published: mode === 'sparse' ? [] : paged ? admitted().slice(0, -1) : admitted(),
     publicationNext: paged ? 'publications-next' : null,
   };
   return (
@@ -383,6 +395,15 @@ export const PreparationUnavailable: Story = {
   play: ({ canvasElement }) => selectWork(canvasElement),
 };
 export const Rest: Story = { render: () => <Example signedOut /> };
+export const Sparse: Story = {
+  render: () => <Example mode="sparse" signedOut />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(
+      await view.findByRole('link', { name: pickText(subjects.at(-1)!.labels, getLocale()).text }),
+    ).toBeVisible();
+  },
+};
 export const LaterItems: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
