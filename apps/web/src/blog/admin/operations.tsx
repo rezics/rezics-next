@@ -1,7 +1,9 @@
-import type { PageCommand, PageQuery, PageReceipt, PageResultFor } from '@rezics/blog';
+import type { PageCommand, PageQuery, PageQueryFor, PageReceipt, PageResultFor } from '@rezics/blog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { resolvedCursorPages } from '../../search/read-sparse-windows';
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import type { BlogPrivateProps } from '../bridge';
@@ -52,6 +54,39 @@ export function useDeskRead<Q extends PageQuery>(api: Client, query: Q) {
         </Button>
       </div>
     ) : null,
+  };
+}
+
+// The API can filter every candidate in a Page or comment window. Keep the
+// effective cursor as the current position, including when the next read fails.
+export function useDeskWindow<Q extends PageQueryFor<'mine' | 'moderation' | 'comments'>>(
+  api: Client,
+  query: Q,
+  { pages, setPages }: { pages: CursorPage[]; setPages: (pages: CursorPage[]) => void },
+) {
+  const visit = useDeskRead(api, query);
+  const { data } = visit;
+  const cursor = pages.at(-1);
+  const sparse = useSparseNavigation({
+    cursor: cursor?.cursor ?? null,
+    next: data && !data.items.length ? data.next : null,
+    prior: [...pages.map((page) => page.cursor), cursor?.checkpoint?.anchor],
+    replace: (target) => setPages(resolvedCursorPages(pages, target)),
+  });
+  if (!sparse.pending && !sparse.cycle) return visit;
+  return {
+    ...visit,
+    data: undefined,
+    notice: sparse.pending ? (
+      <p role="status">{m.blog_admin_loading()}</p>
+    ) : (
+      <div className="flex flex-wrap items-center gap-2" role="alert">
+        {m.blog_bridge_expired()}
+        <Button type="button" className="ui-control" variant="outline" onClick={() => setPages(firstCursorPage())}>
+          {m.board_directory_restart()}
+        </Button>
+      </div>
+    ),
   };
 }
 
@@ -125,6 +160,7 @@ export function useDeskPager(section: string, initial?: CursorPage[]) {
   const cursor = pages.at(-1)?.cursor;
   return {
     pages,
+    setPages,
     top,
     query: cursor ? { cursor } : {},
     reset: () => setPages(firstCursorPage()),

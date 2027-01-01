@@ -95,6 +95,8 @@ function fixture(): BlogClient {
     const { op } = input;
     switch (op) {
       case 'mine':
+        if (!input.cursor) return { op, items: [], next: 'after-retired-grants' };
+        if (input.cursor !== 'after-retired-grants') throw new Error('Unexpected Page cursor');
         return { op, items: [site, { ...site, id: id(14), role: 'author', blogEnabled: false }], next: null };
       case 'following':
         return {

@@ -39,6 +39,7 @@ function useBlogViewer() {
       (!subject || browserSessionOwner.getSnapshot().client === client);
     return {
       api: websiteBlogClient(locale, subject, current, sessionCsrfToken),
+      current,
       mount() {
         active = true;
         const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
@@ -56,6 +57,12 @@ function useBlogViewer() {
   const state = session.state === 'signed-in' && !reader ? 'unknown' : session.state;
   return {
     key: JSON.stringify([route, locale, state, subject, reader?.id]),
+    listingRoute: {
+      owner: JSON.stringify([locale, state, subject, reader?.id]),
+      move: (href: string, replace: boolean) => {
+        if (binding.current()) void router.navigate({ href, replace });
+      },
+    },
     viewer: { locale, subject, state, api: binding.api },
   };
 }
@@ -73,7 +80,7 @@ export function BlogPrivate({ children }: { children: (props: BlogPrivateProps) 
 
 /** Anonymous HTML and route metadata never acquire a private reader's projection. */
 export function ReadingView({ address, initial }: { address: ReadingVisit; initial?: BlogReaderProps['data'] }) {
-  const { viewer, key } = useBlogViewer();
+  const { viewer, key, listingRoute } = useBlogViewer();
   const { visit, search } = address;
   const personal = useQuery({
     queryKey: ['page', 'private-reading', key, address],
@@ -92,7 +99,7 @@ export function ReadingView({ address, initial }: { address: ReadingVisit; initi
     if (personal.isError) return <NotFoundPage />;
   }
   if (!article || (visit === 'blog' && !article.page.blogEnabled)) return <NotFoundPage />;
-  return <BlogReader key={key} {...viewer} visit={visit} search={search} data={article} />;
+  return <BlogReader key={key} {...viewer} visit={visit} search={search} data={article} listingRoute={listingRoute} />;
 }
 
 function rejectedWindow(error: unknown) {

@@ -25,7 +25,7 @@ import { getBlogLinks, type BlogPrivateProps } from '../bridge';
 import { PageFieldSettings } from '../fields';
 import { Articles } from './articles';
 import { actions, audience, Confirm, frame, heading, link, outline, primary, roleLabel, secondary } from './controls';
-import { useDeskPager, useDeskRead, useDeskWrite } from './operations';
+import { useDeskPager, useDeskRead, useDeskWindow, useDeskWrite } from './operations';
 import { Settings } from './settings';
 import { Analytics, Following, Moderation } from './social';
 import { Team } from './team';
@@ -33,12 +33,16 @@ import { Team } from './team';
 function Mine({ owner, trash }: { owner: BlogPrivateProps; trash: boolean }) {
   const pager = useDeskPager(m.blog_admin_mine());
   const links = getBlogLinks(owner.locale);
-  const { data, notice, refresh } = useDeskRead(owner.api, {
-    op: 'mine',
-    ...(trash && { deleted: 'yes' as const }),
-    ...pager.query,
-    limit: '20',
-  });
+  const { data, notice, refresh } = useDeskWindow(
+    owner.api,
+    {
+      op: 'mine',
+      ...(trash && { deleted: 'yes' as const }),
+      ...pager.query,
+      limit: '20',
+    },
+    pager,
+  );
   const write = useDeskWrite(owner);
   return (
     <div ref={pager.top} tabIndex={-1} className="space-y-3 scroll-mt-20">
@@ -46,7 +50,7 @@ function Mine({ owner, trash }: { owner: BlogPrivateProps; trash: boolean }) {
       {write.notice}
       {data?.items.length === 0 && (
         <p>
-          {data.next || pager.query.cursor
+          {data.next || pager.pages.length > 1
             ? m.blog_admin_sparse()
             : trash
               ? m.blog_admin_empty_trash()

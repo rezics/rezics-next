@@ -8,7 +8,7 @@ import { AccountActionDialog } from '../../session/account-action-dialog';
 import { AuthoringDepartureProvider } from '../../threads/authoring-departure';
 import { ReplyEntry } from '../../threads/reply-entry';
 import { Confirm } from '../admin/controls';
-import { useDeskRead, useDeskWrite } from '../admin/operations';
+import { useDeskWindow, useDeskWrite } from '../admin/operations';
 import type { BlogReaderProps } from '../bridge';
 import { CommentForm } from './comment-form';
 
@@ -40,14 +40,18 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
   const returnFocus = useRef<string | null | undefined>(undefined);
   const returning = useRef(true);
   const cursor = pages.at(-1)?.cursor;
-  const comments = useDeskRead(api, {
-    op: 'comments',
-    pageId,
-    articleId,
-    limit: '12',
-    ...(startAt && { startAt }),
-    ...(cursor && { cursor }),
-  });
+  const comments = useDeskWindow(
+    api,
+    {
+      op: 'comments',
+      pageId,
+      articleId,
+      limit: '12',
+      ...(startAt && { startAt }),
+      ...(cursor && { cursor }),
+    },
+    { pages, setPages },
+  );
   const moderate = useDeskWrite({ api, subject: subject ?? '', locale });
   const { data } = comments;
   const guest = state === 'signed-out' && enabled;
@@ -207,8 +211,10 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
                   {state === 'unavailable' ? m.session_check_unavailable() : m.blog_reader_closed()}
                 </p>
               )}
-          {!data.items.length && !data.next && !cursor && (
-            <p className="py-2 text-sm text-muted-foreground">{m.video_comments_empty()}</p>
+          {!data.items.length && (
+            <p className="py-2 text-sm text-muted-foreground">
+              {data.next || pages.length > 1 ? m.blog_admin_sparse() : m.video_comments_empty()}
+            </p>
           )}
           <ol className="divide-y">
             {data.items.map((row) => (
