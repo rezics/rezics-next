@@ -229,11 +229,14 @@ export function WorkbenchPage({
       await retryInspection(undefined, { keyboard, origin: data.readerOrigin });
     } else await onRefresh?.();
   }
-  async function readMore(cursor: string, signal: AbortSignal) {
-    if (!isCurrent() || !owner) return;
+  async function readMore(cursor: string | undefined, signal: AbortSignal) {
+    if (!isCurrent() || !owner || !data.readerOrigin) return;
     const input = workbenchSearch({ ...search, directoryCursor: cursor });
     const ticket = owner.ticket();
-    const next = await read(input, signal);
+    const headers = await privateReaderHeaders(data.readerOrigin, workbenchReadKey(input));
+    signal.throwIfAborted();
+    if (!owner.owns(ticket) || !isCurrent()) return;
+    const next = await readWithin((deadline) => read(input, deadline, headers), signal, 10_000);
     signal.throwIfAborted();
     if (!owner.owns(ticket) || !isCurrent()) return;
     if (
