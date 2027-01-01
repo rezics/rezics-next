@@ -4740,6 +4740,7 @@
         "apps/web/src/editor/labels.ts",
         "apps/web/src/editor/command-labels.ts",
         "apps/web/src/editor/preference-version.ts",
+        "apps/web/src/editor/browser-writing-preference.ts",
         "apps/web/src/books/catalogue/isbn-intake.ts",
         "apps/web/src/atlas/atlas-block.ts",
         "apps/web/src/atlas/address.ts",
