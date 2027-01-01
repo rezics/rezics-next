@@ -110,6 +110,7 @@ export const shopProposal = v.pipe(
 const publication = v.variant('kind', [
   v.strictObject({
     kind: v.literal('submit'),
+    replaces: v.optional(submissionId),
     submissionId,
     proposal: shopProposal,
     expectedAssetId: v.pipe(v.string(), v.regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/)),
@@ -216,6 +217,14 @@ const command = v.variant('kind', [
     sale: v.optional(v.nullable(schedule)),
   }),
   v.strictObject({ kind: v.literal('credit'), key, orderId, revision, units: price }),
+  v.strictObject({
+    kind: v.literal('support'),
+    key,
+    orderId,
+    revision,
+    issue: v.picklist(['file', 'launch', 'refund']),
+    diagnostic: v.picklist(['none', 'web', 'cli', 'launcher']),
+  }),
   v.strictObject({ kind: v.literal('refund'), key, orderId, revision }),
   v.strictObject({ kind: v.literal('settle'), key, orderId, revision }),
 ]);
@@ -232,7 +241,12 @@ export const shopRequest = v.union([
   }),
   v.strictObject({ kind: v.literal('submissions'), before: v.optional(submissionId) }),
   v.strictObject({ kind: v.literal('publish'), command: publication }),
-  v.strictObject({ kind: v.literal('page'), seller: v.boolean(), before: v.optional(orderId) }),
+  v.strictObject({
+    kind: v.literal('page'),
+    seller: v.boolean(),
+    before: v.optional(orderId),
+    orderId: v.optional(orderId),
+  }),
   v.strictObject({ kind: v.literal('quote'), ids, code }),
   v.strictObject({
     kind: v.literal('file'),

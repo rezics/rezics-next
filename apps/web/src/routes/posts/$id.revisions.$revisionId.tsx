@@ -1,3 +1,4 @@
+import { useInboxPostReturn } from '../../inbox/inbox-post-return';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router';
 import { boardFromHash } from '../../threads/subject-boards/board-source';
@@ -72,8 +73,12 @@ function ExactRevisionPage() {
   const board = boardFromHash(useRouterState({ select: (state) => state.location.hash }));
   const loading = useRouterState({ select: (state) => state.isLoading });
   const locale = getLocale();
+  const inbox = useInboxPostReturn();
   return (
-    <ExactRevisionCaller
+    <>
+      {inbox}
+      {inbox && <p className="text-sm text-muted-foreground">{m.exact_revision_answer_origin()}</p>}
+      <ExactRevisionCaller
       visit={visit}
       identity={{ postId: params.id, revisionId: params.revisionId }}
       locale={locale}
@@ -82,6 +87,7 @@ function ExactRevisionPage() {
       board={board}
       onRetry={() => void router.invalidate()}
       {...(historyReturn ? { historyReturnToken: historyReturn } : {})}
-    />
+      />
+    </>
   );
 }

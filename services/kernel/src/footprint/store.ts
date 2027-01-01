@@ -247,8 +247,13 @@ export async function upsertProvider(db: Db, owner: Owner, id: string, input: Pr
   return rows[0];
 }
 
-export async function deleteProvider(db: Db, owner: Owner, id: string) {
-  const row = await providerDelete.run(db, { route: owner.route, account: owner.accountId, id });
+export async function deleteProvider(db: Db, owner: Owner, id: string, observedAt: string) {
+  const row = await providerDelete.run(db, {
+    route: owner.route,
+    account: owner.accountId,
+    id,
+    observed: new Date(observedAt),
+  });
   if (!row?.deletion_id) return;
   await registerTrash(db, {
     route: owner.route,

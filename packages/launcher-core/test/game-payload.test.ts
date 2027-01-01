@@ -1,0 +1,89 @@
+import { afterEach, expect, test } from 'bun:test';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Catalog } from '../src/catalog.ts';
+import { Instances } from '../src/instances.ts';
+import { packGame } from '../src/open-source-release/pack.ts';
+import { OpenSourceGames } from '../src/open-source-release/verified-artifact.ts';
+import { fixtureDirectories } from './fixtures/directories.ts';
+
+const directories = fixtureDirectories('native-game-zip-');
+afterEach(directories.cleanup);
+
+test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch))(
+  'a resized asset keeps later blocks reusable, repairs from a pinned ZIP and never replaces saves',
+  async () => {
+    const root = await directories.create();
+    const raw = join(root, 'content');
+    await mkdir(join(raw, 'data'), { recursive: true });
+    await writeFile(join(raw, 'play'), '#!/bin/sh\nexit 0\n');
+    await writeFile(join(raw, 'data', 'map'), Buffer.alloc(2 * 1024 ** 2, 9));
+    const pkg = { id: 'studio.light', kind: 'native-game', publisher: 'Studio', title: 'Light', summary: '' };
+    const files = new Map<string, Buffer>();
+    const releases = new Map<string, unknown>();
+    for (const name of ['dawn', 'evening']) {
+      await writeFile(join(raw, 'data', 'color'), name + '!');
+      const path = join(root, name + '.zip');
+      const url = 'https://games.example.invalid/' + name + '.zip';
+      const build = await packGame(raw, path, 'linux', process.arch as 'x64' | 'arm64', url, url + '.index');
+      files.set(url, await readFile(path));
+      files.set(url + '.index', await readFile(path + '.index'));
+      releases.set(name, {
+        id: name,
+        packageId: pkg.id,
+        version: '1.0',
+        compatibility: { kind: 'native-game' },
+        provenance: { repository: 'https://github.com/studio/light', commit: '1'.repeat(40), license: 'MIT' },
+        artifacts: [build],
+        requires: [],
+      });
+    }
+    let wire = 0;
+    let ranges = 0;
+    let offline = false;
+    const fetcher = (async (input, init) => {
+      if (offline) throw new Error('Offline');
+      const url = new URL(String(input));
+      if (url.hostname === 'catalog.example.invalid')
+        return Response.json(releases.get(url.pathname.split('/').at(-1)!) ?? pkg);
+      const bytes = files.get(url.href)!;
+      const range = /^bytes=(\d+)-(\d*)$/u.exec(new Headers(init?.headers).get('Range') ?? '');
+      if (!range) {
+        wire += bytes.length;
+        return new Response(bytes);
+      }
+      ranges++;
+      const start = Number(range[1]);
+      const end = range[2] ? Number(range[2]) : bytes.length - 1;
+      const body = bytes.subarray(start, end + 1);
+      wire += body.length;
+      return new Response(body, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes ' + start + '-' + end + '/' + bytes.length },
+      });
+    }) as typeof fetch;
+    const store = new Instances(join(root, 'profile'));
+    const games = new OpenSourceGames(new Catalog('https://catalog.example.invalid', fetcher), store, fetcher);
+    async function install(releaseId: string) {
+      const ref = { packageId: pkg.id, releaseId };
+      const { revision } = await games.review(ref);
+      return games.install({ ...ref, revision });
+    }
+    const dawn = await install('dawn');
+    wire = 0;
+    const evening = await install('evening');
+    expect(wire).toBeLessThan(4096);
+    expect(ranges).toBeGreaterThan(0);
+    expect(await readFile(join(store.gamePath(dawn.id), 'data', 'color'), 'utf8')).toBe('dawn!');
+    const game = store.gamePath(evening.id);
+    expect(await readFile(join(game, 'data', 'color'), 'utf8')).toBe('evening!');
+    await mkdir(join(game, 'saves'));
+    await writeFile(join(game, 'saves', 'slot'), 'checkpoint');
+    await rm(join(game, 'data', 'color'));
+    offline = true;
+    await games.repair(await store.find(evening.id));
+    await games.verify(await store.find(evening.id));
+    expect(await readFile(join(game, 'data', 'color'), 'utf8')).toBe('evening!');
+    expect(await readFile(join(game, 'saves', 'slot'), 'utf8')).toBe('checkpoint');
+  },
+);

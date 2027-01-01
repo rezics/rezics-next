@@ -9,6 +9,9 @@ import {
 } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../../shell/history-return-focus';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { GameLibraryLinks } from './acquire';
+import { gameExternalReading } from '../external';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
@@ -90,25 +93,51 @@ export function PreviewValues({
   );
 }
 
-/** A character directory and its companion release link share one row. A lone release stays in Details. */
+/** Use the admitted release window to distinguish a catalogue directory from a playable option. */
 export function GameDirectoryLinks() {
   const props = useContext(GameLeadContext);
   if (!props) return null;
-  const { editions, characters } = props.destinations ?? {};
-  if (!characters) return null;
-  return <WorkLinks editions={editions} characters={characters} locale={props.locale} grain={props.page.grain} />;
+  const { editions, characters, contents } = props.destinations ?? {};
+  const { page, locale, spoiler } = props;
+  const relevant = page.editions.some(
+    (row) =>
+      row.assertion &&
+      row.summary &&
+      row.summary.id === row.subject &&
+      page.editionTypes.includes(row.summary.type) &&
+      spoilerLevel(row.assertion) <= spoiler,
+  );
+  const destination = gameExternalReading(page.public.subject, page.destinationFields ?? []).links.length > 0;
+  const release =
+    editions && (relevant || page.next || page.editionFailure || !page.editionsAdmitted) ? editions : undefined;
+  const access = !!(release || destination);
+  if (!characters && !access) return null;
+  return (
+    <>
+      <WorkLinks
+        editions={release}
+        characters={characters}
+        locale={locale}
+        grain={page.grain}
+        access={destination && contents ? contents.split('#')[0] + '#game-access' : undefined}
+      />
+      {access && <GameLibraryLinks subject={page.public.subject} locale={locale} />}
+    </>
+  );
 }
 
 function WorkLinks({
+  access,
   editions,
   characters,
   locale,
   grain,
 }: {
   editions?: string | undefined;
-  characters: string;
+  characters?: string | undefined;
   locale: string;
   grain: GameReaderReady['grain'];
+  access?: string | undefined;
 }) {
   const router = useRouter({ warn: false });
   const group = useRef<HTMLDivElement>(null);
@@ -131,7 +160,7 @@ function WorkLinks({
     <div
       ref={group}
       data-slot="game-directory-links"
-      className="flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-6"
+      className="mt-2 flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-6"
     >
       {grain.text && (
         <bdi lang={grain.lang ?? undefined} className="text-sm text-muted-foreground">
@@ -139,13 +168,25 @@ function WorkLinks({
         </bdi>
       )}
       {editions && (
-        <GameDestination href={editions} data-history-return-key={editions} onClick={open} className="gap-1">
-          {m.subject_releases({}, o)}
+        <a
+          href={editions}
+          data-history-return-key={editions}
+          onClick={open}
+          className={cn(buttonVariants(), 'ui-touch-target h-auto min-h-11 whitespace-normal')}
+        >
+          {m.game_choose_release({}, o)}
+        </a>
+      )}
+      {access && (
+        <GameDestination href={access} data-history-return-key={access} onClick={open} className="gap-1">
+          {m.game_access_title({}, o)}
         </GameDestination>
       )}
-      <GameDestination href={characters} data-history-return-key={characters} onClick={open} className="gap-1">
-        {m.subject_characters({}, o)}
-      </GameDestination>
+      {characters && (
+        <GameDestination href={characters} data-history-return-key={characters} onClick={open} className="gap-1">
+          {m.subject_characters({}, o)}
+        </GameDestination>
+      )}
     </div>
   );
 }
@@ -156,7 +197,7 @@ export function GamePublication() {
   const [platforms] = previewFields(props, ['schema:gamePlatform']);
   const [date] = previewFields(props, ['schema:datePublished']);
   const { grain } = props.page;
-  const showGrain = grain.text && !props.destinations?.characters;
+  const showGrain = grain.text && !props.destinations?.characters && !props.destinations?.editions;
   return (
     <WorkPublication
       parts={
@@ -234,7 +275,6 @@ export function GameSidebar(props: PreviewProps) {
       storyTaskNames[locale as Locale].routes,
     ],
     [destinations?.requirements, m.subject_requirements({}, o)],
-    [!destinations?.characters && destinations?.editions, m.subject_releases({}, o)],
     [destinations?.credits, m.subject_credits({}, o)],
   ] as const;
   if (!fields.length && !destinations?.details && !links.some(([href]) => href)) return null;

@@ -186,18 +186,18 @@ async function readWindow<Value>(
   return { candidates, nextAnchorId, hasMore, work: tracked.work() };
 }
 
-// Read an interval at its exact chapter rank. No sibling pages or preceding preorder prefix.
-export async function readHostedChapterRanks<Value>(
-  chapters: HostedVersionReadIndex<Value>,
+// Seek a contiguous interval in the chosen sequence without scanning its preceding prefix.
+export async function readHostedSequenceRanks<Value>(
+  index: HostedVersionReadIndex<Value>,
   startRank: bigint,
   size: number,
-  chapterCount: bigint,
+  count: bigint,
 ) {
-  const page = await readWindow(chapters, {
+  const page = await readWindow(index, {
     direction: 'forward',
     startRank,
     limit: size,
-    expectedRootCount: chapterCount,
+    expectedRootCount: count,
   });
   const result = page.candidates.slice(0, size);
   if (result.length !== size || result.some((entry, i) => entry.rank !== startRank + BigInt(i)))

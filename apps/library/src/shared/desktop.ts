@@ -5,6 +5,7 @@ import type { CataloguePage } from './library-cloud';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
+  FootprintExport,
   CreativeToolsApi,
   GameServerApi,
   DestinationId,
@@ -16,6 +17,7 @@ import type {
   LaunchReport,
   LaunchIssue,
   LauncherReleaseActivation,
+  LibraryActivation,
   LauncherReleaseActivationResult,
   LocalInstanceInput,
   LocalGameSettingsPatch,
@@ -136,6 +138,8 @@ export type DesktopApi = GameServerApi &
   VisualNovelCatalogDesktopApi &
   Omit<
     LauncherApi,
+    | 'reviewGameStorage'
+    | 'applyGameStorage'
     | 'searchVisualNovelCatalog'
     | 'importMod'
     | 'installMod'
@@ -188,7 +192,12 @@ export type DesktopApi = GameServerApi &
     listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
     reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
     repairOverlayExtension(packageId: string, revision: string): Promise<void>;
-    exportFootprints(): Promise<boolean>;
+    exportFootprints(): Promise<FootprintExport | null>;
+    reviewGameStorage(
+      id: string,
+      action: import('@rezics/launcher-contract').GameStorageAction,
+    ): Promise<import('@rezics/launcher-contract').GameStorageReview | null>;
+    applyGameStorage(revision: string): Promise<void>;
     importInstance(input: LocalInstanceInput): Promise<Awaited<ReturnType<LauncherApi['importInstance']>>>;
     reviewLocalGameLocations(id: string, patch: LocalGameSettingsPatch, revision: string): Promise<LocationReview>;
     updateLocalGameSettings(
@@ -280,7 +289,7 @@ export type DesktopApi = GameServerApi &
     onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
     onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
     onLaunchReportChanged(listener: (instanceId: string) => void): () => void;
-    onReleaseActivation(listener: (activation: LauncherReleaseActivation) => void): () => void;
+    onReleaseActivation(listener: (activation: LibraryActivation) => void): () => void;
     onInstalledChanged(listener: (archivedInstanceIds?: readonly string[]) => void): () => void;
     onSaveHistoryChanged(listener: (instanceId: string) => void): () => void;
     onModFolderChanged(listener: (instanceId: string) => void): () => void;

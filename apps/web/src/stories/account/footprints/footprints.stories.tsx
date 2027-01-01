@@ -89,6 +89,30 @@ export const LauncherFile: Story = {
   ),
 };
 
+export const SecondVolume: Story = {
+  render: LauncherFile.render,
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByText(m.footprint_import_launcher()));
+    const lines = Array.from({ length: 13 }, (_, i) =>
+      JSON.stringify({
+        originId: 'b1359000-3333-4052-8384-' + String(i + 101).padStart(12, '0'),
+        targetId: '0193d000-0000-7000-8000-000000000001',
+        startedAt: new Date(Date.UTC(2026, 10, i + 1, 10)).toISOString(),
+        endedAt: new Date(Date.UTC(2026, 10, i + 1, 11)).toISOString(),
+        durationSeconds: 3600,
+      }),
+    );
+    const file = new File(['{"format":"rezics-launcher-footprints","version":1}\n', lines.join('\n')], 'runs-2.jsonl', {
+      type: 'application/x-ndjson',
+    });
+    await userEvent.upload(canvas.getByLabelText(m.footprint_choose_export()), file);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_import_review() }));
+    await userEvent.click(await canvas.findByText(m.footprint_run_choose()));
+    await userEvent.click(canvas.getByText(m.footprint_volume_review(), { exact: false }));
+    await waitFor(() => expect(canvas.getByText(m.footprint_volume_scope())).toBeVisible());
+  },
+};
+
 const comparisonFixture = launcherFixture('compare');
 export const CompareSessions: Story = {
   parameters: {
@@ -285,6 +309,26 @@ export const RetryCorrection: Story = {
     const totals = within(canvas.getByRole('region', { name: m.footprint_all_time() }));
     await expect(totals.getByText(newDuration)).toBeVisible();
     await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
+  },
+};
+
+export const StaleTotal: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={'/my/footprints?targetId=' + footprintStoryGameId}
+      credentialMode="session"
+      prepareFixture={prepareFootprints('stale-total')}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const region = within(await canvas.findByRole('region', { name: m.footprint_provider_totals() }));
+    await userEvent.click(region.getByRole('button', { name: m.footprint_delete() }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await userEvent.click(dialog.getByRole('button', { name: m.rw_personal_confirm() }));
+    await expect(await region.findByRole('alert')).toHaveTextContent('100');
+    await waitFor(() => expect(region.getByRole('listitem')).toHaveTextContent('96'));
+    await expect(region.getByRole('button', { name: m.footprint_delete() })).toBeEnabled();
   },
 };
 

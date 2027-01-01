@@ -19,6 +19,7 @@ import { WorkflowInspector } from '../../creative-workflow';
 import type { ResourceShelf } from '../../resources';
 import type { WorkspaceState } from '../../workspaces';
 import { GameTile } from './installed-games';
+import { InstallationIssues } from './installation-issues';
 import { WorkspaceShelf } from './workspace-shelf';
 import { clearItemFilters } from '../sidebar/shelf-filters';
 import { ResourceTile } from './resource-tile';
@@ -194,6 +195,9 @@ export function LibraryPage({
   }
   const introduction = (
     <>
+      {showingGames && !!data?.damaged?.length && (
+        <InstallationIssues api={api} issues={data.damaged} refresh={library.reload} />
+      )}
       {current && Summary && current.games.length > 0 && (
         <Summary games={current.games} library={library} open={open} openPanel={openPanel} />
       )}

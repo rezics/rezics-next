@@ -105,7 +105,7 @@ test('a selected Realm opening has the same destination from a Subject and from 
     title: 'Readers',
     href: '/en/realms/readers',
   } satisfies FeedSource;
-  const context = { subject: { id: channel.id }, place: { kind: 'realm', id: realm.id } };
+  const context = { subject: { id: channel.id }, place: { kind: 'realm', id: realm.id, title: realm.title } };
   const { client } = kernel((url) => {
     if (url.pathname === `/v1/subjects/${channel.id}/community`)
       return { entries: [{ context, thread, kind: 'discussion', publishedAt: thread.publishedAt }] };
@@ -116,7 +116,8 @@ test('a selected Realm opening has the same destination from a Subject and from 
   const fromSubject = await readSocialEntries(client, channel, feed, 'en', signal);
   expect(fromSubject).toHaveLength(1);
   expect(fromSubject[0]).toMatchObject({ event: 'discussions', href: `/en/threads/${thread.id}/first-reading` });
-  expect(await readSocialEntries(client, realm, feed, 'en', signal)).toEqual(fromSubject);
+  expect(fromSubject[0]?.publication).toEqual({ place: realm.title, realmId: realm.id });
+  expect((await readSocialEntries(client, realm, feed, 'en', signal))[0]?.href).toBe(fromSubject[0]?.href);
 });
 
 test('Collection changes use the disclosed update time and leave undated dynamic membership out', async () => {
@@ -150,4 +151,43 @@ test('a hidden review list does not remove the same channel’s visible posts', 
   });
   expect(partial).toBe(true);
   expect(result.map((row) => row.id)).toEqual(['thread:' + thread.id]);
+});
+
+test('an official game announcement needs live adoption and approval of this exact opening', async () => {
+  let designated = true;
+  const feed: FeedDefinition = { ...posts, sources: ['subjects'], events: ['discussions'] };
+  const realmId = fields.placeId;
+  const place = { kind: 'realm', id: realmId, title: 'Harbour' };
+  const revisionId = id(55);
+  const entry = (number: number) => ({
+    kind: 'discussion',
+    source: 'direct',
+    publishedAt: thread.publishedAt,
+    context: { subject: { id: channel.id }, place },
+    thread: {
+      ...thread,
+      id: id(number),
+      firstPost: { ...thread.firstPost, id: id(number + 1), threadId: id(number), revisionId },
+      card: { authors: { openingPost: { state: 'current', identity: { handle: 'lee' } } } },
+    },
+  });
+  const { client } = kernel((url) => {
+    if (url.pathname.endsWith('/community')) return { entries: [entry(10), entry(20)] };
+    if (url.pathname.endsWith('/community-realms')) return { realms: [{ ...place, official: designated }] };
+    const threadId = url.searchParams.get('threadId');
+    return {
+      realmId,
+      thread: {
+        id: threadId, boardId: fields.boardId, choices: [id(58)],
+        openingRevisionId: threadId === id(10) ? revisionId : id(54),
+      },
+      fields: [{ name: 'Patch notes', source: 'approval', options: [{ id: id(58), subjectId: channel.id }] }],
+    };
+  });
+  const read = () => readSocialEntries(client, channel, feed, 'en', signal);
+  expect((await read()).map((row) => row.publication?.approved?.field)).toEqual(['Patch notes', undefined]);
+  designated = false;
+  expect((await read()).map((row) => row.publication)).toEqual(
+    Array(2).fill({ author: '@lee', place: 'Harbour', realmId }),
+  );
 });

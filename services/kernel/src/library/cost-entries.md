@@ -6,7 +6,7 @@ Trace one private entry from its active slot through clear, Undo and collection.
 
 ## Book result shelf states
 
-A public result alone cannot establish whether even the first Book is on the reader’s shelf.
+A public result alone cannot establish whether even the first Book, Edition or Game is on the reader’s shelf.
 A separate private request per row would repeat account admission and Subject disclosure for every
 result. [One request](visibility.md#bounded-viewer-facts) instead covers a complete Search window.
 It accepts at most 50 unique UUIDs, before work, and never scans the reader’s Library. Each submitted

@@ -319,14 +319,20 @@ export async function readKnowledgeOwnedNotebooks(
   const limit = request.limit;
   if (readContext.actor.kind !== 'account' || readContext.actor.accountId !== accountId)
     throw new KnowledgeNotFoundError();
+  if (query.view && !request.subjectId) throw new KnowledgeInvalidInputError();
   if (request.subjectId !== undefined) {
     const result = await readKnowledgeOwnedSubjectNotebookPage(deps, readContext.actor, readContext.deadline, {
       subjectId: request.subjectId,
+      documents: query.view === 'documents',
       limit,
       ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
     });
     return {
-      value: { notebooks: result.rows.map(ownedNotebookView), next: result.next },
+      value: {
+        notebooks: result.rows.map(ownedNotebookView),
+        ...(result.documents && { documents: result.documents }),
+        next: result.next,
+      },
       anchors: [result.anchor],
     };
   }

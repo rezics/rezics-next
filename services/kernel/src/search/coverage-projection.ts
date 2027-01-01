@@ -4,7 +4,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { readIdentityHome, type HomeIdentity } from '../semantic/identity-adapters/identity-epoch-read.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { createSubjectIndexer } from './indexer.ts';
+import { createSubjectIndexer, subjectChanged } from './indexer.ts';
 import { readSubjectCalendarMappingFormat, readSubjectCreditMappingFormat } from './indices.ts';
 import { createCoverageStore, type HomeGuard } from './coverage-store.ts';
 import * as codec from './coverage-store-codec.ts';
@@ -26,12 +26,7 @@ class EnrollmentBusy extends Error {
 
 function mutating(envelopes: readonly Envelope[]): boolean {
   return envelopes.some((envelope) =>
-    envelope.events.some(
-      (event) =>
-        event.type.startsWith('com.rezics.subject.') ||
-        event.type === 'com.rezics.library.subject.listed.v1' ||
-        event.type === 'com.rezics.rating.public_figure.changed.v1',
-    ),
+    envelope.events.some((event) => subjectChanged(event) || event.type === 'com.rezics.rating.public_figure.changed.v1'),
   );
 }
 

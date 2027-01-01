@@ -280,7 +280,13 @@ function validOpenAction(value: unknown): value is NativeActions['open'] {
   if (value.kind === 'thread') return exactKeys(value, ['kind', 'threadId']) && noticeId(value.threadId);
   if (value.kind === 'subject') return exactKeys(value, ['kind', 'subjectId']) && noticeId(value.subjectId);
   if (value.kind === 'thread_post')
-    return exactKeys(value, ['kind', 'threadId', 'postId']) && noticeId(value.threadId) && noticeId(value.postId);
+    return (
+      noticeId(value.threadId) &&
+      noticeId(value.postId) &&
+      ('revisionId' in value
+        ? exactKeys(value, ['kind', 'threadId', 'postId', 'revisionId']) && noticeId(value.revisionId)
+        : exactKeys(value, ['kind', 'threadId', 'postId']))
+    );
   if (value.kind === 'moderation_decision')
     return exactKeys(value, ['kind', 'decisionId']) && noticeId(value.decisionId);
   if (value.kind === 'report_outcome') return exactKeys(value, ['kind', 'reportId']) && noticeId(value.reportId);
@@ -387,6 +393,8 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
   if (value.kind === 'discussion_view' && value.summary !== 'new match for a saved view') return false;
   if (target.place && value.kind !== 'reply' && value.kind !== 'thread_watch' && !discussion) return false;
   if (discussion && open?.kind !== 'thread_post') return false;
+  if ((open?.kind === 'thread_post' && !!open.revisionId) !==
+      (value.kind === 'answer_change' && value.summary === 'accepted an answer')) return false;
   if (value.kind === 'reply' && open !== null && open.kind !== 'thread_post') return false;
   if (value.threadId !== target.threadId || value.postId !== target.postId) {
     // An author's decision keeps its original references even when Content withholds the live target.
@@ -638,7 +646,12 @@ export function inboxOpenHref(item: InboxNotice, threadHref: InboxContentPort['t
   if (open.kind === 'subject' && item.kind === 'geo_subscription' && item.target.subjectId === open.subjectId)
     return subjectHref({ id: open.subjectId, label: '' }, getLocale()).href;
   if (open.kind === 'thread_post' && item.target.threadId === open.threadId && item.target.postId === open.postId)
-    return threadHref(getLocale(), { id: open.threadId, title: item.target.threadTitle, postId: open.postId });
+    return threadHref(getLocale(), {
+      id: open.threadId,
+      title: item.target.threadTitle,
+      postId: open.postId,
+      ...(open.revisionId ? { revisionId: open.revisionId } : {}),
+    });
   if (open.kind === 'moderation_decision' && item.kind === 'moderation_decision' && item.decisionId === open.decisionId)
     return localizeHref(`/moderation/decisions/${encodeURIComponent(open.decisionId)}`);
   if (open.kind === 'report_outcome' && item.kind === 'moderation_decision' && item.reportId === open.reportId)

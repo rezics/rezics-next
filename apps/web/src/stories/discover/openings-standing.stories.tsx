@@ -171,6 +171,14 @@ function fixture(example: Example) {
     if (command.kind === 'saveStanding') {
       const row = records.find((r) => r.standingId === command.standingId);
       if (row && row.revision !== command.revision) return conflict();
+      const p = command.preferences;
+      const existing = records.find((record) => {
+        const other = record.preferences;
+        return record !== row && other?.subjectId === p.subjectId &&
+          standingRegionKey(other.region) === standingRegionKey(p.region) &&
+          standingVersionKey(other.experienceVersion) === standingVersionKey(p.experienceVersion);
+      });
+      if (existing) return Response.json({ code: 'conflict', duplicateStandingId: existing.standingId }, { status: 409 });
       const current: StandingRecord = row ?? { standingId: crypto.randomUUID(), revision: 0 };
       current.revision++;
       current.preferences = command.preferences;

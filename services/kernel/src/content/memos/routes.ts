@@ -395,13 +395,14 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
       {
         params: owner,
         headers,
+        query: strictContentSchema(t.Object({ receiptOnly: t.Optional(t.Literal('true')) }, closed)),
         body: strictContentSchema(
           t.Object({ body: snapshot, originalCapturedAt: t.Optional(instant), ...changes }, closed),
         ),
         response: response(receipt),
         detail: metadata('create', true),
       },
-      async ({ params, body, request, actor, admission, job, session, set }) => {
+      async ({ params, body, query, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
         const result = await operation(() =>
           admission.run('normal', job, () =>
@@ -411,6 +412,7 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
               params.accountId,
               { ...body, kind: 'create' },
               commandContext(request, job.deadline),
+              query.receiptOnly === 'true',
             ),
           ),
         );

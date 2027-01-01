@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
-import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
+import { libraryOffers, priceDrops, sellerSummary, wishRows, type ShopPage } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { Terms } from '../src/economy/asset-shop-offers';
+import { m } from '../src/paraglide/messages.js';
+import { walletSearch } from '../src/economy/address';
 import { LibraryOfferList } from '../src/economy/library-offer-list';
 import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf';
 
@@ -59,12 +62,48 @@ test('offer previews keep exact editions, half-open sale windows, and independen
   expect(libraryOffers([{ ...offer, active: false }], ['version'], startsAt)).toEqual([]);
 });
 
+test('product-level wishes retain the exact licence and version in both Wallet links', () => {
+  const targetId = '0196621e-b989-7791-890b-bc815c421abc';
+  const studio = {
+    ...offer,
+    id: 'studio',
+    targetId,
+    license: { ...offer.license, name: 'Studio' },
+    stamp: 'b'.repeat(64),
+  };
+  const rows = libraryOffers([{ ...offer, targetId }, studio], ['base'], startsAt);
+  const page = { assetId: 'TEST-CREDIT', scale: 2, rows };
+  const html = renderToStaticMarkup(createElement(LibraryOfferList, { locale: 'de', page }));
+  const selections = [...html.matchAll(/href="([^"]+)"/g)].map(([, url]) =>
+    walletSearch(Object.fromEntries(new URL(url!.replaceAll('&amp;', '&'), 'https://example.test').searchParams)),
+  );
+  expect(selections).toEqual([
+    { shopSubject: targetId, shopOffer: offer.id, shopStamp: offer.stamp },
+    { shopSubject: targetId, shopOffer: studio.id, shopStamp: studio.stamp },
+  ]);
+});
+
 test('a label offer shows list and sale prices in the selected Wallet units', () => {
   const rows = libraryOffers([offer], ['version'], startsAt);
   const page = { assetId: 'TEST-CREDIT', scale: 2, rows };
   const html = renderToStaticMarkup(createElement(LibraryOfferList, { locale: 'de', page }));
   expect(html).toContain('<s>1,03</s>');
   expect(html).toContain('<strong>0,91 TEST-CREDIT</strong>');
+});
+
+test('pack handoff and browser download have distinct byte limits in purchase review', () => {
+  const file = 'locale.zip';
+  const terms = (size: number) =>
+    renderToStaticMarkup(
+      createElement(Terms, {
+        offer: { ...offer, files: [{ name: file, size: size * 1024 ** 2, sha256: '1'.repeat(64) }] },
+        locale: 'en',
+      }),
+    );
+  expect(terms(33)).toContain(m.economy_shop_large_file({ file }));
+  expect(terms(33)).toContain(m.economy_shop_pack_review());
+  expect(terms(129)).toContain(m.economy_shop_pack_limit());
+  expect(terms(129)).not.toContain(m.economy_shop_pack_review());
 });
 
 test('the same wish can drop in price while a replacement license starts a separate observation', () => {
@@ -76,4 +115,46 @@ test('the same wish can drop in price while a replacement license starts a separ
   ]);
   expect(priceDrops(before, snapshot({ ...offer, license: { ...offer.license, seats: 2 } }, startsAt))).toEqual([]);
   expect(priceDrops(before, snapshot({ ...offer, owned: true }, startsAt))).toEqual([]);
+});
+
+test('a refunded component and held sale do not count toward settled seller payouts', () => {
+  const row: ShopPage['orders'][number] = {
+    orderId: 'locale',
+    revision: 2,
+    createdAt: startsAt,
+    offer: { ...offer, price: '120' },
+    paid: '108',
+    discount: '12',
+    promotion: 'QUAY10',
+    refunded: '108',
+    fee: '0',
+    proceeds: '0',
+    ownShare: '0',
+    status: 'refunded',
+    downloadable: false,
+    transactions: [],
+  };
+  const held = {
+    ...row,
+    orderId: 'kit',
+    status: 'held' as const,
+    refunded: '8',
+    fee: '10',
+    proceeds: '90',
+    ownShare: '63',
+  };
+  const settled = { ...held, orderId: 'sound', status: 'settled' as const, transactions: ['payout'] };
+  expect(
+    sellerSummary({ assetId: 'test', orders: [row, held, settled], offers: [], feeBps: 1000, next: 'more' }),
+  ).toMatchObject({
+    orders: 3,
+    paid: '324',
+    discount: '36',
+    refunded: '124',
+    net: '200',
+    fee: '20',
+    proceeds: '180',
+    projectedShare: '63',
+    settledShare: '63',
+  });
 });

@@ -423,6 +423,14 @@ function SettingsSections({
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
   const collectionsAdmitted = collectionsAdmission === 'available';
   const verificationAdmitted = useSettingsOperation('agent_verification.request');
+  const gameSavesPanel = useRef<HTMLDetailsElement>(null);
+  function openGameSaves() {
+    const panel = gameSavesPanel.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector('summary')?.focus();
+    panel.scrollIntoView({ block: 'center' });
+  }
   const gameSavesAdmitted = useSettingsOperation('game_save.read');
   const { subject: verificationAccountId } = useSettingsSession();
   const queryClient = useQueryClient();
@@ -777,7 +785,9 @@ function SettingsSections({
                   csrfToken={csrfToken}
                   requested={hash === 'contribution-progress'}
                 />
-                {gameSavesAdmitted && owner.isCurrent() && <GameSaveSettings owner={owner} />}
+                {gameSavesAdmitted && owner.isCurrent() && (
+                  <GameSaveSettings owner={owner} disclosure={gameSavesPanel} />
+                )}
               </>
             )}
             {selected === 'account' && owner.isCurrent() && (
@@ -796,7 +806,7 @@ function SettingsSections({
             )}
             {selected === 'account' && owner.isCurrent() && (
               <Fragment key={page.accountId}>
-                <SyncSelection owner={page.accountId} />
+                <SyncSelection owner={page.accountId} openGameSaves={gameSavesAdmitted ? openGameSaves : undefined} />
                 <TrashPanel owner={owner} />
               </Fragment>
             )}

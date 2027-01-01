@@ -1,3 +1,4 @@
+import { forwardCreditReturn } from './forward-credit-return';
 import {
   bookContentsChaptersFragment,
   bookContentsFragment,
@@ -1090,6 +1091,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       return;
     if (
       !(subject?.[2] === 'works' && parseCreditReturn(fragment)) &&
+      !(subject?.[2] === 'credits' && node && forwardCreditReturn(fragment)) &&
       fragment !== '#literary-reader' &&
       !bookChaptersReturn &&
       !(subject && !subject[2] && (fragment === editionReadingFragment || fragment === chapterRecordFragment)) &&
@@ -1113,6 +1115,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && !subject[2] && stepAt(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
+      !(subject?.[2] === 'editions' && gameItemReturn(fragment)?.group === 'release') &&
       !(subject?.[2] === 'characters' && characterReturn(fragment)) &&
       !(subject && (!subject[2] || subject[2] === 'contents') && gameItemReturn(fragment)) &&
       fragment !== '#manga-reader' &&

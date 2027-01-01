@@ -8,8 +8,8 @@ elsewhere. Browsing leaves the workspace and your [saved source order](#choose-a
 ## Find and open a game
 
 A title can have several local copies. Choose **Open** beside the installation you want. Return from
-game details to the same source, page and filters. If two Collection entries on the page refer to one
-Subject, the first occurrence shows the entry count. Collections can contain other kinds of work.
+game details to the same source, page and filters. Collections keep each game in page order. Repeated games show their separate entry numbers.
+Posts, lists, unavailable targets and other types of work are skipped without dropping the next page.
 A game with no linked installation still appears on its online page.
 
 Use **Filter this page** to search titles and linked installations locally. Use **Next page** even if

@@ -1,4 +1,9 @@
-import type { Instance, LauncherReleaseActivation } from '@rezics/launcher-contract';
+import {
+  installSourceLabel,
+  type Instance,
+  type LauncherReleaseActivation,
+  type LibraryActivation,
+} from '@rezics/launcher-contract';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -15,22 +20,26 @@ type ReleaseActivationApi = Pick<
 > &
   OpenSourceReviewApi;
 
-function activationKey({ subjectId, packageId, releaseId, ticket }: LauncherReleaseActivation) {
-  return `${subjectId}/${packageId}/${releaseId}/${ticket}`;
+function activationKey(request: LibraryActivation) {
+  if ('kind' in request) return 'copies/' + request.subjectId;
+  const { subjectId, packageId, releaseId, ticket, build } = request;
+  return `${subjectId}/${packageId}/${releaseId}/${ticket}/${build ?? ''}`;
 }
 
 export function ReleaseActivation({
   api,
+  instances = [],
   onInstalled,
   openGame,
 }: {
   api: ReleaseActivationApi;
+  instances?: readonly Instance[];
   onInstalled: () => void;
   openGame: (instance: Instance) => void;
 }) {
   const [requests, setRequests] = useState<{
-    current?: LauncherReleaseActivation;
-    next?: LauncherReleaseActivation;
+    current?: LibraryActivation;
+    next?: LibraryActivation;
   }>({});
   useEffect(
     () =>
@@ -51,6 +60,48 @@ export function ReleaseActivation({
 
   function dismiss() {
     setRequests((previous) => (previous.next ? { current: previous.next } : {}));
+  }
+
+  if ('kind' in current) {
+    const copies = instances.filter((game) => game.subjectId?.toLowerCase() === current.subjectId);
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) dismiss();
+        }}
+      >
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogTitle>Open a local copy</DialogTitle>
+          <DialogDescription>
+            {copies.length
+              ? 'Choose an installation to review before playing.'
+              : 'No installation is linked to this catalogue entry. Check the exact release or link an installation in Library.'}
+          </DialogDescription>
+          <p className="text-xs break-all text-muted-foreground">{current.subjectId}</p>
+          {copies.map((game) => (
+            <Button
+              key={game.id}
+              variant="outline"
+              className="h-auto w-full flex-col items-start gap-1 py-3 text-start whitespace-normal wrap-anywhere"
+              onClick={() => {
+                dismiss();
+                openGame(game);
+              }}
+            >
+              <span>{game.name}</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {game.openSource ? 'REZICS · ' + game.openSource.version : installSourceLabel(game.installSource)}
+                {' · '}
+                {game.id}
+              </span>
+            </Button>
+          ))}
+          {next && <p role="status">Another link is waiting.</p>}
+          <DialogClose render={<Button variant="secondary" />}>Close</DialogClose>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (

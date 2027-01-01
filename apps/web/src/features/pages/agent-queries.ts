@@ -12,18 +12,21 @@ export type ProfileSelection<V extends AccountView = AccountView> = {
   search: string;
 } & ({ view?: undefined; cursor?: undefined } | { view: V; cursor: string | undefined });
 
-function publicPageQuery(queryKey: (string | null)[], queryFn: () => ReturnType<typeof readAgentPage>) {
+function publicPageQuery(
+  queryKey: (string | null)[],
+  queryFn: (context: { signal: AbortSignal }) => ReturnType<typeof readAgentPage>,
+) {
   return queryOptions({ ...publicRead, queryKey, queryFn });
 }
 
 export const agentPageQuery = (handle: string, locale: string, search?: string) =>
-  publicPageQuery(['agent-page', handle, locale, search ?? ''], () =>
-    readAgentPage({ data: { handle, locale, search } }),
+  publicPageQuery(['agent-page', handle, locale, search ?? ''], ({ signal }) =>
+    readAgentPage({ data: { handle, locale, search }, signal }),
   );
 
 export const agentViewQuery = (handle: string, locale: string, view: AccountView, cursor?: string, search?: string) =>
-  publicPageQuery(['agent-view', handle, locale, view, cursor ?? null, search ?? ''], () =>
-    readAgentPage({ data: { handle, locale, view, cursor, search } }),
+  publicPageQuery(['agent-view', handle, locale, view, cursor ?? null, search ?? ''], ({ signal }) =>
+    readAgentPage({ data: { handle, locale, view, cursor, search }, signal }),
   );
 
 /** The loader and mounted profile must select the same entry, including an empty continuation. */

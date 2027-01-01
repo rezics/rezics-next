@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CircleUserRound, CloudCheck, CloudOff, CloudAlert, RefreshCw } from 'lucide-react';
@@ -117,15 +118,20 @@ export function AccountButton({ account, compact = false }: { account: Companion
                   <p>{conflicts?.length} remaining</p>
                   {(['local', 'remote'] as const).map((side) => {
                     const value = conflict[side];
+                    const other = side === 'local' ? conflict.remote : conflict.local;
+                    const preview = value === null ? 'Deleted' : (describe?.(conflict.id, value, other) ?? value);
+                    const full = value === null ? undefined : describe?.(conflict.id, value, other, true);
                     return (
                       <div key={side} className="grid gap-2">
                         <strong>{side === 'local' ? 'This device' : 'Account'}</strong>
                         <p className="bg-muted max-h-40 overflow-auto rounded-md p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {value === null
-                            ? 'Deleted'
-                            : (describe?.(conflict.id, value, side === 'local' ? conflict.remote : conflict.local) ??
-                              value)}
+                          {preview}
                         </p>
+                        {full && full !== preview && (
+                          <NativeDisclosure label="Show full changes">
+                            <p className="max-h-52 overflow-auto whitespace-pre-wrap">{full}</p>
+                          </NativeDisclosure>
+                        )}
                         <Button
                           type="button"
                           className="ui-control"

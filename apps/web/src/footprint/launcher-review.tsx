@@ -38,7 +38,9 @@ function Omissions({ skipped }: { skipped: Review['skipped'] }) {
   );
 }
 
-export function LauncherReview(props: ImportProps & { name: string; review: Review; close: () => void }) {
+export function LauncherReview(
+  props: ImportProps & { name: string; review: Review; close: () => void; onVerified: () => void },
+) {
   const { viewer, csrfToken, disabled, review, name, close } = props;
   const [ids] = useState(() => Array.from(review.groups.keys()));
   const [page, setPage] = useState(0);
@@ -50,6 +52,19 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   const [software, setSoftware] = useState<ProgressPickerSubject[]>([]);
   const [outcomes, setOutcomes] = useState(new Map<number, Outcome>());
   const [busy, setBusy] = useState(false);
+  const total = useMemo(() => {
+    let count = 0;
+    for (const group of review.groups.values()) count += group.length;
+    return count;
+  }, [review]);
+  const complete =
+    total > 0 &&
+    !review.skipped.length &&
+    outcomes.size === total &&
+    Array.from(outcomes.values()).every((value) => value.state === 'verified');
+  useEffect(() => {
+    if (complete) props.onVerified();
+  }, [complete, props.onVerified]);
   const [drafts, setDrafts] = useState(new Map<string, number[]>());
   const requests = useRef(new Map<number, RunCommand>());
   const { closeFile, prompt } = useRunDeparture(
@@ -87,6 +102,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   return (
     <section className="min-w-0 space-y-3 text-sm">
       {prompt}
+      {complete && <p role="status">{m.footprint_volume_received()}</p>}
       <h2 tabIndex={-1} ref={heading} className="scroll-mt-24 text-lg font-semibold wrap-anywhere">
         {target?.title ?? name}
       </h2>
@@ -112,7 +128,13 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
           device={device[0]}
           software={software[0]}
           outcomes={outcomes}
-          report={(line, value) => setOutcomes((previous) => new Map(previous).set(line, value))}
+          report={(batch) =>
+            setOutcomes((previous) => {
+              const updated = new Map(previous);
+              for (const [line, result] of batch) updated.set(line, result);
+              return updated;
+            })
+          }
           back={() => {
             setNames(undefined);
             open(undefined);

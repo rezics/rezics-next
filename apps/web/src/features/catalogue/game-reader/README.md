@@ -6,7 +6,7 @@ return. Video playback requires a deliberate choice. The desktop navigation keep
 or collapsed state. Size the columns from the available page width after navigation.
 Keep the optional one-sentence Summary with the title. With a gallery, group the cover, studio,
 public score, Description, tags, form, platforms and first release date in the narrow column.
-Keep the gallery and current player counts together in the wider column. On narrow screens this media
+Keep the gallery and public Library status counts together in the wider column. On narrow screens this media
 group follows the title and Summary.
 Without a gallery, place the Description beside the cover and its actions where space permits. Let
 it use the full width when there is no cover. Link the Details heading to the complete facts.
@@ -198,7 +198,9 @@ text. The title field also has its own clear action.
 
 The finder applies the same criteria to each deliberate page turn, Previous and a retry in the same
 reading. Its count covers the current page. A zero match and an empty page both keep their supplied
-continuation. Neither triggers a scan of later windows or a retry for comparison data. A hidden membership
+continuation. A deliberate **Filters** visit in the full directory also reads up to four later windows
+in sequence. **Check more releases** continues by cursor. Only a compact block of choices survives.
+A jump to a match must read that page again. Keep the page count, scope and incomplete evidence visible. A hidden membership
 contributes no filter values. An absent related target keeps its selected ID with a page-local absence
 message until a new card supplies its label. Changing the committed criteria or replacing the page closes
 inspection and comparison.
@@ -289,8 +291,12 @@ discard retired rows. There is one accepted native edition page and one in-fligh
 An empty native page with a following token still offers **Next page**. Its count covers only that page. The server response is private/no-store.
 
 The finder reads five fields per admitted row, sorts their distinct choices and uses the current
-namesake group to shorten ambiguous IDs. Work is bounded by the current page and the field limits above.
-A title has at most 256 input characters. The router can hold one same-document return with its history
+namesake group to shorten ambiguous IDs. One facet request retains up to four extra pages of scalar descriptors. Native page and field
+limits apply separately to each read. The call stops on a cycle, loss of authorization or a failed page.
+A title has at most 256 input characters. The return URL identifies the exact release and membership on the original cursor. A copied
+return reopens that public window. If the release disappears, offer the list again and focus the
+notice. A cached list can remount when the current projection arrives. Keep the handoff through that
+refresh until another input or navigation. The router can hold one same-document return with its history
 keys, scalar scope, membership IDs, the reader's bounded cursor history and chosen criteria.
 A full-list Previous uses the same slot for its single route replacement. The new route must settle
 under the original reader before it can apply those criteria. It retains no former labels, rows,
@@ -307,9 +313,9 @@ routes. `pages-library-games--series` opens the three linked works on the North 
 `pages-library-games--game-release` opens an exact release with download destinations. The separate
 `pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
 `pages-library-visual-novel-detail--main` mounts the ordinary game route for The Ferryman’s Letters.
-Its genre tags show Visual novel and Narrative adventure. When the work has a Characters destination,
-show the work type and the available Characters and Releases links under the title. Otherwise show the
-type with publication facts and keep any Releases link in Details.
+Its genre tags show Visual novel and Narrative adventure. Place **Choose a release** with Characters under the title when the work has a usable
+release or an unresolved window. Hide a known empty release list. On Global entries, offer a package
+lookup and a local Library chooser. Only Library knows which exact copies are present.
 Browser Back restores the corresponding link unless the reader has moved on. The work shares the North Quay
 setting, has an author and download, and makes no claim about a work platform. Contents retains admitted
 downloads even without any authored parts. Omit the empty first stream when it is complete and the work

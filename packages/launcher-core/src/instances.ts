@@ -1,10 +1,13 @@
 import {
   minecraftLoaderVersion,
   parseInstallSource,
+  sameNativeBuild,
   rezicsSubjectIdPattern,
   type ArchivedInstance,
   type ArchivedMinecraftInstance,
   type Instance,
+  type GameStorageReview,
+  type InstallationIssue,
   type LocalGameArchiveChange,
   type LocalInstanceInput,
   type MinecraftInstanceInput,
@@ -23,7 +26,7 @@ import {
   type VisualNovelSettingsPatch,
 } from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
+import { constants, copyFile, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative } from 'node:path';
 import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-move.ts';
 import {
@@ -35,20 +38,14 @@ import {
   type MigrationWorld,
 } from './instance-files.ts';
 import { libraryExecutableKey } from './library-import.ts';
+import { readBounded } from './extensions/registry.ts';
 import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
+import { managedHome, restoreGameFiles, applyStorage } from './open-source-release/storage.ts';
+export { managedHome } from './open-source-release/storage.ts';
 import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
-import {
-  fileInfo,
-  humanText,
-  Locks,
-  pathnameId,
-  readJson,
-  reclaimLocalTree,
-  storagePath,
-  writeJson,
-} from './storage.ts';
+import { fileInfo, humanText, Locks, pathnameId, reclaimLocalTree, storagePath, writeJson } from './storage.ts';
 import type { SaveRoot } from './saves.ts';
 import { isRenpySaveName, renpySaveDirectory } from './visual-novel.ts';
 import { inspectVisualNovelInstallation } from './visual-novel-engines.ts';
@@ -77,6 +74,10 @@ export type LocalInstance = Omit<Instance, 'kind' | 'openSource'> & {
   modChoices?: Record<string, string[]>;
   workingDirectory: string;
   saveDirectory?: string;
+  channelSeed?: string;
+  managedDirectory?: string;
+  transferDirectory?: string;
+  cleanupDirectory?: string;
   renpySaveName?: string;
   openSource?: ManagedGameRelease;
 };
@@ -93,6 +94,7 @@ export type StoredInstance = LocalInstance | MinecraftInstance;
 
 function resolveStoredInstance(record: StoredInstance): StoredInstance {
   if (record.kind !== 'minecraft') {
+    if (record.tracking !== 'confirm' && record.tracking !== 'handoff') delete record.tracking;
     if (record.installSource !== undefined) {
       try {
         record.installSource = parseInstallSource(record.installSource);
@@ -120,11 +122,15 @@ export function instanceView(record: StoredInstance): Instance {
     id,
     name,
     kind,
+    ...(record.removed && { removed: record.removed }),
+    ...(record.kind !== 'minecraft' && record.cleanupDirectory && { storageCleanup: true }),
     ...(subjectId && { subjectId }),
+    ...(kind !== 'minecraft' && !openSource && record.tracking && { tracking: record.tracking }),
     ...(kind !== 'minecraft' && record.installSource && { installSource: record.installSource }),
     ...(kind === 'local' && !openSource && record.modProfile && { modProfile: record.modProfile }),
     ...(minecraft && { minecraft }),
     ...(openSource && {
+      ...(record.updateChannel && { updateChannel: record.updateChannel }),
       openSource: {
         packageId: openSource.packageId,
         releaseId: openSource.releaseId,
@@ -133,6 +139,61 @@ export function instanceView(record: StoredInstance): Instance {
       },
     }),
   };
+}
+
+const recordLimit = 16 * 1024 ** 2;
+const recoveryFile = 'instance.recovery.json';
+
+async function writeRecord(home: string, record: StoredInstance) {
+  await writeJson(join(home, 'instance.json'), record);
+  // A full disk while refreshing the optional recovery copy cannot undo the committed record.
+  await writeJson(join(home, recoveryFile), record).catch(() => {});
+}
+
+function parseRecord(bytes: Uint8Array, id: string) {
+  const record: StoredInstance = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  if (record?.id !== id || !['minecraft', 'local', 'visual-novel'].includes(record.kind)) {
+    throw new Error('The installation record does not match this folder.');
+  }
+  humanText(record.name, 160, 'game name');
+  if (record.kind === 'minecraft') {
+    if (typeof record.minecraft?.version !== 'string' || typeof record.minecraft.loader !== 'string')
+      throw new Error('Missing Minecraft version.');
+  } else {
+    if (!isAbsolute(record.executable) || !isAbsolute(record.workingDirectory))
+      throw new Error('Missing game location.');
+    if (record.openSource) {
+      const { releaseId, packageId, version, artifact } = record.openSource;
+      if (
+        ![releaseId, packageId, version, artifact?.sha256].every((value) => typeof value === 'string' && value) ||
+        !Number.isSafeInteger(artifact.size)
+      )
+        throw new Error('Missing game release identity.');
+    }
+  }
+  return resolveStoredInstance(record);
+}
+
+async function inspectDamaged(
+  home: string,
+  id: string,
+): Promise<{ issue: InstallationIssue; record?: StoredInstance }> {
+  const current = join(home, 'instance.json');
+  const entry = await fileInfo(current);
+  if (entry && !entry.isFile()) return { issue: { id, reason: 'unreadable' } };
+  const bytes = entry ? await readBounded(current, recordLimit) : undefined;
+  const issue: InstallationIssue = { id, reason: bytes ? 'invalid' : 'missing' };
+  const backup = await readBounded(join(home, recoveryFile), recordLimit).catch(() => undefined);
+  if (!backup) return { issue };
+  const record = parseRecord(backup, id);
+  const revision = createHash('sha256')
+    .update(String(bytes?.length))
+    .update(':')
+    .update(bytes ?? '')
+    .update(backup)
+    .digest('hex');
+  issue.recovery = { name: record.name, revision };
+  return { issue, record };
 }
 
 function compareInstances(left: Instance, right: Instance) {
@@ -203,25 +264,59 @@ export class Instances {
   async find(id: string): Promise<StoredInstance> {
     await instanceFolder(this.root);
     const stored = await this.read(this.directory(id), id);
-    if (!stored) throw new Error('That game instance does not exist.');
+    if (!stored || stored.removed) throw new Error('That game instance does not exist.');
     return stored;
   }
 
   findActiveInstallation(id: string, signal?: AbortSignal) {
-    return this.mutate(id, () => this.read(this.directory(id), id), signal);
+    return this.mutate(
+      id,
+      async () => {
+        const instance = await this.read(this.directory(id), id);
+        return instance?.removed ? undefined : instance;
+      },
+      signal,
+    );
+  }
+
+  async gameInstallState(id: string) {
+    const local = await this.read(this.directory(id), id);
+    if (local?.removed === 'uninstalled')
+      return local.kind === 'local' && local.cleanupDirectory ? ('cleanup' as const) : ('uninstalled' as const);
+    if (await this.readArchive(id)) return 'archived' as const;
+    return;
+  }
+
+  async storageRecord(id: string) {
+    const record = await this.read(this.directory(id), id);
+    if (record?.kind !== 'local' || (record.removed && !record.cleanupDirectory))
+      throw new Error('Choose an installed game.');
+    return record;
+  }
+
+  applyGameStorage(
+    review: GameStorageReview,
+    guard: (record: LocalInstance, work: () => Promise<void>) => Promise<void>,
+  ) {
+    return this.mutate(review.instanceId, async () => {
+      const current = await this.storageRecord(review.instanceId);
+      return guard(current, () =>
+        applyStorage(current, this.directory(review.instanceId), review, (next) => this.write(next)),
+      );
+    });
   }
 
   async write(record: StoredInstance) {
     await instanceFolder(this.root, true);
     const home = this.directory(record.id);
     await instanceFolder(home, true);
-    await writeJson(join(home, 'instance.json'), record);
+    await writeRecord(home, record);
     return instanceView(record);
   }
 
-  async activeRecords() {
+  async activeRecords(issues?: InstallationIssue[]) {
     await this.recoverLifecycle();
-    return (await this.recordsAt(this.root)).sort(compareInstances);
+    return (await this.recordsAt(this.root, undefined, issues)).sort(compareInstances);
   }
 
   // Include archived registrations and explicit save folders when considering a directory share.
@@ -372,7 +467,7 @@ export class Instances {
     try {
       await populate(staging);
       signal?.throwIfAborted();
-      await writeJson(join(staging, 'instance.json'), record);
+      await writeRecord(staging, record);
       signal?.throwIfAborted();
       await this.move(staging, this.directory(record.id));
       return instanceView(record);
@@ -404,7 +499,7 @@ export class Instances {
         else if (worlds.length) await copyMinecraftMigrationWorlds(source, game, worlds, signal);
         await confirmMinecraftWorldCopy(game, record.minecraft.version, confirmation, undefined, signal);
         signal.throwIfAborted();
-        await writeJson(join(staging, 'instance.json'), record);
+        await writeRecord(staging, record);
         await commit(() => this.move(staging, target));
       } finally {
         await rm(staging, { recursive: true, force: true });
@@ -429,7 +524,8 @@ export class Instances {
   async listArchivedInstances(): Promise<ArchivedInstance[]> {
     await this.recoverLifecycle();
     await instanceFolder(this.root);
-    return (await this.recordsAt(this.archive))
+    const removed = (await this.recordsAt(this.root, undefined, undefined, true)).filter((record) => record.removed);
+    return [...(await this.recordsAt(this.archive)), ...removed]
       .map((record): ArchivedInstance =>
         record.kind === 'minecraft'
           ? { ...instanceView(record), kind: record.kind, revision: archiveRevision(record) }
@@ -457,6 +553,13 @@ export class Instances {
       if (active && stored) throw new Error('This ID is present in both Installed and the archive.');
       const record = active ?? stored;
       if (!record || record.kind === 'minecraft') throw new Error('Choose an imported local game.');
+      if (record.cleanupDirectory) throw new Error('Finish storage cleanup before archiving.');
+      if (record.removed) {
+        if (archived || record.removed !== 'unlinked')
+          throw new Error('Reinstall this release from Archived instances.');
+        delete record.removed;
+        return { status: 'restored' as const, instance: await this.registerLocalGame(record) };
+      }
       const instance = instanceView(record);
       if (archived === Boolean(stored)) return { status: 'unchanged', instance };
       // Play already holds the save-folder lock when it checks registrations. Never wait for
@@ -519,7 +622,7 @@ export class Instances {
     });
   }
 
-  private async recordsAt(root: string, signal?: AbortSignal) {
+  private async recordsAt(root: string, signal?: AbortSignal, issues?: InstallationIssue[], includeRemoved = false) {
     signal?.throwIfAborted();
     if (!(await instanceFolder(root))) return [];
     const homes = await readdir(root, { withFileTypes: true });
@@ -527,8 +630,23 @@ export class Instances {
     for (const entry of homes) {
       signal?.throwIfAborted();
       if (!entry.isDirectory() || !entry.name.startsWith('game-')) continue;
-      const record = await this.read(join(root, entry.name), entry.name);
-      if (record) games.push(record);
+      const home = join(root, entry.name);
+      try {
+        const record = await this.read(home, entry.name);
+        if (record) {
+          if (!record.removed || includeRemoved) games.push(record);
+          continue;
+        }
+      } catch {
+        // Discovery may skip an unreadable record. Direct lookups must still fail closed.
+      }
+      if (issues) {
+        try {
+          issues.push((await inspectDamaged(home, pathnameId(entry.name))).issue);
+        } catch {
+          issues.push({ id: entry.name, reason: 'unreadable' });
+        }
+      }
     }
     return games;
   }
@@ -537,8 +655,31 @@ export class Instances {
     if (!(await fileInfo(home))?.isDirectory()) return;
     const metadata = join(home, 'instance.json');
     if (!(await fileInfo(metadata))?.isFile()) return;
-    const record = await readJson<StoredInstance>(metadata);
-    if (record?.id === id) return resolveStoredInstance(record);
+    return parseRecord(await readBounded(metadata, recordLimit), id);
+  }
+
+  restoreRecord(id: string, revision: string) {
+    return this.mutate(id, async () => {
+      const home = this.directory(id);
+      if (!(await instanceFolder(home))) throw new Error('The installation folder no longer exists.');
+      const { issue, record } = await inspectDamaged(home, id);
+      if (!record || issue.recovery?.revision !== revision) throw new Error('Review the damaged record again.');
+      const metadata = join(home, 'instance.json');
+      if (issue.reason !== 'missing') {
+        const bytes = await readBounded(metadata, recordLimit);
+        let valid = false;
+        try {
+          parseRecord(bytes, id);
+          valid = true;
+        } catch {
+          /* Preserve the unreadable original below. */
+        }
+        if (valid) throw new Error('This installation is already readable. Refresh the library.');
+        await copyFile(metadata, join(home, 'instance-damaged-' + randomUUID() + '.json'), constants.COPYFILE_EXCL);
+      }
+      await writeRecord(home, record);
+      return instanceView(record);
+    });
   }
 
   private async activeMinecraft(id: string): Promise<MinecraftInstance> {
@@ -715,6 +856,7 @@ export class Instances {
     if (patch.name !== undefined) next.name = humanText(patch.name, 120, 'game name');
     if (patch.executable !== undefined) {
       next.executable = await externalPath(patch.executable, 'game executable', false);
+      if (instance.executable !== next.executable) delete next.tracking;
       if (instance.workingDirectory === dirname(instance.executable)) next.workingDirectory = dirname(next.executable);
     }
     if (patch.workingDirectory === null) next.workingDirectory = dirname(next.executable);
@@ -826,8 +968,7 @@ export class Instances {
           active.openSource.releaseId === openSource.releaseId
         ) {
           if (
-            active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
-            active.openSource.artifact.size !== openSource.artifact.size ||
+            !sameNativeBuild(active.openSource.artifact, openSource.artifact) ||
             active.openSource.artifact.saves?.directory !== openSource.artifact.saves?.directory ||
             active.openSource.artifact.saves?.format !== openSource.artifact.saves?.format ||
             active.openSource.artifact.saves?.portable !== openSource.artifact.saves?.portable ||
@@ -836,9 +977,10 @@ export class Instances {
           ) {
             throw new Error('The published build differs from the installed release.');
           }
-          return instanceView(active);
-        }
-        if (active) throw new Error('An instance already uses this ID.');
+          if (!active.removed) return instanceView(active);
+          if (active.removed !== 'uninstalled' || active.cleanupDirectory)
+            throw new Error('Finish storage cleanup before reinstalling.');
+        } else if (active) throw new Error('An instance already uses this ID.');
         if (await this.readArchive(id)) throw new Error('Restore this game from Archived instances.');
         signal?.throwIfAborted();
         const executableName = openSource.artifact.platform === 'win32' ? 'play.exe' : 'play';
@@ -849,6 +991,7 @@ export class Instances {
           kind: 'local',
           ...(subjectId && { subjectId: parseSubjectId(subjectId) }),
           openSource,
+          channelSeed: randomUUID(),
           workingDirectory,
           executable: join(workingDirectory, executableName),
         };
@@ -859,11 +1002,18 @@ export class Instances {
           const declared = managedSaveDirectory(record);
           if (declared) await mkdir(join(game, declared), { recursive: true });
           return await populate(join(game, executableName), async (recovery) => {
-            await writeJson(join(staging, 'instance.json'), record);
+            await writeRecord(staging, record);
             signal?.throwIfAborted();
             control?.beginCommit?.();
             reportPackageInstall(control, { phase: 'publishing' });
             await rename(recovery, join(staging, verifiedGameFile));
+            if (active) {
+              await restoreGameFiles(staging, managedHome(active, this.directory(id)), openSource.artifact);
+              delete active.removed;
+              const restored = await this.write({ ...active, openSource });
+              await rm(join(staging, verifiedGameFile), { force: true });
+              return restored;
+            }
             await this.move(staging, this.directory(id));
             return instanceView(record);
           });
@@ -911,7 +1061,7 @@ export class Instances {
     try {
       await populate(staging, join(staging, 'game'));
       control?.signal.throwIfAborted();
-      await writeJson(join(staging, 'instance.json'), record);
+      await writeRecord(staging, record);
       control?.signal.throwIfAborted();
       control?.beginCommit?.();
       await this.move(staging, this.directory(record.id));

@@ -4,6 +4,21 @@ types:
   wd:Q20631656: 'Spielveröffentlichung'
   wd:Q209163: 'Add-on'
 properties:
+  rezics:gameAccessStage: "Zugangsphase"
+  rezics:gameEligibility: "Teilnahmebedingungen"
+  rezics:gameApplicationsThrough: "Anmeldeschluss"
+  rezics:gameApplicationUrl: "Testanmeldung"
+  rezics:gameFeedbackUrl: "Feedbackseite"
+  rezics:gameSaveTransfer: "Spielstandübernahme in die Vollversion"
+  rezics:gameDeviceTest: "Gerätetest"
+  rezics:gameDeviceName: "Gerät"
+  rezics:gameTestSource: "Testquelle"
+  rezics:gameTestResult: "Ergebnis"
+  rezics:gameController: "Eingabegerät"
+  rezics:gameTextReadability: "Lesbarkeit"
+  rezics:gameAccessibility: "Barrierefreiheit"
+  rezics:gameInterfaceLanguage: "Oberfläche"
+  rezics:gameAudioLanguage: "Sprachausgabe"
   wdt:P1889: verschieden von
   wdt:P144: basiert auf
   schema:game: "Spiel"
@@ -29,6 +44,8 @@ properties:
   rezics:releaseSupersedes: ersetzt
   wdt:P437: Auslieferungsmedium
   wdt:P408: Engine
+  rezics:gamePlayMode: Spielmodus
+  rezics:gameSessionMinutes: typische Sitzungsdauer
   schema:numberOfPlayers: Spieleranzahl
   schema:minValue: Mindestwert
   wdt:P8646: Erweiterung von

@@ -767,6 +767,8 @@ function NewThreadEditor({
                     }
                     opening={{
                       review,
+                      reviewType:
+                        review && admitted && bound && presetSubject === subjectId ? presetSubjectType : undefined,
                       reviewSubject: review && bound ? (origin.presetSubjectTitle ?? undefined) : undefined,
                       reviewReturn: review ? origin.returnTo : undefined,
                       reviewWriting: review ? reviewWriting : undefined,

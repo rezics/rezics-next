@@ -85,10 +85,16 @@ const metadata = {
     description: 'Complete Subject associations. Include the notebook Subject on creation.',
   }),
 };
+const blockIds = t.Array(localId, {
+  uniqueItems: true,
+  description:
+    'One ID per identifiable Markdown node in depth-first order, excluding appended citations. Keep each existing paragraph’s ID when moving or editing it. Assign a new unique ID to each insertion.',
+});
 const markdownContent = t.Object(
   {
     ...metadata,
     markdown: text(bodyLimit),
+    blockIds: t.Optional(blockIds),
     citations: t.Optional(
       t.Array(citation, {
         maxItems: 64,
@@ -112,21 +118,31 @@ const nativeContent = t.Object(
   closed,
 );
 export const knowledgeContent = t.Union([markdownContent, nativeContent]);
+export const revisionContent = t.Union([t.Object({ ...markdownContent.properties, blockIds }, closed), nativeContent]);
 
 /** The Markdown importer generates fresh block IDs. Replay of a command must send the same bytes. */
-function stableMarkdown(markdown: string, profile: 'text' | 'blocks') {
+function stableMarkdown(markdown: string, profile: 'text' | 'blocks', ids?: readonly string[]) {
   if (new TextEncoder().encode(markdown).length > bodyLimit)
     throw new AgentError('Choose a shorter Knowledge document.');
   const imported = fromMarkdown(markdown, profile);
   let index = 0;
+  const nextId = () => {
+    index++;
+    if (!ids) return 'block-' + index;
+    const id = ids[index - 1];
+    if (!id) throw new AgentError('Supply an ID for each Markdown block, including nested blocks.');
+    return id;
+  };
   function stable(node: DocumentNode): DocumentNode {
     return {
       ...node,
-      ...(node.attrs?.id ? { attrs: { ...node.attrs, id: 'block-' + ++index } } : {}),
+      ...(node.attrs?.id ? { attrs: { ...node.attrs, id: nextId() } } : {}),
       ...(node.content ? { content: node.content.map(stable) } : {}),
     };
   }
-  return { imported, content: (imported.doc.content ?? []).map(stable) };
+  const content = (imported.doc.content ?? []).map(stable);
+  if (ids && ids.length !== index) throw new AgentError('The Markdown block count changed. Review the ID order.');
+  return { imported, content };
 }
 
 export function memoText(markdown: string) {
@@ -177,10 +193,12 @@ export function selectedBlock(body: DocumentSnapshot, blockId: string) {
 }
 
 function renderMarkdown(input: Static<typeof markdownContent>) {
-  const { markdown, citations = [], ...metadata } = input;
-  const { imported, content } = stableMarkdown(markdown, 'blocks');
+  const { markdown, citations = [], blockIds, ...metadata } = input;
+  const { imported, content } = stableMarkdown(markdown, 'blocks', blockIds);
+  const assigned = new Set(blockIds);
   const references: KnowledgeReference[] = [];
   for (const { label, ...reference } of citations) {
+    if (assigned.has('citation-' + reference.id)) throw new AgentError('A block ID collides with a citation ID.');
     references.push(reference);
     content.push({
       type: 'extensionBlock',

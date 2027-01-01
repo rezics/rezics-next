@@ -89,6 +89,15 @@ language and history entry. Reread the page on Back and focus the same row if st
 A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
 at the first page. The jump is independent of Subjects, checkpoints, archives and device bookmarks.
 
+**Remove** is available after selecting a bookmark, including when the publication
+has been withdrawn. Confirm the name, publication and short bookmark reference.
+The [directory action](../continue/remove-directory-bookmark.tsx) sends only the
+publication pair and bookmark ID to Library. A retry keeps the same request key.
+After acknowledgement, check the private publication list for removal and refresh
+the current page. No readable chapter, text or Subject association is required.
+In the [withdrawn publication preview](../../stories/library/shelf/library-page-states.stories.tsx),
+remove the second of two namesakes and recover the lost reply. The first stays.
+
 [Write a passage note](../../../../../docs/capabilities/library/passage-notebook.md#passage-notes)
 to keep a private explanation on one bookmark in this browser. Library checks
 the original edition and paragraph before editing or jumping.

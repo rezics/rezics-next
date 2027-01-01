@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { SubjectMap } from '@rezics/document';
 import { atlasPath, atlasTarget, parseAtlasLink, type AtlasDefinition, type AtlasSheet } from '@rezics/document/atlas';
+import { markLocations, visibleLocation } from './exploration-locations';
 import { mapChecks, searchMarkers } from '../threads/subject-boards/map-reading';
 import { compareAtlasViews } from './studio-compare-model';
 import { sheetChoices, sourcePath } from './source-model';
@@ -75,6 +76,22 @@ const map: SubjectMap = {
   ],
 };
 const closed: ReadingContext = { revealed: new Set() };
+
+test('private targets resolve shared entrances at their own dates without revealing story gates or hidden layers', () => {
+  const later = { ...platform, from: 3, branch: 'Ferry' };
+  const story = { ...atlas, sheets: [station, later] };
+  expect(markLocations(story, 'shared:exit').map(({ sheet, ...item }) => [sheet.key, item])).toEqual([
+    ['station', { marker: 'stairs', at: 0, branch: 'Train' }],
+    ['station', { marker: 'gate', at: 0, branch: 'Train' }],
+    ['platform', { marker: 'lift', at: 3, branch: 'Ferry' }],
+  ]);
+  expect(markLocations(story, atlasTarget('station', 'stairs'))).toEqual([]);
+  expect(markLocations(story, atlasTarget('station', 'vault'))).toEqual([]);
+  expect(markLocations({ ...story, sheets: [{ ...station, spoiler: true }, later] }, 'shared:exit')).toEqual([]);
+  expect(visibleLocation(map, 'vault')).toBeUndefined();
+  expect(visibleLocation(map, 'private words')).toBeUndefined();
+  expect(visibleLocation(map, 'gate')?.index).toBe(1);
+});
 
 test('undated events keep the current time, respect the marker window and follow dated entries', () => {
   const entry = { key: 'memory', title: 'A memory', sheet: 'station', marker: 'gate', at: null };

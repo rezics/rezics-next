@@ -5,7 +5,7 @@ export type Product = {
   area: CompanionArea;
   origin: string;
   valid(id: string, value: string): boolean;
-  describe(id: string, value: string, other?: string | null): string;
+  describe(id: string, value: string, other?: string | null, expanded?: boolean): string;
 };
 type Items = Map<string, string>;
 

@@ -12,6 +12,11 @@ The Launcher catalogue owns curated, versioned download metadata. It exposes ano
 | `GET /v1/launcher/packages/{packageId}/releases`             | The newest published releases first.                                                                                                                                                                                  |
 | `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility and required release IDs. Each artifact has a preferred HTTPS URL, optional mirrors, byte size and SHA-256. Native game releases include source provenance and a platform-specific artifact list. |
 
+Use `GET /v1/launcher/packages?kind=native-game&subjectId={uuid}` for a game's or edition's public
+download page. The exact binding is the only lookup key. A hidden or unknown Subject returns an empty page.
+Keep the Subject and kind when continuing, and omit the title filter. A package can link to a game work or
+a release. Players select a package, platform and release ID before requesting an optional handoff.
+
 Pages return at most 25 items with an optional next cursor. Continue with the same kind and query or the same
 package ID. Reads use current state and the client verifies the artifact against the exact release metadata.
 Withdrawing the last published release removes a package from discovery. Existing local installations remain
@@ -26,8 +31,8 @@ for the changes. Library’s [publication draft](../../../../docs/capabilities/l
 prepares a request from an installed local JAR. Publication still requires the curator grant.
 The subscription and pinned installation stay on the player’s device.
 A release may require one already published release each from up to 16 other packages of the same kind. Minecraft dependencies
-must target the same game version and loader. Both the release ID and display version are unique within the
-package. A later release can add a new artifact without changing the older one.
+must target the same game version and loader. The release ID is unique within the package.
+Native games can reuse a display version for different build IDs. Other kinds require distinct versions. A later release can add a new artifact without changing the older one.
 
 A `native-game` release has `compatibility: { kind: 'native-game' }` and an empty `requires` list.
 The publisher supplies `provenance` with a public GitHub repository URL, the exact full lowercase Git commit SHA,
@@ -35,7 +40,10 @@ and a supported SPDX license identifier. The first lane accepts Apache-2.0, BSD-
 GPL-3.0-only, GPL-3.0-or-later, ISC, MIT and MPL-2.0. The release records the curator's declaration.
 A player can inspect the named source commit and independently verify the downloaded binary's declared digest.
 The release supplies one to four `artifacts`, with at most one artifact per pair of Linux or Windows
-(`linux` or `win32`) and x64 or arm64. Each describes one standalone executable. Supply its exact byte
+(`linux` or `win32`) and x64 or arm64. Each describes a standalone executable or a
+[stored ZIP](../../../../docs/capabilities/launcher/game-builds.md) with a `payload` index.
+The index is another published file with its own URL, optional mirrors, byte count and SHA-256.
+Supply the executable or ZIP's exact byte
 size as a positive safe integer. Publication, catalogue reads and handoff tickets preserve that value
 even for builds larger than 4 GiB.
 
@@ -60,6 +68,87 @@ across four builds. Order and identity are immutable and replay preserves the su
 Exact and browse reads expose the same metadata. Handoff tickets bind just the platform build identity.
 The client reviews actual origins before installing. Kernel makes no requests to the file hosts.
 Signed workbench extensions retain their separate GitHub identity and signature protocol.
+
+## Studio submissions and binding review
+
+Run `bun run studio help` from `packages/launcher-core`. Set `REZICS_API_ORIGIN` to the trusted API
+origin and `REZICS_TOKEN` for authenticated commands. Use a fresh UUID in `REZICS_COMMAND_KEY`
+for each write. Keep the body and key for uncertain retries. These operations use the existing
+`launcher_distribution` gate.
+
+1. A Global curator with `launcher:publish` inspects the public game work or edition, verifies the studio
+   and runs `member MEMBER_JSON`. The file contains `accountId`, `subjectId`, exact `publisher` and
+   `role`. A `submitter` can propose builds, an `analyst` can review aggregates and a `producer` has both
+   capabilities. Use `remove` to revoke the role, including when the Subject is no longer public.
+2. Prepare a native `{ package, release }` with that exact publisher and Subject ID. For multi-file builds
+   use [the game packer](../../../../packages/launcher-core/package.json) and include its output as a platform
+   artifact. `inspect SUBMISSION_JSON` displays the exact card, build ID, provenance, targets, source locations,
+   byte counts and checksums without submitting. `submit SUBMISSION_JSON` uses the member's own
+   `launcher:submit` access. A submission reserves no name and makes no download public.
+3. A different curator reviews the identical file and runs `approve SUBMISSION_JSON ACCOUNT_ID`.
+   This supplies `submittedBy` to the normal publication endpoint. Approval rechecks the role,
+   publisher, Subject visibility and current proposal digest in the publication transaction. Only
+   the last proposal per account and package is eligible for seven days. `audit PACKAGE_ID RELEASE_ID [CURSOR]`
+   lists private approval and binding decisions. Direct curated publications are marked separately.
+4. Find an existing package with `find TITLE_PREFIX [CURSOR]` and inspect `review PACKAGE_ID RELEASE_ID`.
+   To recover an unbound package or correct a mistake, a curator runs `bind BINDING_JSON` with
+   `packageId`, a reviewed `releaseId`, the intended `subjectId` and `previousSubjectId` (null for unbound).
+   The change applies to the whole package. A stale expected binding fails. Metadata and installed bytes
+   remain immutable. Re-read the package and the old and new Subject lists before issuing a new handoff.
+
+## Staged releases
+
+An immutable native release can declare its original `channel` (`stable`, `preview` or `test`) and up to
+2,048 characters of `changes`. An omitted original channel means stable. Curators can later recommend
+the same exact build on several channels. Public metadata is visible to all catalogue readers.
+Test and preview are voluntary update groups, unsuitable for confidential builds.
+
+Read `bun run studio channel PACKAGE_ID test` or `GET /v1/launcher/packages/{packageId}/channels/test`.
+A missing pointer returns 404. Before promotion inspect the exact build, note save and mod compatibility
+and check the current revision. With the Global publication grant run `bun run studio change CHANNEL_JSON`
+to POST to `/v1/launcher/studio/channels`. For example, after a good release at revision 1, stage 10%:
+
+```json
+{"packageId":"studio.game","channel":"test","action":"promote","expectedRevision":1,"releaseId":"build-27","rollout":10,"compatibilityNotes":"Back up saves. Update mods for map format 2."}
+```
+
+Start an unconfigured lane at revision 0. A percentage is an integer from 1 through 100. Clients compare
+a stable installation bucket against that percentage within the chosen lane. A failed rollout can be
+paused with `{"packageId":"studio.game","channel":"test","action":"pause","expectedRevision":2}`.
+Use `rollback` at revision 3 to restore the previous live build and its notes. Increasing the percentage
+for the same target and pausing both preserve that fallback. A retired current release reads as paused.
+Each change appends one revision, and a stale edit fails. Lookup seeks one revision and at most two
+exact releases. Rollback leaves the failed build available for inspection and never changes another
+lane or removes a local installation. Withdraw a broken download separately.
+
+## Build insights
+
+Run `bun run studio insights FIRST_JSON SECOND_JSON` to compare two exact builds, or supply one file
+for a single report. Each JSON file specifies `packageId`, `releaseId`, `platform`, `arch` and a UTC
+`day` such as `2027-01-01`. The CLI reads `GET /v1/launcher/studio/insights`. A signed-in account
+needs its own `launcher:submit` scope and an analyst or producer role on the current public Subject
+with the exact publisher. Binding changes isolate prior Subject totals. A withdrawn build can still
+be investigated. No player list or personal history is available to the studio.
+
+The unit is a consenting account per UTC day, platform, architecture and build. `participants`
+counts the accounts contributing any stage. Compare `downloaded`, `verified`, `first-launch` and
+errors against `download` as separate daily counts. A returning player can launch without downloading
+on the same day. These figures describe observed stages, not a conversion probability. Every cell
+below five accounts, including zero, returns null. Reporting is voluntary and may be incomplete.
+
+[Library](../../../../apps/library/packages.md#optional-game-diagnostics) reports opted-in observations.
+Other first-party clients can send the same exact target plus `consent: true` and a nonempty `stages`
+array to `POST /v1/launcher/studio/observations` with their own `launcher:report` authorization or
+`bun run studio observe CONSENTED_STAGES_JSON`. Use only a person's explicit selection and only
+the actual build in that action. A store can report `wishlist` when a player chooses that exact build.
+Never infer a build from a game's general wishlist totals. The other stages are `impression`,
+`download`, `downloaded`, `verified`, `first-launch`, `retry`, `download-error`, `verification-error`,
+`launch-error`, `update-error` and `recovered`. Only the current UTC day is accepted.
+
+Retry markers are keyed digests scoped to one day, build and stage. A command inserts at most 13
+markers and increments the corresponding counters once. Each accepted change reclaims up to 16
+markers older than the previous UTC day. The report reads up to 13 stages across 32 counter shards
+each. Marker derivation is independent of cursor and handoff key rotation.
 
 ## Publish a workbench extension
 
@@ -148,7 +237,8 @@ Context. The group always requires its own account grant. Minting requires the c
 to the package and the exact published native-game release and display version.
 
 The response is `{ ticket }`. The ticket authenticates only the Subject, package, release, version and each
-build's platform, architecture, size and SHA-256 for five minutes. REZICS Library sends
+build's platform, architecture, size and SHA-256, including the size and digest of any file index,
+for five minutes. REZICS Library sends
 `{ subjectId, packageId, releaseId, ticket }` to the anonymous
 `POST /v1/launcher/handoff/resolve` endpoint and receives the verified `{ version, artifacts }`. Both responses
 are private and uncached. An invalid, expired or mismatched proof resolves as unavailable. The Launcher uses

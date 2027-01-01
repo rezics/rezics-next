@@ -1,3 +1,4 @@
+import { defaultTransfers } from '../../shared/task-hub';
 import {
   hasGameDestination,
   videoGameType,
@@ -236,7 +237,13 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       () => installed.publish(undefined),
       profile === 'mod-profiles' ? 'ready' : profile === 'mod-recovery' ? 'recovery' : 'empty',
     ),
-    readTasks: async () => ({ revision: 0, gameDownloadsRevision: 0, persistent: true, tasks: [] }),
+    readTasks: async () => ({
+      revision: 0,
+      transfers: defaultTransfers,
+      gameDownloadsRevision: 0,
+      persistent: true,
+      tasks: [],
+    }),
     listOpenSourceDownloads: async () => ({ items: [], nextCursor: null }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
@@ -299,7 +306,9 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       const game = instance(id);
       if (game.kind === 'local' && !game.openSource && revision !== (game.modProfile?.revision ?? null))
         throw new Error('The game, selection or profile changed. Review the setup again in Mod profiles.');
-      session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
+      if (mode === 'direct') delete game.tracking;
+      else if (mode) game.tracking = mode;
+      session = { ...playing(id), ...(game.tracking && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);
       return session;
     },

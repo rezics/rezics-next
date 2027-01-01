@@ -6,6 +6,7 @@ import type {
   BenefitRequest,
   Inventory,
   ShopPage,
+  DeliverySource,
   ShopPlan,
   ShopReceipt,
   SubscriptionAction,
@@ -98,15 +99,38 @@ export function assetSubscriptions(
     return remaining > 0n ? String(remaining) : '0';
   }
   return {
-    async holdings(tx: PoolClient, buyer: string, owned: Map<string, string>) {
-      const result = await tx.query<{ target: string; benefit_key: string; binding: string }>(
-        `
-        SELECT target,benefit_key,binding FROM commerce.test_subscription_claim
-        WHERE book_id=$1 AND product=$2 AND buyer_id=$3 AND target=ANY($4::text[])`,
+    async holdings(tx: PoolClient, buyer: string, owned: Map<string, string>, sources?: Map<string, DeliverySource>) {
+      const result = await tx.query<{
+        target: string;
+        benefit_key: string;
+        binding: string;
+        subscription_id: string;
+        charge_tx: string;
+      }>(
+        `SELECT c.target,c.benefit_key,c.binding,c.subscription_id,p.charge_tx FROM commerce.test_subscription_claim c
+        JOIN commerce.test_subscription_period p USING(book_id,product,subscription_id,period_id)
+        WHERE c.book_id=$1 AND c.product=$2 AND c.buyer_id=$3 AND c.target=ANY($4::text[])`,
         [bookId, product, buyer, [...keys.keys()]],
       );
-      for (const row of result.rows)
-        if (row.binding === binding && row.benefit_key === keys.get(row.target)) owned.set(row.target, row.benefit_key);
+      for (const row of result.rows) {
+        if (row.binding !== binding || row.benefit_key !== keys.get(row.target)) continue;
+        owned.set(row.target, row.benefit_key);
+        if (sources && !sources.has(row.target))
+          sources.set(row.target, { kind: 'claim', subscriptionId: row.subscription_id, transactionId: row.charge_tx });
+      }
+      // Time-limited access can deliver but must never make an independent licence free.
+      if (!sources) return;
+      for (const period of await periods.current(tx, buyer, await clock(tx))) {
+        for (const id of period.terms.plan.access) {
+          if (!sources.has(id) && matches(period, id))
+            sources.set(id, {
+              kind: 'period',
+              subscriptionId: period.subscription_id,
+              transactionId: period.charge_tx,
+              endsAt: period.ends_at.toISOString(),
+            });
+        }
+      }
     },
     async promotions(tx: PoolClient, buyer: string): Promise<Promotion[]> {
       const result: Promotion[] = [];

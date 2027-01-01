@@ -81,7 +81,9 @@ An open edit stays in place. Save combines changes to different titles. If the s
 preferences changed, confirm **Use my changes** to replace the overlapping edits, or **Discard and
 reload** to return to the saved shelf. Another change invalidates the replacement decision.
 If two already saved copies disagree, open **Review changes** in the account control. Compare the
-device and account versions before keeping one. Summaries omit guide text and verdicts.
+device and account versions before keeping one. Compare the active release and route numbers and each changed checklist separately.
+Matching totals can hide progress on different routes. Rule conflicts name the affected preferences.
+Summaries flag different guide content without displaying guide text or verdicts.
 
 [HTML Web Storage](https://html.spec.whatwg.org/multipage/webstorage.html#webstorage) warns that
 separate windows cannot assume a storage lock. Following the [Web Locks editor example](https://www.w3.org/TR/web-locks/),

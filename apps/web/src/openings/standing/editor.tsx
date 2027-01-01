@@ -1,14 +1,7 @@
-import {
-  hasOpeningTime,
-  isStandingPreferences,
-  standingRegionKey,
-  standingVersionKey,
-  type StandingPreferences,
-  type StandingRecord,
-} from '@rezics/openings';
+import { hasOpeningTime, isStandingPreferences, type StandingPreferences, type StandingRecord } from '@rezics/openings';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SubjectField } from '../../subject/choice-field';
@@ -20,6 +13,7 @@ import {
   Amount,
   grid,
   help,
+  href,
   OpeningLink,
   line,
   link,
@@ -31,25 +25,19 @@ import {
   type Address,
 } from '../shared';
 
-type Props = Actions & { subjectId?: string | undefined; saved?: StandingRecord | undefined; known: StandingRecord[] };
+type Props = Actions & { subjectId?: string | undefined; saved?: StandingRecord | undefined };
 
-function existing(rows: StandingRecord[], next: StandingPreferences) {
-  return rows.find(
-    ({ preferences: p }) =>
-      p &&
-      p.subjectId === next.subjectId &&
-      standingRegionKey(p.region) === standingRegionKey(next.region) &&
-      standingVersionKey(p.experienceVersion) === standingVersionKey(next.experienceVersion),
-  );
-}
-
-export function StandingEditor({ subjectId, saved, known, send, locked }: Props) {
+export function StandingEditor({ subjectId, saved, send, locked }: Props) {
   const initial = saved?.preferences;
   const chosen = initial?.subjectId ?? subjectId;
   const labels = useSubjectLabels(chosen ? [chosen] : []);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [duplicate, setDuplicate] = useState<string>();
+  const conflict = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (duplicate) conflict.current?.scrollIntoView({ block: 'center' });
+  }, [duplicate]);
   const [currency, setCurrency] = useState(initial?.currency ?? 'CNY');
   const [exponent, setExponent] = useState(initial?.exponent ?? 2);
   const zone = initial?.timezone ?? localZone();
@@ -96,11 +84,7 @@ export function StandingEditor({ subjectId, saved, known, send, locked }: Props)
     if (preferences.bid !== undefined && preferences.bid > preferences.ceiling) return setError(m.opening_bid_cap());
     if (!isStandingPreferences(preferences)) return setError(m.opening_invalid());
     if (!hasOpeningTime(preferences, Date.now())) return setError(m.opening_standing_elapsed());
-    const prior = existing(known, preferences);
-    if (prior && saved?.standingId !== prior.standingId) {
-      setDuplicate(prior.standingId);
-      return;
-    }
+    setDuplicate(undefined);
     send(
       {
         kind: 'saveStanding',
@@ -108,6 +92,7 @@ export function StandingEditor({ subjectId, saved, known, send, locked }: Props)
         ...(saved ? { standingId: saved.standingId, revision: saved.revision } : {}),
       },
       departure.release,
+      setDuplicate,
     );
   }
 
@@ -198,11 +183,17 @@ export function StandingEditor({ subjectId, saved, known, send, locked }: Props)
           </p>
         )}
         {duplicate && (
-          <div role="alert" className={line}>
+          <div role="alert" className={line} ref={conflict}>
             {m.opening_standing_duplicate()}
-            <OpeningLink className={link} search={{ edit: 'standing', standingId: duplicate }}>
-              {m.opening_edit()}
-            </OpeningLink>
+            <a
+              className={link + ' underline'}
+              href={href({ view: 'standing', standingId: duplicate })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {m.lifecycle_review()}
+            </a>
+            <span className={help}>{m.guide_new_tab()}</span>
           </div>
         )}
         <div className={line}>

@@ -9,7 +9,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 
 export type Address = Omit<OpeningQuery, 'cursor'> & { edit?: 'create' | 'revise' | 'request' | 'standing' | 'studio' };
-export type Actions = { send: (command: OpeningCommand, saved?: () => void) => void; locked: boolean };
+export type Actions = { send: (command: OpeningCommand, saved?: () => void, duplicate?: (id: string) => void) => void; locked: boolean };
 export const line = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2';
 export const grid = 'grid min-w-0 gap-4 @xl:grid-cols-2';
 export const section = 'grid min-w-0 content-start gap-3 border-t py-5';

@@ -440,7 +440,7 @@ export function checkSubjectRelease(
         add(pointer, 'invalid_format');
     }
     if (
-      (['rezics:purchaseUrl', 'schema:contentUrl', 'schema:license', 'schema:acquireLicensePage'].includes(id) ||
+      (['rezics:gameApplicationUrl','rezics:gameFeedbackUrl','rezics:purchaseUrl', 'schema:contentUrl', 'schema:license', 'schema:acquireLicensePage'].includes(id) ||
         isGameDestinationProperty(id)) &&
       !catalogueDestinationUrl(content)
     ) {

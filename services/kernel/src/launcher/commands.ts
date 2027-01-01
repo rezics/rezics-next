@@ -1,7 +1,20 @@
+import { createHash, createHmac } from 'node:crypto';
+import metricBuild from './metric-build.sql';
+import metricRecord from './metric-record.sql';
+import activeChannel from './channel-current.sql';
+import saveChannel from './channel-save.sql';
+import channelTarget from './channel-target.sql';
+import canonicalize from 'canonicalize';
+import { readSubjectPublicStates } from '../semantic/index.ts';
 import { artifactSources, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { ExtensionSubmission } from '@rezics/launcher-contract/registry';
 import { newId, routeOf } from '../route/route.ts';
 import { verifyExtensionSubmission } from './extension-verification.ts';
+import studioApprove from './studio-approve.sql';
+import studioBinding from './studio-binding.sql';
+import studioMember from './studio-member.sql';
+import studioPermission from './studio-permission.sql';
+import gameReview from './game-review.sql';
 import submissionSave from './submission-save.sql';
 import submissionApprove from './submission-approve.sql';
 import reportCreate from './report-create.sql';
@@ -14,6 +27,7 @@ import {
   noEffect,
   runCommand,
   type CommandAuthorization,
+  type CommandTransaction,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import type { Pool } from 'pg';
@@ -28,6 +42,12 @@ import {
   type LauncherRelease,
   type LauncherReleaseReference,
   type PublishLauncherRelease,
+  type StudioMember,
+  type ChannelChange,
+  type GameObservation,
+  type GameChannel,
+  type StudioBinding,
+  type StudioSubmission,
 } from './contract.ts';
 import packageReserve from './package-reserve-release.sql';
 import packageWithdraw from './package-withdraw-release.sql';
@@ -47,6 +67,7 @@ function commandOptions(
   context: CommandContext,
   action: 'publish' | 'withdraw' | 'submit' | 'report' | 'moderate' | 'revoke',
   input: unknown,
+  operation = `launcher.release.${action}`,
 ) {
   const { actor, deadline, key, authorization } = context;
   const resource =
@@ -59,7 +80,6 @@ function commandOptions(
     authorization.resource.route !== resource.route
   )
     throw new ProblemError('forbidden');
-  const operation = `launcher.release.${action}`;
   return {
     partition: 0,
     clock: config.clock,
@@ -111,6 +131,7 @@ function validatePublication(packageId: string, input: { package: LauncherPackag
         throw new ProblemError('invalid_request', { detail: 'Supply one artifact per platform and architecture.' });
       targets.add(target);
       validateArtifact(artifact);
+      if (artifact.payload) validateArtifact(artifact.payload);
     }
     return titleKey;
   }
@@ -153,7 +174,21 @@ export function publishLauncherRelease(
   const release = approved?.release ?? ('release' in input ? input.release : undefined);
   if (!release || (!approved && pkg.kind === 'workbench-extension')) throw new ProblemError('invalid_request');
   const titleKey = validatePublication(packageId, { package: pkg, release });
+  const submittedBy = 'submittedBy' in input ? input.submittedBy : undefined;
+  if (submittedBy && (!('artifacts' in release) || !pkg.subjectId)) throw new ProblemError('invalid_request');
   return runCommand(config.pool, commandOptions(config, context, 'publish', input), async (tx, { time }) => {
+    if (!submittedBy && pkg.kind === 'native-game' && pkg.subjectId) await requireGameSubject(tx, pkg.subjectId);
+    if (submittedBy && pkg.subjectId) {
+      if (submittedBy === context.actor.accountId) throw new ProblemError('forbidden');
+      await requireSubmitter(tx, submittedBy, pkg.subjectId, pkg.publisher, pkg.id);
+      const accepted = await studioApprove.run(tx, {
+        account_id: submittedBy,
+        package_id: packageId,
+        digest: studioDigest(pkg, release),
+        at: authoritativeTimeValue(time),
+      });
+      if (!accepted) throw new ProblemError('conflict', { detail: 'The current studio submission does not match.' });
+    }
     if (approved) {
       const { provenance } = approved.release;
       const claimed = await submissionApprove.run(tx, {
@@ -202,10 +237,23 @@ export function publishLauncherRelease(
       provenance: native ? jsonParameter(native.provenance) : null,
       extension: approved ? jsonParameter(approved.release) : null,
       artifacts: native ? jsonParameter(native.artifacts) : null,
+      channel: native?.channel ?? null,
+      changes: native?.changes ?? null,
       requirements: JSON.stringify(release.requires),
       published_at: authoritativeTimeValue(time),
     });
     if (!inserted) throw new ProblemError('conflict', { detail: 'The release ID or version already exists.' });
+    if (native) {
+      await gameReview.run(tx, {
+        id: newId(0),
+        package_id: packageId,
+        release_id: native.id,
+        decision: submittedBy ? 'approved' : 'curated',
+        subject_id: pkg.subjectId ?? null,
+        previous_subject_id: null,
+        at: authoritativeTimeValue(time),
+      });
+    }
     return { value: release, events: [releaseEvent('published', { packageId, releaseId: release.id })] };
   });
 }
@@ -325,6 +373,223 @@ export function resolveExtensionReport(
         value: { reportId },
         events: [{ type: 'com.rezics.launcher.report.resolved.v1', subject: PLATFORM_RESOURCE.id, data: { reportId } }],
       };
+    },
+  );
+}
+
+function studioDigest(pkg: LauncherPackage, release: LauncherRelease) {
+  return createHash('sha256')
+    .update(canonicalize({ package: pkg, release })!)
+    .digest('hex');
+}
+
+async function requireGameSubject(tx: CommandTransaction, subjectId: string) {
+  if (routeOf(subjectId) === null) throw new ProblemError('invalid_request');
+  const [subject] = await readSubjectPublicStates(tx, [subjectId]);
+  if (
+    subject?.visibility !== 'visible' ||
+    !['schema:VideoGame', 'wd:Q209163', 'wd:Q20631656'].includes(subject.type ?? '')
+  )
+    throw new ProblemError('not_found');
+}
+
+async function requireSubmitter(
+  tx: CommandTransaction,
+  accountId: string,
+  subjectId: string,
+  publisher: string,
+  packageId: string,
+) {
+  const grant = await studioPermission.run(tx, {
+    account_id: accountId,
+    subject_id: subjectId,
+    publisher,
+    package_id: packageId,
+  });
+  if (!grant || (grant.role !== 'submitter' && grant.role !== 'producer')) throw new ProblemError('forbidden');
+  await requireGameSubject(tx, subjectId);
+}
+
+function studioEvent(decisionId: string) {
+  return { type: 'com.rezics.launcher.studio.changed.v1', subject: PLATFORM_RESOURCE.id, data: { decisionId } };
+}
+
+export function updateStudioMember(config: CommandConfig, context: CommandContext, input: StudioMember) {
+  if (routeOf(input.accountId) === null || !input.publisher.trim()) throw new ProblemError('invalid_request');
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'publish', input, 'launcher.studio.member'),
+    async (tx) => {
+      if (input.role !== 'remove') await requireGameSubject(tx, input.subjectId);
+      const changed = await studioMember.run(tx, {
+        account_id: input.accountId,
+        subject_id: input.subjectId,
+        publisher: input.publisher,
+        role: input.role,
+      });
+      if (!changed?.changed) throw new ProblemError('conflict');
+      const decisionId = newId(0);
+      return { value: { decisionId }, events: [studioEvent(decisionId)] };
+    },
+  );
+}
+
+export function submitGame(config: CommandConfig, context: CommandContext, input: StudioSubmission) {
+  const { package: pkg, release } = input;
+  validatePublication(pkg.id, input);
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'submit', input, 'launcher.studio.submit'),
+    async (tx, { time }) => {
+      await requireSubmitter(tx, context.actor.accountId, pkg.subjectId, pkg.publisher, pkg.id);
+      await submissionSave.run(tx, {
+        account_id: context.actor.accountId,
+        package_id: pkg.id,
+        digest: studioDigest(pkg, release),
+        at: authoritativeTimeValue(time),
+      });
+      const value = { packageId: pkg.id, releaseId: release.id };
+      return { value, events: [releaseEvent('submitted', value)] };
+    },
+  );
+}
+
+export function bindStudioGame(config: CommandConfig, context: CommandContext, input: StudioBinding) {
+  if (input.previousSubjectId === input.subjectId) throw new ProblemError('invalid_request');
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'publish', input, 'launcher.studio.bind'),
+    async (tx, { time }) => {
+      await requireGameSubject(tx, input.subjectId);
+      const reference = {
+        package_id: input.packageId,
+        release_id: input.releaseId,
+        subject_id: input.subjectId,
+        previous_subject_id: input.previousSubjectId,
+      };
+      const updated = await studioBinding.run(tx, reference);
+      if (!updated)
+        throw new ProblemError('conflict', { detail: 'Check the game, release and expected previous binding.' });
+      const decisionId = newId(0);
+      await gameReview.run(tx, { ...reference, id: decisionId, decision: 'bound', at: authoritativeTimeValue(time) });
+      return { value: { decisionId }, events: [studioEvent(decisionId)] };
+    },
+  );
+}
+
+export function changeGameChannel(config: CommandConfig, context: CommandContext, input: ChannelChange) {
+  const { packageId, channel, expectedRevision } = input;
+  if (input.action === 'promote') requireReason(input.compatibilityNotes);
+  return runCommand<GameChannel>(
+    config.pool,
+    commandOptions(config, context, 'publish', input, 'launcher.studio.channel'),
+    async (tx, { time }) => {
+      const current = await activeChannel.run(tx, { package_id: packageId, channel });
+      if ((current?.revision ?? 0) !== expectedRevision)
+        throw new ProblemError('conflict', { detail: 'Review the current channel revision before changing it.' });
+      const rollback = input.action === 'rollback';
+      const target =
+        input.action === 'promote' ? input.releaseId : rollback ? current?.previous_release_id : current?.release_id;
+      const notes =
+        input.action === 'promote'
+          ? input.compatibilityNotes
+          : rollback
+            ? current?.previous_notes
+            : current?.compatibility_notes;
+      if (!target || !notes)
+        throw new ProblemError('conflict', { detail: 'No reviewed release is available for that action.' });
+      const live = await channelTarget.run(tx, { package_id: packageId, release_id: target });
+      if (!live) throw new ProblemError('not_found');
+      const replace = current && current.release_id !== target && !current.retired && !current.paused;
+      // Changing a percentage or pausing must preserve the same known-good fallback.
+      const previous = rollback
+        ? null
+        : replace
+          ? current.release_id
+          : current?.previous_live
+            ? current.previous_release_id
+            : null;
+      const previousNotes = previous ? (replace ? current.compatibility_notes : current?.previous_notes) : null;
+      const rollout = input.action === 'promote' ? input.rollout : rollback ? 100 : current!.rollout;
+      const paused = input.action === 'pause';
+      const revision = expectedRevision + 1;
+      const saved = await saveChannel.run(tx, {
+        package_id: packageId,
+        channel,
+        revision,
+        release_id: target,
+        compatibility_notes: notes,
+        previous_release_id: previous,
+        previous_notes: previousNotes ?? null,
+        rollout,
+        paused,
+        at: authoritativeTimeValue(time),
+      });
+      if (!saved) throw new ProblemError('conflict');
+      return {
+        value: {
+          packageId,
+          channel,
+          revision,
+          releaseId: target,
+          rollout,
+          paused,
+          compatibilityNotes: notes,
+          ...(previous ? { previousReleaseId: previous } : {}),
+        },
+        events: [studioEvent(newId(0))],
+      };
+    },
+  );
+}
+
+export function recordObservation(
+  config: CommandConfig & { routeKey: Uint8Array },
+  context: CommandContext,
+  input: GameObservation,
+) {
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'report', input, 'launcher.studio.observe'),
+    async (tx, { time }) => {
+      const { packageId, releaseId, platform, arch, day } = input;
+      if (day !== new Date(authoritativeTimeValue(time)).toISOString().slice(0, 10))
+        throw new ProblemError('invalid_request');
+      const target = { package_id: packageId, release_id: releaseId, platform, arch };
+      const build = await metricBuild.run(tx, target);
+      if (!build?.subject_id || build.retired) throw new ProblemError('not_found');
+      await requireGameSubject(tx, build.subject_id);
+      // Distinct, short-lived retry markers. Never store an account, session or device on an observation.
+      const key = createHmac('sha256', config.routeKey).update('launcher.daily-stage.v1').digest();
+      const stages = ['participants', ...new Set(input.stages)];
+      const claims = stages.map((stage) =>
+        createHmac('sha256', key)
+          .update(
+            JSON.stringify([
+              'launcher.daily-stage',
+              day,
+              build.subject_id,
+              packageId,
+              releaseId,
+              platform,
+              arch,
+              stage,
+              context.actor.accountId,
+            ]),
+          )
+          .digest('hex'),
+      );
+      const counted = await metricRecord.run(tx, {
+        ...target,
+        subject_id: build.subject_id,
+        day,
+        stages,
+        claims,
+        buckets: claims.map((claim) => parseInt(claim.slice(0, 2), 16) % 32),
+      });
+      const value = { accepted: true as const };
+      if (!counted?.changed) return noEffect(value);
+      return { value, events: [studioEvent(newId(0))] };
     },
   );
 }

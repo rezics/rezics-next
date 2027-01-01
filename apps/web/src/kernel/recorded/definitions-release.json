@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:8e361c7d44284a1e0d95c44f4f1f94163855ad0130d285fcc51215fac2517965",
+  "digest": "sha256:c2058d11ef9eab5d3ae52719cc1088bb01a552a88f1ed35446c53ec43e079aef",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -958,6 +958,7 @@
         "bases": [],
         "facets": [
           "schema:gamePlatform",
+          "rezics:gamePlayMode",
           "schema:datePublished",
           "wdt:P2899",
           "wdt:P437",
@@ -1012,7 +1013,10 @@
           "rezics:galleryArtwork",
           "rezics:galleryImage",
           "rezics:galleryVideo",
+          "rezics:gameAccessStage",
+          "rezics:gameDeviceTest",
           "rezics:gameMinimumSystemRequirements",
+          "rezics:gamePlayMode",
           "rezics:gamePlayUrl",
           "rezics:gameRecommendedSystemRequirements",
           "rezics:gameStoreUrl",
@@ -1066,7 +1070,7 @@
         },
         "schemaOrgType": "https://schema.org/CreativeWork",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
-        "cardFacetCount": 17
+        "cardFacetCount": 18
       },
       "schema:Person": {
         "iri": "http://schema.org/Person",
@@ -10368,7 +10372,12 @@
             "zh-Hant": "此平台的遊戲"
           }
         },
-        "qualifiers": ["schema:inLanguage"],
+        "qualifiers": [
+          "rezics:gameAudioLanguage",
+          "rezics:gameInterfaceLanguage",
+          "schema:inLanguage",
+          "schema:subtitleLanguage"
+        ],
         "multivalued": true,
         "descriptions": {
           "de": "Ein Plattformkonzept, auf dem Spiel oder Veröffentlichung läuft; ein Sprachqualifikator kann die Zuordnung von Plattform und Sprache bewahren.",
@@ -19295,6 +19304,405 @@
           "ko": "클립이나 강좌는 일반 영상으로, 비디오 에세이나 단독 특집은 독립 작품으로 등록하세요.",
           "zh-Hans": "预告片、花絮和教程属于普通视频。可独立成篇的视频随笔或特辑可选独立作品。",
           "zh-Hant": "預告片、幕後花絮與教學影片屬於一般影片。可獨立成篇的影像隨筆或特輯可選獨立作品。"
+        }
+      },
+      "rezics:gameAccessStage": {
+        "iri": "https://rezics.com/vocab/gameAccessStage",
+        "labels": {
+          "de": "Zugangsphase",
+          "en": "Access stage",
+          "es": "Fase de acceso",
+          "fr": "Phase d’accès",
+          "ja": "提供段階",
+          "ko": "출시 단계",
+          "zh-Hans": "发行阶段",
+          "zh-Hant": "發行階段"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [
+          "rezics:gameApplicationUrl",
+          "rezics:gameApplicationsThrough",
+          "rezics:gameEligibility",
+          "rezics:gameFeedbackUrl",
+          "rezics:gameSaveTransfer",
+          "schema:endDate",
+          "schema:startDate"
+        ],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^(demo|playtest|early-access|full)$"
+        }
+      },
+      "rezics:gameAccessibility": {
+        "iri": "https://rezics.com/vocab/gameAccessibility",
+        "labels": {
+          "de": "Barrierefreiheit",
+          "en": "Accessibility options",
+          "es": "Accesibilidad",
+          "fr": "Accessibilité",
+          "ja": "アクセシビリティ",
+          "ko": "접근성 옵션",
+          "zh-Hans": "无障碍选项",
+          "zh-Hant": "無障礙選項"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        }
+      },
+      "rezics:gameApplicationUrl": {
+        "iri": "https://rezics.com/vocab/gameApplicationUrl",
+        "labels": {
+          "de": "Testanmeldung",
+          "en": "Playtest application",
+          "es": "Solicitud de prueba",
+          "fr": "Inscription au test",
+          "ja": "テスト応募先",
+          "ko": "테스트 신청",
+          "zh-Hans": "测试报名",
+          "zh-Hant": "測試報名"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" }
+      },
+      "rezics:gameApplicationsThrough": {
+        "iri": "https://rezics.com/vocab/gameApplicationsThrough",
+        "labels": {
+          "de": "Anmeldeschluss",
+          "en": "Application deadline",
+          "es": "Cierre de solicitudes",
+          "fr": "Fin des candidatures",
+          "ja": "応募締切日",
+          "ko": "신청 마감일",
+          "zh-Hans": "报名截止日",
+          "zh-Hant": "報名截止日"
+        },
+        "mappings": [],
+        "datatype": "time",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["time", "precision", "calendarmodel"],
+          "additionalProperties": false,
+          "properties": {
+            "time": { "type": "string", "maxLength": 33, "pattern": "^[+-][0-9]{4,16}-[0-9]{2}-[0-9]{2}T00:00:00Z$" },
+            "precision": { "enum": [9, 10, 11] },
+            "calendarmodel": {
+              "enum": ["http://www.wikidata.org/entity/Q1985727", "http://www.wikidata.org/entity/Q1985786"]
+            },
+            "timezone": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+            "before": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+            "after": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+          }
+        }
+      },
+      "rezics:gameAudioLanguage": {
+        "iri": "https://rezics.com/vocab/gameAudioLanguage",
+        "labels": {
+          "de": "Sprachausgabe",
+          "en": "Audio",
+          "es": "Voces",
+          "fr": "Voix",
+          "ja": "音声",
+          "ko": "음성",
+          "zh-Hans": "配音",
+          "zh-Hant": "配音"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+        }
+      },
+      "rezics:gameController": {
+        "iri": "https://rezics.com/vocab/gameController",
+        "labels": {
+          "de": "Eingabegerät",
+          "en": "Input device",
+          "es": "Dispositivo de entrada",
+          "fr": "Périphérique de saisie",
+          "ja": "入力機器",
+          "ko": "입력 기기",
+          "zh-Hans": "输入设备",
+          "zh-Hant": "輸入裝置"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        }
+      },
+      "rezics:gameDeviceName": {
+        "iri": "https://rezics.com/vocab/gameDeviceName",
+        "labels": {
+          "de": "Gerät",
+          "en": "Device",
+          "es": "Dispositivo",
+          "fr": "Appareil",
+          "ja": "デバイス",
+          "ko": "기기",
+          "zh-Hans": "设备",
+          "zh-Hant": "裝置"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        }
+      },
+      "rezics:gameDeviceTest": {
+        "iri": "https://rezics.com/vocab/gameDeviceTest",
+        "labels": {
+          "de": "Gerätetest",
+          "en": "Device test",
+          "es": "Prueba de dispositivo",
+          "fr": "Test sur appareil",
+          "ja": "動作テスト",
+          "ko": "기기 테스트",
+          "zh-Hans": "设备测试",
+          "zh-Hant": "裝置測試"
+        },
+        "mappings": [],
+        "datatype": "wikibase-item",
+        "multivalued": true,
+        "qualifiers": [
+          "rezics:gameAccessibility",
+          "rezics:gameController",
+          "rezics:gameDeviceName",
+          "rezics:gameRequirementGraphics",
+          "rezics:gameRequirementOperatingSystem",
+          "rezics:gameTestResult",
+          "rezics:gameTestSource",
+          "rezics:gameTextReadability",
+          "schema:datePublished",
+          "schema:endDate",
+          "schema:softwareVersion"
+        ],
+        "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "relation": { "group": "classification", "order": "name", "inverse": "none" },
+        "targets": ["skos:Concept"]
+      },
+      "rezics:gameEligibility": {
+        "iri": "https://rezics.com/vocab/gameEligibility",
+        "labels": {
+          "de": "Teilnahmebedingungen",
+          "en": "Who can join",
+          "es": "Quién puede participar",
+          "fr": "Conditions de participation",
+          "ja": "参加条件",
+          "ko": "참가 조건",
+          "zh-Hans": "参加条件",
+          "zh-Hant": "參加條件"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        }
+      },
+      "rezics:gameFeedbackUrl": {
+        "iri": "https://rezics.com/vocab/gameFeedbackUrl",
+        "labels": {
+          "de": "Feedbackseite",
+          "en": "Feedback page",
+          "es": "Página de comentarios",
+          "fr": "Page de retour d’expérience",
+          "ja": "フィードバック先",
+          "ko": "의견 제출 페이지",
+          "zh-Hans": "反馈页面",
+          "zh-Hant": "意見回饋頁"
+        },
+        "mappings": [],
+        "datatype": "url",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "maxLength": 1500, "pattern": "^https?://[^\\s]+$" }
+      },
+      "rezics:gameInterfaceLanguage": {
+        "iri": "https://rezics.com/vocab/gameInterfaceLanguage",
+        "labels": {
+          "de": "Oberfläche",
+          "en": "Interface",
+          "es": "Interfaz",
+          "fr": "Interface",
+          "ja": "画面表示",
+          "ko": "인터페이스",
+          "zh-Hans": "界面",
+          "zh-Hant": "介面"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+        }
+      },
+      "rezics:gamePlayMode": {
+        "iri": "https://rezics.com/vocab/gamePlayMode",
+        "labels": {
+          "de": "Spielmodus",
+          "en": "play mode",
+          "es": "modo de juego",
+          "fr": "mode de jeu",
+          "ja": "プレイモード",
+          "ko": "플레이 모드",
+          "zh-Hans": "游玩模式",
+          "zh-Hant": "遊玩模式"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": true,
+        "qualifiers": ["rezics:gameSessionMinutes", "schema:gamePlatform", "schema:minValue", "schema:numberOfPlayers"],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500, "pattern": "^(local-coop|online-coop|solo)$" }
+      },
+      "rezics:gameSaveTransfer": {
+        "iri": "https://rezics.com/vocab/gameSaveTransfer",
+        "labels": {
+          "de": "Spielstandübernahme in die Vollversion",
+          "en": "Save transfer to the full game",
+          "es": "Transferencia de partidas a la versión completa",
+          "fr": "Transfert des sauvegardes vers la version complète",
+          "ja": "製品版へのセーブ引き継ぎ",
+          "ko": "정식판 저장 데이터 이전",
+          "zh-Hans": "存档转入正式版",
+          "zh-Hant": "將存檔轉入正式版"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+        }
+      },
+      "rezics:gameSessionMinutes": {
+        "iri": "https://rezics.com/vocab/gameSessionMinutes",
+        "labels": {
+          "de": "typische Sitzungsdauer",
+          "en": "typical session duration",
+          "es": "duración habitual de una sesión",
+          "fr": "durée habituelle d’une session",
+          "ja": "1回の標準プレイ時間",
+          "ko": "일반적인 세션 시간",
+          "zh-Hans": "通常每局时长",
+          "zh-Hant": "通常每局時長"
+        },
+        "mappings": [],
+        "datatype": "quantity",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "object",
+          "required": ["amount", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "amount": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "lowerBound": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "upperBound": { "type": "string", "pattern": "^[+-](?:0|[1-9][0-9]*)$" },
+            "unit": { "enum": ["http://www.wikidata.org/entity/Q7727"] }
+          }
+        },
+        "units": ["http://www.wikidata.org/entity/Q7727"],
+        "minimum": 1
+      },
+      "rezics:gameTestResult": {
+        "iri": "https://rezics.com/vocab/gameTestResult",
+        "labels": {
+          "de": "Ergebnis",
+          "en": "Result",
+          "es": "Resultado",
+          "fr": "Résultat",
+          "ja": "結果",
+          "ko": "결과",
+          "zh-Hans": "结果",
+          "zh-Hant": "結果"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500, "pattern": "^(works|limited|fails)$" }
+      },
+      "rezics:gameTestSource": {
+        "iri": "https://rezics.com/vocab/gameTestSource",
+        "labels": {
+          "de": "Testquelle",
+          "en": "Test source",
+          "es": "Origen de la prueba",
+          "fr": "Source du test",
+          "ja": "検証元",
+          "ko": "테스트 출처",
+          "zh-Hans": "测试来源",
+          "zh-Hant": "測試來源"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": { "type": "string", "minLength": 1, "maxLength": 1500, "pattern": "^(publisher|player|platform)$" }
+      },
+      "rezics:gameTextReadability": {
+        "iri": "https://rezics.com/vocab/gameTextReadability",
+        "labels": {
+          "de": "Lesbarkeit",
+          "en": "Text readability",
+          "es": "Legibilidad",
+          "fr": "Lisibilité",
+          "ja": "文字の読みやすさ",
+          "ko": "텍스트 가독성",
+          "zh-Hans": "文字可读性",
+          "zh-Hant": "文字可讀性"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": false,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
         }
       }
     },

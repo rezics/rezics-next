@@ -130,6 +130,9 @@ The Web main frame must initiate one object URL from the configured Website orig
 [filename and media type](src/export-download.ts) must match an explicit Web producer.
 Collection ItemList uses JSON-LD. The following transfers use JSON.
 
+- [Download my data](../web/src/settings/data-access.md#download-my-data) in personal Account settings.
+  Save the prepared file before preparing another part. Cancel the second part of a 101-watch export
+  and choose Save again. Verify both files and compare their subscription IDs with the original list.
 - [Study cards](../web/src/library/continue/study-transfer.tsx), [passage notebook](../web/src/library/passage-notebook/controls.tsx),
   [reading status](../web/src/library/reading-status-transfer.tsx), [private Library](../web/src/library/private-export/README.md)
   and its selected personal notes. Goodreads [review progress](../web/src/library/personal-goodreads-import/resume.tsx)

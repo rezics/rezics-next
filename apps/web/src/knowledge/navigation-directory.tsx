@@ -5,7 +5,8 @@ import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, ChevronRight, Search, X } from 'lucide-react';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { BookOpen, ChevronRight, FileText, Search, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -22,6 +23,7 @@ export function KnowledgeNavigationRows({
   locale,
   embedded,
   filterable,
+  canOpenLinkedPages,
   directory,
 }: {
   directory:
@@ -34,6 +36,7 @@ export function KnowledgeNavigationRows({
   locale: string;
   embedded: boolean;
   filterable: boolean;
+  canOpenLinkedPages: boolean;
 }) {
   const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
   const options = { locale: locale as never };
@@ -61,6 +64,12 @@ export function KnowledgeNavigationRows({
   const resetSearch = () => setMode('list');
   const actions = reading.actions(snapshot);
   const page = snapshot.page?.kind === 'owned' ? snapshot.page : undefined;
+  const linked = snapshot.frontier.request.kind === 'owned' && snapshot.frontier.request.view === 'documents';
+  const peers = identityPeers(
+    page?.documents ?? [],
+    (row) => row.documentId,
+    (row) => [row.title, row.notebookTitle],
+  );
   const RowHeading = embedded ? 'h3' : 'h2';
   const pending = snapshot.state === 'preparing' || snapshot.state === 'retired';
   useLoadingFeedback(snapshot.state === 'preparing', page ? 'activity' : 'cover');
@@ -73,6 +82,22 @@ export function KnowledgeNavigationRows({
       aria-label={m.knowledge_navigation_reading({}, options)}
       aria-busy={pending}
     >
+      {embedded && subjectId && canOpenLinkedPages && !denied && (
+        <div className="flex flex-wrap gap-1" role="group" aria-label={m.rw_knowledge_writing({}, options)}>
+          {[false, true].map((documents) => (
+            <Button
+              key={String(documents)}
+              type="button"
+              variant={linked === documents ? 'secondary' : 'ghost'}
+              className={knowledgeNavigationControl}
+              aria-pressed={linked === documents}
+              onClick={() => actions.linkedPages(documents)}
+            >
+              {documents ? m.rw_knowledge_linked_pages({}, options) : m.rw_knowledge_notebooks({}, options)}
+            </Button>
+          ))}
+        </div>
+      )}
       {filterable && !denied && (mode !== 'return' || page) && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 grow basis-56 sm:max-w-80">
@@ -124,16 +149,43 @@ export function KnowledgeNavigationRows({
       )}
       {page && !find && (
         <>
-          {page.notebooks.length === 0 && (
+          {!page.documents?.length && page.notebooks.length === 0 && (
             <p role="status" className="border-t border-border py-6 text-muted-foreground">
               {page.next
                 ? m.knowledge_navigation_sparse({}, options)
-                : snapshot.frontier.request.kind === 'owned' && snapshot.frontier.request.subjectId
-                  ? m.rw_knowledge_filtered_empty({}, options)
-                  : m.knowledge_navigation_empty({}, options)}
+                : linked
+                  ? m.rw_knowledge_linked_empty({}, options)
+                  : snapshot.frontier.request.kind === 'owned' && snapshot.frontier.request.subjectId
+                    ? m.rw_knowledge_filtered_empty({}, options)
+                    : m.knowledge_navigation_empty({}, options)}
             </p>
           )}
           <ul className="min-w-0 divide-y divide-border empty:hidden border-y border-border">
+            {page.documents?.map((row) => (
+              <li key={row.documentId}>
+                <Link
+                  to="/knowledge/notebooks/$notebookId/documents/$documentId"
+                  params={{ notebookId: row.notebookId, documentId: row.documentId }}
+                  preload={false}
+                  className="group flex min-w-0 items-center gap-3 rounded-sm py-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:px-2"
+                >
+                  <FileText aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
+                    <RowHeading className="font-medium leading-snug group-hover:underline">
+                      <bdi>{row.title}</bdi>
+                    </RowHeading>
+                    <div className="text-sm text-muted-foreground">
+                      <bdi>{row.notebookTitle}</bdi>
+                      {peers.has(row.documentId) && (
+                        <bdi className="ms-2 font-mono text-xs">
+                          {shortenIdentifier(row.documentId, peers.get(row.documentId))}
+                        </bdi>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
             {notebookChoices(page.notebooks, locale).map((choice) => {
               const { row, detail } = choice;
               const current = selectedId === row.notebookId;
@@ -193,7 +245,9 @@ export function KnowledgeNavigationRows({
             })}
           </ul>
           <VisitedPageNavigation
-            section={m.knowledge_private_choose_notebook({}, options)}
+            section={
+              linked ? m.rw_knowledge_linked_pages({}, options) : m.knowledge_private_choose_notebook({}, options)
+            }
             locale={locale}
             busy={pending}
             {...cursorPageNavigation(reading.positions, page.next, (pages, trigger, keyboard) =>

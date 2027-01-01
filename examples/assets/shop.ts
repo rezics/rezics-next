@@ -1,8 +1,15 @@
+import { gamePackCandidate } from '@rezics/launcher-contract';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { downloadShopFile, uploadShopFile } from './shop-transfer.ts';
 import { parseArgs } from 'node:util';
-import { createKernelClient, reviewedLines, type ShopProposal, type ShopSubmissionPage } from '@rezics/client';
+import {
+  createKernelClient,
+  reviewedLines,
+  sellerSummary,
+  type ShopProposal,
+  type ShopSubmissionPage,
+} from '@rezics/client';
 
 class ShopError extends Error {}
 
@@ -62,6 +69,8 @@ async function run() {
       quote: text,
       key: text,
       order: text,
+      issue: text,
+      diagnostic: text,
       revision: text,
       accept: { type: 'boolean' },
       stamp: text,
@@ -78,6 +87,7 @@ async function run() {
       bps: text,
       clear: { type: 'boolean' },
       submission: text,
+      replaces: text,
       subscription: text,
       review: text,
       renewal: text,
@@ -133,8 +143,10 @@ async function run() {
         'quote',
         'checkout',
         'download',
+        'pack',
         'settle',
         'refund',
+        'support',
         'listing',
         'credit',
         'submit',
@@ -189,9 +201,17 @@ async function run() {
     case 'browse':
     case 'orders':
     case 'sales': {
+      if (action === 'orders' && values.order !== undefined) {
+        only('order');
+        const page = result(await shop.get({ query: { orderId: required(values.order, uuid, 'order') } }));
+        return { assetId: page.assetId, orders: page.orders, next: page.next };
+      }
       only('before');
       const query = values.before === undefined ? {} : { before: required(values.before, uuid, 'before') };
-      if (action === 'sales') return result(await shop.sales.get({ query }));
+      if (action === 'sales') {
+        const page = result(await shop.sales.get({ query }));
+        return { ...page, pageSummary: sellerSummary(page) };
+      }
       const page = result(await shop.get({ query }));
       if (action === 'browse') return page;
       return { assetId: page.assetId, orders: page.orders, next: page.next };
@@ -211,6 +231,20 @@ async function run() {
       const quote = required(values.quote, digest, 'quote');
       // Re-send the exact reviewed intent even after an uncertain commit. Never quote again on retry.
       return result(await shop.checkout.post({ ids: offers(), quote, acceptTerms: true, ...promotion() }, command()));
+    }
+    case 'support': {
+      only('order', 'revision', 'key', 'issue', 'diagnostic');
+      const orderId = required(values.order, uuid, 'order');
+      const revision = Number(required(values.revision, /^[1-9][0-9]{0,9}$/, 'revision'));
+      const issue = values.issue;
+      const diagnostic = values.diagnostic ?? 'none';
+      if (
+        revision > 2147483647 ||
+        (issue !== 'file' && issue !== 'launch' && issue !== 'refund') ||
+        (diagnostic !== 'none' && diagnostic !== 'web' && diagnostic !== 'cli' && diagnostic !== 'launcher')
+      )
+        throw new ShopError('Choose an order issue and an optional delivery method.');
+      return result(await shop.orders.post({ kind: 'support', orderId, revision, issue, diagnostic }, command()));
     }
     case 'settle':
     case 'refund':
@@ -251,6 +285,37 @@ async function run() {
           : {};
       return result(await shop.listing.post({ id: ids[0]!, stamp, price, active, ...change }, command()));
     }
+    case 'pack': {
+      only('id', 'stamp', 'sha256', 'order', 'subscription', 'output', 'resume');
+      const ids = offers();
+      const stamp = required(values.stamp, digest, 'stamp');
+      const sha256 = required(values.sha256, digest, 'sha256');
+      const page = result(await shop.get({ query: {} }));
+      const offer = page.offers.find((row) => row.id === ids[0] && row.stamp === stamp);
+      const file = offer?.files.find((row) => row.sha256 === sha256);
+      const source = offer?.delivery;
+      if (ids.length !== 1 || !offer || !file || !gamePackCandidate(file) || !source)
+        throw new ShopError('Review the exact licence, delivery source and ZIP file up to 128 MiB in browse.');
+      if (
+        source.kind === 'order'
+          ? values.order !== source.orderId || values.subscription !== undefined
+          : values.subscription !== source.subscriptionId || values.order !== undefined
+      )
+        throw new ShopError('Choose only the exact order or subscription shown by this offer.');
+      const { id, productId, targetId, version, license, title, requires } = offer;
+      const receipt = { id, productId, targetId, version, license, title, requires, stamp, file, source };
+      if (values.output === undefined && !values.resume) return { review: receipt };
+      if (!values.output?.toLowerCase().endsWith('.zip')) throw new ShopError('Choose --output ending in .zip.');
+      await downloadShopFile(file, values.output, values.resume === true, async (offset) =>
+        source.kind === 'order'
+          ? result(await shop.file.post({ orderId: source.orderId, sha256, offset }))
+          : result(await shop.benefit.post({ subscriptionId: source.subscriptionId, offerId: id, sha256, offset })),
+      ).catch((error) => {
+        if (error instanceof ShopError) throw error;
+        throw new ShopError('Review delivery and the destination. Use --resume for partial downloads.');
+      });
+      return { receipt };
+    }
     case 'benefit':
     case 'download': {
       only(
@@ -286,7 +351,7 @@ async function run() {
       return result(await shop.submissions.get({ query }));
     }
     case 'submit': {
-      only('submission', 'proposal', 'accept', 'fee', 'asset');
+      only('submission', 'proposal', 'accept', 'fee', 'asset', 'replaces');
       if (!values.accept || !values.proposal)
         throw new ShopError('Review the proposal and creator agreement before using --accept.');
       const submissionId = required(values.submission, draft, 'submission');
@@ -298,7 +363,14 @@ async function run() {
         if (!info.isFile() || info.size > 65536) throw new ShopError('Choose a proposal JSON file up to 64 KiB.');
         const proposal: ShopProposal = JSON.parse(await file.readFile('utf8'));
         return result(
-          await shop.submissions.post({ kind: 'submit', proposal, submissionId, expectedAssetId, expectedFeeBps }),
+          await shop.submissions.post({
+            kind: 'submit',
+            proposal,
+            submissionId,
+            expectedAssetId,
+            expectedFeeBps,
+            ...(values.replaces ? { replaces: required(values.replaces, draft, 'replaces') } : {}),
+          }),
         );
       } finally {
         await file.close();

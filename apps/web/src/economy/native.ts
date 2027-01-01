@@ -188,7 +188,13 @@ async function inventory(
 ) {
   const route = client.economy.inventory;
   const [items, balances] = await Promise.all([
-    allowed.items ? privateDirectory(route.items.get(page(search.items)).then(resultData)) : null,
+    allowed.items
+      ? privateDirectory(
+          route.items
+            .get(search.item ? { query: { itemId: search.item }, fetch } : page(search.items))
+            .then(resultData),
+        )
+      : null,
     allowed.balances ? privateDirectory(route.balances.get(page(search.balances)).then(resultData)) : null,
   ]);
   return { items, balances };

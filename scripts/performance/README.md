@@ -87,7 +87,10 @@ KERNEL_URL=http://127.0.0.1:4100 PRODUCT_FIXTURE="$PWD/.temp/.vault/product.json
 `PRODUCT_RATE` ranges from 1 to 1,000 original actions/s and defaults to 20. The driver fixes each class
 and actor before dispatch, allows one arrival interval to start and caps concurrent actions at 32. One
 successful block issues 144 HTTP calls including independent reads and idempotent replays. Each request
-times out after five seconds. The process exits nonzero on any missing, incorrect or late complete journey
+times out after five seconds. The report compares each family against the original ordered block in `required`, `ordered` and
+`incomplete`. Even a family with no results stays required. `dispatchDelayMs` covers the interval from
+schedule to dispatch, including failures. `timedOut` is a subset of failures.
+The process exits nonzero on any missing, incorrect or late complete journey
 using a five-second diagnostic cutoff per original. This cutoff cannot qualify a product latency target.
 
 The JSON report keeps per-arrival `rows` relative to block start and verified `stages` in milliseconds
@@ -302,6 +305,12 @@ and their original labels independently of the search engine. Punctuation, missi
 match evidence stay in the workload. The catalogue sample also exercises searches beyond the Book subset
 used for mixed write capacity.
 
+Freeze the first six eligible mixed-owner keys on a separately verified, quiet reference with the same
+population. Check the six-key single page against known public records before comparing two three-key pages.
+A skipped fourth result fails even when every key is in order. Keep this fixture and the JSON report with
+the tested revision. A drop invalidates clock attribution because the executor compacts subsequent ordinals.
+The per-journey report distinguishes scheduled latency, dispatch delay, service time, missed visits and timeouts.
+
 Home requires a ready Discovery lane and exactly 20 distinct, nonempty IDs. A degraded HTTP 200
 still fails the original visit. The `wrong_result` detail separates a preparing or unavailable
 lane, an unexpected source state, the wrong width, a missing ID and a duplicate ID. Only fixed
@@ -310,6 +319,8 @@ categories enter the metric tags.
 ```sh
 mkdir -p .temp/performance
 psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -f scripts/performance/public-read-fixture.sql > .temp/performance/public-reads.json
+node scripts/performance/public-cursor-fixture.mjs "$REFERENCE_ORIGIN" > .temp/performance/ordered.json
+PUBLIC_READ_ORDER="$PWD/.temp/performance/ordered.json" PUBLIC_READ_REPORT="$PWD/.temp/performance/reads.json" \
 KERNEL_URL=http://127.0.0.1:4100 PUBLIC_READ_FIXTURE="$PWD/.temp/performance/public-reads.json" \
   k6 run --quiet --no-usage-report scripts/performance/public-reads.js
 ```

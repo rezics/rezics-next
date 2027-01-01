@@ -58,6 +58,73 @@ function PinReferences({ body, locale }: { body: ComparisonBody; locale: Locale 
   );
 }
 
+function OutlineChanges({ page, locale }: { page: ComparisonPage; locale: Locale }) {
+  const copy = comparisonCopy[locale];
+  const labels = releaseSelectionCopy[locale];
+  const options = { locale };
+  const peers = page.outline.filter((row) => !row.unavailable).map((row) => row.occurrenceId);
+  return (
+    <div className="space-y-2">
+      <h4 className="font-medium">{m.studio_book_outline_heading({}, options)}</h4>
+      <p className="studio-help">{copy.order}</p>
+      {page.outline.map(({ occurrenceId, unavailable, before, after }) =>
+        unavailable ? (
+          <p key={occurrenceId}>{copy.unavailable}</p>
+        ) : (
+          <div key={occurrenceId} className="space-y-2 border-t py-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{labels[(after ?? before)!.kind]}</span>
+              <ResourceIdentifier
+                value={occurrenceId}
+                label={m.studio_book_history_occurrence({}, options)}
+                peers={peers}
+                locale={locale}
+              />
+            </div>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {[
+                { label: copy.before, value: before },
+                { label: copy.after, value: after },
+              ].map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="studio-help">{label}</dt>
+                  <dd className="break-words">
+                    {value ? (
+                      <>
+                        <strong className="tabular-nums">{(value.ordinal + 1).toLocaleString(locale)}. </strong>
+                        <bdi>{value.title}</bdi>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                          {value.parentId ? (
+                            <>
+                              <bdi>{value.parentTitle}</bdi>
+                              <ResourceIdentifier
+                                value={value.parentId}
+                                label={labels.parent}
+                                peers={[before?.parentId, after?.parentId].filter((id): id is string => !!id)}
+                                locale={locale}
+                              />
+                            </>
+                          ) : (
+                            labels.root
+                          )}
+                        </div>
+                      </>
+                    ) : before ? (
+                      copy.removed
+                    ) : (
+                      '—'
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 function ChangeRow({ item, locale }: { item: ComparisonPage['items'][number]; locale: Locale }) {
   const copy = comparisonCopy[locale];
   if (item.change === 'unavailable') return <p>{copy.unavailable}</p>;
@@ -159,6 +226,9 @@ export function HostedReleaseComparisonView({
       {comparison.kind === 'failed' && (
         <p role="alert">{comparison.reason === 'unavailable' ? copy.failed : copy[comparison.reason]}</p>
       )}
+      {comparison.kind === 'ready' && comparison.page.outline.length > 0 && (
+        <OutlineChanges page={comparison.page} locale={locale} />
+      )}
       {comparison.kind === 'ready' ? (
         comparison.page.items.length ? (
           <ul className="min-w-0 divide-y divide-border">
@@ -168,9 +238,9 @@ export function HostedReleaseComparisonView({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : !comparison.page.outline.length ? (
           <p role="status">{copy.empty}</p>
-        )
+        ) : null
       ) : null}
       {(comparison.kind === 'ready' || (comparison.kind === 'failed' && !stale)) && (
         <div className="flex flex-wrap items-start gap-3 empty:hidden">

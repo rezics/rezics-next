@@ -339,3 +339,25 @@ Each new response can contain up to 4,096 UTF-16 units. Preview rebuilds
 the selected hierarchy with fresh block IDs, plain text, empty response
 paragraphs where needed and unchecked tasks. The source title, references,
 other attributes and completion states never seed the new fields.
+
+## Private pages on a Subject
+
+Use `view=documents` with `subjectId` on the [owner directory](../../../services/kernel/src/content/knowledge-subject-notebooks.ts).
+Each result locates a current page by notebook, placement, document and revision. The ordinary
+private read checks access again. The default directory still returns anchored notebooks.
+View, owner, reader, Subject, identity basis, visible original window and limit bind the cursor.
+
+The private index records each distinct applied Subject when a head becomes current. Creation,
+copy, restore and revision replacement cost at most 64 new links and 64 removals per document.
+Purge and erasure clear the document's keys. A move leaves them intact. The read repeats owner
+and head checks and excludes trashed paths. It seeks up to 16 admitted originals for at most
+51 keys each, merges overlapping document IDs within that window, then checks at most 51 current
+heads with paths of at most 32 placements.
+
+A page appears under its first readable original. The terminal comes first, then aliases in UUID
+order. In later windows, check up to 64 distinct earlier links among the candidate heads for
+current membership, visibility and Access. An unrelated, hidden or denied attachment cannot
+suppress a match. If the next head would exceed the budget, resume before it. The cursor advances
+over duplicates even on an empty page. It carries no document history. Start over to pick up
+changes to links or permissions behind that position. No document bodies, global index or
+per-notebook walk are required.

@@ -4,7 +4,7 @@ import { storyVisualNovelGenreId } from '../story-subjects';
 
 type Subject = Fixtures['subjects'][number];
 
-function selected(row: Subject, property: string) {
+export function selected(row: Subject, property: string) {
   const statements = row.statements[property] ?? [];
   const rank = statements.some((statement) => statement.rank === 'preferred') ? 'preferred' : 'normal';
   return statements.filter((statement) => statement.rank === rank);

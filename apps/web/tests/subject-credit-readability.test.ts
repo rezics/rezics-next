@@ -1,3 +1,4 @@
+import { forwardCreditReturn } from '../src/features/pages/forward-credit-return';
 import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { expect, mock, test } from 'bun:test';
 
@@ -49,6 +50,26 @@ async function render(
     ),
   );
 }
+
+test('Two roles for one performer retain different exact directory returns in the same Realm', async () => {
+  const page = longCreditPage(qualifiedRealm);
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
+  const cast = page.reads[plan.nodes.cast!]!.body as { relations: { target: string; statement: Stmt }[] };
+  const first = cast.relations[0]!;
+  const second = structuredClone(first);
+  second.statement.id = crypto.randomUUID();
+  second.statement.qualifiers = [];
+  cast.relations.push(second);
+  const host = await render(page);
+  for (const { statement, target } of [first, second]) {
+    const link = host.querySelector(`[data-credit-target="${target}"][data-statement="${statement.id}"] a[href]`);
+    const url = new URL(link!.getAttribute('href')!, 'https://rezics.test');
+    const via = new URL(url.searchParams.get('via')!, url.origin);
+    expect(via.searchParams.get('node')).toBe('cast');
+    expect(via.searchParams.get('realm')).toBe(qualifiedRealm);
+    expect(forwardCreditReturn(via.hash)).toMatchObject({ statement: statement.id, target, order: 'original' });
+  }
+});
 
 // This is DOM/content coverage; actual layout at phone390 and desktop1280 remains in the populated stories.
 test('Subject credits preserve readable person role character and credited-as information and relation headings and continuations use recognizable labels', async () => {

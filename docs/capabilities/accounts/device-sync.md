@@ -7,10 +7,12 @@ The same settings apply inside Desktop and Mobile when they show the Website.
 There is no separate sync account.
 
 In **Settings → Account → Sync across devices**, every supported category starts
-on. **Pause all** or uncheck a category to stop on this device. **Enable all** or
+on. **Pause listed categories** or uncheck a category to stop on this device. **Enable listed categories** or
 check a category to resume. Changes take effect immediately. This browser
 remembers the choice for each account, including after you sign out and back in.
-The top count shows what is enabled. Use **Sync now** to check delivery. **Synced**
+The top count shows what is enabled. This choice covers the listed Website categories, including
+ending guides. Open **Browser game cloud saves** separately when available. For installed games,
+choose **REZICS Library → REZICS online → Cloud saves**. Each extension has its own switch. Use **Sync now** to check delivery. **Synced**
 counts categories that completed a pass, including empty ones. Open a result to
 review a disagreement, pause or clear that category.
 

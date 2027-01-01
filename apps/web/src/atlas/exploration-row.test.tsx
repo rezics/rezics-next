@@ -48,17 +48,15 @@ test('return selects the private playthrough without putting its name or notes i
     expect(queryByRole(fixture.host, 'link')).toBeNull();
     expect(fixture.host.textContent).toContain('Sunday');
     expect(fixture.host.textContent).toContain('Winter');
-    const panel = fixture.host.querySelector('details')!;
-    await act(async () => {
-      panel.open = true;
-      panel.dispatchEvent(new Event('toggle'));
-    });
-    const text = getByRole(fixture.host, 'textbox', { name: m.atlas_progress_note() }) as HTMLTextAreaElement;
+    const inspect = fixture.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+    await act(async () => inspect.click());
+    const panel = getByRole(document.body, 'dialog');
+    const text = getByRole(panel, 'textbox', { name: m.atlas_progress_note() }) as HTMLTextAreaElement;
     expect(text.value).toBe('Last train');
     await act(async () => {
       fireEvent.input(text, { target: { value: '' } });
     });
-    await act(async () => getByRole(fixture.host, 'button', { name: m.atlas_progress_remove_note() }).click());
+    await act(async () => getByRole(panel, 'button', { name: m.atlas_progress_remove_note() }).click());
     expect(activeRun(store.snapshot().book, atlasId).targets).toEqual([
       { target: 'platform', note: '', visited: true },
     ]);

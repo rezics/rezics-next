@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { isRecord } from '../features/pages/shared';
+import { returnedLink, returnNeighbors } from '../shell/list-return';
 import { saveReadingEntry } from '../shell/reading-history';
 import { isZoneSubjectId } from './destinations';
 import { zoneMemberHref, type ZoneVisit } from './visit';
@@ -26,7 +27,24 @@ export function mountedSection(root: HTMLElement, id: string | undefined) {
   );
 }
 
-export type ListOrigin = { section: string; row: string | null; target: string };
+export type ListOrigin = { section: string; row: string | null; target: string; neighbors?: string[] };
+
+function memberId(link: HTMLAnchorElement, visit: ZoneVisit) {
+  if (rowId(link) !== null || link.dataset.bookTarget) return;
+  const id = link.pathname.slice(link.pathname.lastIndexOf('/') + 1);
+  return isZoneSubjectId(id) && link.pathname === zoneMemberHref(visit, { id }) ? id : undefined;
+}
+
+function currentLinks(section: HTMLElement) {
+  const selector = section.matches(sectionSelector) ? sectionSelector : listSelector;
+  return [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(
+    (link) =>
+      link.tabIndex >= 0 &&
+      !link.closest('[hidden], [inert], [aria-disabled="true"], [data-slot=book-interests]') &&
+      link.origin === section.ownerDocument.location.origin &&
+      link.closest(selector) === section,
+  );
+}
 
 function rowId(link: HTMLElement) {
   const row = link.closest<HTMLElement>('[data-zone-row],[data-book-row]');
@@ -61,14 +79,21 @@ export function rememberListOrigin(
   if (!host || !section || link.origin !== host.location.origin) return;
   const row = rowId(link);
   const target = link.dataset.bookTarget ?? link.pathname;
+  let neighbors: string[] = [];
   if (!link.dataset.bookTarget) {
     const id = link.pathname.slice(link.pathname.lastIndexOf('/') + 1);
     if (!('visit' in source) || !isZoneSubjectId(id) || link.pathname !== zoneMemberHref(source.visit, { id })) return;
+    // Repeated placements, chapter targets and editorial rows require an exact occurrence.
+    const list = container || ordinary;
+    if (list && row === null) {
+      const members = currentLinks(list).flatMap((item) => memberId(item, source.visit) ?? []);
+      neighbors = returnNeighbors(members, id);
+    }
   }
   try {
     const state: unknown = host.history.state;
     if (state !== null && !isRecord(state)) return;
-    const point = { address: host.location.href, section, row, target };
+    const point = { address: host.location.href, section, row, target, ...(neighbors.length && { neighbors }) };
     const other: Record<string, unknown> = { ...state };
     delete other.zoneReadingSection;
     saveReadingEntry(host, 'replace', { ...other, [key]: point });
@@ -88,9 +113,11 @@ export function takeListOrigin(root: HTMLElement): ListOrigin | undefined {
     const { [key]: point, ...other } = state;
     saveReadingEntry(host, 'replace', other);
     if (!isRecord(point) || point.address !== host.location.href) return;
-    const { section, row, target } = point;
+    const { section, row, target, neighbors } = point;
+    const validNeighbors = row === null && Array.isArray(neighbors) && neighbors.length <= 2 &&
+      neighbors.every((id) => typeof id === 'string' && isZoneSubjectId(id));
     if (typeof section === 'string' && (row === null || typeof row === 'string') && typeof target === 'string')
-      return { section, row, target };
+      return { section, row, target, ...(validNeighbors && { neighbors }) };
   } catch {
     return;
   }
@@ -114,20 +141,12 @@ export function restoreZoneFocus(
         )
       : undefined;
   const section = scope ?? ordinary;
-  const link =
-    section &&
-    [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find((element) => {
-      if (
-        element.tabIndex < 0 ||
-        element.closest('[hidden], [inert], [data-slot=book-interests]') ||
-        element.origin !== root.ownerDocument.location.origin ||
-        (scope ? element.closest(sectionSelector) !== scope : element.closest(listSelector) !== ordinary)
-      )
-        return false;
-      const candidate = rowId(element);
-      if (origin) return candidate === origin.row && (element.dataset.bookTarget ?? element.pathname) === origin.target;
-      return !!subject && candidate === (row ?? null) && element.pathname === zoneMemberHref(visit, { id: subject });
-    });
+  const links = section ? currentLinks(section) : [];
+  const link = links.find((element) => {
+    const candidate = rowId(element);
+    if (origin) return candidate === origin.row && (element.dataset.bookTarget ?? element.pathname) === origin.target;
+    return !!subject && candidate === (row ?? null) && element.pathname === zoneMemberHref(visit, { id: subject });
+  });
   // A failed or preparing read has its own explanation and cannot settle a row's absence.
   const missing =
     Boolean(origin || subject) &&
@@ -138,10 +157,13 @@ export function restoreZoneFocus(
   if (options?.move !== false && (section || subject || origin)) {
     const heading = (scope?.dataset.zoneList ? scope : ordinary)?.querySelector('h2');
     if (heading) heading.tabIndex = -1;
-    const target = link ?? heading ?? section ?? root;
+    const neighbor = missing && origin?.neighbors
+      ? returnedLink(links, origin.neighbors, (item) => memberId(item, visit))
+      : undefined;
+    const target = link ?? neighbor ?? heading ?? section ?? root;
     target.focus({ preventScroll: true });
     // A row aligned to the viewport edge can sit behind the phone's fixed navigation.
-    target.scrollIntoView({ block: link ? 'center' : 'start', inline: 'nearest' });
+    target.scrollIntoView({ block: link || neighbor ? 'center' : 'start', inline: 'nearest' });
   }
   return missing;
 }

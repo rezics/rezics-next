@@ -374,6 +374,11 @@ before choosing **Compare returned file**. If the header differs, follow the
 Read each change. Check **Use this paragraph** or **Use this description** where you want
 the correction. Studio protects changed or deleted blocks and images that moved to another
 position. **Cancel** clears both sets of choices.
+If someone also edited the outline, choose **Continue in private draft** and
+**Compare with latest draft** again. Your writing stays in this chapter. Saving
+updates only its private draft. To change where it appears, open the Book again
+and select the occurrence in the current table of contents.
+
 **Apply to draft** brings the selected edits into the editor. Use **Undo** in the confirmation
 immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
 [Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·

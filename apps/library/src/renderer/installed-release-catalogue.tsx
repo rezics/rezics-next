@@ -1,11 +1,13 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Identifier } from './identifier';
 import type { InstalledOpenSourceRelease, Instance, OpenSourceArtifactIdentity } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
-import { Failure, Pager, Pending, useCatalogueRead, usePaging } from './actions';
+import { useGameText } from './game-text';
+import { formatSize } from './file-size';
+import { gameChannels, type GameUpdateChannel } from '@rezics/launcher-contract';
+import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging } from './actions';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 
 type InstalledReleaseApi = Pick<DesktopApi, 'readInstalledOpenSourceRelease'> & OpenSourceReviewApi;
@@ -16,17 +18,18 @@ const installedStatus: Record<InstalledOpenSourceRelease['status'], string> = {
   unknown: 'The catalogue could not confirm whether the installed release is still listed.',
   unavailable: 'The installed release is no longer listed in the REZICS catalogue.',
 };
-const number = new Intl.NumberFormat();
 
 function describeBuild(artifact: OpenSourceArtifactIdentity) {
-  return `${openSourceTarget(artifact)} · ${number.format(artifact.size)} bytes`;
+  return `${openSourceTarget(artifact)} · ${formatSize(artifact.size)}`;
 }
 
 export function InstalledReleaseCatalogue({
   api,
   instance,
   back,
-  backLabel = 'Back to game',
+  backLabel,
+  copies = [],
+  setChannel,
   inDialog = false,
   onInstall,
 }: {
@@ -34,9 +37,23 @@ export function InstalledReleaseCatalogue({
   instance: Instance;
   back: () => void;
   backLabel?: string;
+  copies?: Instance[];
+  setChannel?: DesktopApi['setGameUpdateChannel'];
   inDialog?: boolean;
   onInstall?: (instance: Instance) => void;
 }) {
+  const t = useGameText();
+  const change = useAction();
+  const channels: Record<GameUpdateChannel, string> = {
+    stable: t('Stable', '稳定版', '穩定版'),
+    preview: t('Preview', '预览版', '預覽版'),
+    test: t('Test', '测试版', '測試版'),
+    pinned: t('Pin this version', '固定此版本', '固定此版本'),
+  };
+  const otherCopies = copies.filter(
+    (item) =>
+      item.id !== instance.id && item.openSource && item.openSource.packageId === instance.openSource?.packageId,
+  );
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.readInstalledOpenSourceRelease(instance.id, cursor), [api, cursor, instance.id]);
@@ -44,12 +61,7 @@ export function InstalledReleaseCatalogue({
   const read = useCatalogueRead(load, scope, inDialog ? 'cover' : 'activity');
   const result = read.error ? undefined : read.data;
   const installed = read.data?.installed;
-  const replacements = onInstall && result?.status === 'unavailable' ? result.replacements : undefined;
-  const peers = identityPeers(
-    replacements?.items ?? [],
-    (item) => item.id,
-    (item) => [item.version, item.publisher, describeBuild(item.artifact)],
-  );
+  const replacements = onInstall && result?.status !== 'unknown' ? result?.replacements : undefined;
   const nextCursor = replacements?.nextCursor;
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
@@ -64,7 +76,7 @@ export function InstalledReleaseCatalogue({
       <div className="section-heading">
         <h3 className="wrap-anywhere">{instance.name} installed release</h3>
         <Button variant="outline" onClick={back}>
-          {backLabel}
+          {backLabel ?? t('Back to game', '返回游戏', '返回遊戲')}
         </Button>
       </div>
       {installed && (
@@ -104,10 +116,68 @@ export function InstalledReleaseCatalogue({
           </p>
         )
       )}
+      {onInstall && otherCopies.length > 0 && (
+        <section className="grid gap-2">
+          <h4>{t('Switch installed version', '切换已安装版本', '切換已安裝版本')}</h4>
+          {otherCopies.map((copy) => (
+            <Button
+              key={copy.id}
+              variant="outline"
+              className="h-auto justify-self-start whitespace-normal wrap-anywhere"
+              onClick={() => onInstall(copy)}
+            >
+              {t('Open', '打开', '開啟')} {copy.openSource?.version} · {copy.openSource?.releaseId}
+            </Button>
+          ))}
+        </section>
+      )}
+      {result && setChannel && (
+        <section className="grid gap-2">
+          <h4>{t('Update suggestions', '更新建议', '更新建議')}</h4>
+          <div className="actions">
+            {([...gameChannels, 'pinned'] as const).map((lane) => (
+              <Button
+                key={lane}
+                size="sm"
+                variant={result.updateChannel === lane ? 'default' : 'outline'}
+                aria-pressed={result.updateChannel === lane}
+                disabled={change.pending || read.pending}
+                onClick={() =>
+                  void change.run(async () => {
+                    if (result.updateChannel === lane) return;
+                    await setChannel(instance.id, lane);
+                    paging.reset();
+                    read.reload();
+                  })
+                }
+              >
+                {channels[lane]}
+              </Button>
+            ))}
+          </div>
+          <p className="muted">
+            {t(
+              'Install another version alongside this one. Each copy keeps its own saves. Mods and settings stay with the original.',
+              '新版本单独安装，各版本保留各自存档。模组和设置不会迁移。',
+              '新版本獨立安裝，各版本保留各自存檔。模組和設定不會移轉。',
+            )}
+          </p>
+          {result.updateChannel === 'pinned' && (
+            <p className="muted">
+              {t(
+                'Suggestions are off. You can still browse stable versions.',
+                '已关闭建议，仍可浏览稳定版。',
+                '已關閉建議，仍可瀏覽穩定版。',
+              )}
+            </p>
+          )}
+          <Failure error={change.error} />
+        </section>
+      )}
       {replacements === null && <Failure error="Could not check compatible replacements." retry={read.reload} />}
       {replacements && installed && onInstall && (
         <section className="stack" aria-labelledby="compatible-replacements" aria-busy={read.pending || undefined}>
-          <h4 id="compatible-replacements">Compatible replacements</h4>
+          <h4 id="compatible-replacements">{t('Other compatible versions', '其他兼容版本', '其他相容版本')}</h4>
           {replacements.items.length === 0 && (
             <p className="muted">
               {cursor || replacements.nextCursor
@@ -116,54 +186,61 @@ export function InstalledReleaseCatalogue({
             </p>
           )}
           <ul className="rows">
-            {replacements.items.map(({ id, version, publisher, provenance, artifact }) => (
-              <li className="row-item" key={id}>
-                <div className="row-content">
-                  <div className="row-text">
-                    <strong>{version}</strong>
-                    {peers.has(id) && <Identifier value={id} peers={peers.get(id)} label="Release" />}
-                    <span className="muted">
-                      {publisher} · {describeBuild(artifact)}
-                    </span>
+            {replacements.items
+              .filter((item) => !otherCopies.some((copy) => copy.openSource?.releaseId === item.id))
+              .map(({ id, version, publisher, provenance, artifact, changes, channel }) => (
+                <li className="row-item" key={id}>
+                  <div className="row-content">
+                    <div className="row-text">
+                      <strong>
+                        {version} · {channels[channel ?? 'stable']} · <bdi>{id}</bdi>
+                      </strong>
+                      {result?.recommendation?.releaseId === id && (
+                        <span className="text-sm font-semibold text-primary">
+                          {t('Suggested for this installation', '为此安装推荐', '為此安裝推薦')}{' '}
+                          {result.recommendation.notes}
+                        </span>
+                      )}
+                      {changes && <p className="whitespace-pre-line wrap-anywhere">{changes}</p>}
+                      <span className="muted">
+                        {publisher} · {openSourceTarget(artifact)} · {t('Up to', '最多', '最多')}{' '}
+                        {formatSize(artifact.size)}
+                      </span>
+                    </div>
+                    <Button
+                      ref={selected === id ? returnFocus : undefined}
+                      variant="outline"
+                      aria-label={t('Review version ', '查看版本 ', '檢視版本 ') + version + ' · ' + id}
+                      aria-haspopup="dialog"
+                      aria-disabled={selected === id || undefined}
+                      disabled={read.pending || (selected !== undefined && selected !== id)}
+                      onClick={() => setSelected(id)}
+                    >
+                      {t('Review install', '查看安装', '檢視安裝')}
+                    </Button>
                   </div>
-                  <Button
-                    ref={selected === id ? returnFocus : undefined}
-                    variant="outline"
-                    aria-label={
-                      'Review replacement ' +
-                      version +
-                      (peers.has(id) ? ' ' + shortenIdentifier(id, peers.get(id)) : '')
-                    }
-                    aria-haspopup="dialog"
-                    aria-disabled={selected === id || undefined}
-                    disabled={read.pending || (selected !== undefined && selected !== id)}
-                    onClick={() => setSelected(id)}
-                  >
-                    Review replacement
-                  </Button>
-                </div>
-                {selected === id && (
-                  <OpenSourceReleaseReview
-                    api={api}
-                    packageId={installed.packageId}
-                    releaseId={id}
-                    cancel={closeReview}
-                    done={onInstall}
-                  />
-                )}
-                <NativeDisclosure label="Verify source and SHA-256" className="muted mb-2 wrap-anywhere">
-                  <p>
-                    {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
-                  </p>
-                  <p>
-                    Release <Identifier value={id} full label="Release" />
-                  </p>
-                  <p>
-                    SHA-256 <Identifier full value={artifact.sha256} label="SHA-256" />
-                  </p>
-                </NativeDisclosure>
-              </li>
-            ))}
+                  {selected === id && (
+                    <OpenSourceReleaseReview
+                      api={api}
+                      packageId={installed.packageId}
+                      releaseId={id}
+                      cancel={closeReview}
+                      done={onInstall}
+                    />
+                  )}
+                  <NativeDisclosure label="Verify source and SHA-256" className="muted mb-2 wrap-anywhere">
+                    <p>
+                      {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
+                    </p>
+                    <p>
+                      Release <Identifier value={id} full label="Release" />
+                    </p>
+                    <p>
+                      SHA-256 <Identifier full value={artifact.sha256} label="SHA-256" />
+                    </p>
+                  </NativeDisclosure>
+                </li>
+              ))}
           </ul>
         </section>
       )}

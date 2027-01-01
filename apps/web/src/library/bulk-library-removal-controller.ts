@@ -11,6 +11,7 @@ import {
   outcomesForBulkLibraryRemovalTargets,
   readCapturedBulkLibraryRemoval,
   sendCapturedBulkLibraryRemovalConfirmation,
+  type RemovalConflict,
   type BulkLibraryRemovalManifest,
   type BulkLibraryRemovalOperation,
   type BulkLibraryRemovalTargetOutcome,
@@ -18,6 +19,7 @@ import {
 
 export type BulkLibraryRemovalPhase =
   | 'previewing'
+  | 'stale'
   | 'preview-uncertain'
   | 'ready'
   | 'confirming'
@@ -35,6 +37,7 @@ export type BulkLibraryRemovalReview = Readonly<{
   outcomes: readonly BulkLibraryRemovalTargetOutcome[];
   phase: BulkLibraryRemovalPhase;
   readError?: boolean;
+  conflict?: RemovalConflict;
 }>;
 
 export type BulkLibraryRemovalControllerOptions = Readonly<{
@@ -67,7 +70,7 @@ export type BulkLibraryRemovalController = Readonly<{
 }>;
 
 const pageOwned = (phase: BulkLibraryRemovalPhase) =>
-  phase === 'previewing' || phase === 'preview-uncertain' || phase === 'ready';
+  phase === 'stale' || phase === 'previewing' || phase === 'preview-uncertain' || phase === 'ready';
 
 function selectedRows(options: BulkLibraryRemovalControllerOptions): ShelfRow[] {
   const selected = new Set(options.selected);
@@ -217,6 +220,10 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     try {
       const operation = await manifest.sender.preview(manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
+      if (!operation || 'changedIds' in operation) {
+        updateReview({ ...review, phase: 'stale', ...(operation ? { conflict: operation } : {}) });
+        return;
+      }
       updateReview({
         ...review,
         operation,
@@ -242,6 +249,10 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     try {
       const operation = await review.manifest.sender.preview(review.manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
+      if (!operation || 'changedIds' in operation) {
+        updateReview({ ...review, phase: 'stale', ...(operation ? { conflict: operation } : {}) });
+        return;
+      }
       updateReview({
         ...review,
         operation,

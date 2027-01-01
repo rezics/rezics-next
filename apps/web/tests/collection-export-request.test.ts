@@ -412,3 +412,47 @@ test('native logical zero exports empty without writes and refuses stale or inve
   status = 503;
   expect(await loadCollectionExport(client, request, env, capture, context)).toEqual({ state: 'changed' });
 });
+
+test('paged owner export withholds all bytes until 101 links, verification and the final first page agree', async () => {
+  const { BuiltinPreparation } = await import('../src/library/collections/reader/collection-export-pages');
+  const job = new BuiltinPreparation();
+  const links = Array.from({ length: 101 }, (_, index) => ({
+    id: String(index),
+    url: 'https://rezics.com/subjects/' + index,
+  }));
+  const first = { state: 'page' as const, links: links.slice(0, 100), next: 'collect' };
+  const last = { state: 'page' as const, links: links.slice(100), next: null };
+  expect(job.accept(first)).toBe('more');
+  job.pause();
+  expect(job.cursor).toBe('collect');
+  expect(() => job.file()).toThrow();
+  expect(job.accept(last)).toBe('more');
+  expect(job.accept({ ...first, next: 'verify' })).toBe('more');
+  job.pause();
+  expect(job.cursor).toBeNull();
+  expect(job.accept({ ...first, next: 'new scan' })).toBe('more');
+  expect(job.accept(last)).toBe('more');
+  expect(() => job.file()).toThrow();
+  expect(job.accept(first)).toBe('complete');
+  const document = JSON.parse(await job.file().text());
+  expect(document.numberOfItems).toBe(101);
+  expect(document.itemListElement).toEqual(links.map(({ url }, i) => ({ '@type': 'ListItem', position: i + 1, url })));
+});
+
+test('later duplicate, changed terminal link and late first-page drift never expose a partial download', async () => {
+  const { BuiltinPreparation } = await import('../src/library/collections/reader/collection-export-pages');
+  const first = { state: 'page' as const, links: [{ id: 'one', url: 'https://rezics.com/one' }], next: 'next' };
+  const last = { state: 'page' as const, links: [{ id: 'two', url: 'https://rezics.com/two' }], next: null };
+  type Window = typeof first | typeof last;
+  const scenarios: [Window[], Window][] = [
+    [[first], { ...first, next: null }],
+    [[first, last, first], { ...last, links: [{ id: 'two', url: 'https://rezics.com/changed' }] }],
+    [[first, last, first, last], { ...last, next: 'next' }],
+  ];
+  for (const [windows, changed] of scenarios) {
+    const job = new BuiltinPreparation();
+    for (const page of windows) expect(job.accept(page)).toBe('more');
+    expect(job.accept(changed)).toBe('changed');
+    expect(() => job.file()).toThrow();
+  }
+});

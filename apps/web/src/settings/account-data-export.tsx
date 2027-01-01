@@ -20,7 +20,17 @@ import { useSettingsShell } from './adapters/shell';
 import { withManagedReadDeadline } from './managed-read-deadline';
 import { useSettingsLiveness, type SettingsSessionOwner } from './settings-session-owner';
 
-type Status = 'idle' | 'reading' | 'offered' | 'complete' | 'invalid' | 'denied' | 'failed' | ExportCategory[];
+type FileOffer = { blob: Blob; filename: string; part: number | null };
+type Status =
+  | 'ready'
+  | 'idle'
+  | 'reading'
+  | 'offered'
+  | 'complete'
+  | 'invalid'
+  | 'denied'
+  | 'failed'
+  | ExportCategory[];
 
 export function AccountDataExport({
   owner,
@@ -37,6 +47,7 @@ export function AccountDataExport({
   const [categories, setCategories] = useState<ExportCategory[]>(['profile', 'preferences']);
   const [status, setStatus] = useState<Status>('idle');
   const [next, setNext] = useState<WatchContinuation | null>(null);
+  const [file, setFile] = useState<FileOffer | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
   const active = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => active.current?.abort(), []);
@@ -52,17 +63,30 @@ export function AccountDataExport({
   function reset() {
     active.current?.abort();
     active.current = null;
+    setFile(null);
     setStatus('idle');
     setNext(null);
   }
 
-  async function download() {
+  // Keep this part available across a cancelled native dialog. The browser cannot confirm a disk write.
+  function save() {
+    if (!file || !current() || !downloadLocalBlob || active.current) return;
+    try {
+      downloadLocalBlob(file.blob, file.filename);
+      setStatus(file.part !== null && !next ? 'complete' : 'offered');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  async function prepare() {
     if (!accountId || !current() || !downloadLocalBlob || active.current || !categories.length) return;
     const data: AccountExportRequest = next
       ? { accountId, categories: ['watches'], continuation: next }
       : { accountId, categories };
     const attempt = new AbortController();
     active.current = attempt;
+    setFile(null);
     setStatus('reading');
     try {
       const result = await withManagedReadDeadline(
@@ -86,10 +110,9 @@ export function AccountDataExport({
       }
       const part = data.categories.includes('watches') ? (next?.part ?? 1) : null;
       const filename = part === null ? 'rezics-account.json' : `rezics-account-part-${part}.json`;
-      downloadLocalBlob(new Blob([result.json], { type: 'application/json' }), filename);
-      // Advance both kinds together only after the browser has been offered this file.
+      setFile({ blob: new Blob([result.json], { type: 'application/json' }), filename, part });
       setNext(result.next);
-      setStatus(part !== null && !result.next ? 'complete' : 'offered');
+      setStatus('ready');
     } catch {
       if (!attempt.signal.aborted && current()) setStatus('failed');
     } finally {
@@ -136,30 +159,41 @@ export function AccountDataExport({
               ))}
             </fieldset>
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                className="ui-control w-full min-w-0 whitespace-normal @sm:w-fit"
-                disabled={busy || status === 'denied' || !categories.length}
-                aria-busy={busy}
-                onClick={() => void download()}
-              >
-                <Download aria-hidden="true" />
-                {next
-                  ? status === 'failed'
-                    ? m.settings_export_retry({ part: next.part })
-                    : m.settings_export_next({ part: next.part })
-                  : status === 'invalid'
-                    ? m.settings_export_restart()
-                    : m.settings_export_download()}
-              </Button>
-              {next && (
+              {file && (
+                <Button
+                  type="button"
+                  className="ui-control h-auto min-w-0 whitespace-normal wrap-anywhere"
+                  onClick={save}
+                >
+                  <Download aria-hidden="true" />
+                  {m.settings_export_save({ filename: file.filename })}
+                </Button>
+              )}
+              {(!file || (status === 'offered' && next)) && (
+                <Button
+                  type="button"
+                  className="ui-control w-full min-w-0 whitespace-normal @sm:w-fit"
+                  disabled={busy || status === 'denied' || !categories.length}
+                  aria-busy={busy}
+                  onClick={() => void prepare()}
+                >
+                  {next
+                    ? status === 'failed'
+                      ? m.settings_export_retry({ part: next.part })
+                      : m.settings_export_next({ part: next.part })
+                    : status === 'invalid'
+                      ? m.settings_export_restart()
+                      : m.settings_export_download()}
+                </Button>
+              )}
+              {(file || next) && (
                 <Button type="button" variant="outline" className="ui-control" disabled={busy} onClick={reset}>
                   {m.settings_export_restart()}
                 </Button>
               )}
               <p role="status" className="min-w-0 flex-1 basis-52 text-muted-foreground empty:sr-only">
                 {busy && m.library_export_preparing()}
-                {(status === 'offered' || status === 'complete') && m.library_export_downloaded()}
+                {(status === 'offered' || status === 'complete') && m.settings_export_verify()}
                 {status === 'offered' && next && ` ${m.settings_export_limited()}`}
                 {status === 'complete' && ` ${m.settings_export_complete()}`}
                 {status === 'invalid' && m.settings_export_invalid()}

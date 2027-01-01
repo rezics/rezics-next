@@ -1,3 +1,9 @@
+import { minimumAccounts, observationStages, type GameInsights, type InsightsQuery } from './contract.ts';
+import metricCounts from './metric-counts.sql';
+import metricBuild from './metric-build.sql';
+import activeChannel from './channel-current.sql';
+import type { GameChannel } from './contract.ts';
+import gameReviews from './game-review-history.sql';
 import type { AccessCheck } from '../request/access.ts';
 import extensionStatus from './extension-status.sql';
 import extensionHistory from './extension-history.sql';
@@ -11,6 +17,7 @@ import { readSubjectPublicStates } from '../semantic/index.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { LAUNCHER_PAGE_SIZE, LAUNCHER_TITLE_KEY_BYTES, type LauncherPackage } from './contract.ts';
 import packageBrowse from './package-browse.sql';
+import packageSubject from './package-subject.sql';
 import packageRead from './package-read.sql';
 import packageSearch from './package-search.sql';
 import releaseBrowse from './release-browse.sql';
@@ -101,10 +108,31 @@ async function mapPackages(db: Database, rows: readonly PackageRow[]): Promise<L
 
 export function listLauncherPackages(
   config: ReadConfig,
-  query: { kind: LauncherPackage['kind']; q?: string; cursor?: string },
+  query: { kind: LauncherPackage['kind']; subjectId?: string; q?: string; cursor?: string },
   deadline: number,
 ) {
-  const { kind, cursor } = query;
+  const { kind, cursor, subjectId } = query;
+  if (subjectId !== undefined) {
+    if (kind !== 'native-game' || query.q !== undefined) throw new ProblemError('invalid_request');
+    const scope = JSON.stringify(['launcher-games', subjectId]);
+    const values = cursorValues<[string]>(config.tokens, scope, cursor, 1);
+    return read(config, deadline, async (db) => {
+      const rows = await packageSubject.run(db, {
+        subject_id: subjectId,
+        after_id: values?.[0] ?? '',
+        limit: LAUNCHER_PAGE_SIZE + 1,
+      });
+      // Never disclose a binding (even through a cursor) if its Subject is no longer public.
+      const items = (await mapPackages(db, rows.slice(0, LAUNCHER_PAGE_SIZE))).filter(
+        (pkg) => pkg.subjectId === subjectId,
+      );
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor: rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.id]) : null,
+      };
+    });
+  }
   const prefix = launcherSearchKey(query.q ?? '');
   const scope = JSON.stringify(['launcher-packages', kind, prefix]);
   const values = cursorValues<[string, string]>(config.tokens, scope, cursor, 2);
@@ -256,6 +284,101 @@ export function listExtensionReports(
         createdAt: row.created_at,
       })),
       nextCursor: rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.report_id]) : null,
+    };
+  });
+}
+
+export function listGameReviews(
+  config: ReadConfig,
+  check: AccessCheck,
+  packageId: string,
+  releaseId: string,
+  cursor: string | undefined,
+  deadline: number,
+) {
+  const scope = JSON.stringify(['launcher-reviews', packageId, releaseId]);
+  const values = cursorValues<[string, string]>(config.tokens, scope, cursor, 2);
+  return read(config, deadline, async (db) => {
+    if (!(await check(db))) throw new ProblemError('forbidden');
+    const rows = await gameReviews.run(db, {
+      package_id: packageId,
+      release_id: releaseId,
+      after_time: values?.[0] ?? 'infinity',
+      after_id: values?.[1] ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      limit: LAUNCHER_PAGE_SIZE + 1,
+    });
+    const page = rows.slice(0, LAUNCHER_PAGE_SIZE);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        id: row.id,
+        decision: row.decision as 'curated' | 'bound' | 'approved',
+        subjectId: row.subject_id,
+        previousSubjectId: row.previous_subject_id,
+        reviewedAt: row.reviewed_at,
+      })),
+      nextCursor:
+        rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.reviewed_at, last.id]) : null,
+    };
+  });
+}
+
+export function getGameChannel(
+  config: ReadConfig,
+  packageId: string,
+  channel: GameChannel['channel'],
+  deadline: number,
+): Promise<GameChannel> {
+  return read(config, deadline, async (db) => {
+    const row = await activeChannel.run(db, { package_id: packageId, channel });
+    if (!row) throw concealed();
+    return {
+      packageId,
+      channel,
+      revision: row.revision,
+      releaseId: row.release_id,
+      compatibilityNotes: row.compatibility_notes,
+      paused: row.paused || row.retired,
+      rollout: row.rollout,
+      ...(row.previous_live && row.previous_release_id ? { previousReleaseId: row.previous_release_id } : {}),
+    };
+  });
+}
+
+export function getGameInsights(
+  config: ReadConfig,
+  check: AccessCheck,
+  accountId: string,
+  query: InsightsQuery,
+  deadline: number,
+): Promise<GameInsights> {
+  return read<GameInsights>(config, deadline, async (db) => {
+    if (!(await check(db))) throw new ProblemError('forbidden');
+    const { day, packageId, releaseId, platform, arch } = query;
+    const date = new Date(day + 'T00:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day || day.startsWith('0000'))
+      throw new ProblemError('invalid_request');
+    const target = { package_id: packageId, release_id: releaseId, platform, arch };
+    const build = await metricBuild.run(db, target);
+    if (!build?.subject_id || routeOf(build.subject_id) === null) throw new ProblemError('forbidden');
+    const subjectId = build.subject_id;
+    const [subject] = await readSubjectPublicStates(db, [subjectId]);
+    if (subject?.visibility !== 'visible') throw new ProblemError('forbidden');
+    const rows = await metricCounts.run(db, { ...target, day, account_id: accountId, subject_id: subjectId });
+    if (!rows.length) throw new ProblemError('forbidden');
+    const counts = new Map(rows.map((row) => [row.stage, Number(row.accounts)] as const));
+    return {
+      ...query,
+      subjectId,
+      unit: 'consenting-account-day' as const,
+      minimumAccounts,
+      stages: (['participants', ...observationStages] as const).map((stage) => {
+        const count = counts.get(stage);
+        return {
+          stage,
+          accounts: count !== undefined && Number.isSafeInteger(count) && count >= minimumAccounts ? count : null,
+        };
+      }),
     };
   });
 }

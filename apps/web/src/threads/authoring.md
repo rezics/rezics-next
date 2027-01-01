@@ -248,7 +248,9 @@ saves the review.
 
 On the Reviews page, **Your reviews** finds the author's work across publication places independently of
 public filters. **My ratings** narrows that selection to citations of the original question. Both show the
-publication place and the rating as written. The composer checks
+publication place and every matching published score, including zero. For an edition or game release,
+keep custom scores in their recorded units. Share up to five distinct current question names across the
+ten rows. When a name is unavailable, keep the question reference. The composer checks
 [the same selection](../../../../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
 for the chosen place before starting or copying a draft. An occupied place offers the existing review
 and the option to change destination. Keep any unsent browser copy available for reading at its original
@@ -360,3 +362,17 @@ Keep revision and erase idempotency keys as RFC 8941 quoted strings.
 Exercise [edit conflict recovery](../../tests/post-edit-conflict-recovery.test.tsx)
 and [own drafts](own-drafts/README.md). A private draft remains separate from the
 submitted public revision.
+
+### Player-reported review details
+
+Game, edition, add-on and software release composers can insert a plain paragraph in the draft.
+Only the play date is required to insert it. Preview the platform, language, build, optional device,
+minutes and source before inserting. No Footprint, ownership or Library data is read. The source is
+a player statement, never proof. Edit the paragraph or remove it like any other text. Published
+revisions retain their original text, so omit private details before publication.
+
+A review search such as `played=2026-01-01..2026-01-31 · linux · * · 1.2` matches a single visible
+paragraph in the current opening. The dates are inclusive and either bound may be empty. The three
+slots match platform, language and version exactly after ordinary review normalization. A star in
+a slot accepts omissions too. Search and totals use the same current reads as other review text.
+Publication order and this reported play date are independent.

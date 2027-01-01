@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { PagedItemList } from '../../../library/collections/reader/paged-item-list';
 import { DynamicCollectionPage } from '../../../library/collections/reader/dynamic-collection-page';
 import type { DynamicCollectionPage as Page } from '../../../library/collections/reader/dynamic-collection';
 import { m } from '../../../paraglide/messages.js';
@@ -82,6 +83,61 @@ function localEmpty(hasNext: boolean) {
     expect(within(nav).queryAllByRole('link')).toHaveLength(hasNext ? 2 : 1);
   };
 }
+
+export const PreparingItemList: Story = {
+  render: () => (
+    <PatternStory path={`/collections/${encodeURIComponent(id)}`}>
+      <main className="mx-auto w-full min-w-0 max-w-4xl space-y-4 p-4">
+        <h1 className="text-xl font-semibold">{m.library_dynamic_everything()}</h1>
+        <PagedItemList
+          locale={getLocale()}
+          capture={{
+            id,
+            dynamic: true,
+            revision: 1,
+            provenance: {
+              mode: 'session',
+              viewerId: 'viewer',
+              request: JSON.stringify(['page', id, null, false, [], null]),
+            },
+            population: [],
+          }}
+          read={async (_capture, cursor) => {
+            if (cursor) return { state: 'unavailable' };
+            return {
+              state: 'page',
+              links: Array.from({ length: 100 }, (_, index) => ({
+                id: String(index),
+                url: 'https://rezics.com/subjects/' + index,
+              })),
+              next: 'next',
+            };
+          }}
+        />
+      </main>
+    </PatternStory>
+  ),
+};
+
+export const OwnerItemList: Story = {
+  render: () => {
+    const current = {
+      ...page({ curatorAccountId: 'viewer', revision: 1, visibility: 'private' }),
+      provenance: {
+        mode: 'session' as const,
+        viewerId: 'viewer',
+        request: JSON.stringify(['page', id, null, false, [], null]),
+      },
+    };
+    return (
+      <PatternStory path={`/collections/${encodeURIComponent(id)}`}>
+        <main className="mx-auto w-full min-w-0 max-w-4xl p-4">
+          <DynamicCollectionPage page={current} viewerId="viewer" />
+        </main>
+      </PatternStory>
+    );
+  },
+};
 
 export const FirstEverythingEmpty: Story = {
   name: 'Everything, first page empty',

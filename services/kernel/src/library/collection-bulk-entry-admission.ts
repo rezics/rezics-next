@@ -40,7 +40,7 @@ export function explicitLibraryRemoval(
   const targets = input.selection.targets.map(({ subjectId }) => ({ subjectId: subjectId.toLowerCase() }));
   if ((!targets.length && !options.allowEmptyQueryCapture) || targets.length > BULK_MAX_SELECTION_IDS)
     throw new RangeError('Select 1 to 1,000 subjects');
-  return { ...input, selection: { kind: 'explicit', targets } };
+  return { ...input, selection: { ...input.selection, targets } };
 }
 
 /** Resolve one current canonical Subject per first selected identity, before the owner write transaction. */

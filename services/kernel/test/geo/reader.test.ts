@@ -40,7 +40,7 @@ function feature(subjectId: string, longitude: number, latitude: number): GeoFea
   };
 }
 
-function fixture(options: { items?: GeoFeature[] } = {}) {
+function fixture(options: { items?: GeoFeature[]; allowed?: typeof displays } = {}) {
   let grant = true;
   let verifyDisclosure = async () => {};
   const items = options.items ?? [tokyo, hidden, venue];
@@ -53,7 +53,7 @@ function fixture(options: { items?: GeoFeature[] } = {}) {
     disclose: async (_actor, locations) => ({
       admitted: new Map(
         locations.flatMap(({ subjectId }) => {
-          const subject = displays.get(subjectId);
+          const subject = (options.allowed ?? displays).get(subjectId);
           return subject ? [[subjectId, subject] as const] : [];
         }),
       ),
@@ -63,13 +63,11 @@ function fixture(options: { items?: GeoFeature[] } = {}) {
       readMany: async ({ subjectIds }) => ({
         locations: items.map(({ location }) => location).filter(({ subjectId }) => subjectIds.includes(subjectId)),
       }),
-      candidates: async ({ cursor }) => ({
-        items: items
-          .slice(cursor ? items.findIndex(({ location }) => location.subjectId === cursor) + 1 : 0)
-          .map((row) => ({ ...row, cursor: row.location.subjectId })),
-        next: null,
-        marker,
-      }),
+      candidates: async ({ cursor, limit = 100 }) => {
+        const start = cursor ? items.findIndex(({ location }) => location.subjectId === cursor) + 1 : 0;
+        const page = items.slice(start, start + limit).map((row) => ({ ...row, cursor: row.location.subjectId }));
+        return { items: page, next: start + limit < items.length ? page.at(-1)!.cursor : null, marker };
+      },
       clusters: async (_input, subjectIds) => ({
         items: [{ kind: 'cluster', cellId: '6/60/25', center: [139, 35], count: subjectIds.length }],
         next: null,
@@ -102,6 +100,29 @@ test('a continuation starts at the next visible Subject and binds the client', a
   await expect(reader.query({ ...actor, clientId: 'other' }, resume, Infinity)).rejects.toMatchObject({
     code: 'invalid_cursor',
   });
+});
+
+test('radius results resume beyond the eighth sparse window, including an empty window', async () => {
+  const items = Array.from({ length: 1601 }, (_, i) =>
+    feature('00000000-0000-8000-8000-' + String(i).padStart(12, '0'), 139, 35),
+  );
+  const allowed = new Map<string, { label: string; type: string }>();
+  for (const item of [...items.slice(0, 30), items[800]!, items[1600]!])
+    allowed.set(item.location.subjectId, { label: 'Gallery', type: 'schema:Place' });
+  const { reader } = fixture({ items, allowed });
+  const query: GeoQuery = { window: { kind: 'radius', center: [139, 35], radiusMeters: 5000 }, limit: 30 };
+  const first = await reader.query(actor, query, Infinity);
+  expect(first.items).toHaveLength(30);
+  expect(first.next).toBeString();
+  const second = await reader.query(actor, { ...query, cursor: first.next! }, Infinity);
+  expect(second.items).toMatchObject([{ location: { subjectId: items[800]!.location.subjectId } }]);
+  allowed.delete(items[800]!.location.subjectId);
+  const empty = await reader.query(actor, { ...query, cursor: first.next! }, Infinity);
+  expect(empty.items).toEqual([]);
+  expect(empty.next).toBeString();
+  const final = await reader.query(actor, { ...query, cursor: empty.next! }, Infinity);
+  expect(final.items).toMatchObject([{ location: { subjectId: items[1600]!.location.subjectId } }]);
+  expect(final.next).toBeNull();
 });
 
 test('clusters and batches disclose only the currently allowed version', async () => {

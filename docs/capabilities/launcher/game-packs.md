@@ -34,6 +34,11 @@ Other installed packs, including mods with different filenames, can still confli
 
 ## Review and apply
 
+For an admitted development shop buyer, the [pack receipt workflow](../../../examples/assets/SHOP.md#review-a-pack-using-its-exact-delivery-source)
+carries the ZIP size, digest, source, licence and release into this review. Select the game data
+directory and local file independently. Keep credentials out of Launcher. A local receipt cannot
+grant delivery, prove the current state of an order or bypass compatibility checks.
+
 From the workspace root, use the local file, size in bytes and SHA-256 from a
 [reviewed download](../../../examples/assets/README.md#choose-releases-and-inspect-files). The example
 uses Factorio. Set `DATA` to the existing game data folder and `PACK` to the source ZIP outside it.

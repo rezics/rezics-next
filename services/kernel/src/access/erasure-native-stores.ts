@@ -107,6 +107,7 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['trash_item', 'owner_id'],
   ['trash_recovery', 'owner_id'],
   ['trash_recovery', 'actor_id'],
+  ['launcher_studio_member', 'account_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {
@@ -115,6 +116,7 @@ export function nativeErasureTable(store: string): string {
   if (store === 'application_record') return 'application_data.record';
   if (store === 'footprint_entry') return 'footprint.entry';
   if (store === 'footprint_provider_total') return 'footprint.provider_total';
+  if (store === 'launcher_studio_member') return 'launcher.studio_member';
   if (store === 'launcher_report') return 'launcher.report';
   if (store === 'launcher_submission') return 'launcher.submission';
   if (store === 'launcher_publisher') return 'launcher.publisher';
@@ -386,9 +388,7 @@ async function ratingCounterBlocker(
   // This verification does not wait for the Access or Community ACK.
   if (subject.platform)
     return (await platformRatingReleased(tx, key[0]!, row.subject)) ? null : 'rating-controller-projection-custody';
-  return (await lockMainCounterCustody(tx, row.subject))
-    ? null
-    : 'rating-controller-projection-custody';
+  return (await lockMainCounterCustody(tx, row.subject)) ? null : 'rating-controller-projection-custody';
 }
 
 /** Refusal markers survive without creator/bootstrap attribution. Resource ids

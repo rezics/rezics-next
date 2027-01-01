@@ -400,7 +400,7 @@ export const SEMANTIC_EVENTS = {
     {
       subject: UUID,
       direction: Type.Union([Type.Literal('holder'), Type.Literal('target')]),
-      cause: Type.Union([Type.Literal('name'), Type.Literal('date'), Type.Literal('type')]),
+      cause: Type.Union([Type.Literal('name'), Type.Literal('date'), Type.Literal('type'), Type.Literal('visibility')]),
       installed: Type.Optional(
         Type.Object(
           {

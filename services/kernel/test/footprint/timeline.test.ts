@@ -115,7 +115,15 @@ test('owners record indexed context, correct totals and keep provider and proces
   ]);
   await send('POST', entry + '/restore', undefined, 404);
 
-  await send('DELETE', '/v1/footprintProviderTotals/' + saved.id);
+  const remove = (observedAt: string) =>
+    `/v1/footprintProviderTotals/${saved.id}?observedAt=${encodeURIComponent(observedAt)}`;
+  await send('DELETE', remove(provider.observedAt), undefined, 409);
+  const readTotals = async () => (await send('GET', `/v1/footprintProviderTotals?targetId=${targetId}`)).observations;
+  expect(await readTotals()).toEqual(observations);
+  await send('DELETE', remove(observations[0].observedAt));
+  await send('POST', (await ticket('footprint_provider_total')) + '/restore');
+  expect(await readTotals()).toEqual(observations);
+  await send('DELETE', remove(observations[0].observedAt));
   const previous = await ticket('footprint_provider_total');
   const replacement = await send('PUT', '/v1/footprintProviderTotals', provider);
   expect(replacement.id).not.toBe(saved.id);

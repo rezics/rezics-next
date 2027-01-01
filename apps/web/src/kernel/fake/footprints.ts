@@ -17,6 +17,7 @@ type Scenario =
   | 'partial'
   | 'timeline'
   | 'paged-target'
+  | 'stale-total'
   | 'empty'
   | 'read-retry'
   | 'correction-retry';
@@ -144,6 +145,7 @@ type Fixture = {
   scenario: Scenario;
   entries: Entry[];
   failedRead: boolean;
+  total?: 'changed' | 'removed';
   inspect: boolean;
   compare: boolean;
   delayed?: string;
@@ -341,12 +343,48 @@ export const routes: FakeRoute[] = [
     },
   },
   {
+    method: 'DELETE',
+    path: /^\/v1\/footprintProviderTotals\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const fixture = storyFixture(request);
+      if (fixture?.scenario !== 'stale-total' || match?.[1] !== providerWindow(false).observations[0]!.id) return;
+      const observedAt = new URL(request.url).searchParams.get('observedAt');
+      if (!fixture.total) fixture.total = 'changed';
+      if (fixture.total !== 'changed' || observedAt !== '2026-11-24T17:00:00Z') return conflict;
+      fixture.total = 'removed';
+      return { status: 200, id: match[1], headers };
+    },
+  },
+  {
     method: 'GET',
     path: '/v1/footprintProviderTotals',
     story: ({ request }) => {
       const fixture = storyFixture(request);
       if (!fixture) return;
       const query = new URL(request.url).searchParams;
+      if (fixture.scenario === 'launcher' && query.get('targetId') === gameId(1)) {
+        return {
+          status: 200,
+          steamLookup: false,
+          next: null,
+          headers,
+          observations: [
+            {
+              ...providerWindow(false).observations[0]!,
+              targetId: gameId(1),
+              externalTitle: playTitles[gameId(1)]!,
+              durationSeconds: 360000,
+            },
+          ],
+        };
+      }
+      if (fixture.scenario === 'stale-total') {
+        const page = providerWindow(false);
+        const total = page.observations[0]!;
+        total.durationSeconds = fixture.total ? 345600 : 360000;
+        if (fixture.total) total.observedAt = '2026-11-24T17:00:00Z';
+        return { status: 200, ...page, observations: fixture.total === 'removed' ? [] : [total], next: null, headers };
+      }
       const page =
         fixture.scenario === 'paged-target' && query.get('targetId') === game.id
           ? providerWindow(query.get('cursor') === 'previous-total')

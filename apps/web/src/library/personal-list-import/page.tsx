@@ -24,6 +24,7 @@ import { useVndbVisit, type VndbVisit } from './visit';
 import type { VndbNotice } from './controller';
 import { CurrentImportLibrary } from '../showcase-import-return/current';
 import { vndbReviewHref, type VndbReviewAddress } from './address';
+import { VndbLabels } from './labels';
 import { VndbWorkspace } from './vndb-workspace';
 
 function noticeText(notice: VndbNotice): string | null {
@@ -202,7 +203,9 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
   }
 
   const opening = snap.stage === 'review' && !snap.page && snap.busy;
-  const locked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
+  const [labelHold, setLabelHold] = useState(false);
+  const sourceLocked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
+  const locked = sourceLocked || labelHold;
   useLoadingFeedback(snap.busy);
   const showSourceRetry = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'source';
   const notice =
@@ -325,7 +328,7 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
             active={!!snap.uploadId && snap.stage !== 'removed' && (snap.stage !== 'results' || locked)}
             locked={locked}
             onLeave={async () => {
-              if (snap.retryCommand || snap.busy) return false;
+              if (locked) return false;
               journey.current?.retire();
               return true;
             }}
@@ -358,6 +361,17 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
                 })}
               </p>
             </ImportDetails>
+          ) : null}
+          {snap.uploadId && snap.page && !snap.cancelled ? (
+            <VndbLabels
+              key={snap.uploadId}
+              visit={visit}
+              uploadId={snap.uploadId}
+              disabled={sourceLocked || !snap.reviewCurrent}
+              onHold={setLabelHold}
+              rows={snap.rows}
+              visible={snap.page.rows}
+            />
           ) : null}
           <VndbReviewPage
             snap={snap}

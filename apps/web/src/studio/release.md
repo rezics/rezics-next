@@ -167,13 +167,18 @@ operations. `hosted-release-activation-actions.ts` binds the existing injectable
 that transport to `HostedReleasePreparationEntry.activation`. Point publication stays independent.
 One visit retains the exact catalogue, stage, source,
 sealed candidate generation and previous release.
-Each explicit check advances one native page of at most 20 targets; pause retains the candidate, and a native restart
-uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
+Choose **Check next targets** for one page of at most 20 targets or **Check all remaining targets**
+to check one page at a time until ready. Pause lets the issued step finish. Resume continues the
+same pass. Refusal, an unknown result, stalled counts, restart and session changes stop the loop.
+A native restart uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
 The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
 
 Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
 page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
-the returned source revision and publication before showing added, changed or removed chapter-language targets.
+the returned source revision and publication before showing outline and chapter-language changes.
+When a page contains only outline changes, stop for review. Match by occurrence ID and show the part
+or chapter, its parent and the one-based position in each full outline, including parts. A move
+or a renamed part alone does not indicate a changed chapter body.
 Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
 order. A details-only change requires matching source kind, source IDs, revision and digest.
 Show the change, language, titles and default or alternative role first. Technical details provide the exact

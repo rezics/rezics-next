@@ -68,6 +68,8 @@ import { GamePicker } from './library/unified';
 import { activeGameLabel, launchGame } from './library/shelf/game-launch';
 import { DropdownMenuItem } from '@rezics/ui/shadcn/dropdown-menu';
 import { ToolDetail, ToolDialogs, useCreativeTools } from '../plugins/creative-tools';
+import { GameStorage } from './game-storage';
+import { useGameText } from './game-text';
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
@@ -1177,7 +1179,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             : []),
         ]}
       />
-      <ReleaseActivation api={api} onInstalled={reloadInstances} openGame={openGame} />
+      <ReleaseActivation api={api} instances={instances} onInstalled={reloadInstances} openGame={openGame} />
     </div>
   );
   return <OpenTaskHub.Provider value={openTasks}>{desktop}</OpenTaskHub.Provider>;
@@ -1261,7 +1263,10 @@ function GameWorkspace({
   const offline = useOfflineMode();
   const action = useAction();
   const repair = useAction();
-  const [tracking, setTracking] = useState<TrackingMode>('direct');
+  const t = useGameText();
+  const [chosenTracking, setTracking] = useState<TrackingMode>();
+  const tracking = chosenTracking ?? instance.tracking ?? 'direct';
+  useEffect(() => setTracking(undefined), [instance.id, instance.tracking]);
   const [repaired, setRepaired] = useState(false);
   const subjectAction = useAction();
   const automaticBackup = useAutomaticBackup(api, instance.id);
@@ -1444,6 +1449,18 @@ function GameWorkspace({
               Profile and sync
             </Button>
           )}
+          {instance.kind === 'local' && (
+            <GameStorage
+              key={instance.id}
+              instance={instance}
+              api={api}
+              disabled={archiveDisabled}
+              done={(change) => {
+                refresh();
+                if (change === 'uninstall' || change === 'unlink') openArchive();
+              }}
+            />
+          )}
           {journal.beforeArchive ? (
             <Button variant="outline" size="sm" disabled={archiveDisabled} onClick={journal.beforeArchive}>
               Archive instance
@@ -1451,10 +1468,14 @@ function GameWorkspace({
           ) : (
             instance.kind !== 'minecraft' && (
               <ConfirmAction
-                label="Archive instance"
-                title={`Archive ${name}?`}
-                description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
-                disabled={archiveDisabled}
+                label={t('Archive instance', '归档实例', '封存執行個體')}
+                title={t('Archive ', '归档 ', '封存 ') + name + '?'}
+                description={t(
+                  'Hide from Installed and keep the game, saves and backups. Archive frees no space. Restore from Archived instances.',
+                  '从已安装列表隐藏并保留游戏、存档和备份。归档不释放空间，可从归档列表恢复。',
+                  '從已安裝清單隱藏並保留遊戲、存檔和備份。封存不釋放空間，可從封存清單復原。',
+                )}
+                disabled={archiveDisabled || instance.storageCleanup === true}
                 confirm={async () => {
                   await api.setLocalGameArchived(instance.id, true);
                   refresh();
@@ -1562,7 +1583,8 @@ function GameWorkspace({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    await launchGame(api, instance, setup, tracking);
+                    await launchGame(api, instance, setup, chosenTracking);
+                    if (chosenTracking) refresh();
                     onLaunched();
                   } catch (error) {
                     if (localGame) refresh();
@@ -1594,6 +1616,11 @@ function GameWorkspace({
           )}
         </div>
       </header>
+      {!session && chosenTracking && chosenTracking !== (instance.tracking ?? 'direct') && (
+        <p role="status" className="muted">
+          Play saves this tracking choice for this installation, including quick play and Steam shortcuts.
+        </p>
+      )}
       {!session && tracking !== 'direct' && (
         <p className="muted">
           {tracking === 'handoff'

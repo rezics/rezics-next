@@ -46,7 +46,14 @@ export type LibraryPreferences = {
   lastPlayed: Record<string, number>;
 };
 
+export type InstallationIssue = {
+  id: string;
+  reason: 'missing' | 'invalid' | 'unreadable';
+  recovery?: { name: string; revision: string };
+};
+
 export type GameLibrary = LibraryPreferences & {
+  damaged?: InstallationIssue[];
   revision: string;
   instances: Instance[];
   providers: LibraryProvider[];

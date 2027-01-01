@@ -404,7 +404,7 @@ export const FailedPreset: Story = {
     const id = 'game-night-train';
     const initial = presets
       .readVisualNovelPresets(id)
-      .then((value) => ({ presetId: value.active, outputSuppressed: true }));
+      .then((value) => ({ presetId: value.active }));
     return {
       ...presets,
       async readLastLaunchFailure(instance) {
@@ -413,12 +413,12 @@ export const FailedPreset: Story = {
       async readLaunchReport(instance) {
         if (instance !== id) return null;
         const report = { signal: null, output: '', truncated: false };
-        if (!retried) return { ...report, ...attempt, visualNovelSetup: await initial, terminalSummaries: [attempt] };
+        if (!retried) return { ...report, ...attempt, outputSuppressed: 'launch-arguments' as const, visualNovelSetup: await initial, terminalSummaries: [attempt] };
         const latest = { state: 'exited' as const, exitCode: 0, finishedAt: Date.now() };
         return {
           ...report,
           ...latest,
-          visualNovelSetup: { presetId: null, outputSuppressed: false },
+          visualNovelSetup: { presetId: null },
           terminalSummaries: [latest, attempt],
         };
       },
@@ -482,7 +482,7 @@ export const MissingPresetAtPlay: Story = {
       },
       async readLastLaunchFailure(instance) {
         return instance === id && failedSetup && !retried
-          ? { ...failure, action: 'presets', visualNovelSetup: { presetId: failedSetup, outputSuppressed: false } }
+          ? { ...failure, action: 'presets', visualNovelSetup: { presetId: failedSetup } }
           : null;
       },
       async readLaunchReport(instance) {
@@ -494,14 +494,14 @@ export const MissingPresetAtPlay: Story = {
             state: failure.state,
             exitCode: null,
             issue: { kind: 'executable', action: 'presets', summary },
-            visualNovelSetup: { presetId: failedSetup, outputSuppressed: false },
+            visualNovelSetup: { presetId: failedSetup },
             terminalSummaries: [failure, previous],
           };
         return {
           ...report,
           state: previous.state,
           exitCode: 0,
-          visualNovelSetup: { presetId: null, outputSuppressed: false },
+          visualNovelSetup: { presetId: null },
           terminalSummaries: retried ? [{ ...previous, finishedAt: failure.finishedAt + 60000 }, failure] : [previous],
         };
       },

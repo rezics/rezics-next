@@ -12,22 +12,23 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { BenchmarkDetail } from '@rezics/document/benchmark-tasks';
-import type { BenchmarkReport } from '@rezics/document/benchmark-reports';
+import type { BenchmarkReport, BenchmarkReportReceipt } from '@rezics/document/benchmark-reports';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Labels } from '../subject/public-labels';
 import { PublicationSummary } from './publication-summary';
 import { m } from '../paraglide/messages.js';
-import { help, link, taskName, Text, type Send } from './shared';
+import { date, help, link, taskName, Text, type Send } from './shared';
 
 type RemoveProps = { send: Send; locked: boolean } & (
+  | { receipt: BenchmarkReportReceipt }
   | { report: BenchmarkReport; labels: Labels }
   | { detail: BenchmarkDetail }
   | { detail: BenchmarkDetail; entry: { id: string; task: number }; children: ReactNode }
 );
 export function Remove(props: RemoveProps) {
   const { send, locked } = props;
-  const report = 'report' in props;
-  const item = report ? props.report : props.detail;
+  const report = 'report' in props || 'receipt' in props;
+  const item = 'receipt' in props ? props.receipt : 'report' in props ? props.report : props.detail;
   const id = item.id;
   const entry = 'entry' in props ? props.entry : undefined;
   const [open, setOpen] = useState(false);
@@ -49,7 +50,14 @@ export function Remove(props: RemoveProps) {
         </AlertDialogHeader>
         <AlertDialogDescription className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3">
           <span className="grid min-w-0 gap-3 overflow-y-auto overscroll-contain">
-            <PublicationSummary item={item} labels={report ? props.labels : undefined} />
+            {'receipt' in props ? (
+              <ReceiptSummary receipt={props.receipt} />
+            ) : (
+              <PublicationSummary
+                item={'report' in props ? props.report : props.detail}
+                labels={'report' in props ? props.labels : undefined}
+              />
+            )}
             {'entry' in props && (
               <span className="grid min-w-0 gap-1 border-t pt-3">
                 <strong className="text-foreground">{taskName(props.entry.task)}</strong>
@@ -89,6 +97,18 @@ export function Remove(props: RemoveProps) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+export function ReceiptSummary({ receipt }: { receipt: BenchmarkReportReceipt }) {
+  return (
+    <span className="grid min-w-0 gap-1 text-foreground">
+      <time dateTime={receipt.createdAt}>{date(receipt.createdAt)}</time>
+      <bdi dir="ltr" className="font-mono text-xs text-muted-foreground wrap-anywhere">
+        {receipt.id}
+      </bdi>
+      {!receipt.available && <span className={help}>{m.benchmark_receipt_hidden()}</span>}
+    </span>
   );
 }
 

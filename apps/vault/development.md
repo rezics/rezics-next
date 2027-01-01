@@ -149,6 +149,10 @@ original account and return to Vault to retry. A revoked pairing requires fresh 
 Disconnect remains available during a pause. Losing connectivity alone leaves the pairing intact.
 [Workspace snapshots](../../browser/docs/workspace.md#optional-vault-snapshots) support one-time transfers and
 optional read-only lists. Following a snapshot authorizes future destination changes on the same paired device.
+Review includes profile IDs with current write access to the vault or selected note. A change
+to those editors before confirmation invalidates the review. To exercise this, choose between two
+same-named snapshots with identical destinations and different editors. Check the IDs, follow one,
+and import the other once. Only a revision to the followed note should replace the list on Home.
 Only a visible unlocked manager sends updates after sync. Stop following on Workspace Home to clear cached links.
 
 Opening REZICS Account from the browser leaves the Vault document and locks an open vault in that tab.

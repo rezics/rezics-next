@@ -46,6 +46,7 @@ export type BulkLibraryRemovalPreviewCapture =
       byteLength: number;
       subjectIds: readonly string[];
       signature: string;
+      versions: string;
     }>
   | Readonly<{
       ok: false;
@@ -78,7 +79,9 @@ export function captureBulkLibraryRemovalPreview(
   });
   const body = JSON.stringify(request);
   const byteLength = new TextEncoder().encode(body).byteLength;
-  if (byteLength > bulkLibraryRemovalCommandByteLimit) return { ok: false, reason: 'command_too_large' };
+  // Reserve the exact wire bytes of the digest added by the server function.
+  if (byteLength + ',"expectedEntriesDigest":""'.length + 64 > bulkLibraryRemovalCommandByteLimit)
+    return { ok: false, reason: 'command_too_large' };
 
   return Object.freeze({
     ok: true,
@@ -87,10 +90,14 @@ export function captureBulkLibraryRemovalPreview(
     byteLength,
     subjectIds: Object.freeze(subjectIds),
     signature: shelfRemovalSelectionSignature(entries),
+    versions: JSON.stringify(
+      entries.map(({ subjectId, revision, incarnationId }) => [subjectId, revision, incarnationId]),
+    ),
   });
 }
 
 export type BulkLibraryRemovalPreviewCall = Readonly<{
+  versions: string;
   request: BulkLibraryRemovalPreviewRequest;
   body: string;
   headers: Readonly<Record<string, string>>;
@@ -108,7 +115,7 @@ export type BulkLibraryRemovalReadCall = Readonly<{
 }>;
 
 export type BulkLibraryRemovalSender = Readonly<{
-  preview: (call: BulkLibraryRemovalPreviewCall) => Promise<BulkLibraryRemovalOperation>;
+  preview: (call: BulkLibraryRemovalPreviewCall) => Promise<BulkLibraryRemovalOperation | RemovalConflict | null>;
   confirm: (call: BulkLibraryRemovalConfirmCall) => Promise<BulkLibraryRemovalOperation>;
   read: (call: BulkLibraryRemovalReadCall) => Promise<BulkLibraryRemovalReadResult>;
 }>;
@@ -130,6 +137,7 @@ export function createBulkLibraryRemovalManifest(
   return Object.freeze({
     preview: Object.freeze({
       request: captured.request,
+      versions: captured.versions,
       body: captured.body,
       headers: capturedHeaders,
       idempotencyKey: crypto.randomUUID(),
@@ -211,21 +219,74 @@ function responseData<T>(result: { data: T | null; error: unknown }): T {
   return result.data;
 }
 
+export type RemovalConflict = { changedIds: string[]; sampled: number };
+
+/** Optional conflict detail only. Neither a missing nor an unchanged read authorizes a deletion. */
+export async function removalConflictDetails(
+  call: BulkLibraryRemovalPreviewCall,
+  read: (
+    subjectId: string,
+  ) => Promise<Pick<BulkLibraryRemovalCandidate, 'subjectId' | 'incarnationId' | 'revision'> | null | undefined>,
+): Promise<RemovalConflict> {
+  const sample = call.request.selection.targets.slice(0, 8);
+  const changedIds: string[] = [];
+  try {
+    const versions: unknown = JSON.parse(call.versions);
+    if (!Array.isArray(versions)) return { changedIds, sampled: 0 };
+    for (let offset = 0; offset < sample.length; offset += 4) {
+      const batch = sample.slice(offset, offset + 4);
+      const observed = await Promise.allSettled(batch.map(({ subjectId }) => read(subjectId)));
+      for (const [index, result] of observed.entries()) {
+        const { subjectId } = batch[index]!;
+        const previous = versions[offset + index];
+        if (
+          result.status !== 'fulfilled' ||
+          result.value === undefined ||
+          !Array.isArray(previous) ||
+          previous[0] !== subjectId
+        )
+          continue;
+        const entry = result.value;
+        if (
+          !entry ||
+          entry.subjectId !== subjectId ||
+          entry.revision !== previous[1] ||
+          (entry.incarnationId !== undefined && entry.incarnationId !== previous[2])
+        )
+          changedIds.push(subjectId);
+      }
+    }
+  } catch {
+    // The original conflict is definitive even if optional detail could not be read.
+  }
+  return { changedIds, sampled: sample.length };
+}
+
 const previewNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict: false })
   .validator((data: BulkLibraryRemovalPreviewCall) => data)
   .handler(async ({ data }) => {
     const { client } = await nativeClient(data.headers);
     const { action, selection } = data.request;
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data.versions));
+    const expectedEntriesDigest = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
     const result = await client.libraryOperations.post(
       {
         action,
-        selection: { kind: selection.kind, targets: [...selection.targets] },
+        selection: { kind: selection.kind, targets: [...selection.targets], expectedEntriesDigest },
       },
       {
         headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
         fetch: { cache: 'no-store', redirect: 'manual' },
       },
     );
+    if (result.status === 409 || result.status === 404)
+      return removalConflictDetails(data, async (subjectId) => {
+        const current = await client
+          .libraryEntries({ subjectId })
+          .get({ query: { view: 'BASIC' }, fetch: { cache: 'no-store', redirect: 'manual' } });
+        if (current.status === 404) return null;
+        return current.error ? undefined : current.data?.libraryEntry;
+      });
     const preview = responseData(result);
     if (!('operation' in preview)) throw new Error('The native Library removal is still preparing.');
     return preview.operation;

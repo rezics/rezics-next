@@ -49,6 +49,7 @@ export type KnowledgeNavigationOperations = Readonly<{
   findTitles?: (request: TitleRequest) => Promise<TitleRead>;
   organization?: OrganizationOperations;
   canCreateChild?: boolean;
+  canOpenLinkedPages?: boolean;
   current?: () => boolean;
   subscribeRetirement?: (retire: () => void) => () => void;
 }>;
@@ -355,6 +356,7 @@ function KnowledgeNavigationOwner({
       reading={reading}
       locale={locale}
       embedded={!!embedded}
+      canOpenLinkedPages={!!operations.canOpenLinkedPages}
       filterable={!embedded && address.kind === 'owned' && address.subjectId === undefined}
       directory={
         returning && !embedded && address.kind === 'owned' && !address.subjectId

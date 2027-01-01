@@ -15,3 +15,7 @@ export function validWorkId(value: unknown): value is string {
 export function isBookShelf(type: string | undefined): type is 'schema:Book' | 'bf:Instance' {
   return type === 'schema:Book' || type === 'bf:Instance';
 }
+
+export function isResultShelf(type: string | undefined) {
+  return isBookShelf(type) || type === 'schema:VideoGame';
+}

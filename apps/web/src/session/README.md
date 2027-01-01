@@ -195,6 +195,10 @@ A native host keeps one current local attempt and its independent 32-byte verifi
 `native_attempt`, and the verifier's S256 `native_challenge`. The existing Website OAuth client still owns its
 own state, nonce, PKCE and callback. The ordinary browser callback still logs the browser into Website.
 
+A frozen Book can return to either `/read` or `/play`. Both use the same public reader coordinates.
+Keep the trial in the original WebView's tab storage. The [interactive reader](../narrata/README.md#trial-and-library)
+offers transfer only after the player returns to that edition.
+
 The deployment can set `NATIVE_SHARED_LINKS_ENABLED=true` to admit localized Subject and Collection detail returns.
 Shared Subject targets carry an exact ID, an optional display slug, and an optional exact Realm selector. Collection
 targets carry an exact ID and may include the supported layout hint. The BFF rechecks the deployment opt-in before

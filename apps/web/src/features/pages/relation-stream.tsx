@@ -1,3 +1,4 @@
+import { creditPositionFragment } from './forward-credit-return';
 import { pageRepresentation, usePanelAnchor, type Item, type OverviewValue, type Section } from './overview-context';
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
@@ -27,10 +28,11 @@ import { contextHref } from './context-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import type { ReleaseCardVisit } from '../catalogue/game-reader/reading/release-card';
 import { CoverList, isExactEdition } from './cover-list';
+import { gameItemFragment, gameItemReturn } from '../catalogue/game-content-visit';
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
 import { storyArcType } from '../catalogue/contract/media-types';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
-import { useEditionFilters, type EditionSelection } from '../catalogue/edition-filters';
+import { useEditionFilters, type EditionFacetScan, type EditionSelection } from '../catalogue/edition-filters';
 import { editionProperty, gameReleaseType } from '../catalogue/work-release-cards';
 import { useNativeReleaseVisit, useReleaseRowFocus } from '../catalogue/native-release-visit';
 import { creditVisit } from '../catalogue/credit-inspection/model';
@@ -249,6 +251,7 @@ function EditionList({
   work,
   software,
   paginated,
+  scan,
   pageKey,
   pageCursor,
   history,
@@ -262,6 +265,7 @@ function EditionList({
   work: string;
   software: boolean;
   paginated: boolean;
+  scan?: EditionFacetScan | undefined;
   pageKey: number;
   pageCursor: string | null;
   history: readonly (string | null)[];
@@ -269,9 +273,15 @@ function EditionList({
   visit: ReturnType<typeof useNativeReleaseVisit>;
   currentReading(): boolean;
 }) {
-  const target = useReleaseRowFocus();
+  const target = useReleaseRowFocus<HTMLElement>();
   const cursor = pageCursor ?? undefined;
-  const saved = visit.arrival;
+  const fragment =
+    software && props.value.currentHref
+      ? gameItemReturn(new URL(props.value.currentHref, 'https://rezics.invalid').hash)
+      : undefined;
+  const saved =
+    visit.arrival ??
+    (fragment?.group === 'release' && !fragment.cursor ? { ...fragment, cursor, selection: undefined } : undefined);
   const arrival =
     saved &&
     saved.cursor === cursor &&
@@ -291,6 +301,7 @@ function EditionList({
       work,
       software,
       paginated,
+      scan,
       arrival,
       turn: visit.turn?.selection,
       rows: Array.isArray(body.links) ? body.links : [],
@@ -315,7 +326,7 @@ function EditionList({
       notes: [...(release?.publication ?? filters.notes(item)), ...item.notes],
     };
   });
-  function releaseVisit(item: Item): { release: ReleaseCardVisit } | undefined {
+  function releaseVisit(item: Item): { release: ReleaseCardVisit; returnTo?: string | undefined } | undefined {
     const statement = item.statement;
     if (
       !statement ||
@@ -336,7 +347,11 @@ function EditionList({
       }),
       representation.populationId,
     );
+    // The cursor belongs to the validated list address. Only the public membership identifies the row.
+    const returnTo = props.returnTo?.split('#', 1)[0];
+    const rowReturn = returnTo && returnTo + gameItemFragment({ group: 'release', holder: item.id, statement });
     return {
+      returnTo: rowReturn,
       release: {
         contextual:
           !!props.value.realm ||
@@ -344,7 +359,12 @@ function EditionList({
           representation.context !== PAGE_GLOBAL_CONTEXT,
         current: currentReading,
         primary: {
-          ref: arrival?.holder === item.id && arrival.statement === statement ? target : undefined,
+          ref:
+            arrival?.holder === item.id && arrival.statement === statement
+              ? (node) => {
+                  target.current = node;
+                }
+              : undefined,
           onClick: (event) => {
             if (!currentReading()) event.preventDefault();
             else visit.open(event, row, filters.selection);
@@ -352,7 +372,7 @@ function EditionList({
         },
         inspect: () =>
           visit.inspect(
-            props.returnTo ? withSubjectVisitReturn(detail, props.returnTo, props.value.locale) : detail,
+            rowReturn ? withSubjectVisitReturn(detail, rowReturn, props.value.locale) : detail,
             row,
             filters.selection,
           ),
@@ -361,6 +381,17 @@ function EditionList({
   }
   return (
     <Fragment key={pageKey}>
+      {saved && saved.cursor === cursor && !arrival && (
+        <p
+          ref={(node) => {
+            target.current = node;
+          }}
+          tabIndex={-1}
+          className="scroll-mt-32 text-sm text-muted-foreground"
+        >
+          {m.game_release_row_changed({}, { locale: props.value.locale as never })}
+        </p>
+      )}
       {filters.controls}
       {visible.length > 0 && (
         <CoverList
@@ -815,6 +846,44 @@ function StreamState({
             : undefined;
         }
       : undefined;
+  const creditEntry =
+    view === 'credits' && visiblePage?.ok && visiblePage.read.kind === 'relations' && value.subject && base
+      ? (item: Item) => {
+          const evidence = evidenceVisit?.(item);
+          if (item.gated || !item.statement || !value.subject) return evidence;
+          const source = new URL(returnTo ?? base, 'https://rezics.invalid');
+          source.searchParams.set('node', node);
+          if (realm) source.searchParams.set('realm', realm);
+          if (pageCursor) source.searchParams.set('cursor', pageCursor);
+          else source.searchParams.delete('cursor');
+          const context = value.context?.id ?? PAGE_GLOBAL_CONTEXT;
+          source.hash = creditPositionFragment({ statement: item.statement, target: item.id, context, order });
+          const via = subjectVisitReturn(source.pathname + source.search + source.hash, value.locale);
+          if (!via) return evidence;
+          const slot = item.evidenceSlot;
+          if (!slot || !value.cacheReader || realm || context !== PAGE_GLOBAL_CONTEXT)
+            return { ...evidence, returnTo: via };
+          const editor = subjectViewHref(
+            { id: value.subject, label: value.subjectLabel ?? '' }, value.locale, 'relation-edit',
+          );
+          const address = new URLSearchParams({ ...slot, via });
+          return {
+            returnTo: via,
+            details: (
+              <div className="flex flex-wrap gap-x-4">
+                {evidence?.details}
+                <a
+                  className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+                  aria-label={[m.relation_edit_existing({}, options), title, item.label.text].join(' · ')}
+                  href={editor + '?' + address}
+                >
+                  {m.relation_edit_existing({}, options)}
+                </a>
+              </div>
+            ),
+          };
+        }
+      : evidenceVisit;
   // Back returns to the original browser entry, including after an in-place page turn.
   // Re-read just that address under this stream's current admission and request lifetime.
   useLayoutEffect(() => {
@@ -842,7 +911,57 @@ function StreamState({
     void readPage(cursor, event.currentTarget);
   }
 
-  async function readPage(cursor: string, trigger: HTMLElement | null) {
+  function windowRequest(cursor: string): RelationGroupRequest {
+    const representation = pageRepresentation(value.context);
+    return {
+      subject: value.subject!,
+      locale: value.locale,
+      view: currentView,
+      node,
+      cursor,
+      realm,
+      reader: value.cacheReader ?? null,
+      context: representation.context,
+      population: representation.population,
+      ...(representation.populationId ? { populationId: representation.populationId } : {}),
+    };
+  }
+
+  const scan: EditionFacetScan | undefined =
+    software && editionPage && value.subject && cursor && !visibleError
+      ? {
+          cursor,
+          async load(target, signal) {
+            if (!owner.current(readingGeneration) || signal.aborted || active.current) return;
+            const page = await loadRelationGroup({ data: windowRequest(target), signal });
+            if (
+              !owner.current(readingGeneration) ||
+              signal.aborted ||
+              !page.ok ||
+              !sameRelationStream(editionPage.read, page.read) ||
+              !isRecord(page.body.freshness) ||
+              page.body.freshness.caught_up !== true ||
+              !Array.isArray(page.body.links)
+            )
+              return;
+            const rows = projectRelationWindow(page, value);
+            if (!Array.isArray(rows)) return;
+            return {
+              items: rows,
+              rows: page.body.links,
+              cards: page.body.workReleaseCards,
+              next: relationCursor(page.body),
+            };
+          },
+          show(cursors, trigger, distance) {
+            const target = cursors.at(-1);
+            if (!target || !owner.current(readingGeneration) || active.current) return;
+            void readPage(target, trigger, cursors.slice(0, -1), distance);
+          },
+        }
+      : undefined;
+
+  async function readPage(cursor: string, trigger: HTMLElement | null, skipped: string[] = [], distance = 1) {
     const generation = readingGeneration;
     if (!value.subject || active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
     active.current = true;
@@ -855,19 +974,7 @@ function StreamState({
     let ownedKey: string | undefined;
     try {
       if (!owner.current(generation)) return;
-      const representation = pageRepresentation(value.context);
-      const request: RelationGroupRequest = {
-        subject: value.subject,
-        locale: value.locale,
-        view: currentView,
-        node,
-        cursor,
-        realm,
-        reader: value.cacheReader ?? null,
-        context: representation.context,
-        population: representation.population,
-        ...(representation.populationId ? { populationId: representation.populationId } : {}),
-      };
+      const request = windowRequest(cursor);
       queryKey = relationGroupKey(request, incarnation);
       ownedKey = JSON.stringify(queryKey);
       owner.queries.set(ownedKey, { client: queryClient, key: queryKey });
@@ -918,10 +1025,14 @@ function StreamState({
           }
           const nextCursor = next.ok ? relationCursor(next.body) : undefined;
           const knownPage = previous.addressCursors[previous.addressIndex + 1] === cursor;
+          const prior = skipped.reduce<ReturnType<typeof nextAddress>>(
+            (state, skippedCursor) => nextAddress(state.cursors, state.index, skippedCursor),
+            distance > skipped.length + 1
+              ? { cursors: [], index: -1 }
+              : { cursors: previous.addressCursors, index: previous.addressIndex },
+          );
           const address =
-            next.ok && previous.pageCursor !== cursor
-              ? nextAddress(previous.addressCursors, previous.addressIndex, cursor)
-              : undefined;
+            next.ok && previous.pageCursor !== cursor ? nextAddress(prior.cursors, prior.index, cursor) : undefined;
           const nextProgress =
             next.ok && !knownPage ? advanceRelationProgress(previous.progress, nextCursor) : previous.progress;
           return {
@@ -932,7 +1043,7 @@ function StreamState({
               ? {
                   addressCursors: [...address.cursors],
                   addressIndex: address.index,
-                  pageNumber: previous.pageNumber === null ? null : previous.pageNumber + 1,
+                  pageNumber: previous.pageNumber === null ? null : previous.pageNumber + distance,
                 }
               : {}),
             returnState: next.ok ? undefined : previous.returnState,
@@ -1116,7 +1227,7 @@ function StreamState({
           label={title}
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
-          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+          {...(creditEntry ? { itemVisit: creditEntry } : {})}
         />
       ) : editionPage && value.subject ? (
         <EditionList
@@ -1129,6 +1240,7 @@ function StreamState({
           visit={releaseVisit}
           currentReading={() => owner.current(readingGeneration)}
           paginated={!!pageCursor || !!cursor}
+          scan={scan}
           work={value.subject}
           software={software}
           body={editionPage.body}

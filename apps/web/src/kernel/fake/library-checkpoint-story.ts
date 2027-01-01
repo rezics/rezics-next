@@ -38,7 +38,9 @@ import accounts from '../recorded/accounts.json';
 
 export const chapterReaderId = accounts.accounts[0]!.id;
 type Saved = HostedCheckpointPage['items'][number];
+type FirstCheckpoint = 'updated' | 'slow';
 type Visit = {
+  firstCheckpoint?: FirstCheckpoint;
   unavailable: boolean;
   revision: number;
   chapters: Map<string, Promise<Saved | null>>;
@@ -180,7 +182,11 @@ export function prepareEditionTrial(mode: ReaderEditionCase) {
   };
 }
 
-export function prepareReadingShelf(labelsUnavailable = false, size: 'short' | 'paged' = 'paged') {
+export function prepareReadingShelf(
+  labelsUnavailable = false,
+  size: 'short' | 'paged' = 'paged',
+  firstCheckpoint?: FirstCheckpoint,
+) {
   const release = prepareNumberedChapters();
   const ids =
     size === 'short'
@@ -199,10 +205,16 @@ export function prepareReadingShelf(labelsUnavailable = false, size: 'short' | '
       id,
       id === harborBook.id
         ? earlierCheckpoint(size === 'short')
-        : numberedCheckpoint(id, index, 2, id === volume(1).id ? 7 : undefined),
+        : numberedCheckpoint(id, index, 2, id === volume(1).id && firstCheckpoint !== 'updated' ? 7 : undefined),
     ]),
   );
-  const dispose = begin({ unavailable: false, revision: 1, chapters, labelsUnavailable });
+  const dispose = begin({
+    unavailable: false,
+    revision: 1,
+    chapters,
+    labelsUnavailable,
+    ...(firstCheckpoint && { firstCheckpoint }),
+  });
   return () => {
     dispose();
     release();
@@ -354,6 +366,19 @@ export const routes: FakeRoute[] = [
       const visit = current(request);
       const subjectId = new URL(request.url).searchParams.get('subjectId');
       if (!visit || !subjectId || !visit.chapters.has(subjectId)) return readStressCheckpoint(request);
+      if (subjectId === volume(1).id && visit.firstCheckpoint) {
+        const mode = visit.firstCheckpoint;
+        delete visit.firstCheckpoint;
+        if (mode === 'slow') await new Promise((resolve) => setTimeout(resolve, 4500));
+        else {
+          // A second device saves a passage after the first device has loaded the chapter-only row.
+          const revision = String(++visit.revision);
+          visit.chapters.set(
+            subjectId,
+            numberedCheckpoint(subjectId, 0, 2, 7).then((item) => ({ ...item, revision })),
+          );
+        }
+      }
       const checkpoint = await visit.chapters.get(subjectId);
       if (!checkpoint)
         return { status: 200, state: 'none', subjectId, revision: visit.clearedRevisions.get(subjectId) ?? '0' };

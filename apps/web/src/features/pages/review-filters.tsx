@@ -22,6 +22,7 @@ import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { useReviewMenuHost } from '../../threads/review-page';
 import { reviewFilterNavigation } from './followed-reviews';
+import { gameReviewType, PlayReview } from '../../threads/play-review';
 import { OverviewContext } from './overview-context';
 import { ReviewIntroduction, ReviewRatings, type ReviewRatingSource, type ReviewSources } from './review-ratings';
 import type { CommunityRegion } from './subject-community';
@@ -114,6 +115,7 @@ function ReviewSearch({
   retryPage,
   readReviews,
 }: ReviewSearchProps) {
+  const game = gameReviewType(useContext(OverviewContext)?.subjectType);
   const { request } = region;
   const result = region.state === 'ready' ? region : undefined;
   const reviewTags = result?.reviewTags;
@@ -279,6 +281,19 @@ function ReviewSearch({
     <>
       {introduction}
       <div data-slot="book-review-controls">
+        {game && router && request && !updatingReading && (
+          <PlayReview
+            key={active?.q}
+            mode="search"
+            locale={locale}
+            query={active?.q}
+            apply={(q) => {
+              const next = new URLSearchParams(withCriterion);
+              next.set('q', q);
+              void navigate(queryHref(next));
+            }}
+          />
+        )}
         <ListToolbar
           label={m.subject_reviews({}, options)}
           className="gap-x-3 gap-y-1"

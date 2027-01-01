@@ -1,5 +1,5 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import type { PropertyDefinition, Release, TypeDefinition } from '@rezics/definitions';
+import { MAX_SLOT_SELECTION, type PropertyDefinition, type Release, type TypeDefinition } from '@rezics/definitions';
 import { checkStatementInput } from '@rezics/definitions/validate';
 import {
   effectiveRelationTargets,
@@ -16,6 +16,7 @@ import {
   readCandidateAuthority,
   type CandidateAuthority,
   selectCandidate,
+  sameCandidateSelection,
   type Candidate,
   type CandidateCommand,
   type CandidateFailure,
@@ -55,6 +56,7 @@ export type RelationRead =
       ok: true;
       /** Profile-owned comparison seeds have no action evidence until the private read completes. */
       viewer?: 'signed-in';
+      creditUnconfirmed?: true;
       authority?: CandidateAuthority;
       public: SubjectRead;
       descriptor?: RelationTypeDescriptor;
@@ -84,6 +86,8 @@ export type RelationProposal = {
 export type RelationConfirmation = Omit<CandidateCommand, 'property' | 'slot' | 'operation'> & {
   slot: RelationSlot;
   operation: 'accept' | 'reject' | 'adopt';
+  /** Request public credit readback only. Never part of a native write. */
+  credit?: true;
   cursor?: string;
 };
 export type RelationResult = CandidateResult | { ok: true; kind: 'rejected'; public: SubjectRead | null };
@@ -255,6 +259,63 @@ export function relationDraftWithinBounds(draft: RelationDraft): boolean {
   }
 }
 
+// A Subject preview can omit the entire addressed credit. Read one public head, never walk a directory
+// or promote the viewer's private candidate rank to proof of publication.
+async function readPublicCredit(client: KernelClient, current: SubjectRead, slot: RelationSlot, session?: string) {
+  if (!slot.target) return;
+  const { id, context } = current.subject;
+  try {
+    const page = await client.subjects({ id }).relations.get({
+      query: {
+        property: slot.property,
+        target: slot.target,
+        ...(slot.key ? { key: slot.key } : {}),
+        context,
+        limit: MAX_SLOT_SELECTION,
+      },
+      ...(session ? { headers: { 'rezics-session-token': session } } : {}),
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
+    if (
+      page.status !== 200 ||
+      !page.data ||
+      !('relations' in page.data) ||
+      page.data.next !== null ||
+      !page.data.freshness.caught_up ||
+      page.data.relations.length > MAX_SLOT_SELECTION
+    )
+      return;
+    const related = { ...current.related };
+    const statements = [];
+    for (const row of page.data.relations) {
+      if (
+        row.target !== slot.target ||
+        row.statement.property.id !== slot.property ||
+        row.statement.value.type !== 'value' ||
+        row.statement.value.content !== slot.target ||
+        row.statement.rank === 'deprecated'
+      )
+        return;
+      statements.push(row.statement);
+      if (row.summary && row.summary.id === slot.target) {
+        const { label, type } = row.summary;
+        related[slot.target] = { type, labels: label ? { [label.language]: label.value } : {} };
+      }
+      for (const [target, entry] of Object.entries(row.related ?? {})) {
+        if (!entry) continue;
+        related[target] = {
+          type: entry.type,
+          labels: entry.label ? { [entry.label.language]: entry.label.value } : {},
+          ...(entry.redirect ? { redirect: entry.redirect } : {}),
+        };
+      }
+    }
+    return { statements, related };
+  } catch {
+    return;
+  }
+}
+
 export async function readRelationEditor(
   client: KernelClient,
   authorization: string,
@@ -284,8 +345,32 @@ export async function readRelationEditor(
     (!validRelationSlot(slot) || !fields.some((field) => field.id === slot.property && (!slot.key || field.slotKey)))
   )
     return candidateFailure(400);
+  const field = fields.find((entry) => entry.id === slot?.property);
+  let creditUnconfirmed = false;
+  if (slot?.target && field?.group === 'credit') {
+    const subject = result.public.subject;
+    const preview = subject.statements[slot.property] ?? [];
+    const matches = (item: Candidate['statement']) => relationSlotMatches(item, slot, field);
+    const selected = result.page?.candidates.filter((item) => item.rank === 'normal' || item.rank === 'preferred') ?? [];
+    if (
+      preview.length >= 12 ||
+      !preview.some((item) => matches(item) && item.rank !== 'deprecated') ||
+      selected.some((item) => !preview.some((row) => row.id === item.id && row.rank === item.rank))
+    ) {
+      const exact = await readPublicCredit(client, result.public, slot, result.session ?? session);
+      if (!exact || !exact.statements.every(matches)) creditUnconfirmed = true;
+      else {
+        subject.statements[slot.property] = [...exact.statements, ...preview.filter((item) => !matches(item))];
+        result.public.related = exact.related;
+        creditUnconfirmed = selected.some(
+          (item) => !exact.statements.some((row) => row.id === item.id && row.rank === item.rank),
+        );
+      }
+    }
+  }
   return {
     ...result,
+    ...(creditUnconfirmed ? { creditUnconfirmed: true as const } : {}),
     viewer: 'signed-in',
     authority: await readCandidateAuthority(
       client,
@@ -416,7 +501,7 @@ export async function confirmRelation(
       return candidateFailure(503);
     }
   }
-  const { slot, ...command } = input;
+  const { slot, credit, ...command } = input;
   const result = await selectCandidate(client, authorization, {
     ...command,
     ...(singleParentSlot(slot.property, current.public.subject.type) ? {} : { slot }),
@@ -431,6 +516,32 @@ export async function confirmRelation(
       result.public.subject.context !== (input.context ?? input.slot.context ?? candidateContext))
   )
     return { ...result, public: null, kind: input.operation === 'accept' ? 'accepted' : 'pending' };
+  if (
+    result.ok &&
+    result.public?.subject.context === candidateContext &&
+    credit &&
+    slot.target &&
+    (result.kind === 'pending' || result.kind === 'accepted')
+  ) {
+    const exact = await readPublicCredit(client, result.public, slot, result.session);
+    if (exact) {
+      const selected = exact.statements.some((row) => row.id === candidate.id) &&
+        (input.operation === 'accept' ||
+          sameCandidateSelection(
+            exact.statements.map((row) => ({ candidate: row.id, rank: row.rank === 'preferred' ? 'preferred' : 'normal' })),
+            input.selection ?? [{ candidate: candidate.id, rank: input.rank ?? 'normal' }],
+          ));
+      if (selected) {
+        const subject = result.public.subject;
+        const preview = subject.statements[slot.property] ?? [];
+        subject.statements[slot.property] = [...exact.statements, ...preview.filter(
+          (row) => !exact.statements.some((item) => item.id === row.id),
+        )];
+        result.public.related = exact.related;
+        return { ...result, kind: 'selected' };
+      }
+    }
+  }
   if (
     result.ok &&
     result.kind === 'selected' &&

@@ -1,6 +1,15 @@
 import type { PublishedArtifact } from '@rezics/distribution/published-artifact';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
+
+/** A ZIP within budget still needs a local manifest, game and destination review. */
+export const GAME_PACK_FILE_LIMIT = 128 * 1024 ** 2;
+
+export function gamePackCandidate(file: { name: string; size: number }) {
+  return (
+    /\.zip$/i.test(file.name) && Number.isSafeInteger(file.size) && file.size > 0 && file.size <= GAME_PACK_FILE_LIMIT
+  );
+}
 import type {
   MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,
@@ -315,7 +324,26 @@ export type ModrinthPackPreview = {
   update?: ModrinthPackUpdatePreview;
 };
 
+export type GameTracking = 'direct' | 'handoff' | 'confirm';
+
+export type GameStorageAction = 'unlink' | 'move' | 'uninstall' | 'cleanup';
+export type GameStorageReview = {
+  instanceId: string;
+  title: string;
+  action: GameStorageAction;
+  source: string;
+  destination?: string;
+  copyBytes?: number;
+  allocatedBytes: number;
+  revision: string;
+};
+
 export type Instance = {
+  storageCleanup?: boolean;
+  removed?: 'unlinked' | 'uninstalled';
+  updateChannel?: GameUpdateChannel;
+  /** Omitted for direct process tracking. */
+  tracking?: Exclude<GameTracking, 'direct'>;
   modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
@@ -434,8 +462,16 @@ export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   platform: 'linux' | 'win32';
   arch: 'x64' | 'arm64';
   saves?: NativeSaveDeclaration;
+
+  /** When present, the build is a stored ZIP and this file indexes its members and reusable byte ranges. */
+  payload?: PublishedArtifact;
 };
+export const gameChannels = ['stable', 'preview', 'test'] as const;
+export type GameChannel = (typeof gameChannels)[number];
+export type GameUpdateChannel = GameChannel | 'pinned';
 export type OpenSourceRelease = CatalogReleaseIdentity & {
+  channel?: GameChannel;
+  changes?: string;
   compatibility: { kind: 'native-game' };
   provenance: { repository: string; commit: string; license: (typeof openSourceLicenses)[number] };
   artifacts: OpenSourceArtifact[];
@@ -444,6 +480,7 @@ export type OpenSourceRelease = CatalogReleaseIdentity & {
 export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
 export type OpenSourceInstallation = ReleaseRef & { version: string; saves?: NativeSaveDeclaration };
 export type OpenSourceReleaseReview = {
+  local?: 'archived' | 'uninstalled' | 'cleanup';
   revision: string;
   package: CatalogPackage;
   release: OpenSourceRelease;
@@ -453,7 +490,30 @@ export type OpenSourceReleaseReview = {
   space: PackageInstallSpace;
 };
 
-export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'>;
+export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'> & {
+  payload?: Pick<PublishedArtifact, 'size' | 'sha256'>;
+};
+
+export function nativeBuildIdentity({
+  platform,
+  arch,
+  size,
+  sha256,
+  payload,
+}: OpenSourceArtifactIdentity): OpenSourceArtifactIdentity {
+  return { platform, arch, size, sha256, ...(payload && { payload: { size: payload.size, sha256: payload.sha256 } }) };
+}
+
+export function sameNativeBuild(left: OpenSourceArtifactIdentity, right: OpenSourceArtifactIdentity) {
+  return (
+    left.platform === right.platform &&
+    left.arch === right.arch &&
+    left.size === right.size &&
+    left.sha256 === right.sha256 &&
+    left.payload?.size === right.payload?.size &&
+    left.payload?.sha256 === right.payload?.sha256
+  );
+}
 /** A local partial has no download location, activation ticket or authority to publish. */
 export type OpenSourceDownload = OpenSourceInstallation & {
   key: string;
@@ -463,16 +523,17 @@ export type OpenSourceDownload = OpenSourceInstallation & {
   bytes: number;
   repairInstanceId?: string;
 };
-export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
+export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance' | 'channel' | 'changes'> & {
   publisher: CatalogPackage['publisher'];
   artifact: OpenSourceArtifactIdentity;
 };
 export type InstalledOpenSourceRelease = {
   installed: OpenSourceInstallation & { artifact: OpenSourceArtifactIdentity };
-} & (
-  | { status: 'published' | 'metadata-changed' | 'unknown' }
-  | { status: 'unavailable'; replacements: Page<OpenSourceReplacement> | null }
-);
+  status: 'published' | 'metadata-changed' | 'unknown' | 'unavailable';
+  updateChannel: GameUpdateChannel;
+  recommendation?: { releaseId: string; notes: string };
+  replacements: Page<OpenSourceReplacement> | null;
+};
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -486,8 +547,11 @@ export type PackageInstallProgress =
       bytes: number;
       totalBytes: number;
       sourceOrigin?: string;
+      reusedBytes?: number;
     };
 export type PackageInstallControl = {
+  /** Host backpressure for bytes from game download responses, before writing or comparing them. */
+  receiveBytes?: (bytes: number) => Promise<void>;
   signal?: AbortSignal;
   beginCommit?: () => void;
   report?: (progress: PackageInstallProgress) => void;
@@ -650,7 +714,8 @@ export type LaunchSummary = {
 };
 
 export type LaunchReport = {
-  visualNovelSetup?: { presetId: string | null; outputSuppressed: boolean };
+  visualNovelSetup?: { presetId: string | null };
+  outputSuppressed?: 'launch-arguments';
   state: 'running' | 'exited' | 'failed';
   output: string;
   truncated: boolean;
@@ -664,13 +729,18 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
+export type FootprintExport = { manifest: string; volumes: number; records: number };
+
 export interface LauncherApi
   extends GameAtlasApi, LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
-  exportFootprints(destination: string, replace?: boolean): Promise<void>;
+  exportFootprints(destination: string, replace?: boolean): Promise<FootprintExport>;
   listInstances(): Promise<Instance[]>;
+  restoreInstallationRecord(instanceId: string, revision: string): Promise<Instance>;
   listArchivedInstances(): Promise<ArchivedInstance[]>;
+  reviewGameStorage(id: string, action: GameStorageAction, directory?: string): Promise<GameStorageReview>;
+  applyGameStorage(review: GameStorageReview): Promise<void>;
   setLocalGameArchived(instanceId: string, archived: boolean): Promise<LocalGameArchiveChange>;
   importInstance(input: LocalInstanceInput): Promise<Instance>;
   inspectVisualNovel(input: VisualNovelInspectionInput): Promise<VisualNovelInspection>;
@@ -776,7 +846,7 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string | null): Promise<Session>;
+  launch(instanceId: string, mode?: GameTracking, setupRevision?: string | null): Promise<Session>;
   confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;
@@ -851,6 +921,7 @@ export interface LauncherApi
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;
+  setGameUpdateChannel(instanceId: string, channel: GameUpdateChannel): Promise<void>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
   listOpenSourceDownloads(cursor?: string): Promise<Page<OpenSourceDownload>>;
   discardOpenSourceDownload(key: string, revision: string): Promise<void>;

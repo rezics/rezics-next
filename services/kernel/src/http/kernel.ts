@@ -1084,6 +1084,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   viewerResources = mountedViewerResources;
   launcherDistributionRoutes(app, {
     pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
     clock,
     tokens,
   });

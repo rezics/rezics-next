@@ -1,3 +1,4 @@
+import { defaultTransfers } from '../shared/task-hub';
 import { manualModFixture } from './stories/manual-mods';
 import { voyage } from './stories/game-downloads';
 import { expect, mock, test } from 'bun:test';
@@ -37,6 +38,8 @@ test('live activity beats a stale read and cancelled work keeps its game destina
         return () => {};
       },
       onMinecraftPreparation: () => () => {},
+      setGameTransferPlan: unexpected,
+      prioritizeGameDownload: unexpected,
       cancelTask,
       retryTask: mock(async () => {}),
       dismissTask: mock(async () => {}),
@@ -60,15 +63,33 @@ test('live activity beats a stale read and cancelled work keeps its game destina
     await act(async () => root.render(<Panel />));
     const backup = { id: 'first', instanceId: game.id, kind: 'backup', updatedAt: 10 } as const;
     await act(async () => {
-      publish({ revision: 3, gameDownloadsRevision: 0, persistent: true, tasks: [{ ...backup, state: 'running' }] });
-      initial.resolve({ revision: 1, gameDownloadsRevision: 0, persistent: true, tasks: [] });
+      publish({
+        revision: 3,
+        transfers: defaultTransfers,
+        gameDownloadsRevision: 0,
+        persistent: true,
+        tasks: [{ ...backup, state: 'running' }],
+      });
+      initial.resolve({
+        revision: 1,
+        transfers: defaultTransfers,
+        gameDownloadsRevision: 0,
+        persistent: true,
+        tasks: [],
+      });
     });
     expect(text()).toContain('Journey');
     expect(text()).toContain(voyage.title);
     expect(listOpenSourceDownloads).toHaveBeenCalledTimes(1);
     saved = false;
     await act(async () =>
-      publish({ revision: 4, gameDownloadsRevision: 1, persistent: true, tasks: [{ ...backup, state: 'running' }] }),
+      publish({
+        revision: 4,
+        transfers: defaultTransfers,
+        gameDownloadsRevision: 1,
+        persistent: true,
+        tasks: [{ ...backup, state: 'running' }],
+      }),
     );
     expect(text()).not.toContain(voyage.title);
     await click('Cancel');
@@ -76,6 +97,7 @@ test('live activity beats a stale read and cancelled work keeps its game destina
     await act(async () =>
       publish({
         revision: 5,
+        transfers: defaultTransfers,
         gameDownloadsRevision: 1,
         persistent: true,
         tasks: [

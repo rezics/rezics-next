@@ -16,6 +16,7 @@ import { m } from '../paraglide/messages.js';
 import { useTransientActivity } from '../presence';
 import { AccountPresence, WritingPresence } from '../presence/indicators';
 import type { MessagingCompositions } from './composition';
+import { PlayTogether } from './play-together';
 import { ChatHistory, MessagingComposer } from './conversation';
 import { ConversationName } from './identity';
 import { MessagingRequest } from './directory';
@@ -219,6 +220,16 @@ function ActiveConversation({
             <ConversationName conversation={conversation} />
           </h1>
           {peer && <AccountPresence accountId={peer.accountId} />}
+          {peer && port.invitation && (
+            <PlayTogether
+              key={conversation.membershipId}
+              locale={locale}
+              conversationId={conversationId}
+              membershipId={conversation.membershipId}
+              request={port.invitation}
+              notify={(text) => void outbox.send(text, true).then(refreshAfterSend)}
+            />
+          )}
         </div>
         {conversation.kind === 'group' ? (
           <MessagingGroup

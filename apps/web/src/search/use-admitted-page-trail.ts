@@ -11,6 +11,8 @@ type Destination =
   | 'footprint-providers'
   | 'moderation-appeals'
   | 'workbench-queue'
+  | 'game-packages'
+  | 'game-releases'
   | 'path-roots'
   | 'path-bindings'
   | 'realm-author'

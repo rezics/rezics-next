@@ -8,7 +8,6 @@ import { readZipEntry } from './zip-read.ts';
 
 export const gamePackFolders = { factorio: 'mods', mindustry: 'mods', terraria: 'ResourcePacks' } as const;
 export type PackGame = keyof typeof gamePackFolders;
-export const packLimit = 128 * 1024 ** 2;
 
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(140), v.regex(/^[^\p{Cc}\p{Cf}]+$/u));
 const id = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/u));

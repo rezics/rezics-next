@@ -138,7 +138,8 @@ function composeNotice(
     : decision
       ? { kind: 'moderation_decision' as const, decisionId: item.decisionId! }
       : item.threadId && item.postId
-        ? { kind: 'thread_post' as const, threadId: item.threadId, postId: item.postId }
+        ? { kind: 'thread_post' as const, threadId: item.threadId, postId: item.postId,
+            ...(item.kind === 'answer_change' ? { revisionId: recordedReply.revisionId } : {}) }
         : board && item.threadId
           ? { kind: 'thread' as const, threadId: item.threadId }
           : null;

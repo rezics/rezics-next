@@ -80,7 +80,7 @@ export const readFootprints = createServerFn({ method: 'GET' })
               },
               fetch: { signal },
             }),
-        !data.runTimeline && data.targetId
+        data.targetId
           ? client.footprintProviderTotals.get({
               query: { targetId: data.targetId, ...(data.providerCursor ? { cursor: data.providerCursor } : {}) },
               fetch: { signal },
@@ -109,7 +109,7 @@ type Mutation =
   | { action: 'replace'; id: string; body: Omit<EntryInput, 'originId'> & { revision: number } }
   | { action: 'retire'; id: string; revision: number }
   | { action: 'put-provider'; body: ProviderInput }
-  | { action: 'remove-provider'; id: string };
+  | { action: 'remove-provider'; id: string; observedAt: string };
 
 export const changeFootprint = createServerFn({ method: 'POST' })
   .validator((input: { viewer: string; csrfToken: string; key: string; mutation: Mutation }) => {
@@ -145,10 +145,17 @@ export const changeFootprint = createServerFn({ method: 'POST' })
           case 'put-provider':
             return client.footprintProviderTotals.put(command.body, { headers });
           case 'remove-provider':
-            return client.footprintProviderTotals({ id: command.id }).delete(undefined, { headers });
+            return client.footprintProviderTotals({ id: command.id }).delete(undefined, {
+              headers,
+              query: { observedAt: command.observedAt },
+            });
         }
       })();
-      return { saved: !response.error, retryable: response.status >= 500 };
+      return {
+        saved: !response.error,
+        retryable: response.status >= 500,
+        stale: command.action === 'remove-provider' && response.status === 409,
+      };
     } catch {
       return { saved: false, retryable: true };
     }

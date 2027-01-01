@@ -38,6 +38,10 @@ test('an overloaded reader cannot improve the score by losing slow arrivals', as
   const unfinished: Observation = { name: 'open', dueMs: 40, budgetMs: 12, dispatchedMs: 41, completedMs: null };
   expect(scoreJourneys([...rows, unfinished]).open).toEqual({
     offered: 5,
+    dispatched: 3,
+    completed: 2,
+    timedOut: 0,
+    dispatchDelayMs: { p50: 0, p95: 1, p99: 1 },
     unissued: 2,
     unfinished: 1,
     failed: 1,

@@ -52,6 +52,7 @@ function ReleaseFidelitySessionLive({
         ) : (
           <h1 className="text-xl font-semibold">{m.release_fidelity_title({}, o)}</h1>
         )}
+        {acquisition}
         {state === 'signed-out' ? (
           <SpecialistSignIn
             locale={locale}

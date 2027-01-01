@@ -1,7 +1,22 @@
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
+import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 
-export type ReleaseChoice = { id: string; version: string; href?: string | undefined };
+export function buildChannel(channel?: string) {
+  return channel === 'test'
+    ? m.launcher_builds_test()
+    : channel === 'preview'
+      ? m.launcher_builds_preview()
+      : m.launcher_builds_stable();
+}
+
+export type ReleaseChoice = {
+  channel?: string;
+  id: string;
+  version: string;
+  targets?: readonly string[];
+  href?: string | undefined;
+};
 
 export function ReleaseChoices({ items }: { items: readonly ReleaseChoice[] }) {
   const versions = identityPeers(
@@ -11,7 +26,7 @@ export function ReleaseChoices({ items }: { items: readonly ReleaseChoice[] }) {
   );
   return (
     <ul className="divide-y text-sm">
-      {items.map(({ id, version, href }) => {
+      {items.map(({ id, version, href, targets, channel }) => {
         const peers = versions.get(id);
         const preview = peers && identifierPreview(id, peers);
         return (
@@ -27,7 +42,13 @@ export function ReleaseChoices({ items }: { items: readonly ReleaseChoice[] }) {
             ) : (
               <span>{version}</span>
             )}
-            {preview && <ResourceIdentifier value={id} preview={preview} label={version} />}
+            {preview ? (
+              <ResourceIdentifier value={id} preview={preview} label={version} />
+            ) : (
+              targets && <ResourceIdentifier value={id} label={version} full />
+            )}
+            {channel && <span>{buildChannel(channel)}</span>}
+            {targets && <span className="text-sm text-muted-foreground sm:ms-auto">{targets.join(' · ')}</span>}
           </li>
         );
       })}

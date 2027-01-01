@@ -1,3 +1,4 @@
+import { gameCue } from './game-cue';
 import { Identifier } from './identifier';
 import { importPlatforms, parseInstallSource, type InstallSource } from '@rezics/launcher-contract';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -97,6 +98,7 @@ export function InstanceSubjectField({
         <div className="row-item row-content">
           <div className="row-text">
             <strong>{title ?? 'Linked catalogue entry'}</strong>
+            {selection?.id === value && <bdi className="muted">{gameCue(selection)}</bdi>}
           </div>
           <div className="actions">
             {!title && !offline && (

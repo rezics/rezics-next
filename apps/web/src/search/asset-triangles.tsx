@@ -1,10 +1,11 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { FilterRange } from '@rezics/filter';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import type { AssetInspection } from './asset-result-inspection';
 
 export type ModelReading = {
-  key: string;
+  version: string | null;
   id: string;
   title: string;
   format: string | null;
@@ -88,6 +89,10 @@ export function ModelTriangles({
                     <bdi>{row.title}</bdi>
                   </a>
                   <span className="block">
+                    {row.title === current.title && row.title === previous.title && (
+                      <bdi>{shortenIdentifier(row.id, [current.id, previous.id])} · </bdi>
+                    )}
+                    {row.version && !row.title.includes(row.version) && <bdi>{row.version} · </bdi>}
                     {m.asset_inspect_revision({ revision: row.revision }, options)}
                     {previous.format !== current.format && row.format && (
                       <>

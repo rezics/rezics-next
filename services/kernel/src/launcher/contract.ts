@@ -198,6 +198,116 @@ export const extensionHistoryEntry = t.Object(
   },
   closed,
 );
+export const observationStages = [
+  'impression',
+  'wishlist',
+  'download',
+  'downloaded',
+  'verified',
+  'first-launch',
+  'retry',
+  'download-error',
+  'verification-error',
+  'launch-error',
+  'update-error',
+  'recovered',
+] as const;
+const observationTarget = {
+  ...releaseReference.properties,
+  ...nativeBuildFields,
+  day: t.String({ pattern: `^[0-9]{4}-[0-9]{2}-[0-9]{2}${end}` }),
+};
+export const gameObservation = t.Object(
+  {
+    ...observationTarget,
+    consent: t.Literal(true),
+    stages: t.Array(t.Enum(observationStages), { minItems: 1, maxItems: observationStages.length, uniqueItems: true }),
+  },
+  closed,
+);
+export const observationReceipt = t.Object({ accepted: t.Literal(true) }, closed);
+export const insightsQuery = t.Object(observationTarget, closed);
+export const minimumAccounts = 5;
+export const gameInsights = t.Object(
+  {
+    ...observationTarget,
+    subjectId,
+    unit: t.Literal('consenting-account-day'),
+    minimumAccounts: t.Literal(minimumAccounts),
+    stages: t.Array(
+      t.Object(
+        {
+          stage: t.Enum(['participants', ...observationStages] as const),
+          accounts: t.Union([t.Integer({ minimum: minimumAccounts }), t.Null()]),
+        },
+        closed,
+      ),
+      { maxItems: observationStages.length + 1 },
+    ),
+  },
+  closed,
+);
+export type GameObservation = Static<typeof gameObservation>;
+export type InsightsQuery = Static<typeof insightsQuery>;
+export type GameInsights = Static<typeof gameInsights>;
+
+export const channelName = t.Enum(['stable', 'preview', 'test'] as const);
+export const channelReference = t.Object({ packageId, channel: channelName }, closed);
+const channelTarget = {
+  releaseId,
+  rollout: t.Integer({ minimum: 1, maximum: 100 }),
+  compatibilityNotes: t.String({ minLength: 1, maxLength: 1000, pattern: printable }),
+};
+const channelExpected = {
+  ...channelReference.properties,
+  expectedRevision: t.Integer({ minimum: 0, maximum: 2147483646 }),
+};
+export const channelChange = t.Union([
+  t.Object({ ...channelExpected, action: t.Literal('promote'), ...channelTarget }, closed),
+  t.Object({ ...channelExpected, action: t.Enum(['pause', 'rollback'] as const) }, closed),
+]);
+export const gameChannel = t.Object(
+  {
+    ...channelReference.properties,
+    ...channelTarget,
+    revision: t.Integer({ minimum: 1 }),
+    paused: t.Boolean(),
+    previousReleaseId: t.Optional(releaseId),
+  },
+  closed,
+);
+export type ChannelChange = Static<typeof channelChange>;
+export type GameChannel = Static<typeof gameChannel>;
+export const studioMember = t.Object(
+  {
+    accountId: subjectId,
+    subjectId,
+    publisher: packageFields.publisher,
+    role: t.Enum(['submitter', 'analyst', 'producer', 'remove'] as const),
+  },
+  closed,
+);
+export const studioBinding = t.Object(
+  {
+    ...releaseReference.properties,
+    subjectId,
+    previousSubjectId: t.Union([subjectId, t.Null()]),
+  },
+  closed,
+);
+export const reviewRecord = t.Object(
+  {
+    id: subjectId,
+    decision: t.Enum(['approved', 'bound', 'curated'] as const),
+    reviewedAt: t.String(),
+    subjectId: t.Union([subjectId, t.Null()]),
+    previousSubjectId: t.Union([subjectId, t.Null()]),
+  },
+  closed,
+);
+export type StudioMember = Static<typeof studioMember>;
+export type StudioBinding = Static<typeof studioBinding>;
+
 export const reasonInput = t.Object(
   { reason: t.String({ minLength: 1, maxLength: 1000, pattern: printable }) },
   closed,
@@ -213,7 +323,12 @@ export const reportResolution = t.Object(
 );
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
 export const packageQuery = t.Object(
-  { kind: packageKind, q: t.Optional(t.String({ maxLength: 160, pattern: printable })), cursor },
+  {
+    kind: packageKind,
+    subjectId: t.Optional(subjectId),
+    q: t.Optional(t.String({ maxLength: 160, pattern: printable })),
+    cursor,
+  },
   closed,
 );
 export const releaseQuery = t.Object({ cursor }, closed);
@@ -221,10 +336,20 @@ export const releaseQuery = t.Object({ cursor }, closed);
 const handoffReferenceFields = { packageId, releaseId, subjectId };
 const handoffSelectionFields = {
   version,
-  artifacts: t.Array(t.Object({ ...nativeBuildFields, ...artifactIdentityFields }, closed), {
-    minItems: 1,
-    maxItems: 4,
-  }),
+  artifacts: t.Array(
+    t.Object(
+      {
+        ...nativeBuildFields,
+        ...artifactIdentityFields,
+        payload: t.Optional(t.Object(artifactIdentityFields, closed)),
+      },
+      closed,
+    ),
+    {
+      minItems: 1,
+      maxItems: 4,
+    },
+  ),
 };
 export const handoffCreateInput = t.Object({ subjectId, version }, closed);
 export const handoffSelection = t.Object(handoffSelectionFields, closed);
@@ -254,6 +379,8 @@ export function launcherRouteSchemas() {
       {
         ...releaseFields,
         compatibility: t.Object({ kind: t.Literal('native-game') }, closed),
+        channel: t.Optional(channelName),
+        changes: t.Optional(t.String({ minLength: 1, maxLength: 2048, pattern: printable })),
         requires: t.Tuple([]),
         provenance: t.Object(
           {
@@ -278,6 +405,8 @@ export function launcherRouteSchemas() {
                   closed,
                 ),
               ),
+
+              payload: t.Optional(t.Object(downloadFields, closed)),
             },
             closed,
           ),
@@ -287,10 +416,18 @@ export function launcherRouteSchemas() {
       closed,
     );
     const catalogueRelease = t.Union([addonRelease, nativeGameRelease, catalogueExtension]);
+    const gameSubmission = t.Object(
+      {
+        package: t.Object({ ...packageFields, kind: t.Literal('native-game'), subjectId }, closed),
+        release: nativeGameRelease,
+      },
+      closed,
+    );
     const publishedRelease = t.Object(
       {
         package: t.Object({ ...packageFields, kind: t.Union([...standardKinds]) }, closed),
         release: t.Union([addonRelease, nativeGameRelease]),
+        submittedBy: t.Optional(subjectId),
       },
       closed,
     );
@@ -301,7 +438,14 @@ export function launcherRouteSchemas() {
     });
     const handoffTicket = t.Object({ ticket }, closed);
     const handoffResolveInput = t.Object({ ...handoffReferenceFields, ticket }, closed);
-    return { catalogueRelease, nativeGameRelease, publishedRelease, handoffTicket, handoffResolveInput };
+    return {
+      catalogueRelease,
+      nativeGameRelease,
+      gameSubmission,
+      publishedRelease,
+      handoffTicket,
+      handoffResolveInput,
+    };
   });
 }
 
@@ -317,6 +461,7 @@ export type LauncherPackage = Static<typeof cataloguePackage>;
 export type LauncherRelease = Static<LauncherRouteSchemas['catalogueRelease']>;
 export type NativeGameRelease = Static<LauncherRouteSchemas['nativeGameRelease']>;
 export type LauncherReleaseReference = Static<typeof releaseReference>;
+export type StudioSubmission = Static<LauncherRouteSchemas['gameSubmission']>;
 export type PublishLauncherRelease = Static<LauncherRouteSchemas['publishedRelease']>;
 export type LauncherHandoffProof = Static<typeof handoffProof>;
 export type LauncherHandoffResolveInput = Static<LauncherRouteSchemas['handoffResolveInput']>;

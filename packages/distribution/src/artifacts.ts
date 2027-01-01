@@ -166,7 +166,13 @@ export function groupArtifacts(
 export type ArtifactRequest = { signal?: AbortSignal | undefined; fetcher?: typeof fetch | undefined };
 
 /** Keep signed redirects private. An offset opts in to range handling, including a 416 response. */
-async function openArtifact(source: ArtifactSource, fetcher: typeof fetch, signal: AbortSignal, offset?: number) {
+async function openArtifact(
+  source: ArtifactSource,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+  offset?: number,
+  end?: number,
+) {
   let url = new URL(source.url);
   for (let hop = 0; hop < 6; hop++) {
     signal.throwIfAborted();
@@ -177,7 +183,10 @@ async function openArtifact(source: ArtifactSource, fetcher: typeof fetch, signa
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
       ...(offset !== undefined && {
-        headers: { 'Accept-Encoding': 'identity', ...(offset > 0 && { Range: `bytes=${offset}-` }) },
+        headers: {
+          'Accept-Encoding': 'identity',
+          ...((offset > 0 || end !== undefined) && { Range: `bytes=${offset}-${end === undefined ? '' : end - 1}` }),
+        },
       }),
     });
     if (!response.redirected) {
@@ -307,7 +316,7 @@ export type ResumableArtifactFile = {
   reset(): Promise<void>;
 };
 
-function responseWindow(response: Response, offset: number, size: number) {
+function responseWindow(response: Response, offset: number, size: number, stop?: number) {
   // HTTP ranges count representation bytes. Fetch may otherwise transparently decode them.
   const encoding = response.headers.get('content-encoding');
   if (encoding !== null && encoding.toLowerCase() !== 'identity') return;
@@ -316,12 +325,13 @@ function responseWindow(response: Response, offset: number, size: number) {
   let end = size;
   if (response.status === 206) {
     const match = /^bytes (\d+)-(\d+)\/(\d+)$/iu.exec(range ?? '');
-    if (!offset || !match || Number(match[1]) !== offset || Number(match[3]) !== size) return;
+    if ((!offset && stop === undefined) || !match || Number(match[1]) !== offset || Number(match[3]) !== size) return;
     start = offset;
     const last = Number(match[2]);
     if (!Number.isSafeInteger(last) || last < start || last >= size) return;
     end = last + 1;
   } else if (response.status !== 200 || range !== null) return;
+  if (stop !== undefined && (response.status !== 206 || end > stop)) return;
   const length = response.headers.get('content-length');
   if (length !== null && (!/^\d+$/u.test(length) || Number(length) !== end - start)) return;
   return { start, end };
@@ -334,6 +344,7 @@ async function receiveWindow(
   offset: number,
   file: ResumableArtifactFile,
   options: ArtifactRequest,
+  end?: number,
 ) {
   const idle = new AbortController();
   const signal = options.signal ? AbortSignal.any([idle.signal, options.signal]) : idle.signal;
@@ -353,8 +364,8 @@ async function receiveWindow(
     }
   }
 
-  const response = await receive(() => openArtifact(source, options.fetcher ?? fetch, signal, offset));
-  const window = responseWindow(response, offset, size);
+  const response = await receive(() => openArtifact(source, options.fetcher ?? fetch, signal, offset, end));
+  const window = responseWindow(response, offset, size, end);
   if (!window || !response.body) {
     await response.body?.cancel().catch(() => {});
     return;
@@ -389,6 +400,42 @@ async function receiveWindow(
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+/** Fill a gap before a reusable run. A failed range leaves the prefix available to resumeArtifact.
+ * This is only a transport step. The caller must still verify the complete file before using it. */
+export async function fillArtifactGap(
+  artifact: PublishedArtifact,
+  options: ArtifactRequest,
+  file: ResumableArtifactFile,
+  end: number,
+) {
+  if (
+    !Number.isSafeInteger(end) ||
+    end > artifact.size ||
+    !Number.isSafeInteger(file.bytes) ||
+    file.bytes < 0 ||
+    file.bytes > end
+  )
+    throw new Error('Invalid game file range.');
+  for (const source of artifactSources(artifact)) {
+    let short = 0;
+    while (file.bytes < end) {
+      options.signal?.throwIfAborted();
+      try {
+        const window = await receiveWindow(source, artifact.size, file.bytes, file, options, end);
+        if (!window) break;
+        short = window.end - window.start < 64 * 1024 ? short + 1 : 0;
+        if (short >= 8) break;
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        if (!(error instanceof ArtifactVerificationError)) throw error;
+        break;
+      }
+    }
+    if (file.bytes === end) return true;
+  }
+  return false;
 }
 
 /** Stream an exact reviewed artifact into persistent staging. Only a whole-file verification can finish. */

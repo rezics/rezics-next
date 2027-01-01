@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import { formatSize } from './file-size';
 import { artifactSources } from '@rezics/distribution/artifacts';
 import type {
@@ -108,6 +109,7 @@ export function OpenSourceReleaseReviewView({
   }, [focusHeading]);
   const source = useAction();
   const reviewed = review.pending || review.error ? undefined : review.data;
+  const t = useGameText();
   const retained = reviewed?.retainedBytes ?? 0;
 
   return (
@@ -128,7 +130,7 @@ export function OpenSourceReleaseReviewView({
           )}
           <ReviewDetail label="Publisher">{reviewed.package.publisher}</ReviewDetail>
           <ReviewDetail label="Release">
-            {reviewed.release.version} · <bdi>{reviewed.release.id}</bdi>
+            {reviewed.release.version} · {reviewed.release.channel ?? 'stable'} · <bdi>{reviewed.release.id}</bdi>
           </ReviewDetail>
           <ReviewDetail label="Compatible build">
             {openSourceTarget(reviewed.artifact)} · {formatSize(reviewed.artifact.size)}
@@ -144,6 +146,11 @@ export function OpenSourceReleaseReviewView({
             )}
           </ReviewDetail>
           <ReviewDetail label="Declared source licence">{reviewed.release.provenance.license}</ReviewDetail>
+          {reviewed.release.changes && (
+            <ReviewDetail label="Release notes" wide>
+              {reviewed.release.changes}
+            </ReviewDetail>
+          )}
           <ReviewDetail label="Source repository" wide>
             {reviewed.release.provenance.repository}
           </ReviewDetail>
@@ -176,8 +183,29 @@ export function OpenSourceReleaseReviewView({
         </dl>
       )}
       <Failure error={source.error} />
+      {reviewed?.local && (
+        <p role="status">
+          {reviewed.local === 'archived'
+            ? t(
+                'This game is archived. Open Archived instances to restore it without downloading.',
+                '游戏已归档，请打开归档列表恢复，无需下载。',
+                '遊戲已封存，請開啟封存清單復原，無需下載。',
+              )
+            : reviewed.local === 'cleanup'
+              ? t(
+                  'Finish cleanup in Archived instances before reinstalling.',
+                  '请在归档列表完成清理再重新安装。',
+                  '請先在封存清單完成清理再重新安裝。',
+                )
+              : t(
+                  'Reinstall this release alongside the saved files. Existing files will not be replaced.',
+                  '重新安装此版本并保留存档。已有文件不会被替换。',
+                  '重新安裝此版本並保留存檔。已有檔案不會被取代。',
+                )}
+        </p>
+      )}
       <PackageInstallControls
-        revision={reviewed?.revision}
+        revision={reviewed?.local === 'archived' || reviewed?.local === 'cleanup' ? undefined : reviewed?.revision}
         {...(reviewed && { space: reviewed.space })}
         gameDownload={{ retainedBytes: retained, complete: retained > 0 && retained === reviewed?.artifact.size }}
         install={install}

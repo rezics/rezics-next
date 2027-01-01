@@ -121,6 +121,7 @@ export function KnowledgeNavigationRoute({
   const operations = useMemo<KnowledgeNavigationOperations>(
     () => ({
       canCreateChild,
+      canOpenLinkedPages: readDocument === 'available' && outline === 'available',
       ...(notebookId === undefined &&
       subjectId === undefined &&
       outline === 'available' &&
@@ -446,8 +447,8 @@ export function KnowledgeNavigationRoute({
   );
   if (!attached) return navigation;
   return (
-    <section className="min-w-0 space-y-3" aria-label={m.rw_knowledge_notebooks({}, { locale })}>
-      <h2 className="text-base font-semibold">{m.rw_knowledge_notebooks({}, { locale })}</h2>
+    <section className="min-w-0 space-y-3" aria-label={m.rw_knowledge_writing({}, { locale })}>
+      <h2 className="text-base font-semibold">{m.rw_knowledge_writing({}, { locale })}</h2>
       {navigation}
     </section>
   );

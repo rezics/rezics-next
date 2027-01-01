@@ -421,6 +421,21 @@ test('The subject read returns a bounded preview without unproved public relatio
   expect(answer.subject.relationCounts).toEqual({});
 });
 
+test('One public credit head resolves beyond the preview and preserves the exact character key', async () => {
+  for (const [target, key, statement] of [
+    [people[12], people[0], voiceIds[12]],
+    [people[0], people[1], voiceIds[0]],
+    [people[0], people[2], voiceIds[1]],
+  ]) {
+    const page = await call(
+      'GET',
+      `/v1/subjects/${work}/relations?property=wdt%3AP725&target=${target}&key=${key}&limit=32`,
+    );
+    expect(page.relations).toEqual([expect.objectContaining({ target, statement: expect.objectContaining({ id: statement }) })]);
+    expect(page.next).toBeNull();
+  }
+});
+
 test('A forward relation page orders, filters and continues across all relations without unproved counts', async () => {
   const appearance = await pageAll('ex:appearance');
   expect(appearance).not.toHaveProperty('count');

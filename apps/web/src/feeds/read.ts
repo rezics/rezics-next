@@ -12,6 +12,7 @@ import {
   mergePages,
   scopedFeed,
   type BookPosition,
+  type GamePosition,
   type FeedDefinition,
   type FeedPage,
   type FeedSource,
@@ -37,7 +38,7 @@ function checkAccess(status: number) {
 }
 
 type Page = { sources: FeedSource[]; next: string | null };
-type Population = Exclude<keyof Frontier, 'books'>;
+type Population = Exclude<keyof Frontier, 'books' | 'games'>;
 const label = (value?: LibraryLabel) => (typeof value === 'string' ? value : value?.value)?.trim();
 
 function fromSubject(
@@ -171,8 +172,11 @@ export async function readFeedPage(
     return true;
   }
   const pages: { key: Population; feed: FeedDefinition; read: Promise<Page> }[] = [];
-  // A feed can take books from exactly one population. Other populations keep their own position.
+  // Each work kind belongs to one population. A mixed feed can hold both independently.
   const books = selected?.sources.includes('books') ? 'members' : 'follows';
+  const games = selected?.sources.includes('games') ? 'members' : 'follows';
+  if (cursor.games && (preview || !feed.sources.includes('games') || cursor[games] === null))
+    throw new StaleCursorError();
   if (cursor.books && (preview || !feed.sources.includes('books') || cursor[books] === null))
     throw new StaleCursorError();
   const size = preview ? 12 : feed.events.some((event) => event === 'updates' || event === 'releases') ? 4 : 8;
@@ -220,7 +224,7 @@ export async function readFeedPage(
   const onPartial = () => {
     page.partial = true;
   };
-  const work: Array<{ source: FeedSource; rule: FeedDefinition; position?: BookPosition }> = [];
+  const work: Array<{ source: FeedSource; rule: FeedDefinition; position?: BookPosition | GamePosition }> = [];
   for (const [index, result] of results.entries()) {
     const { key, feed: rule } = pages[index]!;
     if (result.status === 'rejected') {
@@ -230,16 +234,19 @@ export async function readFeedPage(
     }
     next[key] = result.value.next;
     const unique = new Map(result.value.sources.map((source) => [source.kind + ':' + source.id, source]));
-    const pending = key === books ? cursor.books : undefined;
-    if (pending) {
+    const pending = [
+      ...(key === books ? cursor.books ?? [] : []),
+      ...(key === games ? cursor.games ?? [] : []),
+    ];
+    if (pending.length) {
       const admitted = new Set(
         [...unique.values()].filter((item) => item.kind === 'subject').map((item) => positionKey(item.id)),
       );
       if (pending.some(({ source }) => !admitted.has(source))) throw new StaleCursorError();
     }
     for (const source of unique.values()) {
-      const position = pending?.find((item) => source.kind === 'subject' && positionKey(source.id) === item.source);
-      if (pending && !position) continue;
+      const position = pending.find((item) => source.kind === 'subject' && positionKey(source.id) === item.source);
+      if (pending.length && !position) continue;
       work.push({
         source: { ...source, via: [key === 'members' ? 'collection' : 'following'] },
         rule,
@@ -247,7 +254,7 @@ export async function readFeedPage(
       });
     }
   }
-  if (cursor.books && page.partial) throw new Error('Feed sources unavailable');
+  if ((cursor.books || cursor.games) && page.partial) throw new Error('Feed sources unavailable');
   for (let index = 0; index < work.length; index += 2) {
     signal.throwIfAborted();
     const rows = await Promise.all(
@@ -289,22 +296,29 @@ export async function readFeedPage(
           page.partial = true;
           continue;
         }
-        if (result.value.next) (next.books ??= []).push(result.value.next);
-        for (const { credits, ...entry } of result.value.entries) {
+        if (result.value.next) {
+          if ('versions' in result.value.next) (next.games ??= []).push(result.value.next);
+          else (next.books ??= []).push(result.value.next);
+        }
+        for (const { credits, publication, ...entry } of result.value.entries) {
           // Channel reads check the actual author ID. Discussion subjects and Realms are context only.
           const roles = entry.event === 'posts' || entry.event === 'replies' ? ['author' as const] : credits;
-          const source = roles ? { ...row.current, credits: roles } : row.current;
+          const source = {
+            ...row.current,
+            ...(roles ? { credits: roles } : {}),
+            ...(publication ? { publication } : {}),
+          };
           page.entries.push({ ...entry, source });
         }
       }
     }
   }
   signal.throwIfAborted();
-  if (next.books) {
-    // Hold the original Follow or Collection page until all of its books finish.
-    const held = cursor[books];
-    if (held) next[books] = held;
-    else delete next[books];
+  for (const [kind, population] of [['books', books], ['games', games]] as const) {
+    if (!next[kind]) continue;
+    const held = cursor[population];
+    if (held) next[population] = held;
+    else delete next[population];
   }
   return { ...mergePages([page]), next: Object.values(next).some(Boolean) ? next : null };
 }

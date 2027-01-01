@@ -28,8 +28,7 @@ export const gameFootprintsCommands = {
         throw new Error('Choose an absolute .jsonl destination for the footprints export.');
       }
       const file = resolve(path);
-      await core.exportFootprints(file, false);
-      return { value: { file } };
+      return { value: { file, ...(await core.exportFootprints(file, false)) } };
     },
   },
 } satisfies PluginAutomationHandlers<'game-footprints', FootprintsPort>;
@@ -47,9 +46,7 @@ export function gameFootprintsDesktop(
         defaultPath: 'rezics-footprints.jsonl',
         filters: [{ name: 'REZICS Footprints', extensions: ['jsonl'] }],
       });
-      if (!destination) return false;
-      await core.exportFootprints(destination);
-      return true;
+      return destination ? core.exportFootprints(destination) : null;
     },
   };
 }

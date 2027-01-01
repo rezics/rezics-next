@@ -284,6 +284,11 @@ export const Overview: Story = {
   },
 };
 
+export const GameSandbox: Story = {
+  name: 'Light the five lamps offline and replay the results',
+  render: () => <StudioPage path="/studio?section=game" />,
+};
+
 export const ResumeDiscussion: Story = {
   name: 'Return to a private discussion after a browser restore',
   render: () => <StudioPage />,

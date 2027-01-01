@@ -1,12 +1,48 @@
 import { useQueryClient, useSuspenseQuery, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { returnedLink, returnNeighbors } from '../../../shell/list-return';
 import type { AccountView } from '../../../features/pages/account-profile-reading';
 import { profileQuery, type ProfileSelection } from '../../../features/pages/agent-queries';
 import { useProfileReading } from '../reader-presentation/adapter';
 
 type Withdrawal = { state: 'preparing' } | { state: 'unavailable'; retry: () => void };
+
+type ReturnPoint = { account: string; paths: string[] };
+
+function collectionLinks() {
+  const section = document.querySelector<HTMLElement>('[data-slot="account-collections"]');
+  const links = [...(section?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])].filter(
+    (link) =>
+      link.origin === document.location.origin &&
+      /^\/[^/]+\/collections\/[^/]+$/.test(link.pathname) &&
+      link.tabIndex >= 0 &&
+      !link.closest('[hidden], [inert], [aria-disabled="true"]'),
+  );
+  return { section, links };
+}
+
+function collectionReturnPoint(account: string): ReturnPoint | undefined {
+  const { links } = collectionLinks();
+  const active = links.find((link) => link === document.activeElement);
+  if (!active) return;
+  const paths = links.map((link) => link.pathname);
+  return { account, paths: [active.pathname, ...returnNeighbors(paths, active.pathname)] };
+}
+
+function restoreCollection(point: ReturnPoint) {
+  if (document.activeElement !== document.body && document.activeElement !== document.documentElement) return;
+  const { section, links } = collectionLinks();
+  const link = returnedLink(links, point.paths, (item) => item.pathname);
+  const target = link ?? section?.querySelector('h2') ?? document.querySelector<HTMLElement>(
+    '[data-slot="agent-header"] h1, [data-slot="view-heading"] h1',
+  );
+  if (!target) return;
+  if (!link) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: link ? 'center' : 'start', inline: 'nearest' });
+}
 
 /** The overview and the named window can both outlive their public listing in browser history. */
 export function usePublicProfileVisit(selection: ProfileSelection<Exclude<AccountView, 'overview' | 'realms'>>) {
@@ -21,7 +57,25 @@ export function usePublicProfileVisit(selection: ProfileSelection<Exclude<Accoun
   const queryIdentity = JSON.stringify(query.queryKey);
   const router = useRouter();
   const client = useQueryClient();
-  const [withdrawal, setWithdrawal] = useState<Withdrawal>();
+  const [stage, setWithdrawal] = useState<Withdrawal | { state: 'published'; minimum: number }>();
+  // Query may notify the mounted observer after the loader commits. Wait for that publication or a later one.
+  const latest = stage?.state === 'published' && client.getQueryState(query.queryKey);
+  const withdrawal: Withdrawal | undefined = stage?.state !== 'published'
+    ? stage
+    : latest && latest.dataUpdateCount >= stage.minimum && latest.data === data
+      ? undefined
+      : { state: 'preparing' };
+  const point = useRef<ReturnPoint | undefined>(undefined);
+  const account = data.kind === 'page' ? data.page.account?.id : undefined;
+  const mountedAccount = useRef(account);
+  useLayoutEffect(() => {
+    mountedAccount.current = account;
+    if (stage?.state !== 'published' || withdrawal) return;
+    const origin = point.current;
+    point.current = undefined;
+    setWithdrawal(undefined);
+    if (origin && origin.account === account) restoreCollection(origin);
+  }, [stage, account, withdrawal]);
   useLayoutEffect(() => {
     setWithdrawal(undefined);
     const queryKey: QueryKey = JSON.parse(queryIdentity);
@@ -48,7 +102,7 @@ export function usePublicProfileVisit(selection: ProfileSelection<Exclude<Accoun
           !current.isInvalidated &&
           current.dataUpdateCount > previous
         ) {
-          setWithdrawal(undefined);
+          setWithdrawal({ state: 'published', minimum: current.dataUpdateCount });
           return;
         }
       } catch {
@@ -57,19 +111,31 @@ export function usePublicProfileVisit(selection: ProfileSelection<Exclude<Accoun
       if (attempt === revision) setWithdrawal({ state: 'unavailable', retry: refresh });
     };
     const hide = (event: PageTransitionEvent) => {
-      if (event.isTrusted && event.persisted) withhold();
+      if (!event.isTrusted || !event.persisted) return;
+      const owner = mountedAccount.current;
+      point.current = owner && (!view || view === 'collections') ? collectionReturnPoint(owner) : undefined;
+      withhold();
+      void client.cancelQueries({ queryKey, exact: true });
     };
     const show = (event: PageTransitionEvent) => {
       if (event.isTrusted && event.persisted) void refresh();
     };
+    const cancelFocus = () => { point.current = undefined; };
+    document.addEventListener('pointerdown', cancelFocus, true);
+    document.addEventListener('keydown', cancelFocus, true);
+    document.addEventListener('focusin', cancelFocus, true);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', show);
     return () => {
       revision++;
+      cancelFocus();
+      document.removeEventListener('pointerdown', cancelFocus, true);
+      document.removeEventListener('keydown', cancelFocus, true);
+      document.removeEventListener('focusin', cancelFocus, true);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', show);
     };
-  }, [client, queryIdentity, router]);
+  }, [client, queryIdentity, router, view]);
   useEffect(() => {
     if (view !== 'collections' && view !== 'discussion' && view !== 'posts' && view !== 'reviews') return;
     // Cursor coordinates survive. Predecessor response bodies must leave the cache on departure.

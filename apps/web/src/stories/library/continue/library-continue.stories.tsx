@@ -1,3 +1,4 @@
+import { ReadingLayoutContext } from '../../../books/reader/reading-layout';
 import { openReaderPanel } from '../../support/reader-panel';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -29,7 +30,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function readingPage(work?: { id: string; label: string }, hash = '') {
+function readingPage(work?: { id: string; label: string }, hash = '', firstCheckpoint?: 'updated' | 'slow') {
   return (
     <PageStory
       visitor="Signed In"
@@ -37,7 +38,7 @@ function readingPage(work?: { id: string; label: string }, hash = '') {
       credentialMode="session"
       path={'/library/continue' + hash}
       prepareFixture={() => {
-        const closeChapter = prepareReadingShelf(false, 'short');
+        const closeChapter = prepareReadingShelf(false, 'short', firstCheckpoint);
         const closeSession = prepareIndependentSession('measures', work);
         return () => {
           closeChapter();
@@ -78,6 +79,20 @@ export const Reread: Story = {
   play: async ({ canvas }) => {
     await canvas.findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ });
   },
+};
+
+export const ChapterOnlyOnAnotherDevice: Story = {
+  name: 'Another device saves a passage after the chapter list loads',
+  parameters,
+  render: () => readingPage(undefined, '', 'updated'),
+};
+
+export const TurnBeforeRestore: Story = {
+  name: 'Turn a page while the saved passage loads',
+  parameters,
+  render: () => (
+    <ReadingLayoutContext value={{ mode: 'paged' }}>{readingPage(undefined, '', 'slow')}</ReadingLayoutContext>
+  ),
 };
 
 export const KeepSavedPassage: Story = {

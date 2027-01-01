@@ -1,5 +1,5 @@
 -- unbound: one Global exact immutable release key.
-SELECT package_id, id, version, compatibility::text AS compatibility, artifact_url,
+SELECT package_id, id, version, channel, changes, compatibility::text AS compatibility, artifact_url,
        artifact_mirrors::text AS artifact_mirrors,
        artifact_size::text AS artifact_size, artifact_sha256, requirements::text AS requirements,
        provenance::text AS provenance, artifacts::text AS artifacts, extension::text AS extension

@@ -3,7 +3,10 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import type { EditableCollectionPage } from '../src/library/collections/reader/collection-load';
 import type { CollectionPublicContext } from '../src/library/collections/reader/collection-public-document';
-import type { CollectionExportCapture, CollectionExportFormat } from '../src/library/collections/reader/collection-export-request';
+import type {
+  CollectionExportCapture,
+  CollectionExportFormat,
+} from '../src/library/collections/reader/collection-export-request';
 
 function deferred() {
   let resolve!: () => void;
@@ -326,6 +329,48 @@ test('a replacement public Collection export stays usable while retired clipboar
     await act(async () => writes.at(-1)!.work.resolve());
     expect(status()).toBe(m.library_collection_export_markdown_copied({}, localeOptions()));
     expect(fetch).not.toHaveBeenCalled();
+
+    const builtin = {
+      id: 'everything',
+      title: 'Everything',
+      description: null,
+      curator: null,
+      curatorAccountId: 'viewer',
+      builtinKind: 'everything' as const,
+      members: [],
+      preparing: false,
+      unavailable: false,
+      retryAfterMs: 0,
+      next: null,
+      revision: 0,
+      provenance: {
+        mode: 'session' as const,
+        viewerId: 'viewer',
+        request: JSON.stringify(['page', 'everything', null, false, [], null]),
+        logicalBuiltin: { id: 'everything', curatorAccountId: 'viewer', builtin: { kind: 'everything' as const } },
+      },
+    };
+    const showBuiltin = (sessionViewer: string, next: string | null) =>
+      act(async () => {
+        root.render(
+          <CollectionExport
+            page={{ ...builtin, next }}
+            context={context}
+            sessionViewer={sessionViewer}
+            request={request}
+          />,
+        );
+      });
+    await showBuiltin('other', null);
+    expect(download()).toBeUndefined();
+    await showBuiltin('viewer', 'next');
+    expect(download().disabled).toBe(false);
+    expect(copy()).toBeUndefined();
+    expect(host.textContent).toContain(m.library_collection_export_dynamic_pages({}, localeOptions()));
+    await showBuiltin('viewer', null);
+    expect(markdown()).toBeUndefined();
+    await act(async () => download().click());
+    expect(request.mock.calls.at(-1)![0]).toMatchObject({ dynamic: true, revision: 0, population: [] });
   } finally {
     await act(async () => root.unmount());
     host.remove();

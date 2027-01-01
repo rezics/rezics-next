@@ -1,4 +1,6 @@
 import type { PoolClient } from 'pg';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import revision from './asset-revision.sql';
 import { ProblemError } from '../http/problem-error.ts';
 import {
   shopChunkBytes,
@@ -17,6 +19,9 @@ type Entry = {
   stamp: string;
   accepted: string[];
   withdrawn: boolean;
+  replaces_id: string | null;
+  reviewed_at: Date | null;
+  review_note: string | null;
 };
 const missing = (): never => {
   throw new ProblemError('not_found');
@@ -48,6 +53,7 @@ async function progress(tx: PoolClient, bookId: string, inventory: Inventory, ro
   const files = result.rows;
   const ready =
     !withdrawn &&
+    !row.reviewed_at &&
     proposal.creators.every((c) => accepted.includes(c.accountId)) &&
     proposal.files.every((file) =>
       files.some((part) => part.sha256 === file.sha256 && Number(part.received) === file.size),
@@ -62,6 +68,8 @@ async function progress(tx: PoolClient, bookId: string, inventory: Inventory, ro
     withdrawn,
     files,
     ready,
+    ...(row.replaces_id ? { replaces: row.replaces_id } : {}),
+    ...(row.reviewed_at ? { review: { at: row.reviewed_at.toISOString(), changes: row.review_note } } : {}),
   };
 }
 
@@ -73,7 +81,7 @@ export async function listSubmissions(
   before?: string,
 ): Promise<SubmissionPage> {
   const result = await tx.query<Entry>(
-    `SELECT submission_id,owner_id,proposal,stamp,accepted,withdrawn
+    `SELECT submission_id,owner_id,proposal,stamp,accepted,withdrawn,replaces_id,reviewed_at,review_note
     FROM commerce.test_asset_submission WHERE book_id=$1 AND creators @> ARRAY[$2::uuid]
     AND ($3::uuid IS NULL OR submission_id<$3) AND NOT withdrawn ORDER BY submission_id DESC LIMIT 13`,
     [bookId, actor, before ?? null],
@@ -95,7 +103,7 @@ export async function updateSubmission(
   const { submissionId } = command;
   const key = [bookId, submissionId];
   const result = await tx.query<Entry>(
-    `SELECT submission_id,owner_id,proposal,stamp,accepted,withdrawn
+    `SELECT submission_id,owner_id,proposal,stamp,accepted,withdrawn,replaces_id,reviewed_at,review_note
     FROM commerce.test_asset_submission WHERE book_id=$1 AND submission_id=$2 FOR UPDATE`,
     key,
   );
@@ -113,11 +121,23 @@ export async function updateSubmission(
     const stamp = submissionStamp(bookId, inventory, proposal);
     if (row) {
       if (row.withdrawn) return missing();
-      if (row.owner_id !== actor || stamp !== row.stamp) return conflict('Choose a new submission ID.');
+      if (row.owner_id !== actor || stamp !== row.stamp || row.replaces_id !== (command.replaces ?? null))
+        return conflict('Choose a new submission ID.');
       return progress(tx, bookId, inventory, row);
     }
     if (inventory.offers.some((offer) => offer.id === proposal.id))
       return conflict('Publish a new version with a new offer ID.');
+    if (command.replaces) {
+      const prior = await tx.query(
+        revision.sql,
+        nativeQueryValues(revision, {
+          book: bookId,
+          owner: actor,
+          previous: command.replaces,
+        }),
+      );
+      if (!prior.rowCount) return conflict('Choose an open change request with no current revision.');
+    }
     const capacity = proposal.files.reduce((sum, file) => sum + file.size, 0);
     const reserved = (
       await tx.query<{ total: string; items: number }>(
@@ -130,9 +150,18 @@ export async function updateSubmission(
     const accepted = [actor];
     await tx.query(
       `INSERT INTO commerce.test_asset_submission
-     (book_id,submission_id,owner_id,proposal,stamp,creators,accepted,capacity)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [...key, actor, JSON.stringify(proposal), stamp, proposal.creators.map((c) => c.accountId), accepted, capacity],
+     (book_id,submission_id,owner_id,proposal,stamp,creators,accepted,capacity,replaces_id)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [
+        ...key,
+        actor,
+        JSON.stringify(proposal),
+        stamp,
+        proposal.creators.map((c) => c.accountId),
+        accepted,
+        capacity,
+        command.replaces ?? null,
+      ],
     );
     return progress(tx, bookId, inventory, {
       submission_id: submissionId,
@@ -141,6 +170,9 @@ export async function updateSubmission(
       stamp,
       accepted,
       withdrawn: false,
+      replaces_id: command.replaces ?? null,
+      reviewed_at: null,
+      review_note: null,
     });
   }
   if (!row || !row.proposal.creators.some((c) => c.accountId === actor)) return missing();
@@ -156,6 +188,7 @@ export async function updateSubmission(
     row.withdrawn = true;
     return progress(tx, bookId, inventory, row);
   }
+  if (row.reviewed_at) return conflict('Submit changes under a new ID.');
   if (command.kind === 'consent') {
     if (!row.accepted.includes(actor)) {
       await tx.query(

@@ -15,8 +15,7 @@ import { candidateContext } from '../../../subject/candidates';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
-import { ProjectRelease } from '../../../open-source-market/project-release';
-import { projectReleaseHref, type ProjectReleaseData } from '../../../open-source-market/project-release-data';
+import { projectBuildsHref, type ProjectReleaseData } from '../../../open-source-market/project-release-data';
 import { PageStory, PatternStory } from '../../page';
 import { m } from '../../../paraglide/messages.js';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -40,6 +39,7 @@ const selectedBuild: ProjectReleaseData = {
         size: 2097152,
         sha256: 'a13f0d2c'.repeat(8),
         url: 'https://example.invalid/windows.zip',
+        payload: { url: 'https://example.invalid/windows.zip.index', size: 840, sha256: 'b'.repeat(64) },
       },
       {
         platform: 'linux',
@@ -61,12 +61,10 @@ function CurrentVisit({
   context = 'selected',
   state = 'current',
   origin = 'unavailable',
-  launcher,
   correction = 'admitted',
 }: {
   context?: 'selected' | 'global';
   state?: 'current' | 'empty' | 'concealed' | 'withheld' | 'unavailable' | 'destination-unavailable';
-  launcher?: 'unavailable' | 'selected';
   correction?: 'admitted' | 'denied' | 'changed';
   origin?: 'available' | 'unavailable';
 }) {
@@ -116,31 +114,10 @@ function CurrentVisit({
           transport={transport}
           search={async () => []}
           returnTo={returnTo}
-          acquisition={
-            launcher && selected === candidateContext ? (
-              <ProjectRelease
-                context={{ subjectId: visitRelease, subjectType: 'wd:Q20631656', locale }}
-                data={launcher === 'selected' ? selectedBuild : undefined}
-                alternatives={
-                  launcher === 'selected'
-                    ? []
-                    : releases.map(({ id, version }) => ({
-                        id,
-                        version,
-                        href: projectReleaseHref(
-                          subjectHref({ id: visitRelease, label: 'Lantern Bay · 1.2.0 · Windows · 日本語' }, locale),
-                          { packageId, releaseId: id },
-                          new URLSearchParams({ context: selected }).toString(),
-                        ),
-                      }))
-                }
-              />
-            ) : undefined
-          }
         />
       ),
     };
-  }, [launcher, locale, origin, selected, state, correction]);
+  }, [locale, origin, selected, state, correction]);
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell>{content}</AppShell>
@@ -261,12 +238,92 @@ async function checkReleaseChoices({ canvasElement }: { canvasElement: HTMLEleme
   await expect(canvas.getByRole('link', { name: '1.1.0' })).toBeVisible();
 }
 
+function prepareBuilds() {
+  const release = prepareCorrectionVisit();
+  const previous = globalThis.fetch;
+  const project = {
+    id: packageId,
+    title: selectedBuild.title,
+    publisher: selectedBuild.publisher,
+    kind: 'native-game',
+    subjectId: visitRelease,
+    summary: '',
+  };
+  const fetcher = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+    const packages = '/v1/launcher/packages';
+    const path = packages + '/' + packageId;
+    if (url.origin === storyKernelOrigin && url.pathname.startsWith(packages)) {
+      if (url.pathname === packages && url.searchParams.get('subjectId') === visitRelease)
+        return Response.json({ items: [project], nextCursor: null });
+      if (url.pathname === path) return Response.json(project);
+      if (url.pathname === path + '/releases') {
+        if (url.searchParams.get('cursor') === 'older')
+          return Response.json({ items: [selectedBuild.release], nextCursor: null });
+        const items = Array.from({ length: 25 }, (_, i) => ({
+          ...selectedBuild.release,
+          id: 'build-' + (26 - i),
+          artifacts: [selectedBuild.release.artifacts[0]],
+        }));
+        return Response.json({ items, nextCursor: 'older' });
+      }
+      if (url.pathname === path + '/releases/' + selectedBuild.release.id) return Response.json(selectedBuild.release);
+      return Response.json({ code: 'not_found' }, { status: 404 });
+    }
+    return previous(input, init);
+  }) as typeof fetch;
+  globalThis.fetch = fetcher;
+  return () => {
+    if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    release();
+  };
+}
+
+function buildAddress(launcherRelease: string, target?: string) {
+  return projectBuildsHref(subjectHref({ id: visitRelease, label: releaseTitle }, getLocale()), {
+    launcherPackage: packageId,
+    launcherRelease,
+    target,
+  });
+}
+
 export const UnavailableLauncherRelease: Story = {
-  args: { context: 'global', launcher: 'unavailable' },
-  play: checkReleaseChoices,
+  render: () => (
+    <PageStory visitor="Signed Out" prepareFixture={prepareBuilds} path={buildAddress('withdrawn', 'Linux arm64')} />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText(m.launcher_builds_count({ matches: 0, count: 25 }));
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName('next') }));
+    const link = await canvas.findByRole('link', { name: selectedBuild.release.version });
+    const address = new URL(link.getAttribute('href')!, document.baseURI);
+    await expect(address.searchParams.get('launcherRelease')).toBe(selectedBuild.release.id);
+    await expect(address.searchParams.get('after')).toBe('older');
+    await expect(address.searchParams.get('target')).toBe('Linux arm64');
+  },
 };
 
-export const SelectedLauncherRelease: Story = { args: { context: 'global', launcher: 'selected' } };
+export const SelectedLauncherRelease: Story = {
+  parameters: { admitted: ['launcher_release_handoff'] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      prepareSessionOnEntry
+      accountId={catalogueContributor}
+      prepareFixture={prepareBuilds}
+      path={buildAddress(selectedBuild.release.id)}
+    />
+  ),
+};
+
+export const GamePackages: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={prepareBuilds}
+      path={projectBuildsHref(subjectHref({ id: visitRelease, label: releaseTitle }, getLocale()))}
+    />
+  ),
+};
 
 export const LauncherPackagePath: Story = {
   render: () => {

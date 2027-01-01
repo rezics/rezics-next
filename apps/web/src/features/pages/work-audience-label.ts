@@ -36,6 +36,10 @@ const activities = new Map([
   ['recipe.cooking', cooking],
 ]);
 
+export function isPlayingGroup(profile: LibraryProfile, group?: AudienceGroup) {
+  return activities.get(profile.id) === playing && group?.role === 'active';
+}
+
 /** The sentence describes a population, distinct from a person's released state label. */
 export function audienceLabel(profile: LibraryProfile, group: AudienceGroup, locale: string) {
   const count = new Intl.NumberFormat(locale).format(group.count);

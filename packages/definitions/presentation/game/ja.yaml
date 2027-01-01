@@ -4,6 +4,21 @@ types:
   wd:Q20631656: 'ゲームのリリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  rezics:gameAccessStage: "提供段階"
+  rezics:gameEligibility: "参加条件"
+  rezics:gameApplicationsThrough: "応募締切日"
+  rezics:gameApplicationUrl: "テスト応募先"
+  rezics:gameFeedbackUrl: "フィードバック先"
+  rezics:gameSaveTransfer: "製品版へのセーブ引き継ぎ"
+  rezics:gameDeviceTest: "動作テスト"
+  rezics:gameDeviceName: "デバイス"
+  rezics:gameTestSource: "検証元"
+  rezics:gameTestResult: "結果"
+  rezics:gameController: "入力機器"
+  rezics:gameTextReadability: "文字の読みやすさ"
+  rezics:gameAccessibility: "アクセシビリティ"
+  rezics:gameInterfaceLanguage: "画面表示"
+  rezics:gameAudioLanguage: "音声"
   wdt:P1889: 以下と異なる
   wdt:P144: 派生元
   schema:game: "対象ゲーム"
@@ -29,6 +44,8 @@ properties:
   rezics:releaseSupersedes: 置き換える
   wdt:P437: メディア形態
   wdt:P408: ソフトウェアエンジン
+  rezics:gamePlayMode: プレイモード
+  rezics:gameSessionMinutes: 1回の標準プレイ時間
   schema:numberOfPlayers: プレイ人数
   schema:minValue: 最小値
   wdt:P8646: 以下の拡張パック

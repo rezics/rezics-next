@@ -1,56 +1,14 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { AccountSync, syncChanged, useSyncEnabled, type SyncAdapter } from '../../account-sync';
+import { AccountSync, syncChanged, useSyncEnabled } from '../../account-sync';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { ReaderDisplayContext, type DisplayLayout } from './display-settings';
 import { defaultBookDisplay, type BookDisplay } from './display-values';
-import { decodeChoice, displayFields, readerDisplaySync, readerLayout } from './display-sync';
+import { setting, displayFields, readerDisplaySync, readerLayout } from './display-sync';
 import { displaySyncCopy } from './display-sync-copy';
-
-function setting(field: keyof BookDisplay, value: Partial<BookDisplay>) {
-  const standard = m.book_reader_display_standard;
-  const relaxed = m.book_reader_display_relaxed;
-  switch (field) {
-    case 'size':
-      return [m.book_reader_display_size(), new Intl.NumberFormat(getLocale()).format(value.size!)];
-    case 'width':
-      return [
-        m.book_reader_display_width(),
-        value.width === 'narrow'
-          ? m.book_reader_display_narrow()
-          : value.width === 'wide'
-            ? m.book_reader_display_wide()
-            : standard(),
-      ];
-    case 'face':
-      return [
-        m.book_reader_display_face(),
-        value.face === 'sans' ? m.book_reader_display_sans() : m.book_reader_display_serif(),
-      ];
-    case 'indent':
-      return [
-        m.book_reader_display_indent(),
-        value.indent ? m.settings_notifications_on() : m.settings_notifications_off(),
-      ];
-    case 'spacing':
-      return [
-        m.book_reader_display_spacing(),
-        value.spacing === 'auto' ? m.book_reader_display_auto() : m.book_reader_display_none(),
-      ];
-    case 'lineSpacing':
-      return [m.book_reader_display_line_spacing(), value.lineSpacing === 'relaxed' ? relaxed() : standard()];
-    case 'paragraphSpacing':
-      return [m.book_reader_display_paragraph_spacing(), value.paragraphSpacing === 'relaxed' ? relaxed() : standard()];
-    case 'punctuation':
-      return [
-        m.book_reader_display_punctuation(),
-        value.punctuation === 'strict' ? m.book_reader_display_strict() : standard(),
-      ];
-  }
-}
 
 type Snapshot = {
   values: Partial<BookDisplay>;
@@ -61,15 +19,7 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
   const session = useSession();
   const live = session.state === 'signed-in' && session.subject === owner;
   const enabled = useSyncEnabled(live ? owner : undefined, 'reader-display');
-  const adapter = useMemo<SyncAdapter>(
-    () => ({
-      ...readerDisplaySync(owner),
-      describe(id, value) {
-        return setting(id as keyof BookDisplay, decodeChoice(id, value)).join(' · ');
-      },
-    }),
-    [owner],
-  );
+  const adapter = useMemo(() => readerDisplaySync(owner), [owner]);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [revision, refresh] = useReducer((r: number) => r + 1, 0);
   const [message, report] = useState<'saved' | 'changed'>();

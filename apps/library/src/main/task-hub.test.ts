@@ -158,3 +158,72 @@ test('retains bounded history without account secrets or filesystem errors', () 
       await reopened.close();
     }
   }));
+
+test('game priority keeps the backup lane free and session rate returns to the stored plan', () =>
+  withHub(async (hub, dataDir) => {
+    const plan = { parallel: 1 as const, limitKiB: 2048, playingKiB: 256, fromHour: 0, untilHour: 0 };
+    hub.setGameTransferPlan(plan);
+    const order: string[] = [];
+    const release = Promise.withResolvers<void>();
+    const game = (releaseId: string) =>
+      hub.installGame(
+        async (control) => {
+          order.push(releaseId);
+          if (releaseId === 'a') await release.promise;
+          await control.receiveBytes?.(128);
+        },
+        undefined,
+        { packageId: 'studio.voyage', releaseId },
+      );
+    const games = [game('a'), game('b'), game('patch')];
+    try {
+      const patch = hub.snapshot().tasks.find((task) => task.release?.releaseId === 'patch')!;
+      hub.prioritizeGameDownload(patch.id);
+      await hub.run({ kind: 'backup' }, async () => {
+        order.push('backup');
+      });
+      await expect(game('patch')).rejects.toThrow('already queued');
+      hub.setPlaying(true);
+      expect(hub.snapshot().transfers.limitKiB).toBe(256);
+      hub.setPlaying(false);
+      expect(hub.snapshot().transfers.limitKiB).toBe(2048);
+      expect(order).toEqual(['a', 'backup']);
+    } finally {
+      release.resolve();
+      await Promise.all(games);
+    }
+    expect(order).toEqual(['a', 'backup', 'patch', 'b']);
+    const restarted = new TaskHub(dataDir);
+    try {
+      expect(restarted.snapshot().transfers.plan).toEqual(plan);
+      expect(restarted.snapshot().tasks.every((task) => !task.release && !task.liveTitle)).toBe(true);
+    } finally {
+      await restarted.close();
+    }
+  }));
+
+test('a closed window holds game work until the player changes it and a stopped queue cannot publish', () =>
+  withHub(async (hub) => {
+    const hour = new Date().getHours();
+    const plan = {
+      parallel: 1 as const,
+      limitKiB: 0,
+      playingKiB: 0,
+      fromHour: (hour + 6) % 24,
+      untilHour: (hour + 7) % 24,
+    };
+    hub.setGameTransferPlan(plan);
+    const execute = mock(async () => {});
+    const denied = hub.installGame(execute);
+    const permitted = hub.installGame(async () => {
+      throw new Error('Free more space for the game');
+    });
+    const task = hub.snapshot().tasks[0]!;
+    expect(task.state).toBe('queued');
+    expect(hub.cancel(task.id)).toBe(true);
+    await expect(denied).rejects.toBeInstanceOf(TaskCancelled);
+    hub.setGameTransferPlan({ ...plan, untilHour: plan.fromHour });
+    await expect(permitted).rejects.toThrow('space');
+    expect(execute).not.toHaveBeenCalled();
+    expect(hub.snapshot().tasks[0]?.issue).toBe('space');
+  }));

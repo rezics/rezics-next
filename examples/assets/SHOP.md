@@ -28,7 +28,10 @@ Choose up to eight distinct root offers by repeating `--id`. In the sample inven
 kit also requires `quay-locale` and `quay-chime`. Read `review` for every resolved line, including
 prerequisites. Match the exact release, usage terms, seat count, files and prices to the request.
 Review any dependency cycles. Each distinct offer already owned costs zero. If the entire total
-is zero, use `orders` to find the existing purchases. Otherwise confirm the total in the given
+is zero, look up each `offers[].delivery` in `browse`, independent of the loaded order page.
+Use the source's `orderId` for an order, or `subscriptionId` and the exact offer ID for a retained
+claim or temporary period. Inspect `transactionId` for the payment. Period-only access ends at
+`endsAt` and does not cover the price of a permanent licence. Otherwise confirm the total in the given
 `assetId` and obtain approval of all terms before passing `--accept`.
 
 At the sample prices a new buyer sees 400 units in total (200 + 120 + 80). The studio offer
@@ -51,7 +54,9 @@ bun --no-env-file examples/assets/shop.ts checkout --id festival-kit --quote "$Q
 bun --no-env-file examples/assets/shop.ts orders
 ```
 
-The receipt gives one order ID per newly charged offer. Match IDs to `orders[].offer` for the
+The receipt gives one order ID per newly charged offer. Use `orders --order "$ORDER"` for
+one exact purchase, including returned or old orders. A page cursor cannot be combined with
+an order ID. An empty result means there is no such order in the signed-in buyer account. Match IDs to `orders[].offer` for the
 captured license and files. The balance stays in escrow while the order is `held`. Repeat
 `orders`, `browse` or `sales` with `--before "$NEXT"` using that view's `next` until it is null.
 
@@ -120,6 +125,48 @@ bun --no-env-file examples/assets/game-pack.ts --game factorio --root "$DATA" --
   --file "$PACK" --size "$SIZE" --sha256 "$SHA256"
 ```
 
+### Review a pack using its exact delivery source
+
+Use `browse` to choose the offer ID, current stamp, digest and the delivery source. Run the
+first command without an output path to check the licensed use, version, period and requirements.
+A ZIP of at most 128 MiB can proceed to local inspection. This does not guarantee compatibility.
+For subscription benefits replace `--order "$ORDER"` with `--subscription "$SUBSCRIPTION"`.
+Use private, new paths for the ZIP and JSON receipt. Repeat the download with `--resume` after an
+interruption, keeping all pins. Recheck delivery if the offer or source has changed.
+
+```sh
+bun --no-env-file examples/assets/shop.ts pack --id "$ID" --stamp "$STAMP" --sha256 "$SHA256" --order "$ORDER"
+bun --no-env-file examples/assets/shop.ts pack --id "$ID" --stamp "$STAMP" --sha256 "$SHA256" --order "$ORDER" --output "$PACK" > "$RECEIPT"
+```
+
+In a separate shell without shop credentials, specify the intended game, installed version and
+data directory. Compare the private receipt with the expected licence and the exact local path
+in the preview. A receipt is local comparison material. It grants no access and makes no online
+claim about continued eligibility. Keep it private. It cannot select a path or execute commands.
+
+```sh
+bun --no-env-file examples/assets/game-pack.ts --game factorio --root "$DATA" --version 2.0.16 --file "$PACK" --receipt "$RECEIPT"
+```
+
+Only after review, repeat the last command with `--confirm "$REVISION"` from the preview.
+The revision covers the receipt, destination, game version and file. For reinstallation follow
+[local pack recovery](../../docs/capabilities/launcher/game-packs.md#limits-and-recovery).
+The launcher leaves save files untouched.
+
+## Ask about an order
+
+With buyer decision access, choose `--issue file`, `launch` or `refund`. The optional
+`--diagnostic` is one of `none`, `web`, `cli` or `launcher`. Share a delivery method only
+when requested by the buyer. No logs are sent. A case cannot trigger a refund.
+
+```sh
+bun --no-env-file examples/assets/shop.ts support --order "$ORDER" --revision "$REV" --issue file --key "$CASE_KEY"
+```
+
+Read `orders[].support` on that order. Wait while pending. Use the latest revision and a
+fresh key for a requested detail or follow-up on an answer. Use the original key only to retry
+the same uncertain request.
+
 ## Settle or refund one held order
 
 Read `orders` again. Check the order ID, current `revision`, original price, `discount`, `paid`, `refunded`,
@@ -164,9 +211,18 @@ bun --no-env-file examples/assets/shop.ts credit --order "$SALE" --revision "$RE
 bun --no-env-file examples/assets/shop.ts sales
 ```
 
+The `pageSummary` covers only the returned orders and settlement unit. Compare `paid` less
+`refunded` with `net`, and `fee` plus `proceeds` with that same net amount. Keep
+`projectedShare` separate from `settledShare`. For another page use `sales --before "$NEXT"`.
+Each order has its own revision and payout references. Re-read changed orders before reporting.
 Inspect `ownShare` for the seller's part of the proceeds and `transactions` for a settled payout.
 
 ## Submit and sign a release
+
+A review with `changes` gives the reason for revision. Read this as plain text. Submit a fresh
+proposal with `--replaces "$PREVIOUS_SUBMISSION"` and a new submission ID. Upload and collect
+consent on that new ID. An approved export has a review time and null changes. It still needs
+separate listing activation on the host.
 
 Use `sales` to read the settlement unit and fee in basis points. Choose a new submission UUIDv4.
 Prepare a private JSON file up to 64 KiB using the [approved offer shape](../../services/kernel/src/commerce/asset-shop-contract.ts).
@@ -194,7 +250,9 @@ bun --no-env-file examples/assets/shop.ts consent --submission "$UUID" --stamp "
 ```
 
 These commands use the submission ID, stamp and upload offsets for retries. The owner can run
-`withdraw --submission "$UUID" --stamp "$STAMP" --accept` to remove staged bytes. A new version
+`withdraw --submission "$UUID" --stamp "$STAMP" --accept` to stop uploads and review. Withdrawal frees the open
+proposal quota. The test shop keeps staged bytes with no automatic deletion date. Existing exported
+stock, listings and orders stay unchanged. A new version
 needs a new offer ID. When `ready` is true, follow the [operator review](../../docs/capabilities/economy/asset-shop.md#review-a-creator-proposal)
 and use `listing` to activate the approved offer.
 

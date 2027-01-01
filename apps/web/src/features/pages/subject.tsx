@@ -3620,6 +3620,7 @@ export function SubjectPage({
                           realm={realm}
                           spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
                           subject={read.subject}
+                          related={read.related}
                           locale={locale}
                           digest={page.catalogue.digest}
                           definitions={releasedDefinitions}

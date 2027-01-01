@@ -4,6 +4,21 @@ An owner can choose loaded rows or ask the service to capture every match in a f
 [Collection](collections.md). Confirming a review acts on that exact set. A later page or a change
 to the filter cannot add more targets.
 
+## Loaded shelf removal
+
+The shelf always supplies `selection.expectedEntriesDigest` for explicit removal. Hash the UTF-8 JSON
+array of ordered `[subjectId, revision, incarnationId]` tuples with SHA-256, using lowercase hex.
+The manifest transaction compares the same projection of the resolved live rows before writing.
+A missing row, replacement, edit, redirect or collapsed selection requires a fresh review (409).
+The digest adds a fixed 64 hex digits and one field to the request and one linear pass over the
+already selected targets, with no extra admission reads. After a conflict only, Web samples up to
+the first eight original targets in two groups of four owner-authorized BASIC reads. It marks
+replaced, revised or unavailable rows by original title and position. A failed read supplies no
+diagnosis. This sample never updates or confirms a selection. Native execution still checks each
+captured version.
+An ID-only client requesting a new native selection can review current records at preview time.
+Filtered removal captures the native query population independently.
+
 ## Owner journey
 
 Choose one readable source Collection, any supported filter and the intended action. Preview freezes

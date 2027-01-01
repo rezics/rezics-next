@@ -779,7 +779,10 @@ function ModStateReview({
 const sourceLabel = { rezics: 'REZICS', modrinth: 'Modrinth', local: 'Local file' } as const;
 const fileIssueLabel = { missing: 'Missing file', damaged: 'Damaged file', unavailable: 'File unavailable' } as const;
 
-type OpenSourceCatalogueApi = Pick<DesktopApi, 'listPackages' | 'listReleases' | 'readInstalledOpenSourceRelease'> &
+type OpenSourceCatalogueApi = Pick<
+  DesktopApi,
+  'listPackages' | 'listReleases' | 'readInstalledOpenSourceRelease' | 'setGameUpdateChannel'
+> &
   OpenSourceReviewApi;
 
 type CatalogBrowserProps =
@@ -819,6 +822,8 @@ export function OpenSourceGames({
           key={installedRelease.instance.id}
           api={api}
           instance={installedRelease.instance}
+          copies={instances}
+          setChannel={api.setGameUpdateChannel}
           back={installedRelease.back}
           onInstall={onInstall}
         />
@@ -982,7 +987,13 @@ function ReleaseVersions({
               <li key={release.id} className="row-item">
                 <div className="row-content">
                   <div className="row-text">
-                    <strong>{release.version}</strong>
+                    <strong>
+                      {release.version}
+                      {'artifacts' in release && ' · ' + (release.channel ?? 'stable')}
+                    </strong>
+                    {'artifacts' in release && release.changes && (
+                      <span className="wrap-anywhere">{release.changes}</span>
+                    )}
                     <span className="muted">{requirements(release)}</span>
                     {peers.has(release.id) && (
                       <Identifier value={release.id} label="Release" peers={peers.get(release.id)} />

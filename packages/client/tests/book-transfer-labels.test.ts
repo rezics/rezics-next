@@ -40,8 +40,8 @@ test('a lost assignment reuses the command without recreating the label or adopt
   expect(writes.map((request) => new URL(request.url).pathname)).toEqual(['/v1/libraryLabels', path, path]);
   expect(await Promise.all(writes.map((request) => request.json()))).toEqual([
     { name: 'Map' },
-    { subjectId },
-    { subjectId },
+    { subjectId, expectedLabelRevision: label.revision },
+    { subjectId, expectedLabelRevision: label.revision },
   ]);
   const keys = writes.map((request) => request.headers.get('idempotency-key'));
   expect(keys[1]).toBeTruthy();

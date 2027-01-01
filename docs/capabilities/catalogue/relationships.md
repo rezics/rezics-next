@@ -38,9 +38,25 @@ and key. Missing identities require their own confirmed creation before use.
 
 ### Add an artist or correct a credit
 
+From a work’s **Credits** directory, open **Edit this relation** beside the exact role.
+The editor checks that public statement in its own slot, including credits past the preview.
+If the public read cannot confirm the selection, reload before adopting. The private review
+rank alone cannot establish public selection. Return to Credits keeps the directory window,
+sort and statement. If the statement disappeared, check the current role before continuing.
+
+For a game port or software release, check the release description, platform, distribution
+service, version, date and short identifier when available. The same release remains the
+holder when comparing or confirming a credit reached from the contributor’s Works page.
+The credited person or studio appears with the proposed role.
+
 For a disputed translation, open the exact Edition’s **Sources → By fact → Translator**. Choose
 **Why this value? → Compare candidates → Open relation editor**. Check the printing before using
 **Edit this relation**. Correcting the credited name of the same person keeps the original citations.
+
+Before proposing any relationship, attach a typed **Citation URL** with **Add citation** or clear it.
+An existing source cannot resolve a second URL. Newly attached URLs remain editable and removable in
+the draft. At sixteen groups, remove an added group before attaching another. Leave the published
+sources intact. Review the ordered groups with the proposed relationship before submitting.
 
 Searching keeps the current target. Choosing another person or clearing a populated target asks before
 discarding the draft. Compare the short identifiers when names match. Cancel to keep the edits and any
@@ -128,8 +144,8 @@ recovery. Target creation, relationship proposal, acceptance, and Context select
 
 For **Add chapter**, choose the exact chapter first. **View existing relations** compares that chapter
 on the current work without requiring a citation. This comparison is optional. Cite the checked table
-of contents with its source location when offered, or attach a URL with **Add citation**. A typed URL
-must be attached or cleared even when another source is present. **Preview proposal** checks the target
+of contents with its source location when offered, or [attach a URL](#add-an-artist-or-correct-a-credit).
+**Preview proposal** checks the target
 and permissions again. Cancel keeps the chapter, position and sources. Only **Submit proposal** sends
 the placement for review.
 

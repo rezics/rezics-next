@@ -34,10 +34,10 @@ function advancedText(state: SearchLoaderDeps): boolean {
   }
 }
 
-/** Basic Book, Game, application and reviewed genre lists use the public catalogue reader.
- * Kinds, private resources and property facets use the observed session. */
+/** Only the Book catalogue has a public exception. A Game, application or reviewed genre
+ * can use the same Subject request shape while still requiring the current reader's Search grant. */
 export function searchUsesSession(state: SearchLoaderDeps): boolean {
-  return !publicCatalogueFilter(state) || advancedText(state);
+  return !(bookCatalogueSelection(state) || catalogueCharacterBands(state)) || advancedText(state);
 }
 
 /** A closed optional facet must not retire a basic search. A closed grant for a mandatory

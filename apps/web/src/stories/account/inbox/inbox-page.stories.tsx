@@ -84,7 +84,12 @@ export const DiscussionAlerts: Story = {
     const discussion = list.querySelector('details[data-inbox-conversation] > summary')!;
     await userEvent.click(discussion);
     const answer = within(list).getByText(m.inbox_answer_accepted()).closest('[data-notice-id]')!;
-    await expect(answer.querySelector('a')).toHaveAttribute('href', report(recordedReply.id));
+    await expect(answer.querySelector('a')).toHaveAttribute(
+      'href',
+      inboxContent.threadHref(getLocale(), {
+        id: recordedThread.thread.id, postId: recordedReply.id, revisionId: recordedReply.revisionId,
+      }),
+    );
     const status = list.querySelector<HTMLElement>('[data-kind="status_change"]')!;
     await expect(within(status).getByText(m.inbox_status_changed({ status: 'Fixed' }))).toBeVisible();
     await expect(status.querySelector('a')).toHaveAttribute('href', report(recordedThread.thread.firstPost.id));

@@ -1,6 +1,45 @@
 import type { KernelClient } from './index.ts';
 import type { ShopPage } from './asset-shop.ts';
 
+/** Scheduled whole-unit price before buyer-specific promotion selection. */
+export function scheduledShopPrice(price: string, bps: number) {
+  return String(BigInt(price) - (BigInt(price) * BigInt(bps)) / 10000n);
+}
+
+/** Only the current seller page. Held values remain projections until that order settles. */
+export function sellerSummary(page: ShopPage) {
+  let paid = 0n,
+    discount = 0n,
+    refunded = 0n,
+    fee = 0n,
+    proceeds = 0n,
+    projected = 0n,
+    settled = 0n;
+  for (const row of page.orders) {
+    if (row.ownShare === null || BigInt(row.paid) - BigInt(row.refunded) !== BigInt(row.fee) + BigInt(row.proceeds))
+      throw new Error('Expected a reconciled seller order.');
+    paid += BigInt(row.paid);
+    discount += BigInt(row.discount);
+    refunded += BigInt(row.refunded);
+    fee += BigInt(row.fee);
+    proceeds += BigInt(row.proceeds);
+    if (row.status === 'held') projected += BigInt(row.ownShare);
+    if (row.status === 'settled') settled += BigInt(row.ownShare);
+  }
+  return {
+    assetId: page.assetId,
+    orders: page.orders.length,
+    paid: String(paid),
+    discount: String(discount),
+    refunded: String(refunded),
+    net: String(paid - refunded),
+    fee: String(fee),
+    proceeds: String(proceeds),
+    projectedShare: String(projected),
+    settledShare: String(settled),
+  };
+}
+
 /** Catalogues, holdings and the current shop portfolio stay independent. Only exact identities join. */
 export function libraryOffers(offers: ShopPage['offers'], subjects: readonly string[] | null, now: string) {
   const selected = subjects ? new Set(subjects) : null;
@@ -15,11 +54,14 @@ export function libraryOffers(offers: ShopPage['offers'], subjects: readonly str
     const sale = offer.sale;
     const saving =
       !offer.owned && sale && sale.startsAt <= now && now < sale.endsAt
-        ? (BigInt(offer.price) * BigInt(sale.bps)) / 10000n
+        ? BigInt(offer.price) - BigInt(scheduledShopPrice(offer.price, sale.bps))
         : 0n;
     return [
       {
         id: offer.id,
+        stamp: offer.stamp,
+        productId: offer.productId,
+        targetId: offer.targetId,
         subject: matching ?? offer.targetId,
         title: offer.title,
         version: offer.version,

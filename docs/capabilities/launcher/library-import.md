@@ -80,8 +80,16 @@ It checks file metadata without reading executable contents. Manifest reads use 
 files and a bounded handle read.
 
 A cancellable pass inspects up to 8,192 entries in 512 folders, at most four levels below the selected
-folder or each Steam install directory. It offers up to 256 files. The Steam index allows 128 manifests,
-64 KiB each and 2 MiB total. For a library beyond those limits, scan individual game folders directly.
+folder or each Steam install directory. It offers up to 256 files. Each Steam batch reads up to 24
+manifests of 64 KiB each, with one filename of lookahead. A batch can contain no playable games.
+Choose **Scan next batch** after adding or clearing the current selection. **Pause scan** keeps the
+previous review and its place in this folder. Closing the picker ends the scan. If Steam changes the
+directory, choose it again. Files and manifests are checked again when you add the selected games.
+
+Choose each drive’s steamapps folder separately. Existing executable paths are marked as duplicates.
+A matching AppID at a different path can be a second copy or a move. For a move, update the original
+game’s executable in Settings to keep its local ID, history and Steam source. Adding the file separately
+creates another installation. The AppID alone never redirects a saved executable.
 
 Cover discovery uses the same local path and regular file checks. It reads exact JPEG and PNG portrait
 names in the app’s numeric directory, a single 40-character hexadecimal subdirectory or a flat file

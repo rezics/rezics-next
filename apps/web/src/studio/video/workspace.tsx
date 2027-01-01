@@ -11,6 +11,7 @@ import { DraftForm, Rights, WorkLink, WorkPicker } from './draft';
 import { SelectedWork } from './restriction';
 import { elapsed } from './format';
 import { first, Pages } from './pages';
+import { ReplacementWindows } from './publication';
 import { Management } from './management';
 import { GalleryReceipt, useGallery } from './gallery';
 import { Reading, Session, useCommand, useRead, useStudio, type Studio, type VideoAddress } from './session';
@@ -355,6 +356,7 @@ function Submission({
         </div>
       </header>
       {command.notice}
+      {command.replacement && <ReplacementWindows review={command.replacement} record={record} />}
       {record.galleryStorage && !editing && <GalleryReceipt record={record} gallery={gallery} />}
       {!record.subjectId && !editing && <p className="video-warning">{copy.linkFirst}</p>}
       {editing ? (

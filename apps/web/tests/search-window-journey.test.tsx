@@ -20,6 +20,7 @@ import { readSearchOutcome, searchPageForRecovery, searchUnavailablePage } from 
 import { discoveryRequest } from '../src/search/search-request';
 import type { FacetState, RequestedFacet } from '../src/search/refinement/request';
 
+let nativeNext = 'native-next';
 let checkedBook = false;
 let emptyBook = false;
 let delayBookPresentation = false;
@@ -113,7 +114,7 @@ const searchQueryOptions = (
                       })),
                   }),
                   ...(asOf === undefined ? {} : { as_of: asOf, freshness: { state: 'current' } }),
-                  next: emptyBook || params.cursor ? null : 'native-next',
+                  next: emptyBook || params.cursor ? null : nativeNext,
                   ...(emptyBook && {
                     hits: [],
                     ...(!presentation.bookFamilyRecovery && {
@@ -336,6 +337,7 @@ afterEach(async () => {
   root = undefined;
   client?.clear();
   host.replaceChildren();
+  nativeNext = 'native-next';
   checkedBook = false;
   emptyBook = false;
   delayBookPresentation = false;
@@ -587,9 +589,12 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   await click('previous');
   expect(reads[6]!.params).toMatchObject(search);
   expect(reads[6]!.params.cursor).toBeUndefined();
+  nativeNext = 'renewed-next';
   await finish(200, '2026-11-07T00:00:02Z');
+  expect(reads[7]!.params).toMatchObject({ ...search, cursor: 'renewed-next' });
+  await finish();
   expect(host.querySelectorAll('[data-search-batch]')).toHaveLength(2);
-  expect(reads).toHaveLength(7);
+  expect(reads).toHaveLength(8);
 });
 
 test('a Series membership reuses its browser entry so one Back restores the filtered Search title', async () => {

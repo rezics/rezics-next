@@ -126,8 +126,8 @@ or withdraws that publication.
 
 ### Public statuses on a work
 
-A visitor can open the number of people reading a book or planning to read it. Games use playing and
-want to play. The same two groups use the active and planned roles on other supported works.
+A visitor can open the number of people reading a book or planning to read it. Games show who marked a game
+as playing and who wants to play. Open the playing count for its scope and the list of people. The same two groups use the active and planned roles on other supported works.
 Only explicit **public** Library states on that exact Subject qualify. A person contributes once, in
 the group for their current state. An active status describes the person's choice. It says nothing
 about whether they are online. A private wish, a Like, a session and a review never add someone.

@@ -10,6 +10,10 @@ import { languageDisplayName } from '../language-display-name';
 import type { Fact, ResultHit, ResultPresentation } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 
+export function gameIdentity(type: string) {
+  return type === 'schema:VideoGame' || type === 'wd:Q20631656' || type === 'wd:Q209163';
+}
+
 /** Metadata already admitted by Search's definition read; this adapter performs no reads. */
 export type ResultFactDefinitions = Readonly<Record<string, { labels?: Record<string, string> }>>;
 
@@ -51,12 +55,15 @@ export function resultPreview(
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
   // A public catalogue page can arrive before its display definitions. Keep the date in
   // the same place in both cases, independent of whether it belongs in the scanning view.
+  const game = gameIdentity(hit.type);
   const dateProperties =
-    (literary && !yearProperties.length) || hit.type === 'wd:Q20631656' || hit.type === 'rezics:SoftwareRelease'
+    (literary && !yearProperties.length) || game || hit.type === 'rezics:SoftwareRelease'
       ? ['schema:datePublished']
       : yearProperties;
   const dateFact = resultDateFact(hit.facts, dateProperties);
-  const keys = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+  const keys = game
+    ? ['wdt:P178', 'schema:gamePlatform', 'schema:genre', 'schema:exampleOfWork']
+    : releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
   const cue =
     hit.type === 'schema:Book' ? 'schema:genre' : hit.type === 'bf:Instance' ? 'schema:inLanguage' : undefined;
   const factProperties =
@@ -104,7 +111,7 @@ export function resultPreview(
   const facts = grouped.flatMap((group) => {
     if (!group.length) return [];
     roles--;
-    const kept = group.slice(0, remaining - (literary ? roles : 0));
+    const kept = group.slice(0, remaining - (literary || game ? roles : 0));
     remaining -= kept.length;
     return kept;
   });

@@ -25,8 +25,8 @@ export type SubjectLabelStep = {
 
 export type SubjectLabelMutationInput =
   | { intent: 'create-and-assign'; subjectId: string; name: string; createKey?: string; idempotencyKey: string }
-  | { intent: 'assign'; subjectId: string; labelId: string; idempotencyKey: string }
-  | { intent: 'capture-assign'; subjectId: string; labelId: string; idempotencyKey: string }
+  | { intent: 'assign'; subjectId: string; labelId: string; expectedLabelRevision: number; idempotencyKey: string }
+  | { intent: 'capture-assign'; subjectId: string; labelId: string; expectedLabelRevision: number; idempotencyKey: string }
   | { intent: 'label-step'; subjectId: string; token: string }
   | {
       intent: 'unassign' | 'restore';
@@ -42,6 +42,7 @@ export type SubjectLabelMutationResult =
   | { ok: false; reason: 'continue'; step: SubjectLabelStep }
   | {
       ok: false;
+      currentLabelName?: string;
       reason:
         | 'conflict'
         | 'capacity'
@@ -84,6 +85,37 @@ export function refused(
     if (code === 'library_label_restore_capacity') return { ok: false, reason: 'restore-capacity' };
   }
   return { ok: false, reason: 'unavailable' };
+}
+
+// The label version is independent of the assignment version, including when a create just succeeded.
+export async function assignReviewedLabel(
+  client: KernelClient,
+  subjectId: string,
+  label: Pick<LibraryLabelSummary, 'id' | 'revision'>,
+  headers: { authorization: string; 'idempotency-key': string },
+): Promise<SubjectLabelMutationResult> {
+  if (!Number.isSafeInteger(label.revision) || label.revision < 1) return { ok: false, reason: 'conflict' };
+  const assigned = await client.libraryLabels({ id: label.id }).$assign.post(
+    { subjectId, expectedLabelRevision: label.revision },
+    { headers },
+  );
+  if (!assigned.error && assigned.data && (statusOf(assigned) ?? 500) < 400)
+    return { ok: true, assignment: assigned.data.assignment };
+  const failure = refused(assigned, 'assign');
+  if (failure.ok || failure.reason !== 'conflict') return failure;
+  // Only a permitted, current shelf can supply the new name. Never rebase or retry the refused write.
+  try {
+    const current = await client.libraryLabelAssignments.get({
+      query: { labelId: label.id, limit: 1, view: 'FULL' },
+      headers: { authorization: headers.authorization },
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
+    if (!current.error && current.data && 'label' in current.data && current.data.label.id === label.id)
+      return { ...failure, currentLabelName: current.data.label.name };
+  } catch {
+    // A failed optional display read cannot change a definite conflict into an unknown write.
+  }
+  return failure;
 }
 
 /** One complete subject assignment page; callers gate it on the assignment-list exposure. */

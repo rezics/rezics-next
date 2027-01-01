@@ -230,19 +230,24 @@ release or Copies link separately to inspect platform evidence.
 
 ## Choose a release for a language or patch
 
-Start in **Releases** on the game page. Open **Filters**, choose a platform and language,
+On the game page, select **Choose a release**. Open **Filters**, choose a platform and language,
 then select **Apply**. Type part of a release title to narrow the list further. Remove a single choice
 from the summary or use **Clear filters** to keep only the title search.
 
-The count covers the current page. **Next page** keeps your criteria even when this page has no matches.
+The count covers the current page. Opening Filters checks up to four later pages for more choices.
+Use **Check more releases** to continue. **See the next matching release** reopens the matching
+page, where current evidence decides which rows are visible. A failure leaves ordinary pagination available.
+**Next page** keeps your criteria even when this page has no matches.
 An empty page can also have a next page. Open an exact release and use Back or **Return to the source
 page** in the same tab to return to that page and its selection. The reader checks the current data again
 and drops the selection if it would hide the release you opened.
 
 If the language is missing, **Show releases with no language listed** can reveal other matches.
 Use **Show all languages** to check releases with a separate translation. Both actions keep the platform,
-title and publication filters. A language filter sees only the release’s own listed languages. It says
-nothing about a translator, voice track, translation quality or optional download.
+title and publication filters. Select Interface, Audio or Subtitles when the source names the role.
+Language and role must agree on one platform statement. A single-platform release can list an unqualified
+language. On a multi-platform release an unqualified language cannot identify any particular platform.
+A language pack has its own requirements and never supplies a built-in language.
 
 Open the exact release and expand **Patches, language packs and other packages**. Use **Compare**
 on two packages that require this release. The second can come from another page. Read the required
@@ -509,3 +514,29 @@ Cost: one bounded descriptor adds no endpoint or native read. Deliberate Global 
 use their existing current read. Native fact, base-Work, relation and candidate page/byte bounds and document hydration
 stay unchanged; no history scan, per-row request or extra retained response is introduced. Base-Work identity and
 classification, sealed classification handoffs and original creation/readback return operands remain independent.
+
+## Check a device against a build
+
+On the release's **Requirements** page choose **Compare a device**. Selecting a device fills
+in one reported configuration. Check the build, system, graphics and input before relying on it.
+The choices stay on this page. No device scanning or installation data is involved.
+
+A device report is a separate cited statement for a single platform. Record who reported it,
+the device model, system, graphics, input, build, report date and the last day it applies.
+Include text legibility and accessibility options when tested. An author statement, player report
+and platform review remain separate. A source label describes the linked report and confers no
+platform endorsement. Conflicting reports remain visible. The supplied review deadline uses a UTC
+calendar day. A changed configuration, missing report or expired result gives no positive assurance.
+
+### Release access
+
+`rezics:gameAccessStage` identifies one exact release as `demo`, `playtest`, `early-access` or `full`.
+Keep eligibility, sign-up, feedback and save transfer on that assertion with a source. A playtest needs
+an end day and eligibility. Its application form needs an application deadline. Use Gregorian UTC
+calendar days, including both endpoints. Record any invitation batches in the eligibility terms.
+Use a separate release for a full version, even when its saves are compatible with a demo.
+
+The release page offers the provider's form through its deadline. The provider manages invitations,
+entry and revocation. An ended or ambiguous window suppresses the release's acquisition actions.
+An ended test keeps feedback and navigation to the related work's releases. No automatic fallback
+opens another release. A change of stage never edits Library status, grants or save data.

@@ -38,6 +38,23 @@ and any pending online changes alone. The existing `downloads` extension slot re
   change or backup before another transfer. Cancellation can stop a local request after a remote service
   has already accepted it. Reconcile with the remote state first.
 
+## Plan game downloads
+
+**Game download settings** applies to native game transfers and repairs on this host. Choose one or two
+concurrent games. **Download next** moves a waiting game ahead of other queued games. It leaves active
+work and the order of unrelated tasks alone. Pause an active download to make room now.
+
+The limit is shared across these transfers in KiB/s. The smaller nonzero limit applies during a Library
+game session. Zero adds no limit. The local start hour is inclusive and the end hour exclusive, including
+windows crossing midnight. Equal hours permit downloads all day. A closed window delays game starts and
+response reads. Verification and publication already under way can finish. A server may close an idle
+connection. Review the saved download to resume it.
+
+The network count includes repeated bytes. File progress includes previously saved bytes. A remaining time
+estimate appears while the file advances. Verification and staging use disk and have separate labels.
+Recent failures give recovery guidance without logging paths, network addresses or tickets. This computer
+keeps the plan across restarts. Queued approvals do not persist. Review an interrupted release again.
+
 ## Resume a game download
 
 Choose **Pause download** to stop a native game installation before publication. **Pause repair**

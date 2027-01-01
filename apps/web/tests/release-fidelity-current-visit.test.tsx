@@ -297,3 +297,14 @@ test('File visits use the disclosed Global handoff; a concealed return and a new
     await tab.close();
   }
 });
+
+test('a copied game build stays on the exact published release through the canonical route', async () => {
+  const { canonicalReleaseInput } = await import('../src/subject/release-address');
+  const { buildFragment } = await import('../src/open-source-market/project-release-data');
+  const hash = buildFragment('Summer & evening + 1', 'linux.x64.2147483649.' + 'a'.repeat(64));
+  const launcher = { launcherPackage: 'fixture.light', launcherRelease: 'r2' };
+  const direct = { id: 'light', slug: 'light', locale: 'en', search: '', hash, context: candidateContext, launcher };
+  expect(canonicalReleaseInput(direct).hash).toBe(hash);
+  expect(() => canonicalReleaseInput({ ...direct, launcher: { launcherPackage: launcher.launcherPackage } })).toThrow();
+  expect(() => canonicalReleaseInput({ ...direct, hash: hash + '&build=other' })).toThrow();
+});

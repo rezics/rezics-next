@@ -50,6 +50,14 @@ const refund: ShopOrder = {
   proceeds: '0',
   ownShare: null,
   status: 'refunded',
+  support: {
+    issue: 'file',
+    diagnostic: 'none',
+    status: 'answered',
+    deliverable: false,
+    updatedAt: createdAt,
+    reply: 'This order was refunded. Check your newer purchase for access.',
+  },
   downloadable: false,
   transactions,
 };
@@ -99,6 +107,15 @@ const offers: ShopPage['offers'] = [offer, studio].map((item, index) => ({
   owned: true,
   active: true,
   stamp: String(index).repeat(64),
+  delivery:
+    index === 0
+      ? {
+          kind: 'order' as const,
+          orderId: '01a1a000-0000-7000-8100-000000000203',
+          status: 'settled' as const,
+          transactionId: '80000000-0000-4000-8c00-000000000002',
+        }
+      : { kind: 'claim' as const, subscriptionId, transactionId: expired.transactionId },
   sale: null,
 }));
 const earlierRefund: ShopOrder = {
@@ -117,6 +134,7 @@ const purchase: ShopOrder = {
   orderId: '01a1a000-0000-7000-8100-000000000203',
   createdAt: '2026-12-01T07:00:00Z',
   status: 'settled',
+  support: { issue: 'launch', diagnostic: 'launcher', status: 'pending', deliverable: true, updatedAt: createdAt },
   downloadable: true,
   refunded: '0',
   proceeds: offer.price,
@@ -142,7 +160,15 @@ const club = {
   downloadable: [studio.id],
 };
 
-function ShopRecords({ compare = false }: { compare?: boolean }) {
+function ShopRecords({
+  compare = false,
+  pinned = false,
+  detail = false,
+}: {
+  compare?: boolean;
+  pinned?: boolean;
+  detail?: boolean;
+}) {
   const locale = getLocale();
   return (
     <PatternStory visitor="Signed In" path="/economy/wallet">
@@ -151,7 +177,10 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
           <AssetShop
             AccountPicker={AccountPicker}
             subject={storyViewerId}
-            shopSubject={undefined}
+            shopOrder={detail ? purchase.orderId : undefined}
+            shopSubject={pinned ? studio.targetId : undefined}
+            shopOffer={pinned ? studio.id : undefined}
+            shopStamp={pinned ? offers[1]!.stamp : undefined}
             locale={locale}
             admission={{
               browse: true,
@@ -171,6 +200,11 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
             refreshWallet={() => {}}
             request={async (request) => {
               if (request.kind === 'page' && !request.seller) {
+                if (request.orderId)
+                  return {
+                    kind: 'page',
+                    page: { ...currency, offers, orders: request.orderId === purchase.orderId ? [purchase] : [] },
+                  };
                 if (request.before && request.before !== older[9]!.orderId) throw new Error('Unknown order cursor.');
                 const more = compare && !request.before;
                 return {
@@ -238,6 +272,12 @@ export const ReleaseLicences: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.economy_open_listings() }));
   },
+};
+
+export const ExactOrder: Story = { args: { detail: true } };
+
+export const SelectedStudioLicence: Story = {
+  args: { compare: true, pinned: true },
 };
 
 export const ClaimAfterExpiry: Story = {

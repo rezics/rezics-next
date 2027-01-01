@@ -54,9 +54,39 @@ test('sign-in can claim and transfer a guest route with no remaining tab storage
   await reader.open();
   expect(reader.source.offer?.route.cursor).toBe(1);
   expect(withTrial(source, scope, 'other', storage).offer).toBeUndefined();
-  expect(await reader.importTrial(reader.source.offer!.route)).toBe(true);
+  expect(await reader.importTrial(reader.source.offer!.id)).toBe(true);
   expect((await source.read()).count).toBe(1);
   expect(withTrial(source, scope, 'other', storage).offer).toBeUndefined();
+});
+
+test('discard advances the visible trial and retired actions cannot save or drop its successor', async () => {
+  for (const mode of ['contents', 'play'] as const) {
+    const { source, scope } = await openStormLedger('en');
+    const storage = tab();
+    for (const option of [0, 1]) {
+      const guest = new GamebookSession(scope, withTrial(source, scope, undefined, storage));
+      await guest.open();
+      expect(await pick(guest, option)).toBe(true);
+      withTrial(source, scope, 'reader', storage);
+    }
+    const reader = new GamebookSession(scope, withTrial(source, scope, 'reader', storage), mode);
+    await reader.open();
+    const original = reader.snapshot();
+    const first = reader.source.offer!;
+    let next: string | undefined;
+    reader.subscribe(() => { next = reader.source.offer?.id; });
+    expect(reader.discardTrial(first.id)).toBe(true);
+    expect(reader.snapshot()).not.toBe(original);
+    const second = reader.source.offer!;
+    expect(next).toBe(second.id);
+    expect(second.id).not.toBe(first.id);
+    expect(reader.discardTrial(first.id)).toBe(false);
+    expect(await reader.importTrial(first.id)).toBe(false);
+    expect((await source.read()).count).toBe(0);
+    expect(await reader.importTrial(second.id)).toBe(true);
+    expect(reader.source.offer).toBeUndefined();
+    expect((await source.read()).visits).toEqual(second.route.visits);
+  }
 });
 
 test('an opening bookmark can be the entire trial and cannot overwrite the account’s name', async () => {
@@ -70,7 +100,7 @@ test('an opening bookmark can be the entire trial and cannot overwrite the accou
     await reader.open();
     const offer = reader.source.offer!;
     expect(offer.route.markers).toEqual([{ step: 0, name }]);
-    expect(await reader.importTrial(offer.route)).toBe(true);
+    expect(await reader.importTrial(offer.id)).toBe(true);
     expect(await source.read()).toMatchObject({
       count: 0,
       cursor: 0,
@@ -103,7 +133,7 @@ test('the original transfer receipt survives a lost response, a tab reload and a
   expect(await pick(first, 0)).toBe(true);
   const signed = await mount('reader');
   expect(signed.snapshot().reading!.step).toBe(0);
-  expect(await signed.importTrial(signed.source.offer!.route)).toBe(false);
+  expect(await signed.importTrial(signed.source.offer!.id)).toBe(false);
   expect(signed.snapshot().problem).toBe('uncertain');
   signed.dispose();
   // A previous document cannot put the transferred guest history back after sign-in.
@@ -116,12 +146,12 @@ test('the original transfer receipt survives a lost response, a tab reload and a
   const back = await mount('reader');
   expect(back.snapshot().reading!.step).toBe(1);
   expect(back.source.offer?.pending).toEqual(commands[0]!);
-  expect(await back.importTrial(back.source.offer!.route)).toBe(true);
+  expect(await back.importTrial(back.source.offer!.id)).toBe(true);
   expect(commands[1]).toEqual(commands[0]!);
   expect(back.snapshot().problem).toBeUndefined();
   expect(back.snapshot().reading!.timeline.page.count).toBe(1);
   expect(back.source.offer?.pending).toBeUndefined();
-  expect(await back.importTrial(back.source.offer!.route)).toBe(true);
+  expect(await back.importTrial(back.source.offer!.id)).toBe(true);
   expect(back.source.offer).toBeUndefined();
   const saved = (await source.read()).visits;
   expect(saved.map((visit) => visit.parent)).toEqual([0, 0]);

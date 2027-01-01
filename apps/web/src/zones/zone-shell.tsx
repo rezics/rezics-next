@@ -63,7 +63,8 @@ import {
   withZoneListReturn,
 } from './visit';
 import type { ReceivedZonePage } from './receive';
-import { useZoneReaderCurrent, useZoneWithdrawal } from './use-zone-withdrawal';
+import { useZoneReaderCurrent } from './use-zone-withdrawal';
+import { useDocumentWithdrawal } from '../shell/use-document-withdrawal';
 import { BookPage, bookPageComponents, bookPageContext, renderBookTab } from './book-page';
 import { projectZoneSlots } from './slots';
 import { ZoneListFeeds } from './list-feed';
@@ -1305,7 +1306,7 @@ export function ZoneSubjectRoute({
   view?: View;
 }) {
   const { returnRoute } = data;
-  const withdrawn = useZoneWithdrawal(data.outcome);
+  const withdrawn = useDocumentWithdrawal(data.outcome);
   if (withdrawn)
     return (
       <RouteState

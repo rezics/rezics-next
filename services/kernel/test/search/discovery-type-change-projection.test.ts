@@ -19,7 +19,7 @@ import {
   discoveryGenerations,
 } from '../../src/search/generations.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
-import { DISCOVERY_CREDIT_POSITION_ADVANCED } from '../../src/search/query-events.ts';
+import { CREDIT_HOLDER_REFRESH, DISCOVERY_CREDIT_POSITION_ADVANCED } from '../../src/search/query-events.ts';
 import type { IndexedSubject, SubjectSnapshot } from '../../src/search/source.ts';
 import { DiscoveryVersionCollision } from '../../src/search/write-actions.ts';
 import { createDiscoveryRepairWriter } from '../../src/search/writer-guard.ts';
@@ -676,6 +676,28 @@ test('active creator replay advances an idle Book home once and reopens the enti
     expect(await relay.run(origin)).toMatchObject({ position: hide });
     expect((await point()).position).toBe(higher + 4n);
     expect((await projection.creditDependents({ creators: [creator] })).length).toBe(0);
+
+    // An empty reverse lookup can no longer recover these Books. Replaying a holder
+    // in the same home envelope must still produce exactly one document per identity.
+    const restore = await changeCreator('Returned');
+    expect(await relay.run(origin)).toMatchObject({ position: restore });
+    expect((await projection.creditDependents({ creators: [creator] })).length).toBe(0);
+    const beforeRefresh = walks;
+    const refreshed = await runCommand(pool, { maintenance: true, partition: home }, async () => ({
+      value: null,
+      events: [...ids, ids[0]!].map((subject) => ({ type: CREDIT_HOLDER_REFRESH, subject, data: {} })),
+    }));
+    expect(await relay.run(home)).toMatchObject({ position: refreshed.position });
+    expect(walks).toBe(beforeRefresh);
+    expect((await projection.creditDependents({ creators: [creator] })).length).toBe(ids.length);
+    const restored = await native.request<{ hits: { hits: unknown[] } }>('POST', `/${index}/_search`, {
+      sort: [{ identity: 'asc' }],
+    });
+    expect(restored.body.hits.hits).toMatchObject(
+      ids.map((id) => ({
+        _source: { id, source_position: String(refreshed.position), credited_names: [{ nameRevision: 'Returned' }] },
+      })),
+    );
   } finally {
     await native.request('DELETE', `/${index}`).catch(() => undefined);
     await admin.query('DELETE FROM search.discovery_copy WHERE prefix=$1', [prefix]);
@@ -688,7 +710,7 @@ test('active creator replay advances an idle Book home once and reopens the enti
     ]);
     await admin.query(
       'DELETE FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type=ANY($3::text[])',
-      [home, String(start.position), ['com.rezics.fixture.created.v1', DISCOVERY_CREDIT_POSITION_ADVANCED]],
+      [home, String(start.position), ['com.rezics.fixture.created.v1', DISCOVERY_CREDIT_POSITION_ADVANCED, CREDIT_HOLDER_REFRESH]],
     );
   }
 }, 60_000);

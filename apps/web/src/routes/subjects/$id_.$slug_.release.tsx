@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { canonicalReleaseInput, subjectReleaseSearch } from '../../subject/release-address';
 import { loadCanonicalRelease } from '../../subject/release-load';
 import { keepSearch } from '../../subject/subject-href';
-import { ProjectRelease } from '../../open-source-market/project-release';
+import { ProjectBuilds } from '../../open-source-market/project-builds';
 
 // Keep the server function identity on this route while Subject owns the address and read.
 const canonicalRelease = createServerFn({ method: 'GET', strict: false })
@@ -23,17 +23,19 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
   loaderDeps: ({ search }) => search,
   loader: ({ params, deps, location }) => {
     const query = new URLSearchParams({ context: deps.context });
-    for (const key of ['realm', 'reviewProperty', 'candidate', 'via', 'launcherPackage', 'launcherRelease'] as const)
+    for (const key of ['realm', 'reviewProperty', 'candidate', 'via'] as const)
       if (deps[key]) query.set(key, deps[key]);
+    if (deps.launcher) {
+      query.set('builds', '1');
+      for (const [key, value] of Object.entries(deps.launcher)) if (value) query.set(key, value);
+    }
     return canonicalRelease({
       data: {
         ...params,
         locale: getLocale(),
         context: deps.context,
         ...(deps.realm ? { realm: deps.realm } : {}),
-        ...(deps.launcherPackage && deps.launcherRelease
-          ? { launcher: { packageId: deps.launcherPackage, releaseId: deps.launcherRelease } }
-          : {}),
+        ...(deps.launcher ? { launcher: deps.launcher } : {}),
         hash: location.hash ? `#${location.hash.replace(/^#/, '')}` : '',
         search: keepSearch('', query.toString()),
       },
@@ -44,9 +46,21 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/release')({
 });
 
 function ReleaseRoute() {
-  const { reviewProperty, candidate, context, realm, via } = Route.useSearch();
+  const { reviewProperty, candidate, context, realm, via, launcher } = Route.useSearch();
   const page = Route.useLoaderData();
   const locale = getLocale();
+  if (launcher) {
+    if (!('builds' in page) || !page.builds) return <p role="status">{m.launcher_download_unavailable()}</p>;
+    return (
+      <ProjectBuilds
+        subject={page.canonical}
+        label={page.label}
+        type={page.type}
+        query={launcher}
+        results={page.builds}
+      />
+    );
+  }
   return (
     <SpecialistVisit>
       <ReleaseFidelitySession
@@ -54,12 +68,13 @@ function ReleaseRoute() {
         id={page.id}
         locale={locale}
         acquisition={
-          'type' in page && page.type ? (
-            <ProjectRelease
-              data={page.projectRelease}
-              alternatives={page.alternatives ?? []}
-              context={{ subjectId: page.id, subjectType: page.type, locale }}
-            />
+          'buildsHref' in page && page.buildsHref ? (
+            <a
+              href={page.buildsHref}
+              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+            >
+              {m.launcher_builds()}
+            </a>
           ) : undefined
         }
         context={context}

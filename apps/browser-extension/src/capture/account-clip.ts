@@ -115,7 +115,20 @@ export function validAccountClip(id: string, value: string) {
   }
 }
 
-export function describeAccountClip(id: string, value: string, other?: string | null) {
+// Locate the first differing character instead of clipping both sides at the same prefix.
+function changedText(label: string, text: string, expanded: boolean, prior = '') {
+  if (text === prior) return;
+  if (expanded && text.length > 112) return label + ' · ' + text;
+  let offset = 0;
+  while (offset < text.length && text[offset] === prior[offset]) offset++;
+  if (offset && /[\uD800-\uDBFF]/u.test(text[offset - 1]!)) offset--;
+  const start = Math.max(0, offset - 32);
+  const end = Math.min(text.length, offset + 80);
+  const snippet = (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : ' [end]');
+  return label + ' · ' + (offset + 1) + ' · ' + snippet;
+}
+
+export function describeAccountClip(id: string, value: string, other?: string | null, expanded = false) {
   // Conflict review can precede admission into this installation's shelf.
   let clip: AccountClip;
   try {
@@ -125,16 +138,17 @@ export function describeAccountClip(id: string, value: string, other?: string | 
   }
   const before = other && validAccountClip(id, other) ? decodeClip(id, other) : undefined;
   const parts = readingParts(clip.text);
-  const mark = clip.highlights.find((m, i) => JSON.stringify(m) !== JSON.stringify(before?.highlights[i]));
+  const index = clip.highlights.findIndex((m, i) => JSON.stringify(m) !== JSON.stringify(before?.highlights[i]));
+  const mark = clip.highlights[index];
   return [
     clip.title,
     new Date(clip.captured).toLocaleString(),
     clip.highlights.length + ' highlights',
-    clip.note !== before?.note && clip.note.slice(0, 100),
-    clip.tags !== before?.tags && clip.tags.slice(0, 60),
+    changedText('Annotation', clip.note, expanded, before?.note),
+    changedText('Tags', clip.tags, expanded, before?.tags),
     mark && location(parts, mark.start).label,
     mark && excerpt(clip.text, mark).slice(0, 80),
-    mark?.note.slice(0, 80),
+    mark && changedText('Highlight note', mark.note, expanded, before?.highlights[index]?.note),
     clip.reading && progress(clip.reading) + ' · ' + placeLabel(clip.reading, parts),
   ]
     .filter(Boolean)

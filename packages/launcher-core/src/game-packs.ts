@@ -4,7 +4,8 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { hashArtifactFile } from './artifact.ts';
 import { filenameKey, identityOf, importInfo, maxMods } from './extensions/mod-files.ts';
 import { readBounded, revisionOf } from './extensions/registry.ts';
-import { gamePackFolders, inspectGamePack, packFilename, packLimit, type PackGame } from './game-pack-formats.ts';
+import { GAME_PACK_FILE_LIMIT } from '@rezics/launcher-contract';
+import { gamePackFolders, inspectGamePack, packFilename, type PackGame } from './game-pack-formats.ts';
 import { fileInfo } from './storage.ts';
 
 export type GamePackTarget = { root: string; game: PackGame };
@@ -78,7 +79,7 @@ async function verify(folder: Location, record: Receipt, installed: boolean) {
   if (
     !info ||
     info.links !== (installed ? 2 : 1) ||
-    info.bytes > packLimit ||
+    info.bytes > GAME_PACK_FILE_LIMIT ||
     (await hashArtifactFile(path, info.bytes, 'sha256')) !== record.sha256
   )
     throw new Error(stale);
@@ -152,7 +153,7 @@ async function plan(input: GamePackRequest) {
     typeof input.gameVersion !== 'string' ||
     !Number.isSafeInteger(input.size) ||
     input.size <= 0 ||
-    input.size > packLimit ||
+    input.size > GAME_PACK_FILE_LIMIT ||
     !/^[a-f0-9]{64}$/u.test(input.sha256)
   )
     throw new Error('Choose a pinned game pack up to 128 MiB.');
