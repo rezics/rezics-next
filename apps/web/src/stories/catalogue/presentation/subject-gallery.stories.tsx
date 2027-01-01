@@ -293,14 +293,12 @@ export const SourcePages: Story = {
       await waitFor(() => expect(dialog.querySelector('[aria-current="page"]')).toHaveTextContent(String(page)));
     };
     const choices = () => dialog.querySelectorAll('[data-slot="video-choice"]');
-    await expect(choices()).toHaveLength(12);
+    await waitFor(() => expect(choices()).toHaveLength(12));
     await move(2);
     await expect(choices()).toHaveLength(1);
     await expect(sources.getByText('Preview 212')).toBeVisible();
     await move(3);
-    await expect(choices()).toHaveLength(0);
-    await move(4);
-    await expect(sources.getByText('Preview 213')).toBeVisible();
+    await expect(await sources.findByText('Preview 213')).toBeVisible();
     await move(2);
     await expect(sources.getByText('Preview 212')).toBeVisible();
     await move(1);
@@ -361,7 +359,6 @@ export const RemovedBeforeOpening: Story = {
   args: { sparse: true, state: 'retired' },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
     await expect(await canvas.findByText('Playback isn’t available here.')).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Watch on YouTube' })).toBeNull();
     await expect(canvasElement.querySelector('input[type=file],iframe')).toBeNull();
@@ -373,7 +370,6 @@ export const ReplacedWatchStatement: Story = {
   args: { sparse: true, state: 'replaced' },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
     await expect(await canvas.findByText('Playback access changed. Check the available sources.')).toBeVisible();
     await expect(canvasElement.querySelector('a[href*="youtube"],iframe')).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
@@ -385,8 +381,6 @@ export const TimedWatchLink: Story = {
   args: { state: 'timed' },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvasElement.querySelector('a[href*="youtube"],iframe')).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
     await expect(await canvas.findByRole('link', { name: /Watch on YouTube.*00:08/ })).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=8s',

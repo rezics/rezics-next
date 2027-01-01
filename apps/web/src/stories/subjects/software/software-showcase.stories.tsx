@@ -802,7 +802,6 @@ export const OverviewVideo: Story = {
     const stage = await softwareGallery(context);
     const media = within(stage);
     await userEvent.click(media.getByRole('button', { name: 'Fieldnotes desktop walkthrough' }));
-    await userEvent.click(await media.findByRole('button', { name: m.video_player_check({ host: 'YouTube' }) }));
     await expect(await media.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toBeVisible();
     await expect(stage.querySelector('iframe')).toBeNull();
   },
@@ -821,7 +820,6 @@ export const GalleryVideoSelection: Story = {
     );
     await expect(gallery.getByText('Fieldnotes story fixture')).toBeVisible();
     await userEvent.click(await gallery.findByRole('button', { name: m.video_player_show() }));
-    await userEvent.click(await gallery.findByRole('button', { name: m.video_player_check({ host: 'YouTube' }) }));
     await expect(await gallery.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=FNPreview24',

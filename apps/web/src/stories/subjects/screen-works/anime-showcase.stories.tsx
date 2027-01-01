@@ -409,9 +409,6 @@ export const FilmInteractions: Story = {
     await expect(strip.getAllByRole('button')).toHaveLength(filmStills.length + filmClips.length);
     await userEvent.click(strip.getByRole('button', { name: filmClips[0]!.title }));
     await userEvent.click(await preview.findByRole('button', { name: m.video_player_show() }));
-    await userEvent.click(
-      await preview.findByRole('button', { name: m.video_player_check({ host: 'developer.mozilla.org' }) }),
-    );
     await expect(
       await preview.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
@@ -441,9 +438,6 @@ export const FilmInteractions: Story = {
       filmClips[0]!.title,
     );
     await userEvent.click(await page.findByRole('button', { name: m.video_player_show() }));
-    await userEvent.click(
-      await page.findByRole('button', { name: m.video_player_check({ host: 'developer.mozilla.org' }) }),
-    );
     await expect(
       await page.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);

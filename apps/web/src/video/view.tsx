@@ -4,6 +4,8 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, GalleryHorizontal, MonitorPlay } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
 import { m } from '../paraglide/messages.js';
 import { useSession } from '../session/query';
 import { videoTime } from './links';
@@ -166,6 +168,7 @@ function Viewer(props: ViewProps) {
   const [manual, setManual] = useState<string | undefined>(work?.option.key);
   const [preferences, setPreferences] = useState<VideoRequirements>(work?.preferences ?? props.requirements ?? {});
   const read = useRef<AbortController | null>(null);
+  const retryCursor = useRef<string | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
   const cue = useRef<Cue | undefined>(undefined);
   const [shownCue, setShownCue] = useState<Cue>();
@@ -221,8 +224,25 @@ function Viewer(props: ViewProps) {
     const signal = controller.signal;
     setPending(true);
     try {
-      const next = await readPage(client, selection, signal, cursor);
+      const turn = await readSparseWindows<Admission>({
+        cursor: cursor ?? null,
+        signal,
+        read: (position, signal) => {
+          retryCursor.current = position ?? undefined;
+          return readPage(client, selection, signal, retryCursor.current);
+        },
+        next: ({ delivery }) => {
+          if (active || file || delivery.blocked) return null;
+          const result = resolveVideo({ reference, delivery, requirements: preferences });
+          return !result.restricted && !result.options.some(result.meetsRequirements) ? delivery.nextCursor : null;
+        },
+      });
       if (signal.aborted) return;
+      const next = turn.value;
+      if (next.delivery.nextCursor && seenCursor(turn.history, next.delivery.nextCursor)) {
+        next.cycle = true;
+        next.delivery = { ...next.delivery, nextCursor: null };
+      }
       const provider = active?.option;
       const withdrawn =
         next.delivery.blocked ||
@@ -281,7 +301,7 @@ function Viewer(props: ViewProps) {
       variant="outline"
       className="ui-control"
       disabled={pending}
-      onClick={() => void load()}
+      onClick={() => void load(retryCursor.current)}
     >
       {m.subject_section_retry({}, o)}
     </Button>
@@ -582,6 +602,20 @@ function Viewer(props: ViewProps) {
                 ? m.video_player_unsupported({}, o)
                 : m.video_player_load_failed({}, o)}
           </p>
+        )}
+        {page.cycle && (
+          <div role="status">
+            <p>{m.search_window_repeated({}, o)}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={pending}
+              onClick={() => void load()}
+            >
+              {m.av_first_page({}, o)}
+            </Button>
+          </div>
         )}
         {!active &&
           !file &&
