@@ -1,3 +1,4 @@
+import { membershipDelays } from './membership-progress';
 import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { FollowState } from '../library/follow-control';
 import { refreshFollowing } from '../library/mine-following-refresh';
@@ -78,8 +79,6 @@ export const myRealmsQuery = (cursor?: string, caller?: MyRealmsCaller) =>
 export type MembershipRefresh =
   | { kind: 'settled' | 'denied'; viewer: RealmViewer }
   | { kind: 'pending' | 'unavailable' | 'cancelled' };
-
-export const membershipDelays = [0, 500, 1500, 3000] as const;
 
 /** Membership publication can be visible before its workflow finishes the carrying Space follow. */
 export async function refreshJoinedRealmFollow(

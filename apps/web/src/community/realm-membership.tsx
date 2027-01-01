@@ -19,8 +19,8 @@ import {
 } from './realm-participation';
 import { changeRealmMembership } from './realm-actions';
 import { readRealmJoinAdvice } from './realm-membership-actions';
+import { membershipDelays } from './membership-progress';
 import {
-  membershipDelays,
   realmMembershipQuery,
   refreshJoinedRealmFollow,
   refreshRealmMembership,
@@ -827,6 +827,7 @@ function PersonalMembership({
     value: MembershipRefreshState;
     caller: RealmMembershipCaller;
   } | null>(null);
+  const [verifyLeave, setVerifyLeave] = useState<MembershipOperation>();
   const [leaveRecovery, setLeaveRecovery] = useState<RealmLeaveRecoveryState | null>(null);
   const [leaveCheck, setLeaveCheck] = useState<{
     value: RealmLeaveCheck;
@@ -941,7 +942,7 @@ function PersonalMembership({
       viewer.state === 'pending'
     )
       return;
-    if ((currentRecovery || currentProblem) && !handoff.control.isConnected) return;
+    if (currentProblem?.outcome === 'closed' && !handoff.control.isConnected) return;
     handoff.cancel();
     const document = handoff.control.ownerDocument;
     if (document.activeElement && document.activeElement !== document.body) return;
@@ -1028,8 +1029,16 @@ function PersonalMembership({
         setSettledFocus(cycle.focus ?? null);
         setPending(null);
         setRefresh(null);
-        setProblem((previous) => (previous?.outcome === 'closed' ? previous : null));
-        attempt.current = null;
+        // No standing read can confirm an interrupted command. Keep its key while an
+        // unchanged nonmember still needs to decide whether to retry the same Join.
+        if (!(
+          currentProblem?.outcome === 'refused' &&
+          result.viewer?.state === 'none' &&
+          attempt.current?.action === 'join'
+        )) {
+          setProblem((previous) => (previous?.outcome === 'closed' ? previous : null));
+          attempt.current = null;
+        }
       } else setRefresh({ value: result.kind, caller: cycle.caller });
     });
     return () => controller.abort();
@@ -1039,8 +1048,13 @@ function PersonalMembership({
     return !!inFlight.current?.caller.isCurrent();
   }
 
-  function startOperation(owner: RealmMembershipCaller, kind: MembershipOperation['kind'], action?: 'join' | 'leave') {
-    const focus = startResultFocus(owner);
+  function startOperation(
+    owner: RealmMembershipCaller,
+    kind: MembershipOperation['kind'],
+    action?: 'join' | 'leave',
+    original?: MembershipOperation,
+  ) {
+    const focus = original ? original.focus : startResultFocus(owner);
     const operation: MembershipOperation = { caller: owner, kind, focus, ...(action ? { action } : {}) };
     inFlight.current = operation;
     setBusy({ value: true, caller: owner });
@@ -1094,9 +1108,15 @@ function PersonalMembership({
     }
   }
 
-  async function checkLeave() {
+  const verifying = verifyLeave?.caller === caller && currentRecovery?.kind === 'uncertain' && !currentLeaveCheck;
+  useVisibleRead(verifyLeave, verifying ? 0 : null, () => {
+    if (verifying) void checkLeave(verifyLeave);
+  });
+
+  async function checkLeave(original?: MembershipOperation) {
     if (!caller.isCurrent() || !currentRecovery || isLocked() || currentPending) return;
-    const operation = startOperation(caller, 'check');
+    setVerifyLeave(undefined);
+    const operation = startOperation(caller, 'check', undefined, original);
     const isCurrent = () => operation.caller.isCurrent() && inFlight.current === operation;
     setLeaveCheck({ value: 'checking', caller });
     try {
@@ -1152,6 +1172,19 @@ function PersonalMembership({
         ? attempt.current
         : { action, idempotencyKey: viewer.idempotencyKey, csrfToken };
     attempt.current = input;
+    const recover = (result: NonNullable<MembershipProblem>) => {
+      if (action === 'leave') {
+        const recovery = classifyRealmLeaveFailure(result);
+        setLeaveRecovery(recovery);
+        if (recovery.kind === 'uncertain') setVerifyLeave(operation);
+      } else {
+        setProblem(result);
+        if (result.outcome === 'refused') {
+          setRefresh({ value: 'checking', caller });
+          setPending({ cycle: 0, caller, focus: operation.focus });
+        }
+      }
+    };
     try {
       if (!current()) return;
       const result = await changeRealmMembership({
@@ -1163,12 +1196,9 @@ function PersonalMembership({
         setLeaveRecovery(null);
         setRefresh({ value: 'checking', caller });
         setPending({ target: action === 'join' ? 'member' : 'none', cycle: 0, caller, focus: operation.focus });
-      } else if (action === 'leave') setLeaveRecovery(classifyRealmLeaveFailure(result));
-      else setProblem(result);
+      } else recover(result);
     } catch {
-      if (!current()) return;
-      if (action === 'leave') setLeaveRecovery(classifyRealmLeaveFailure({ outcome: 'refused' }));
-      else setProblem({ outcome: 'refused' });
+      if (current()) recover({ outcome: 'refused' });
     } finally {
       finishOperation(operation);
     }
@@ -1220,6 +1250,23 @@ function PersonalMembership({
         ready={!!csrfToken && caller.isCurrent()}
         refresh={currentRefresh}
         problem={currentProblem}
+        retryJoin={
+          currentProblem?.outcome === 'refused' &&
+          !currentPending &&
+          viewer?.state === 'none' &&
+          !query.isFetching &&
+          !query.isError &&
+          currentRefresh === null &&
+          attempt.current?.action === 'join'
+            ? {
+                retry: () => void change('join'),
+                discard: () => {
+                  attempt.current = null;
+                  setProblem(null);
+                },
+              }
+            : undefined
+        }
         onChange={(action) => void change(action)}
         onRetry={() => {
           if (currentRecovery) void checkLeave();
@@ -1240,8 +1287,8 @@ function PersonalMembership({
           key={currentRecovery.kind}
           realmId={realm.id}
           recovery={currentRecovery}
-          check={currentLeaveCheck}
-          busy={currentBusy}
+          check={verifying ? 'checking' : currentLeaveCheck}
+          busy={currentBusy || !!verifying}
           ready={!!csrfToken && caller.isCurrent() && !query.isError && !query.isFetching}
           onCheck={() => void checkLeave()}
           onRetry={() => void change('leave', true)}

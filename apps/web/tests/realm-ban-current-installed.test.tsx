@@ -77,7 +77,7 @@ const native = createKernelClient('https://kernel.test', {
       if (selected && selectionStatus !== 200) return Response.json({}, { status: selectionStatus });
       return Response.json({
         items: rows,
-        next: 'opaque-next',
+        next: rows.length ? 'opaque-next' : null,
         context: { state: 'available', realmTitle: 'Native Realm' },
         viewer: {
           accountId: moderatorId,
@@ -307,12 +307,10 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     expect(deletes[1]!.headers.get('idempotency-key')).toBe(originalKey);
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(1);
     const lifted = host.querySelector('[data-slot="realm-ban-outcome"]')!;
-    expect(lifted.textContent).toContain(m.realm_bans_receipt_reviewed());
-    expect(lifted.textContent).toContain('@river-east');
+    // The ordinary list refresh includes the exact account. Changed disclosure
+    // retires its reviewed name without copying a new one into the receipt.
+    expect(lifted.textContent).toContain(m.realm_bans_inspect_absent());
     expect(lifted.querySelector('a')).toBeNull();
-    await select();
-    expect(host.textContent).toContain(m.realm_bans_inspect_absent());
-    // A later public handle for the same key can retire the reviewed name, never replace it.
     expect(lifted.textContent).not.toContain('@river');
     expect(lifted.textContent).not.toContain(m.realm_bans_receipt_reviewed());
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(1);
@@ -333,7 +331,7 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     expect(requests.filter((r) => new URL(r.url).pathname === '/v1/accounts').length).toBe(2);
     expect(boundaries.filter((b) => b.headers).every((b) => b.headers!['X-CSRF-Token'] === 'original-csrf')).toBe(true);
     // Fixed consumer work at each size; identity and authority arrive in the page, never per row.
-    expect(requests.length).toBe(14);
+    expect(requests.length).toBe(13);
     await act(async () => {
       cache.setQueryData(sessionQuery.queryKey, { state: 'signed-out' });
       await tick();
@@ -354,6 +352,7 @@ test('installed unban retains the reviewed episode if a replacement appears befo
   await click(m.realm_bans_unban());
   expect(host.textContent).toContain(original.reason);
   current = replacement;
+  rows = [replacement];
   await click(m.realm_bans_confirm());
   const stale = requests.find((request) => request.method === 'DELETE')!;
   expect(new URL(stale.url).searchParams.get('expectedEpisode')).toBe(original.unban.episode);
@@ -361,11 +360,11 @@ test('installed unban retains the reviewed episode if a replacement appears befo
   expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBeNull();
   expect(current).toEqual(replacement);
 
-  rows = [replacement];
-  await mount();
+  expect(requests.filter((request) => request.method === 'DELETE')).toHaveLength(1);
+  expect(host.textContent).toContain(m.realm_bans_active());
   await click(m.realm_bans_unban());
   await click(m.realm_bans_confirm());
-  const fresh = requests.find((request) => request.method === 'DELETE')!;
+  const fresh = requests.filter((request) => request.method === 'DELETE').at(-1)!;
   expect(new URL(fresh.url).searchParams.get('expectedEpisode')).toBe(replacement.unban.episode);
   expect(current).toBeNull();
 });

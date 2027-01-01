@@ -37,11 +37,12 @@ request, response, row, selection and action types; production calls that operat
 wires a session-scoped source; the unavailable adapter remains only as the default composition fixture. The source
 types remain consumer composition types, separate from the installed wire response. `pageBound` must come from that
 installed producer when bound; fixtures use 20 only to exercise bounded composition.
-Cursor bytes pass through unchanged. Selected inspection never moves the page cursor. An empty page with `next`
-retains More. A failed page retries the exact original address. Denial is distinct from empty or unavailable.
+Cursor bytes pass through unchanged. Selected inspection never moves the page cursor. Initial and forward
+movement skips up to three empty windows. A concealed row is still an entry. A failed page retries the exact
+attempted address, including after an empty page. Denial is distinct from empty or unavailable.
 
 The visit starts at page one. The roster numbers the retained pages and the next page offered by the service.
-Choosing a number stages its exact cursor. Page one omits it. Only a ready response from the current authority
+Choosing a number stages its exact cursor. Page one retains its first useful address. Only a ready response from the current authority
 changes the path. Going back discards later positions. Failed, unavailable and preparing reads keep
 the target staged for exact Retry. Denial clears only the staged target. A thrown, retired or stale-source read does
 not become an empty page or accepted coordinate. Disconnect and source, Realm or caller retirement clear all
@@ -122,8 +123,9 @@ The add review names the exact Account and Realm. Its frozen intent keeps the Ac
 starting interval and idempotency key together. Interval proof stays local. On confirmation, reread the exact Account
 and require the reviewed identity, authority, absence and add advice before sending. A definite
 native non-application reports rejection. An uncertain result can be retried only by explicit activation with the
-same intent and key. Keep only the latest accepted address for status checks in the current visit. Back, another
-lookup of that account, an absent membership or a temporary read failure keeps the check available. Fresh identity
+same intent and key. Keep only the latest accepted address for status checks in the current visit.
+While the original inspection remains open, check that Account automatically. Back stops automatic reads.
+Another lookup of that account, an absent membership or a temporary read failure keeps the check available. Fresh identity
 is required to display a name. Only a current interval on the exact account confirms membership. Back then reloads
 the same roster coordinate. Ban and unban continue through
 their existing command owner, reauthorization, immutable command, uncertain retry and readback. Changed selection,
@@ -136,21 +138,21 @@ observation and reuses its original idempotency key after an unknown outcome. Re
 episode. A later join follows the Realm's ordinary rules.
 
 The native acceptance returns one workflow receipt. The roster restarts from its first page and retains the receipt
-through transient read failures within the current management visit. Check status reads the exact Account under the
+through transient read failures within the current management visit. Automatic status reads check the exact Account under the
 current roster authority. A confirmed absence or a different current episode establishes that the reviewed episode
 ended. A still-current matching episode remains pending. A missing row from the bounded roster does not establish
 the result. An admitted confirmation refreshes the roster again. Denial or session retirement clears the receipt.
 
 ## Cost
 
-- Touches: one page request per explicit page operation, at most one selected request per deliberate selection,
-  account refresh, retry or status check. There is no identity hydration, global scan, hidden refill, client sorting,
-  accumulation or polling. Each roster move and page Retry issues one native GET. Selection, exact lookup, account
-  refresh, initial addition confirmation, selected retry or status readback issues one exact-account GET.
-  Back after concealment, change or confirmed addition issues one roster GET.
-  Other returns reuse the admitted roster. Accepted removal and confirmed removal readback each refresh the cursor-free
-  roster with one GET. The unavailable fixture makes zero native requests. The installed route requires the admitted
-  browser session and viewer binding.
+- Each forward roster request can follow three empty continuations. A roster move or an ordinary
+  inspection can retry a named preparing read after 500, 1500 and 3000 ms. Checks wait while hidden
+  or offline and stop at denial, an actual failure or changed authority. The preflight before a write
+  remains one exact-account read. An accepted addition or removal checks the exact account at the same
+  three delays, including any preparing observations in that budget. No automatic write or list scan.
+  After the budget, **Check status** remains available. Back after concealment, change or a confirmed
+  addition reloads the same coordinate. Other returns reuse the admitted roster. An accepted removal
+  and a confirmed removal each refresh the first page. The unavailable fixture makes zero native requests.
 - Bound: one native page of at most 20 rows, one O(N) disclosed-row index, one exact selection, at most eight
   predecessor coordinates, one current coordinate, one staged target, one accepted addition address and one
   in-memory removal receipt. Each retained cursor is at most 4,096

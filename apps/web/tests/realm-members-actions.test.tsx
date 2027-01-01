@@ -50,7 +50,7 @@ test('1/10/20 rows need one page request, no hydration and one explicit selected
       },
     });
     const stop = visit.connect();
-    await Promise.resolve();
+    await Bun.sleep(0);
     expect([pages, selections]).toEqual([1, 0]);
     await visit.select(`${count - 1}`);
     expect([pages, selections]).toEqual([1, 1]);
@@ -80,8 +80,7 @@ test('sparse continuation and explicit failed-page retry preserve opaque cursor 
     },
   });
   const stop = visit.connect();
-  await Promise.resolve();
-  await visit.more();
+  await Bun.sleep(0);
   expect(visit.snapshot().read.kind).toBe('failed');
   await visit.retryPage();
   expect(addresses).toEqual([
@@ -189,7 +188,7 @@ test('removal replays the reviewed episode and keeps its receipt through exact s
     },
   });
   const stop = visit.connect();
-  await Promise.resolve();
+  await Bun.sleep(0);
   await visit.select(accountId);
   expect(await visit.submitRemoval({ ...intent, episode: 'wrong-episode' })).toBeNull();
   expect(await visit.submitRemoval(intent)).toEqual({ kind: 'unknown' });
@@ -258,7 +257,7 @@ test('a new roster authority never proves a reviewed membership ended', async ()
     },
   });
   const stop = visit.connect();
-  await Promise.resolve();
+  await Bun.sleep(0);
   await visit.select(accountId);
   expect(await visit.submitRemoval(intent)).toEqual({ kind: 'accepted', receipt });
   await visit.checkRemoval();

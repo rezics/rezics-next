@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -30,7 +31,11 @@ export function useAdmissionRead<T>(
     const commit = (value: AdmissionRead<T>) => {
       if (!controller.signal.aborted && owner.current()) setResult({ realmId, source, address, revision, read: value });
     };
-    if (owner.current()) void read(controller.signal).then(commit, () => commit({ kind: 'failed' }));
+    void nextVisibleRead(controller.signal)
+      .then(async () => {
+        if (owner.current() && !controller.signal.aborted) commit(await read(controller.signal));
+      })
+      .catch(() => commit({ kind: 'failed' }));
     return () => controller.abort();
   }, [realmId, source, address, revision]);
   const observed =
@@ -104,16 +109,15 @@ export function DecisionFeedback({
 }) {
   const kind = command.state?.result.kind;
   if (!kind || kind === 'saved') return null;
+  if (kind !== 'uncertain' && kind !== 'saving') return <p role="alert">{m.realm_entry_changed()}</p>;
   if (kind === 'saving') return <p role="status">{m.realm_membership_loading()}</p>;
   return (
     <div className="space-y-2 text-sm">
-      <p role="alert">{kind === 'uncertain' ? m.realm_membership_command_uncertain() : m.realm_entry_changed()}</p>
+      <p role="alert">{m.realm_membership_command_uncertain()}</p>
       <div className="flex flex-wrap gap-2">
-        {kind === 'uncertain' && (
-          <Button type="button" className="ui-control text-start" onClick={command.retry}>
-            {m.realm_membership_command_retry()}
-          </Button>
-        )}
+        <Button type="button" className="ui-control text-start" onClick={command.retry}>
+          {m.realm_membership_command_retry()}
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -123,7 +127,7 @@ export function DecisionFeedback({
             onRefresh();
           }}
         >
-          {kind === 'uncertain' ? m.realm_membership_command_discard() : m.managed_refresh()}
+          {m.realm_membership_command_discard()}
         </Button>
       </div>
     </div>

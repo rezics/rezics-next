@@ -17,6 +17,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
 import { m } from '../paraglide/messages.js';
@@ -34,6 +36,7 @@ import { realmBanExpiryFromDraft } from './realm-ban-expiry';
 import { RealmBanCurrentControl } from './realm-ban-current-control';
 import {
   admitRealmBanCurrent,
+  observeRealmBanCurrent,
   copyRealmBanEpisode,
   realmBanEpisodeForUnban,
   unavailableRealmBanCurrent,
@@ -62,7 +65,7 @@ export type RealmBansControlProps = {
   inspect?: InspectRealmBanCurrent;
   /** One producer-current selection from the Realm member visit. */
   selectedMember?: SelectedRealmMember;
-  read: (cursor?: string) => Promise<BanReadState>;
+  read: (cursor?: string, selectedAccountId?: string, signal?: AbortSignal) => Promise<BanReadState>;
   write: (input: BanWriteInput) => Promise<BanWriteResult>;
 };
 
@@ -93,6 +96,7 @@ export function RealmBanOutcome({
   latest = true,
   peers = [],
   inspect,
+  status,
 }: {
   result: Extract<BanWriteResult, { ok: true }>;
   reviewed?: ReviewedAccount | null;
@@ -100,6 +104,7 @@ export function RealmBanOutcome({
   latest?: boolean;
   peers?: readonly string[];
   inspect?: (accountId: string) => void;
+  status?: 'current' | 'absent' | undefined;
 }) {
   const id = useId();
   const accountId = result.action === 'ban' ? result.ban.accountId : result.accountId;
@@ -142,6 +147,7 @@ export function RealmBanOutcome({
           </Button>
         ) : null}
       </div>
+      {status && <p>{status === 'current' ? m.realm_bans_active() : m.realm_bans_inspect_absent()}</p>}
       {result.action === 'ban' ? (
         <>
           <NativeDisclosure label={m.realm_bans_receipt_details()}>
@@ -390,7 +396,12 @@ function RealmBansVisit({
   gate,
 }: Omit<RealmBansControlProps, 'initial'> & { initial: BanReadState | undefined; gate: RealmBanLifetime }) {
   const id = useId();
-  const [view, setView] = useState<BanReadState>(initial ?? { state: 'loading' });
+  const sparse = initial?.state === 'ready' && !initial.page.items.length && initial.page.next ? initial : null;
+  const [view, setView] = useState<BanReadState>((sparse ? null : initial) ?? { state: 'loading' });
+  const inspectionDraft = useRef('');
+  const conflictAccount = useRef<string | null>(null);
+  const [verified, setVerified] = useState<{ accountId: string; status: 'current' | 'absent' }>();
+  const listRead = useRef<AbortController | null>(null);
   const [query, setQuery, queryNow] = useBanDraftField('');
   const [target, setTarget] = useState<BanTargetState>({ state: 'idle' });
   const [selected, setSelected, selectedNow] = useBanDraftField<RealmBanTarget | null>(null);
@@ -444,7 +455,7 @@ function RealmBansVisit({
   const working = useRef<object | null>(null);
   const generation = useRef(0);
   const renderGeneration = generation.current;
-  const pageReady = useRef(initial?.state === 'ready');
+  const pageReady = useRef(view.state === 'ready');
   // Addresses never retain a body or outlive this admitted Realm visit.
   const windows = useRef<{
     active: BanWindowAddress;
@@ -453,6 +464,8 @@ function RealmBansVisit({
   const pageRead = useRef<{
     cursor?: string | undefined;
     direction?: BanWindowDirection;
+    start?: string | undefined;
+    accountId?: string | undefined;
     focus: PageFocusIntent | null;
   }>({ focus: null });
   if (view.state === 'forbidden' || view.state === 'closed' || view.state === 'signed-out') {
@@ -461,7 +474,8 @@ function RealmBansVisit({
   }
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const currentListHeading = useRef<HTMLHeadingElement>(null);
-  const banForm = useRef<HTMLDetailsElement>(null);
+  const [banOpen, setBanOpen] = useState(false);
+  const [inspectionOpen, setInspectionOpen] = useState(false);
   const writeFocus = useRef<PageFocusIntent | null>(null);
   const inspectAccount = useRef<((accountId: string) => void) | null>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
@@ -632,7 +646,8 @@ function RealmBansVisit({
   const departure = useAuthoringDeparture(
     () =>
       gate.current() &&
-      (queryNow.current.length > 0 ||
+      ((view.state !== 'ready' && !!inspectionDraft.current) ||
+        queryNow.current.length > 0 ||
         reasonNow.current.length > 0 ||
         expiryNow.current.length > 0 ||
         selectedNow.current !== null ||
@@ -656,6 +671,7 @@ function RealmBansVisit({
     () => {
       // Retire admission and all local continuations before the router starts destination reads.
       gate.retire();
+      listRead.current?.abort();
       lookup.current?.abort();
       lookup.current = null;
       intent.current++;
@@ -672,6 +688,7 @@ function RealmBansVisit({
     undefined,
     () => {
       // Local browse departure retires the page review, preserving this visit's addresses and receipts.
+      inspectionDraft.current = '';
       invalidateTarget();
       unbanReview.current = null;
       setConfirm(null);
@@ -699,30 +716,45 @@ function RealmBansVisit({
     );
   }, []);
 
-  function observeAccount(observation: RealmBanCurrentObservation) {
-    reconcileDisclosure(
-      observation.state === 'current' ? [observation.ban.account, observation.ban.moderator] : [observation.account],
-    );
-  }
+  const observeAccount = useCallback(
+    (observation: RealmBanCurrentObservation) => {
+      setVerified({ accountId: observation.input.accountId, status: observation.state });
+      reconcileDisclosure(
+        observation.state === 'current' ? [observation.ban.account, observation.ban.moderator] : [observation.account],
+      );
+    },
+    [reconcileDisclosure],
+  );
 
   const refresh = useCallback(
-    async (cursor?: string, focusSource?: HTMLButtonElement, direction: BanWindowDirection = 'refresh') => {
+    async (
+      cursor?: string,
+      focusSource?: HTMLButtonElement,
+      direction: BanWindowDirection = 'refresh',
+      options?: { seed?: BanReadState; accountId?: string | undefined; retry?: boolean },
+    ) => {
       if (!gate.current() || working.current || uncertain.current) return;
       cancelPageReadFocus();
       pageReady.current = false;
-      if (direction === 'refresh') cursor = windows.current.active.cursor;
+      if (direction === 'refresh' && !options?.retry) cursor = windows.current.active.cursor;
       // Restart is deliberate recovery even when its new first-page read fails.
-      if (direction === 'restart') {
+      if (direction === 'restart' && !options?.retry) {
         cursor = undefined;
         windows.current.trail = startTrail(undefined);
       }
-      pageRead.current = { cursor, direction, focus: null };
+      const start = options?.retry ? pageRead.current.start : cursor;
+      const accountId = options?.accountId;
+      pageRead.current = { cursor, direction, start, accountId, focus: null };
+      listRead.current?.abort();
+      const request = new AbortController();
+      listRead.current = request;
+      setVerified(undefined);
       const ticket = gate.ticket();
       const current = ++generation.current;
       // Keep the command's focus intent through its single automatic reread.
       if (writeFocus.current) writeFocus.current.generation = current;
       if (focusSource) pageRead.current.focus = createPageFocusIntent(focusSource, ticket, current);
-      const owns = () => gate.owns(ticket) && generation.current === current;
+      const owns = () => gate.owns(ticket) && generation.current === current && !request.signal.aborted;
       invalidateTarget();
       unbanReview.current = null;
       setConfirm(null);
@@ -736,22 +768,47 @@ function RealmBansVisit({
         // Fence queued transports as well as their results.
         await Promise.resolve();
         if (!owns()) return;
-        next = await read(cursor);
+        if (accountId && (document.visibilityState === 'hidden' || navigator.onLine === false))
+          await nextVisibleRead(request.signal);
+        const history = windows.current;
+        const result = await readSparseWindows<BanReadState>({
+          cursor: cursor ?? null,
+          signal: request.signal,
+          current: owns,
+          prior: [...history.trail.prior, history.active.cursor],
+          read: async (address, signal) => {
+            cursor = address ?? undefined;
+            pageRead.current.cursor = cursor;
+            if (!cursor && options?.seed) return options.seed;
+            return read(cursor, accountId, signal);
+          },
+          next: (value) => (value.state === 'ready' && !value.page.items.length ? value.page.next : null),
+        });
+        next = result.reason === 'cycle' ? { state: 'invalid-cursor' } : result.value;
       } catch {
         next = { state: 'unavailable' };
       }
-      if (generation.current !== current) return;
-      if (!gate.owns(ticket)) return;
+      if (!owns()) return;
       pageReady.current = next.state === 'ready';
       if (next.state === 'ready') {
         reconcileDisclosure(next.page.items.flatMap(({ account, moderator }) => [account, moderator]));
+        if (accountId) {
+          const observed = observeRealmBanCurrent({ realmId, accountId, ...(cursor ? { cursor } : {}) }, next);
+          if (observed.state === 'current' || observed.state === 'absent') observeAccount(observed);
+        }
         const history = windows.current;
         if (direction === 'next' || direction === 'previous')
-          history.trail = advanceTrail(history.trail, history.active.cursor, cursor, direction);
+          history.trail = advanceTrail(
+            history.trail,
+            history.active.cursor,
+            direction === 'previous' ? start : cursor,
+            direction,
+          );
         history.active = { realmId, visit: gate.id, cursor };
       }
       setView(next);
       if (next.state === 'forbidden' || next.state === 'closed' || next.state === 'signed-out') {
+        inspectionDraft.current = '';
         setResult(null);
         setReceipts([]);
         setRetry(null);
@@ -772,6 +829,7 @@ function RealmBansVisit({
       setConfirm,
       setRetry,
       reconcileDisclosure,
+      observeAccount,
       setQuery,
       setReason,
       setExpiryDraft,
@@ -780,25 +838,42 @@ function RealmBansVisit({
     ],
   );
 
-  function browse(direction: BanWindowDirection, cursor: string | undefined, source?: HTMLButtonElement) {
+  function browse(
+    direction: BanWindowDirection,
+    cursor: string | undefined,
+    source?: HTMLButtonElement,
+    retry = false,
+  ) {
     if (!gate.current() || working.current || uncertain.current || generation.current !== renderGeneration) return;
     const ticket = gate.ticket();
     departure.requestNavigation(() => {
       if (!gate.owns(ticket) || working.current || uncertain.current) return;
       setResult(null);
-      void refresh(cursor, source && document.activeElement === source ? source : undefined, direction);
+      if (!retry) {
+        inspectionDraft.current = '';
+        setBanOpen(false);
+        setInspectionOpen(false);
+      }
+      void refresh(
+        cursor,
+        source && document.activeElement === source ? source : undefined,
+        direction,
+        retry ? { retry, accountId: pageRead.current.accountId } : undefined,
+      );
     });
   }
 
   useEffect(() => {
     setBusy(false);
     if (initial === undefined) void refresh();
+    else if (sparse) void refresh(undefined, undefined, 'refresh', { seed: sparse });
     return () => {
+      listRead.current?.abort();
       lookup.current?.abort();
       lookup.current = null;
       working.current = null;
     };
-  }, [initial, refresh]);
+  }, [initial, sparse, refresh]);
 
   function acquire(source?: HTMLButtonElement) {
     if (
@@ -863,15 +938,20 @@ function RealmBansVisit({
       unbanReview.current = null;
       setConfirm(null);
       if (input.action === 'ban') {
-        if (banForm.current) banForm.current.open = false;
+        setBanOpen(false);
         invalidateTarget();
         setQuery('');
         setReason('');
         setExpiryDraft('');
       }
       operation.release();
-      await refresh();
+      await refresh(undefined, undefined, 'refresh', { accountId: input.accountId });
+    } else if (next.reason === 'conflict') {
+      conflictAccount.current = input.accountId;
+      operation.release();
+      await refresh(undefined, undefined, 'refresh', { accountId: input.accountId });
     } else if (next.reason === 'forbidden' || next.reason === 'signed-out' || next.reason === 'closed') {
+      inspectionDraft.current = '';
       setReceipts([]);
       invalidateTarget();
       unbanReview.current = null;
@@ -1020,6 +1100,7 @@ function RealmBansVisit({
       if (!operation.owns() || !member.current()) return;
       if (observation.state === 'current' || observation.state === 'absent') observeAccount(observation);
       if (observation.state !== 'current') {
+        conflictAccount.current = member.accountId;
         setResult({ ok: false, reason: observation.state === 'absent' ? 'conflict' : observation.state });
         return;
       }
@@ -1171,6 +1252,15 @@ function RealmBansVisit({
           className="scroll-my-24 space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"
         >
           <p>{writeMessage(result.reason)}</p>
+          {result.reason === 'conflict' &&
+            view.state === 'ready' &&
+            verified &&
+            verified.accountId === conflictAccount.current && (
+              <>
+                <RealmBanIdentity accountId={verified.accountId} peers={peers} exact />
+                <p>{verified.status === 'current' ? m.realm_bans_active() : m.realm_bans_inspect_absent()}</p>
+              </>
+            )}
           {retry ? (
             <>
               <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
@@ -1226,6 +1316,7 @@ function RealmBansVisit({
                   pageRead.current.direction ?? 'refresh',
                   pageRead.current.cursor,
                   keyboardActivationSource(event),
+                  true,
                 );
               }}
             >
@@ -1241,6 +1332,11 @@ function RealmBansVisit({
               key={receipt.input.idempotencyKey}
               result={receipt.result}
               reviewed={receipt.reviewed}
+              status={
+                index === 0 && view.state === 'ready' && verified?.accountId === receipt.input.accountId
+                  ? verified.status
+                  : undefined
+              }
               latest={index === 0}
               peers={peers}
               {...(receipt.result === result ? { boundaryId: `${id}-outcome` } : {})}
@@ -1419,7 +1515,11 @@ function RealmBansVisit({
           ) : null}
           <div className="min-w-0 divide-y divide-border border-y border-border">
             {!selectedMember ? (
-              <details ref={banForm} className="min-w-0 open:pb-4">
+              <details
+                open={banOpen}
+                onToggle={(event) => setBanOpen(event.currentTarget.open)}
+                className="min-w-0 open:pb-4"
+              >
                 <NativeDisclosureSummary
                   id={`${id}-authoring-context`}
                   className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -1596,7 +1696,11 @@ function RealmBansVisit({
                 </section>
               </details>
             ) : null}
-            <details className="min-w-0 open:pb-4">
+            <details
+              open={inspectionOpen}
+              onToggle={(event) => setInspectionOpen(event.currentTarget.open)}
+              className="min-w-0 open:pb-4"
+            >
               <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 {m.realm_bans_inspect_heading()}
               </NativeDisclosureSummary>
@@ -1608,6 +1712,7 @@ function RealmBansVisit({
                   onObservation={observeAccount}
                   resolve={resolve}
                   inspectAccount={inspectAccount}
+                  draftOwner={inspectionDraft}
                   peers={peers}
                   cursor={pageRead.current.cursor}
                   gate={gate}
@@ -1776,7 +1881,9 @@ function RealmBansVisit({
                 browse(move === 'first' ? 'restart' : move, cursor, keyboard ? trigger : undefined)
               }
             />
-            {windows.current.active.cursor && windows.current.trail.prior.length === 0 ? (
+            {windows.current.trail.page !== 1 &&
+            windows.current.active.cursor &&
+            windows.current.trail.prior.length === 0 ? (
               <p className="text-sm text-muted-foreground">{m.realm_bans_history_discarded()}</p>
             ) : null}
           </section>

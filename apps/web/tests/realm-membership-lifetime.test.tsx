@@ -485,6 +485,26 @@ test('late accepted and failed commands cannot update a replacement CSRF lifetim
   }
 });
 
+test('an interrupted Join checks personal standing before offering the same request', async () => {
+  resetFixtures();
+  readMembership = async () => viewer('none', standingReads.length === 1 ? idempotencyKey : 'new-read');
+  sendMembership = async () => ({ outcome: 'refused' });
+  const surface = await makeSurface();
+  try {
+    await surface.until(() => surface.hasText(m.realm_join()), 'initial standing');
+    await click(surface, m.realm_join());
+    await surface.until(() => surface.hasText(m.realm_membership_command_retry()), 'unchanged current membership');
+    expect(standingReads).toHaveLength(2);
+    expect(membershipCommands).toHaveLength(1);
+    await click(surface, m.realm_membership_command_retry());
+    await surface.until(() => standingReads.length === 3, 'second standing after deliberate retry');
+    expect(membershipCommands).toHaveLength(2);
+    expect(membershipCommands[1]).toEqual(membershipCommands[0]);
+  } finally {
+    await surface.dispose();
+  }
+});
+
 test('an uncertain leave check retires on transition, then exact retry and current settlement keep bounded semantics', async () => {
   resetFixtures();
   const lateCheck = deferred<RealmViewer | null>();
@@ -507,8 +527,7 @@ test('an uncertain leave check retires on transition, then exact retry and curre
     await surface.until(() => surface.hasText(m.realm_leave_uncertain()), 'uncertain leave recovery');
     expect(membershipCommands).toHaveLength(1);
 
-    await click(surface, m.realm_leave_check_before_retry());
-    await surface.until(() => standingReads.length === 2, 'the explicit uncertain leave check');
+    await surface.until(() => standingReads.length === 2, 'the automatic uncertain leave check');
     await surface.setSessions(signedIn(subject, 'csrf-rotated'));
     await surface.until(
       () => standingReads.length === 3 && surface.hasText(m.realm_leave_uncertain()),

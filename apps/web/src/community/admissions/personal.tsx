@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { usePublicationChecks } from '../use-publication-checks';
+import { useMemo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -37,9 +39,18 @@ function ownStatus({ entry, settlement, member, joinPolicy }: MyAdmission) {
   return null;
 }
 
-function RequestForm({ send, disabled }: { send: (message: string) => void; disabled: boolean }) {
+function RequestForm({
+  send,
+  disabled,
+  message,
+  setMessage,
+}: {
+  send: (message: string) => void;
+  disabled: boolean;
+  message: string;
+  setMessage: (text: string) => void;
+}) {
   const id = useId();
-  const [message, setMessage] = useState('');
   const count = [...message].length;
   return (
     <form
@@ -87,7 +98,15 @@ export function MyAdmissionPanel({
 }) {
   const { source, realmId } = owner;
   const { observed, refresh } = useAdmissionRead(owner, null, (signal) => source.mine(realmId, signal));
-  const action = useAdmissionCommand(owner, () => refresh());
+  const [draft, setDraft] = useState('');
+  const [requestOpen, setRequestOpen] = useState(false);
+  const action = useAdmissionCommand(owner, (decision) => {
+    if (decision.kind === 'saved') {
+      setDraft('');
+      setRequestOpen(false);
+    }
+    refresh();
+  });
   const focus = useRef<HTMLDivElement>(null);
   const result = action.state?.result.kind;
   useEffect(() => {
@@ -97,6 +116,20 @@ export function MyAdmissionPanel({
   const current = observed?.kind === 'ready' ? observed.value : null;
   const pending = current?.entry?.state === 'pending' ? current.entry : null;
   const processing = current?.settlement === 'processing';
+  const receipt = useMemo(() => ({}), [realmId, source, action.state]);
+  const checking = usePublicationChecks(receipt, processing && !current?.member && !action.locked, refresh);
+  // Both entry points already own this Realm URL. Revalidate it once on a
+  // transition to membership, never on a mount with inconsistent standing.
+  const [waiting, setWaiting] = useState<AdmissionOwner>();
+  useEffect(() => {
+    if (current && !current.member && owner.current()) setWaiting(owner);
+  }, [current, realmId, source]);
+  const joined = !!current?.member && waiting?.source === source && waiting.realmId === realmId;
+  useVisibleRead(waiting, joined ? 0 : null, () => {
+    if (!waiting?.current() || !owner.current()) return;
+    setWaiting(undefined);
+    openRealm();
+  });
   const status = current && ownStatus(current);
   const refreshStatus = () => {
     action.clear();
@@ -123,9 +156,11 @@ export function MyAdmissionPanel({
         : status;
   const allowRequest =
     current && !current.member && !pending && !processing && current.joinPolicy === 'approval_required';
-  const locked = action.locked || result === 'conflict' || result === 'denied';
+  const locked = action.locked || checking || joined;
   const form = allowRequest ? (
     <RequestForm
+      message={draft}
+      setMessage={setDraft}
       disabled={locked}
       send={(message) => action.send({ action: 'request', ...(message ? { message } : {}) })}
     />
@@ -152,7 +187,17 @@ export function MyAdmissionPanel({
           <AdmissionExpiry date={pending.expiresAt} />
         </>
       )}
-      {form && compact ? <NativeDisclosure label={m.realm_entry_apply()}>{form}</NativeDisclosure> : form}
+      {form && compact ? (
+        <NativeDisclosure
+          label={m.realm_entry_apply()}
+          open={requestOpen}
+          onToggle={(event) => setRequestOpen(event.currentTarget.open)}
+        >
+          {form}
+        </NativeDisclosure>
+      ) : (
+        form
+      )}
       {observed && !locked && (
         <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {pending?.kind === 'invitation' && (

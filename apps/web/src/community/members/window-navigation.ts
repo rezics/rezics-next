@@ -41,13 +41,13 @@ export function acceptWindowMove(navigation: WindowNavigation, move: StagedWindo
   const target = move.target.cursor ?? undefined;
   const trail =
     move.direction === 'initial' || !navigation.current
-      ? startTrail(target)
+      ? startTrail(undefined)
       : move.direction === 'reload'
         ? navigation.trail
         : advanceTrail(
             navigation.trail,
             navigation.current.cursor ?? undefined,
-            target,
+            move.direction === 'first' ? undefined : target,
             move.direction === 'more' ? 'next' : move.direction,
             MAX_PREDECESSORS,
           );

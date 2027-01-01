@@ -19,7 +19,7 @@ type State =
   | { kind: 'review'; intent: MemberAdditionIntent }
   | { kind: 'submitting' | 'uncertain'; intent: MemberAdditionIntent };
 
-/** Selected-account addition uses the native membership command and requires explicit readback. */
+/** Selected-account addition uses the native membership command and checks the exact admitted membership after acceptance. */
 export function MemberAddition({
   realmLabel,
   selected,

@@ -474,7 +474,9 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(host.textContent).toContain(m.realm_members_add_pending());
   expect(addresses).toHaveLength(2); // Lookup and confirmation. An uncertain retry keeps the same command.
   expect(pages).toBe(1);
-  await click(m.realm_members_check_status());
+  await act(async () => {
+    await Bun.sleep(550);
+  });
   expect(host.textContent).not.toContain(m.realm_members_nonmember());
   await click(m.realm_members_back());
   expect(document.activeElement).toBe(host.querySelector('input'));
@@ -562,7 +564,9 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(host.textContent).toContain(m.realm_members_remove_pending());
   expect(host.textContent).toContain('Similar name');
 
-  await click(m.realm_members_check_status());
+  await act(async () => {
+    await Bun.sleep(550);
+  });
   await click(m.rm_window_refresh_page());
   expect(statusReads).toBe(1);
   expect(commands).toHaveLength(2);

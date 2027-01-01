@@ -1,3 +1,4 @@
+import { usePublicationChecks } from '../use-publication-checks';
 import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
@@ -136,8 +137,8 @@ function MembersView({
     const owner = readbackFocus.current;
     if (!owner || (owner === visit && snapshot.selection?.read.kind === 'loading')) return;
     readbackFocus.current = null;
-    if (owner === visit && !snapshot.selection && visit.isCurrent() && document.activeElement === document.body) {
-      heading.current?.focus();
+    if (owner === visit && visit.isCurrent() && document.activeElement === document.body) {
+      (snapshot.selection ? inspection : heading).current?.focus();
     }
   }, [snapshot, visit]);
   useLayoutEffect(() => {
@@ -168,8 +169,7 @@ function MembersView({
     if (
       snapshot.read.kind !== 'ready' ||
       snapshot.address.realmId !== request.address.realmId ||
-      snapshot.address.cursor !== request.address.cursor ||
-      !visit.isAcceptedAddress(request.address) ||
+      !visit.isAcceptedAddress(snapshot.address) ||
       (document.activeElement !== request.from && document.activeElement !== document.body)
     )
       return;
@@ -244,6 +244,33 @@ function MembersView({
   );
   const refreshBlocked =
     refreshBlocks > 0 || snapshot.removing || (removal?.kind === 'accepted' && removal.status !== 'ended');
+
+  const adding = usePublicationChecks(
+    addition,
+    !!addition &&
+      selection?.address === addition &&
+      (selected?.kind === 'preparing' ||
+        (selected?.kind === 'ready' && (selected.membership === 'none' || selected.membership === 'pending'))) &&
+      !refreshBlocked,
+    () => {
+      if (!visit.isCurrent() || visit.snapshot() !== snapshot) return;
+      readbackFocus.current = visit;
+      if (selected?.kind === 'preparing') void visit.retrySelected();
+      else void visit.refreshSelected();
+    },
+  );
+  const removing = usePublicationChecks(
+    removal?.kind === 'accepted' ? removal.receipt : undefined,
+    removal?.kind === 'accepted' &&
+      removal.status === 'pending' &&
+      !selection &&
+      !snapshot.moving &&
+      read.kind === 'ready' &&
+      read.page.authority === removal.authority,
+    () => {
+      if (visit.isCurrent() && visit.snapshot() === snapshot) void visit.checkRemoval();
+    },
+  );
 
   function readAccountAgain() {
     if (!selection || !visit.isCurrent() || visit.snapshot().selection !== selection) return;
@@ -387,7 +414,7 @@ function MembersView({
               <ManagementReference>{removal.receipt.workflowId}</ManagementReference>
             </ManagementField>
           </dl>
-          {removal.status !== 'ended' && !selection && read.kind === 'ready' ? (
+          {!removing && removal.status !== 'ended' && !selection && read.kind === 'ready' ? (
             <Button
               className="ui-control"
               variant="outline"
@@ -427,7 +454,7 @@ function MembersView({
             realmId,
             current: () => visit.isCurrent() && visit.snapshot().read === read && !visit.snapshot().selection,
           }}
-          checkMembership={(accountId) => void visit.inspectAccount(accountId)}
+          checkMembership={visit.checkApproval}
         />
       )}
       {read.kind === 'ready' && !selection ? (
@@ -518,7 +545,7 @@ function MembersView({
               )}
             </div>
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-              {selected.kind === 'ready' ? (
+              {(selected.kind === 'ready' || selected.kind === 'preparing') && !adding ? (
                 <Button
                   variant="outline"
                   className="ui-control text-start"
@@ -539,7 +566,7 @@ function MembersView({
             </div>
           </header>
           <div className="min-w-0 space-y-5">
-            {selected.kind !== 'ready' && !checkFailed && (
+            {selected.kind !== 'ready' && selected.kind !== 'preparing' && !checkFailed && (
               <ManagementNotice>
                 {selected.kind === 'loading'
                   ? m.realm_members_loading()

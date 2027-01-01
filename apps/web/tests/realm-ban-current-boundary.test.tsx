@@ -151,8 +151,11 @@ test('legacy pages retain unavailable exact observations through the installed a
   }
 });
 
-test('sparse continuation survives unavailable inspection; source replacement fences duplicate and late reads', async () => {
-  page = { items: [], next: 'sparse-next' };
+test('continuation survives unavailable inspection; source replacement fences duplicate and late reads', async () => {
+  page = {
+    items: [{ accountId: id(42), actor: null, at: '2026-11-02T14:05:00Z', reason: 'Visible ban', expiresAt: null }],
+    next: 'sparse-next',
+  };
   await mount();
   await select();
   await act(async () => {

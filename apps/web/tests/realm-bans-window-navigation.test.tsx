@@ -44,7 +44,7 @@ test('native windows retain eight addresses, one twenty-row body and exact Realm
   expect(requests).toHaveLength(20);
 });
 
-test('failed directions retry exactly, sparse pages continue and expiration requires explicit Restart', async () => {
+test('failed directions retry exactly and expiration requires explicit Restart', async () => {
   const cursors: (string | undefined)[] = [];
   let next: BanReadState = ready('sparse-two');
   const read = async (cursor?: string) => (cursors.push(cursor), next);

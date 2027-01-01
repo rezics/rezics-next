@@ -51,7 +51,7 @@ export type MemberSelectionRead =
         remove?: 'available' | 'unavailable' | 'unknown';
       };
     }
-  | { kind: 'concealed' | 'denied' | 'unavailable' | 'failed' | 'changed' };
+  | { kind: 'concealed' | 'denied' | 'unavailable' | 'failed' | 'changed' | 'preparing' };
 
 export type MemberAddress = { realmId: string; cursor: string | null };
 export type MemberSelectionAddress = {
@@ -105,8 +105,8 @@ export interface RealmMembersSource {
   readonly pageBound: number;
   /** Resolve a public handle only to an address. The selected read owns every displayed identity and action. */
   readonly findAccountId?: (handle: string, signal: AbortSignal) => Promise<string | null>;
-  readonly readPage: (address: MemberAddress) => Promise<MemberPageRead>;
-  readonly readSelected: (address: MemberSelectionAddress) => Promise<MemberSelectionRead>;
+  readonly readPage: (address: MemberAddress, signal?: AbortSignal) => Promise<MemberPageRead>;
+  readonly readSelected: (address: MemberSelectionAddress, signal?: AbortSignal) => Promise<MemberSelectionRead>;
   /** Installed only after the membership command owner and exact selected readback are available. */
   readonly addMember?: (intent: MemberAdditionIntent) => Promise<MemberAdditionResult>;
   readonly removeMember?: (intent: MemberRemovalIntent) => Promise<MemberRemovalResult>;
