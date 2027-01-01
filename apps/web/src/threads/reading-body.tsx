@@ -14,8 +14,7 @@ import {
 import { Undo2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
-import { ConversationPostVisible } from './conversation-visibility';
-import { DocumentBody } from '../document-body';
+import { LocalizedDocumentBody } from '../editor/localized-document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { CommentTimeLink } from './comment-time-link';
@@ -29,7 +28,7 @@ import './post-reading.css';
 export type RenderReadingTools = (tools: ReactNode) => ReactNode;
 export const ReadingToolsLayout = createContext<RenderReadingTools | undefined>(undefined);
 
-type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigation'> & {
+type ReadingProps = Omit<ComponentProps<typeof LocalizedDocumentBody>, 'footnoteNavigation'> & {
   /** A native document language/direction, independent of the interface locale. */
   documentLanguage?: string | null;
   inlineOutline?: boolean;
@@ -189,11 +188,9 @@ function ReadingVisit({
   );
   const isReadingCurrent = useCallback(() => position.isCurrent(), [position]);
   // Opening, dismissing and returning only render the controls; they never traverse the snapshot again.
-  const visible = useContext(ConversationPostVisible);
   const body = useMemo(() => {
     const bodyProps = {
       ...props,
-      linkedVideos: visible && (props.linkedVideos ?? false),
       locale,
       headingAttributes: attributes,
       linkAttributes,
@@ -221,7 +218,7 @@ function ReadingVisit({
         isReadingCurrent={isReadingCurrent}
       />
     ) : (
-      <DocumentBody {...bodyProps} />
+      <LocalizedDocumentBody {...bodyProps} />
     );
   }, [
     props.document,
@@ -231,8 +228,6 @@ function ReadingVisit({
     props.renderImage,
     props.renderMedia,
     props.renderVideo,
-    props.linkedVideos,
-    visible,
     props.renderCodeBlock,
     props.renderTable,
     props.renderExtension,

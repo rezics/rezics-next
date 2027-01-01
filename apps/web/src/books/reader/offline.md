@@ -59,8 +59,9 @@ owns its original return to Contents. Keep those coordinates out of the download
 Initial admission, hosted connectivity checks, restored page revalidation and Website
 refusals keep their existing authority.
 
-The Website supplies Atlas rendering and manuscript Subject reads through `HostedBookReader`. Its
-`BookReaderSurface` and the document body in `threads/reading-body.tsx` also run in the packaged reader.
+The Website supplies video citations, Atlas rendering and manuscript Subject reads through
+`HostedBookReader`. Its `BookReaderSurface` and the document body in `threads/reading-body.tsx`
+also run in the packaged reader.
 Keep server functions and interactive thread boards in their online callers. The standalone library reads
 once on entry. Inside a chapter, opening Downloaded chapters requests the list. Each link names both the
 chapter and publication. The exact address remains the sole selection and removal key.

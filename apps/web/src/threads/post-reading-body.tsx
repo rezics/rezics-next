@@ -5,7 +5,7 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { ConversationPostVisible } from './conversation-visibility';
 import type { DocumentBody, DocumentMentions } from '../document-body';
 import { PostLanguages, type TranslationWriter } from './post-languages';
-import { PostReadingBody } from './reading-body';
+import { PostReadingBody } from './hosted-reading-body';
 import { PostImageSources } from './document-image-credit';
 import { NativeDocumentImage } from './document-media';
 import { documentImagesForPost, type ThreadDocumentMedia } from './document-media-read';

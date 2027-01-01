@@ -130,6 +130,7 @@ export type HostedBookReaderProps = {
 
 /** A mounted reader usable with a supplied native projection source, without a second Studio/editor. */
 type OnlineFeatures = {
+  PostReadingBody: typeof import('../../threads/hosted-reading-body').PostReadingBody;
   freePassage: typeof import('../../narrata/free-passage').freePassage;
   renderBookAtlas: typeof import('./atlas').renderBookAtlas;
   ChapterManuscriptDetails: typeof import('./book-subjects').ChapterManuscriptDetails;
@@ -737,13 +738,14 @@ function BookReaderView({
       {outline}
     </>
   );
+  const ReadingBody = online?.PostReadingBody ?? PostReadingBody;
   const body = (item: BookChapterPage, selected: boolean) => (
     <AtlasDisclosureProvider value={{ chapter: hostedChapterNumber(item) }}>
-      <PostReadingBody
+      <ReadingBody
         {...item.body}
-        linkedVideos={selected && !!online && !offline && state.state === 'ready'}
         {...(selected && online && !offline && state.state === 'ready'
           ? {
+              linkedVideos: true,
               renderExtension: story
                 ? (occurrence: DocumentExtensionOccurrence) =>
                     online.freePassage(occurrence, isLocale(locale) ? locale : getLocale()) ??
