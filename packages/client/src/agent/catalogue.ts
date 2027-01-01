@@ -93,7 +93,7 @@ export function catalogueTools(context: AgentContext) {
       'List Web paths and Desktop launch arguments for this client version. Use the configured site or installed executable. This opens nothing and grants no access.',
       t.Object({}, closed),
       () => ({
-        web: { ...entryPaths },
+        web: { ...entryPaths, blog: entryPaths.pages + '/new?blog=1' },
         desktop: Object.entries(desktopPaths).map(([key, path]) => ({ key, path, args: ['--', 'workspace=' + key] })),
       }),
       'local',

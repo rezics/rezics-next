@@ -41,6 +41,7 @@ export function category(value: DriveCategory) {
     post: m.favorites_filter_posts,
     book: m.feeds_books,
     knowledge: m.drive_knowledge,
+    blog: m.blog_admin_blog,
     avatar: m.settings_profile_avatar,
     realm: m.library_following_kind_realm,
     zone: m.drive_zone,

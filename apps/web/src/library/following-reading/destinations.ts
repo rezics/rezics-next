@@ -1,3 +1,5 @@
+import { getBlogLinks } from '../../blog/bridge/links';
+import { isLocale } from '../../paraglide/runtime.js';
 import { realmHomePath } from '../../community/realm-destination';
 import * as v from 'valibot';
 import { subjectHref, subjectUrlForView } from '../../subject/subject-href';
@@ -6,7 +8,7 @@ import type { SelectedRealm } from './realm-reader';
 
 const categoryKey = v.picklist(['characters', 'works', 'concepts']);
 export type FollowingDestination =
-  | { kind: 'subject' | 'collection' | 'realm' | 'zone'; href: string }
+  | { kind: 'subject' | 'collection' | 'realm' | 'zone' | 'page'; href: string }
   | { kind: 'realm_category'; category: v.InferOutput<typeof categoryKey>; href: string };
 const uuid = v.pipe(v.string(), v.uuid());
 // The address reader accepts one nonempty path parameter, at most 128 characters.
@@ -28,6 +30,14 @@ export function suppliedDestination(follow: MineFollow, title: string, locale: s
   if (follow.target.id !== follow.targetId) return null;
   const supplied = follow.destination;
   if (!supplied || supplied.kind === 'unavailable') return null;
+  if (follow.targetType === 'page')
+    return follow.target.type === 'page' &&
+      supplied.kind === 'page' &&
+      supplied.pageId === follow.targetId &&
+      v.is(uuid, supplied.pageId) &&
+      isLocale(locale)
+      ? { kind: 'page', href: getBlogLinks(locale).page(supplied.pageId) }
+      : null;
   if (follow.targetType === 'zone')
     return supplied.kind === 'zone' && supplied.zoneId === follow.targetId
       ? { kind: 'zone', href: `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(supplied.zoneId)}` }

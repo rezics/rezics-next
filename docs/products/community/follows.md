@@ -9,12 +9,16 @@ something new in [Feeds](../personal/feeds.md).
 
 ## Check your follows
 
-1. Open an account, Subject, Realm, Zone or Collection and choose **Follow** where available.
+1. Open an account, Subject, Realm, Zone, [Page](pages.md) or Collection and choose **Follow** where available.
 2. Go to **Library** and select **Following** to inspect the list. Choose a kind to narrow it.
    Compare the handle, kind and short reference when names are similar.
 3. Open the information beside an entry to see how it was added. **More** offers the
    available visibility and removal actions. An unavailable destination can still have a
    follow record.
+
+To follow a publication, open its Page. A subscription also brings recent article previews
+to the front of the [Page list](pages.md#follow-a-publisher). Following the author’s personal
+account is a separate choice.
 
 Search in **Following** covers the current page. Enter a name or handle, or paste
 the complete reference shown beside an entry. When someone [changes their handle](../platform/profiles.md#check-your-public-page),

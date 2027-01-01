@@ -111,6 +111,7 @@ supply the inputs. The final column identifies the permission or runtime boundar
 
 | User outcome | Supported call or owner | Required context |
 | --- | --- | --- |
+| Manage a Page and publish a Blog | [Blog tools](../../apps/web/public/agents/skills/rezics-blog/SKILL.md), `page.read`, `page.change` and [Library follows](../../packages/client/blog.md) | Use current team roles and the selected revision. [CLI pairing](../../packages/blog-cli/README.md) separates read, draft, publish and management permissions. |
 | Find a work, distinguish editions, propose a fact or resolve a named path | [Subjects](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md), `subject.search`, `subject.get`, `subject.propose` and the `path` family | Keep source evidence and IDs through disambiguation. Candidate adoption and moderation require their own roles. |
 | Pick a book and explain the choice | [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) exposes the plan, ordered windows and optional private taste summaries. | A personal model needs no hosted inference access. Only a trusted host can authorize a separate [Wallet quote](../capabilities/knowledge/ai.md). |
 | Return to Home, tune a feed or follow a series | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md), `feed_item`, `follow` and `watch` operations | The host can rank supplied rows offline. Private sidebar replacement needs a reviewed version. |

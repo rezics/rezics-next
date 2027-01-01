@@ -464,7 +464,7 @@ export function mediaRoutes(app: ReturnType<typeof createApp>, dependencies: Dep
             },
             id,
             actor,
-            query.variant as DownloadVariant,
+            query.variant as DownloadVariant | 'blog',
           );
           if (!decision.allowed) throw new ProblemError('not_found');
           set.headers['cache-control'] = decision.cacheControl;

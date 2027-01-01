@@ -7,6 +7,10 @@ Organizations filters inside Following share Browse accounts in Search. The [Cha
 combines their authored activity. Subjects open Browse by type. Collections open the public Collection
 directory. Browse links carry no private cursor, names or local search text.
 
+Pages open the [publisher list](../following-reading/README.md#following-a-page) at
+`/{locale}/library/following?kind=page`. When the list has entries, **Manage Page subscriptions**
+opens the reader's Page subscriptions at `/{locale}/my/pages#following`.
+
 Zone creation opens the signed-in creator. Realm, Subject and Collection creation also require the
 current viewer's `realm.create`, `subject.create` or `collection.create` operation respectively. Each
 destination checks its own permissions. Readers can switch kinds or browse even on an empty page.
@@ -20,7 +24,7 @@ The URL accepts the following selectors. Omission means all. Unknown or malforme
 | `all` | Omit both selectors |
 | `actor` | `targetType=subject&accountKind=actor` |
 | `organization` | `targetType=subject&accountKind=organization` |
-| `subject`, `collection`, `realm`, `zone`, `realm_category` | Pass the kind as `targetType` |
+| `subject`, `collection`, `realm`, `zone`, `page`, `realm_category` | Pass the kind as `targetType` |
 
 Commerce selects the population before paging. Every read, continuation, same-address retry and stale
 cursor restart carries the same selector. The response supplies at most twenty FULL rows in native
@@ -39,8 +43,8 @@ are numbers. The predecessor stack stores no rows or destinations.
 The site shell keeps the same visit when only the kind or cursor changes. A server read can seed
 a direct request. In-app movement uses the current browser read. Previous replaces First when both
 would reach the same address. A sparse window with a continuation keeps the reader in the list.
-A successful empty window without a continuation offers discovery for its kind. When follows
-are present the same links follow the list. A single result can be searched and needs no sorting.
+An empty final window offers the kind's discovery links where available. Pages have no public
+directory. Their subscription link appears only after a populated list. A single result can be searched and needs no sorting.
 
 Following and record management show every kind in a wrapping navigation row. The page heading
 identifies the task, the current link identifies the filter and the visibility action opens the

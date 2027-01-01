@@ -568,8 +568,8 @@ describe('architecture boundaries', () => {
       },
     ]);
     const entry = 'src/registry.ts';
-    const type = 'export type Mode = string;';
-    put(root, entry, type);
+    const prelude = '#!/usr/bin/env -S bun --no-env-file\nexport type Mode = string;';
+    put(root, entry, prelude);
     put(
       root,
       'src/plugin.ts',
@@ -582,7 +582,7 @@ describe('architecture boundaries', () => {
     put(root, 'src/one.ts', "import './two';");
     put(root, 'src/two.ts', "import './one';");
     const base = commit();
-    const source = [type, "import './plugin';", "import './one';", "import 'external';"].join('\n');
+    const source = [prelude, "import './plugin';", "import './one';", "import 'external';"].join('\n');
     put(root, entry, source);
     const tip = commit();
     // The same cycle remains behind an unchanged import. A second occurrence
@@ -594,7 +594,8 @@ describe('architecture boundaries', () => {
     const review = (from: string, to: string, limit = 1024) =>
       reviewPublishedImports(root, current, [entry], from, to, process.env, limit);
     const result = review(base, tip);
-    expect(result.issues).toEqual(['src/registry.ts:2 — value-import cycle via plugin.ts -> picker.ts -> registry.ts']);
+    expect(result.incomplete).toEqual([]);
+    expect(result.issues).toEqual(['src/registry.ts:3 — value-import cycle via plugin.ts -> picker.ts -> registry.ts']);
     expect(result.exceptions).toEqual([]);
     expect(review(tip, later).issues).toEqual([]);
     const bounded = review(base, tip, 1);

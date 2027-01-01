@@ -40,6 +40,7 @@ Explain when local work expires.
 | Answer a question | A reusable result with editable inputs | Operation and evidence owner |
 | Curate a topic | Pages, navigation, language, appearance and sources | A configured [Zone](../capabilities/zones/README.md) |
 | Recommend an order | A note per occurrence | A [Collection](../capabilities/library/collections.md), optionally in a Zone |
+| Publish a journal | Team, categories and selected releases at `/my/pages` | A [Page](community/pages.md) with an optional [Blog](creation/blog.md) on Web or a publisher’s own domain |
 | Govern participation | Membership, rules and moderation | A [Realm](community/realms.md) |
 | Name a person, group or resource | Stable destination | Record owner and [Paths](../capabilities/accounts/paths.md) |
 

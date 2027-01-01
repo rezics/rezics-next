@@ -186,7 +186,7 @@ published by the current filter types.
 Use `{realm:{id}}` in the admitted request grammar. Require current Realm read access and a
 ban check for each reference. Include linked discussions and reviews whose thread, opening
 post, board, place and Subject reference remain readable. Protected board access stays native.
-A Realm metadata hit, a Space publication or a raw link cannot establish membership.
+A directory hit, a publication on a Realm shelf or a raw link cannot establish discussion membership.
 
 [Content](../../../services/kernel/src/content/realm-subject-source.ts) owns population,
 disclosure and maintenance. [Search](../../../services/kernel/src/search/realm-scope.ts) retains
@@ -204,7 +204,7 @@ population alone is never a delivered result page.
 
 Realm-filtered catalogue rows use canonical name order. Unsupported orders need their own
 retained tuples. The mounted Realm visit replaces one 20-row window. Bind the actual Realm
-before comparing addresses, preserve intent across Space redirects and keep shelf and work
+before comparing addresses, preserve intent across Realm address redirects and keep shelf and work
 cursors independent. During a failed or pending change, retained prior rows cannot supply
 new counts or facets. Exercise revocation, a protected board and sparse continuation through
 the [connected visit](../../areas/search.capabilities.md#observe-six-connected-journeys).
@@ -221,7 +221,7 @@ discussions have no membership.
 The [native bridge](../../../services/kernel/src/search/docs/facets.md#review-backed-question-admission)
 resolves the identity. [Home’s current review witnesses](../../../services/kernel/src/content/feed-reactions.md#native-review-question-witnesses)
 apply only to candidates in the original bounded Discovery, Following and Continue windows.
-Keep the kind and Space predicates on that same primary. A Subject may have different
+Keep the kind and Realm predicates on that same primary. A Subject may have different
 witness threads for Realm discussion and the question. Resolve the current question before
 enumeration and bind its revision to the cursor. A complete negative can exclude a candidate.
 Home can continue an unfinished review search at the same source window. An unresolved

@@ -116,6 +116,19 @@
         "**/stories/**"
       ]
     },
+    {
+      "path": "apps/blog/src",
+      "extensions": [".ts", ".tsx"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
     { "path": "apps/web/.storybook/catalogues.ts", "extensions": [".ts"] },
     {
       "path": "apps/web/src",
@@ -317,6 +330,58 @@
     {
       "path": "apps/web/public/sdk",
       "extensions": [".ts", ".js"]
+    },
+    {
+      "path": "packages/blog-cli/src",
+      "extensions": [".ts", ".tsx"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/blog-runtime/src",
+      "extensions": [".ts", ".tsx", ".css"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/blog-theme/src",
+      "extensions": [".ts", ".tsx", ".css"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/blog/src",
+      "extensions": [".ts", ".tsx"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
     },
     {
       "path": "packages/auth-contract/src",
@@ -1078,7 +1143,9 @@
         "kernel-search-contract",
         "kernel-semantic-contract",
         "search-text",
-        "kernel-problem"
+        "kernel-problem",
+        "blog",
+        "auth-contract"
       ],
       "capabilities": ["content"],
       "postgresPaths": ["services/kernel/src/content/**"],
@@ -3922,7 +3989,10 @@
         "apps/web/src/media/share-card-projection.ts",
         "apps/web/src/media/cover-metadata.ts",
         "apps/web/src/video/transport/index.ts",
-        "apps/web/src/video/transport/native.ts"
+        "apps/web/src/video/transport/native.ts",
+        "apps/web/src/threads/reply-entry.tsx",
+        "apps/web/src/threads/portable-writing-controls.tsx",
+        "apps/web/src/threads/blog-image-upload.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
@@ -4012,7 +4082,8 @@
         "web-search-presentation",
         "web-asset-labels",
         "web-settings-navigation",
-        "web-routed-id"
+        "web-routed-id",
+        "blog"
       ],
       "capabilities": ["content-pages"]
     },
@@ -4956,7 +5027,8 @@
         "apps/web/src/video/comments.tsx",
         "apps/web/src/video/document-editor.tsx",
         "apps/web/src/account-sync/labels.ts",
-        "apps/web/src/video/pasted-link.ts"
+        "apps/web/src/video/pasted-link.ts",
+        "apps/web/src/blog/bridge/links.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4966,6 +5038,10 @@
         "apps/web/src/atlas/studio.tsx",
         "apps/web/src/benchmarks/address.ts",
         "apps/web/src/benchmarks/workspace.tsx",
+        "apps/web/src/blog/admin/index.ts",
+        "apps/web/src/blog/bridge/routes.ts",
+        "apps/web/src/blog/bridge/viewer.tsx",
+        "apps/web/src/blog/editor/index.ts",
         "apps/web/src/books/opening-count-review.tsx",
         "apps/web/src/books/reader/downloaded-chapters.tsx",
         "apps/web/src/books/reader/native-offline.tsx",
@@ -5082,7 +5158,9 @@
         "web-localization",
         "web-asset-labels",
         "web-settings-navigation",
-        "web-routed-id"
+        "web-routed-id",
+        "blog",
+        "blog-theme"
       ],
       "capabilities": ["web-interface"]
     },
@@ -5571,6 +5649,51 @@
       "capabilities": []
     },
     {
+      "id": "blog",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/blog/src/**"],
+      "publicEntries": ["@rezics/blog", "@rezics/blog/feeds"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": ["publisher-page-contract", "page-classification"]
+    },
+    {
+      "id": "blog-theme",
+      "kind": "UI/transport library",
+      "owner": "content",
+      "paths": ["packages/blog-theme/src/**"],
+      "publicEntries": ["@rezics/blog-theme", "@rezics/blog-theme/styles.css"],
+      "allowedDependencies": ["blog", "editor"],
+      "capabilities": ["blog-themes"]
+    },
+    {
+      "id": "blog-runtime",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["packages/blog-runtime/src/**"],
+      "publicEntries": ["@rezics/blog-runtime", "@rezics/blog-runtime/bundle"],
+      "allowedDependencies": ["blog", "blog-theme", "client", "document", "document-schema", "editor"],
+      "capabilities": ["blog-site-rendering"]
+    },
+    {
+      "id": "blog-cli",
+      "kind": "composition root",
+      "owner": "content",
+      "paths": ["packages/blog-cli/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["blog", "blog-runtime", "blog-theme", "client", "document"],
+      "capabilities": ["blog-author-cli"]
+    },
+    {
+      "id": "blog-server",
+      "kind": "composition root",
+      "owner": "content",
+      "paths": ["apps/blog/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["blog-runtime"],
+      "capabilities": ["standalone-blog-site"]
+    },
+    {
       "id": "openings",
       "kind": "core",
       "owner": "content",
@@ -6031,7 +6154,10 @@
         "@rezics/client/problem",
         "@rezics/client/question-management-schemas",
         "@rezics/client/reading-finish",
-        "@rezics/client/video"
+        "@rezics/client/video",
+        "@rezics/client/blog",
+        "@rezics/client/agent",
+        "@rezics/client/personal-store"
       ],
       "allowedDependencies": [
         "library-contract",
@@ -6060,7 +6186,8 @@
         "operations",
         "operations-resource",
         "progress",
-        "search-text"
+        "search-text",
+        "blog"
       ],
       "capabilities": ["typed-client"]
     },

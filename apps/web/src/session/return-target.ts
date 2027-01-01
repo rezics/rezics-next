@@ -47,13 +47,19 @@ export function sessionDestination(target: string) {
     : target;
 }
 
-/** The header can reopen a particular reply. Other fragments can include private handoff data. */
+/** Header returns preserve known actions. Other fragments can include private handoff data. */
 export function websiteEntryReturn(href: string): string {
   const start = href.indexOf('#');
   if (start < 0) return href;
   const address = href.slice(0, start);
   const fragment = href.slice(start);
   const path = address.split('?', 1)[0]!;
+  if (fragment === '#follow' && /^\/[^/]+\/(?:blogs|pages)\/[^/]+(?:\/posts\/[^/]+)?\/?$/.test(path)) return href;
+  if (
+    /^#(?:comments?|reply-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(fragment) &&
+    /^\/[^/]+\/(?:blogs|pages)\/[^/]+\/posts\/[^/]+\/?$/.test(path)
+  )
+    return href;
   if (fragment === '#reply' && /^\/[^/]+\/threads\/[^/]+(?:\/[^/]+)?\/?$/.test(path)) return href;
   if (/^\/[^/]+\/settings\/?$/.test(path) && settingsReturnSections.includes(fragment)) return href;
   return address;

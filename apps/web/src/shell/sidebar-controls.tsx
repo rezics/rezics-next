@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { ListPlus, Star } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { defaultSidebar, publicDirectory, sectionTitle, subscription, toggleKey } from './sidebar-model';
+import { shellFollowTypes } from './community-navigation';
 import type { SidebarSettings } from './sidebar-settings';
 
 export type SidebarController = {
@@ -67,7 +68,7 @@ export function StarAction({ item, name }: { item: string; name?: string }) {
 export function SidebarItemActions({ kind, id }: { kind: string; id: string }) {
   const { settings, busy, save } = useContext(SidebarContext);
   const [open, setOpen] = useState(false);
-  if (!save || !id || kind === 'realm_category') return null;
+  if (!save || !id || !shellFollowTypes.some((type) => type === kind)) return null;
   const item = `${kind}:${id}`;
   const choices = settings.sections.filter(
     (section) => subscription(section.id) === kind || section.id.startsWith('custom:'),

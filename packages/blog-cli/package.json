@@ -1,0 +1,29 @@
+{
+  "name": "@rezics/blog-cli",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Local Markdown authoring and publishing for REZICS Blog",
+  "type": "module",
+  "bin": {
+    "rezics-blog": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "check": "oxfmt --check . && bun run typecheck && bun test",
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "bundle": "bun ./src/bundle.ts"
+  },
+  "dependencies": {
+    "@rezics/blog": "workspace:*",
+    "@rezics/blog-runtime": "workspace:*",
+    "@rezics/blog-theme": "workspace:*",
+    "@rezics/client": "workspace:*",
+    "@rezics/document": "workspace:*",
+    "typebox": "1.4.13"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12"
+  }
+}

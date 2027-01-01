@@ -196,14 +196,14 @@ operation.
 
 ## Following and private counts
 
-Following handles Subjects, Collections and Spaces. It implies neither membership nor permission
+Following handles Subjects, Collections, Realms, Realm categories, Zones and Pages. It implies neither membership nor permission
 and offers no public follower total. [Following](../../../apps/web/src/library/following-reading/README.md)
 keeps an opaque cursor of up to 2,048 characters. An empty, malformed or oversized supplied cursor
 preserves the requested address and offers a first-page link without a directory read.
 
 `GET /v1/follows?view=FULL` returns private, `no-store` Subject and Collection summaries and
-current viewer actions. A Space needs a current active address or, when none is supplied, a readable
-Realm. A stale non-null address cannot fall back. Never invent a Realm ID or path from a UUID.
+current viewer actions. Use the destination supplied by the [target owner](../../../services/kernel/src/library/cost-follows.md#follow).
+A Realm, a Zone and a Page have different routes. Never invent a destination from a saved UUID.
 Unavailable targets expose no destination or actions.
 
 After a definite rejection, require an explicit current-edge or list review or preparation of an
@@ -213,24 +213,15 @@ reattach the control.
 
 Retire displayed [private follow counts](private-follow-counts.md) with their session or exposure observation.
 Renewal requires a fresh authorized read. Malformed target context offers GET correction for a Subject,
-Collection or Space UUID. Clearing it returns to the account’s own count visit. Native authorization
+Collection or Realm UUID. Clearing it returns to the account’s own count visit. Native authorization
 still determines disclosure.
 
 ### Cost of a FULL Following page
 
-For a page of `P <= 100`, the existing outgoing reader selects at most 100 follow rows and preserves its signed
-`(updatedAt,targetId)` cursor. If `S <= P` rows are Spaces, a full projection adds one routed batch of those `S` exact
-Space identities/heads and at most one released batch of the `D` non-null address claims. It creates `S + R <= 2P`
-viewer-action references for `R` Realm fallback rows, packed into at most two calls of 100 with each fallback Space/Realm pair in
-one call. Each call retains the generic producer's current caller/scope/action preparation, mounted exposure lookup,
-per-resource batched native read, exact Access decisions, read-only repeatable-read transaction, commit or rollback,
-connection cleanup and operational-time release. The final Space and Realm head/lifecycle/address checks run inside
-that transaction. Check address claims on their separate anchor first and release that connection before
-the final home transaction. Missing and denied rows count in the same batches and serialize as unavailable. The page
-does no network calls, writes, command receipts or lock acquisition. Failure is an error, never an empty success.
-Response bytes are bounded by 100 follow rows, labels up to the Space title limit, addresses up to 64 characters and
-the finite mounted action/operation catalogue. Existing Subject and Collection FULL readers retain their current
-four-worker behavior. Native acceptance and measured cost remain open.
+The private [Following reader](../../../services/kernel/src/library/cost-follows.md#follow-page)
+bounds saved edges, target projections, current disclosure checks and actions. The signed cursor
+advances through unavailable records too. Preserve a failed read as an error. A saved [Page](../../products/community/pages.md#follow-a-publisher)
+and its latest article preview have different visibility checks. A missing preview reveals nothing about a draft.
 
 ## Web private entry and history visit
 

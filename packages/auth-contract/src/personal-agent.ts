@@ -33,6 +33,10 @@ export const PERSONAL_AGENT_SCOPES = Object.freeze([
   'agent_subjects:read',
   'agent_studio:read',
   'agent_studio:write',
+  'agent_blog:read',
+  'agent_blog:draft',
+  'agent_blog:publish',
+  'agent_blog:manage',
   'agent_community:read',
   'agent_community:write',
   'agent_chats:read',
@@ -420,6 +424,38 @@ allow('agent_community:write', ['follow:delete'], 'follow.delete');
 // The bulk frontier also covers older notifications outside the selected page.
 allow('agent_community:write', ['account:read'], 'notifications.mark_one_seen');
 
+// Both Page endpoints multiplex operations. Keep the reviewed Blog markers only on
+// their matching operation so the Kernel can check the exact selector before replay.
+allow('agent_blog:read', ['account:read', 'agent_blog:read', 'page:read'], 'page.read');
+allow('agent_blog:draft', ['account:update', 'agent_blog:draft'], 'page.change');
+
+export function personalAgentPageQueryAllowed(scopes: readonly string[], op: string): boolean {
+  return (
+    scopes.includes('agent_blog:read') &&
+    ['page', 'mine', 'manage', 'articles', 'draft', 'revisions', 'entries', 'entry'].includes(op)
+  );
+}
+
+export function personalAgentPageCommandAllowed(scopes: readonly string[], op: string): boolean {
+  if (!scopes.includes('agent_blog:draft')) return false;
+  switch (op) {
+    case 'createArticle':
+    case 'saveArticle':
+      return true;
+    case 'publish':
+    case 'withdraw':
+    case 'cancelSchedule':
+      return scopes.includes('agent_blog:publish');
+    case 'createPage':
+    case 'updatePage':
+    case 'setTheme':
+    case 'setFields':
+      return scopes.includes('agent_blog:manage');
+    default:
+      return false;
+  }
+}
+
 allow('agent_feeds:read', ['account:read'], 'account.read_preferences');
 allow(['agent_feeds:read', 'agent_feeds:write'], ['account:update'], 'account.set_preferences');
 allow(
@@ -445,6 +481,11 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     return [...actions].sort();
   }
   const actions = new Set(operations.get(operation)!.actions);
+  if (operation === 'page.change') {
+    for (const grant of ['agent_blog:publish', 'agent_blog:manage'] as const) {
+      if (scopes.includes(grant)) actions.add(grant);
+    }
+  }
   // Optional source filters and edit advice are also bounded by explicit approvals.
   if (
     scopes.includes('agent_subjects:read') &&

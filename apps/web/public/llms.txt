@@ -24,6 +24,7 @@
 - [Manage lists, review a selection and recover bulk changes](/agents/skills/rezics-collections/SKILL.md)
 - [Read discussions, prepare a post or manage subscriptions](/agents/skills/rezics-community/SKILL.md)
 - [Edit an exact draft or prepare a book release](/agents/skills/rezics-studio/SKILL.md)
+- [Manage a Page, publish a Blog revision or review comments](/agents/skills/rezics-blog/SKILL.md)
 - [Follow changes to a book, chapter, collection or reference from the last reviewed position](/agents/skills/rezics-changes/SKILL.md)
 - [Review and repeat a personal reading workflow](/agents/skills/rezics-rules/SKILL.md)
 - [Pause a task or pass a reviewed position to another assistant](/agents/skills/rezics-continuity/SKILL.md)
