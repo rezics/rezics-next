@@ -25,7 +25,9 @@ export function cloudWorldId(name: string) {
 
 // Strip player labels, local pins and mod or pack names, even if a source manifest was hand-edited.
 function portableManifest(value: unknown, scope: Scope) {
-  const { format, version, snapshot, roots } = validateManifest(value);
+  const { format, version, snapshot, roots, nativeScope } = validateManifest(value);
+  if (nativeScope !== (scope.nativeScope ?? undefined) || (nativeScope && scope.kind !== 'local-save'))
+    throw new Error(invalid);
   const { minecraft, selection, files, bytes, createdAt } = snapshot;
   if (bytes > maxBytes || !/^[A-Za-z0-9_-]{1,128}$/u.test(scope.profileId)) throw new Error(invalid);
   if (scope.kind === 'minecraft-world') {
@@ -50,6 +52,7 @@ function portableManifest(value: unknown, scope: Scope) {
   return {
     format,
     version,
+    ...(nativeScope && { nativeScope }),
     roots,
     snapshot: {
       files,
@@ -83,7 +86,6 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
       version: 1,
       profileId: scope.profileId,
       kind,
-      ...(scope.nativeScope && { nativeScope: scope.nativeScope }),
       manifest,
     }),
   );
@@ -170,7 +172,6 @@ export async function decodeCloudSave(
   const local = scope.kind === 'local-save';
   if (header?.version !== 1 || header.profileId !== scope.profileId || header.kind !== (local ? scope.kind : undefined))
     throw new Error(invalid);
-  if (header.nativeScope !== (scope.nativeScope ?? undefined)) throw new Error(invalid);
   const manifest = portableManifest(header.manifest, scope);
   if (
     (scope.savedAt !== undefined && scope.savedAt !== manifest.snapshot.createdAt) ||

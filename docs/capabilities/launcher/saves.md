@@ -230,7 +230,10 @@ and format before play or after exit. Link the same game profile, then choose **
 for this visit. **Use local saves only** closes that review. Nothing uploads at launch or exit.
 Local history and offline restore remain available when disconnected.
 
-Both builds must declare portable saves on the same package and release with the same format.
+Portable native backups require the same package, release, version and declared format.
+The offline export manifest and private archive contain the same scope digest. Import checks it
+before adding history, then restore checks it again. A local-only build can still export for
+recovery with its exact build. A manually selected folder cannot receive a managed backup.
 Changing update channels leaves saves in place. Each installed release keeps separate history.
 A change to a published save declaration requires review even if the executable is identical.
 Moving the same managed installation keeps earlier eligible snapshots and creates the declared

@@ -16,6 +16,7 @@ import {
   decodeCloudSave,
   encodeCloudSave,
   localSaveChanged,
+  nativeSaveScope,
   LocalSaveProblem,
 } from '@rezics/launcher-core';
 import type { MinecraftWorld, Snapshot } from '@rezics/launcher-contract';
@@ -37,7 +38,6 @@ import {
   cacheDirectory,
   cleanDownloads,
   digest,
-  nativeSaveScope,
   measure,
   partialName,
   receiveSave,
@@ -180,7 +180,7 @@ export function createCloud(
     const kind = game && privateSaveKind(game);
     if (!game || !kind) throw new SaveProblem('Choose an installation with portable saves.');
     signal.throwIfAborted();
-    const nativeScope = nativeSaveScope(game);
+    const nativeScope = nativeSaveScope(game.openSource);
     const cache = await cacheDirectory(ctx.dataDir, JSON.stringify([origin, accountId]));
     async function check() {
       if (profileId !== (await lookupProfile(ctx.dataDir, ctx.catalogUrl, accountId, instanceId)))
