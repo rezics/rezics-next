@@ -81,7 +81,8 @@ import {
 } from './sections-navigation';
 import { ManagedAccountDetail } from './managed-account-detail';
 import { managedAccountTarget, managedAccountsBackHref } from './managed-account-detail-read';
-import { readSettingsPage, saveNotifications, savePreferences } from './actions';
+import { saveNotifications, savePreferences } from './actions';
+import { readMountedPreferences } from './mounted-preferences';
 import type { ReadingIO } from './reading-preferences';
 import type { NotificationEditorIO } from './notification-recovery';
 import { SettingsSessionContext, useSettingsSessionOwner } from './settings-session-owner';
@@ -98,7 +99,7 @@ import type { SettingsContentPort } from './ports/content';
 type PreferenceProjection = Pick<Extract<SettingsPage, { preferences: unknown }>, 'preferences' | 'page'>;
 
 type PreferenceIO = {
-  read: ReadingIO['read'];
+  read: typeof readMountedPreferences;
   saveReading: (input: Parameters<ReadingIO['save']>[0], csrfToken: string) => ReturnType<ReadingIO['save']>;
   saveNotifications: (
     input: Parameters<NotificationEditorIO['save']>[0],
@@ -140,7 +141,7 @@ export function ManagedAccountSelectionUnavailable({
 }
 
 const nativePreferences: PreferenceIO = {
-  read: () => readSettingsPage(),
+  read: readMountedPreferences,
   saveReading: (data, token) => savePreferences({ data, headers: { 'X-CSRF-Token': token } }),
   saveNotifications: (data, token) => saveNotifications({ data, headers: { 'X-CSRF-Token': token } }),
 };
@@ -163,7 +164,11 @@ export function accountPreferenceIO(
   const read = async (signal?: AbortSignal) => {
     if (signal?.aborted || !readCurrent()) throw new Error('Settings viewer unavailable');
     // Quick section changes can share one account GET. A completed write always needs a subsequent read.
-    if (!pending || pending.signal?.aborted) pending = { request: transport.read(signal), signal };
+    const token = credential();
+    if (!pending || pending.signal?.aborted) {
+      const expected = token ? { expectedReader: accountId, expectedCredential: token } : undefined;
+      pending = { request: transport.read(signal, expected), signal };
+    }
     const current = pending;
     let page: SettingsPage;
     try {
@@ -171,7 +176,7 @@ export function accountPreferenceIO(
     } finally {
       if (pending === current) pending = undefined;
     }
-    if (signal?.aborted || !readCurrent() || (page.signedIn && page.accountId !== accountId))
+    if (signal?.aborted || !readCurrent() || token !== credential() || (page.signedIn && page.accountId !== accountId))
       throw new Error('Settings viewer changed');
     // A shared revision alone cannot authorize a sibling form. Reuse only the current GET's own values and advice.
     if (

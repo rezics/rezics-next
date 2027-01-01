@@ -4,7 +4,8 @@ import { resolveEditorPreferences, mergeEditorPreferences, type EditorPreference
 import type { EditorPreferencesScope, EditorPreferencesStatus } from '@rezics/editor';
 import { useSession } from '../session';
 import { cachedBrowserSession } from '../session/browser-state';
-import { readSettingsPage, savePreferences } from '../settings/actions';
+import { savePreferences } from '../settings/actions';
+import { readMountedPreferences } from '../settings/mounted-preferences';
 import type { ReadingPreferences } from '../settings/preferences';
 import type { ReadingIO } from '../settings/reading-preferences';
 import { createBrowserSettingsAmbient } from '../settings/adapters/ambient';
@@ -53,9 +54,9 @@ function accountPreferences(
       return session.state === 'signed-in' && session.subject === subject && session.csrfToken === token;
     };
     const io: ReadingIO = options.io ?? {
-      read: async () => {
+      read: async (signal) => {
         if (!current()) throw new Error('Editor preference viewer unavailable');
-        const page = await readSettingsPage();
+        const page = await readMountedPreferences(signal, { expectedReader: subject, expectedCredential: token });
         if (!current() || (page.signedIn && page.accountId !== subject))
           throw new Error('Editor preference viewer changed');
         return page;

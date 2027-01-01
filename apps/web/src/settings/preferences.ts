@@ -33,6 +33,7 @@ import {
 import { getLocale } from '../paraglide/runtime.js';
 import { isNotificationKind } from './notification-target';
 import type { SessionEnv } from '../session/client';
+import { prepareExpectedReader } from '../session/expected-reader';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { securityHrefFromIssuer } from './account-safety-links';
 import {
@@ -786,7 +787,15 @@ export async function loadSettingsPage(
   let accountId: string | null = null;
   try {
     signal?.throwIfAborted();
-    await prepareSession(request, sessionEnv);
+    const expectedReader = request.headers.get('X-Settings-Reader');
+    if (expectedReader !== null) {
+      const expectedCredential = request.headers.get('X-CSRF-Token') ?? '';
+      if (
+        request.headers.has('authorization') ||
+        !(await prepareExpectedReader(request, sessionEnv, { expectedReader, expectedCredential }))
+      )
+        return { signedIn: false };
+    } else await prepareSession(request, sessionEnv);
     signal?.throwIfAborted();
     const authorization = viewerCredential(request);
     const preparedAccountId = sessionSubject(request);

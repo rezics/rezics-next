@@ -178,7 +178,10 @@ A current Settings read can update untouched fields with the values and advice r
 viewer. A version alone cannot supply another section's values. If the active form lacks the
 matching response, Reading, Notifications, Shelf and visibility defaults each request one current read
 on selection. Overlapping sections share an in-flight read until a command completes. Hidden sections wait. An unsuccessful read retains explicit retry. A delayed response
-cannot lower the shared version or reach a replacement viewer.
+cannot lower the shared version or reach a replacement viewer. Mounted Settings and editor reads
+with a browser credential bind the account and exact session in private request headers. A changed
+account or credential stops before the native read. These reads do not refresh a session. Initial
+route reads and read-only sessions keep their existing authorization.
 
 A sibling update never submits or discards a local choice. Keep a pending command, conflict or draft
 with its editor. A visibility receipt remains final if the subsequent current read fails. Retry reads
