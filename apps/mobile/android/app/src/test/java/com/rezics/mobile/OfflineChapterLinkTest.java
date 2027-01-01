@@ -29,6 +29,14 @@ public final class OfflineChapterLinkTest {
         String defaultLanguage = href.replace("&bodyLanguage=zh-Hant", "");
         assertEquals(defaultLanguage, OfflineChapterStore.parseHref(ORIGIN, defaultLanguage).href());
 
+        String play = returned.replace("/read", "/play");
+        assertEquals(play, links.nativeReturnPath(play));
+        assertEquals(play, links.retryPath(ORIGIN + play, href));
+        assertEquals(play, NativeSignIn.handoffDocumentPath(links, play));
+        assertNull(OfflineChapterStore.parseHref(ORIGIN, href.replace("/read", "/play")));
+        assertNull(links.nativeReturnPath(play + "#other"));
+        assertNull(links.nativeReturnPath(play.replace("&release=" + RELEASE, "")));
+
         for (String invalid : new String[] {
             href + "&bodyPost=" + POST,
             href + "&bodyPost=",
@@ -38,8 +46,7 @@ public final class OfflineChapterLinkTest {
             href.replace(POST, POST.replace("8000-0000", "8000-ffff")),
             href.replace(REVISION, REVISION.replace("8000-0000", "8000-ffff")),
             href.replace(RELEASE, RELEASE.replace("8000-0000", "8000-ffff")),
-            href.replace("zh-Hant", "zh-hant"),
-            href.replace("/read", "/play")
+            href.replace("zh-Hant", "zh-hant")
         }) {
             assertNull(OfflineChapterStore.parseHref(ORIGIN, invalid));
             assertNull(links.nativeReturnPath(invalid));

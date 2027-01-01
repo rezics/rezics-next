@@ -154,6 +154,12 @@ saved address is a supported link to the same Collection in the same language. A
 
 ## System-browser sign-in
 
+In **Interactive reading**, try a choice as a guest and select **Sign in to save** at visit 2.
+Cancel once, then sign in. The online `/play` return uses the original WebView so the player can
+add that trial once or keep the account route. Check both routes in **My visits** on a second
+device after transfer. A play address cannot open a downloaded chapter. Losing the original
+WebView can still end an unsaved trial.
+
 The existing Web sign-in link for a frozen Book opens in a system-browser Custom Tab. The app sends the current safe reader
 path, a random attempt and an S256 challenge. Android Keystore protects the pending verifier across an app restart.
 The Website's existing confidential OAuth client remains in charge of authentication. The handoff needs the matching Web BFF, which redirects the system browser to the configured HTTPS

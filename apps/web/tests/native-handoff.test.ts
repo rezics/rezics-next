@@ -26,6 +26,7 @@ const digest = 'ab'.repeat(32);
 const hosted = `/zh-Hant/books/${catalogue}/read`;
 const contents = `${hosted}?release=${release}&view=contents`;
 const chapter = `${hosted}?release=${release}&occurrence=${occurrence}&bodyPost=${post}&bodyRevision=${revision}&bodySha256=${digest}&bodyLanguage=en`;
+const play = chapter.replace('/read?', '/play?');
 const edition = `/fr/editions/${catalogue}`;
 const subjectId = 'aaaaaaaa-bbbb-0000-0000-cccccccccccc';
 const realmId = '11111111-2222-0000-0000-333333333333';
@@ -56,7 +57,7 @@ test('native auth binds the configured HTTPS origin and keeps the existing exact
   expect(nativeHandoffReturnPath).toBe('/auth/mobile/return');
   expect(nativeHandoffSeconds).toBe(60);
   expect(nativeLoginBinding(new URL('/auth/sign-in?return_to=%2Fen%2Flibrary', origin))).toBeUndefined();
-  for (const destination of [contents, chapter, edition]) {
+  for (const destination of [contents, chapter, edition, play, `${hosted.replace('/read', '/play')}?release=${release}&language=en`]) {
     expect(nativeReturnTarget(destination, origin)).toBe(destination);
     expect(nativeReturnTarget(destination, origin, true)).toBe(destination);
     expect(nativeLoginBinding(login(destination), origin)).toEqual({ attempt, challenge, origin });
@@ -82,6 +83,9 @@ test('native auth refuses defaulted, partial, cross-host and changed destination
     `${edition}?next=/private`,
     `${contents}#other`,
     hosted,
+    hosted.replace('/read', '/play'),
+    `${play}&trial=private`,
+    `${play}&release=${revision}`,
     `${hosted}?release=${release}&view=chapter`,
     `${hosted}?release=${release}&view=catalogues`,
     `${contents}&release=${revision}`,
