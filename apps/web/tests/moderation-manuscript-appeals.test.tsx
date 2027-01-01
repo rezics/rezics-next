@@ -8,9 +8,10 @@ import { createAppealResolutionIntent } from '../src/moderation/appeal-resolutio
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { manuscriptAppealInput, readManuscriptAppeals } = await import('../src/moderation/manuscript-appeal-read');
+const { manuscriptAppealInput, readManuscriptAppeals, manuscriptAppealReadKey } =
+  await import('../src/moderation/manuscript-appeal-read');
 const { manuscriptAppealVisit } = await import('../src/moderation/manuscript-appeal-visit');
-const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
+const { privateReaderFingerprint, privateReaderHeaders } = await import('../src/moderation/private-reader-origin');
 const { readModerationAppealPage } = await import('../src/moderation/appeals-read');
 const { sendModerationAppealResolution } = await import('../src/moderation/actions');
 const { AppealReviewDetail } = await import('../src/moderation/workbench-appeal');
@@ -255,12 +256,14 @@ test('sparse paging, exact inspection and return retain the report and re-read o
   const cache = new QueryClient();
   cache.setQueryData(['session'], session);
   const inputs: ManuscriptAppealInput[] = [];
+  const guards: (HeadersInit | undefined)[] = [];
   const locks: boolean[] = [];
   const visit = manuscriptAppealVisit(
     cache,
     { reportId, documentId, readerOrigin, onUnresolvedChange: (locked) => locks.push(locked) },
-    async (input) => {
+    async (input, _signal, headers) => {
       inputs.push(input);
+      guards.push(headers);
       if (input.selection) return inspect(exact).then((page) => ({ ...page, cursor: input.cursor ?? null }));
       return {
         documentId,
@@ -285,18 +288,33 @@ test('sparse paging, exact inspection and return retain the report and re-read o
   await visit.queue();
   await visit.restart();
   expect(inputs).toHaveLength(3);
+  const rejected = { outcome: 'reverse' as const, statement: 'Keep this correction.' };
+  await visit.afterConflict(generation, rejected);
+  expect(inputs).toHaveLength(3);
   visit.lock(generation, false);
+  await visit.afterConflict(generation, rejected);
+  expect(guards).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    await privateReaderHeaders(readerOrigin, manuscriptAppealReadKey({ documentId, cursor: 'after', selection })),
+  ]);
+  expect(visit.snapshot().conflict?.attempt).toEqual(rejected);
+  expect(visit.snapshot().locked).toBe(true);
+  await visit.afterConflict(generation, rejected);
+  visit.lock(visit.snapshot().generation, false);
   await visit.queue();
   expect(visit.snapshot().pages.at(-1)?.page).toBe(2);
   expect(inputs).toEqual([
     { documentId },
     { documentId, cursor: 'after' },
     { documentId, cursor: 'after', selection },
+    { documentId, cursor: 'after', selection },
     { documentId, cursor: 'after' },
   ]);
   expect(visit.canCommand(generation)).toBe(false);
   visit.lock(generation, true);
-  expect(locks).toEqual([true, false]);
+  expect(locks).toEqual([true, false, true, false]);
   stop();
 });
 

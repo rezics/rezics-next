@@ -1,3 +1,4 @@
+import { useState, type ComponentProps } from 'react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
@@ -122,7 +123,31 @@ export const ReportedAndCurrent: Story = {
   },
 };
 
+function VersionOutcome(args: ComponentProps<typeof WorkbenchCaseDetail>) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <WorkbenchCaseDetail
+      {...args}
+      queueHref={localizeHref(args.queueHref)}
+      {...(closed
+        ? {
+            report: { ...args.report, outcome: 'actioned' as const, resolvedAt: '2026-10-02T11:15:00.000Z' },
+            reportedRevisionState: 'withheld' as const,
+            revision: null,
+            actionAdvice: { dismiss: false, takeDown: false },
+          }
+        : {})}
+      observe={async () => {
+        setClosed(true);
+        return 'actioned';
+      }}
+    />
+  );
+}
+
 export const VersionRestrictionRetry: Story = {
+  tags: ['interaction'],
+  render: (args) => <VersionOutcome {...args} />,
   args: {
     actionAdvice: { dismiss: true, takeDown: true, restrictRevision: true },
     reportedRevisionState: 'available',
@@ -136,6 +161,20 @@ export const VersionRestrictionRetry: Story = {
       }
       return JSON.stringify(input) === JSON.stringify(original) ? { ok: true } : { ok: false, state: 'conflict' };
     });
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.modversion_public() }));
+    const reason = 'The earlier post exposed a private address.';
+    await userEvent.type(canvas.getByRole('textbox', { name: m.moderation_reason_label() }), reason);
+    await userEvent.click(canvas.getByRole('button', { name: m.modversion_apply() }));
+    const retry = await canvas.findByRole('button', { name: m.moderation_queue_retry_action() });
+    await expect(canvas.queryByText(m.moderation_actioned())).toBeNull();
+    await userEvent.click(retry);
+    await expect(await canvas.findByText(m.moderation_actioned())).toBeVisible();
+    await expect(canvas.getByText(reason)).toBeVisible();
+    await expect(canvas.queryByText(m.moderation_queue_projection_pending())).toBeNull();
+    await expect(args.onAction).toHaveBeenCalledTimes(2);
   },
 };
 
