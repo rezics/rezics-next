@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { KnowledgeDiscoveryPanel, type KnowledgeDiscoveryPanelProps } from '../../../knowledge/discovery-panel';
+import {
+  KnowledgeDiscoveryCaller,
+  KnowledgeDiscoveryPanel,
+  type KnowledgeDiscoveryPanelProps,
+} from '../../../knowledge/discovery-panel';
 import { knowledgeDiscoveryExactHref, type KnowledgeDiscoveryDocument } from '../../../knowledge/discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -56,7 +60,7 @@ const meta = {
   },
   args: {
     onPage: () => undefined,
-    onContinue: () => undefined,
+    onAdvance: () => undefined,
     onRestart: () => undefined,
     snapshot: {
       state: 'ready' as const,
@@ -135,7 +139,7 @@ export const Preparing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(m.knowledge_discovery_preparing());
-    await tabTo(canvas.getByRole('button', { name: m.knowledge_discovery_continue() }));
+    await tabTo(canvas.getByRole('button', { name: m.search_collection_check_stop() }));
     await expect(canvas.queryByRole('link')).toBeNull();
   },
 };
@@ -154,8 +158,47 @@ export const Sparse: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(m.knowledge_discovery_sparse());
-    await tabTo(canvas.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 3 })) }));
+    await tabTo(canvas.getByRole('button', { name: m.search_collection_check_stop() }));
     await expect(canvas.queryByRole('link')).toBeNull();
+  },
+};
+
+export const PreparedPage: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <main className="mx-auto min-w-0 max-w-3xl p-4">
+      <KnowledgeDiscoveryCaller
+        binding={{ subjectId: knowledgeSubjectId, locale: getLocale(), visitHref: visitHref(), sessionRevision: 1 }}
+        returnTo={visitHref()}
+        current={() => true}
+        read={async ({ cursor }) => {
+          if (cursor === null) return { state: 'ready', page: { documents: [published()], next: 'page-two' } };
+          if (cursor === 'page-two') return { state: 'ready', page: { documents: [], next: 'native-sparse' } };
+          if (cursor === 'native-sparse') return { state: 'preparing', next: 'native-prepared' };
+          if (cursor !== 'native-prepared') return { state: 'restart', status: 409 };
+          return {
+            state: 'ready',
+            page: {
+              documents: [
+                published({ title: knowledgeLongTitle, documentId: secondDocumentId, revisionId: secondRevisionId }),
+              ],
+              next: null,
+            },
+          };
+        }}
+      />
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const next = await canvas.findByRole('button', {
+      name: (name) => name.includes(m.library_window_number({ page: 2 })),
+    });
+    await tabTo(next);
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: knowledgeLongTitle })).toBeVisible();
+    await expect(canvasElement.querySelector('[aria-current="page"]')).toHaveTextContent('2');
+    await expect(canvasElement.querySelector('[data-slot="subject-knowledge"]')).toHaveFocus();
   },
 };
 

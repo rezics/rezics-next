@@ -108,7 +108,7 @@ test('default mount issues one first page, keeps native order and exact return l
     { state: 'ready', page: { documents: [], next: 'prep-1' } },
     { state: 'preparing', next: 'prep-2' },
     { state: 'ready', page: { documents: [{ ...row, title: 'After preparation' }], next: null } },
-    { state: 'ready', page: { documents: [], next: 'prep-1' } },
+    { state: 'ready', page: { documents: [row], next: 'more-1' } },
   ];
   const mounted = await mount(async (request) => {
     requests.push(request.cursor);
@@ -123,17 +123,15 @@ test('default mount issues one first page, keeps native order and exact return l
     await mounted.click('2');
     expect(requests).toEqual([null, 'more-1']);
     expect(mounted.host.textContent).toContain(m.knowledge_discovery_sparse());
-    await mounted.click('3');
-    expect(requests).toEqual([null, 'more-1', 'prep-1']);
-    expect(mounted.host.textContent).toContain(m.knowledge_discovery_preparing());
-    await mounted.click(m.knowledge_discovery_continue());
+    for (let step = 0; step < 25 && requests.length < 4; step++)
+      await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 30)));
     expect(requests).toEqual([null, 'more-1', 'prep-1', 'prep-2']);
     expect(mounted.host.textContent).toContain('After preparation');
     expect(mounted.host.textContent).toContain(m.knowledge_discovery_end());
-    expect(mounted.host.querySelector('[aria-current="page"]')?.textContent).toBe('3');
-    await mounted.click('2');
-    expect(requests.at(-1)).toBe('more-1');
-    expect(mounted.host.textContent).toContain(m.knowledge_discovery_sparse());
+    expect(mounted.host.querySelector('[aria-current="page"]')?.textContent).toBe('2');
+    await mounted.click('1');
+    expect(requests.at(-1)).toBeNull();
+    expect(mounted.host.textContent).toContain(knowledgeTitle);
   } finally {
     await mounted.dispose();
   }

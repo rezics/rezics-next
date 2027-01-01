@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { knowledgeVisitHref } from './discovery-visit';
 import { knowledgeExactHref, knowledgeId } from './public-read';
@@ -32,10 +33,11 @@ export type KnowledgeDiscoveryFailure =
   | { state: 'denied'; status: 401 | 403 }
   | { state: 'restart'; status: 409 }
   | { state: 'unavailable'; status: number };
-export type KnowledgeDiscoveryRead =
+export type KnowledgeDiscoveryRead = (
   | { state: 'ready'; page: KnowledgeDiscoveryPage }
   | { state: 'preparing'; next: string }
-  | KnowledgeDiscoveryFailure;
+  | KnowledgeDiscoveryFailure
+) & { retryAt?: number };
 export type KnowledgeDiscoveryWire = Readonly<{
   limit: typeof KNOWLEDGE_DISCOVERY_PAGE_LIMIT;
   cursor?: string;
@@ -204,7 +206,9 @@ export async function readKnowledgeDiscovery(
       ...(authorization === undefined ? {} : { headers: { authorization } }),
       fetch: fetchPolicy,
     });
-    return admitKnowledgeDiscovery(result.status, result.data, request);
+    const received = admitKnowledgeDiscovery(result.status, result.data, request);
+    const retryAt = parseRetryAfterDeadline(result.response?.headers.get('retry-after') ?? null, Date.now());
+    return retryAt === undefined ? received : { ...received, retryAt };
   } catch (error) {
     if (isPlatformClosedError(error)) throw error;
     return failure(503);
