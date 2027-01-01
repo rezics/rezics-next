@@ -456,7 +456,7 @@ export class HostedPublicationPointVisit {
     }));
   }
 
-  /** Explicit refresh retires review even when a concurrent change returns the same pointers. */
+  /** Reopening the snapshots retires review even when a concurrent change returns the same pointers. */
   refresh = async () => {
     if (
       !this.current() ||
@@ -534,6 +534,8 @@ export class HostedPublicationPointVisit {
       await draft.load();
       if (this.current(request) && (this.state as Active).phase === 'loading')
         this.update({ ...(this.state as Active), phase: 'idle' });
+    } catch {
+      if (this.current(request)) this.update({ ...(this.state as Active), phase: 'stale' });
     } finally {
       if (this.request === request) this.request = null;
     }

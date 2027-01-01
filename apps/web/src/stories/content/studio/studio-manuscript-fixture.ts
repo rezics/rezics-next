@@ -124,6 +124,7 @@ type Scenario =
   | 'draft-updates'
   | 'release-audit'
   | 'release-partial'
+  | 'release-changing'
   | 'release'
   | 'replaced'
   | 'gamebook'
@@ -163,7 +164,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const partial = scenario === 'release-partial';
   let interruptRelease = partial;
   const desk = scenario === 'serial-desk';
-  const comparing = scenario === 'release-audit' || partial || desk;
+  let reviseOutline = scenario === 'release-changing';
+  const comparing = scenario === 'release-audit' || partial || desk || reviseOutline;
   const serial = scenario === 'serial' || comparing;
   const updating = scenario === 'draft-updates';
   const arranging = scenario === 'arrange' || updating;
@@ -1321,6 +1323,16 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     ) {
       const start = Number(searchParams.get('cursor'));
       if (!Number.isSafeInteger(start) || start < 0 || start % 20) return missing();
+      if (scenario === 'release-changing' && start) await new Promise((resolve) => setTimeout(resolve, 25));
+      // A second writer renames a placement after this visit has already read it.
+      if (reviseOutline && pathname === documents && start === 220) {
+        reviseOutline = false;
+        const entry = items[1]!;
+        if (entry.kind === 'chapter' && entry.availability === 'available')
+          items[1] = { ...entry, title: 'A different ferry' };
+        headRevisionId = id(++sequence);
+        rememberStructure();
+      }
       const end = start + 20;
       if (pathname === documents) {
         const rows = [...versions.values()]

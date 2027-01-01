@@ -733,6 +733,12 @@ export const DraftUpdates: Story = {
   ),
 };
 
+const movingOutline = prepareManuscript('release-changing');
+export const NewOutlineDuringComparison: Story = {
+  name: 'Keep comparing when a second writer changes the outline',
+  render: () => <PageStory path={bookPath + '&points=publish'} {...manuscriptPreview} prepareFixture={movingOutline} />,
+};
+
 export const InterruptedOverview: Story = {
   name: 'Recover the manuscript list before identifying missing chapters',
   render: () => (

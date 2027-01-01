@@ -26,9 +26,10 @@ keep their recovery controls.
 
 Open **Review one chapter for publication** on a released original Book and choose
 **Compare outlines**. This optional [serial review](../../../../docs/research/product-visits/releaseaudit.md)
-can start before any chapters have been selected. Use **Continue comparison** until all
-three lists finish. Retry a failed page in place. Only then do **Draft only** and
-**Published only** have a meaning. Withheld slots remain present and unverifiable.
+can start before any chapters have been selected. It follows the two outlines and
+saved drafts together. Stop and resume in place or retry an interrupted page. Only
+the complete comparison can identify **Draft only** and **Published only**.
+Withheld slots remain present and unverifiable.
 
 - Filter by title or by a one-based position in either outline. Numbers include parts.
   The same placement ID joins both sides even after a move or rename. A position change
@@ -37,8 +38,8 @@ three lists finish. Retry a failed page in place. Only then do **Draft only** an
 - **Open saved draft** visits a newer or otherwise different private save at that
   placement in another tab. A private save does not change the chosen outline version.
   Counts include saved chapter drafts outside the outline. Only placements get rows.
-- **Compare translations** checks the language lists for one paired chapter. Continue
-  until both finish. Language differences found so far stay in the filter for this
+- **Compare translations** follows both language lists for one paired chapter.
+  Language differences found so far stay in the filter for this
   comparison. An unchecked chapter may still have different translations.
 - **Review correction** and **Review addition** reopen the observed chapter in the
   [single-chapter workflow](outline-editing.md#review-and-publish-one-exact-chapter).
@@ -48,13 +49,17 @@ three lists finish. Retry a failed page in place. Only then do **Draft only** an
   exact published occurrence in another tab. The reader checks access again.
 
 **Back to comparison** keeps the filter and placement for this visit. Leave an active
-review with **Edit review** first. Refresh after other edits. A changed outline or release
-invalidates the comparison. Saving an unattached private revision need not advance either
-outline, so the observed list of saved drafts can age independently.
+review with **Edit review** first. If the draft or release changes during the initial
+scan, a comparison without a chapter choice or outstanding command starts over once
+with the current outlines. A second change or a choice already in progress requires
+a fresh review. Reopen the overview to see newer unattached private saves, which
+can change independently of either outline.
 
-Each step reads at most 12 pages of 20 headers per stream, with a viewer and pointer
-check before continuing and at completion. Each translation step reads up to one page
-on each side. The comparison retains metadata and opaque cursors in visit memory.
+Each run follows up to three groups of 12 pages of 20 headers per stream. It checks
+the viewer and both pointers at each group and before reporting a result. A translation
+run reads up to four pages on each side. Hidden or offline visits pause before the
+next read. **Continue comparison** resumes after a stop or at the run limit.
+The comparison retains metadata and opaque cursors in visit memory.
 The join and filters are linear in the observed headers. Only ten rows render at once.
 No chapter bodies are scanned. The action reopens the original pages and verifies the
 selected occurrence and version. The point command still checks both expected revisions.

@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { readHostedDraftLanguages } from './hosted-actions';
 import { readPublicPointLanguages } from './hosted-publication-point-public';
 import { readWithin } from '../kernel/read-deadline';
@@ -50,10 +51,13 @@ function advance<T>(list: Stream<T>, next: string | null) {
   list.done = next === null;
 }
 export class Changed extends Error {}
+export class NewOutline extends Changed {}
 export class Denied extends Error {}
 
 async function admitted<T>(read: (signal: AbortSignal) => Promise<StudioResult<T>>, signal: AbortSignal) {
+  await nextVisibleRead(signal);
   const result = await readWithin(read, signal, 20000);
+  signal.throwIfAborted();
   if (result.ok) return result.value;
   if (result.error.kind === 'denied' || result.error.kind === 'withdrawn') throw new Denied();
   if (result.error.kind === 'stale' || result.error.kind === 'invalid') throw new Changed();
@@ -92,14 +96,17 @@ export class ReleaseComparison {
       !this.visit.isCurrent() ||
       now.kind !== 'active' ||
       now.observation !== observation ||
-      current.item.headRevisionId !== owner.headRevisionId ||
-      current.item.publicationId !== owner.publicationId ||
       current.item.catalogueId !== owner.catalogueId ||
       owner.threadId !== null ||
-      current.item.threadId !== null ||
-      current.item.publishedRevisionId !== owner.publishedRevisionId
+      current.item.threadId !== null
     )
       throw new Changed();
+    if (
+      current.item.headRevisionId !== owner.headRevisionId ||
+      current.item.publicationId !== owner.publicationId ||
+      current.item.publishedRevisionId !== owner.publishedRevisionId
+    )
+      throw new NewOutline();
   }
 
   private async outline(side: Side, revision: HostedRevision, signal: AbortSignal) {
@@ -180,6 +187,7 @@ export class ReleaseComparison {
     const { owner, publication } = this.state;
     if (!publication) return;
     const reader = this.visit.readerLink;
+    await nextVisibleRead(signal);
     await readWithin(
       (s) =>
         reader.confirmBounded(
@@ -193,7 +201,9 @@ export class ReleaseComparison {
         ),
       signal,
       20000,
-    ).catch(() => reader.clear());
+    ).catch(() => {
+      if (!signal.aborted) reader.clear();
+    });
     signal.throwIfAborted();
   }
 
@@ -322,6 +332,7 @@ export class TranslationComparison {
       add(this.draft, page);
     }
     if (!this.release.done) {
+      await nextVisibleRead(signal);
       const page = await readWithin(
         (s) =>
           readPublicPointLanguages({
@@ -331,6 +342,7 @@ export class TranslationComparison {
         signal,
         20000,
       );
+      signal.throwIfAborted();
       if (!page || page.sourceRevisionId !== audit.state.publication?.revision.sourceRevisionId) throw new Error();
       add(this.release, page);
     }

@@ -87,9 +87,9 @@ the earlier name. Posts you reuse keep their own credits.
 ## Manuscript overview
 
 In **Works**, open the **Organize** menu on an original book and choose **Manuscript
-overview**. You can also open it from the book or a chapter’s navigation. If the lists
-pause, choose **Continue comparison**. A failed page can be retried. Wait for the
-lists to finish before deciding which drafts need a place.
+overview**. You can also open it from the book or a chapter’s navigation. The overview
+compares the outlines and saved drafts as it opens. **Continue comparison** resumes
+a stopped or unusually large comparison. You can retry a failed page in place.
 
 - **Find a scene.** Search by title or enter `#42` for position 42 in either outline.
   Parts count towards positions. Each use of a chapter has its own row. In **Other saved
