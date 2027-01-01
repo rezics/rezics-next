@@ -61,7 +61,7 @@ export function eventText(event: SelectedEvent): IndexedSubject {
     visibility: 'visible',
     securityRevision: event.revision,
     labels: textValues(event.labels),
-    aliases: Object.entries(event.aliases).flatMap(([language, values]) =>
+    aliases: Object.entries(event.aliases ?? {}).flatMap(([language, values]) =>
       values.map((value) => ({ language, value })),
     ),
     descriptions: textValues(event.descriptions),

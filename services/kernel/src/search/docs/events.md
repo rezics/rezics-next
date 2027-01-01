@@ -71,6 +71,7 @@ cutoff. A relation marked with a nonzero or malformed spoiler level cannot suppl
   A Zone's fixed clause and a visitor's clause remain distinct even for the same property.
 - `events.contextId` selects a readable editorial Context. The effective release must declare
   every additional relation for Event. A local property cannot be used outside its own Context.
+  Only local properties requested by the page or reader enter the selection and cards.
   [Semantic](../../semantic/selected-events.ts) supplies current selected statements, labels and
   disclosed reference targets. An unresolved read withholds the page.
 - Omit `filter` to search the catalogue or set one exact Collection leaf. [Library](../../library/contract/ordered-collection.ts)

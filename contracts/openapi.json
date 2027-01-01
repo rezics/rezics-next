@@ -430573,11 +430573,11 @@
     },
     "/v1/subjects:search": {
       "post": {
-        "description": "Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants. Use filter.saved visual-novel/all for Games with the reviewed genre, visual-novel/releases for Game Releases linked to those Games or visual-novel/before-2000 for linked releases published before 2000. A release list can request properties containing only schema:datePublished. These selectors can return short or empty windows. Follow next until it is null.",
+        "description": "Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants. Use filter.saved visual-novel/all for Games with the reviewed genre, visual-novel/releases for Game Releases linked to those Games or visual-novel/before-2000 for linked releases published before 2000. A release list can request properties containing only schema:datePublished. These selectors can return short or empty windows. Follow next until it is null. For an Event timeline set representation to events-v1. Use events.axis calendar for an inclusive overlap range or story with a fixed work and through value. Optionally select events.contextId and one filter.collection.id. Repeat the request with cursor set to next during preparation or to fetch the next chronological page.",
         "operationId": "subject.search",
         "parameters": [
           {
-            "description": "For one shared Collection search, generate 32 random bytes as lowercase hex. Send the same value on repeats and every Next. Keep it in this tab. It grants no access.",
+            "description": "For one ordinary shared Collection search, generate 32 random bytes as lowercase hex. Send the same value on repeats and every Next. Keep it in this tab. It grants no access. Event timelines carry their own continuation.",
             "in": "header",
             "name": "Search-Visit",
             "required": false,
@@ -432221,6 +432221,292 @@
                     "required": [
                       "geo",
                       "geoClusters"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "cursor": {
+                        "maxLength": 4864,
+                        "type": "string"
+                      },
+                      "events": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "axis": {
+                                "const": "calendar",
+                                "type": "string"
+                              },
+                              "contextId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "direction": {
+                                "enum": [
+                                  "asc",
+                                  "desc"
+                                ],
+                                "type": "string"
+                              },
+                              "includeApproximate": {
+                                "type": "boolean"
+                              },
+                              "range": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "gte": {
+                                    "maxLength": 23,
+                                    "minLength": 4,
+                                    "type": "string"
+                                  },
+                                  "lte": {
+                                    "maxLength": 23,
+                                    "minLength": 4,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [],
+                                "type": "object"
+                              },
+                              "relations": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "concept": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "includeChildren": {
+                                          "type": "boolean"
+                                        },
+                                        "scheme": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "scheme"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "in": {
+                                      "items": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "maxItems": 16,
+                                      "minItems": 1,
+                                      "type": "array",
+                                      "uniqueItems": true
+                                    },
+                                    "property": {
+                                      "maxLength": 128,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "role": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "property",
+                                    "in"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 12,
+                                "minItems": 1,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "axis"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "axis": {
+                                "const": "story",
+                                "type": "string"
+                              },
+                              "contextId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "direction": {
+                                "enum": [
+                                  "asc",
+                                  "desc"
+                                ],
+                                "type": "string"
+                              },
+                              "order": {
+                                "enum": [
+                                  "chronology",
+                                  "reveal"
+                                ],
+                                "type": "string"
+                              },
+                              "relations": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "concept": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "includeChildren": {
+                                          "type": "boolean"
+                                        },
+                                        "scheme": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "scheme"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "in": {
+                                      "items": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "maxItems": 16,
+                                      "minItems": 1,
+                                      "type": "array",
+                                      "uniqueItems": true
+                                    },
+                                    "property": {
+                                      "maxLength": 128,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "role": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "property",
+                                    "in"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 12,
+                                "minItems": 1,
+                                "type": "array"
+                              },
+                              "through": {
+                                "maximum": 2147483647,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "work": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "axis",
+                              "work",
+                              "through"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "filter": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "collection": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "collection"
+                        ],
+                        "type": "object"
+                      },
+                      "languages": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 8,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "limit": {
+                        "maximum": 20,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "representation": {
+                        "const": "events-v1",
+                        "type": "string"
+                      },
+                      "text": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "additionalProperties": true,
+                            "description": "A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.",
+                            "properties": {
+                              "child": {
+                                "additionalProperties": true,
+                                "type": "object"
+                              },
+                              "children": {
+                                "items": {
+                                  "additionalProperties": true,
+                                  "type": "object"
+                                },
+                                "maxItems": 64,
+                                "minItems": 2,
+                                "type": "array"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "term",
+                                  "phrase",
+                                  "and",
+                                  "or",
+                                  "not"
+                                ]
+                              },
+                              "value": {
+                                "maxLength": 512,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "representation",
+                      "events"
                     ],
                     "type": "object"
                   }
@@ -444670,6 +444956,315 @@
                         "as_of"
                       ],
                       "type": "object"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "as_of": {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "events": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "date": {
+                                    "anyOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "axis": {
+                                            "const": "calendar",
+                                            "type": "string"
+                                          },
+                                          "end": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "after": {
+                                                "minimum": 0,
+                                                "type": "integer"
+                                              },
+                                              "approximate": {
+                                                "type": "boolean"
+                                              },
+                                              "before": {
+                                                "minimum": 0,
+                                                "type": "integer"
+                                              },
+                                              "day": {
+                                                "maximum": 31,
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              },
+                                              "month": {
+                                                "maximum": 12,
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              },
+                                              "year": {
+                                                "type": "integer"
+                                              }
+                                            },
+                                            "required": [
+                                              "year"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "start": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "after": {
+                                                "minimum": 0,
+                                                "type": "integer"
+                                              },
+                                              "approximate": {
+                                                "type": "boolean"
+                                              },
+                                              "before": {
+                                                "minimum": 0,
+                                                "type": "integer"
+                                              },
+                                              "day": {
+                                                "maximum": 31,
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              },
+                                              "month": {
+                                                "maximum": 12,
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              },
+                                              "year": {
+                                                "type": "integer"
+                                              }
+                                            },
+                                            "required": [
+                                              "year"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "axis",
+                                          "start"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "axis": {
+                                            "const": "story",
+                                            "type": "string"
+                                          },
+                                          "date": {
+                                            "pattern": "^[0-9]{2}-[0-9]{2}$",
+                                            "type": "string"
+                                          },
+                                          "period": {
+                                            "enum": [
+                                              "morning",
+                                              "day",
+                                              "evening",
+                                              "night"
+                                            ]
+                                          },
+                                          "position": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "revealAt": {
+                                            "maximum": 2147483647,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "work": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "axis",
+                                          "work",
+                                          "revealAt"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "maxLength": 16384,
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "maxLength": 4096,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "relations": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "name": {
+                                          "maxLength": 4096,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "property": {
+                                          "maxLength": 128,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "propertyLabel": {
+                                          "maxLength": 4096,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "role": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "name": {
+                                              "maxLength": 4096,
+                                              "minLength": 1,
+                                              "type": "string"
+                                            },
+                                            "subjectId": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "subjectId",
+                                            "name"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "subjectId": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "subjectId",
+                                        "name",
+                                        "property"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 64,
+                                    "type": "array"
+                                  },
+                                  "sources": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "label": {
+                                          "maxLength": 4096,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "property": {
+                                          "maxLength": 128,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "subjectId": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        },
+                                        "url": {
+                                          "maxLength": 8192,
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "label"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 32,
+                                    "type": "array"
+                                  },
+                                  "type": {
+                                    "maxLength": 256,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "type",
+                                  "name",
+                                  "date",
+                                  "relations",
+                                  "sources"
+                                ],
+                                "type": "object"
+                              },
+                              "maxItems": 20,
+                              "type": "array"
+                            },
+                            "next": {
+                              "maxLength": 4864,
+                              "minLength": 1,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "representation": {
+                              "const": "events-v1",
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "ready",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "representation",
+                            "state",
+                            "events",
+                            "next",
+                            "as_of"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "next": {
+                              "maxLength": 4864,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "representation": {
+                              "const": "events-v1",
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "preparing",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "representation",
+                            "state",
+                            "next"
+                          ],
+                          "type": "object"
+                        }
+                      ]
                     },
                     {
                       "additionalProperties": false,
@@ -483727,6 +484322,107 @@
                             "uniqueItems": true
                           }
                         },
+                        "type": "object"
+                      },
+                      "events": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "direction": {
+                            "enum": [
+                              "asc",
+                              "desc"
+                            ],
+                            "type": "string"
+                          },
+                          "includeApproximate": {
+                            "type": "boolean"
+                          },
+                          "order": {
+                            "enum": [
+                              "chronology",
+                              "reveal"
+                            ],
+                            "type": "string"
+                          },
+                          "range": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "gte": {
+                                "maxLength": 23,
+                                "minLength": 4,
+                                "type": "string"
+                              },
+                              "lte": {
+                                "maxLength": 23,
+                                "minLength": 4,
+                                "type": "string"
+                              }
+                            },
+                            "required": [],
+                            "type": "object"
+                          },
+                          "relations": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "concept": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "includeChildren": {
+                                      "type": "boolean"
+                                    },
+                                    "scheme": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "scheme"
+                                  ],
+                                  "type": "object"
+                                },
+                                "in": {
+                                  "items": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "maxItems": 16,
+                                  "minItems": 1,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "property": {
+                                  "maxLength": 128,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "property",
+                                "in"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 12,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "text": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "through": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [],
                         "type": "object"
                       },
                       "filters": {
