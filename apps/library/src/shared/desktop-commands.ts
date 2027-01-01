@@ -15,6 +15,7 @@ export const hostDesktopCommands = [
   'searchInstallGames',
   'searchInstallPlatforms',
   'scanGameFolder',
+  'continueGameFolderScan',
   'scanSteamCovers',
   'readSteamAccounts',
   'previewSteamShortcut',

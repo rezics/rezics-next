@@ -135,6 +135,34 @@ test('Steam reads bounded local manifests, ignores nested overrides and never fo
   expect(await readFile(game, 'utf8')).toBe('inert synthetic fixture');
 });
 
+test('a cancelled Steam continuation keeps all 300 manifests reachable with their source', async () => {
+  const { steam, put, scan, instances } = await fixture();
+  for (let id = 1; id <= 300; id++) {
+    await put(join(steam, 'appmanifest_' + id + '.acf'),
+      `"AppState" { "StateFlags" "4" "appid" "${id}" "name" "Game ${id}" "installdir" "Copy ${id}" }`);
+    await put(join(steam, 'common', 'Copy ' + id, executable('game')));
+  }
+  let review = await scan('steam');
+  await expect(review.next!(AbortSignal.abort())).rejects.toThrow();
+  const seen = new Set<string>();
+  while (true) {
+    for (const game of review.preview.games) {
+      expect(seen.has(game.steamAppId!)).toBeFalse();
+      seen.add(game.steamAppId!);
+      if (game.steamAppId === '129' || seen.size === 300) {
+        const [added] = await review.confirm([{ id: game.candidates[0]!.id, name: game.name }]);
+        if (added?.status !== 'imported') throw new Error('Expected a new Steam installation.');
+        expect((await instances.find(added.instanceId)).installSource).toEqual({
+          platform: 'steam', steamAppId: game.steamAppId,
+        });
+      }
+    }
+    if (!review.next) break;
+    review = await review.next(new AbortController().signal);
+  }
+  expect(seen.size).toBe(300);
+});
+
 test('recognize active and archived installations across kinds and working folders, including after review', async () => {
   const { folder, instances, scan, put } = await fixture();
   const file = await put(join(folder, 'Adventure', executable('story')));

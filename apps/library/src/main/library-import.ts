@@ -33,6 +33,7 @@ function selections(value: unknown): LibraryImportSelection[] {
 
 export function libraryImportDesktop(importer: Importer, pick: PickOpenPath, publishInstalled: () => void) {
   let current: { request: string; controller: AbortController; review?: Review; token?: string } | undefined;
+  let paging: { request: string; controller: AbortController } | undefined;
   let importing = false;
   let findingCovers = false;
   function abandonRendererRequests() {
@@ -58,13 +59,35 @@ export function libraryImportDesktop(importer: Importer, pick: PickOpenPath, pub
           if (controller.signal.aborted) return null;
           const token = randomUUID();
           current = { request: id, controller, review, token };
-          return { ...review.preview, token };
+          return { ...review.preview, token, ...(review.next && { nextBatch: true as const }) };
         } catch (error) {
           if (controller.signal.aborted) return null;
           throw error;
         }
       },
+      async continueGameFolderScan(token: unknown, request: unknown) {
+        const id = requestId(request);
+        if (!current?.review?.next || current.token !== token || current.request === id)
+          throw new Error('Continue from the current Steam review.');
+        if (importing || findingCovers || paging) throw new Error('Wait for the current operation to finish.');
+        const session = current;
+        const controller = new AbortController();
+        paging = { request: id, controller };
+        try {
+          const review = await current.review.next(controller.signal);
+          if (session !== current) return null;
+          const fresh = randomUUID();
+          current = { ...session, review, token: fresh };
+          return { ...review.preview, token: fresh, ...(review.next && { nextBatch: true as const }) };
+        } catch (error) {
+          if (controller.signal.aborted || session.controller.signal.aborted) return null;
+          throw error;
+        } finally {
+          paging = undefined;
+        }
+      },
       async cancelGameFolderScan(request: unknown) {
+        if (paging?.request === requestId(request)) paging.controller.abort();
         if (current?.request === requestId(request) && !importing) abandonRendererRequests();
       },
       async scanSteamCovers(token: unknown, ids: unknown) {
@@ -79,7 +102,7 @@ export function libraryImportDesktop(importer: Importer, pick: PickOpenPath, pub
         if (!Array.isArray(ids) || !ids.length || ids.length > 128 || !Array.from(ids).every(Number.isSafeInteger)) {
           throw new Error('Choose games from this review.');
         }
-        if (importing || findingCovers) throw new Error('Wait for the current operation to finish.');
+        if (importing || findingCovers || paging) throw new Error('Wait for the current operation to finish.');
         const read = current.review.steamCovers(ids);
         const { signal } = current.controller;
         findingCovers = true;
@@ -103,7 +126,7 @@ export function libraryImportDesktop(importer: Importer, pick: PickOpenPath, pub
           throw new Error('Scan this folder again to review the games.');
         }
         if (importing) throw new Error('Wait for the import to finish.');
-        if (findingCovers) throw new Error('Wait for the cover search to finish.');
+        if (findingCovers || paging) throw new Error('Wait for the current operation to finish.');
         importing = true;
         try {
           const results = await current.review.confirm(selections(items));
