@@ -14,6 +14,9 @@ Open **Books** to find something to read. Open **My Library** to return to your 
 shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
 authors on Home.
 
+When a filter or unavailable works leave a page empty, opening your shelf or choosing **Next**
+can check up to three more pages. A page number or **Previous** takes you to the page you chose.
+
 Bringing your shelf from [StoryGraph or Goodreads](../../capabilities/library/import-goodreads.md)?
 In **Library → Import**, review edition matches and choose which private details to keep.
 Select **Record dated readings in History** to count past finishes in your reports.

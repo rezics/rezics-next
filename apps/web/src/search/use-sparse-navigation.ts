@@ -5,23 +5,26 @@ import { useState } from 'react';
  * URL-based readers must admit each cursor through the route loader. Keep only
  * the three skipped addresses across its remounts, owned by the current scope.
  */
-export type SparseTurn = { target?: string; skipped?: readonly (string | null)[] };
+export type SparseTurn<Position extends string | number = string> = {
+  target?: Position;
+  skipped?: readonly (Position | null)[];
+};
 
-export function useSparseNavigation({
+export function useSparseNavigation<Position extends string | number>({
   turn,
   cursor,
   next,
   prior,
   replace,
 }: {
-  turn?: SparseTurn | undefined;
-  cursor: string | null;
+  turn?: SparseTurn<Position> | undefined;
+  cursor: Position | null;
   /** Only a current empty page can offer an address. */
-  next: string | null | undefined;
-  prior?: readonly (string | undefined | null)[] | undefined;
-  replace: (cursor: string) => void;
+  next: Position | null | undefined;
+  prior?: readonly (Position | undefined | null)[] | undefined;
+  replace: (cursor: Position) => void;
 }) {
-  const [local] = useState<SparseTurn>({});
+  const [local] = useState<SparseTurn<Position>>({});
   const walk = turn ?? local;
   const skipped = walk.target === cursor ? (walk.skipped ?? []) : [];
   const cycle = !!next && (next === cursor || skipped.includes(next) || !!prior?.includes(next));

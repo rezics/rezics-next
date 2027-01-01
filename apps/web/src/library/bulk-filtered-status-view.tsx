@@ -206,7 +206,10 @@ function FilteredStatusForm({
     owner.operationCurrent('library_operation.get') &&
     owner.operationCurrent('library_operation.outcomes');
   const result = canRead ? state?.read : undefined;
-  const observing = state?.phase === 'confirmed' || state?.phase === 'confirmation_uncertain';
+  const observing =
+    (state?.phase === 'previewed' && !result) ||
+    state?.phase === 'confirmed' ||
+    state?.phase === 'confirmation_uncertain';
   const choices = page.statusChoices ?? [];
   const selected = choices.find(({ id }) => id === requestedState);
   const canPrepare = write('preview') && choices.length > 0;

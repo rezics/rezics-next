@@ -216,7 +216,7 @@ export function FilteredLibraryRemovalReview({
   const [acknowledged, setAcknowledged] = useState(false);
   const { phase, operation, reading, readFailure } = journey.state;
   const page = canRead ? journey.state.page : undefined;
-  const observing = phase === 'running' || phase === 'confirmation_uncertain';
+  const observing = (phase === 'review' && !page) || phase === 'running' || phase === 'confirmation_uncertain';
   const progress = (canRead && journey.state.observedOperation) || operation;
   const retryPreview = ['preview_uncertain', 'unavailable', 'refused'].includes(phase);
   if (phase === 'retired') return null;

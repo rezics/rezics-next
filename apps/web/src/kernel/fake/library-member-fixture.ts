@@ -15,6 +15,7 @@ export type MemberShelfState =
   | 'watchlist'
   | 'populated'
   | 'sparse'
+  | 'withheld-first'
   | 'inventory'
   | 'inventory-changed'
   | 'large'
@@ -307,6 +308,7 @@ export function createMemberShelfFixture() {
     const pages = Math.ceil(ordered.length / limit);
     const through = ordered.length > 8192 ? Math.floor(4096 / limit) + 1 : pages;
     const end = requestedPage > through ? ordered.length : offset + limit;
+    const withheld = state === 'withheld-first' && offset === 0 && ordered.length > limit;
     const order = query.get('orderBy');
     return {
       status: 200,
@@ -317,11 +319,11 @@ export function createMemberShelfFixture() {
               page: requestedPage,
               pages,
               through,
-              sparse: false,
+              sparse: withheld,
             },
           }
         : {}),
-      libraryEntries: ordered.slice(requestedPage > through ? end : offset, end).map((row) => {
+      libraryEntries: ordered.slice(requestedPage > through || withheld ? end : offset, end).map((row) => {
         const session = row.activeProgressSession;
         const entry = {
           ...row,
@@ -647,7 +649,7 @@ export function createMemberShelfFixture() {
       population =
         next === 'extended'
           ? largeEntries(original, 8227)
-          : next === 'large'
+          : next === 'large' || next === 'withheld-first'
             ? largeEntries(original)
             : next === 'sparse'
               ? original.slice(0, 3)

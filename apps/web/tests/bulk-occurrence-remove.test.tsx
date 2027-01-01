@@ -180,7 +180,7 @@ test('native preview sends only the captured occurrence IDs and waits for a sepa
       onReadMore={() => {}}
     />,
   );
-  expect(controls).toContain('Create native preview');
+  expect(controls).toContain('Preview removal');
   expect(controls).not.toContain('Remove these occurrences');
   const journey = new BulkOccurrenceRemoveJourney(
     capture,
@@ -194,6 +194,47 @@ test('native preview sends only the captured occurrence IDs and waits for a sepa
   expect(previewCalls).toEqual([manifest.preview]);
   expect(confirmCalls).toHaveLength(0);
   expect(journey.state.phase).toBe('previewed');
+  journey.invalidateSelection();
+  expect(await journey.confirm()).toBe(false);
+  expect(confirmCalls).toHaveLength(0);
+});
+
+test('a replaced selection retains its unknown preview key but cannot confirm a late response', async () => {
+  const capture = captureSelection();
+  const calls: Parameters<BulkOccurrenceRemoveSender['preview']>[0][] = [];
+  let complete!: (operation: BulkStatusOperation) => void;
+  const manifest = createBulkOccurrenceRemoveManifest(
+    capture,
+    {},
+    {
+      preview: async (call) => {
+        calls.push(call);
+        if (calls.length === 1) throw new Error('unknown response');
+        return new Promise<BulkStatusOperation>((resolve) => {
+          complete = resolve;
+        });
+      },
+      confirm: async () => operation('queued'),
+    },
+  );
+  const journey = new BulkOccurrenceRemoveJourney(
+    capture,
+    manifest,
+    'viewer',
+    { context: () => true, read: () => true, preview: () => true, confirm: () => true },
+    async () => readyRead(),
+    () => {},
+  );
+  expect(await journey.preview()).toBe(false);
+  journey.invalidateSelection();
+  expect(journey.state.phase).toBe('preview_uncertain');
+  expect(journey.capture).toBe(capture);
+  const retry = journey.preview(true);
+  expect(calls[1]).toBe(calls[0]);
+  complete(operation());
+  expect(await retry).toBe(false);
+  expect(journey.state.phase).toBe('retired');
+  expect(await journey.confirm()).toBe(false);
 });
 
 test('a selected removal cannot reuse the same operation ID for another audience', async () => {
@@ -260,8 +301,11 @@ test('unknown confirmation retries its original command after read recovery', as
   expect(await journey.preview()).toBe(true);
   expect(await journey.confirm()).toBe(false);
   const original = confirmCalls[0]!;
+  journey.invalidateSelection();
   expect(await journey.read()).toBe(true);
   expect(await journey.confirm(true)).toBe(true);
+  journey.invalidateSelection();
+  expect(journey.state.phase).toBe('confirmed');
   expect(previewCalls).toEqual([manifest.preview]);
   expect(confirmCalls).toHaveLength(2);
   expect(confirmCalls[1]).toBe(original);

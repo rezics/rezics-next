@@ -1,3 +1,4 @@
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { GameSelection, useGameSelection } from '../game-backlog/selection';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
@@ -502,21 +503,52 @@ function PersonalLibraryRead({
   const entriesAccepted =
     !!accepted && regionCurrent(accepted, 'entries') && !!shelfPage?.signedIn && !shelfPage.readState;
   const reset = !!shelfPage?.signedIn && !!shelfPage.cursorReset;
+  const empty =
+    entriesAccepted &&
+    shelfPage?.signedIn &&
+    !reset &&
+    !shelfPage.addressIssues?.length &&
+    !shelfPage.entries.length &&
+    shelfPage === accepted?.value.page &&
+    !query.isFetching &&
+    !mutationLease.current &&
+    windows.follows(position, readToken);
+  const next = empty
+    ? shelfPage.navigation && shelfPage.navigation.page < shelfPage.navigation.through
+      ? shelfPage.navigation.page + 1
+      : shelfPage.next
+    : null;
+  const sparse = useSparseNavigation<string | number>({
+    turn: windows.sparse,
+    cursor: position,
+    next,
+    prior: windows.visited,
+    replace: (target) => {
+      if (!isCurrent() || !regionAdmitted('entries') || mutationLease.current || !windows.follows(position, readToken))
+        return;
+      if (!windows.stage('skip', target, windows.takeFocus(position))) return;
+      redraw((value) => value + 1);
+      void navigate({ href: windowHref(target), replace: true });
+    },
+  });
   useLayoutEffect(() => {
     if (!entriesAccepted || !isCurrent()) {
       if (query.isError || (accepted && !entriesAccepted)) windows.failed();
       return;
     }
-    windows.admit(position, reset);
+    windows.admit(position, reset, next === null ? undefined : readToken);
     redraw((value) => value + 1);
-    if (windows.takeFocus(reset ? null : position)) {
+    if (!sparse.pending && windows.takeFocus(reset ? null : position)) {
       const heading = document.getElementById('tracked-entries-heading');
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView?.({ block: 'start' });
     }
-  }, [accepted, entriesAccepted, reset, isCurrent, windows, position]);
+  }, [accepted, entriesAccepted, reset, isCurrent, windows, position, next, readToken, sparse.pending]);
   useEffect(() => {
-    const cancel = () => windows.cancelFocus();
+    const cancel = () => {
+      windows.cancelFocus();
+      if (windows.stopFollowing()) redraw((value) => value + 1);
+    };
     document.addEventListener('pointerdown', cancel);
     document.addEventListener('keydown', cancel);
     document.addEventListener('focusin', cancel);
@@ -608,7 +640,9 @@ function PersonalLibraryRead({
             visited: windows.visited,
             number: windows.number,
             first: !reset && position !== null,
-            busy: query.isFetching || !!windows.pending,
+            busy: query.isFetching || !!windows.pending || sparse.pending,
+            finding: sparse.pending || windows.pending?.kind === 'skip',
+            cycle: sparse.cycle,
             move,
           }}
           windowRetry={!entriesAccepted ? retryControl : undefined}

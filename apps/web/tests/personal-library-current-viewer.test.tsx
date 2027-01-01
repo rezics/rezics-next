@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installDomGlobals, installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -537,12 +538,12 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   try {
     if (windowsOnly) {
       await show(session('A'));
-      // Three real current-reader windows; sparse and empty pages retain native navigation.
+      // An empty intermediate cursor is replaced. A failed destination retains that exact retry.
       const navigation = spyOn(router, 'navigate').mockResolvedValue(undefined);
       const link = (direction: 'next' | 'prev') =>
         host.querySelector<HTMLAnchorElement>(`nav a[rel="${direction}"]`) ?? undefined;
-      const moveWindow = async (label: 'next' | 'prev', cursor?: string, fail = false) => {
-        await act(async () => link(label)!.click());
+      const moveWindow = async (label: 'next' | 'prev' | 'auto', cursor?: string, fail = false) => {
+        if (label !== 'auto') await act(async () => link(label)!.click());
         expect(windows.pending).toBeDefined();
         search = {
           type: 'core:Book',
@@ -570,8 +571,12 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         const destination = host.querySelector(`a[href*="${id(1)}"]`)?.getAttribute('href');
         expect(destination).toBeTruthy();
         await moveWindow('next', 'next-C');
-        expect(link('prev')).toBeDefined();
-        await moveWindow('next', 'third+/==', true);
+        await awaitVisibleRead(() => windows.pending?.position === 'third+/==');
+        expect(navigation).toHaveBeenLastCalledWith({
+          href: expect.stringContaining('cursor=third%2B%2F%3D%3D'),
+          replace: true,
+        });
+        await moveWindow('auto', 'third+/==', true);
         expect(windows.previous).toBeNull();
         const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === m.library_window_retry())!;
         index = pendingReads.length;
@@ -585,14 +590,14 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         expect([...visited.querySelectorAll('a,[aria-current="page"]')].map((node) => node.textContent)).toEqual([
           '1',
           '2',
-          '3',
         ]);
-        expect(windows.previous).toBe('next-C');
+        expect(windows.previous).toBeNull();
         display = { layout: 'grid', size: 'm' };
         await show(session('C', 'csrf-rotated-again'), true, true);
-        expect(windows.previous).toBe('next-C');
-        await moveWindow('prev', 'next-C');
+        expect(windows.previous).toBeNull();
         await moveWindow('prev');
+        await tick();
+        expect(windows.pending).toBeUndefined();
         expect(link('prev')).toBeUndefined();
         // Fresh later address has no invented predecessor, then private replacement cancels a staged move.
         search = { ...search, cursor: 'fresh-later' };

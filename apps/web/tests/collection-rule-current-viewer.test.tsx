@@ -3,6 +3,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue, chooseSelect } from './support/select';
 import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
+import { awaitVisibleRead } from './support/await-visible-read';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { act, StrictMode, type ComponentProps } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -380,10 +381,11 @@ describe('Private rule editor data and asynchronous work stay with the originati
     }
   });
 
-  test('same-viewer drafts survive loader reload and CSRF rotation, uncertain retry is exact and conflict refresh selects the revision explicitly', async () => {
+  test('same-viewer drafts survive loader reload and CSRF rotation, uncertain retry is exact and a conflict compares the current revision before a fresh save', async () => {
     const first = deferred<CollectionWriteResult>();
     const calls: { value: RuleWrite; csrf: string }[] = [];
     let refreshRevision = 7;
+    const reads: number[] = [];
     const ui = await mount({
       save: async (value, csrf) => {
         calls.push({ value, csrf });
@@ -391,7 +393,10 @@ describe('Private rule editor data and asynchronous work stay with the originati
         if (calls.length === 2) return { ok: false, reason: 'conflict' };
         return { ok: true, id: 'alpha' };
       },
-      reload: async () => ready('alice', 'alpha', refreshRevision),
+      reload: async () => {
+        reads.push(refreshRevision);
+        return ready('alice', 'alpha', refreshRevision);
+      },
     });
     try {
       await ui.changeLabel();
@@ -399,18 +404,19 @@ describe('Private rule editor data and asynchronous work stay with the originati
       await ui.render({ csrfToken: 'rotated-csrf' });
       expect(ui.button(m.library_collection_save_pending()).disabled).toBe(true);
       await act(async () => first.resolve({ ok: false, reason: 'unavailable' }));
+      await awaitVisibleRead(() => !!ui.host.querySelector('#rule-review-current-heading'));
       expect(ui.button(m.library_rule_retry_save_original()).disabled).toBe(false);
       await ui.render({ page: ready() }); // Ordinary loader replacement keeps the deliberate draft.
-      await ui.click(m.library_collection_reload()); // An unchanged uncertain command keeps its key, even after read.
-      expect(calls).toHaveLength(1); // No automatic resubmission.
+      expect(calls).toHaveLength(1);
+      expect(reads).toEqual([7]);
+      refreshRevision = 8;
       await ui.submit();
       expect(calls[1]!.value).toEqual(calls[0]!.value);
       expect(calls[1]!.csrf).toBe('csrf-alice');
       expect(calls[0]!.value.filter).toEqual({ owner: { label: { id: 'changed' } } });
-      await ui.submit();
-      expect(calls).toHaveLength(2); // A conflict requires the user's refresh/revision choice.
-      refreshRevision = 8;
-      await ui.click(m.library_rule_review_current_read());
+      await awaitVisibleRead(() => reads.length === 2 && !!ui.host.querySelector('#rule-review-current-heading'));
+      expect(reads).toEqual([7, 8]);
+      expect(calls).toHaveLength(2);
       await ui.submit();
       expect(calls[2]!.value.revision).toBe(8);
       expect(calls[2]!.value.filter).toEqual(calls[0]!.value.filter);

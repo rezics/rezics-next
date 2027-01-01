@@ -37,6 +37,10 @@ The private controls require signed-in authority. Visitors retain access to perm
 [exports](portability.md#collection-exports). A different destination, action, status or predicate
 needs a new review. Preserve the exact preview and confirmation keys when retrying.
 
+Changing the organizer selection closes its unconfirmed occurrence review. A delayed preview for
+the old selection cannot authorize removal. If a preview or confirmation reply is missing, show
+the original selection and keep its exact retry. Confirmed operations keep their own results.
+
 ### Destination visibility
 
 A Collection add or removal records `destinationVisibility` from the destination at preview.
@@ -150,6 +154,9 @@ share the same header, operation ID and counts. A phone can request
 `state=applied` or `state=conflict`. Keep each decimal ordinal, Subject or member ID, state and
 reason. Use the shared empty state for admitted empty receipt and Undo pages.
 
+An admitted whole-filter review opens its first outcome page once when the preview is ready,
+including after preparation or explicit recovery. A later page is a separate navigation choice.
+A failed read keeps the original preview and retries only the missing page.
 Inline add recovery reads one outcome page at a time. A confirmation uses the preview’s captured
 sender, credentials and headers with its own key. Uncertain retries keep the entire command.
 For tracked state changes, retain unattempted targets with their selected state, revision, incarnation

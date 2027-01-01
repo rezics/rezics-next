@@ -231,7 +231,7 @@ export const UnconfirmedSave: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
     await expect(await canvas.findByText(m.library_rule_uncertain())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
+    await expect(await canvas.findByRole('heading', { name: m.library_rule_review_current() })).toBeVisible();
     await expect(canvas.getByRole('combobox', { name: m.library_rule_state() })).toBeDisabled();
     await expect(enteredStates(canvasElement)).toEqual(['state.reading', 'state.retired']);
     await expect(canvas.queryByText(m.library_rule_saved())).toBeNull();
