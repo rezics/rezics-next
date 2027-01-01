@@ -68,16 +68,20 @@ export type ActivityItem = {
   summary: string;
   status: Delivery;
 };
+export type ActivityResolution = {
+  items: ActivityItem[];
+  changed?: { review: string; refresh: boolean };
+};
 export interface CloudApi {
   reviewActivity(
     accountId: string,
     instanceId: string,
     subjectId: string,
     kind: ActivityView['kind'],
-    after?: string,
+    position?: { kind: 'next' | 'refresh'; review: string },
   ): Promise<ActivityReview>;
   queueActivity(accountId: string, review: string, choice: ActivityChoice): Promise<ActivityItem[]>;
   pendingActivity(accountId: string): Promise<ActivityItem[]>;
-  resolveActivity(accountId: string, key: string, action: 'send' | 'discard'): Promise<ActivityItem[]>;
+  resolveActivity(accountId: string, key: string, action: 'send' | 'discard'): Promise<ActivityResolution>;
 }
 export const cloudCommands = ['reviewActivity', 'queueActivity', 'pendingActivity', 'resolveActivity'] as const;

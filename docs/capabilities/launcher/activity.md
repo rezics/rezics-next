@@ -23,15 +23,19 @@ Subject if the match is wrong. The queue remains accessible even when an install
 | Global rating | Read your vote on the standard work question. Choose 0–10 in half steps or remove an existing vote. A zero is a real vote. Votes contribute to the public aggregate. |
 
 For a new game session, choose **Minutes**, **Percent** or **Minutes and percent**. Send the queued
-session, then reopen **Progress**. To record 120 minutes and 35% in the same playthrough, queue and
-send 120 minutes, reopen the session at its new revision, then queue and send 35 percent. Each
+session and keep **Progress** open. To record 120 minutes and 35% in the same playthrough, queue and
+send 120 minutes. Review the current session at its new revision, then queue and send 35 percent. Each
 [measure](../library/progress-measures.md#playing-a-game) retains its own value. Changing the game's
 genre preserves the link and both values. A game release can support different measures.
 
 Each choice is queued independently. Elapsed time never sets a status, progress amount, completion or
 rating. Activity does not read a local journal, route checklist, note, screenshot, save or executable.
 The service checks the Subject's supported Library profile. Choosing a different session or rating
-requires a fresh review after delivery.
+requires a fresh review after delivery. After acknowledgement, a version conflict or a lost connection,
+the open matching online view reads its current page once. Bind it to the same account, installation,
+Subject, view and original page position. The original review can no longer queue a change.
+A failed check leaves the delivery outcome visible. A refusal or request to wait prevents that check.
+Opening the queue alone never reads online history.
 
 ## Recovery and access
 

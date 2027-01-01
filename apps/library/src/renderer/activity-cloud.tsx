@@ -5,7 +5,7 @@ import { Identifier } from './identifier';
 import { editionNames } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   entryStates,
   type ActivityChoice,
@@ -197,6 +197,7 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
 function Activity({ api, instance, instances, accountId }: CloudProps) {
   const pending = useRemote(useCallback(() => api.pendingActivity(accountId), [api, accountId]));
   const action = useAction();
+  const panel = useRef<HTMLElement>(null);
   const [page, setPage] = useState<ActivityReview>();
   const [notice, setNotice] = useState('');
   const subjectId = instance?.subjectId?.toLowerCase();
@@ -218,7 +219,15 @@ function Activity({ api, instance, instances, accountId }: CloudProps) {
       if (!instance || !subjectId) return;
       setNotice('');
       setPage(undefined);
-      setPage(await api.reviewActivity(accountId, instance.id, subjectId, kind, after));
+      setPage(
+        await api.reviewActivity(
+          accountId,
+          instance.id,
+          subjectId,
+          kind,
+          after ? { kind: 'next', review: after } : undefined,
+        ),
+      );
     });
   const add: Add = (choice) =>
     void action.run(async () => {
@@ -230,20 +239,36 @@ function Activity({ api, instance, instances, accountId }: CloudProps) {
   const resolve = (item: ActivityItem, mode: 'send' | 'discard') =>
     void action.run(async () => {
       setNotice('');
-      const items = await api.resolveActivity(accountId, item.key, mode);
+      const { items, changed } = await api.resolveActivity(accountId, item.key, mode);
+      if (!panel.current) return;
       pending.accept(items);
       const remaining = items.find((row) => row.key === item.key);
-      if (mode === 'send') setPage(undefined);
       setNotice(
         remaining
           ? delivery[remaining.status]
           : mode === 'send'
-            ? 'Request acknowledged. Open the online view again to see the latest value.'
+            ? 'Request acknowledged.'
             : 'Removed from this device’s queue. Any change already delivered remains online.',
       );
+      if (!changed || !page || changed.review !== page.review || mode !== 'send') return;
+      if (!changed.refresh || !instance || !subjectId || page.kind === 'runs') {
+        setPage(undefined);
+        return;
+      }
+      try {
+        setPage(
+          await api.reviewActivity(accountId, instance.id, subjectId, page.kind, {
+            kind: 'refresh',
+            review: changed.review,
+          }),
+        );
+      } catch (error) {
+        setPage(undefined);
+        throw error;
+      }
     });
   return (
-    <section className="grid min-w-0 gap-3" aria-label="Game activity">
+    <section ref={panel} className="grid min-w-0 gap-3" aria-label="Game activity">
       <h2>Game activity</h2>
       <p className="muted wrap-anywhere">
         Each action is independent. No automatic uploads, progress or votes. Activity never reads your journal notes.
@@ -280,7 +305,7 @@ function Activity({ api, instance, instances, accountId }: CloudProps) {
             </div>
             {page && (
               <div className="grid min-w-0 gap-3">
-                <Choices key={page.review} view={page} add={add} items={pending.data ?? []} />
+                <Choices key={page.kind} view={page} add={add} items={pending.data ?? []} />
                 {page.more && (
                   <Button variant="outline" size="sm" onClick={() => load(page.kind, page.review)}>
                     Next page
