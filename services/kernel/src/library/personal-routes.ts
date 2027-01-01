@@ -1472,11 +1472,11 @@ function accountLibraryRoutes(
         response: { 200: bookEntryStatesResponse(), ...shelfFailures() },
         detail: {
           ...detail('library_entry.states', 'library_entry:read'),
-          'x-authority-resource-types': ['schema:Book', 'bf:Instance'],
+          'x-authority-resource-types': ['schema:Book', 'bf:Instance', 'schema:VideoGame'],
           'x-required-actions': ENTRY_REVIEW_ACTIONS,
           'x-read-only': true,
           'x-private-response': true,
-          description: 'Read available shelf choices for up to 50 exact Books and Editions. An omitted result is unknown.',
+          description: 'Read shelf choices for up to 50 exact Books, Editions and Games. An omitted result is unknown.',
         },
       },
       async ({ actor, body, admission, job, set }) => {

@@ -1,4 +1,4 @@
-import { isBookShelf } from '../../features/feed/home-work-library/catalogue';
+import { isResultShelf } from '../../features/feed/home-work-library/catalogue';
 import { discoveryKey, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId, storyViewerId } from './identities';
@@ -22,12 +22,12 @@ export function addBookShelfFacts(
 ) {
   if (!signedInReader(request)) return;
   const subjects = page.hits.filter((hit) => hit.summary.kind === 'subject');
-  if (!subjects.some(({ key }) => isBookShelf(key.kind))) return;
+  if (!subjects.some(({ key }) => isResultShelf(key.kind))) return;
   page.viewerFacts = {
     state: 'current',
     question: null,
     rows: subjects.map((hit) => {
-      const book = isBookShelf(hit.key.kind);
+      const book = isResultShelf(hit.key.kind);
       const entry = book ? read(hit.key.id) : undefined;
       return {
         rowKey: discoveryKey(hit),
@@ -50,14 +50,14 @@ export function addBookShelfFacts(
   };
 }
 
-/** Handle only exact Books and Editions owned by the active shelf fixture. */
+/** Handle only exact Books, Editions and Games owned by the active shelf fixture. */
 export function bookShelfAdvice(typeFor: (id: string) => string | undefined): FakeRoute {
   return {
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
       const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
-      if (!resources.length || !resources.every(({ id, type }) => isBookShelf(type) && typeFor(id) === type)) return;
+      if (!resources.length || !resources.every(({ id, type }) => isResultShelf(type) && typeFor(id) === type)) return;
       const viewerActions = signedInReader(request)
         ? [
             { action: 'library_entry:read', operations: ['library_entry.get'] },

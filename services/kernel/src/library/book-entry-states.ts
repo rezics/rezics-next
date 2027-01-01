@@ -25,7 +25,7 @@ export function bookEntryStatesResponse() {
     const row = t.Object(
       {
         subjectId,
-        type: t.Union([t.Literal('schema:Book'), t.Literal('bf:Instance')]),
+        type: t.Union([t.Literal('schema:Book'), t.Literal('bf:Instance'), t.Literal('schema:VideoGame')]),
         entry: t.Union([
           t.Object({ state: t.Literal('absent') }, closed),
           t.Object({ state: t.Literal('present'), entryState: libraryStoredVocabularySchema }, closed),
@@ -35,6 +35,10 @@ export function bookEntryStatesResponse() {
     );
     return t.Object({ rows: t.Array(row, { maxItems: maximum }) }, closed);
   });
+}
+
+function resultType(type?: string): type is 'schema:Book' | 'bf:Instance' | 'schema:VideoGame' {
+  return type === 'schema:Book' || type === 'bf:Instance' || type === 'schema:VideoGame';
 }
 
 /** Only disclose the choice the caller could open on this exact Work or Edition. */
@@ -48,12 +52,7 @@ export async function readBookEntryStates(
   const subjects = await readSubjectSummaryObservation(deps, subjectIds, { exactSubjectCurrentness: true });
   const inputs = subjectIds.flatMap((id, index) => {
     const subject = subjects.summaries.get(id);
-    if (
-      !subject?.creativeWork ||
-      subject.id !== id ||
-      (subject.type !== 'schema:Book' && subject.type !== 'bf:Instance')
-    )
-      return [];
+    if (!subject?.creativeWork || subject.id !== id || !resultType(subject.type)) return [];
     return [{ rowKey: String(index), subjectId: id, resourceType: subject.type }];
   });
   if (!inputs.length) return { rows: [] };
@@ -67,7 +66,7 @@ export async function readBookEntryStates(
       !input ||
       input.subjectId !== subjectId ||
       input.rowKey !== rowKey ||
-      (type !== 'schema:Book' && type !== 'bf:Instance') ||
+      !resultType(type) ||
       actions.state !== 'current' ||
       !actions.allowed.some(
         ({ action, operations }) => action === 'library_entry:update' && operations.includes('library_entry.put'),

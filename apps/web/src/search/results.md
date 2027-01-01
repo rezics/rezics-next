@@ -141,8 +141,10 @@ date and printing into same-title links, shelf actions and expanded analysis.
 For Books still tied by credit and date, compare returned lengths and a short description.
 Use a short reference for unresolved ties. Never replace a destination with a matching label.
 
-**Personal shelf.** For the exact Book or Edition, place the admitted status or add icon beside the
-resource menu. Omit this control for guests, unknown entries and unavailable grants. Use the
+**Personal shelf.** For the exact Book, Edition or Game, place the admitted status or add icon beside
+the resource menu. Omit the control for guests, unknown entries and unavailable grants. For a signed-in
+Game result show an unavailable status if its entry was not confirmed. A play state never proves a
+recorded Copy, a download right or an installation on this device. Each uses its own evidence. Use the
 [batch for a typed page](result-shelf-entries.ts) or the mixed page's own viewer facts and current
 permission check. Never carry entry state between different records, readers or observations.
 Both actions open the exact record at `slot=collections`. Opening writes nothing. A title shared by

@@ -16,7 +16,7 @@ function validate(input: ExpectedReader & { subjectIds: string[] }) {
     input.subjectIds.some((id) => typeof id !== 'string' || id.length !== 36) ||
     new Set(input.subjectIds).size !== input.subjectIds.length
   )
-    throw new Error('Invalid Book selection');
+    throw new Error('Invalid shelf selection');
   return {
     expectedReader: input.expectedReader,
     expectedCredential: input.expectedCredential,

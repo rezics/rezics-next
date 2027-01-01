@@ -19379,6 +19379,7 @@
   "search_share_unavailable": "Le partage est indisponible. Votre recherche est conservée ; réessayez.",
   "search_share_unsupported": "Cette requête contient des conditions qui ne peuvent pas être partagées dans un lien. Modifiez la requête, lancez-la, puis réessayez.",
   "search_shelf_options": "Options de bibliothèque",
+  "search_shelf_unknown": "Statut de bibliothèque indisponible",
   "search_sort_distance": "Distance",
   "search_sort_label": "Trier par",
   "search_sort_rating": "Mieux notées",

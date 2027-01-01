@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isBookShelf, type WorkShelfEntry } from '../features/feed/home-work-library/action';
-import { admittedCatalogueWorkId } from '../features/feed/home-work-library/catalogue';
+import type { WorkShelfEntry } from '../features/feed/home-work-library/action';
+import { admittedCatalogueWorkId, isResultShelf } from '../features/feed/home-work-library/catalogue';
 import { useWorkspaceAdmission } from '../session/reader';
 import { readResultShelf, resultShelfBatchSize } from './result-shelf-server';
 import type { ResultHit } from './results';
@@ -8,10 +8,10 @@ import type { ResultHit } from './results';
 const operations = ['library_entry.states', 'library_entry.get', 'library_entry.put'] as const;
 const pending = { state: 'pending' } as const;
 
-function selectedBooks(hits: readonly ResultHit[]) {
+function selectedWorks(hits: readonly ResultHit[]) {
   const selected = new Map<string, string>();
   for (const hit of hits) {
-    if (isBookShelf(hit.type) && hit.summary?.type === hit.type && admittedCatalogueWorkId(hit))
+    if (isResultShelf(hit.type) && hit.summary?.type === hit.type && admittedCatalogueWorkId(hit))
       selected.set(hit.id, hit.type);
   }
   return selected;
@@ -24,9 +24,9 @@ export function useResultShelfEntries(hits: readonly ResultHit[], signedIn: bool
     if (!signedIn || !value.subject || !value.observation || !value.allowed.every(Boolean)) return;
     const headers = store.headers(value.subject);
     if (!headers || hits.length > resultShelfBatchSize) return;
-    const books = selectedBooks(hits);
-    if (!books.size) return;
-    return { books, headers, expectedReader: value.subject };
+    const works = selectedWorks(hits);
+    if (!works.size) return;
+    return { works, headers, expectedReader: value.subject };
   }, [hits, signedIn, store, value]);
   const [reading, setReading] = useState<{
     scope: NonNullable<typeof scope>;
@@ -38,9 +38,9 @@ export function useResultShelfEntries(hits: readonly ResultHit[], signedIn: bool
       setReading(undefined);
       return;
     }
-    const { books, headers, expectedReader } = scope;
+    const { works, headers, expectedReader } = scope;
     const controller = new AbortController();
-    const subjectIds = [...books.keys()];
+    const subjectIds = [...works.keys()];
     void readResultShelf({
       data: { subjectIds, expectedReader, expectedCredential: headers['x-csrf-token'] },
       headers,
@@ -52,7 +52,7 @@ export function useResultShelfEntries(hits: readonly ResultHit[], signedIn: bool
         const entries = new Map<string, WorkShelfEntry>();
         const requested = new Set(subjectIds);
         for (const { subjectId, type, entry } of page?.rows ?? []) {
-          if (requested.delete(subjectId) && books.get(subjectId) === type) entries.set(subjectId, entry);
+          if (requested.delete(subjectId) && works.get(subjectId) === type) entries.set(subjectId, entry);
           else entries.delete(subjectId);
         }
         setReading({ scope, entries });
@@ -61,9 +61,9 @@ export function useResultShelfEntries(hits: readonly ResultHit[], signedIn: bool
   }, [scope, store, value]);
 
   return (hit: ResultHit): WorkShelfEntry | undefined => {
-    if (!signedIn || !isBookShelf(hit.type) || hit.summary?.type !== hit.type || !admittedCatalogueWorkId(hit)) return;
+    if (!signedIn || !isResultShelf(hit.type) || hit.summary?.type !== hit.type || !admittedCatalogueWorkId(hit)) return;
     if (!scope) return value.observation && exposure.isPending ? pending : undefined;
-    if (scope.books.get(hit.id) !== hit.type) return;
+    if (scope.works.get(hit.id) !== hit.type) return;
     return reading?.scope === scope ? reading.entries.get(hit.id) : pending;
   };
 }

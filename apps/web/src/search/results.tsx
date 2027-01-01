@@ -495,7 +495,9 @@ export function ResultRow({
   );
   const choose = literary ? m.feed_action_library({}, messageOptions) : undefined;
   const shelf =
-    work && librarySignedIn && (literary || entry?.state === 'present' || entry?.state === 'absent') ? (
+    work &&
+    librarySignedIn &&
+    (literary || hit.type === 'schema:VideoGame' || entry?.state === 'present' || entry?.state === 'absent') ? (
       <WorkLibraryAction
         subjectType={hit.type}
         title={

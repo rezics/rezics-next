@@ -67,18 +67,20 @@ function OmittedKindsNotice({
 }
 
 function ViewerFactsRow({
+  showEntry,
   type,
   row,
   question,
   locale,
 }: {
   type: string;
+  showEntry: boolean;
   row: DiscoveryViewerFact;
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
   const state =
-    !isBookShelf(type) && row.entry.state === 'present'
+    showEntry && !isBookShelf(type) && row.entry.state === 'present'
       ? readerStateText(type, row.entry.entryState ?? '', locale)
       : null;
   const score = row.vote.state === 'present' && question ? displayRating(row.vote.units, question.scale) : null;
@@ -404,7 +406,13 @@ export function DiscoveryResults({
                 />
               ) : null}
               {facts ? (
-                <ViewerFactsRow type={hit.key.kind} row={facts} question={viewerQuestion} locale={locale} />
+                <ViewerFactsRow
+                  showEntry={!librarySignedIn || hit.key.kind !== 'schema:VideoGame'}
+                  type={hit.key.kind}
+                  row={facts}
+                  question={viewerQuestion}
+                  locale={locale}
+                />
               ) : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">

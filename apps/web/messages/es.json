@@ -19379,6 +19379,7 @@
   "search_share_unavailable": "No se puede compartir ahora. Tu búsqueda se conserva; vuelve a intentarlo.",
   "search_share_unsupported": "Esta consulta tiene condiciones que no se pueden compartir en un enlace. Edita la consulta, ejecútala y vuelve a intentarlo.",
   "search_shelf_options": "Opciones de biblioteca",
+  "search_shelf_unknown": "Estado de biblioteca no disponible",
   "search_sort_distance": "Distancia",
   "search_sort_label": "Ordenar por",
   "search_sort_rating": "Mejor valorados",
