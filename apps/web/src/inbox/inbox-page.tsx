@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useDeliveryWake } from '../presence';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import {
@@ -61,6 +62,7 @@ import {
   confirmInboxNoticeSeen,
   inboxPaginationFor,
   nextInboxPage,
+  sparseInboxPage,
   previousInboxPage,
   readableInboxPage,
   receiveInboxPage,
@@ -788,9 +790,12 @@ export function ViewerInboxPage({
     () => viewer.isCurrent() && inboxViewerCsrfToken(queryClient, viewer) === csrfToken,
     [csrfToken, queryClient, viewer],
   );
-  const [pagination, setPagination] = useState(() => {
+  const [pagination, setPagination] = useState<ReturnType<typeof inboxPaginationFor>>(() => {
     const address = admittedReturn ?? initialAddress;
-    return inboxPaginationFor(address.selection, episode, 0, address.cursor, address.kind, admittedReturn?.trail);
+    return {
+      ...inboxPaginationFor(address.selection, episode, 0, address.cursor, address.kind, admittedReturn?.trail),
+      hold: !!admittedReturn || address.cursor !== undefined,
+    };
   });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
@@ -1080,7 +1085,47 @@ export function ViewerInboxPage({
     };
   }, [episode, queryClient, viewer]);
 
+  const sparse =
+    !pageQuery.isFetching &&
+    !pageQuery.isError &&
+    !noticeAttemptView &&
+    !markingPending &&
+    !seenRecoveryView &&
+    !observationRecoveryView &&
+    !checkingAccess &&
+    page
+      ? sparseInboxPage(received)
+      : undefined;
+  useVisibleRead(pageIntent, sparse ? 0 : null, () => {
+    if (
+      !sparse ||
+      !active.current ||
+      !episodeOwnerCurrent() ||
+      pageIntentRef.current !== pageIntent ||
+      noticeAttempt.current ||
+      marking.current ||
+      accessPending.current ||
+      pageWaitActive(pageIntent)
+    )
+      return;
+    const query = queryClient.getQueryState(pageQueryOptions.queryKey);
+    if (
+      query?.status !== 'success' ||
+      query.fetchStatus !== 'idle' ||
+      query.isInvalidated ||
+      query.data !== received.result
+    )
+      return;
+    const request = continuation.current;
+    if (request) {
+      if (request.cursor !== cursor || request.readId !== readId) return;
+      continuation.current = { ...request, cursor: sparse.cursor, readId: sparse.readId };
+    }
+    setPagination(sparse);
+  });
+
   useLayoutEffect(() => {
+    if (sparse) return;
     const request = continuation.current;
     if (
       !request ||
@@ -1100,7 +1145,7 @@ export function ViewerInboxPage({
           ? ''
           : request.direction === 'previous'
             ? m.inbox_previous_page_loaded()
-            : received.result.next
+            : received.current?.next
               ? m.inbox_page_loaded()
               : m.inbox_page_end(),
       );
@@ -1660,7 +1705,7 @@ export function ViewerInboxPage({
     setPagination(target);
   };
   const loadMore = () => {
-    if (page?.next) visitPage(nextInboxPage(received));
+    if (received.current?.next) visitPage(nextInboxPage(received));
   };
   const loadPrevious = (distance = 1) => visitPage(previousInboxPage(received, distance));
   const startAtFirstPage = (forceRead = false) => visitPage(restartInboxPage(received, forceRead));
@@ -1706,13 +1751,14 @@ export function ViewerInboxPage({
   const recoveringPageObservation =
     observationRecoveryView?.page === true && (!operationState || transientInboxPageFailure(operationState));
   const showPageFailure = failed && !recoveringPageObservation;
-  const showLatest = cursor !== undefined && !failed && page !== null && returnNoticeState !== 'missing';
+  const following = !!sparse || (!!received.skipped?.length && !received.result);
+  const showLatest = !following && cursor !== undefined && !failed && page !== null && returnNoticeState !== 'missing';
   const position = received.position;
   const pageLabel =
     position === null ? m.subject_connections_current_page() : m.subject_connections_page_status({ page: position });
   const recentHistory = received.history.slice(-2);
   const firstVisiblePosition = position === null ? null : position - recentHistory.length;
-  const canPage = !!readable && !failed && (!!readable.next || !!cursor || !!received.history.length);
+  const canPage = !following && !!readable && !failed && (!!readable.next || !!cursor || !!received.history.length);
   const navigationBusy =
     continuing || pageQueryFetching(pageIntent) || checkingAccess || pageWaitActive(pageIntent) || observationWaiting;
   const noticeAttemptRowVisible =
@@ -2178,7 +2224,7 @@ export function ViewerInboxPage({
             </section>
           ) : null}
           {acknowledgementRecovery}
-          {pageQuery.isPending && !readable ? (
+          {following || (pageQuery.isPending && !readable) ? (
             <div role="status" className="mt-4 space-y-6 border-t py-5">
               <span className="sr-only">{m.inbox_loading()}</span>
               {[0, 1, 2].map((index) => (
@@ -2302,7 +2348,7 @@ export function ViewerInboxPage({
                     <PagePosition>{pageLabel}</PagePosition>
                   </>
                 ) : null}
-                {(failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (
+                {(failed ? showPageFailure && !seenNeedsAccess : !following && readable?.next) ? (
                   <PageButton
                     direction={failed || continuing ? undefined : 'next'}
                     aria-controls={boundaryId}

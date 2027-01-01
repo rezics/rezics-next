@@ -181,15 +181,12 @@ export const SparseUnread: Story = {
   render: () => <InboxStory fixture="sparse-unread" />,
   play: async ({ canvasElement }) => {
     const main = within(await inboxMain(canvasElement));
-    await main.findByText(m.inbox_selection_sparse());
+    await main.findByRole('list', { name: m.inbox_heading() });
     const unread = main.getByRole('button', { name: m.inbox_triage_filter_unread() });
     unread.focus();
     await expect(unread).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await main.findByText(m.inbox_triage_no_unread_loaded());
-    const next = await main.findByRole('button', { name: m.inbox_next_page() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(unread).toHaveAttribute('aria-pressed', 'true'));
     await main.findByRole('list', { name: m.inbox_heading() });
   },
 };
