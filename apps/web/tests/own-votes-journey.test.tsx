@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { subjectSummary } from './factories/subjects';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -721,7 +722,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
       await click(view, button(view, m.library_my_ratings_edit()));
       await changeDraft(view, view.host.querySelector('input')!, '8');
       if (delayed !== 'draft') await click(view, button(view, m.library_my_ratings_save()));
-      if (delayed === 'review') await click(view, button(view, m.subject_rating_control_read_current()));
+      if (delayed === 'review') await awaitVisibleRead(() => view.reviewCalls.length === 1);
       await view.replace(pageOf(readOnly()));
       expect(view.host.querySelector('input')).toBeNull();
       await click(view, button(view, m.library_my_ratings_view()));
@@ -750,7 +751,8 @@ test('a matching newer exact read leaves an uncertain original intent available 
     await click(view, button(view, m.library_my_ratings_edit()));
     await changeDraft(view, view.host.querySelector('input')!, '2');
     await click(view, button(view, m.library_my_ratings_save()));
-    await click(view, button(view, m.subject_rating_control_read_current()));
+    await awaitVisibleRead(() => view.host.textContent?.includes(m.subject_rating_control_read_separate()) === true);
+    expect(view.reviewCalls).toHaveLength(1);
     expect(inspectAt(view, 1).disabled).toBe(true);
     await click(view, inspectAt(view, 1));
     expect(view.host.querySelector('[data-selected]')?.getAttribute('data-own-vote-target')).toBe(target);

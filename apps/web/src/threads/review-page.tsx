@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dismissMenuForNavigation } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
 
 type Cursor = string | null;
-type Address = readonly CursorPage[];
+type Address = CursorPage[];
 type Page<Row> = { rows: Row[]; next: Cursor; incomplete?: boolean };
 type Read<Row> = (cursor: Cursor, signal: AbortSignal) => Promise<Page<Row>>;
 
@@ -35,41 +37,59 @@ export function useReviewMenuHost() {
 export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
   const [request, setRequest] = useState<Address>(first);
   const [accepted, setAccepted] = useState<{ address: Address; page: Page<Row> }>();
-  const [settled, setSettled] = useState<Address>();
-  const pending = enabled && settled !== request;
-  const failed = settled === request && accepted?.address !== request;
+  const [settled, setSettled] = useState<{ request: Address; failed?: Address; cycle?: boolean }>();
+  const pending = enabled && settled?.request !== request;
+  const failure = settled?.request === request ? settled.failed : undefined;
 
   useEffect(() => {
     if (!pending) return;
     const abort = new AbortController();
-    void read(request.at(-1)?.cursor ?? null, abort.signal).then(
-      (page) => {
+    let attempted = request;
+    void readSparseWindows({
+      cursor: request.at(-1)?.cursor ?? null,
+      signal: abort.signal,
+      prior: request.map((page) => page.cursor),
+      read: (cursor, signal) => {
+        attempted = resolvedCursorPages(request, cursor);
+        return read(cursor, signal);
+      },
+      next: (page) => (page.rows.length || page.incomplete ? null : page.next),
+    }).then(
+      ({ value: page, history }) => {
         if (abort.signal.aborted) return;
-        if (page.next !== null && (!page.next || !nextCursorPage(request, page.next))) {
-          setSettled(request);
+        if (
+          page.next !== null &&
+          (!page.next || seenCursor(history, page.next) || !nextCursorPage(attempted, page.next))
+        ) {
+          if (page.next && page.rows.length) {
+            setAccepted({ address: attempted, page });
+            setSettled({ request, cycle: true });
+          } else setSettled({ request, failed: attempted, cycle: true });
           return;
         }
-        setAccepted({ address: request, page });
-        setSettled(request);
+        setAccepted({ address: attempted, page });
+        setSettled({ request });
       },
       () => {
-        if (!abort.signal.aborted) setSettled(request);
+        if (!abort.signal.aborted) setSettled({ request, failed: attempted });
       },
     );
     return () => abort.abort();
   }, [pending, read, request]);
 
   const address = accepted?.address ?? first;
-  const next = accepted?.page.next ?? null;
-  const navigation = cursorPageNavigation(address, next, setRequest);
+  const cycle = settled?.request === request && !!settled.cycle;
+  const navigation = cursorPageNavigation(address, cycle ? null : accepted?.page.next, setRequest);
   return {
     page: accepted?.page,
     pending,
-    failed,
+    failed: !!failure,
+    cycle,
     navigation,
-    first: navigation.current || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
+    first:
+      navigation.trail.page !== 1 || failure?.at(-1)?.cursor || cycle ? () => setRequest(firstCursorPage()) : undefined,
     next: navigation.offered,
-    retry: () => setRequest([...request]),
+    retry: () => setRequest([...(failure ?? request)]),
   };
 }
 
@@ -77,6 +97,7 @@ export function ReviewPageControls({
   label,
   pending,
   failed,
+  cycle,
   navigation,
   first,
   next,
@@ -93,24 +114,26 @@ export function ReviewPageControls({
           {m.candidate_loading()}
         </p>
       ) : null}
-      {failed ? (
+      {failed || cycle ? (
         <>
           <p role="alert" className="w-full text-sm">
-            {m.subject_section_failed()}
+            {cycle ? m.search_window_repeated() : m.subject_section_failed()}
           </p>
-          <Button
-            className="ui-control-sm"
-            variant="outline"
-            size="sm"
-            type="button"
-            aria-disabled={pending}
-            onClick={() => move(retry)}
-          >
-            {m.library_my_ratings_retry_page()}
-          </Button>
+          {!cycle && (
+            <Button
+              className="ui-control-sm"
+              variant="outline"
+              size="sm"
+              type="button"
+              aria-disabled={pending}
+              onClick={() => move(retry)}
+            >
+              {m.library_my_ratings_retry_page()}
+            </Button>
+          )}
         </>
       ) : null}
-      {failed && first && !navigation.current ? (
+      {first && (cycle || (failed && navigation.trail.page === 1)) ? (
         <Button
           className="ui-control-sm"
           variant="outline"
@@ -122,7 +145,7 @@ export function ReviewPageControls({
           {m.library_collections_first_page()}
         </Button>
       ) : null}
-      <VisitedPageNavigation {...navigation} section={label} busy={pending} />
+      {!cycle && <VisitedPageNavigation {...navigation} section={label} busy={pending} />}
     </div>
   );
 }

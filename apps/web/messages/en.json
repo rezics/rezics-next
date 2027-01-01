@@ -22231,7 +22231,7 @@
   "subject_rating_control_original_clear": "Tried to clear your rating.",
   "subject_rating_control_original_save": "Tried to save {score} / {max}",
   "subject_rating_control_preparing": "Preparing your personal rating…",
-  "subject_rating_control_read_current": "Check current rating",
+  "subject_rating_control_read_current": "Check rating again",
   "subject_rating_control_read_failed": "Couldn’t load your current rating. Your original request is still available.",
   "subject_rating_control_read_separate": "Checking the current rating can’t confirm whether your earlier request went through.",
   "subject_rating_control_reading": "Loading your current answer…",

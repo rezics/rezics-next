@@ -22231,7 +22231,7 @@
   "subject_rating_control_original_clear": "Intentaste borrar tu valoración.",
   "subject_rating_control_original_save": "Intentaste guardar {score} / {max}",
   "subject_rating_control_preparing": "Preparando tu valoración…",
-  "subject_rating_control_read_current": "Consultar valoración actual",
+  "subject_rating_control_read_current": "Volver a consultar la valoración",
   "subject_rating_control_read_failed": "No pudimos cargar tu valoración actual. Conservamos la solicitud original.",
   "subject_rating_control_read_separate": "La valoración actual no confirma si se completó la solicitud anterior.",
   "subject_rating_control_reading": "Cargando tu respuesta actual…",

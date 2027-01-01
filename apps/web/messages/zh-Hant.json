@@ -22231,7 +22231,7 @@
   "subject_rating_control_original_clear": "嘗試清除評分。",
   "subject_rating_control_original_save": "嘗試儲存 {score} / {max}",
   "subject_rating_control_preparing": "正在準備你的評分…",
-  "subject_rating_control_read_current": "查看目前評分",
+  "subject_rating_control_read_current": "再次查看評分",
   "subject_rating_control_read_failed": "無法載入目前評分。已保留原始請求。",
   "subject_rating_control_read_separate": "目前的評分無法證明先前的請求是否成功。",
   "subject_rating_control_reading": "正在載入目前評分…",

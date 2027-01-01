@@ -91,7 +91,7 @@ export function RatingSourceField({
         />
       ) : !directory.pending && !directory.failed ? (
         <p role="status" className="text-sm">
-          {m.release_rating_no_realms({}, options)}
+          {directory.next ? m.work_rating_directory_next({}, options) : m.release_rating_no_realms({}, options)}
         </p>
       ) : null}
       {!disabled && (paged || directory.pending) && (

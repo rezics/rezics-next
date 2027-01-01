@@ -459,10 +459,9 @@ export const UncertainSave: Story = {
     await expectComfortableAction(retry);
     await expectComfortableAction(read);
     await expect(view.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
+    await expect(await view.findByText(m.subject_rating_control_read_separate())).toBeVisible();
     read.focus();
     await expectKeyboardFocus(read);
-    await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(retry).toBeEnabled();
     await expect(view.getByText(m.subject_rating_control_uncertain())).toHaveAttribute('role', 'status');
   },
@@ -473,8 +472,7 @@ export const UncertainClear: Story = {
     const view = within(canvasElement);
     await expectComfortableAction(view.getByRole('button', { name: m.subject_rating_control_retry_clear() }));
     await expect(view.queryByRole('button', { name: m.subject_rating_control_clear() })).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: m.subject_rating_control_read_current() }));
-    await expect(view.getByText(m.subject_rating_control_current_clear())).toBeVisible();
+    await expect(await view.findByText(m.subject_rating_control_current_clear())).toBeVisible();
     await expect(view.getByRole('button', { name: m.subject_rating_control_retry_clear() })).toBeEnabled();
   },
 };
@@ -511,8 +509,9 @@ export const StaleReview: Story = {
     await userEvent.keyboard('{End}');
     const other = changeBookRatingElsewhere(standardRatingQuestion.id, 12);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    const refresh = await editor.findByRole('button', { name: m.rating_conflict_reload() });
-    await expect(refresh).toHaveFocus();
+    const keep = await editor.findByRole('button', { name: m.rating_conflict_keep() });
+    await expect(keep).toHaveFocus();
+    await expect(editor.getByText(/6 \/ 10/)).toBeVisible();
     await expect(editor.queryByRole('button', { name: m.subject_rating_control_retry_save() })).toBeNull();
     await expect(other.writes.map((write) => write.revision)).toEqual([1]);
     await expect(other.current()).toMatchObject({ units: 12, revision: 2, audience: 'public' });

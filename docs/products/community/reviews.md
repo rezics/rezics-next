@@ -36,6 +36,11 @@ Changing either setting leaves the scores quoted in published reviews alone.
 Try [switching questions with an unsaved edit](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--unsaved-selection-decision).
 The [rating walkthrough](../../journeys/ratings.md#try-edit-one-saved-rating) shows which answer to check on return.
 
+If another tab changed the rating first, compare the latest score and visibility
+with your edit. Keep the newer answer or confirm your choice. When a response
+goes missing, the editor checks your current answer once. Even a matching score
+cannot confirm what happened to that request. Only **Retry original save** or **Retry original clear** sends it again.
+
 If you change your mind after a confirmed save, look for **Before this edit** on
 the same row. **Use previous answer** puts the earlier score and visibility back
 in the editor. Check the audience, especially if the old score was public. Save

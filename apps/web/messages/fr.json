@@ -22231,7 +22231,7 @@
   "subject_rating_control_original_clear": "Vous avez demandé à effacer votre note.",
   "subject_rating_control_original_save": "Tentative d’enregistrement de {score} / {max}",
   "subject_rating_control_preparing": "Préparation de votre note…",
-  "subject_rating_control_read_current": "Vérifier la note actuelle",
+  "subject_rating_control_read_current": "Revérifier la note",
   "subject_rating_control_read_failed": "Impossible de charger la note actuelle. La demande initiale est conservée.",
   "subject_rating_control_read_separate": "La note actuelle ne confirme pas si votre demande initiale a abouti.",
   "subject_rating_control_reading": "Chargement de votre réponse actuelle…",

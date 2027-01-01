@@ -125,7 +125,11 @@ function QuestionPage({
           !directory.pending &&
           !directory.failed && (
             <p role="status" className="text-sm">
-              {prefix ? m.rating_personal_no_match({}, options) : m.release_rating_no_questions({}, options)}
+              {directory.next
+                ? m.work_rating_directory_next({}, options)
+                : prefix
+                  ? m.rating_personal_no_match({}, options)
+                  : m.release_rating_no_questions({}, options)}
             </p>
           )
         )}

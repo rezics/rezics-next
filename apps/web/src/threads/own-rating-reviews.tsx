@@ -51,12 +51,17 @@ export function WrittenRating({
         return (
           <span key={vote.questionId}>
             {score ? (
-              <>{m.review_rating_overall()} · {score}</>
+              <>
+                {m.review_rating_overall()} · {score}
+              </>
             ) : (
               <>
                 <bdi>{vote.currentLabel ?? m.post_history_question()}</bdi>{' '}
-                <code dir="ltr" className="text-xs">{shortenIdentifier(vote.questionId, peers)}</code>
-                {' · '}{recordedUnits(vote.units, locale)}
+                <code dir="ltr" className="text-xs">
+                  {shortenIdentifier(vote.questionId, peers)}
+                </code>
+                {' · '}
+                {recordedUnits(vote.units, locale)}
               </>
             )}
           </span>
@@ -141,9 +146,11 @@ function OwnReviewPage({
   );
   const page = reviews.page;
   useEffect(() => {
+    if (reviews.failed) firstResult.current = false;
     if (!firstResult.current || !page) return;
     firstResult.current = false;
-    // A later window cannot establish that this is the only review. An outside dismissal retires this choice.
+    // The first group includes only empty windows before this result. A failed turn, a reader's
+    // departure or a second group must not turn a later observation into a direct visit.
     if (page.next !== null || page.incomplete || page.rows.length !== 1) return;
     const focused = document.activeElement;
     if (
@@ -152,7 +159,7 @@ function OwnReviewPage({
       panel.current?.closest('[role="dialog"]')?.contains(focused)
     )
       visit(page.rows[0]!);
-  }, [page, panel, trigger, visit]);
+  }, [page, panel, trigger, visit, reviews.failed]);
 
   const rows = page?.rows ?? [];
   const questionIds = rows.flatMap(({ citations }) => citations.map(({ questionId }) => questionId));

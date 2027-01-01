@@ -533,12 +533,15 @@ export const SparseRatingQuestions: Story = {
   render: () => <BookStory view="reviews" state="rating-directory-sparse" />,
   play: async (context) => {
     const { picker } = await openRatingPanel(context);
-    await picker.findByText(m.work_rating_directory_next());
-    await expect(picker.queryByText(firstClub)).toBeNull();
-    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
     const result = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
     await expect(result).toHaveTextContent(firstClub);
-    await expect(picker.getByRole('button', { name: visitedPageName('previous') })).toBeVisible();
+    await expect(picker.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
+    await waitFor(() => expect(picker.queryByText(narrationQuestion.label)).toBeNull());
+    await userEvent.click(await picker.findByRole('button', { name: visitedPageName('previous') }));
+    await expect(
+      await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) }),
+    ).toHaveTextContent(firstClub);
   },
 };
 
@@ -783,8 +786,6 @@ export const StaleNarrationAnswer: Story = {
     await chooseNarration(editor, 4);
     const other = changeBookRatingElsewhere(narrationQuestion.id, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    await expect(await editor.findByRole('button', { name: m.rating_conflict_reload() })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
     await expect(await editor.findByRole('button', { name: m.rating_conflict_keep() })).toHaveFocus();
     await expect(editor.getByText(/0 \/ 4/)).toBeVisible();
     await expect(other.writes.map((write) => write.revision)).toEqual([null]);
@@ -817,12 +818,10 @@ export const StaleNarrationClear: Story = {
     await expect(editor.getByText(/3 \/ 4/)).toBeVisible();
     const other = changeBookRatingElsewhere(narrationQuestion.id, 0);
     await confirm();
-    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
     await expect(await editor.findByText(/0 \/ 4/)).toBeVisible();
     await expect(other.writes.map((command) => command.revision)).toEqual([1]);
-    await clear();
-    await expect(editor.getByRole('button', { name: m.action_cancel() })).toHaveFocus();
-    await expect(editor.getByText(/0 \/ 4/)).toBeVisible();
+    await expect(editor.getByRole('button', { name: m.rating_conflict_keep() })).toHaveFocus();
+    await expect(editor.getByText(m.library_my_ratings_confirm_clear_title())).toBeVisible();
     await expect(other.current()).toMatchObject({ units: 0, audience: 'public', revision: 2 });
     await confirm();
     await waitFor(() => expect(trigger).toHaveFocus());
@@ -843,7 +842,6 @@ export const KeepNewerRating: Story = {
     const { trigger, editor } = await openRating(context);
     const other = changeBookRatingElsewhere(QUESTION, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_clear() }));
-    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
     await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_keep() }));
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(trigger).toHaveTextContent(bookRatingText(0, getLocale()));
@@ -863,7 +861,6 @@ export const ReassignedNarration: Story = {
     await chooseNarration(editor, 3);
     (env as { WORK_RATING_SOURCES?: string }).WORK_RATING_SOURCES = '{}';
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
     await expect(await editor.findByText(m.rating_conflict_changed())).toBeVisible();
     await expect(editor.queryByText(/3 \/ 4/)).toBeNull();
     await expect(editor.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
@@ -885,10 +882,10 @@ export const ChangedScaleAfterInterruption: Story = {
     await chooseNarration(editor, 4);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     const retry = await editor.findByRole('button', { name: m.subject_rating_control_retry_save() });
+    await waitFor(() => expect(retry).toBeEnabled());
     replaceNarrationScale();
     await userEvent.click(retry);
     await waitFor(() => expect(retry).toBeEnabled());
-    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(await editor.findByText(m.subject_rating_control_read_failed())).toBeVisible();
     await expect(editor.getByText(/4 \/ 4/)).toBeVisible();
     await expect(editor.queryByText(m.rating_conflict_notice())).toBeNull();
@@ -906,7 +903,6 @@ export const InterruptedNarrationRating: Story = {
     const { editor } = await openNarration(context);
     await chooseNarration(editor, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    await userEvent.click(await editor.findByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(await editor.findByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(editor.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
   },
