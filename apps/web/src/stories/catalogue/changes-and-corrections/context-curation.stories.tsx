@@ -134,7 +134,6 @@ export const Saved: Story = {
     await replace(canvasElement);
     const canvas = await confirm(canvasElement);
     await canvas.findByText(m.context_saved());
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await canvas.findByText(m.context_replaced());
   },
 };
@@ -144,8 +143,7 @@ export const Conflict: Story = {
     await replace(canvasElement);
     const canvas = await confirm(canvasElement);
     await canvas.findByText(m.candidate_draft_stale());
-    expect(canvas.getByRole('button', { name: m.context_adopt() })).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
+    expect(canvas.getByRole('button', { name: m.context_adopt() })).toBeEnabled();
     await canvas.findByRole('combobox', { name: m.context_mode() });
     expect(canvas.getAllByRole('checkbox').at(-1)!).toBeChecked();
     await userEvent.click(canvas.getByRole('button', { name: m.context_adopt() }));

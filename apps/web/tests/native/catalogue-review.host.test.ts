@@ -169,7 +169,6 @@ nativeTest(
     expect(listed.candidates.find((item) => item.id === subject.japanese.id)?.decision).toBe('accepted');
     expect(listed.candidates.find((item) => item.id === subject.korean.id)?.decision ?? null).toBeNull();
 
-    await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
     await suggestion(page, 'Japanese').waitFor({ state: 'visible' });
     await includeLanguage(page, 'Japanese', subject.japanese.id, 'preferred');
     const selected = await confirmAction(page, 'Select for public subject');
@@ -275,7 +274,6 @@ nativeTest(
     expect(firstAdopt[0]?.failure?.status).toBe(409);
     expect(firstAdopt[0]?.idempotencyKey).toBeTruthy();
 
-    await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
     await choice(page, 'Japanese').waitFor({ state: 'visible' });
     expect(await choice(page, 'Japanese').getByRole('checkbox').isChecked()).toBe(true);
     expect(await choice(page, 'Korean').getByRole('checkbox').isChecked()).toBe(true);

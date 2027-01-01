@@ -153,7 +153,6 @@ export async function acceptAndSelect(
     .getByRole('region', { name: 'Proposals', exact: true })
     .filter({ has: page.locator('[data-candidate-panel="proposed"]') });
   await confirm(review, 'Accept suggestion');
-  await review.getByRole('status').getByRole('button', { name: 'Reload current values', exact: true }).click();
   const include = review.locator(`#include-${candidate.id}`);
   await ui(include).toBeEnabled();
   const accepted = await classificationCandidates(stack, subject.id, property, concept.id);
@@ -168,7 +167,6 @@ export async function acceptAndSelect(
       'href',
       new RegExp(`^/en/subjects/${subject.id}(/|$)`),
     );
-    await review.getByRole('status').getByRole('button', { name: 'Reload current values', exact: true }).click();
     await ui(review.locator('[data-candidate-panel="current"]')).toContainText(concept.label);
   }
   const selected = await readPublicStatements(stack, subject.id, property);

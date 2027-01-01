@@ -81,7 +81,6 @@ async function adopt(canvasElement: HTMLElement) {
   const canvas = await confirmation(canvasElement);
   await userEvent.click(confirmationButton(canvasElement, m.candidate_accept()));
   await canvas.findByText(m.candidate_accepted());
-  await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
   await canvas.findByRole('button', { name: m.candidate_review() });
   const choices = canvas.getAllByRole('checkbox');
   for (const choice of choices) if (choice.getAttribute('aria-checked') === 'true') await userEvent.click(choice);
@@ -227,7 +226,6 @@ export const StaleConflict: Story = {
     const canvas = await confirmation(canvasElement);
     await userEvent.click(confirmationButton(canvasElement, m.candidate_accept()));
     await canvas.findByText(m.candidate_draft_stale());
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await canvas.findAllByRole('button', { name: m.candidate_review() });
   },
 };
@@ -263,18 +261,16 @@ export const AcceptedUnselected: Story = {
     const canvas = await confirmation(canvasElement);
     await userEvent.click(confirmationButton(canvasElement, m.candidate_accept()));
     await canvas.findByText(m.candidate_accepted());
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await canvas.findByText(m.candidate_unselected());
   },
 };
 export const RejectSuggestion: Story = {
-  name: 'Reject and reload',
+  name: 'Reject a suggestion',
   play: async ({ canvasElement }) => {
     const canvas = await review(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_reject() }));
     await userEvent.click(confirmationButton(canvasElement, m.candidate_reject()));
     await canvas.findByText(m.candidate_rejected());
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await canvas.findByText(m.candidate_rejected_state());
   },
 };
@@ -308,7 +304,7 @@ export const RankedSelection: Story = {
   },
 };
 export const StaleRankedSelection: Story = {
-  name: 'Reload a stale draft',
+  name: 'Review a stale draft',
   args: { scenario: 'stale-selection' },
   play: async ({ canvasElement }) => {
     const canvas = await rankedDraft(canvasElement);
@@ -317,8 +313,7 @@ export const StaleRankedSelection: Story = {
     expect(
       canvas.getAllByRole('checkbox').filter((choice) => choice.getAttribute('aria-checked') === 'true'),
     ).toHaveLength(3);
-    expect(canvas.getByRole('button', { name: m.candidate_adopt() })).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
+    expect(canvas.getByRole('button', { name: m.candidate_adopt() })).toBeEnabled();
     await canvas.findAllByRole('button', { name: m.candidate_review() });
     const ranks = canvas.getAllByRole('combobox', { name: m.candidate_rank() });
     expect(ranks.at(-1)!).toHaveTextContent(m.candidate_rank_preferred());
