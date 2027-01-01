@@ -6,9 +6,11 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebBackForwardList;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -55,6 +57,7 @@ public final class MainActivity extends BridgeActivity {
     private Intent launchIntent;
     private String readerPathToRetry;
     private long readerVisit;
+    private String disconnectedChapter;
     private DownloadPicker downloads;
     private AlertDialog downloadDialog;
     private volatile OfflineReaderBootstrap offlineReader;
@@ -130,8 +133,26 @@ public final class MainActivity extends BridgeActivity {
             }
 
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                // A failed hosted GET may finish from its retained copy. Never replay a form or a refusal.
+                if (request.isForMainFrame()) {
+                    String href = request.getUrl().toString();
+                    String path = links.readerPath(href);
+                    disconnectedChapter = isConnectionLoss(error) && "GET".equals(request.getMethod())
+                        && href.equals(view.getUrl()) && links.isWebOrigin(href)
+                        && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
+                        && path != null && path.equals(readerPathToRetry) && offlineReader == null
+                        && signInCompletion == null && !leftForBrowser
+                        && !RezicsOfflineBookPlugin.isNetworkValidated(MainActivity.this)
+                        ? path : null;
+                }
+                super.onReceivedError(view, request, error);
+            }
+
+            @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 String href = request.getUrl().toString();
+                if (request.isForMainFrame()) disconnectedChapter = null;
                 int status = response.getStatusCode();
                 if (request.isForMainFrame() && (status == 401 || status == 403 || status == 404)
                     && links.isWebOrigin(href) && links.sharedPath(href) != null) {
@@ -174,6 +195,7 @@ public final class MainActivity extends BridgeActivity {
                 clearDownloads();
                 super.onPageStarted(view, url, favicon);
                 if (isErrorPage(url)) return;
+                disconnectedChapter = null;
                 String path = retryPath(url);
                 if (path != null || signInCompletion == null) readerPathToRetry = path;
             }
@@ -214,6 +236,7 @@ public final class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (bridge == null || intent == launchIntent) return;
+        disconnectedChapter = null;
         if (NativeSignIn.isReturnUrl(links, viewHref(intent))) {
             resumeFromReturnIntent = pausedForBrowser;
             completeSignIn(intent, false);
@@ -262,6 +285,7 @@ public final class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         readerVisit++;
+        disconnectedChapter = null;
         if (downloadDialog != null) downloadDialog.dismiss();
         pausedForBrowser = leftForBrowser;
         super.onPause();
@@ -415,6 +439,20 @@ public final class MainActivity extends BridgeActivity {
         return links.retryPath(url, offlineReader == null ? null : readerPathToRetry);
     }
 
+    private static boolean isConnectionLoss(WebResourceError error) {
+        return switch (error.getErrorCode()) {
+            case WebViewClient.ERROR_CONNECT, WebViewClient.ERROR_HOST_LOOKUP, WebViewClient.ERROR_IO,
+                WebViewClient.ERROR_TIMEOUT -> true;
+            // Chromium reports an interrupted response as ERROR_UNKNOWN on some WebView versions.
+            case WebViewClient.ERROR_UNKNOWN -> switch (String.valueOf(error.getDescription())) {
+                case "net::ERR_INTERNET_DISCONNECTED", "net::ERR_NETWORK_CHANGED", "net::ERR_CONNECTION_CLOSED",
+                    "net::ERR_CONNECTION_RESET", "net::ERR_EMPTY_RESPONSE" -> true;
+                default -> false;
+            };
+            default -> false;
+        };
+    }
+
     private void showChapterRecovery(WebView view) {
         if (signInCompletion != null || bridge.getConfig().isUsingLegacyBridge()) return;
         String path = readerPathToRetry;
@@ -430,6 +468,15 @@ public final class MainActivity extends BridgeActivity {
             bridge.executeOnMainThread(() -> {
                 if (isDestroyed() || visit != readerVisit || signInCompletion != null || !path.equals(readerPathToRetry)
                     || !isErrorPage(view.getUrl()) || RezicsOfflineBookPlugin.isNetworkValidated(this)) return;
+                boolean resume = path.equals(disconnectedChapter);
+                disconnectedChapter = null;
+                if (resume && recovery.available() && offlineReader == null && downloadDialog == null
+                    && !isFinishing() && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+                    reader.recoverLocally(chapter);
+                    offlineReader = reader;
+                    view.loadUrl(webOrigin + chapter.href());
+                    return;
+                }
                 downloads = recovery.alternatives().isEmpty() ? null
                     : new DownloadPicker(path, DownloadPicker.titleFor(chapter.locale()), recovery.alternatives());
                 String label = downloads == null ? "" : downloads.title();
@@ -488,6 +535,7 @@ public final class MainActivity extends BridgeActivity {
     }
 
     private void retryHostedDocument(WebView view) {
+        disconnectedChapter = null;
         clearDownloads();
         String path = readerPathToRetry == null ? "/" : readerPathToRetry;
         // Connectivity can change between the original request, the error page and this gesture.

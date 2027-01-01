@@ -92,7 +92,12 @@ receives the route locale, exact availability and an optional localized action l
 addresses, text, titles and positions stay out of that document. If the packaged reader is
 unavailable, the ordinary error page still works.
 
-**Open chapter** and **Try again** use the same gesture. Android checks connectivity again. Offline,
+A network failure on a hosted chapter GET opens the verified copy immediately while the same visit
+is still in the foreground and offline. Interception rechecks the pin, the retained file and connectivity.
+A changed condition returns to the local retry page. Recovery cannot issue a new Website request,
+follow an HTTP refusal, retry a failed package or choose a different chapter.
+
+For manual recovery **Open chapter** and **Try again** both recheck connectivity. Offline,
 the packaged reader admits the exact copy through its ordinary request interception. Online, Android
 retries the full Web address with its return coordinates. The canonical download address can stand in
 for that address only until the reader moves to another target. Never substitute the most recently
@@ -111,10 +116,12 @@ copy invalidates the selection. Opening still checks connectivity and the ordina
 retained bytes again offline. Neither lookup nor selection writes a position.
 
 To exercise the boundary, save two chapters with matching titles. Start a hosted load with a return
-cursor and disconnect before it completes. Open the exact copy. Cold-start a different release with
-no download. Open the list and press Back, then reconnect and retry the original address with its
-cursor. Repeat offline and choose the second copy. Check its release and verify that Back skips
-the error page. Repeat without any intact downloads and check that only retry remains.
+cursor and disconnect before it completes. Check the exact copy opens without another tap.
+Repeat with the app in the background and with an HTTP refusal. Both keep manual recovery.
+Cold-start a different release with no download. Open the list and press Back, then reconnect
+and retry the original address with its cursor. Repeat offline and choose the second copy.
+Check its release and verify that Back skips the error page. Repeat without any intact
+downloads and check that only retry remains.
 
 ### Reference decisions
 
