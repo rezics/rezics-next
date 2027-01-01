@@ -26,7 +26,7 @@ export function ArticleChoices({ kind, policy, value, onChange, manager, previou
   // If a manager restricted a branch while the author was editing, follow the saved revision there.
   const current = currentPageChoices(policy, value.choices);
   const choices: string[] = [];
-  let stale = value.policyRevision !== policy.revision || current.length !== value.choices.length;
+  let stale = current.length !== value.choices.length;
   for (const field of policy.fields) {
     for (const option of field.options) {
       const selected = current.includes(option.id);
@@ -53,7 +53,7 @@ export function ArticleChoices({ kind, policy, value, onChange, manager, previou
             disabled={disabled}
             onClick={() => update(choices)}
           >
-            {m.rfc_refresh()}
+            {m.editor_apply()}
           </Button>
         </div>
       )}

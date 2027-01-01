@@ -32,7 +32,13 @@ before sharing the first link.
 
 Editing after publication creates another draft revision. Readers keep the selected release.
 Preview an earlier revision in history and use it as the basis for a correction. If another editor
-saved first, reload the current version and compare before saving again.
+saved first, the editor shows the current version beside your draft. Compare the text and
+changed details. **Preview current version** can load external images. Choose whether to keep
+your edits for another save or discard them and use the saved version.
+
+If a response goes missing, the current article can still be displayed. Matching text cannot
+confirm a save. **Retry the same operation** uses the original request and key. After a known
+receipt, recovery reads the article again without sending another change.
 
 Set the original publication date when bringing over a past article. The archive and feeds use
 that date. A correction keeps its place in the archive by default. The original date cannot be

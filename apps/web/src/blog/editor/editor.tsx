@@ -11,6 +11,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { AuthoringDepartureProvider, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { getBlogLinks } from '../bridge';
 import { Body, type SnapshotPhase } from './body';
+import { DraftComparison } from './comparison';
 import { Details } from './details';
 import {
   exactTime,
@@ -161,15 +162,25 @@ function Writing({ props, source, signal }: { props: EditorProps; source: Source
     },
     leave: () => departure.release(),
     preview: (selection) => inspect({ kind: 'revision', selection }),
-    refresh: (next, acknowledged) => {
-      if (acknowledged) {
+    refresh: (next, reason) => {
+      if (reason === 'receipt') {
         adopt(next);
         setNotice(m.blog_editor_updated());
-      } else if (dirty && next.saved && next.saved.article.versionId !== saved?.article.versionId) {
+      } else if (
+        (dirty || reason === 'unconfirmed') &&
+        next.saved &&
+        next.saved.article.versionId !== saved?.article.versionId
+      ) {
         inspect({ kind: 'conflict', source: next });
-      } else {
+      } else if (reason !== 'unconfirmed') {
         adopt(next, dirty);
-        setNotice(m.blog_editor_reloaded());
+        if (reason === 'conflict' && dirty) {
+          // Creation can conflict on either the address or a newer category policy.
+          const ruleChange = page.classification.revision !== next.page.classification.revision;
+          setInvalid(!saved && !ruleChange ? m.blog_editor_slug_conflict() : m.blog_editor_check_fields());
+          opener.current = details.current;
+          setPanel('details');
+        } else setNotice(m.blog_editor_reloaded());
       }
     },
   });
@@ -201,6 +212,8 @@ function Writing({ props, source, signal }: { props: EditorProps; source: Source
   function save() {
     if (!visit.current() || images.busy || phase !== 'ready' || !dirty || view) return;
     const candidate = normalized(work);
+    // Validate the same option IDs against today's rules. A retired or restricted change still blocks saving.
+    candidate.draft.filing = { ...candidate.draft.filing, policyRevision: page.classification.revision };
     const message = candidate.draft.title ? validateDraft(candidate, page, saved) : m.blog_editor_check_title();
     if (!candidate.draft.title) {
       setPanel(null);
@@ -271,7 +284,7 @@ function Writing({ props, source, signal }: { props: EditorProps; source: Source
               </a>
               <span className="sr-only"> · {m.blog_editor_editor()}</span>
             </PageHeading>
-            {saved && (
+            {saved && view?.kind !== 'conflict' && (
               <Button
                 type="button"
                 variant="ghost"
@@ -292,22 +305,26 @@ function Writing({ props, source, signal }: { props: EditorProps; source: Source
                 ? dirty
                   ? m.studio_workspace_preview_unsaved()
                   : m.studio_workspace_preview_saved()
-                : view
-                  ? m.studio_workspace_preview_saved()
-                  : notice || status)}
+                : view?.kind === 'conflict'
+                  ? m.blog_editor_conflict()
+                  : view
+                    ? m.studio_workspace_preview_saved()
+                    : notice || status)}
           </p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {view ? (
-            <Button
-              type="button"
-              className="ui-control"
-              variant="outline"
-              disabled={visit.blocked}
-              onClick={() => inspect(null)}
-            >
-              {m.studio_workspace_preview_close()}
-            </Button>
+            view.kind !== 'conflict' && (
+              <Button
+                type="button"
+                className="ui-control"
+                variant="outline"
+                disabled={visit.blocked}
+                onClick={() => inspect(null)}
+              >
+                {m.studio_workspace_preview_close()}
+              </Button>
+            )
           ) : (
             <>
               <Button
@@ -437,43 +454,55 @@ function Writing({ props, source, signal }: { props: EditorProps; source: Source
                 {m.own_drafts_revision()} · {exactTime(selected.revision.createdAt, locale)}
               </span>
               <ResourceIdentifier label={m.own_drafts_revision()} value={selected.revision.revisionId} />
-              {view.kind === 'conflict' ? (
-                <>
-                  <Button type="button" className="ui-control" onClick={() => adopt(view.source, true)}>
-                    {m.blog_editor_keep()}
-                  </Button>
-                  <Button type="button" className="ui-control" variant="outline" onClick={() => adopt(view.source)}>
-                    {m.blog_editor_replace()}
-                  </Button>
-                </>
-              ) : (
-                selected.revision.revisionId !== article?.headRevisionId && (
-                  <Button
-                    type="button"
-                    className="ui-control"
-                    variant="outline"
-                    disabled={busy || dirty}
-                    onClick={() => {
-                      setWork(openDraft(page, selected, work.kind));
-                      retire((n) => n + 1);
-                      edited();
-                      setNotice(m.studio_workspace_restored());
-                      inspect(null);
-                    }}
-                  >
-                    {m.library_goodreads_use_draft()}
-                  </Button>
-                )
-              )}
+              {view.kind === 'conflict'
+                ? !visit.blocked && (
+                    <>
+                      <Button type="button" className="ui-control" onClick={() => adopt(view.source, true)}>
+                        {m.blog_editor_keep()}
+                      </Button>
+                      <Button type="button" className="ui-control" variant="outline" onClick={() => adopt(view.source)}>
+                        {m.blog_editor_replace()}
+                      </Button>
+                    </>
+                  )
+                : selected.revision.revisionId !== article?.headRevisionId && (
+                    <Button
+                      type="button"
+                      className="ui-control"
+                      variant="outline"
+                      disabled={busy || dirty}
+                      onClick={() => {
+                        setWork(openDraft(page, selected, work.kind));
+                        retire((n) => n + 1);
+                        edited();
+                        setNotice(m.studio_workspace_restored());
+                        inspect(null);
+                      }}
+                    >
+                      {m.library_goodreads_use_draft()}
+                    </Button>
+                  )}
             </div>
           )}
-          <Preview
-            locale={locale}
-            subject={subject}
-            page={view.kind === 'conflict' ? view.source.page : page}
-            work={view.kind === 'working' ? work : openDraft(page, selected, work.kind)}
-            selected={view.kind === 'working' && dirty ? null : selected}
-          />
+          {view.kind === 'conflict' && selected ? (
+            <DraftComparison
+              key={selected.revision.revisionId}
+              draft={work.draft}
+              original={page}
+              page={view.source.page}
+              selected={selected}
+              locale={locale}
+              subject={subject}
+            />
+          ) : (
+            <Preview
+              locale={locale}
+              subject={subject}
+              page={page}
+              work={view.kind === 'working' ? work : openDraft(page, selected, work.kind)}
+              selected={view.kind === 'working' && dirty ? null : selected}
+            />
+          )}
         </>
       )}
       <div className={docked ? 'grid grid-cols-[minmax(0,1fr)_19rem] items-start gap-6' : 'min-w-0'}>

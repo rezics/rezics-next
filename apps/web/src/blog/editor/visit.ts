@@ -1,5 +1,6 @@
 import type { ManagedPage, PageCommandFor } from '@rezics/blog';
 import { BlogClientError } from '@rezics/client/blog';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getBlogLinks } from '../bridge';
@@ -7,6 +8,7 @@ import { type EditorProps, type SavedDraft } from './draft';
 
 type Change = PageCommandFor<'createArticle' | 'saveArticle' | 'publish' | 'withdraw' | 'cancelSchedule'>;
 type Pending = { command: Change; key: string; acknowledged: boolean };
+type Read = 'inspection' | 'receipt' | 'conflict' | 'unconfirmed';
 export type Source = { page: ManagedPage; saved: SavedDraft | null };
 
 export function writable({ page, saved }: Source, subject: string) {
@@ -35,7 +37,7 @@ export function useVisit(
   props: EditorProps,
   signal: AbortSignal,
   handlers: {
-    refresh: (source: Source, acknowledged: boolean) => void;
+    refresh: (source: Source, reason: Read) => void;
     leave: () => void;
     preview: (selection: SavedDraft) => void;
     close: () => void;
@@ -62,6 +64,13 @@ export function useVisit(
     if (!signal.aborted) setBusy('');
   }
 
+  async function refresh(reason: Read) {
+    const source = await loadSource(props, signal);
+    if (signal.aborted) return;
+    if (!writable(source, subject)) setUnavailable(true);
+    else handlers.refresh(source, reason);
+  }
+
   async function inspect(revisionId?: string) {
     if (pending || !begin(m.studio_workspace_reading_version())) return;
     try {
@@ -69,11 +78,7 @@ export function useVisit(
         const selected = await api.read({ op: 'draft', pageId, articleId, revisionId }, signal);
         if (!signal.aborted) handlers.preview(selected);
       } else {
-        const source = await loadSource(props, signal);
-        if (!signal.aborted) {
-          if (!writable(source, subject)) setUnavailable(true);
-          else handlers.refresh(source, false);
-        }
+        await refresh('inspection');
       }
     } catch (error) {
       if (signal.aborted) return;
@@ -102,11 +107,8 @@ export function useVisit(
         }
         attempt.acknowledged = true;
       }
-      const source = await loadSource(props, signal);
-      if (signal.aborted) return;
-      setPending(null);
-      if (!writable(source, subject)) setUnavailable(true);
-      else handlers.refresh(source, true);
+      await refresh('receipt');
+      if (!signal.aborted) setPending(null);
     } catch (error) {
       if (signal.aborted) return;
       if (denied(error)) {
@@ -114,16 +116,28 @@ export function useVisit(
         return;
       }
       const status = error instanceof BlogClientError ? error.status : 0;
-      if (attempt.acknowledged || !status || status === 408 || status === 429 || status >= 500) {
-        setPending({ ...attempt });
-        setProblem(attempt.acknowledged ? m.blog_editor_readback() : m.own_drafts_editor_uncertain());
+      const uncertain = !status || status === 408 || status === 429 || status >= 500;
+      setPending(attempt.acknowledged || uncertain ? { ...attempt } : null);
+      if (attempt.acknowledged) {
+        setProblem(m.blog_editor_readback());
         return;
       }
-      setPending(null);
-      if (status === 409 || status === 412) {
-        setProblem(command.op === 'createArticle' ? m.blog_editor_slug_conflict() : m.blog_editor_conflict());
-      } else {
+      if (uncertain) {
+        setProblem(m.own_drafts_editor_uncertain());
+        if (!articleId || status === 429 || (error instanceof BlogClientError && error.failure.retryAfter)) return;
+      } else if (status !== 409 && status !== 412) {
         setProblem(m.blog_editor_invalid());
+        return;
+      }
+      // Read the same article and Page rules once. Only the original key can resolve a lost receipt.
+      setBusy(m.studio_workspace_reading_version());
+      try {
+        await nextVisibleRead(signal);
+        await refresh(uncertain ? 'unconfirmed' : 'conflict');
+      } catch (readError) {
+        if (signal.aborted) return;
+        if (denied(readError)) setUnavailable(true);
+        else if (!uncertain) setProblem(m.own_drafts_unavailable());
       }
     } finally {
       end();

@@ -13,9 +13,9 @@ publications. Removing an option retires it. Moving or removing its children fir
 dangling references. Review all the affected labels before saving.
 
 [Article choices](choices.tsx) belong to the [article draft](../editor/details.tsx). When a
-policy changes during editing, review the current choices and refresh before saving. This
-keeps remaining choices and restores restricted options from the saved revision for authors.
-A lower limit may require removing choices. If only a manager can remove them, ask a manager
+policy changes during editing, the editor checks the same option IDs against the new rules.
+Compatible selections carry forward. Review and apply any removal of retired choices or
+restoration of manager-only choices from the saved revision. A lower limit may require removing choices. If only a manager can remove them, ask a manager
 to adjust the draft or the field.
 
 [Reader filters](filters.tsx) combine article categories with the [current search](../reader/search.tsx).
