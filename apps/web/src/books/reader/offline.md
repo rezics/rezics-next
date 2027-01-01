@@ -28,8 +28,11 @@ binding as a JSON object with the canonical exact chapter `href` and its `author
 for two independently authorized chapters with distinct addresses. The mounted native reader shows Download chapter
 for each configured exact address. An explicit click obtains one manifest after a fresh anonymous Content read verifies
 the exact body, author and CC0 licence. The reader checks the bytes and digest before it calls
-`RezicsOfflineBook.storeExactChapter({ href, manifest })`. An incomplete or failed transfer does not show a
-successful download. Ordinary published reads supply no retention opt-in.
+`RezicsOfflineBook.storeExactChapter({ href, manifest })`. If a dispatched transfer loses its reply,
+check the same device library once. Only a verified copy at the exact address can show as downloaded.
+A removal or change of library supersedes the reply and the check. Never repeat the transfer automatically.
+Opening Downloaded chapters also updates the chapter’s availability from that inventory.
+Ordinary published reads supply no retention opt-in.
 
 The same route supplies the saved document to the existing `HostedBookReader` source. Contents, neighbours, language discovery,
 Discussion and server checkpoint writes require their live owners. An installed offline Reader with a current
