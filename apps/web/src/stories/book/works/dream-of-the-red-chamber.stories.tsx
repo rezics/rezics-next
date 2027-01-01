@@ -751,6 +751,24 @@ export const FindUnansweredDiscussion: Story = {
   },
 };
 
+export const EmptyDiscussionWindows: Story = {
+  name: 'Discussion · skip hidden openings and Realms together',
+  tags: ['interaction'],
+  render: () => (
+    <ClassicBookStory
+      view="discussion"
+      query="sort=oldest&communityCursor=undisclosed-feed&realmsCursor=undisclosed-realms"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: chamberRealm.title }, { timeout: 15000 })).toBeVisible();
+    await expect(canvasElement.querySelector('#subject-community-feed [data-content-item-link]')).toBeVisible();
+    const next = canvasElement.querySelector<HTMLAnchorElement>('#subject-community-feed a[rel="next"]')!;
+    await expect(next).toHaveAttribute('href', expect.stringContaining('realmsCursor=visible-realms'));
+    await expect(next).toHaveAttribute('href', expect.stringContaining('sort=oldest'));
+  },
+};
 export const ExpiredDiscussion: Story = {
   name: 'Discussion · expired page in oldest first order',
   render: () => <ClassicBookStory view="discussion" query="sort=oldest&communityCursor=expired" />,

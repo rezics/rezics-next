@@ -664,6 +664,7 @@ function classicCommunityVisit(id: string, request: Request) {
   const quotes = id === chamber.id && (filter === 'all' || filter === 'quotation') ? [chamberQuotation] : [];
   const { entries, prefix } = communityWindow(params, id, filter, limit, [...threadRows, ...quotes]);
   const cursor = params.get('cursor');
+  if (cursor === 'undisclosed-feed') return { status: 200, entries: [], next: prefix + '0' };
   const start = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : cursor ? NaN : 0;
   if (!Number.isInteger(start) || start < 0 || start > entries.length) return { status: 400, code: 'invalid_cursor' };
   return {
@@ -1170,7 +1171,9 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const id = match?.[1];
       if (!isClassicBookSubject(id)) return;
-      if (new URL(request.url).searchParams.has('cursor')) return { status: 400, code: 'invalid_cursor' };
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      if (cursor === 'undisclosed-realms') return { status: 200, realms: [], next: 'visible-realms' };
+      if (cursor !== null && cursor !== 'visible-realms') return { status: 400, code: 'invalid_cursor' };
       return { status: 200, realms: id === chamber.id ? [chamberRealm] : [], next: null };
     },
   },
