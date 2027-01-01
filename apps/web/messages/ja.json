@@ -5630,6 +5630,8 @@
   "economy_inventory_received": "受取済み",
   "economy_inventory_sent": "譲渡済み",
   "economy_inventory_missing": "このIDのアイテムは所持していません。",
+  "economy_shop_pack_review": "ランチャーで Factorio、Mindustry、Terraria 用 ZIP を確認できます。対応状況は内容とゲームのバージョンによります。",
+  "economy_shop_pack_limit": "ダウンロードのみ。ランチャーが対応する ZIP は 128 MiB までです。",
   "economy_shop_withdraw_warning": "申請を取り下げますか？アップロードと審査は終了します。テストショップでは一時保存したファイルを保持し、自動削除日は設定されていません。既存の出品や購入には影響しません。",
   "economy_side": "注文の方向",
   "economy_source_confirmed": "判定条件を満たす情報源で結果を確認しました。",

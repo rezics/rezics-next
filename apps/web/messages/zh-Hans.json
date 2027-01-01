@@ -5630,6 +5630,8 @@
   "economy_inventory_received": "已收到",
   "economy_inventory_sent": "已转出",
   "economy_inventory_missing": "你的库存中没有此 ID 的物品。",
+  "economy_shop_pack_review": "启动器可检查此 ZIP 是否适用于 Factorio、Mindustry 或 Terraria。兼容性取决于文件内容和游戏版本。",
+  "economy_shop_pack_limit": "仅可下载。启动器只接受不超过 128 MiB 的 ZIP 包。",
   "economy_shop_withdraw_warning": "撤回这份提案？撤回后无法继续上传或审核。测试商店会保留暂存文件，未设置自动删除日期。已上架的商品和订单不受影响。",
   "economy_side": "方向",
   "economy_source_confirmed": "符合条件的来源证据已证实该结果。",

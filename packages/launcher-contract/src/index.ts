@@ -1,6 +1,15 @@
 import type { PublishedArtifact } from '@rezics/distribution/published-artifact';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
+
+/** A ZIP within budget still needs a local manifest, game and destination review. */
+export const GAME_PACK_FILE_LIMIT = 128 * 1024 ** 2;
+
+export function gamePackCandidate(file: { name: string; size: number }) {
+  return (
+    /\.zip$/i.test(file.name) && Number.isSafeInteger(file.size) && file.size > 0 && file.size <= GAME_PACK_FILE_LIMIT
+  );
+}
 import type {
   MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,

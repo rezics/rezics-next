@@ -123,6 +123,34 @@ bun --no-env-file examples/assets/game-pack.ts --game factorio --root "$DATA" --
   --file "$PACK" --size "$SIZE" --sha256 "$SHA256"
 ```
 
+### Review a pack using its exact delivery source
+
+Use `browse` to choose the offer ID, current stamp, digest and the delivery source. Run the
+first command without an output path to check the licensed use, version, period and requirements.
+A ZIP of at most 128 MiB can proceed to local inspection. This does not guarantee compatibility.
+For subscription benefits replace `--order "$ORDER"` with `--subscription "$SUBSCRIPTION"`.
+Use private, new paths for the ZIP and JSON receipt. Repeat the download with `--resume` after an
+interruption, keeping all pins. Recheck delivery if the offer or source has changed.
+
+```sh
+bun --no-env-file examples/assets/shop.ts pack --id "$ID" --stamp "$STAMP" --sha256 "$SHA256" --order "$ORDER"
+bun --no-env-file examples/assets/shop.ts pack --id "$ID" --stamp "$STAMP" --sha256 "$SHA256" --order "$ORDER" --output "$PACK" > "$RECEIPT"
+```
+
+In a separate shell without shop credentials, specify the intended game, installed version and
+data directory. Compare the private receipt with the expected licence and the exact local path
+in the preview. A receipt is local comparison material. It grants no access and makes no online
+claim about continued eligibility. Keep it private. It cannot select a path or execute commands.
+
+```sh
+bun --no-env-file examples/assets/game-pack.ts --game factorio --root "$DATA" --version 2.0.16 --file "$PACK" --receipt "$RECEIPT"
+```
+
+Only after review, repeat the last command with `--confirm "$REVISION"` from the preview.
+The revision covers the receipt, destination, game version and file. For reinstallation follow
+[local pack recovery](../../docs/capabilities/launcher/game-packs.md#limits-and-recovery).
+The launcher leaves save files untouched.
+
 ## Settle or refund one held order
 
 Read `orders` again. Check the order ID, current `revision`, original price, `discount`, `paid`, `refunded`,

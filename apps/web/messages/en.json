@@ -5630,6 +5630,8 @@
   "economy_inventory_received": "Received",
   "economy_inventory_sent": "Transferred",
   "economy_inventory_missing": "No item with this ID in your inventory.",
+  "economy_shop_pack_review": "Launcher can inspect this ZIP for Factorio, Mindustry or Terraria. Compatibility depends on the contents and game version.",
+  "economy_shop_pack_limit": "Download only. Launcher accepts ZIP packs up to 128 MiB.",
   "economy_shop_withdraw_warning": "Withdraw this submission? Uploads and review will stop. The test shop keeps the staged files without an automatic deletion date. Existing listings and purchases stay unchanged.",
   "economy_side": "Side",
   "economy_source_confirmed": "Eligible source evidence confirmed the outcome.",
