@@ -133,14 +133,9 @@ export const Sparse: Story = {
   tags: ['interaction'],
   args: { state: 'sparse' },
   play: async ({ canvasElement }) => {
-    const region = await within(canvasElement).findByRole('region', { name: m.creator_editions_heading() });
-    const canvas = within(region);
-    await expect(await canvas.findByRole('status')).toHaveTextContent(m.creator_editions_sparse());
-    await expect(canvas.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
-      'href',
-      localizeHref('/editions?cursor=constructed-next-page') + '#creator-editions-inventory',
-    );
-    await expect(canvas.queryByRole('list')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: publishedTitle })).toBeVisible();
+    await expect(canvas.queryByText(m.creator_editions_sparse())).toBeNull();
   },
 };
 export const Denied: Story = { args: { state: 'denied' } };

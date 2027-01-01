@@ -23,6 +23,8 @@ export const RECOVERY_CURSOR_CHARS = 4_096;
 export const RECOVERY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** These response and request shapes come directly from the generated mounted client. */
+export type RecoveryApplied = DataOf<RecoveryRoot['apply']['post']>;
+export type RecoveryCheckpoint = NonNullable<RecoveryApplied['checkpoint']>;
 export type RecoveryStatus = DataOf<RecoveryRoot['get']>;
 export type RecoveryCollectionsPage = DataOf<RecoveryRoot['collections']['get']>;
 export type RecoveryOccurrencesPage = DataOf<OccurrencesRoute['get']>;
@@ -63,7 +65,7 @@ export type RecoveryPort = {
     query: RecoveryPageQuery,
   ): Promise<RecoveryResult<RecoveryOccurrencesPage>>;
   review(command: Extract<RecoveryEffectCommand, { kind: 'review' }>): Promise<RecoveryResult<RecoveryReview>>;
-  apply(command: Extract<RecoveryEffectCommand, { kind: 'apply' }>): Promise<RecoveryResult<RecoveryStatus>>;
+  apply(command: Extract<RecoveryEffectCommand, { kind: 'apply' }>): Promise<RecoveryResult<RecoveryApplied>>;
   outcomes(uploadId: string, query: RecoveryPageQuery): Promise<RecoveryResult<RecoveryOutcomesPage>>;
   cancel(command: Extract<RecoveryEffectCommand, { kind: 'cancel' }>): Promise<RecoveryResult<RecoveryStatus>>;
   receivingCollection(

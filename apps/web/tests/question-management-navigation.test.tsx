@@ -141,10 +141,10 @@ async function mount(cursor: string | null = null, selection: string | null = qu
   await until(() => reads.length > 0);
   const directory = () => host.querySelector('[aria-labelledby="realm-question-directory-heading"]')!;
   const captions = () => host.querySelector('[aria-labelledby="realm-question-history-heading"]')!;
-  const admit = async (failed = false) => {
+  const admit = async (failed = false, sparse = false) => {
     const request = reads.at(-1)!;
     const question = {
-      id: request.address.selectedQuestionId!,
+      id: request.address.selectedQuestionId ?? questionId,
       realmId,
       meaning: 'Meaning',
       canonicalLabel: 'Caption',
@@ -171,7 +171,10 @@ async function mount(cursor: string | null = null, selection: string | null = qu
               page: {
                 realmId,
                 viewer: { accountId: viewer },
-                directory: { ratingQuestions: [], next: directoryCursors[index + 1] ?? null },
+                directory: {
+                  ratingQuestions: sparse || index === 2 ? [] : [question],
+                  next: directoryCursors[index + 1] ?? null,
+                },
                 actions: { create: { method: 'POST', href: `/v1/realms/${realmId}/rating-questions` } },
                 selected:
                   request.address.selectedQuestionId === null
@@ -195,7 +198,7 @@ async function mount(cursor: string | null = null, selection: string | null = qu
     );
     if (!failed && request.address.selectedQuestionId) await until(() => histories.length > count);
   };
-  const admitHistory = async (failed = false) => {
+  const admitHistory = async (failed = false, sparse = false) => {
     const request = histories.at(-1)!;
     const index = historyCursors.indexOf(request.cursor);
     await act(async () =>
@@ -206,7 +209,21 @@ async function mount(cursor: string | null = null, selection: string | null = qu
               state: 'ready',
               questionId: request.questionId,
               cursor: request.cursor,
-              page: { labels: [], next: historyCursors[index + 1] ?? null },
+              page: {
+                labels:
+                  sparse || index === 2
+                    ? []
+                    : [
+                        {
+                          questionId: request.questionId,
+                          labelRevision: index + 1,
+                          label: 'Current caption',
+                          author: { id: viewer, kind: 'actor', state: 'deleted' },
+                          at: null,
+                        },
+                      ],
+                next: historyCursors[index + 1] ?? null,
+              },
             },
       ),
     );
@@ -337,17 +354,44 @@ test.each(['ready', 'failed opening', 'Tab during read'])('focus after saving a 
   }
 });
 
+test('an empty directory stays in its visible group and a failed caption continuation retries its own cursor', async () => {
+  const directory = await mount(null, null);
+  try {
+    await directory.admit(false, true);
+    await until(() => reads.length === 2);
+    expect(reads[1]!.address.cursor).toBe(directoryCursors[1]);
+    await directory.admit();
+    expect(directory.directory().textContent).toContain('Caption');
+  } finally {
+    await directory.close();
+  }
+  const ui = await mount();
+  try {
+    await ui.admit();
+    await ui.admitHistory(false, true);
+    await until(() => histories.length === 2);
+    expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
+    await ui.admitHistory(true);
+    await ui.click(ui.captions(), m.home_questions_retry());
+    expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
+    await ui.admitHistory();
+    expect(ui.captions().textContent).toContain('Current caption');
+  } finally {
+    await ui.close();
+  }
+});
+
 test('actual Router three-window directory/history return, failed-target Retry, duplicates and independent positions', async () => {
   const ui = await mount();
   try {
     await ui.admit();
     await ui.admitHistory();
     expect(ui.host.querySelector('a')?.getAttribute('href')).toBe(`/realms/${realmId}/manage?section=publishing`);
-    expect(ui.directory().textContent).toContain(m.realm_question_window_sparse());
+    expect(ui.directory().textContent).toContain('Caption');
     await ui.click(ui.captions(), m.library_window_number({ page: 2 }), true);
     expect(histories).toHaveLength(2);
     expect(ui.captions().getAttribute('aria-busy')).toBe('true');
-    expect(ui.captions().textContent).toContain(m.realm_question_window_sparse());
+    expect(ui.captions().textContent).toContain('Current caption');
     expect(button(ui.captions(), m.library_window_number({ page: 2 })).getAttribute('aria-disabled')).toBe('true');
     await ui.admitHistory();
     await ui.click(ui.captions(), m.library_window_number({ page: 3 }));

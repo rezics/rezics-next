@@ -188,6 +188,7 @@ export function ArchiveRecoveryResults({
   targets,
   sourceTitle,
   showReadAction = true,
+  pendingBatch = false,
 }: {
   status: RecoveryStatus;
   targets?: ReadonlyMap<string, EntityPickerSubject>;
@@ -202,6 +203,7 @@ export function ArchiveRecoveryResults({
   receivingBusy: boolean;
   receivingActions: ReceivingCollectionActions;
   showReadAction?: boolean;
+  pendingBatch?: boolean;
 }) {
   const collectionId = status.collectionId;
   const state = status.state;
@@ -234,7 +236,9 @@ export function ArchiveRecoveryResults({
                 : state === 'expired'
                   ? m.library_archive_recovery_expired_help()
                   : state === 'applying'
-                    ? m.library_archive_recovery_applying_help()
+                    ? pendingBatch || status.cancelRequested
+                      ? m.library_archive_recovery_applying_help()
+                      : m.library_archive_recovery_manual_help()
                     : m.library_archive_recovery_result_help()}
         </p>
         <RecoveryPresentationOutcome presentation={status.presentation} />
@@ -258,7 +262,6 @@ export function ArchiveRecoveryResults({
           <p>{m.library_archive_recovery_pin_state({ state: pinText(status.pin.state) })}</p>
         )}
       </div>
-      {state === 'applying' ? <p role="status">{m.library_archive_recovery_continue_apply_help()}</p> : null}
       <section className="grid gap-4" aria-label={m.library_archive_recovery_evidence_independence()}>
         <div className="flex flex-wrap gap-2">
           {showReadAction ? (
@@ -295,7 +298,7 @@ export function ArchiveRecoveryResults({
           </p>
         ) : null}
       </section>
-      {collectionId ? (
+      {collectionId && !pendingBatch ? (
         <ArchiveReceivingCollection
           page={receiving}
           window={receivingWindow}

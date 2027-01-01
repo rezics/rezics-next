@@ -1,3 +1,4 @@
+import type { SparseTurn } from '../../search/use-sparse-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { QueryClient } from '@tanstack/react-query';
 import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
@@ -11,6 +12,8 @@ export class QuestionWindow {
   trail: PageTrail;
   current: Cursor;
   accepted = false;
+  moved = false;
+  sparse: SparseTurn = {};
   target: { cursor: Cursor } | null = null;
 
   constructor(cursor: Cursor) {
@@ -26,8 +29,10 @@ export class QuestionWindow {
 
   accept(cursor: Cursor) {
     if (this.target && this.target.cursor !== cursor) return false;
+    this.moved = this.accepted && !!this.target;
     if (!this.accepted) this.trail = startTrail(cursor ?? undefined);
-    else if (this.current !== cursor) {
+    else if (this.current !== cursor && this.sparse.target !== cursor) {
+      this.sparse = {};
       const movement = cursor === null ? 'first' : this.trail.prior.includes(cursor) ? 'previous' : 'next';
       this.trail = advanceTrail(this.trail, this.current ?? undefined, cursor ?? undefined, movement);
     }

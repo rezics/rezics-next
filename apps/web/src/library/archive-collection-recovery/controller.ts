@@ -1,7 +1,10 @@
 import type { PageMove } from '../../search/visited-pages';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import {
+  RECOVERY_APPLY_COMMANDS,
   RECOVERY_PAGE_ROWS,
+  type RecoveryApplied,
+  type RecoveryCheckpoint,
   newRecoveryCommandKey,
   type RecoveryCollection,
   type RecoveryCollectionsPage,
@@ -63,6 +66,7 @@ export type RecoverySnapshot = {
   uploadId: string | null;
   expiresAt: string | null;
   status: RecoveryStatus | null;
+  checkpoint: RecoveryCheckpoint | null;
   collectionsPage: RecoveryCollectionsPage | null;
   selectedCollection: RecoveryCollection | null;
   occurrencesPage: RecoveryOccurrencesPage | null;
@@ -94,7 +98,8 @@ export type ArchiveCollectionRecoveryJourney = {
   setPresentationKind: (kind: string | null) => void;
   editSelection: () => void;
   reviewSelection: () => Promise<void>;
-  apply: () => Promise<void>;
+  apply: (scope?: 'all' | 'batch') => Promise<void>;
+  advance: (checkpoint: RecoveryCheckpoint) => Promise<void>;
   continueApply: () => Promise<void>;
   readStatus: () => Promise<void>;
   refreshConflict: () => Promise<void>;
@@ -126,6 +131,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
   let uploadId: string | null = null;
   let expiresAt: string | null = null;
   let status: RecoveryStatus | null = null;
+  let checkpoint: RecoveryCheckpoint | null = null;
   let collectionPageData: RecoveryCollectionsPage | null = null;
   let selectedCollection: RecoveryCollection | null = null;
   let occurrencePageData: RecoveryOccurrencesPage | null = null;
@@ -156,6 +162,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
       uploadId,
       expiresAt,
       status,
+      checkpoint,
       collectionsPage: collectionPageData,
       selectedCollection,
       occurrencesPage: occurrencePageData,
@@ -190,6 +197,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
     presentationKind = null;
     review = null;
     outcomePageData = null;
+    checkpoint = null;
     clearReceivingReadback();
     unknown = null;
     clearReadWindows();
@@ -268,7 +276,22 @@ export function createArchiveCollectionRecoveryJourney(input: {
     notice = null;
   }
 
+  function matchesReview(value: RecoveryStatus) {
+    const seal = review?.review;
+    return (
+      !!seal &&
+      value.uploadId === uploadId &&
+      value.selectedCollectionId === selectedCollection?.id &&
+      value.selectedOccurrences === selected.size &&
+      value.state === 'applying' &&
+      !value.cancelRequested &&
+      value.confirmation?.reviewId === seal.reviewId &&
+      value.confirmation.digest === seal.digest
+    );
+  }
+
   function acceptStatus(value: RecoveryStatus) {
+    if (checkpoint && (!matchesReview(value) || checkpoint.collectionId !== value.collectionId)) checkpoint = null;
     const previousState = status?.state;
     if (uploadId !== value.uploadId || status?.collectionId !== value.collectionId) clearReceivingReadback();
     status = value;
@@ -289,6 +312,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
   }
 
   function fail(response: RecoveryFailure) {
+    checkpoint = null;
     notice = response;
     if (response.kind === 'denied') {
       stage = 'denied';
@@ -322,13 +346,33 @@ export function createArchiveCollectionRecoveryJourney(input: {
     }
     if (ticket !== generation || !live()) return;
     busy = false;
+    if (command.kind === 'apply' && result.kind === 'ok') {
+      const value = result.value as RecoveryApplied;
+      if (
+        value.uploadId !== command.uploadId ||
+        (value.confirmation &&
+          (value.confirmation.reviewId !== command.body.reviewId ||
+            value.confirmation.digest !== command.body.digest)) ||
+        (command.body.checkpoint && value.collectionId && value.collectionId !== command.body.checkpoint.collectionId)
+      ) {
+        result = { kind: 'unknown', command };
+      }
+    }
     if (result.kind === 'unknown') {
+      checkpoint = null;
       unknown = structuredClone(command);
       notice = { kind: 'unknown', command: structuredClone(command) };
       publish();
       return;
     }
     if (result.kind !== 'ok') {
+      if (retry && command.kind === 'apply' && result.kind !== 'not-found' && result.kind !== 'denied') {
+        checkpoint = null;
+        unknown = structuredClone(command);
+        notice = { kind: 'unknown', command: structuredClone(command) };
+        publish();
+        return;
+      }
       unknown = null;
       fail(result);
       publish();
@@ -524,7 +568,42 @@ export function createArchiveCollectionRecoveryJourney(input: {
     }
   }
 
-  async function dispatch(command: RecoveryEffectCommand, retry = false) {
+  async function acceptBatch(
+    value: RecoveryApplied,
+    command: Extract<RecoveryEffectCommand, { kind: 'apply' }>,
+    follow: boolean,
+  ) {
+    const previous = command.body.checkpoint;
+    const next = value.checkpoint;
+    checkpoint = null;
+    // Creation and the optional pin are single steps. Each selected occurrence has
+    // at most one add, one note and one order command. A full batch consumes 25.
+    const bound = previous?.remaining ?? selected.size * 3 + 2;
+    if (
+      follow &&
+      next &&
+      matchesReview(value) &&
+      next.collectionId === value.collectionId &&
+      Number.isSafeInteger(next.revision) &&
+      next.revision > 0 &&
+      (!previous || (previous.collectionId === next.collectionId && previous.revision <= next.revision)) &&
+      Number.isSafeInteger(next.remaining) &&
+      next.remaining >= 0 &&
+      next.remaining <= bound - RECOVERY_APPLY_COMMANDS
+    ) {
+      acceptStatus(value);
+      if (!live()) return;
+      checkpoint = Object.freeze({ ...next });
+      stage = 'results';
+      clearReadWindow('outcomes');
+      outcomePageData = null;
+      clearReceivingReadback();
+      return;
+    }
+    await acceptedMutationStatus(value);
+  }
+
+  async function dispatch(command: RecoveryEffectCommand, retry = false, follow = false) {
     switch (command.kind) {
       case 'upload':
         await mutation(
@@ -551,7 +630,12 @@ export function createArchiveCollectionRecoveryJourney(input: {
         );
         break;
       case 'apply':
-        await mutation(command, () => port.apply(command), acceptedMutationStatus, retry);
+        await mutation(
+          command,
+          () => port.apply(command),
+          (value) => acceptBatch(value, command, follow && !retry),
+          retry,
+        );
         break;
       case 'cancel':
         await mutation(command, () => port.cancel(command), acceptedMutationStatus, retry);
@@ -576,7 +660,9 @@ export function createArchiveCollectionRecoveryJourney(input: {
     };
     ledger.call('readback', direction === 'retry');
     publish();
-    const result = await port.receivingCollection(collectionId, target.cursor ?? undefined);
+    const result = await port
+      .receivingCollection(collectionId, target.cursor ?? undefined)
+      .catch(() => ({ kind: 'unavailable' as const }));
     // A newer request, replacement destination, source or viewer retires this response.
     if (
       ticket !== generation ||
@@ -585,12 +671,12 @@ export function createArchiveCollectionRecoveryJourney(input: {
       status?.collectionId !== collectionId
     )
       return;
-    if (result.kind !== 'ok') {
-      if (result.kind === 'denied' || result.kind === 'not-found') receiving = null;
+    if (result.kind !== 'ok' || result.value.id !== collectionId) {
+      if (result.kind === 'denied' || result.kind === 'not-found' || result.kind === 'ok') receiving = null;
       receivingWindow = {
         ...receivingWindow,
         loading: false,
-        failure: result.kind === 'unknown' ? 'unavailable' : result.kind,
+        failure: result.kind === 'unknown' || result.kind === 'ok' ? 'unavailable' : result.kind,
       };
       publish();
       return;
@@ -686,18 +772,39 @@ export function createArchiveCollectionRecoveryJourney(input: {
       };
       return dispatch(command);
     },
-    apply() {
+    apply(scope: 'all' | 'batch' = 'all') {
       const confirmation = review?.review;
-      if (!live() || busy || unknown || !uploadId || !confirmation) return Promise.resolve();
+      if (!live() || busy || unknown || stage !== 'review' || !uploadId || !confirmation) return Promise.resolve();
       const command: Extract<RecoveryEffectCommand, { kind: 'apply' }> = {
         kind: 'apply',
         uploadId,
         body: { reviewId: confirmation.reviewId, digest: confirmation.digest },
       };
-      return dispatch(command);
+      return dispatch(command, false, scope === 'all');
+    },
+    advance(target: RecoveryCheckpoint) {
+      if (
+        !live() ||
+        busy ||
+        unknown ||
+        readRetry ||
+        notice ||
+        stage !== 'results' ||
+        checkpoint !== target ||
+        !uploadId ||
+        !review?.review ||
+        !status ||
+        !matchesReview(status) ||
+        status.collectionId !== target.collectionId
+      )
+        return Promise.resolve();
+      const { reviewId, digest } = review.review;
+      return dispatch({ kind: 'apply', uploadId, body: { reviewId, digest, checkpoint: target } }, false, true);
     },
     continueApply() {
-      if (!live() || busy || unknown || !uploadId || !review?.review) return Promise.resolve();
+      if (!live() || busy || unknown || !uploadId || !review?.review || !status || !matchesReview(status))
+        return Promise.resolve();
+      checkpoint = null;
       const confirmation = review.review;
       const command: Extract<RecoveryEffectCommand, { kind: 'apply' }> = {
         kind: 'apply',
@@ -745,6 +852,7 @@ export function createArchiveCollectionRecoveryJourney(input: {
     },
     cancel() {
       if (!live() || busy || unknown || !uploadId) return Promise.resolve();
+      checkpoint = null;
       return dispatch({ kind: 'cancel', uploadId });
     },
     async retryUnknown() {

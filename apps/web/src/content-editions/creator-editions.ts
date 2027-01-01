@@ -59,7 +59,7 @@ export function createNativeCreatorEditionsApi(
   };
 }
 
-/** One page per deliberate navigation. A partial or empty page may still have a continuation. */
+/** One native page per address. A partial or empty page may still have a continuation. */
 export async function loadCreatorEditions(
   api: CreatorEditionsApi,
   accountId: string,

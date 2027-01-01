@@ -212,7 +212,20 @@ function reviewHeaders() {
     t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) }),
   );
 }
-const applyBody = t.Object({ reviewId: id, digest: t.String({ pattern: '^[0-9a-f]{64}$' }) }, closed);
+const checkpoint = t.Optional(
+  t.Object(
+    {
+      collectionId: id,
+      revision: t.Integer({ minimum: 1 }),
+      remaining: t.Integer({ minimum: 0, maximum: 3001 }),
+    },
+    closed,
+  ),
+);
+const applyBody = t.Object({ reviewId: id, digest: t.String({ pattern: '^[0-9a-f]{64}$' }), checkpoint }, closed);
+function applied() {
+  return memoizedValue(applied, () => t.Object({ ...statusFields(), checkpoint }, closed));
+}
 function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request', 'invalid_cursor'),
@@ -535,13 +548,13 @@ export function libraryArchiveCollectionRecoveryRoutes(
       {
         params,
         body: applyBody,
-        response: { 200: status(), ...failures() },
+        response: { 200: applied(), ...failures() },
         detail: detail('apply', true),
       },
       async ({ request, actor, params: path, body, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, async () =>
-          responseValue(status(), await service().apply(actor, path.id, body, requestSignal(request, job.signal))),
+          responseValue(applied(), await service().apply(actor, path.id, body, requestSignal(request, job.signal))),
         );
       },
     )

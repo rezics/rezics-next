@@ -1,4 +1,4 @@
-import { readSparseWindows } from '../search/read-sparse-windows';
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, cursorPageNavigation, firstCursorPage, startTrail } from '../search/visited-pages';
 import { useOperation } from '../session/reader';
@@ -128,13 +128,7 @@ function PublicRecords({ accountId }: { accountId: string }) {
     retry: false,
   });
   const observation = query.data;
-  const visible =
-    observation && observation.cursor !== cursor && observation.cursor
-      ? [
-          ...pages.slice(0, -1),
-          { ...pages.at(-1), cursor: observation.cursor, page: pages.at(-1)?.page ?? pages.length },
-        ]
-      : pages;
+  const visible = resolvedCursorPages(pages, observation?.cursor);
   const page = observation?.reason === 'cycle' ? null : observation?.value;
   if (query.isPending) return <p role="status">{m.rating_public_loading()}</p>;
   if (!page || query.isError)

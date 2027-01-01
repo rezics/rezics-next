@@ -204112,6 +204112,30 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "checkpoint": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "collectionId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "remaining": {
+                        "maximum": 3001,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "revision": {
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "collectionId",
+                      "revision",
+                      "remaining"
+                    ],
+                    "type": "object"
+                  },
                   "digest": {
                     "pattern": "^[0-9a-f]{64}$",
                     "type": "string"
@@ -204140,6 +204164,30 @@
                   "properties": {
                     "cancelRequested": {
                       "type": "boolean"
+                    },
+                    "checkpoint": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "collectionId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "remaining": {
+                          "maximum": 3001,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "collectionId",
+                        "revision",
+                        "remaining"
+                      ],
+                      "type": "object"
                     },
                     "collectionId": {
                       "format": "uuid",
