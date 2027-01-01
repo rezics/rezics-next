@@ -151,7 +151,6 @@ await fixture(async (ctx) => {
   assert.equal(await item(reader, 'At release').count(), 0);
   assert.equal(sql('SELECT count(*) FROM vault_grants WHERE emergency IS NOT NULL'), '0');
   await owner.getByText('Emergency activity', { exact: true }).click();
-  await click(owner, 'Load emergency activity');
   await owner.getByText(/· claim ·/).waitFor();
   assert.equal(
     sql("SELECT string_agg(action,',' ORDER BY seq) FROM vault_emergency_audit"),
