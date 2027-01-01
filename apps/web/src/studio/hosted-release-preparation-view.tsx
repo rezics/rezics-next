@@ -1,5 +1,6 @@
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -33,14 +34,18 @@ export function HostedReleasePreparationView({
   const copy = releaseCopy[locale];
   const selectionCopy = releaseSelectionCopy[locale];
   const phase = state.kind === 'active' ? state.phase : 'ended';
-  useEffect(() => {
-    if (!visit.isCurrent() || state.kind !== 'active' || state.busy || state.running) return;
-    const heading = feedback.current;
-    if (!heading) return;
-    const doc = heading.ownerDocument;
-    // A completed action may remove its focused button. Preserve any focus the author moved while waiting.
-    if (doc.hasFocus() && doc.activeElement === doc.body) heading.focus();
-  }, [visit, phase]);
+  const focus = usePageResultFocus(visit);
+  const pause = useRef<HTMLButtonElement>(null);
+  const selectionHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (!visit.isCurrent() || state.kind !== 'active') return;
+    if (state.phase === 'paused' && pause.current) {
+      focus.settle(pause.current);
+      if (state.running && pause.current.ownerDocument.activeElement === pause.current) focus.capture(pause.current);
+    } else if (!state.busy && !state.running) {
+      focus.settle(state.phase === 'selecting' ? selectionHeading.current : feedback.current);
+    }
+  });
   if (state.kind === 'ended') return <p role="alert">{state.reason === 'denied' ? copy.denied : copy.ended}</p>;
   const { progress, review, owner } = state;
   const entryId = progress?.stage.gamebookEntryId;
@@ -63,7 +68,9 @@ export function HostedReleasePreparationView({
     return (
       <div className="studio-workspace mx-auto w-full max-w-4xl space-y-8 px-4 py-8">
         <header className="studio-header space-y-3">
-          <h1>{activationCopy[locale].heading}</h1>
+          <h1 ref={feedback} tabIndex={-1}>
+            {activationCopy[locale].heading}
+          </h1>
           <a className="studio-skip inline-flex items-center" href={localizeHref('/studio?books=1', { locale })}>
             {m.studio_root_append_return({}, { locale })}
           </a>
@@ -75,9 +82,8 @@ export function HostedReleasePreparationView({
   const failure = ['unknown', 'invalid', 'stale', 'unavailable', 'expired', 'cancelled', 'failed'].includes(phase);
   const message = {
     review: copy.review,
-    reviewed: copy.reviewed,
     paused: copy.paused,
-    selecting: selectionCopy.selecting,
+    selecting: selectionCopy.heading,
     invalid: selectionCopy.invalid,
     unknown: copy.unknown,
     ready: copy.ready,
@@ -117,15 +123,18 @@ export function HostedReleasePreparationView({
   const peers = version
     ? [version.expectedRevisionId, ...(version.expectedPublicationId ? [version.expectedPublicationId] : [])]
     : [];
-  const reviewing = state.phase === 'review' || state.phase === 'reviewed';
+  const reviewing = state.phase === 'review';
   const problem = state.error?.gamebook;
   const refresh =
-    state.phase !== 'unknown' && !state.running ? (
+    failure && state.phase !== 'unknown' && !state.running ? (
       <Button
         className={control}
         variant={problem ? 'default' : 'outline'}
         disabled={state.busy}
-        onClick={() => void visit.refreshReview()}
+        onClick={(event) => {
+          focus.capture(event.currentTarget);
+          void visit.refreshReview();
+        }}
       >
         {copy.refresh}
       </Button>
@@ -133,8 +142,10 @@ export function HostedReleasePreparationView({
   const counts =
     progress && progress.stage.state !== 'collecting'
       ? [
-          [copy.selected, progress.stage.candidateCount],
-          [copy.settled, progress.stage.settledInputCount],
+          ...(!progress.candidate?.coverageComplete ? [[copy.selected, progress.stage.candidateCount]] : []),
+          ...(state.mode === 'selection' && !progress.candidate?.coverageComplete
+            ? [[copy.settled, progress.stage.settledInputCount]]
+            : []),
           ...(progress.candidate
             ? [
                 [copy.candidate, progress.candidate.placementCount],
@@ -216,14 +227,20 @@ export function HostedReleasePreparationView({
           ))}
         </dl>
       ) : null}
-      {state.phase === 'reviewed' && visit.canChooseEntry() ? (
+      {reviewing && visit.canChooseEntry() ? (
         <PreparedGamebookField visit={visit} state={state} locale={locale} />
       ) : (
         gamebook
       )}
-      <HostedReleaseSelectionView visit={visit} state={state} locale={locale} />
+      <HostedReleaseSelectionView
+        visit={visit}
+        state={state}
+        locale={locale}
+        heading={selectionHeading}
+        capture={focus.capture}
+      />
       <section className="space-y-4" aria-busy={state.busy}>
-        {reviewing || problem ? (
+        {reviewing || problem || state.phase === 'selecting' ? (
           state.busy ? (
             <p role="status">{copy.working}</p>
           ) : null
@@ -260,48 +277,80 @@ export function HostedReleasePreparationView({
         {state.error && !problem && !failure ? <p role="alert">{copy.unavailable}</p> : null}
         <div className="flex flex-wrap items-start gap-3">
           {problem ? refresh : null}
-          {state.phase === 'review' ? (
-            <Button className={control} disabled={state.busy} onClick={visit.confirmReview}>
-              {copy.confirm}
-            </Button>
-          ) : null}
-          {state.phase === 'reviewed' ? (
-            <Button className={control} disabled={startDisabled} onClick={() => void visit.start()}>
+          {reviewing ? (
+            <Button
+              className={control}
+              disabled={startDisabled}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                void visit.start();
+              }}
+            >
               {copy.start}
             </Button>
           ) : null}
-          {state.phase === 'reviewed' ? (
-            <Button className={control} disabled={startDisabled} onClick={() => void visit.start('selection')}>
+          {reviewing && visit.canChooseEntry() ? (
+            <Button
+              className={control}
+              variant="outline"
+              disabled={startDisabled}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                void visit.start('selection');
+              }}
+            >
               {selectionCopy.start}
             </Button>
           ) : null}
           {state.phase === 'paused' && progress ? (
             <Button
               className={control}
+              ref={pause}
               variant={state.running ? 'outline' : 'default'}
               disabled={!state.running && state.busy}
               focusableWhenDisabled
-              onClick={state.running ? visit.pause : visit.resume}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                if (state.running) visit.pause();
+                else void visit.resume();
+              }}
             >
               {state.running ? copy.pause : copy.resume}
             </Button>
           ) : null}
           {state.phase === 'unknown' ? (
-            <Button className={control} disabled={state.busy} onClick={() => void visit.retry()}>
+            <Button
+              className={control}
+              disabled={state.busy}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                void visit.retry();
+              }}
+            >
               {copy.retry}
             </Button>
           ) : null}
           {state.phase === 'ready' ? (
-            <Button className={control} disabled={state.busy} onClick={() => void visit.seal()}>
+            <Button
+              className={control}
+              disabled={state.busy}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                void visit.seal();
+              }}
+            >
               {copy.seal}
             </Button>
           ) : null}
-          {state.stageId && state.phase !== 'unknown' && !state.running ? (
+          {state.stageId && ['invalid', 'stale', 'unavailable'].includes(state.phase) && !state.running ? (
             <Button
               className={control}
               variant="outline"
               disabled={state.busy}
-              onClick={() => void visit.readProgress()}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                void visit.readProgress();
+              }}
             >
               {copy.progress}
             </Button>
@@ -309,7 +358,15 @@ export function HostedReleasePreparationView({
           {progress &&
           !['unknown', 'prepared', 'expired', 'cancelled', 'failed'].includes(state.phase) &&
           !state.running ? (
-            <Button className={control} variant="outline" disabled={state.busy} onClick={() => void visit.cancel()}>
+            <Button
+              className={control}
+              variant="outline"
+              disabled={state.busy}
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                void visit.cancel();
+              }}
+            >
               {copy.cancel}
             </Button>
           ) : null}

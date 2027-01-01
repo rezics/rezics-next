@@ -226,7 +226,6 @@ test('author adds two exact pages, replays the identical lost batch and explicit
   const user = userEvent.setup({ document });
   try {
     await act(async () => root.render(<HostedReleasePreparationView visit={visit} locale="en" />));
-    await act(async () => getByRole(container, 'button', { name: releaseCopy.en.confirm }).click());
     await act(async () => {
       getByRole(container, 'button', { name: copy.start }).click();
       await waitFor(() =>
@@ -308,10 +307,14 @@ test('author adds two exact pages, replays the identical lost batch and explicit
       );
     });
     expect(calls.at(-1)!.body.occurrenceIds).toEqual([id(61), id(63)]);
-    await act(async () => getByRole(container, 'button', { name: copy.freeze }).click());
-    expect(calls.at(-1)!.url).toEndWith(':freezeSelection');
-    expect(calls.at(-1)!.body).toEqual({});
-    expect(visit.snapshot()).toMatchObject({ phase: 'paused', selection: null });
+    await act(async () => {
+      getByRole(container, 'button', { name: copy.freeze }).click();
+      await waitFor(() => expect(visit.snapshot()).toMatchObject({ phase: 'paused', running: false, selection: null }));
+    });
+    expect(calls.at(-2)!.url).toEndWith(':freezeSelection');
+    expect(calls.at(-2)!.body).toEqual({});
+    // A repeated building checkpoint must not keep starting new steps.
+    expect(calls.at(-1)!.url).toEndWith(':advance');
     expect(queryByRole(container, 'checkbox')).toBeNull();
     expect(queryByRole(container, 'button', { name: /publish|activate/i })).toBeNull();
     expect(original.item.publicationId).toBe(id(5));
@@ -378,7 +381,6 @@ test('locator-only resume keeps native counts, freezes retained input and explai
       expect.any(AbortSignal),
     );
     await act(async () => visit.freezeSelection());
-    await act(async () => visit.resume());
     expect(getByRole(container, 'alert').textContent).toBe(releaseSelectionCopy.en.missing);
     expect(commands.map((input) => input.kind)).toEqual(['progress', 'freeze', 'advance']);
     expect(commands[1]).toMatchObject({ expectedMode: 'selection' });
@@ -425,7 +427,8 @@ test('reload resumes the same selected stage and adds another exact outline page
           },
         };
       }
-      if (input.kind === 'freeze') return { ok: true, value: progress(stageId, String(inputCount), 'building') };
+      if (input.kind === 'freeze' || input.kind === 'advance')
+        return { ok: true, value: progress(stageId, String(inputCount), 'building') };
       return { ok: true, value: progress(stageId, String(inputCount)) };
     },
   };
@@ -437,7 +440,6 @@ test('reload resumes the same selected stage and adds another exact outline page
     native,
     selectionNative,
   });
-  firstVisit.confirmReview();
   await firstVisit.start('selection');
   firstVisit.choosePlacement(id(60));
   await firstVisit.appendSelection();
@@ -579,7 +581,6 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
               )(input, signal, csrf),
       },
     });
-    visit.confirmReview();
     await visit.start('selection');
     visit.choosePlacement(id(60));
     await visit.appendSelection();
@@ -612,7 +613,6 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
       },
     },
   });
-  visit.confirmReview();
   await visit.start('selection');
   visit.choosePlacement(id(60));
   const appending = visit.appendSelection();

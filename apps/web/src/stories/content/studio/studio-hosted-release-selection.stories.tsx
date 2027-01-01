@@ -66,16 +66,28 @@ async function prepare(scenario: Scenario, locale: Locale) {
       expectedPublicationId: id(5),
       inputVersion: String(inputVersion),
       inputCount: String(inputCount),
-      settledInputCount: '0',
-      candidateCount: '0',
+      settledInputCount: stageState === 'sealed' ? String(inputCount) : '0',
+      candidateCount: stageState === 'sealed' ? String(inputCount) : '0',
       sourceFrontier: '-1',
-      sourceExhausted: false,
+      sourceExhausted: stageState === 'sealed',
       closureFrontier: '-1',
       closureCheckedCount: '0',
       closureMissingCount: '0',
       failure: null,
     },
-    candidate: null,
+    candidate:
+      stageState === 'sealed'
+        ? {
+            candidateId: id(30),
+            generationId: id(31),
+            afterSourceOrder: String(inputCount - 1),
+            placementCount: String(inputCount),
+            rootCount: '1',
+            chapterCount: String(inputCount - 1),
+            coverageComplete: true,
+            sealed: false,
+          }
+        : null,
     candidateReady: false,
   });
   const visit = new HostedReleasePreparationVisit({
@@ -129,6 +141,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
           stageState = 'collecting';
         }
         if (input.kind === 'freeze') stageState = 'building';
+        if (input.kind === 'advance') stageState = 'sealed';
         if (input.kind === 'cancel') stageState = 'cancelled';
         let value: ReleaseProgress;
         if (input.kind === 'append') {
@@ -156,7 +169,6 @@ async function prepare(scenario: Scenario, locale: Locale) {
     stageId: scenario === 'resume' ? id(40) : null,
   });
   if (scenario === 'lost-batch') {
-    visit.confirmReview();
     await visit.start('selection');
     visit.choosePlacement(id(60));
     await visit.appendSelection();
@@ -217,9 +229,7 @@ export const TwoPagesThenFreeze: Story = {
   args: { scenario: 'two-pages' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const copy = releaseCopy[getLocale()];
     const selection = releaseSelectionCopy[getLocale()];
-    await userEvent.click(await canvas.findByRole('button', { name: copy.confirm }));
     await userEvent.click(await canvas.findByRole('button', { name: selection.start }));
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Northern coast/ }));
     await userEvent.click(canvas.getByRole('button', { name: selection.add }));

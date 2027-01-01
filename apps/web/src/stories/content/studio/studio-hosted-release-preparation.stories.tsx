@@ -11,7 +11,7 @@ import { releaseCopy } from '../../../studio/hosted-release-preparation-copy';
 import { HostedReleasePreparationView } from '../../../studio/hosted-release-preparation-view';
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
-type Scenario = 'interrupted' | 'expired';
+type Scenario = 'whole' | 'slow' | 'interrupted' | 'expired';
 
 /** Mirrors the whole-source replies in Kernel's hosted-publication-preparation-http.test.ts, without activation data. */
 function reply(stageId: string, step: number): ReleaseProgress {
@@ -83,7 +83,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
   };
   const receipts = new Map<string, ReleaseProgress>();
   let step = 0;
-  let interrupted = false;
+  let interrupted = scenario === 'whole' || scenario === 'slow';
   const visit = new HostedReleasePreparationVisit({
     owner,
     source,
@@ -101,7 +101,10 @@ async function prepare(scenario: Scenario, locale: Locale) {
             value: { ...reply(input.stageId, 0), stage: { ...reply(input.stageId, 0).stage, state: 'expired' } },
           };
         if (input.kind === 'start') step = 0;
-        if (input.kind === 'advance') step += 1;
+        if (input.kind === 'advance') {
+          if (scenario === 'slow') await new Promise<void>((resolve) => setTimeout(resolve, 680));
+          step += 1;
+        }
         if (input.kind === 'seal') step = 4;
         let value = reply(input.stageId, step);
         if (input.kind === 'cancel')
@@ -116,10 +119,8 @@ async function prepare(scenario: Scenario, locale: Locale) {
     },
   });
   if (scenario === 'expired') await visit.readProgress();
-  else {
-    visit.confirmReview();
+  else if (scenario === 'interrupted') {
     await visit.start();
-    await visit.resume();
   }
   return visit;
 }
@@ -166,6 +167,8 @@ const meta = {
 } satisfies Meta<typeof StoryFrame>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const WholeDraft: Story = { args: { scenario: 'whole' }, tags: ['!interaction'] };
+export const PauseWhilePreparing: Story = { args: { scenario: 'slow' }, tags: ['!interaction'] };
 export const InterruptedThenSealed: Story = {
   name: 'Resume an interrupted release',
   args: { scenario: 'interrupted' },
@@ -173,7 +176,6 @@ export const InterruptedThenSealed: Story = {
     const canvas = within(canvasElement);
     const copy = releaseCopy[getLocale()];
     await userEvent.click(await canvas.findByRole('button', { name: copy.retry }));
-    await userEvent.click(await canvas.findByRole('button', { name: copy.resume }));
     await userEvent.click(await canvas.findByRole('button', { name: copy.seal }));
     await expect(await canvas.findByRole('status')).toHaveTextContent(copy.prepared);
     await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();

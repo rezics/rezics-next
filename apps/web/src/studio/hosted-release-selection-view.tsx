@@ -1,7 +1,7 @@
 import { VersionPages } from './version-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { useRef } from 'react';
+import { type Ref, useRef } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -31,7 +31,11 @@ export function HostedReleaseSelectionView({
   visit,
   state,
   locale,
+  heading,
+  capture,
 }: {
+  heading: Ref<HTMLHeadingElement>;
+  capture: (trigger: HTMLElement) => void;
   visit: HostedReleasePreparationVisit;
   state: Extract<ReleaseState, { kind: 'active' }>;
   locale: Locale;
@@ -65,7 +69,9 @@ export function HostedReleaseSelectionView({
   const open = progress.stage.state === 'collecting';
   return (
     <section className="min-w-0 space-y-4" aria-label={copy.heading} aria-busy={state.busy}>
-      <h2>{copy.heading}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {copy.heading}
+      </h2>
       <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{copy.inputCount}</dt>
         <dd className="break-all tabular-nums">{format(progress.stage.inputCount)}</dd>
@@ -236,7 +242,10 @@ export function HostedReleaseSelectionView({
                 <Button
                   className={control}
                   disabled={!editable || !choices.length}
-                  onClick={() => void visit.appendSelection()}
+                  onClick={(event) => {
+                    capture(event.currentTarget);
+                    void visit.appendSelection();
+                  }}
                 >
                   {copy.add}
                 </Button>
@@ -263,7 +272,10 @@ export function HostedReleaseSelectionView({
           <Button
             className={control}
             disabled={!editable || progress.stage.inputCount === '0' || choices.length > 0}
-            onClick={() => void visit.freezeSelection()}
+            onClick={(event) => {
+              capture(event.currentTarget);
+              void visit.freezeSelection();
+            }}
           >
             {copy.freeze}
           </Button>

@@ -107,6 +107,7 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
   const { source } = session();
   const started = Promise.withResolvers<void>();
   const loseReply = Promise.withResolvers<void>();
+  const advanced = Promise.withResolvers<void>();
   const calls: { input: ReleaseRequest; signal: AbortSignal; csrf: string }[] = [];
   const native: ReleaseTransport = {
     readOwn: async () => ({ ok: true, value: owner }),
@@ -117,7 +118,8 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
         await loseReply.promise;
         return releaseUnknown();
       }
-      return { ok: true, value: progress(input.stageId) };
+      if (input.kind === 'advance') advanced.resolve();
+      return { ok: true, value: progress(input.stageId, input.kind === 'advance' ? 3 : 0) };
     },
   };
   const props = { source, accountId: owner.viewer.accountId, csrfToken: 'csrf', locale: 'en' as const, native };
@@ -152,7 +154,7 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
   const button = (name: string) => getByRole(container, 'button', { name });
   try {
     await act(async () => render());
-    await act(async () => button(releaseCopy.en.confirm).click());
+    expect(queryByRole(container, 'button', { name: releaseCopy.en.refresh })).toBeNull();
     await act(async () => {
       button(releaseCopy.en.start).click();
       await started.promise;
@@ -177,25 +179,29 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
       },
     });
     expect(first.signal.aborted).toBe(false);
-    getByRole(container, 'heading', { name: releaseCopy.en.reviewed });
+    getByRole(container, 'heading', { name: releaseCopy.en.review });
 
     await act(async () => loseReply.resolve());
-    await act(async () => button(releaseCopy.en.retry).click());
-    expect(calls).toHaveLength(2);
+    await act(async () => {
+      button(releaseCopy.en.retry).click();
+      await advanced.promise;
+    });
+    expect(calls.map(({ input }) => input.kind)).toEqual(['start', 'start', 'advance']);
     expect(calls[1]!.input).toEqual(first.input);
     expect(calls[1]!.csrf).toBe(first.csrf);
     expect(actions).toEqual([]);
-    button(releaseCopy.en.resume);
+    button(releaseCopy.en.seal);
+    expect(queryByRole(container, 'button', { name: releaseCopy.en.progress })).toBeNull();
 
     await act(async () => window.history.replaceState(window.history.state, '', book));
     expect(actions).toEqual(['REPLACE']);
-    expect(calls).toHaveLength(2);
-    button(releaseCopy.en.confirm);
+    expect(calls).toHaveLength(3);
+    button(releaseCopy.en.start);
 
     const other = id(80);
     await act(async () => window.history.replaceState(window.history.state, '', `${book}&stageId=${other}`));
     expect(calls.at(-1)!.input).toMatchObject({ kind: 'progress', stageId: other, expectedViewer: owner.viewer });
-    expect(queryByRole(container, 'heading', { name: releaseCopy.en.reviewed })).toBeNull();
+    expect(queryByRole(container, 'heading', { name: releaseCopy.en.review })).toBeNull();
     await act(async () => window.history.replaceState(window.history.state, '', '/'));
     await act(async () => window.history.replaceState(window.history.state, '', located));
     expect(calls.at(-1)!.input).toMatchObject({
@@ -203,7 +209,7 @@ test('the mounted preparation keeps its reviewed Start through its own route upd
       stageId: first.input.stageId,
       expectedViewer: owner.viewer,
     });
-    expect(queryByRole(container, 'heading', { name: releaseCopy.en.reviewed })).toBeNull();
+    expect(queryByRole(container, 'heading', { name: releaseCopy.en.review })).toBeNull();
   } finally {
     loseReply.resolve();
     stop();
@@ -229,7 +235,10 @@ test('native transport replays a lost step, remount resumes its stage, pause bou
     const key = new Headers(init?.headers).get('idempotency-key')!;
     calls.push({ url, body, key, signal: init?.signal });
     const replay = receipts.get(key);
-    if (replay) return Response.json(replay, { status: url.endsWith(':prepareRelease') ? 202 : 200 });
+    if (replay) {
+      if (url.endsWith(':advance')) pauseAfterAdvance?.();
+      return Response.json(replay, { status: url.endsWith(':prepareRelease') ? 202 : 200 });
+    }
     if (url.endsWith(':prepareRelease')) stored = progress(body.stageId);
     else if (url.endsWith(':advance')) stored = progress(stored!.stageId, ++milestone);
     else if (url.endsWith(':seal')) stored = progress(stored!.stageId, 4);
@@ -247,26 +256,23 @@ test('native transport replays a lost step, remount resumes its stage, pause bou
   const locate = mock((_stage: string | null) => {});
   const options = { owner, source: identity.source, csrfToken: 'private-csrf', locale: 'en' as const, native, locate };
   const visit = new HostedReleasePreparationVisit(options);
-  visit.confirmReview();
   expect(calls).toHaveLength(0);
   await visit.start();
   const started = visit.snapshot();
   expect(started).toMatchObject({
-    phase: 'paused',
+    phase: 'unknown',
     review: { expectedRevisionId: id(4), expectedPublicationId: id(5) },
   });
   const stageId = started.kind === 'active' ? started.stageId! : '';
   expect(stageId.slice(24, 28)).toBe('12ab');
   expect(locate).toHaveBeenLastCalledWith(stageId);
   expect(calls[0]!.body).toEqual({ stageId, mode: 'whole', expectedRevisionId: id(4), expectedPublicationId: id(5) });
-  const running = visit.resume();
   await visit.resume();
-  await running;
-  expect(visit.snapshot()).toMatchObject({ phase: 'unknown' });
   expect(calls).toHaveLength(2);
   expect(String(calls[1]!.body.stepId).slice(24, 28)).toBe('12ab');
   await visit.refreshReview();
   expect(native.readOwn).not.toHaveBeenCalled();
+  pauseAfterAdvance = visit.pause;
   await visit.retry();
   expect(calls[2]).toMatchObject({ url: calls[1]!.url, body: calls[1]!.body, key: calls[1]!.key });
   expect(visit.snapshot()).toMatchObject({ phase: 'paused', progress: { stage: { state: 'ready' } } });
@@ -410,7 +416,7 @@ test('pausing retires the old advance loop even when a new resume begins immedia
         secondStarted.resolve();
         await secondReply.promise;
       }
-      return { ok: true, value: progress(stageId, advances === 2 ? 3 : 0) };
+      return { ok: true, value: progress(stageId, advances === 2 ? 3 : advances) };
     },
   };
   const visit = new HostedReleasePreparationVisit({
@@ -468,14 +474,13 @@ test('stale, expired and cancelled stages require fresh review; denial and ident
   };
   const options = { owner, source: identity.source, csrfToken: 'csrf', locale: 'en' as const, native };
   const visit = new HostedReleasePreparationVisit(options);
-  visit.confirmReview();
   await visit.start();
   expect(visit.snapshot()).toMatchObject({ phase: 'stale', review: { expectedPublicationId: id(5) } });
   await visit.refreshReview();
-  visit.confirmReview();
   expect(visit.snapshot()).toMatchObject({
-    phase: 'reviewed',
-    review: { expectedRevisionId: id(8), expectedPublicationId: null },
+    phase: 'review',
+    review: null,
+    owner: { item: { headRevisionId: id(8), publicationId: null } },
   });
   status = 403;
   await visit.start();

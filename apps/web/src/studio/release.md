@@ -116,13 +116,14 @@ state and, for revoke, the exact receipt ID. Whole-release preparation is unchan
 ## Private Book release preparation
 
 Choose **Prepare the whole Book** and review the exact draft and latest release record. A record can
-describe a withdrawal. **Use these exact versions** fixes the catalogue, draft and expected release
-for this preparation. Choose **Start whole-draft preparation** or prepare an explicit selection.
-The new stage starts paused. Choose **Resume preparation** to advance through the saved sources.
+describe a withdrawal. Choosing the whole draft or starting a selection binds both displayed versions.
+Whole-draft preparation and freezing a nonempty selection run through native pages in sequence.
 Only a candidate with complete coverage offers **Seal private candidate**. Activation is separate.
 
-**Resume preparation** changes in place to **Pause after this step** so a keyboard user can
-pause while an advance is waiting for its reply. The issued step settles and the loop stops before sending another.
+**Pause after this step** lets an issued step settle before stopping. Resume in place or from
+a reopened stage. A matching retry resumes a previously requested build only after acknowledgement.
+Hidden or offline visits wait between steps. An unchanged public checkpoint pauses the build,
+except while the server advances up to 64 consecutive private gamebook or language pages.
 If the author moves focus while waiting, the phase update preserves that choice.
 An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
 the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.

@@ -1087,7 +1087,6 @@ async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnTyp
     fields['Latest release record'] = publicationId;
   }
   await inspectStudioDetails(review, fields, 'Technical details');
-  await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
   const issuedFrom = stack.kernelRequests().length;
   const started = performance.now();
   await page.getByRole('button', { name: 'Choose chapters across draft pages', exact: true }).click();
@@ -1162,7 +1161,6 @@ async function inspectSealedBook(page: Page, preparation: BookPreparation) {
 
 async function sealSelectedBookPreparation(page: Page, preparation: BookPreparation) {
   await selectedPlacements(page).getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume preparation', exact: true }).click({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click({ timeout: 120_000 });
   const activation = preparedActivation(page);
   await activation
