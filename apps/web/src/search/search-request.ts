@@ -168,7 +168,7 @@ export function gameGenreSelection(params: SearchLoaderDeps) {
   }
 }
 
-// A single work predicate keeps the same anonymous catalogue reader as a public genre.
+// Subject representation is independent of which reader the route must verify.
 // Keep private scopes, other families and extra conditions in normal Discovery admission.
 export function publicCatalogueFilter(params: SearchLoaderDeps) {
   const types = singleTypePredicate(params);

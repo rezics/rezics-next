@@ -507,7 +507,8 @@ test('the public visual novel release condition advances past an empty checked w
       ({
         subjects: {
           $search: {
-            async post(body: unknown) {
+            async post(body: unknown, options: { headers: Record<string, string> }) {
+              expect(options.headers.authorization).toBe('granted-reader');
               bodies.push(body);
               return { status: 200, data: { subjects: [], next: 'later', as_of: discoveryExample.as_of } };
             },
@@ -516,8 +517,9 @@ test('the public visual novel release condition advances past an empty checked w
       }) as unknown as KernelClient,
   });
   const condition = { saved: 'visual-novel/releases' };
-  const input = { query: 'April', locale: 'en', facetValues: {}, condition };
-  const context = { signal: new AbortController().signal };
+  const reader = { owner: '["signed-in","granted"]', authorization: 'granted-reader' };
+  const input = { query: 'April', locale: 'en', facetValues: {}, condition, reader: reader.owner };
+  const context = { signal: new AbortController().signal, reader };
   const first = await app.read(validateSearchInput(input), context);
   expect(first).toMatchObject({ recovery: { status: 'ready' }, result: { subjects: [], next: 'later' } });
   expect(bodies).toEqual([
@@ -533,8 +535,8 @@ test('the public visual novel release condition advances past an empty checked w
   const repeated = await app.read(validateSearchInput({ ...input, cursor: 'later' }), context);
   expect(repeated.recovery?.status).toBe('sparse');
   expect(repeated.result).toBeUndefined();
-  // An extra resource, Type or year cannot silently disappear into the public selector.
-  const mixed = await app.read(validateSearchInput({ ...input, type: 'schema:Book' }), context);
+  // Switching account retires a continuation before dispatch.
+  const mixed = await app.read(validateSearchInput({ ...input, cursor: 'later' }), { ...context, reader: guest });
   expect(mixed.recovery?.status).toBe('session');
   expect(bodies).toHaveLength(2);
 });
