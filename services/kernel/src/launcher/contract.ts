@@ -188,6 +188,63 @@ export const extensionHistoryEntry = t.Object(
   },
   closed,
 );
+export const channelName = t.Enum(['stable', 'preview', 'test'] as const);
+export const channelReference = t.Object({ packageId, channel: channelName }, closed);
+const channelTarget = {
+  releaseId,
+  rollout: t.Integer({ minimum: 1, maximum: 100 }),
+  compatibilityNotes: t.String({ minLength: 1, maxLength: 1000, pattern: printable }),
+};
+const channelExpected = {
+  ...channelReference.properties,
+  expectedRevision: t.Integer({ minimum: 0, maximum: 2147483646 }),
+};
+export const channelChange = t.Union([
+  t.Object({ ...channelExpected, action: t.Literal('promote'), ...channelTarget }, closed),
+  t.Object({ ...channelExpected, action: t.Enum(['pause', 'rollback'] as const) }, closed),
+]);
+export const gameChannel = t.Object(
+  {
+    ...channelReference.properties,
+    ...channelTarget,
+    revision: t.Integer({ minimum: 1 }),
+    paused: t.Boolean(),
+    previousReleaseId: t.Optional(releaseId),
+  },
+  closed,
+);
+export type ChannelChange = Static<typeof channelChange>;
+export type GameChannel = Static<typeof gameChannel>;
+export const studioMember = t.Object(
+  {
+    accountId: subjectId,
+    subjectId,
+    publisher: packageFields.publisher,
+    role: t.Enum(['submitter', 'analyst', 'producer', 'remove'] as const),
+  },
+  closed,
+);
+export const studioBinding = t.Object(
+  {
+    ...releaseReference.properties,
+    subjectId,
+    previousSubjectId: t.Union([subjectId, t.Null()]),
+  },
+  closed,
+);
+export const reviewRecord = t.Object(
+  {
+    id: subjectId,
+    decision: t.Enum(['approved', 'bound', 'curated'] as const),
+    reviewedAt: t.String(),
+    subjectId: t.Union([subjectId, t.Null()]),
+    previousSubjectId: t.Union([subjectId, t.Null()]),
+  },
+  closed,
+);
+export type StudioMember = Static<typeof studioMember>;
+export type StudioBinding = Static<typeof studioBinding>;
+
 export const reasonInput = t.Object(
   { reason: t.String({ minLength: 1, maxLength: 1000, pattern: printable }) },
   closed,
@@ -249,6 +306,8 @@ export function launcherRouteSchemas() {
       {
         ...releaseFields,
         compatibility: t.Object({ kind: t.Literal('native-game') }, closed),
+        channel: t.Optional(channelName),
+        changes: t.Optional(t.String({ minLength: 1, maxLength: 2048, pattern: printable })),
         requires: t.Tuple([]),
         provenance: t.Object(
           {
@@ -272,10 +331,18 @@ export function launcherRouteSchemas() {
       closed,
     );
     const catalogueRelease = t.Union([addonRelease, nativeGameRelease, catalogueExtension]);
+    const gameSubmission = t.Object(
+      {
+        package: t.Object({ ...packageFields, kind: t.Literal('native-game'), subjectId }, closed),
+        release: nativeGameRelease,
+      },
+      closed,
+    );
     const publishedRelease = t.Object(
       {
         package: t.Object({ ...packageFields, kind: t.Union([...standardKinds]) }, closed),
         release: t.Union([addonRelease, nativeGameRelease]),
+        submittedBy: t.Optional(subjectId),
       },
       closed,
     );
@@ -286,7 +353,14 @@ export function launcherRouteSchemas() {
     });
     const handoffTicket = t.Object({ ticket }, closed);
     const handoffResolveInput = t.Object({ ...handoffReferenceFields, ticket }, closed);
-    return { catalogueRelease, nativeGameRelease, publishedRelease, handoffTicket, handoffResolveInput };
+    return {
+      catalogueRelease,
+      nativeGameRelease,
+      gameSubmission,
+      publishedRelease,
+      handoffTicket,
+      handoffResolveInput,
+    };
   });
 }
 
@@ -302,6 +376,7 @@ export type LauncherPackage = Static<typeof cataloguePackage>;
 export type LauncherRelease = Static<LauncherRouteSchemas['catalogueRelease']>;
 export type NativeGameRelease = Static<LauncherRouteSchemas['nativeGameRelease']>;
 export type LauncherReleaseReference = Static<typeof releaseReference>;
+export type StudioSubmission = Static<LauncherRouteSchemas['gameSubmission']>;
 export type PublishLauncherRelease = Static<LauncherRouteSchemas['publishedRelease']>;
 export type LauncherHandoffProof = Static<typeof handoffProof>;
 export type LauncherHandoffResolveInput = Static<LauncherRouteSchemas['handoffResolveInput']>;

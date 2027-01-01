@@ -9,6 +9,7 @@ import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useSession } from '../session/query';
 import { useFeatureSlots } from '../shell/feature-slots';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
+import { buildChannel } from './release-choices';
 import { LauncherHandoffButton } from './launcher-handoff-button';
 import type { ProjectReleaseData } from './project-release-data';
 
@@ -68,6 +69,10 @@ function ProjectDownloads({
           <ResourceIdentifier value={release.packageId} label={m.paths_package()} full />
           <ResourceIdentifier value={release.id} label={m.release_fidelity_title()} full />
         </div>
+        <p className="text-sm">
+          {buildChannel(release.channel)} · {release.version}
+        </p>
+        {release.changes && <p className="text-sm">{release.changes}</p>}
         <p id={explanation} className="text-sm text-muted-foreground">
           {m.launcher_download_guidance({ title, version: release.version }, o)}
         </p>

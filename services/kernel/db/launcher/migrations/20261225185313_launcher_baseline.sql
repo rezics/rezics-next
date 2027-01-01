@@ -45,6 +45,8 @@ CREATE TABLE launcher.release (
     revoked_at timestamp with time zone,
     reason text,
     artifact_mirrors jsonb,
+    channel text CHECK (channel IS NULL OR (channel IN ('stable','preview','test') AND artifacts IS NOT NULL)),
+    changes text CHECK (artifacts IS NOT NULL OR changes IS NULL),
     CONSTRAINT release_artifact_kind_check CHECK (
 CASE (compatibility ->> 'kind'::text)
     WHEN 'native-game'::text THEN ((artifact_url IS NULL) AND (artifact_size IS NULL) AND (artifact_sha256 IS NULL) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND
@@ -87,7 +89,47 @@ CREATE TABLE launcher.submission (
     CONSTRAINT submission_pkey PRIMARY KEY (account_id, package_id)
 );
 
+CREATE TABLE launcher.game_channel (
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    channel text NOT NULL CHECK (channel IN ('stable','preview','test')),
+    revision integer NOT NULL CHECK (revision > 0),
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    compatibility_notes text NOT NULL,
+    previous_release_id text COLLATE pg_catalog."C",
+    previous_notes text,
+    rollout integer NOT NULL CHECK (rollout BETWEEN 1 AND 100),
+    paused boolean NOT NULL,
+    changed_at timestamptz NOT NULL,
+    PRIMARY KEY (package_id, channel, revision),
+    FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id),
+    FOREIGN KEY (package_id, previous_release_id) REFERENCES launcher.release(package_id, id),
+    CHECK ((previous_release_id IS NULL) = (previous_notes IS NULL))
+);
+
+CREATE TABLE launcher.studio_member (
+    route integer DEFAULT 0 NOT NULL CHECK (route = 0),
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    publisher text NOT NULL,
+    role text NOT NULL CHECK (role IN ('submitter','analyst','producer')),
+    PRIMARY KEY (account_id, subject_id)
+);
+
+CREATE TABLE launcher.game_review (
+    id uuid PRIMARY KEY,
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    decision text NOT NULL CHECK (decision IN ('approved','bound','curated')),
+    subject_id uuid,
+    previous_subject_id uuid,
+    reviewed_at timestamptz NOT NULL,
+    FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id)
+);
+
 -- Indexes
+CREATE INDEX game_review_history ON launcher.game_review (package_id, release_id, reviewed_at DESC, id DESC);
+CREATE INDEX studio_by_owner ON launcher.studio_member (account_id, route, subject_id);
+
 CREATE INDEX extension_history ON launcher.release (package_id, published_at DESC, id DESC) WHERE (extension IS NOT NULL);
 
 CREATE INDEX package_kind_visible ON launcher.package (kind, id) WHERE (live_count > 0);

@@ -61,6 +61,58 @@ Exact and browse reads expose the same metadata. Handoff tickets bind just the p
 The client reviews actual origins before installing. Kernel makes no requests to the file hosts.
 Signed workbench extensions retain their separate GitHub identity and signature protocol.
 
+## Studio submissions and binding review
+
+Run `bun run studio help` from `packages/launcher-core`. Set `REZICS_API_ORIGIN` to the trusted API
+origin and `REZICS_TOKEN` for authenticated commands. Use a fresh UUID in `REZICS_COMMAND_KEY`
+for each write. Keep the body and key for uncertain retries. These operations use the existing
+`launcher_distribution` gate.
+
+1. A Global curator with `launcher:publish` inspects the public game work or edition, verifies the studio
+   and runs `member MEMBER_JSON`. The file contains `accountId`, `subjectId`, exact `publisher` and
+   `role`. A `submitter` can propose builds, an `analyst` can review aggregates and a `producer` has both
+   capabilities. Use `remove` to revoke the role, including when the Subject is no longer public.
+2. Prepare a native `{ package, release }` with that exact publisher and Subject ID. For multi-file builds
+   use [the game packer](../../../../packages/launcher-core/package.json) and include its output as a platform
+   artifact. `inspect SUBMISSION_JSON` displays the exact card, build ID, provenance, targets, source locations,
+   byte counts and checksums without submitting. `submit SUBMISSION_JSON` uses the member's own
+   `launcher:submit` access. A submission reserves no name and makes no download public.
+3. A different curator reviews the identical file and runs `approve SUBMISSION_JSON ACCOUNT_ID`.
+   This supplies `submittedBy` to the normal publication endpoint. Approval rechecks the role,
+   publisher, Subject visibility and current proposal digest in the publication transaction. Only
+   the last proposal per account and package is eligible for seven days. `audit PACKAGE_ID RELEASE_ID [CURSOR]`
+   lists private approval and binding decisions. Direct curated publications are marked separately.
+4. Find an existing package with `find TITLE_PREFIX [CURSOR]` and inspect `review PACKAGE_ID RELEASE_ID`.
+   To recover an unbound package or correct a mistake, a curator runs `bind BINDING_JSON` with
+   `packageId`, a reviewed `releaseId`, the intended `subjectId` and `previousSubjectId` (null for unbound).
+   The change applies to the whole package. A stale expected binding fails. Metadata and installed bytes
+   remain immutable. Re-read the package and the old and new Subject lists before issuing a new handoff.
+
+## Staged releases
+
+An immutable native release can declare its original `channel` (`stable`, `preview` or `test`) and up to
+2,048 characters of `changes`. An omitted original channel means stable. Curators can later recommend
+the same exact build on several channels. Public metadata is visible to all catalogue readers.
+Test and preview are voluntary update groups, unsuitable for confidential builds.
+
+Read `bun run studio channel PACKAGE_ID test` or `GET /v1/launcher/packages/{packageId}/channels/test`.
+A missing pointer returns 404. Before promotion inspect the exact build, note save and mod compatibility
+and check the current revision. With the Global publication grant run `bun run studio change CHANNEL_JSON`
+to POST to `/v1/launcher/studio/channels`. For example, after a good release at revision 1, stage 10%:
+
+```json
+{"packageId":"studio.game","channel":"test","action":"promote","expectedRevision":1,"releaseId":"build-27","rollout":10,"compatibilityNotes":"Back up saves. Update mods for map format 2."}
+```
+
+Start an unconfigured lane at revision 0. A percentage is an integer from 1 through 100. Clients compare
+a stable installation bucket against that percentage within the chosen lane. A failed rollout can be
+paused with `{"packageId":"studio.game","channel":"test","action":"pause","expectedRevision":2}`.
+Use `rollback` at revision 3 to restore the previous live build and its notes. Increasing the percentage
+for the same target and pausing both preserve that fallback. A retired current release reads as paused.
+Each change appends one revision, and a stale edit fails. Lookup seeks one revision and at most two
+exact releases. Rollback leaves the failed build available for inspection and never changes another
+lane or removes a local installation. Withdraw a broken download separately.
+
 ## Publish a workbench extension
 
 An author and a curator use the [registry CLI](../../../../packages/launcher-core/src/registry-cli.ts).

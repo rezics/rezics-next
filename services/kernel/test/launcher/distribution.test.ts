@@ -457,6 +457,118 @@ test('hands off the exact published build with a direct platform grant and resol
   }
 }, 120_000);
 
+test('a studio proposes only its authorized game and a curator repairs an unbound package by exact build', async () => {
+  const { send, accounts } = fixture;
+  await status(await send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
+  async function subject(type: string) {
+    return (
+      await status(
+        await send('steward', 'POST', '/v1/subjects', {
+          type,
+          labels: { en: 'Lantern Coast' },
+        }),
+        201,
+      )
+    ).subject.id as string;
+  }
+  const game = await subject('schema:VideoGame');
+  const edition = await subject('wd:Q20631656');
+  const packageId = label + '.coast';
+  const card = { ...pkg, id: packageId, kind: 'native-game', title: 'Lantern Coast', publisher: 'Coast Studio' };
+  const release = {
+    packageId,
+    id: 'first',
+    version: '1',
+    compatibility: { kind: 'native-game' },
+    requires: [],
+    provenance: { repository: 'https://github.com/example/coast', commit: 'c'.repeat(40), license: 'MIT' },
+    artifacts: [
+      { platform: 'linux', arch: 'x64', url: 'https://example.test/coast', size: 123, sha256: 'a'.repeat(64) },
+    ],
+  };
+  const path = collection + '/' + packageId + '/releases';
+  const studio = '/v1/launcher/studio/';
+  await status(await send('steward', 'POST', path, { package: card, release }), 201);
+  const binding = { packageId, releaseId: release.id, subjectId: edition, previousSubjectId: null };
+  await status(await send('outsider', 'POST', studio + 'bindings', binding), 403);
+  await status(await send('steward', 'POST', studio + 'bindings', binding), 200);
+  await status(await send('steward', 'POST', studio + 'bindings', { ...binding, subjectId: game }), 409);
+  const subjectPackages = async (id: string) =>
+    (await status(await send('anonymous', 'GET', collection + '?kind=native-game&subjectId=' + id), 200)).items;
+  expect(await subjectPackages(edition)).toEqual([{ ...card, subjectId: edition }]);
+  await status(
+    await send('steward', 'POST', studio + 'bindings', { ...binding, previousSubjectId: edition, subjectId: game }),
+    200,
+  );
+  expect(await subjectPackages(edition)).toEqual([]);
+  expect(await subjectPackages(game)).toEqual([{ ...card, subjectId: game }]);
+  const proposal = {
+    package: { ...card, subjectId: game },
+    release: { ...release, id: 'second', channel: 'test', changes: 'New saves require updated mods.' },
+  };
+  const member = { subjectId: game, accountId: accounts.outsider, role: 'submitter', publisher: card.publisher };
+  await status(await send('steward', 'POST', studio + 'members', member), 200);
+  await status(
+    await send('outsider', 'POST', studio + 'submissions', { ...proposal, package: { ...card, subjectId: edition } }),
+    403,
+  );
+  await status(await send('outsider', 'POST', studio + 'submissions', proposal), 201);
+  const approved = { ...proposal, submittedBy: accounts.outsider };
+  await status(
+    await send('steward', 'POST', path, { ...approved, release: { ...proposal.release, version: 'changed' } }),
+    409,
+  );
+  await status(await send('steward', 'POST', studio + 'members', { ...member, role: 'remove' }), 200);
+  await status(await send('steward', 'POST', path, approved), 403);
+  await status(await send('steward', 'POST', studio + 'members', member), 200);
+  await status(await send('steward', 'POST', path, approved), 201);
+  const audit = path + '/second/reviews';
+  await status(await send('outsider', 'GET', audit), 403);
+  expect((await status(await send('steward', 'GET', audit), 200)).items).toMatchObject([
+    { decision: 'approved', subjectId: game },
+  ]);
+  const update = (input: Record<string, unknown>) =>
+    send('steward', 'POST', studio + 'channels', { packageId, channel: 'test', ...input });
+  const baseline = {
+    action: 'promote',
+    expectedRevision: 0,
+    releaseId: 'first',
+    compatibilityNotes: 'Original saves and mods.',
+    rollout: 100,
+  };
+  await status(await update({ ...baseline, channel: 'stable' }), 200);
+  await status(await update(baseline), 200);
+  await status(await update({ ...baseline, expectedRevision: 1, releaseId: 'absent' }), 404);
+  const gradual = {
+    ...baseline,
+    expectedRevision: 1,
+    releaseId: 'second',
+    compatibilityNotes: 'Back up saves and update mods.',
+    rollout: 10,
+  };
+  expect(await status(await update(gradual), 200)).toMatchObject({ rollout: 10, previousReleaseId: 'first' });
+  await status(await update(gradual), 409);
+  expect(await status(await update({ action: 'pause', expectedRevision: 2 }), 200)).toMatchObject({
+    paused: true,
+    previousReleaseId: 'first',
+  });
+  const readChannel = async (channel: string) =>
+    status(await send('anonymous', 'GET', collection + '/' + packageId + '/channels/' + channel), 200);
+  expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', revision: 1, paused: false });
+  await status(await update({ action: 'rollback', expectedRevision: 3 }), 200);
+  expect(await readChannel('test')).toMatchObject({
+    releaseId: 'first',
+    revision: 4,
+    rollout: 100,
+    paused: false,
+    compatibilityNotes: baseline.compatibilityNotes,
+  });
+  expect(await status(await send('anonymous', 'GET', path + '/second'), 200)).toEqual(proposal.release);
+  await status(await send('steward', 'POST', path + '/first:withdraw'), 200);
+  expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', paused: true });
+  await status(await update({ ...baseline, expectedRevision: 4 }), 404);
+}, 120_000);
+
 test('cursor pages use title order and exact release order and reject reuse under a different query', async () => {
   // Seed released fixture facts directly to exercise growth without introducing an HTTP batch publisher.
   const entries = 33;

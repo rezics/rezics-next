@@ -22,7 +22,7 @@ export type BuildResults =
   | {
       state: 'releases';
       project: Package;
-      items: { id: string; version: string; targets: string[] }[];
+      items: { id: string; version: string; channel: 'test' | 'preview' | 'stable'; targets: string[] }[];
       next: string | null;
     }
   | { state: 'published'; data: ProjectReleaseData }
@@ -138,6 +138,7 @@ export async function readProjectBuilds(
         {
           id: release.id,
           version: release.version,
+          channel: release.channel ?? ('stable' as const),
           targets: release.artifacts.map(
             ({ platform, arch }) => `${platform === 'win32' ? 'Windows' : 'Linux'} ${arch}`,
           ),

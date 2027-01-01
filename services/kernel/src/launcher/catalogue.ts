@@ -1,3 +1,6 @@
+import activeChannel from './channel-current.sql';
+import type { GameChannel } from './contract.ts';
+import gameReviews from './game-review-history.sql';
 import type { AccessCheck } from '../request/access.ts';
 import extensionStatus from './extension-status.sql';
 import extensionHistory from './extension-history.sql';
@@ -278,6 +281,63 @@ export function listExtensionReports(
         createdAt: row.created_at,
       })),
       nextCursor: rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.report_id]) : null,
+    };
+  });
+}
+
+export function listGameReviews(
+  config: ReadConfig,
+  check: AccessCheck,
+  packageId: string,
+  releaseId: string,
+  cursor: string | undefined,
+  deadline: number,
+) {
+  const scope = JSON.stringify(['launcher-reviews', packageId, releaseId]);
+  const values = cursorValues<[string, string]>(config.tokens, scope, cursor, 2);
+  return read(config, deadline, async (db) => {
+    if (!(await check(db))) throw new ProblemError('forbidden');
+    const rows = await gameReviews.run(db, {
+      package_id: packageId,
+      release_id: releaseId,
+      after_time: values?.[0] ?? 'infinity',
+      after_id: values?.[1] ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      limit: LAUNCHER_PAGE_SIZE + 1,
+    });
+    const page = rows.slice(0, LAUNCHER_PAGE_SIZE);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        id: row.id,
+        decision: row.decision as 'curated' | 'bound' | 'approved',
+        subjectId: row.subject_id,
+        previousSubjectId: row.previous_subject_id,
+        reviewedAt: row.reviewed_at,
+      })),
+      nextCursor:
+        rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.reviewed_at, last.id]) : null,
+    };
+  });
+}
+
+export function getGameChannel(
+  config: ReadConfig,
+  packageId: string,
+  channel: GameChannel['channel'],
+  deadline: number,
+): Promise<GameChannel> {
+  return read(config, deadline, async (db) => {
+    const row = await activeChannel.run(db, { package_id: packageId, channel });
+    if (!row) throw concealed();
+    return {
+      packageId,
+      channel,
+      revision: row.revision,
+      releaseId: row.release_id,
+      compatibilityNotes: row.compatibility_notes,
+      paused: row.paused || row.retired,
+      rollout: row.rollout,
+      ...(row.previous_live && row.previous_release_id ? { previousReleaseId: row.previous_release_id } : {}),
     };
   });
 }
