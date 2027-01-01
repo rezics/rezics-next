@@ -1437,7 +1437,7 @@ function GameWorkspace({
         />
       ),
     },
-    { id: 'clips', label: 'Clips', content: <LocalClips key={instance.id} instance={instance} /> },
+    { id: 'clips', label: t('Clips', '片段', '片段'), content: <LocalClips key={instance.id} instance={instance} /> },
     {
       id: 'atlas',
       label: 'Atlas',

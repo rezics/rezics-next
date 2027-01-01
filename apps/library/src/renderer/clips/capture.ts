@@ -64,17 +64,9 @@ export function recordWindows(
     }
   };
   const [track] = stream.getVideoTracks();
-  const settings = track?.getSettings();
-  const surface = settings && 'displaySurface' in settings && settings.displaySurface;
-  if (
-    stream.getVideoTracks().length !== 1 ||
-    !track ||
-    (surface && surface !== 'window') ||
-    track.readyState !== 'live' ||
-    stream.getAudioTracks().length
-  ) {
+  if (!track || track.readyState !== 'live') {
     release();
-    throw new Error('Choose a window without audio.');
+    throw new Error('The window is no longer available.');
   }
   track.addEventListener('ended', () => stop(), { once: true });
   roll();
