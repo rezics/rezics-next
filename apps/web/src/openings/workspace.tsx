@@ -21,7 +21,7 @@ import { Editor } from './editor';
 import { RequestEditor } from './participant';
 import { action, href, line, link, OpeningLink, type Actions, type Address } from './shared';
 
-type Pending = { command: OpeningCommand; key: string; saved?: (() => void) | undefined };
+type Pending = { command: OpeningCommand; key: string; saved?: (() => void) | undefined; duplicate?: ((id: string) => void) | undefined };
 const Standing = lazy(() => import('./standing'));
 const Studio = lazy(() => import('../openings-studio'));
 
@@ -178,6 +178,10 @@ function Workspace({
       if (!current()) return;
       setRetry(undefined);
       if (!result.ok) {
+        if (result.duplicateStandingId && request.duplicate) {
+          request.duplicate(result.duplicateStandingId);
+          return;
+        }
         // A linked catalogue entry can disappear between lookup and save.
         // Keep the editable fields available so the author can choose another entry.
         setError(edit && result.reason === 'missing' ? 'invalid' : result.reason);
@@ -210,8 +214,8 @@ function Workspace({
     }
   }
 
-  const send: Actions['send'] = (command, saved) => {
-    if (!locked) void run({ command, key: crypto.randomUUID(), saved });
+  const send: Actions['send'] = (command, saved, duplicate) => {
+    if (!locked) void run({ command, key: crypto.randomUUID(), saved, duplicate });
   };
   function refresh() {
     setError(undefined);

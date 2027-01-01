@@ -304,7 +304,6 @@ export default function Standing({ page, search, restart, send, locked }: Props)
       <StandingEditor
         subjectId={search.subjectId}
         saved={saved}
-        known={page.standingRequests ?? []}
         send={send}
         locked={locked}
       />

@@ -21,6 +21,7 @@ import { activeAccounts, missing, publicIds, subjectIds, type OpeningConfig, typ
 import { matchingOffer, type Supply } from './matching.ts';
 import { target } from './offers.ts';
 import conflictsSql from './conflicts.sql';
+import duplicateSql from './duplicate.sql';
 import getSql from './get.sql';
 import listSql from './list.sql';
 import offersSql from './offers.sql';
@@ -52,6 +53,22 @@ function project(row: Saved, visible: Set<string>): StandingRecord {
     revision: row.revision,
     ...(visible.has(row.preferences.subjectId) ? { preferences: row.preferences } : {}),
   };
+}
+
+export async function duplicateStandingId(
+  config: OpeningConfig,
+  account_id: string,
+  preferences: StandingPreferences,
+  deadline: number,
+) {
+  const row = await withBoundedReadOnlyTransaction(config.pool, deadline, async (db) => {
+    await partitionReadClient(db, 0);
+    if (!(await activeAccounts(db, [account_id])).has(account_id)) throw new ProblemError('forbidden');
+    const params = { account_id, ...target(preferences) };
+    const result = await db.query<{ id: string }>(duplicateSql.sql, nativeQueryValues(duplicateSql, params));
+    return result.rows[0];
+  });
+  if (row && (await publicIds(config, [preferences.subjectId], deadline)).has(preferences.subjectId)) return row.id;
 }
 
 async function conflicts(db: AccessClient, account_id: string, candidates: Candidate[]) {

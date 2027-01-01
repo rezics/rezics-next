@@ -25,6 +25,9 @@ version label as the venue. “IMAX 15/70” and “IMAX digital” describe dif
 - Your ceiling is the most you would consider **per seat**. Leave the bid empty to offer
   the posted price. Enter a bid only if you want to offer that exact amount for each seat.
 
+If you already saved that version in the region, choose **Review request** to open the
+existing request in a new tab. Compare dates and price before editing. Your draft stays open.
+
 Return to the saved request to see compatible listings. A venue may be gathering interest
 before posting dates. Review the proposed destination, price and version. Moving the
 request enters **one** venue's pool and removes that private saved request. A stale match

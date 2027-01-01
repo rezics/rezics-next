@@ -1,8 +1,6 @@
 import {
   hasOpeningTime,
   isStandingPreferences,
-  standingRegionKey,
-  standingVersionKey,
   type StandingPreferences,
   type StandingRecord,
 } from '@rezics/openings';
@@ -20,6 +18,7 @@ import {
   Amount,
   grid,
   help,
+  href,
   OpeningLink,
   line,
   link,
@@ -31,19 +30,9 @@ import {
   type Address,
 } from '../shared';
 
-type Props = Actions & { subjectId?: string | undefined; saved?: StandingRecord | undefined; known: StandingRecord[] };
+type Props = Actions & { subjectId?: string | undefined; saved?: StandingRecord | undefined };
 
-function existing(rows: StandingRecord[], next: StandingPreferences) {
-  return rows.find(
-    ({ preferences: p }) =>
-      p &&
-      p.subjectId === next.subjectId &&
-      standingRegionKey(p.region) === standingRegionKey(next.region) &&
-      standingVersionKey(p.experienceVersion) === standingVersionKey(next.experienceVersion),
-  );
-}
-
-export function StandingEditor({ subjectId, saved, known, send, locked }: Props) {
+export function StandingEditor({ subjectId, saved, send, locked }: Props) {
   const initial = saved?.preferences;
   const chosen = initial?.subjectId ?? subjectId;
   const labels = useSubjectLabels(chosen ? [chosen] : []);
@@ -96,11 +85,7 @@ export function StandingEditor({ subjectId, saved, known, send, locked }: Props)
     if (preferences.bid !== undefined && preferences.bid > preferences.ceiling) return setError(m.opening_bid_cap());
     if (!isStandingPreferences(preferences)) return setError(m.opening_invalid());
     if (!hasOpeningTime(preferences, Date.now())) return setError(m.opening_standing_elapsed());
-    const prior = existing(known, preferences);
-    if (prior && saved?.standingId !== prior.standingId) {
-      setDuplicate(prior.standingId);
-      return;
-    }
+    setDuplicate(undefined);
     send(
       {
         kind: 'saveStanding',
@@ -108,6 +93,7 @@ export function StandingEditor({ subjectId, saved, known, send, locked }: Props)
         ...(saved ? { standingId: saved.standingId, revision: saved.revision } : {}),
       },
       departure.release,
+      setDuplicate,
     );
   }
 
@@ -200,9 +186,10 @@ export function StandingEditor({ subjectId, saved, known, send, locked }: Props)
         {duplicate && (
           <div role="alert" className={line}>
             {m.opening_standing_duplicate()}
-            <OpeningLink className={link} search={{ edit: 'standing', standingId: duplicate }}>
-              {m.opening_edit()}
-            </OpeningLink>
+            <a className={link} href={href({ view: 'standing', standingId: duplicate })} target="_blank" rel="noopener noreferrer">
+              {m.lifecycle_review()}
+            </a>
+            <span className={help}>{m.guide_new_tab()}</span>
           </div>
         )}
         <div className={line}>
