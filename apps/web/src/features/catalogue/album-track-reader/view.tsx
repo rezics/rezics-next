@@ -1,3 +1,4 @@
+import { emptyPartNext, readPartWindows } from '../part-windows';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
 import { IdentifierDetail, ResourceIdentifier } from '../../../resource-identifier';
@@ -122,6 +123,8 @@ export function AlbumTrackWindow({
   const hasAcceptedAddress = useRef(!!initial?.ok);
   const pending = useRef<AlbumTrackAddress>(initialAddress);
   const pendingIsPrevious = useRef(false);
+  const pendingFirst = useRef(false);
+  const active = useRef<AbortController | null>(null);
   const keyboardSelection = useRef(false);
   const inspectionHeadingId = `${inspectionId}-heading`;
 
@@ -137,17 +140,41 @@ export function AlbumTrackWindow({
     trigger?: HTMLButtonElement,
     keyboard = false,
     isPrevious = false,
+    seed?: AlbumTrackRead,
   ) => {
     if (!mounted.current || !current() || inFlight.current) return;
     inFlight.current = true;
     const turn = ++sequence.current;
+    const first = !address.cursor || (address === pending.current && pendingFirst.current);
+    pendingFirst.current = first;
     pending.current = address;
     pendingIsPrevious.current = isPrevious;
     setBusy(true);
     setFailure(undefined);
     let result: AlbumTrackRead;
     try {
-      result = await transport(address);
+      active.current = new AbortController();
+      const batch = await readPartWindows({
+        start: address,
+        seed,
+        signal: active.current.signal,
+        current: () => mounted.current && current() && turn === sequence.current,
+        exact:
+          isPrevious ||
+          (route.address.expectedRevision !== undefined &&
+            route.address.cursor === address.cursor &&
+            address.expectedRevision === route.address.expectedRevision),
+        prior: address.cursor && !isPrevious ? [...trail.prior, acceptedAddress.current.cursor] : [],
+        read: transport,
+        matches: (page, address) =>
+          !page.ok ||
+          (page.album.id === address.id &&
+            (address.expectedRevision === undefined ||
+              (address.expectedRevision === page.album.revision && address.expectedDigest === page.album.digest))),
+        pin: (page) => (page.ok ? { expectedRevision: page.album.revision, expectedDigest: page.album.digest } : {}),
+      });
+      result = batch.value;
+      pending.current = address = batch.address;
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
@@ -159,9 +186,11 @@ export function AlbumTrackWindow({
       const previous = acceptedAddress.current;
       const sameStream = hasAcceptedAddress.current && previous.stream === nextAddress.stream;
       setTrail((trail) =>
-        sameStream && nextAddress.cursor
-          ? advanceTrail(trail, previous.cursor, nextAddress.cursor, isPrevious ? 'previous' : 'next')
-          : startTrail(nextAddress.cursor),
+        first && !isPrevious
+          ? startTrail(undefined)
+          : sameStream && nextAddress.cursor
+            ? advanceTrail(trail, previous.cursor, nextAddress.cursor, isPrevious ? 'previous' : 'next')
+            : startTrail(nextAddress.cursor),
       );
       acceptedAddress.current = nextAddress;
       hasAcceptedAddress.current = true;
@@ -195,8 +224,11 @@ export function AlbumTrackWindow({
   useEffect(() => {
     mounted.current = true;
     if (!initial) void read(route.address);
+    else if (route.address.expectedRevision === undefined && emptyPartNext(initial))
+      void read(initialAddress, undefined, false, false, initial);
     return () => {
       mounted.current = false;
+      active.current?.abort();
       inFlight.current = false;
       sequence.current++;
     };

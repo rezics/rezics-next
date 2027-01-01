@@ -12,7 +12,13 @@ export const examplePart = '00000000-0000-4000-8000-00000000a204';
 const exampleSecondPart = '00000000-0000-4000-8000-00000000a205';
 export const exampleArtist = '00000000-0000-4000-8000-00000000a206';
 export const exampleAddress: AlbumTrackAddress = { id: exampleAlbum, context: candidateContext };
-export type AlbumTrackExample = 'admitted' | 'unconfigured' | 'empty' | 'withheld' | 'continuation-unavailable';
+export type AlbumTrackExample =
+  | 'sparse'
+  | 'admitted'
+  | 'unconfigured'
+  | 'empty'
+  | 'withheld'
+  | 'continuation-unavailable';
 
 /** Source examples supply a configured Release explicitly. They do not publish a native music vocabulary. */
 export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', locale = 'en') {
@@ -139,7 +145,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
         : [native(exampleRecording, 1, '2'), native(exampleOtherRecording, 2, '1'), native(exampleRecording, 3, '1')],
     count: { value: 4, exact: false },
     freshness: { consistency: 'eventual', target_seconds: 10, caught_up: false },
-    next: 'opaque:album/next',
+    next: scenario === 'sparse' ? 'opaque:album/empty' : 'opaque:album/next',
   };
   const last: Members = {
     collection,
@@ -164,6 +170,8 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
         if (scenario === 'withheld') return json({}, 403);
         if (status !== undefined) return json({}, status);
         if (response) return json(response);
+        if (scenario === 'sparse' && url.searchParams.get('cursor') === 'opaque:album/empty')
+          return json({ ...last, members: [], next: 'opaque:album/next' });
         if (url.searchParams.has('cursor')) return continuationAvailable ? json(last) : json({}, 503);
         return json(first);
       }

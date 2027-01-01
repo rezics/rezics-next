@@ -245,7 +245,8 @@ function ArcWindow({
   };
   // At the second page Previous already leads to the start of this stream.
   const restart =
-    windowRead.previous?.cursor || (!windowRead.previous && (windowRead.accepted?.address.cursor || !page?.caughtUp));
+    windowRead.previous?.cursor ||
+    (!windowRead.previous && ((windowRead.rank !== 1 && windowRead.accepted?.address.cursor) || !page?.caughtUp));
   const isCurrent = () => current() && episode.current();
 
   useLayoutEffect(() => {

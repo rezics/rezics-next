@@ -51,7 +51,9 @@ The list keeps supplied order, position and slot qualifiers, without treating a 
 An unavailable request names whether retry rereads Previous, continues Next or starts the requested stream; the
 accepted stream remains labelled separately so a failed stream switch cannot relabel the visible occurrences.
 
-Next and Previous replace the single accepted body. Previous rereads the exact prior Subject/Context/stream/direction
+A caught-up empty stream page can follow up to three [advancing cursors](../part-windows.ts) within the
+same edition and revision. Explicit returns and Previous stay at the chosen address. Only the final address
+of each turn enters the reading history. Next and Previous replace the single accepted body. Previous rereads the exact prior Subject/Context/stream/direction
 and opaque cursor, retaining at most eight prior addresses. An unavailable operation keeps the accepted window,
 selected occurrence and exact pending operation; retrying Previous consumes its address only on success. Invalid or
 withheld results retire the entire window and its controls. Empty continued, exhausted, stale, unsupported, failed and
@@ -85,10 +87,11 @@ unavailable. Retention is one accepted response, its exact address, one pending 
 previous addresses, one selected holder/assertion key and one keyboard origin. No prior body or accumulated target
 set is retained. An address has two 36-byte UUIDs, up to 256 stream units and 4,096 cursor units: at most 26,230
 serialized UTF-8 JSON bytes, accounting for six-byte JSON escapes. Eight prior addresses add at most 209,840 bytes.
-The complete navigation envelope (accepted, eight prior and pending addresses plus keys, separators and operation)
-is at most 262,377 bytes. The selected 73-character holder/assertion key adds 75 serialized bytes. Composed with
+A failed continuation can keep a revision number and a digest of up to 128 UTF-16 units for the pending retry.
+Allow another 1,024 bytes for these two fields with escaped values. The complete navigation envelope (accepted,
+eight prior and pending addresses plus keys, separators and operation) is at most 263,401 bytes. The selected 73-character holder/assertion key adds 75 serialized bytes. Composed with
 the 4,194,304-byte Release, 2,097,152-byte Subject and 2,686,976-byte page, retained source/navigation/selection
-payload is at most 9,240,884 bytes. Derived facts, labels and selected rows refer to that one accepted body and
+payload is at most 9,241,908 bytes. Derived facts, labels and selected rows refer to that one accepted body and
 bounded definitions; this serialized payload accounting is not a JavaScript heap estimate. Runtime projections,
 serialization, DOM and transport allocations add memory. Work is O(Release metadata + admitted subject/page bytes),
 independent of total catalogue size; producer transport allocation precedes the consumer's bounds.
