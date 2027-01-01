@@ -2183,6 +2183,7 @@ function SubjectLibrarySlotView({
       viewer={data.provenance.viewer}
       choice={{
         subjectId: subject.id,
+        subjectType: subject.type,
         assignments: labels,
         panel: assetWish
           ? {

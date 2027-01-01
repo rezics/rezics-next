@@ -63,10 +63,18 @@ export async function wishlistPrices(client: KernelClient, signal?: AbortSignal)
   if (!label.data || label.error) throw new Error('Wishlist unavailable.');
   const labelId = label.data.labels[0]?.id;
   if (!labelId) return { labelId: null, prices: [] as WishPrice[] };
+  // Retain only the shop's bounded candidate set, even for a very large personal label.
+  const initial = await client.assetShop.get({ query: {}, fetch });
+  if (!initial.data || initial.error) throw new Error('Shop unavailable.');
+  const candidates = new Set(initial.data.offers.flatMap((offer) => [offer.productId, offer.targetId]));
   const subjects = new Set<string>();
   let cursor: string | null = null;
   type PageResult = Awaited<ReturnType<KernelClient['libraryLabelAssignments']['get']>>;
-  for (let i = 0; i < 20; i++) {
+  let checkpoint: string | null = null;
+  let distance = 0;
+  let stride = 1;
+  while (subjects.size < candidates.size) {
+    signal?.throwIfAborted();
     const result: PageResult = await client.libraryLabelAssignments.get({
       query: { view: 'FULL', labelId, limit: 100, ...(cursor ? { cursor } : {}) },
       fetch,
@@ -74,15 +82,29 @@ export async function wishlistPrices(client: KernelClient, signal?: AbortSignal)
     const page: PageResult['data'] = result.data;
     if (!page || result.error) throw new Error('Cannot read this wishlist. Review Library access.');
     for (const entry of page.assignments) {
-      if (entry.labelId === labelId && 'subject' in entry && entry.subject?.id === entry.subjectId)
+      if (
+        entry.labelId === labelId &&
+        candidates.has(entry.subjectId) &&
+        'subject' in entry &&
+        entry.subject?.id === entry.subjectId
+      )
         subjects.add(entry.subjectId);
     }
+    if (page.next === null) break;
+    // A loop must fail explicitly. Check exponentially spaced checkpoints in constant space.
+    if (!page.next || page.next === cursor || page.next === checkpoint) throw new Error('Wishlist cursor repeated.');
     cursor = page.next;
-    if (!cursor) break;
+    if (++distance === stride) {
+      checkpoint = cursor;
+      stride *= 2;
+      distance = 0;
+    }
   }
-  if (cursor) throw new Error('Wishlist exceeds the 20-page observation limit.');
   if (!subjects.size) return { labelId, prices: [] as WishPrice[] };
   const portfolio = await client.assetShop.get({ query: {}, fetch });
   if (!portfolio.data || portfolio.error) throw new Error('Shop unavailable.');
+  const current = await client.libraryLabels.get({ query: { purpose: 'wishlist' }, fetch });
+  if (!current.data || current.error || current.data.labels[0]?.id !== labelId)
+    throw new Error('Wishlist changed. Start a new observation.');
   return { labelId, prices: wishRows(portfolio.data, [...subjects], new Date().toISOString()) };
 }

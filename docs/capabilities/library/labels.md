@@ -85,6 +85,34 @@ A concurrent replacement stays independent and receives none of the old assignme
 The [price watcher](../../../examples/assets/SHOP.md#watch-wish-list-prices) reads the same label under
 the owner's current disclosure rules. Prices and purchase history stay outside the label.
 
+### Device alerts
+
+On an exact Game, Release or asset open the wish controls and **Alerts on this device**.
+A [rule](../../../apps/web/src/library/wish-alerts/rules.ts) belongs to the signed-in reader in
+this browser. Preview it before subscribing. A wish, a play state and a rule can each exist
+independently. Removing one leaves the others alone. To change the check interval, cancel an
+alert or remove a delivered result, open **Inbox** on the same device.
+
+- **Release** requires a cited full stage. **Demo** needs its own cited stage. Check inclusive
+  UTC days on that release. A full release without an explicit start can use its exact publication
+  day. An undated demo cannot establish current availability. Access terms still apply.
+- **Language pack** requires a Package Release of that kind, declaring the selected language
+  and an explicit compatibility or distribution link to the chosen Game or Release.
+- **Price** matches a current unowned offer, including the exact target, license, version,
+  contents, dependencies, settlement asset and scale. The limit includes equality and scheduled
+  reductions. A new license needs a new rule. The current shop offers no regional evidence.
+  Never infer a region from locale or treat an unknown region as a regional match. An alert
+  is independent of a checkout quote, entitlement and payment.
+
+[Checks](../../../apps/web/src/library/wish-alerts/observe.ts) resume while Web is open in a
+visible signed-in tab. An indexed due queue admits three rules per pass, sharing one shop read.
+One Game read follows at most three release candidates per pass and preserves a continuation
+if needed. An inaccessible record or a failed read never supplies a match. A versioned IndexedDB
+transaction delivers once or retires an obsolete completion after cancellation, including
+concurrent checks from two tabs. These local notices have separate paging from account notices.
+They do not contribute to the account unread count. Clearing site data removes these rules.
+No check runs on a closed device. No email, push or message is sent.
+
 ## Commands, admission, and receipts
 
 The additive command action names are:

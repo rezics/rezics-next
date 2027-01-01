@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
+import { libraryOffers, priceDrops, wishRows, wishlistPrices, type KernelClient, type ShopPage } from '@rezics/client';
+import { checkOffer, settle, type PriceRule, type Rule } from '../src/library/wish-alerts/rules';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LibraryOfferList } from '../src/economy/library-offer-list';
@@ -76,4 +77,54 @@ test('the same wish can drop in price while a replacement license starts a separ
   ]);
   expect(priceDrops(before, snapshot({ ...offer, license: { ...offer.license, seats: 2 } }, startsAt))).toEqual([]);
   expect(priceDrops(before, snapshot({ ...offer, owned: true }, startsAt))).toEqual([]);
+});
+
+test('a threshold on wish 2001 uses exact terms and delivers once even on retry', async () => {
+  let pages = 0;
+  const portfolio = { offers: [{ ...offer, sale: null }], assetId: 'points', feeBps: 0, orders: [], next: null };
+  const client = {
+    libraryLabels: { get: async () => ({ data: { labels: [{ id: 'wishlist' }], next: null } }) },
+    assetShop: { get: async () => ({ data: portfolio }) },
+    libraryLabelAssignments: {
+      get: async ({ query }: { query: { cursor?: string } }) => {
+        expect(query.cursor).toBe(pages ? String(pages) : undefined);
+        const last = ++pages === 21;
+        const assignments = Array.from({ length: last ? 1 : 100 }, (_, index) => {
+          const id = last ? 'version' : String(pages * 100 + index);
+          return { subjectId: id, subject: { id }, labelId: 'wishlist' };
+        });
+        return { data: { assignments, next: last ? null : String(pages) } };
+      },
+    },
+  } as unknown as KernelClient;
+  const { prices } = await wishlistPrices(client);
+  expect(pages).toBe(21);
+  const price = prices[0]!;
+  const condition: PriceRule = {
+    kind: 'price',
+    identity: price.identity,
+    offerId: price.id,
+    license: price.license,
+    scale: 0,
+    assetId: price.assetId,
+    limit: '103',
+  };
+  const target = { id: 'version', type: 'rezics:AssetVersion' };
+  const pending: Rule = {
+    id: 'watch',
+    target,
+    owner: 'viewer',
+    hours: 6,
+    condition,
+    version: 1,
+    next: 0,
+  };
+  const event = checkOffer(target, condition, prices, 0);
+  const recorded = settle(pending, event, 12);
+  expect(recorded.delivered).toEqual({ at: 12, subjectId: 'version', amount: '103' });
+  expect(settle(recorded, event, 20)).toBe(recorded);
+  expect(checkOffer(target, { ...condition, region: 'JP' }, prices, 0).status).toBe('unavailable');
+  const changed = { ...offer, license: { ...offer.license, seats: 2 } };
+  const other = wishRows({ ...portfolio, offers: [changed] }, ['version'], startsAt);
+  expect(checkOffer(target, condition, other, 0).status).toBe('unavailable');
 });

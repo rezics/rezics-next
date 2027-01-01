@@ -1,3 +1,4 @@
+import { WishPolling } from '../library/wish-alerts/poll';
 import { FeedBrowsingMenu } from './feed-browsing-menu';
 import { WithinMain } from './page-content';
 import { StaffWorkspace } from '../staff/workspace';
@@ -825,6 +826,7 @@ function ShellContent({
     <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
       <PhoneNavigationClearance tabs={!product}>
         <HeaderSearchFilterProvider>
+          {session === 'signed-in' && <WishPolling locale={visit.locale} />}
           <SidebarProvider
             style={{ '--sidebar-width': '17rem' } as CSSProperties}
             className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
