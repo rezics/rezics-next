@@ -139,6 +139,37 @@ test('Editing a namesake series keeps the volume as holder and its exact target 
   }
 });
 
+test('A late voice correction identifies the game port alongside both the original and proposed credit', async () => {
+  const ui = await mounted();
+  const { render, RelationEditor, relationFixture, within, region, click, m } = ui;
+  try {
+    const fixture = relationFixture('game-port');
+    await render(
+      h(RelationEditor, {
+        id: fixture.id,
+        locale: 'en',
+        initial: await fixture.transport.read(fixture.slot),
+        initialProperty: fixture.slot.property,
+        initialSlot: fixture.slot,
+        initialStatement: fixture.original.id,
+        transport: fixture.transport,
+        search: async () => [],
+      }),
+    );
+    const scope = region();
+    await click(scope, m.relation_edit_existing());
+    await click(scope, m.relation_propose());
+    const confirmation = within(scope).getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.relation_propose() }),
+    });
+    for (const detail of ['Lantern Crossing', 'Windows', '2.1.4', '2026', 'The traveler', fixture.id.slice(-6)])
+      expect(confirmation.textContent).toContain(detail);
+    expect(confirmation.textContent).not.toContain('The narrator');
+  } finally {
+    await ui.close();
+  }
+});
+
 test('A namesake translator starts a separate proposal while a correction to the original keeps its evidence', async () => {
   const ui = await mounted();
   const { render, RelationEditor, relationFixture, within, user, region, click, confirm, m } = ui;
@@ -199,7 +230,17 @@ test('A namesake translator starts a separate proposal while a correction to the
         expect(scope.ownerDocument.activeElement).toBe(target());
         expect(credit.value).toBe('Louise V.');
         expect(url().value).toBe('https://example.org/unsent-a');
-        await act(async () => user.clear(url()));
+        const propose = () => form.getByRole('button', { name: m.relation_propose() }) as HTMLButtonElement;
+        expect(propose().disabled).toBe(true);
+        await click(scope, m.relation_add_citation());
+        const attached = form.getByRole('textbox', { name: m.relation_citation() + ' 2' });
+        await act(async () => user.clear(attached));
+        expect(propose().disabled).toBe(true);
+        await act(async () => user.type(attached, 'https://example.org/printing-a'));
+        await act(async () => user.type(url(), 'https://example.org/extra'));
+        await click(scope, m.relation_add_citation());
+        await click(scope, m.correction_remove_reference() + ' 3');
+        expect(scope.ownerDocument.activeElement).toBe(url());
       }
       await confirm(scope, m.relation_propose());
       const snak = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
@@ -217,6 +258,7 @@ test('A namesake translator starts a separate proposal while a correction to the
                     snak('schema:url', changePerson ? 'https://example.org/printing-b' : 'https://example.org/credits'),
                   ],
                 },
+                ...(changePerson ? [] : [{ parts: [snak('schema:url', 'https://example.org/printing-a')] }]),
               ],
             },
           },

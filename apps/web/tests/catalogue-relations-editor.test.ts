@@ -77,6 +77,33 @@ test('classification contribution and review use the released Concept target slo
   ).toBeUndefined();
 });
 
+test('Public credit readback follows the exact role past twelve preview rows with no private credentials', async () => {
+  const fixture = relationFixture();
+  const { id, slot, transport } = fixture;
+  fixture.publicRead.subject.statements[relationProperty] = [
+    fixture.sibling,
+    ...Array.from({ length: 11 }, () => ({
+      ...fixture.neighbor,
+      id: crypto.randomUUID(),
+      value: { type: 'value' as const, content: crypto.randomUUID() },
+    })),
+    fixture.original,
+  ];
+  const read = await transport.read(slot);
+  if (!read.ok) throw new Error('Missing late public credit');
+  expect(read.public.subject.statements[relationProperty]?.[0]?.id).toBe(fixture.original.id);
+  const proposed = await transport.propose({ id, slot, statement: fixture.draft, key: crypto.randomUUID() });
+  if (!proposed.ok) throw new Error('Missing credit proposal');
+  await transport.confirm({ ...confirmation(fixture, proposed.candidate, 'accept', null), credit: true });
+  const adopted = await transport.confirm({ ...confirmation(fixture, proposed.candidate, 'adopt', 7), credit: true });
+  expect(adopted).toMatchObject({ ok: true, kind: 'selected' });
+  if (!adopted.ok || !adopted.public) throw new Error('Missing public readback');
+  expect(adopted.public.subject.statements[relationProperty]?.[0]?.id).toBe(proposed.candidate);
+  expect(fixture.calls.filter((call) => call.path.endsWith('/relations')).at(-1)).toMatchObject({
+    query: { ...slot, limit: '32' }, authorization: null, session: 'relation-session',
+  });
+});
+
 test('Contribute and review a relation or qualified credit in its exact slot through the existing API and reader with honest failure states', async () => {
   const fixture = relationFixture();
   const read = await fixture.transport.read(fixture.slot);

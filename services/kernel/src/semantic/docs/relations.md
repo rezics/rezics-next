@@ -17,6 +17,13 @@ resolver uses the same visibility checks as released Type resolvers, including c
 Hidden or missing participants remain unreadable. `subject.propose` creates a revision under
 its fixed Global Context parent. [Verdict and adoption](editing.md) require separate authority.
 
+To verify a disclosed credit outside the Subject preview, request `subject.relations` with
+`property`, `target`, the declared qualifier `key` when present, the reading Context and
+`limit=32`. This reads one credit slot through the current statement and summary disclosure
+path. The limit must cover the maximum selected set. Position, cursor, direction, type and
+filter are incompatible with this lookup. It returns no continuation. A lagging result or
+missing public statement cannot confirm a private review rank.
+
 For a complete visit follow the [read budget](relation-visits.md) through the final cursor.
 Use the returned candidate and both decision heads, the Links worker’s catch-up flag and
 per-partition summary batches for labels. Read the public result independently after Global

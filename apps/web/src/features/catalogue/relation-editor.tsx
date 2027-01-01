@@ -36,7 +36,7 @@ import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionGuideLink } from './definition-guide-view';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { candidateContext, type Candidate, type CandidateFailure } from '../../subject/candidates';
 import {
   createCreditTargetHandoff,
@@ -157,6 +157,7 @@ function RelationEditorLive({
   initialProperty,
   initialLocator,
   initialSlot,
+  initialStatement,
   initialTarget,
   resolveTarget,
   trackLookup,
@@ -190,6 +191,7 @@ function RelationEditorLive({
   initialProperty?: string | undefined;
   initialLocator?: string | undefined;
   initialSlot?: RelationSlot | undefined;
+  initialStatement?: string | undefined;
   /** Selects an already created target once the admitted field is current; proposing stays explicit. */
   initialTarget?: { id: string; title: string; types: readonly string[] } | undefined;
   resolveTarget?: (
@@ -248,6 +250,18 @@ function RelationEditorLive({
   const [candidate, setCandidate] = useState<Candidate>();
   const [rank, setRank] = useState<'normal' | 'preferred'>('normal');
   const [citation, setCitation] = useState('');
+  const citationInput = useRef<HTMLInputElement>(null);
+  // Preserve inherited evidence. Only URL groups attached in this draft can be revised or removed.
+  const attached = useRef(new WeakSet<Snak>());
+  function restoreDraft(restored: RelationDraft) {
+    // Creation handoffs contain a new, targetless draft, never an existing credit.
+    for (const { parts } of restored.references) {
+      const part = parts[0];
+      if (parts.length === 1 && part?.property.id === 'schema:url' && part.value.type === 'value')
+        attached.current.add(part);
+    }
+    edit(restored);
+  }
   const [qualifierChoice, setQualifierChoice] = useState<{
     field: RelationField;
     definition: RelationQualifier;
@@ -390,6 +404,15 @@ function RelationEditorLive({
       (propertyIds === undefined || propertyIds.includes(item.id)) && !(excludedProperties ?? []).includes(item.id),
   );
   const field = fields?.find((item) => item.id === draft.property.id);
+  const creditSource = initialStatement && field?.group === 'credit' && initialSlot?.property === field.id
+    ? initialSlot
+    : undefined;
+  const existing = current && field ? current.public.subject.statements[field.id] ?? [] : [];
+  const editableStatements = creditSource && field
+    ? existing.filter((item) =>
+        item.id === initialStatement && item.rank !== 'deprecated' && relationSlotMatches(item, creditSource, field),
+      )
+    : existing;
   const artist = field?.group === 'credit' && field.id === 'schema:contributor';
   const partHeading = !composition && field && partAction(field.id, locale);
   const chapterFact =
@@ -485,7 +508,7 @@ function RelationEditorLive({
       if (key?.type === 'value' && typeof key.content === 'string')
         remember([{ id: key.content, title: handoff.roleLabel, types: [], typeLabel: '', cover: null }]);
     }
-    edit(structuredClone(handoff.draft));
+    restoreDraft(structuredClone(handoff.draft));
     setCitation(handoff.citation);
     setCreatedCreditIdentity(identity);
     if (!identity) {
@@ -553,7 +576,7 @@ function RelationEditorLive({
       qualifierIdentities.current.set(snak, identityId);
       nextQualifierIdentity.current = Math.max(nextQualifierIdentity.current, identityId + 1);
     });
-    edit(restored);
+    restoreDraft(restored);
     setCitation(handoff.citation);
     setRank(handoff.rank);
     if (choosable && identity) setCreatedRelatedWork(identity);
@@ -706,10 +729,53 @@ function RelationEditorLive({
   const needsSource = !draft.references.length && !(consentField && ownConsent);
   const missingLocator =
     addingChapter && ownSource?.parts[1]?.value.type === 'value' && !String(ownSource.parts[1].value.content).trim();
-  const validCitation = /^https?:\/\/\S+$/.test(citation) && (!addingChapter || !!catalogueWebUrl(citation));
-  const citationLimit = addingChapter && draft.references.length >= 16;
-  // A typed URL is still outside the proposal until the contributor explicitly adds it.
-  const pendingCitation = !!(consentField || partHeading || chapterFact) && !!citation.trim();
+  const validCitation = !!catalogueWebUrl(citation);
+  const citationLimit = draft.references.length >= 16;
+  const invalidSource = draft.references.some(({ parts }) =>
+    parts.some((part) => attached.current.has(part) && (part.value.type !== 'value' || !catalogueWebUrl(part.value.content))),
+  );
+  const pendingCitation = !!citation.trim();
+  function citationValue(part: Snak) {
+    if (!attached.current.has(part) || part.value.type !== 'value' || typeof part.value.content !== 'string')
+      return <CandidateValue snak={part} related={current!.public.related} locale={locale} />;
+    const index = draft.references.findIndex(({ parts }) => parts[0] === part);
+    const invalid = !catalogueWebUrl(part.value.content);
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Input
+          className="min-w-0 flex-1 basis-52"
+          type="url"
+          dir="ltr"
+          aria-label={m.relation_citation({}, options) + ' ' + (index + 1)}
+          aria-invalid={invalid}
+          value={part.value.content}
+          onChange={(event) => {
+            if (!editable()) return;
+            const updated: Snak = { ...part, value: { type: 'value', content: event.target.value } };
+            attached.current.add(updated);
+            edit({ ...draft, references: draft.references.map((group, i) => i === index ? { parts: [updated] } : group) });
+          }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-control"
+          aria-label={m.correction_remove_reference({}, options) + ' ' + (index + 1)}
+          onClick={() => {
+            if (!editable()) return;
+            edit({ ...draft, references: draft.references.filter((_, i) => i !== index) });
+            const input = citationInput.current;
+            const disclosure = input?.closest('details');
+            if (disclosure) disclosure.open = true;
+            input?.focus();
+          }}
+        >
+          {m.relation_remove({}, options)}
+        </Button>
+        {invalid && <p className="basis-full text-destructive" role="alert">{m.relation_fix_url({}, options)}</p>}
+      </div>
+    );
+  }
   const uncertain = failure?.reason === 'unavailable' && !!request.current;
   const nativeFrozen = busy || targetChecking || !!confirmation || uncertain || failure?.reason === 'stale';
   const nativeFrozenNow = useRef(nativeFrozen);
@@ -793,8 +859,12 @@ function RelationEditorLive({
           .filter((item) => item.rank === 'normal' || item.rank === 'preferred')
           .map((item) => item.statement)
       : publishedSlot;
+  const creditUnconfirmed = field?.group === 'credit' &&
+    (current?.creditUnconfirmed || result?.kind === 'pending' ||
+      (!!candidate && (candidate.rank === 'normal' || candidate.rank === 'preferred') &&
+        !currentSlot?.some((item) => item.id === candidate.id && item.rank === candidate.rank)));
   const selected =
-    !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
+    !creditUnconfirmed && !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
   const dirty = !proposed && JSON.stringify([draft, citation]) !== initialProposal.current;
 
   function retireCompositionClose() {
@@ -1467,7 +1537,7 @@ function RelationEditorLive({
     else void load(draftSlot());
   }
   async function prepareProposal(event: MouseEvent<HTMLButtonElement>) {
-    if (pendingCitation || missingLocator || (consentField && needsSource)) return;
+    if (pendingCitation || invalidSource || missingLocator || needsSource) return;
     const address = draftSlot();
     if (invalidListing || !relationDraftWithinBounds(draft)) {
       setTargetFailure('invalid');
@@ -1579,6 +1649,7 @@ function RelationEditorLive({
             slot: address,
             candidate: candidate!.id,
             operation: confirmation,
+            ...(field?.group === 'credit' ? { credit: true as const } : {}),
             head: confirmation !== 'adopt' ? candidate!.head : (current?.page?.adoption?.head ?? null),
             rank,
             ...(pageCursor.current ? { cursor: pageCursor.current } : {}),
@@ -1699,8 +1770,9 @@ function RelationEditorLive({
     if (!addingChapter || proposed || frozen || !allows('propose')) return;
     if (!draftAddress)
       return canCreateRelatedWork ? m.chapter_find_or_create({}, options) : m.chapter_choose({}, options);
+    if (invalidSource) return;
     if (pendingCitation) {
-      if (citationLimit) return m.chapter_citation_limit({}, options);
+      if (citationLimit) return;
       return validCitation
         ? m.chapter_attach_url({ action: m.relation_add_citation({}, options) }, options)
         : m.chapter_complete_url({}, options);
@@ -1728,13 +1800,40 @@ function RelationEditorLive({
     (!candidate || (candidate.id === proposedId && candidate.retracted === null))
       ? proposedId
       : undefined;
-  const edition = current?.public.subject.type === 'bf:Instance' ? current.public.subject : undefined;
-  const editionDetail = edition && pickText(edition.descriptions, locale);
-  const editionIdentity = edition && (
-    <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-      <span>{m.content_edition_heading({}, options)}</span>
-      {editionDetail?.text && <bdi lang={editionDetail.lang ?? undefined}>{editionDetail.text}</bdi>}
-      <ResourceIdentifier value={edition.id} locale={locale} />
+  const release = current?.public.subject;
+  const releaseKind = release?.type === 'bf:Instance'
+    ? m.content_edition_heading({}, options)
+    : release?.type === 'wd:Q20631656'
+      ? m.rw_catalogue_game_release({}, options)
+      : release?.type === 'rezics:SoftwareRelease'
+        ? m.rw_catalogue_software_release({}, options)
+        : undefined;
+  const releaseDetail = releaseKind && release ? pickText(release.descriptions, locale) : undefined;
+  const releaseIdentity = releaseKind && release && current && (
+    <div className="min-w-0 space-y-1 text-sm wrap-anywhere" data-slot="relation-release">
+      <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+        <span>{releaseKind}</span>
+        {releaseDetail?.text && <bdi lang={releaseDetail.lang ?? undefined}>{releaseDetail.text}</bdi>}
+        <ResourceIdentifier value={release.id} locale={locale} />
+      </div>
+      <dl className="flex flex-wrap gap-x-5 gap-y-1">
+        {['schema:gamePlatform', 'rezics:distributedOn', 'schema:softwareVersion', 'schema:datePublished'].map((property) => {
+          const facts = release.statements[property]?.filter((item) =>
+            item.rank !== 'deprecated' && item.value.type === 'value' &&
+            !item.qualifiers.some((part) => part.property.id === 'rezics:spoilerLevel'),
+          );
+          return facts?.length ? (
+            <div key={property} className="flex min-w-0 flex-wrap gap-x-2">
+              <dt className="text-muted-foreground">{name(property)}</dt>
+              {facts.map((item) => (
+                <dd key={item.id} className="min-w-0 font-medium">
+                  <CandidateValue snak={item} related={current.public.related} locale={locale} />
+                </dd>
+              ))}
+            </div>
+          ) : null;
+        })}
+      </dl>
     </div>
   );
   const holder = current && field && (
@@ -1862,7 +1961,7 @@ function RelationEditorLive({
               <>
                 <div>
                   {holder}
-                  {editionIdentity}
+                  {releaseIdentity}
                 </div>
                 <dl className="space-y-1">
                   {chosen && (
@@ -2093,14 +2192,34 @@ function RelationEditorLive({
                       <>
                         {!composition && (
                           <>
-                            {!!current.public.subject.statements[field.id]?.length && (
+                            {field.group === 'credit' && !proposed && (
+                              <div className="space-y-1">
+                                {current.creditUnconfirmed ? (
+                                  <p role="status">{m.relation_credit_unconfirmed({}, options)}</p>
+                                ) : creditSource && !editableStatements.length ? (
+                                  <p role="status">{m.relation_credit_changed({}, options)}</p>
+                                ) : null}
+                                {!creditSource && (
+                                  <a
+                                    className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+                                    href={subjectViewHref(
+                                      { id, label: pickText(current.public.subject.labels, locale).text },
+                                      locale, 'credits',
+                                    )}
+                                  >
+                                    {m.subject_credits({}, options)}
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                            {!!editableStatements.length && (
                               <DisclosureSection
                                 label={m.relation_existing({}, options)}
-                                hint={current.public.subject.statements[field.id]!.length}
-                                open={!chapterFact && !focusedPart && (!artist || !opened.current)}
+                                hint={editableStatements.length}
+                                open={!!creditSource || (!chapterFact && !focusedPart && (!artist || !opened.current))}
                               >
                                 <div className="space-y-2">
-                                  {current.public.subject.statements[field.id]!.map((statement) => (
+                                  {editableStatements.map((statement) => (
                                     <ContentItemFrame
                                       key={statement.id}
                                       as="div"
@@ -2144,7 +2263,7 @@ function RelationEditorLive({
                           </>
                         )}
                         <Field ref={creditSearch} className={addingChapter ? 'gap-2 [&>button]:w-fit' : 'gap-2'}>
-                          {editionIdentity}
+                          {releaseIdentity}
                           <FieldTitle>{targetLabel}</FieldTitle>
                           <EntityPicker
                             key={draftDecision?.kind === 'change-target' ? 'changing' : 'editing'}
@@ -2679,9 +2798,7 @@ function RelationEditorLive({
                               references={draft.references.filter((ref) => ref !== ownSource)}
                               locale={locale}
                               label={(id) => pickText(current.names[id] ?? {}, locale)}
-                              value={(part) => (
-                                <CandidateValue snak={part} related={current.public.related} locale={locale} />
-                              )}
+                              value={citationValue}
                             />
                           </div>
                         )}
@@ -2692,17 +2809,24 @@ function RelationEditorLive({
                           <Field>
                             <FieldLabel htmlFor={`${formId}-citation`}>{m.relation_citation({}, options)}</FieldLabel>
                             <Input
+                              ref={citationInput}
                               id={`${formId}-citation`}
                               type="url"
                               value={citation}
                               onChange={(event) => editable() && setCitation(event.target.value)}
                             />
                           </Field>
-                          {pendingCitation && !addingChapter && (
+                          {citationLimit ? (
+                            <p role="status" className="text-sm">{m.relation_citation_limit({}, options)}</p>
+                          ) : pendingCitation && !addingChapter ? (
                             <p role="status" className="text-sm">
-                              {m.statement_consent_citation_pending({}, options)}
+                              {consentField
+                                ? m.statement_consent_citation_pending({}, options)
+                                : validCitation
+                                  ? m.chapter_attach_url({ action: m.relation_add_citation({}, options) }, options)
+                                  : m.chapter_complete_url({}, options)}
                             </p>
-                          )}
+                          ) : null}
                           {consentField && !pendingCitation && !!draft.references.length && (
                             <p className="text-sm">{m.statement_consent_sourced({}, options)}</p>
                           )}
@@ -2734,20 +2858,12 @@ function RelationEditorLive({
                               if (!editable()) return;
                               if (addingChapter && event.detail === 0)
                                 consentFocus.begin(event, mount.active, () => consentOpener.current);
-                              edit({
-                                ...draft,
-                                references: [
-                                  ...draft.references,
-                                  {
-                                    parts: [
-                                      {
-                                        property: { id: 'schema:url', data_type: 'url' },
-                                        value: { type: 'value', content: citation },
-                                      },
-                                    ],
-                                  },
-                                ],
-                              });
+                              const part: Snak = {
+                                property: { id: 'schema:url', data_type: 'url' },
+                                value: { type: 'value', content: citation },
+                              };
+                              attached.current.add(part);
+                              edit({ ...draft, references: [...draft.references, { parts: [part] }] });
                               setCitation('');
                             }}
                           >
@@ -2779,6 +2895,7 @@ function RelationEditorLive({
                             disabled={
                               !draftAddress ||
                               pendingCitation ||
+                              invalidSource ||
                               missingLocator ||
                               (consentField && frozen) ||
                               invalidListing ||
@@ -2957,13 +3074,21 @@ function RelationEditorLive({
                       )}
                     {candidate && (
                       <div className="space-y-4">
+                        {releaseIdentity && !confirmation && (
+                          <div className="space-y-1">
+                            <p className="font-medium">{holder}</p>
+                            {releaseIdentity}
+                          </div>
+                        )}
                         <div className="grid gap-4 sm:grid-cols-2">
                           <section className="min-w-0">
                             <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted p-4">
                               <ContentItemHeading level={3} className="font-semibold">
                                 {m.candidate_current({}, options)}
                               </ContentItemHeading>
-                              {publicRead && currentSlot?.length ? (
+                              {creditUnconfirmed ? (
+                                <p role="status">{m.relation_credit_unconfirmed({}, options)}</p>
+                              ) : publicRead && currentSlot?.length ? (
                                 currentSlot.map((item) => (
                                   <Statement
                                     key={item.id}
@@ -3003,7 +3128,7 @@ function RelationEditorLive({
                                   ? m.relation_rejected({}, options)
                                   : m.relation_unreviewed({}, options)}
                         </p>
-                        {!selected && !confirmation && (allows('accept') || allows('reject') || allows('adopt')) && (
+                        {!selected && !creditUnconfirmed && !confirmation && (allows('accept') || allows('reject') || allows('adopt')) && (
                           <>
                             {candidate.decision === 'accepted' && allows('adopt') && (
                               <Field>
@@ -3107,7 +3232,7 @@ function RelationEditorLive({
           <ContentItemHeading level={2} className="font-semibold">
             {m.candidate_confirm_title({ action }, options)}
           </ContentItemHeading>
-          {confirmation === 'propose' && current && field && (
+          {(confirmation === 'propose' || releaseIdentity) && current && field && (
             <p
               ref={consentReview}
               tabIndex={-1}
@@ -3116,7 +3241,7 @@ function RelationEditorLive({
               {holder}
             </p>
           )}
-          {confirmation === 'propose' && editionIdentity}
+          {releaseIdentity}
           {!reviewingConsent && (
             <p>
               {confirmation === 'adopt'
@@ -3130,7 +3255,10 @@ function RelationEditorLive({
                       : m.relation_confirm_propose({}, options)}
             </p>
           )}
-          {confirmation === 'propose' && !reviewingConsent && publicRead && !!currentSlot?.length && (
+          {confirmation === 'propose' && creditUnconfirmed && (
+            <p role="status">{m.relation_credit_unconfirmed({}, options)}</p>
+          )}
+          {confirmation === 'propose' && !creditUnconfirmed && !reviewingConsent && publicRead && !!currentSlot?.length && (
             <div className="space-y-3">
               <h3 className="font-medium">{m.candidate_current({}, options)}</h3>
               {currentSlot.map((item) => (

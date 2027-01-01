@@ -61,6 +61,12 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
             id={fixture.id}
             locale={locale}
             {...(scenario === 'translators' && { initialSlot: fixture.slot, initialProperty: fixture.slot.property })}
+            {...(scenario === 'game-port' && {
+              initialSlot: fixture.slot,
+              initialProperty: fixture.slot.property,
+              initialStatement: fixture.original.id,
+              autoOpen: true,
+            })}
             transport={fixture.transport}
             search={async (text) =>
               Object.entries(
@@ -237,6 +243,9 @@ export const Ready: Story = {
   play: async ({ canvasElement }) => {
     await draft(canvasElement);
   },
+};
+export const GamePortCredit: Story = {
+  args: { scenario: 'game-port' },
 };
 export const NamesakeTranslators: Story = {
   args: { scenario: 'translators' },

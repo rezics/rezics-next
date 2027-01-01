@@ -52,7 +52,7 @@ import { holderFacts, holderKeys, labelOrderKey, positionKey } from './link-keys
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
 import { contextRelationMembership, relationRepairPayload } from './link-changes.ts';
 import { restoreLinkMembers } from './link-visibility.ts';
-import { hiddenCandidateKeys } from './slots.ts';
+import { hiddenCandidateKeys, slotView } from './slots.ts';
 import { readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
 import {
   readSubjectSummaries,
@@ -2918,6 +2918,7 @@ export type SubjectRelationsPage = {
 };
 
 type SubjectRelationsOptions = {
+  creditSlot?: string;
   collection?: { type: string; revision: number };
   routeKey: Uint8Array;
   subject: string;
@@ -2963,7 +2964,7 @@ export async function listSubjectRelations(
     options.caughtUp === undefined && options.prepareAuthorization
       ? await options.prepareAuthorization()
       : options.authorize;
-  const page = await withReadTransaction<SubjectRelationsPage>(
+  const { selectedIds, ...page } = await withReadTransaction<SubjectRelationsPage & { selectedIds?: string[] }>(
     pool,
     async (client) => {
       const { defaults, assertReady } = await relationContext(client, context, range);
@@ -2979,6 +2980,21 @@ export async function listSubjectRelations(
       const cursor = linkCursor(ring, binding, await statementAudience(client), identity.epoch);
       const caughtUp =
         coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
+      if (options.creditSlot) {
+        // Resolve one bounded head, then apply the page's current support and public disclosure checks below.
+        const view = await slotView(client, options.subject, options.property, context, defaults, options.creditSlot);
+        const selectedIds = view.facts.flatMap((fact) =>
+          fact.statement_id && (fact.body as Statement).rank !== 'deprecated' ? [fact.statement_id] : [],
+        );
+        if (selectedIds.length > options.limit) throw new PageCursorError('stale');
+        return {
+          selectedIds,
+          relations: [],
+          freshness: { consistency: 'eventual', target_seconds: FRESHNESS_TARGET_SECONDS, caught_up: caughtUp },
+          next: null,
+          component: { partition: identity.partitionNo, epoch: identity.epoch, position: BigInt(identity.position) },
+        };
+      }
       const scanLimit = options.type ? 4 * options.limit : options.limit;
       const rawLimit = options.descending ? scanLimit : linkScanLimit(scanLimit);
       const after =
@@ -3123,9 +3139,10 @@ export async function listSubjectRelations(
     },
     deadline,
   );
+  const entries = selectedIds?.map((id) => ({ statement: { id } })) ?? page.relations;
   const statements = await currentRelationStatements(
     pool,
-    page.relations.map((entry) => ({
+    entries.map((entry) => ({
       subject: options.subject,
       property: options.property,
       statement: entry.statement.id,
@@ -3135,7 +3152,7 @@ export async function listSubjectRelations(
     deadline,
     range,
   );
-  const currentRelations = page.relations.flatMap((entry): SubjectRelation[] => {
+  const currentRelations = entries.flatMap((entry): SubjectRelation[] => {
     const statement = statements.get(`${options.subject}/${entry.statement.id}`);
     if (!statement || statement.property.id !== options.property) return [];
     if (

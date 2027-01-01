@@ -362,6 +362,7 @@ export function CoverList({
         returnTo?: string | undefined;
         holder?: string;
         details?: ReactNode;
+        returnTo?: string;
         href?: string;
         rowId?: string;
         linkLabel?: string;
@@ -509,7 +510,9 @@ export function CoverList({
     );
     return credits ? (
       <li key={key} id={visit?.rowId}>
-        <div data-statement={item.gated ? undefined : item.statement}>{card}</div>
+        <div data-statement={item.gated ? undefined : item.statement} data-credit-target={item.gated ? undefined : item.id}>
+          {card}
+        </div>
         {!item.gated && visit?.details}
       </li>
     ) : (
