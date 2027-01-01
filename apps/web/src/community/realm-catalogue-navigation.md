@@ -235,8 +235,12 @@ both allow it. A current participant can file their own opening. A
 file other participants' openings in that Realm. Both preserve reserved choices and
 Subject approvals. Only a manager can change them.
 
-Use the private read's `filingAs` capacity for the complete replacement. Reload on a
-revision conflict. A definitive refusal discards the command and requires a new read.
+Use the private read's `filingAs` capacity for the complete replacement. On a revision
+conflict, read the current assignment automatically. Apply only the local additions and
+removals to the proposed selection, preserving intervening changes to other choices.
+Check the current rules and capacity before showing it. A changed proposal needs a
+new Save. If the two selections cannot coexist, show the current choices for correction.
+A definitive refusal discards the command and requires a new read.
 An uncertain response retains the exact original command for retry under the same
 capacity. If that capacity changes, discard the draft and any retry. A former manager
 who can still file as author or delegate can start a new decision.

@@ -1227,7 +1227,7 @@ test('a protected Realm enforces a new requirement and drops old choices on acce
   }
 });
 
-test('an unrelated refusal stays separate from a manual refresh that removes every public field', async () => {
+test('an unrelated refusal stays separate from a foreground recheck that removes every public field', async () => {
   const client = await queryClientWith(ownerA);
   const { page } = await preparePage(client, { placeId: realmWithForm, preparedSubject: ownerA.subject });
   const browser = await mountCompositions(client, [{ key: 'refresh', page }]);
@@ -1247,10 +1247,9 @@ test('an unrelated refusal stays separate from a manual refresh that removes eve
     expect(browser.host.textContent).not.toContain(m.rfc_changed());
     const empty = { ...discussionForm(realmWithForm), policyRevision: 8, fields: [] };
     loadForm.mockImplementation(async () => ({ kind: 'ready', page: empty, typeLabels: {} }));
-    const refresh = [...browser.host.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === m.rfc_refresh(),
-    )!;
-    await act(async () => browser.user.click(refresh));
+    expect(browser.host.textContent).not.toContain(m.rfc_refresh());
+    const { focusManager } = await import('@tanstack/react-query');
+    await act(async () => focusManager.onFocus());
     await browser.settle(() => !!browser.host.textContent?.includes(m.rfc_none()));
     expect(browser.host.textContent).toContain(m.rfc_changed());
     await browser.submit();

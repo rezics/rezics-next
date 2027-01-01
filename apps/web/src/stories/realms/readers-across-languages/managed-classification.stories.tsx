@@ -467,6 +467,25 @@ export const ManagerOnly: Story = {
   },
 };
 export const Conflict: Story = { render: render('thread', 'conflict') };
+export const ReviewConcurrentFiling: Story = {
+  ...Conflict,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const save = () => view.getByRole('button', { name: m.rcm_save() });
+    await userEvent.click(await view.findByRole('button', { name: m.rcm_edit() }));
+    await userEvent.click(await view.findByRole('checkbox', { name: /Open for suggestions/ }));
+    await userEvent.click(save());
+    await expect(await view.findByText(m.rcm_changed())).toBeVisible();
+    await expect(await view.findByRole('checkbox', { name: /Book club/ })).toBeChecked();
+    await expect(view.getByRole('checkbox', { name: /Comparing editions/ })).not.toBeChecked();
+    await expect(view.getByRole('checkbox', { name: /Open for suggestions/ })).toBeChecked();
+    await userEvent.click(save());
+    await expect(await view.findByText(m.rcm_saved())).toBeVisible();
+    await expect(view.getByRole('link', { name: /Section.*Book club/ })).toBeVisible();
+  },
+};
 export const LostSave: Story = { render: render('thread', 'lost') };
 export const ManagerToAuthor: Story = { render: render('thread', 'manager-to-author', first.authorId) };
 export const RefileAsAuthor: Story = {

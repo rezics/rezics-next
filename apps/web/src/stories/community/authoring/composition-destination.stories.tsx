@@ -418,7 +418,8 @@ async function openSection(context: { canvasElement: HTMLElement }) {
   const writer = within(context.canvasElement);
   const summary = (await writer.findByText(m.rfm_title(), { selector: 'summary span' })).closest('summary')!;
   await userEvent.click(summary);
-  await waitFor(() => expect(writer.getByRole('button', { name: m.rfc_refresh() })).toBeVisible());
+  await expect(await writer.findByText(m.rfc_description())).toBeVisible();
+  await expect(writer.queryByRole('button', { name: m.rfc_refresh() })).toBeNull();
   return writer;
 }
 

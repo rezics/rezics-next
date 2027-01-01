@@ -145,6 +145,7 @@ type Visit = {
   editionEntry?: 'denied' | 'retired-section' | 'across-sections' | 'search-denied';
   retired?: boolean;
   changed: Map<string, string[]>;
+  concurrent?: string;
   receipt?: string;
   bugs?: ReturnType<typeof prepareBugReports>;
 };
@@ -235,7 +236,7 @@ function discussionPage(params: URLSearchParams, signedIn = false) {
       if (threadId === id)
         page.thread = {
           ...row,
-          revision: active?.changed.has(id) ? 2 : 1,
+          revision: active?.changed.has(id) ? (active.concurrent === id && active.receipt ? 3 : 2) : 1,
           openingRevisionId: item.firstPost.revisionId,
           filingAs: page.canManage
             ? 'manager'
@@ -490,9 +491,12 @@ export const routes: FakeRoute[] = [
       if (visit.scenario === 'after-refusal' && (body.filingAs !== 'author' || body.choices.includes(featured)))
         return { status: 403 };
       if (visit.scenario === 'conflict') {
+        visit.concurrent = match[1];
+        visit.changed.set(match[1], [other]);
         visit.scenario = 'current';
         return { status: 409 };
       }
+      if (visit.concurrent === match[1] && body.revision !== 2) return { status: 409 };
       visit.changed.set(match[1], body.choices);
       visit.receipt = receipt;
       if (visit.scenario === 'lost') {

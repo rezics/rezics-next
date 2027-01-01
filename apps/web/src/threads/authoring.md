@@ -142,7 +142,7 @@ A direct managed intersection can propose an editable set of assignments. Treat 
 match, unassigned filter, unreadable option, incomplete observation or prohibited combination as
 insufficient to choose. Manager privileges require an explicit choice, even when a manager follows
 a filtered link. Never infer an approval from an opening being written. Review the destination
-and selected values before publishing. Refresh after a policy conflict without replacing the text.
+and selected values before publishing. A policy conflict reloads the choices without replacing the text.
 A failed form read blocks publication and leaves draft saving available.
 
 The [choice rules](../community/realm-community/discussion-choices.ts) check required fields,
@@ -162,8 +162,9 @@ On a fresh classified write, [decode the native problem](opening-classification.
 longer permitted, keep the title, body, references and other controls. Clear an inadmissible set
 as a whole. Withdraw labels and choices on lost access. Explain the change and require confirmation
 for the replacement before publishing. Check the form again on focus and reconnect. Apply the
-same review when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
-the original refusal in place. A failed read blocks publication until the author refreshes.
+same review when a fresh Realm Home reveals the change. Restore the open choices and keyboard
+position only from a current form. A matching form leaves the original refusal in place.
+Only an unsuccessful read exposes **Refresh choices**. It blocks publication until recovery.
 Keep a revision precondition failure and an idempotency conflict separate from a policy change.
 
 An uncertain delivery retains the original command and key. A later refusal can precede receipt

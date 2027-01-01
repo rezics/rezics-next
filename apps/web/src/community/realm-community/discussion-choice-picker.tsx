@@ -110,6 +110,7 @@ export function DiscussionChoicePicker({
                 return (
                   <Field key={option.id} orientation="horizontal" className="min-h-11 min-w-0 gap-2">
                     <Checkbox
+                      data-discussion-choice={option.id}
                       id={id}
                       checked={checked}
                       disabled={disabled || !!blocked}
