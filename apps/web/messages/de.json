@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "Wähle für jeden Regeltitel auf oberster Ebene {blocks} → {heading} oder tippe ## und ein Leerzeichen. Schreibe die Erklärung darunter.",
   "realm_setup_address": "Realm-Adresse",
   "realm_setup_address_hint": "Eine eindeutige Adresse für die Startseite deines Realm. Verwende Buchstaben, Zahlen und Bindestriche. Die Verfügbarkeit wird beim Speichern geprüft.",
-  "realm_setup_conflict": "Die Einrichtung hat sich geändert, oder die Adresse oder das Board wird bereits verwendet. Aktualisiere und prüfe, bevor du es erneut versuchst. Deine Eingaben und bereits Erstelltes bleiben erhalten.",
+  "realm_setup_conflict": "Der Realm hat sich geändert oder die Adresse ist vergeben. Prüfe deine Auswahl vor dem erneuten Speichern.",
   "realm_setup_context_label": "Klassifizierungs-Context",
   "realm_setup_create_realm": "Realm erstellen",
   "realm_setup_created": "Realm erstellt.",

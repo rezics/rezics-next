@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "各ルールのタイトルを最上位に置き、{blocks} → {heading} を選びます。## と半角スペースでも指定できます。説明はその下に書きます。",
   "realm_setup_address": "Realm のアドレス",
   "realm_setup_address_hint": "Realmホームのための固有のアドレスです。英字、数字、ハイフンを使います。利用できるかは保存時に確認します。",
-  "realm_setup_conflict": "セットアップの内容が変わったか、アドレスまたはボードがすでに使われています。再試行する前に最新の状態を読み込んで確認してください。入力内容と、すでに作成されたものは残ります。",
+  "realm_setup_conflict": "Realm が変更されたか、アドレスがすでに使われています。内容を確認してから再度保存してください。",
   "realm_setup_context_label": "分類 Context",
   "realm_setup_create_realm": "Realm を作成",
   "realm_setup_created": "Realm を作成しました。",

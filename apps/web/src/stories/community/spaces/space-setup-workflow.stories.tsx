@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { RealmSetupForm, emptySetup, type SetupTransport } from '../../../community/realm-setup-form';
 import { type SetupCommand, type SetupSnapshot } from '../../../community/realm-setup';
 import realmRecording from '../../../kernel/recorded/realm.json';
@@ -211,9 +211,10 @@ export const UnreadableSavedContext: Story = {
     const save = view.getByRole('button', { name: m.realm_setup_save_settings() });
     await expect(save).toBeEnabled();
     await userEvent.click(save);
-    await userEvent.click(await view.findByRole('button', { name: m.realm_setup_refresh() }));
+    await waitFor(() =>
+      expect(view.getByRole('textbox', { name: m.realm_setup_summary() })).toHaveValue(protectedRealm.summary),
+    );
     await expect(view.getByRole('textbox', { name: m.realm_setup_title() })).toHaveValue(recorded.title + ' club');
-    await expect(view.getByRole('textbox', { name: m.realm_setup_summary() })).toHaveValue(protectedRealm.summary);
     await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
       m.realm_policy_preset_hidden(),
     );
@@ -283,9 +284,10 @@ export const CatalogueConflict: Story = {
     await view.findByText('Global');
     const save = view.getByRole('button', { name: m.realm_setup_save_settings() });
     await userEvent.click(save);
-    await userEvent.click(await view.findByRole('button', { name: m.realm_setup_refresh() }));
+    await waitFor(() =>
+      expect(view.getByRole('textbox', { name: m.realm_setup_summary() })).toHaveValue(protectedRealm.summary),
+    );
     await expect(view.getByRole('textbox', { name: m.realm_setup_title() })).toHaveValue(protectedRealm.title);
-    await expect(view.getByRole('textbox', { name: m.realm_setup_summary() })).toHaveValue(protectedRealm.summary);
     await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
       m.realm_policy_preset_hidden(),
     );

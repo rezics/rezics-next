@@ -222,8 +222,10 @@ test('a conflicting save retains edited fields but takes its authority and uncha
   await click(m.realm_setup_save_settings());
   await step(() => commands[0]!.result.resolve({ kind: 'failure', reason: 'conflict', status: 409 }));
   expect(host.querySelector('[role="alert"]')?.textContent).toBe(m.realm_setup_conflict());
-  expect(reads).toHaveLength(0);
-  await click(m.realm_setup_refresh());
+  await act(async () => {
+    await Bun.sleep(20);
+  });
+  expect(reads).toHaveLength(1);
   expect(reads[0]!.realmId).toBe(realm.id);
   const newer = { ...realm, head: id(8), summary: 'A change by the other organizer' };
   await step(() => reads[0]!.result.resolve({ ...existing, realm: newer }));

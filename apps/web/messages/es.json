@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "Usa {blocks} → {heading} en el nivel superior para cada norma o escribe ## y un espacio. Añade la explicación debajo.",
   "realm_setup_address": "Dirección del Realm",
   "realm_setup_address_hint": "Una dirección única para el inicio de tu Realm. Usa letras, números y guiones. La disponibilidad se comprueba al guardar.",
-  "realm_setup_conflict": "La configuración ha cambiado, o la dirección o el tablón ya están en uso. Actualiza y revisa antes de volver a intentarlo. Se conservan tus datos y todo lo que ya se haya creado.",
+  "realm_setup_conflict": "El Realm cambió o la dirección está en uso. Revisa tus opciones antes de volver a guardar.",
   "realm_setup_context_label": "Context de clasificación",
   "realm_setup_create_realm": "Crear Realm",
   "realm_setup_created": "Realm creado.",

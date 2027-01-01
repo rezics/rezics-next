@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "Give each rule a top-level title using {blocks} → {heading}. You can also type ## and a space. Write the explanation below.",
   "realm_setup_address": "Realm address",
   "realm_setup_address_hint": "A unique address for your Realm home. Use letters, numbers and hyphens. Availability is checked when you save.",
-  "realm_setup_conflict": "The Realm changed or the address is already in use. Refresh and review before trying again.",
+  "realm_setup_conflict": "The Realm changed or the address is in use. Review your choices before saving again.",
   "realm_setup_context_label": "Classification Context",
   "realm_setup_create_realm": "Create Realm",
   "realm_setup_created": "Realm created.",

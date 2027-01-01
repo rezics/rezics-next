@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "每條規則的標題單獨佔一行，放在最上層。用「{blocks}」選擇「{heading}」，也可輸入 ## 加空格。說明寫在標題下方。",
   "realm_setup_address": "社群網址",
   "realm_setup_address_hint": "這是你的社群主頁的唯一位址。請使用字母、數字和連字號。儲存時會檢查是否可用。",
-  "realm_setup_conflict": "設定已變更，或位址或看板已被使用。請先重新整理並檢查，再試一次。你輸入的內容和已建立的內容都會保留。",
+  "realm_setup_conflict": "社群已變更，或該位址已有人使用。請確認後再儲存。",
   "realm_setup_context_label": "分類語境",
   "realm_setup_create_realm": "建立社群",
   "realm_setup_created": "社群已建立。",

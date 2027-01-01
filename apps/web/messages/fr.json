@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "Pour le titre de chaque règle au premier niveau, choisissez {blocks} → {heading} ou tapez ## et une espace. Ajoutez l’explication en dessous.",
   "realm_setup_address": "Adresse du Realm",
   "realm_setup_address_hint": "Une adresse unique pour l’accueil de votre Realm. Utilisez des lettres, des chiffres et des tirets. La disponibilité est vérifiée à l’enregistrement.",
-  "realm_setup_conflict": "La configuration a changé, ou l’adresse ou le forum est déjà utilisé. Actualisez et vérifiez avant de réessayer. Vos saisies sont conservées, ainsi que tout ce qui a déjà été créé.",
+  "realm_setup_conflict": "Le Realm a changé ou l’adresse est déjà utilisée. Vérifiez vos choix avant d’enregistrer à nouveau.",
   "realm_setup_context_label": "Context de classification",
   "realm_setup_create_realm": "Créer le Realm",
   "realm_setup_created": "Realm créé.",

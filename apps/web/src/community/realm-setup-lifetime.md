@@ -34,8 +34,10 @@ only serializable observation data. The session counters can detect replacements
 
 A session change, query error or removal, target or locale change, and final unmount retire the mounted caller.
 Every command and read rechecks the caller before accepting a result. Commands retain their exact operands and
-request key after an uncertain outcome. A definite conflict requires refreshing the current Realm head before
-editing again. Before replacing the saved baseline, the editor compares each field with the previous head.
+request key after an uncertain outcome. For an existing Realm the active form checks the same target once
+after a conflict or an interrupted command. Creation without an ID never searches for a possible result.
+A follow-up read cannot confirm a write. Refresh remains deliberate after a failed read or lost permission.
+Before replacing the saved baseline, the editor compares each field with the previous head.
 It adopts the new values for untouched fields and retains local edits for review. A settings PATCH carries only
 changed metadata and an explicitly selected Context. Treat reading, discovery and joining as one
 validated tuple for edits. Send all three choices together so a change in readership never selects

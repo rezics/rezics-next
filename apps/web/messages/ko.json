@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "각 규칙의 제목을 최상위에 놓고 {blocks} → {heading}을 선택하거나 ## 뒤에 공백을 입력하세요. 아래에 설명을 쓰세요.",
   "realm_setup_address": "Realm 주소",
   "realm_setup_address_hint": "Realm 홈의 고유 주소입니다. 영문자, 숫자, 하이픈을 사용하며 저장할 때 사용 가능 여부를 확인합니다.",
-  "realm_setup_conflict": "설정이 바뀌었거나 주소 또는 게시판이 이미 사용 중입니다. 다시 시도하기 전에 새로고침하여 검토하세요. 입력한 내용과 이미 만든 것은 유지됩니다.",
+  "realm_setup_conflict": "Realm이 변경되었거나 주소가 이미 사용 중입니다. 다시 저장하기 전에 선택 내용을 확인하세요.",
   "realm_setup_context_label": "분류 Context",
   "realm_setup_create_realm": "Realm 만들기",
   "realm_setup_created": "Realm을 만들었습니다.",

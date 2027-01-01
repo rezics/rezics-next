@@ -17554,7 +17554,7 @@
   "realm_rules_report_guide": "每条规则的标题单独占一行，放在顶层。用“{blocks}”选择“{heading}”，也可输入 ## 加空格。说明写在标题下方。",
   "realm_setup_address": "社区地址",
   "realm_setup_address_hint": "社区主页的唯一地址。请使用字母、数字和连字符。保存时会检查是否可用。",
-  "realm_setup_conflict": "设置已更改，或者地址或版块已被占用。请刷新并检查后再试。你填写的内容以及已经创建的内容都会保留。",
+  "realm_setup_conflict": "社区已更改，或该地址已被占用。请核对后再保存。",
   "realm_setup_context_label": "分类语境",
   "realm_setup_create_realm": "创建社区",
   "realm_setup_created": "社区已创建。",
