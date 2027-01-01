@@ -778,6 +778,14 @@ test('withdrawn subtype and invalid URL language stay visible until focused corr
   }
 });
 
+async function nextReleaseRead(count: () => number) {
+  const before = count();
+  await act(async () => {
+    for (let n = 0; count() === before && n < 100; n++) await Bun.sleep(10);
+  });
+  expect(count()).toBe(before + 1);
+}
+
 test('grouped responses retain current cards and render independent work expansions in every locale', () => {
   const workId = '018f0000-0000-7000-8000-000000000002';
   const otherWorkId = '018f0000-0000-7000-8000-000000000003';
@@ -1012,9 +1020,7 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
     });
     expect(work(firstWork).textContent).toContain(m.discovery_preparing({}, { locale: 'en' }));
     expect(work(firstWork).querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
-    expect(continueButton(firstWork).getAttribute('aria-disabled') === 'true').toBe(false);
-
-    await act(async () => continueButton(firstWork).click());
+    await nextReleaseRead(() => calls.length);
     expect(calls.map(({ work, cursor }) => [work, cursor])).toEqual([
       [firstWork, 'preview-one'],
       [secondWork, 'preview-two'],
@@ -1250,13 +1256,13 @@ test('current release visits retire pending windows and bound cursor progress wi
       status: 'preparing',
       page: { status: 'preparing', children: [], next: 'initial', as_of: page.as_of },
     });
-    expect(button()).not.toBeNull(); // Native preparing can retry its own token deliberately.
     expect(group().textContent).toContain('Preview edition');
     for (let i = 1; i <= 13; i++) {
-      await click();
+      await nextReleaseRead(() => calls.length);
+      if (i === 1) expect(calls.at(-1)!.data.cursor).toBe('initial');
       await complete(ready(`progress-${i}`, 0));
     }
-    await click();
+    await nextReleaseRead(() => calls.length);
     expect(calls.at(-1)!.data.cursor).toBe('progress-13');
     await complete(ready(null));
     expect(button()).toBeNull();

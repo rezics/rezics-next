@@ -333,7 +333,12 @@ export function SearchResultsRegion({
   const subjectHrefFor = currentSearchHref
     ? (subject: { id: string; label: string }) => realmCatalogueSubjectHref(subject, locale, currentSearchHref)
     : undefined;
-  const recovery = data?.recovery && data.recovery.status !== 'ready' ? data.recovery : undefined;
+  const recovery =
+    data?.recovery &&
+    data.recovery.status !== 'ready' &&
+    !(data.recovery.status === 'sparse' && allowed && windowNavigation?.readWindow)
+      ? data.recovery
+      : undefined;
   const unavailableOrder =
     recovery?.status === 'unavailable' &&
     recovery.retryAt === undefined &&
@@ -683,7 +688,7 @@ export function SearchResultsRegion({
           ) : (
             <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
           ))}
-        {!pendingWindow && reading.sparse && !recovery && (
+        {!pendingWindow && reading.sparse && !reading.scan && !reading.failure && !recovery && (
           <p role="status" className="text-sm text-muted-foreground">
             {m.search_recovery_sparse({}, options)}
           </p>

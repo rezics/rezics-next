@@ -87,14 +87,8 @@ export const TemporarilyEmptyWindow: Story = {
   render: (args) => <SearchWindow {...args} offset={searchWindowGap} />,
   play: async ({ args, canvasElement }) => {
     const region = await searchStoryResults(canvasElement);
-    await expect(within(region).findByText(m.search_recovery_sparse())).resolves.toBeVisible();
-    await expectWindow(args, region, searchWindowGap, 0, 2 * searchWindowGap);
-    await expect(within(region).getByRole('link', { name: m.discovery_restart_action() })).toBeVisible();
-    const more = within(region).getByRole('link', searchPageAction(m.search_more()));
-    await expect(more).toBeVisible();
-    expect(new URL((more as HTMLAnchorElement).href).searchParams.get('cursor')).toBe(
-      fixtureCursor(searchWindowKey(args.dataset), 2 * searchWindowGap),
-    );
+    await expectWindow(args, region, 2 * searchWindowGap, 10, 3 * searchWindowGap);
+    await expect(within(region).queryByText(m.search_recovery_sparse())).toBeNull();
   },
 };
 

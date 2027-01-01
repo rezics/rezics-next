@@ -137,9 +137,7 @@ export const GroupedReleaseReturn: Story = {
       name: (name: string) => name.includes(m.library_window_number({ page })) && name.includes(game.label),
     });
     await userEvent.click(children.getByRole('button', page(2)));
-    const retry = await children.findByRole('button', { name: m.search_facet_retry() });
     choice(0, 'October 12, 2023');
-    await userEvent.click(retry);
     await waitFor(() => expect(choice(1, 'May 23, 2025')).toBeVisible());
     await userEvent.click(children.getByRole('button', page(1)));
     const reissue = choice(3, 'February 20, 2025');

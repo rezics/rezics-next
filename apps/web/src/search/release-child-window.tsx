@@ -5,6 +5,7 @@ import { addressLease, readLease } from '../session';
 import type { ReaderOrigin } from '../session/reader';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
+import { SearchProgress } from './search-window/progress';
 import { discoveryMessage } from './discovery-results';
 import { ReleaseResultRow } from './release-child-row';
 import { localizedLabel } from './results';
@@ -73,6 +74,7 @@ type ChildRead = { pages: CursorPage[]; token: string; history?: CursorHistory |
 type View = {
   pages: CursorPage[];
   retry?: ChildRead | undefined;
+  advancing?: boolean;
   status: 'idle' | 'loading' | ReleaseSearchChildrenState['status'];
   // null means the native preview; [] is a legitimate sparse accepted window.
   children: Extract<ReleaseSearchChildrenState, { status: 'ready' }>['page']['children'] | null;
@@ -148,7 +150,7 @@ export function ReleaseChildWindow({
     // Keep dispatch captured until the settled view is committed, even for an immediately resolved transport.
     if (view.status !== 'loading') pending.current = null;
     if (!open || !visible) focus.current = null;
-    if (view.status === 'loading' || !focus.current) return;
+    if (view.status === 'loading' || view.advancing || !focus.current) return;
     const source = focus.current;
     focus.current = null;
     if (!owner.mounted || !owner.read.current() || !region.current?.open) return;
@@ -159,14 +161,14 @@ export function ReleaseChildWindow({
     (next ?? region.current).focus();
   }, [view, open, visible, owner]);
 
-  async function load(read: ChildRead, button: HTMLButtonElement) {
+  async function load(read: ChildRead, button?: HTMLButtonElement) {
     const { pages, token, history } = read;
     // Capture before React can render: two activations in the same event batch send once.
     if (!available || !parsed || pending.current || !owner.mounted || !owner.read.current()) return;
     const request = new AbortController();
     pending.current = request;
     owner.requests.add(request);
-    focus.current = button.ownerDocument.activeElement === button ? button : null;
+    if (button) focus.current = button.ownerDocument.activeElement === button ? button : null;
     setView({ ...view, status: 'loading' });
     let result: ReleaseSearchChildrenState;
     try {
@@ -186,11 +188,13 @@ export function ReleaseChildWindow({
       const waiting = result.status === 'preparing' && next === token;
       const cycle = !waiting && next !== null && (next === token || seenCursor(history, next));
       const seen = waiting ? history : rememberCursor(history, token);
-      if (result.status === 'preparing') {
-        // Retry the intended page. A preparation token is never a page number.
+      if (result.status === 'preparing' || (!cycle && !result.page.children.length && next)) {
+        // A preparation or undisclosed batch is never another page number.
+
         setView({
           ...view,
-          status: result.status,
+          status: 'preparing',
+          advancing: !cycle && !!next,
           cycle,
           retry: !cycle && next ? { pages, token: next, history: seen } : undefined,
         });
@@ -200,7 +204,7 @@ export function ReleaseChildWindow({
     } else if (['restart', 'denied', 'invalid', 'unsupported'].includes(result.status)) {
       setView({ ...preview(), status: result.status, children: [], next: null });
     } else {
-      setView({ ...view, status: result.status, retry: read });
+      setView({ ...view, status: result.status, advancing: false, retry: read });
     }
   }
 
@@ -238,7 +242,7 @@ export function ReleaseChildWindow({
             <ReleaseResultRow key={child.id} card={child} locale={locale} />
           ))}
         </ul>
-        {view.status !== 'idle' && view.status !== 'ready' && (
+        {!view.advancing && view.status !== 'idle' && view.status !== 'ready' && (
           <p
             role={blocked || view.status === 'unavailable' ? 'alert' : 'status'}
             aria-live="polite"
@@ -256,17 +260,37 @@ export function ReleaseChildWindow({
         {available && (
           <VisitedPageNavigation {...navigation} section={section} locale={locale} busy={view.status === 'loading'} />
         )}
-        {available && view.retry && (
-          <Button
-            ref={action}
-            data-release-retry
-            type="button"
-            variant="outline"
-            disabled={view.status === 'loading'}
-            onClick={(event) => void load(view.retry!, event.currentTarget)}
+        {available && view.retry && view.advancing ? (
+          <div
+            className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground"
+            role="status"
+            aria-live="polite"
           >
-            {m.search_facet_retry({}, options)}
-          </Button>
+            <SearchProgress
+              receipt={view.retry}
+              limit={32}
+              progress={discoveryMessage('preparing', locale)}
+              locale={locale}
+              suspended={!open || view.status === 'loading'}
+              read={() => {
+                if (region.current?.open) void load(view.retry!);
+              }}
+            />
+          </div>
+        ) : (
+          available &&
+          view.retry && (
+            <Button
+              ref={action}
+              data-release-retry
+              type="button"
+              variant="outline"
+              disabled={view.status === 'loading'}
+              onClick={(event) => void load(view.retry!, event.currentTarget)}
+            >
+              {m.search_facet_retry({}, options)}
+            </Button>
+          )
         )}
         {(view.cycle || blocked) && (
           <a
