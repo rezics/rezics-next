@@ -399,7 +399,8 @@ verify each assessment's own paragraph, especially after a multiline comment.
 - **Save an export.** For an approved owner copy use `knowledge_export` with the exact
   private source fields and `exportConfirmed: true`. The host chooses a private destination.
   For a public copy use `knowledge_public_export` with the document, revision and
-  publication IDs plus **both** `sha256` and `sourceSha256` from the public document.
+  publication IDs plus `sha256`, `sourceSha256` and `projectionSha256` from the public document.
+  If disclosure changed, reread and review the references and provenance before exporting again.
 - **Restore an export as a new document.** This needs separate Knowledge portability
   access. Send only the approved authoring `document` object (up to 3 MiB) and destination
   `notebookId` to `knowledge_restore_preview`. Review its snapshot, references, licence,

@@ -339,6 +339,10 @@ upgrades a public request to owner bytes. Both use `private, no-store` and recor
 The wrapper and Document have independent validators; the wrapper digest excludes only its own `sha256` field.
 Its selection digest names the actual exported Document representation, including any disclosure redaction.
 
+Public export accepts `revisionId` alone or with both `expectedPublicationId` and
+`expectedProjectionSha256`. A reviewed export compares the entire disclosure used
+to build the envelope and returns 412 on change, even for a provenance-only change.
+
 `GET /v1/knowledge/documents/{id}` supplies `document.projectionSha256` for a reviewed copy. It hashes the RFC 8785
 JSON of that public document excluding `canonicalBytes` and `projectionSha256`. The included `sha256` covers the
 disclosed canonical bytes. `sourceSha256` identifies the immutable source. The projection also binds the publication,

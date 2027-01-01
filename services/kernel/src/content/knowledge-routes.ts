@@ -84,6 +84,7 @@ import {
   KnowledgeDocumentRestorePreviewSchema,
   KnowledgeDocumentRestoreReceiptSchema,
   KnowledgeExactReadQuerySchema,
+  KnowledgePublicExportQuerySchema,
   KnowledgeIdSchema,
   KnowledgeNotebookCreateSchema,
   KnowledgeNotebookRenameReceiptSchema,
@@ -749,7 +750,7 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       '/v1/knowledge/documents/:id/export',
       {
         params: idParams(),
-        query: strictContentSchema(KnowledgeExactReadQuerySchema),
+        query: strictContentSchema(KnowledgePublicExportQuerySchema),
         response: {
           200: withHeaders(strictContentSchema(KnowledgeExportSchema), responseHeaders),
           ...failures(),
@@ -763,14 +764,14 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
         },
       },
       async ({ params: { id }, query, actor, admission, job, session }) => {
+        const { revisionId, expectedPublicationId, expectedProjectionSha256 } = query;
+        const pin = expectedPublicationId && expectedProjectionSha256 && revisionId
+          ? { revisionId, expectedPublicationId, expectedProjectionSha256 }
+          : undefined;
+        if ((expectedPublicationId || expectedProjectionSha256) && !pin) throw new ProblemError('invalid_request');
+        const source = { representation: 'public' as const, documentId: id, ...(pin ?? (revisionId ? { revisionId } : {})) };
         const result = await operation(() =>
-          admission.run('normal', job, () =>
-            exportKnowledgeDocument(
-              deps,
-              { representation: 'public', documentId: id, ...query },
-              { actor, deadline: job.deadline },
-            ),
-          ),
+          admission.run('normal', job, () => exportKnowledgeDocument(deps, source, { actor, deadline: job.deadline })),
         );
         for (const anchor of result.anchors) session.record(sessionComponent(anchor));
         return new Response(serializeKnowledgeExport(result.value), {

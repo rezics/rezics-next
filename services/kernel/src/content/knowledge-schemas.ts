@@ -375,6 +375,14 @@ export const KnowledgeOutlineSchema = t.Object(
   { additionalProperties: false },
 );
 
+export const KnowledgePublicExportQuerySchema = t.Object(
+  {
+    revisionId: t.Optional(UUID),
+    expectedPublicationId: t.Optional(UUID),
+    expectedProjectionSha256: t.Optional(sha256),
+  },
+  { additionalProperties: false },
+);
 export const KnowledgeOwnerExportQuerySchema = t.Object({ revisionId: UUID }, { additionalProperties: false });
 export const KnowledgeSourceSelectionSchema = t.Union([
   t.Object(

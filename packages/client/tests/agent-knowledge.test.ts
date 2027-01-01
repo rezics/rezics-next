@@ -668,6 +668,17 @@ test('public Research checks the source disclosure again and never follows a wit
   expect(reader.requests[1]!.url).toBe(origin + '/v1/knowledge/documents/' + documentId);
 });
 
+test('public export binds the reviewed provenance and stops on changed disclosure', async () => {
+  const guest = host([json(412, {})], 'guest');
+  const projectionSha256 = '3'.repeat(64);
+  const input = { documentId, revisionId, publicationId, sha256: target.sha256, sourceSha256: target.sha256 };
+  await expect(guest.call('knowledge_public_export', input)).rejects.toThrow();
+  await expect(guest.call('knowledge_public_export', { ...input, projectionSha256 })).rejects.toThrow('disclosure');
+  expect(guest.requests).toHaveLength(1);
+  const query = new URL(guest.requests[0]!.url).searchParams;
+  expect(Object.fromEntries(query)).toEqual({ revisionId, expectedPublicationId: publicationId, expectedProjectionSha256: projectionSha256 });
+});
+
 test('an authoring export restore binds the native review digest, exact envelope and destination on retry', async () => {
   const snapshot = fromPlainText('Private version');
   const selection = { documentId, revisionId, sha256: encoded(snapshot).sha256, representation: 'authoring' };
