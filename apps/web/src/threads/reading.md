@@ -286,7 +286,8 @@ origin matches an eligible ID. A shared title or an ISBN never establishes origi
 A different record revision or displayed reading at edit time cancels navigation
 and presents the fresh pair. Another explicit choice is required. A temporary failure
 hides the pair and allows retry. Losing an original or changing the eligible list
-retires both choices. Retry from the first window. A withdrawn reply clears the
+retires both choices. Read the first current window once and offer the remaining
+entries without selecting a replacement. A withdrawn reply clears the
 picker results. **Change editions** refreshes the second row’s window and keeps
 the first ID if still eligible. Closing ends the comparison.
 
