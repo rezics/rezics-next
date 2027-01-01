@@ -23,7 +23,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { DocumentBody } from '../document-body';
+import { LocalizedDocumentBody } from '../editor/localized-document-body';
 import {
   currentClipboard,
   selectedCodeForCopy,
@@ -56,7 +56,7 @@ export type WideDocumentInspection = Readonly<
     }
 >;
 
-type Props = ComponentProps<typeof DocumentBody> & {
+type Props = ComponentProps<typeof LocalizedDocumentBody> & {
   visitKey: string;
   focusBoundaryRef: { readonly current: HTMLElement | null };
   disclosedSpoilers?: ReadonlySet<number>;
@@ -68,7 +68,7 @@ type PendingCopy = { text: string; operation: number };
 const noDisclosures: ReadonlySet<number> = new Set();
 
 // Keep the document's controls mounted during copying and inspection. They own focus and line wrapping.
-const InlineDocument = memo(DocumentBody);
+const InlineDocument = memo(LocalizedDocumentBody);
 const InlineCopy = createContext<WideDocumentCopyState | undefined>(undefined);
 
 function InlineCode(props: Omit<ComponentProps<typeof WideDocumentCode>, 'copyState'>) {

@@ -15,7 +15,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose 
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRight, List, LocateFixed, Search, X, LoaderCircle } from 'lucide-react';
 import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
-import { SearchProgress } from '../../search/search-window';
+import { SearchProgress } from '../../search/search-window/progress';
 import { m } from '../../paraglide/messages.js';
 import {
   sameSelection,
