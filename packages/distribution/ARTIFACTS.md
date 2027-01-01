@@ -51,7 +51,9 @@ never exposes a signed redirect URL in its result or errors.
 Use `resumeArtifact` for [native game builds](../../docs/capabilities/launcher/distribution.md#open-source-games).
 `fillArtifactGap` can fetch an interior range before the next [reusable block](../../docs/capabilities/launcher/game-builds.md).
 The range must begin at the current file length and end before or at the requested exclusive boundary.
-An ignored range, an unsupported source or an invalid response returns control to the whole-file resume path.
+The result is `filled` at the requested boundary. An ignored range or an invalid range response can
+return `unsupported` for a whole-file fallback. If a stream breaks and no other source fills the gap,
+`interrupted` tells a repair to preserve the rest of the file for another attempt.
 Always finish with `resumeArtifact` to check the complete artifact even when every block was local.
 The caller owns an exclusive unpublished file and supplies its current length, positional writer,
 reset and whole-file verifier. The length must fit a positive safe integer byte count. A complete

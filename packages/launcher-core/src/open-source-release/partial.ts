@@ -31,6 +31,14 @@ type DownloadOptions = {
   repair?: RepairRanges;
 };
 
+export async function fillGameGap(...args: Parameters<typeof fillArtifactGap>) {
+  const result = await fillArtifactGap(...args);
+  // The gap reader already tried every mirror. Keep later good ranges intact
+  // across a network outage instead of handing a mismatch to the reset path.
+  if (result === 'interrupted') throw new Error('Game download interrupted. Resume to retry the missing blocks.');
+  return result === 'filled';
+}
+
 // A source can answer a range request with the entire file. Keep matching bytes on disk
 // if that response breaks off before catching up with the retained prefix.
 export class PartialGame implements ResumableArtifactFile {
@@ -110,7 +118,7 @@ export class PartialGame implements ResumableArtifactFile {
       // Keep later good blocks on disk during a repair, even on pause or network loss.
       // The range has its own write cursor. It cannot truncate the parent download.
       const cursor = new PartialGame(this.handle, this.path, this.artifact, start, this.fetcher, this.options);
-      return fillArtifactGap(
+      return fillGameGap(
         this.artifact,
         { fetcher: this.fetcher, signal: this.signal },
         {

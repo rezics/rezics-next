@@ -85,6 +85,8 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     let offline = false;
     let withdrawn = false;
     let damagedRangeBytes = 0;
+    let fullDawnRequests = 0;
+    let interruptRepair = true;
     const fetcher = (async (input, init) => {
       if (offline) throw new Error('Offline');
       const url = new URL(String(input));
@@ -98,6 +100,7 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
         wire += bytes.length;
         if (url.pathname === '/dawn.zip') {
           // A bad first map block must not cause a second full download.
+          fullDawnRequests++;
           const interrupted = Buffer.from(bytes);
           interrupted[512] = 1;
           return new Response(interrupted);
@@ -105,6 +108,10 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
         return new Response(bytes);
       }
       ranges++;
+      if (url.pathname === '/dawn.zip' && interruptRepair) {
+        interruptRepair = false;
+        throw new Error('Network disconnected during block repair.');
+      }
       const start = Number(range[1]);
       const end = range[2] ? Number(range[2]) : bytes.length - 1;
       const body = bytes.subarray(start, end + 1);
@@ -122,7 +129,12 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
       const { revision } = await games.review(ref);
       return games.install({ ...ref, revision });
     }
+    await expect(install('dawn')).rejects.toThrow('Resume to retry the missing blocks');
+    expect((await store.gameDownloads.list()).items).toMatchObject([
+      { releaseId: 'dawn', bytes: files.get('https://games.example.invalid/dawn.zip')!.length },
+    ]);
     const dawn = await install('dawn');
+    expect(fullDawnRequests).toBe(1);
     expect(damagedRangeBytes).toBe(1024 ** 2);
     // A player-edited installed file may not cross the release boundary, even on a clone-capable disk.
     const previousMap = join(store.gamePath(dawn.id), 'data', 'map');

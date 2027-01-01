@@ -403,14 +403,14 @@ async function receiveWindow(
   }
 }
 
-/** Fill a gap before a reusable run. A failed range leaves the prefix available to resumeArtifact.
- * This is only a transport step. The caller must still verify the complete file before using it. */
+/** Distinguish broken transfers from origins that cannot serve a range. Only the latter
+ * warrant starting over on a retained file. The caller must verify the complete file. */
 export async function fillArtifactGap(
   artifact: PublishedArtifact,
   options: ArtifactRequest,
   file: ArtifactWindow,
   end: number,
-) {
+): Promise<'filled' | 'unsupported' | 'interrupted'> {
   if (
     !Number.isSafeInteger(end) ||
     end > artifact.size ||
@@ -419,6 +419,7 @@ export async function fillArtifactGap(
     file.bytes > end
   )
     throw new Error('Invalid game file range.');
+  let interrupted = false;
   for (const source of artifactSources(artifact)) {
     let short = 0;
     while (file.bytes < end) {
@@ -431,12 +432,13 @@ export async function fillArtifactGap(
       } catch (error) {
         options.signal?.throwIfAborted();
         if (!(error instanceof ArtifactVerificationError)) throw error;
+        interrupted = true;
         break;
       }
     }
-    if (file.bytes === end) return true;
+    if (file.bytes === end) return 'filled';
   }
-  return false;
+  return interrupted ? 'interrupted' : 'unsupported';
 }
 
 /** Stream an exact reviewed artifact into persistent staging. Only a whole-file verification can finish. */

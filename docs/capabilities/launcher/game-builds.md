@@ -90,7 +90,8 @@ prefix. An interrupted installation recovers both the ZIP and its index from sta
 Publishing the installation consumes both files together.
 If the complete archive fails verification, Library compares ranges with
 the pinned index, requests adjacent damaged ranges together, and repeats the full
-digest check. It can fall back to a full download when range recovery fails.
+digest check. An interrupted range transfer keeps the other blocks for the next
+attempt. A source without range support can require a full download.
 The old installation remains independent. Repair can work offline from the
 verified ZIP and index. It replaces declared files only, leaving saves and other player
 files in place. An unavailable index or recovery file requires the original release
