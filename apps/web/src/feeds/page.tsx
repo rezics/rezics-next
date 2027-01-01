@@ -32,6 +32,7 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type Mou
 import { feedSort } from '../features/feed/page-sort';
 import { PullToRefresh } from '../features/feed/pull-to-refresh';
 import { useFeedBrowsing } from '../features/feed/browsing';
+import { useSparseFeed } from './sparse-feed';
 import { m } from '../paraglide/messages.js';
 import { additionalTopicTerms } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
@@ -334,7 +335,13 @@ export function DiscussionAttribution({ source }: { source: FeedSource }) {
     <span className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
       {author && <bdi className="font-medium">{author}</bdi>}
       {delegated && <span className="text-muted-foreground">{m.publishing_byline()}</span>}
-      {home ? <a href={home} className="underline"><bdi>{place}</bdi></a> : <bdi>{place}</bdi>}
+      {home ? (
+        <a href={home} className="underline">
+          <bdi>{place}</bdi>
+        </a>
+      ) : (
+        <bdi>{place}</bdi>
+      )}
       {home && approved && (
         <>
           <span className="font-medium text-primary">
@@ -446,7 +453,10 @@ function Entry({
       <SourceContext source={source} followingOnly={followingOnly} />
       <DiscussionAttribution source={source} />
       {source.type === 'schema:VideoGame' && (item.event === 'releases' || item.event === 'updates') && (
-        <a className="ui-touch-target underline" href={subjectViewHref({ id: source.id, label: source.title }, getLocale(), 'editions')}>
+        <a
+          className="ui-touch-target underline"
+          href={subjectViewHref({ id: source.id, label: source.title }, getLocale(), 'editions')}
+        >
           {m.feeds_releases()}
         </a>
       )}
@@ -606,7 +616,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
   const showChapterLimit = bookUpdates && (!!last?.next?.books?.length || entries.some((entry) => entry.chapter));
   const directory = last?.sources ?? [];
   const partial = data?.pages.some((page) => page.partial);
-  const stalled = stale || (!!last?.next && !next);
+  const staleAddress = stale || (!!last?.next && !next);
   const failed = data?.failed;
   const previous = data?.pages[0] && previousPosition(data.pages[0].position);
   const previousFailed = data?.previousFailed;
@@ -615,11 +625,29 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
   const retryingNext = !!next && replaceFailed?.cursor === next;
   const owner = JSON.stringify(['feeds', scope, sources]);
   const busy = query.isFetching;
+  const sparse = useSparseFeed({
+    owner,
+    position,
+    next:
+      enabled &&
+      !staleAddress &&
+      !failed &&
+      !previousFailed &&
+      !replaceFailed &&
+      !partial &&
+      (sources ? !directory.length : !entries.length && !tuning.hiddenLabel)
+        ? next
+        : undefined,
+    busy,
+    limit: 10,
+    move: (target) => load({ target, append: false }),
+  });
+  const stalled = staleAddress || sparse.stalled;
   const paging = useRef<{ scope: string; trigger: HTMLButtonElement; move: Movement; previous: typeof data } | null>(
     null,
   );
   function navigate(move: Movement, trigger: HTMLButtonElement) {
-    if (busy || paging.current || !load(move)) return;
+    if (busy || (paging.current && !sparse.progress) || !load(move)) return;
     paging.current = { scope, trigger, move, previous: data };
   }
   function retryMovement(target: Position, trigger: HTMLButtonElement) {
@@ -677,7 +705,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
     ids: entries.map((entry) => entry.id),
     headIds: baseGroups[0]?.items.map((entry) => entry.id),
     groups: groups.map(({ page, items }) => ({ position: page.position, ids: items.map((item) => item.id) })),
-    ready: enabled && !!data && !sources && !replaceFailed,
+    ready: enabled && !!data && !sources && !replaceFailed && !sparse.progress,
     busy,
     denied,
     paused: !!partial || !!failed || !!previousFailed || !!stalled,
@@ -689,7 +717,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
 
   useLayoutEffect(() => {
     const request = paging.current;
-    if (!request || busy) return;
+    if (!request || busy || sparse.progress) return;
     paging.current = null;
     const panel = list.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])');
     if (!panel || !active() || scope !== request.scope || data === request.previous) return;
@@ -706,7 +734,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
     const target = retry ?? added?.querySelector<HTMLElement>('a') ?? recovery.current ?? edge.current ?? panel;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
-  }, [busy, data, failed, previousFailed, replaceFailed, scope, query.dataUpdatedAt]);
+  }, [busy, data, failed, previousFailed, replaceFailed, scope, query.dataUpdatedAt, sparse.progress]);
 
   useLayoutEffect(() => {
     const root = list.current;
@@ -717,7 +745,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
         root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
       return;
     }
-    if (!data) return;
+    if (!data || sparse.progress) return;
     feedReturns.delete(router);
     restoreHistoryReturnFocus(router, 'home-feed', root, owner, (key) => {
       const target = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-entry] a')).find(
@@ -728,7 +756,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
       if (details) details.open = true;
       return target;
     });
-  }, [router, data, owner, prior]);
+  }, [router, data, owner, prior, sparse.progress]);
 
   // Let a pending page choice or detail return land first. Then keep that row through the mode change.
   useLayoutEffect(() => {
@@ -811,13 +839,14 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
           : position.cursor
             ? m.feeds_sparse()
             : m.feeds_no_sources();
-  const startOver = !stalled && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
+  const startOver =
+    !stalled && position.trail.page !== 1 && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
   const navigation = (footer: boolean) =>
     !continuous &&
     data && (
       <VisitedPageNavigation
         current={position.cursor}
-        offered={next}
+        offered={sparse.progress || sparse.stalled ? undefined : next}
         trail={position.trail}
         section={label}
         onSelect={select}
@@ -975,7 +1004,7 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
               )}
             </div>
           )}
-          {!!next && !failed && !partial && (
+          {!!next && !failed && !partial && !sparse.progress && !sparse.stalled && (
             <p className="py-2 text-sm text-muted-foreground" role="status">
               {last?.next?.books
                 ? m.feeds_book_window()
@@ -1012,18 +1041,19 @@ function Timeline({ feed, sources, actions }: { feed: FeedDefinition; sources: b
               </li>
             ))}
           </ul>
-          {!directory.length && data && !partial && !busy && !failed && !stalled && (
+          {!directory.length && data && !partial && !busy && !failed && !stalled && !sparse.progress && (
             <p role="status" className="py-3 text-muted-foreground">
               {next ? m.feeds_sparse() : empty}
             </p>
           )}
         </TabsContent>
+        {sparse.progress}
         {!retryingNext && failed && (
           <p role="alert" className="text-sm">
             {m.feeds_partial()}
           </p>
         )}
-        {!retryingNext && (failed || (continuous && next)) && (
+        {!retryingNext && (failed || (continuous && next && !sparse.progress && !sparse.stalled)) && (
           <Button
             ref={edge}
             aria-disabled={busy}

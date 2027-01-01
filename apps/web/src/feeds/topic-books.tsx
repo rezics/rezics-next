@@ -3,6 +3,7 @@ import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { useSparseFeed } from './sparse-feed';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -93,12 +94,23 @@ function TopicPageReader({
   const busy = query.isFetching;
   const page = query.isError ? undefined : query.data;
   const ready = page?.state === 'ready' ? page : undefined;
+  const sparse = useSparseFeed({
+    owner,
+    position,
+    next: ready && !ready.books.length ? ready.next : undefined,
+    preparing: page?.state === 'preparing',
+    busy,
+    move(target) {
+      if (!origin.current(0)) return false;
+      move(target);
+    },
+  });
   const reading = useFeedContinuity({
     scope,
     root,
     position,
     busy,
-    ready: !!ready,
+    ready: !!ready && !sparse.progress && !sparse.stalled,
     denied: page?.state === 'denied',
     returning: !!resume,
     rowAttribute: 'data-feed-id',
@@ -127,7 +139,7 @@ function TopicPageReader({
     return () => window.removeEventListener('pageshow', show);
   }, [owner, position.cursor]);
   useLayoutEffect(() => {
-    if (!root.current || busy || !ready || !resume || returns.get(router) !== resume) return;
+    if (!root.current || busy || sparse.progress || !ready || !resume || returns.get(router) !== resume) return;
     returns.delete(router);
     const element = root.current;
     restoreHistoryReturnFocus(router, 'home-feed', element, owner, (key) => {
@@ -137,7 +149,7 @@ function TopicPageReader({
       // Return to the card without activating its keyboard preview.
       return link?.closest<HTMLElement>('[data-feed-id]') ?? link;
     });
-  }, [busy, router, ready, owner, resume]);
+  }, [busy, router, ready, owner, resume, sparse.progress]);
   function remember(event: MouseEvent<HTMLAnchorElement>) {
     const link = event.currentTarget;
     const key = router.history.location.state.__TSR_key;
@@ -158,7 +170,8 @@ function TopicPageReader({
       ? { ...feed, zone: { ...feed.zone, route: ready.primaryRoute } }
       : feed;
   const restartWaiting = useRetryWait(position.cursor && page?.state !== 'ready' ? page?.retryAt : undefined);
-  const stalled = ready?.next && (ready.next === position.cursor || position.trail.prior.includes(ready.next));
+  const stalled =
+    sparse.stalled || (ready?.next && (ready.next === position.cursor || position.trail.prior.includes(ready.next)));
   return (
     <div
       ref={root}
@@ -190,7 +203,8 @@ function TopicPageReader({
         <TopicAction topic={feed} source={source} edit={feed} />
       </div>
       {reading.notice}
-      {page?.state !== 'ready' && (
+      {sparse.progress}
+      {!sparse.progress && page?.state !== 'ready' && (
         <BookReadNotice
           surface={list ? 'zone-list' : 'topic'}
           failure={page ?? { state: 'unavailable' }}
@@ -203,7 +217,7 @@ function TopicPageReader({
           }}
         />
       )}
-      {ready && (
+      {ready && !sparse.progress && (
         <div aria-busy={busy}>
           {ready.books.length ? (
             <Books books={ready.books} topic={destination} remember={remember} />
@@ -218,7 +232,7 @@ function TopicPageReader({
           )}
           <VisitedPageNavigation
             current={position.cursor}
-            offered={ready.next}
+            offered={stalled ? undefined : ready.next}
             section={feed.title}
             trail={position.trail}
             busy={busy}
@@ -234,6 +248,7 @@ function TopicPageReader({
         (!ready &&
           !busy &&
           position.cursor &&
+          page?.state !== 'preparing' &&
           page?.state !== 'restart' &&
           page?.state !== 'denied' &&
           page?.state !== 'unsupported')) && (

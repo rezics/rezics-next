@@ -103,7 +103,12 @@ export type SearchResultsRegionProps = {
     | undefined;
   share?: ReactNode;
   save?: ReactNode;
-  fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
+  fixedSearch?: {
+    href: string;
+    progress?: ReactNode;
+    restart(): void;
+    toolbar(coverage: ReactNode, sort: string): ReactNode;
+  };
   saveAccess?: 'pending' | 'signed-out' | 'host';
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
@@ -576,9 +581,8 @@ export function SearchResultsRegion({
             locale={locale}
           />
         ) : (
-          !pendingWindow &&
-          recovery &&
-          data?.queryState && (
+          (fixedSearch?.progress ??
+          (!pendingWindow && recovery && data?.queryState && (
             <SearchRecovery
               key={recovery.status === 'collection-preparing' ? recoveryOwnerKey : undefined}
               headingLevel={standalone ? 2 : 3}
@@ -592,7 +596,7 @@ export function SearchResultsRegion({
               locale={locale}
               {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
             />
-          )
+          )))
         )}
         {allowed && windowNavigation && (
           <SearchReadingEdge

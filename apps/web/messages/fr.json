@@ -6677,7 +6677,6 @@
   "feeds_issuefind_options": "Options de recherche",
   "feeds_issuefind_scope": "« {phrase} » de {author}",
   "feeds_issuefind_words": "Mots du titre dans le désordre",
-  "feeds_issues_continue": "Continuer à chercher la publication suivante",
   "feeds_issues_done": "Vous êtes à jour.",
   "feeds_issues_first": "Première publication",
   "feeds_issues_inbox": "Rattraper ma lecture",

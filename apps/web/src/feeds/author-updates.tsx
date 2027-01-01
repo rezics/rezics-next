@@ -11,6 +11,7 @@ import { useContext, useLayoutEffect, useReducer, useRef, useState, type MouseEv
 import { TextContentPreview } from '../features/feed/content-preview';
 import { PageSort } from '../features/feed/page-sort';
 import { isMentionHandle } from '../kernel/mention-handles';
+import { useSparseFeed } from './sparse-feed';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -457,11 +458,18 @@ function Issues({
   });
   const result = page.isError || page.data === 'expired' ? undefined : page.data;
   const items = result?.items ?? [];
+  const sparse = useSparseFeed({
+    owner: JSON.stringify([owner, accountId, order, archiveRevision]),
+    position,
+    next: !items.length ? result?.next : undefined,
+    busy: page.isFetching || page.isPaused,
+    move,
+  });
   const threadId = saved?.threadId;
   const here = items.find((item) => item.threadId === threadId);
   const marker = useUpdateRead(
     [accountId, threadId, page.dataUpdatedAt],
-    !!threadId && !!result && !here,
+    !!threadId && !!result && !here && !sparse.progress,
     async (options) => {
       const { loadAuthorUpdates } = await import('./actions');
       if (!threadId) return null;
@@ -485,6 +493,7 @@ function Issues({
         : Date.parse(item.at) > Date.parse(place.at) || (item.at === place.at && item.threadId < place.threadId)),
   );
   const stalled =
+    sparse.stalled ||
     page.data === 'expired' ||
     (!!result?.next && (position.cursor === result.next || position.trail.prior.includes(result.next)));
 
@@ -498,7 +507,7 @@ function Issues({
 
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || page.isFetching || marker.isFetching) return;
+    if (!list || page.isFetching || marker.isFetching || sparse.progress) return;
     if (start) {
       returns.delete(router);
       restoreHistoryReturnFocus(router, 'home-feed', list, owner);
@@ -509,12 +518,12 @@ function Issues({
     const target = list.querySelector<HTMLElement>('ol a, [role=alert] button') ?? list;
     target.focus({ preventScroll: true });
     list.scrollIntoView({ block: 'start' });
-  }, [owner, router, start, position, page.isFetching, marker.isFetching]);
+  }, [owner, router, start, position, page.isFetching, marker.isFetching, sparse.progress]);
 
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
       {saved && places.notice(saved)}
-      {threadId && result && (
+      {threadId && result && !sparse.progress && (
         <div role="status" className="mb-2 flex flex-wrap items-center gap-2 border-s-2 border-primary ps-3 text-sm">
           <div className="grid min-w-0 flex-1 basis-48 gap-1 wrap-anywhere">
             <span className="text-muted-foreground">{m.book_reader_checkpoint_place()}</span>
@@ -566,7 +575,7 @@ function Issues({
           }}
         />
       </div>
-      {result && !stalled && !page.isPaused && (
+      {result && !stalled && !page.isPaused && !sparse.progress && (
         <PullToRefresh
           key={JSON.stringify(selection)}
           root={root}
@@ -574,11 +583,11 @@ function Issues({
           onRefresh={() => void page.refetch()}
         />
       )}
-      {page.isPending && <p role="status">{m.candidate_loading()}</p>}
+      {sparse.progress ?? (page.isPending && <p role="status">{m.candidate_loading()}</p>)}
       {(page.isError || page.data === null) && <Retry retry={() => void page.refetch()} />}
-      {result && !items.length && !stalled && (
+      {result && !items.length && !stalled && !sparse.progress && (
         <p role="status" className="py-4 text-muted-foreground">
-          {result.next ? m.board_threads_page_empty() : m.feeds_author_updates_empty()}
+          {m.feeds_author_updates_empty()}
         </p>
       )}
       <ol className="divide-y">
@@ -643,7 +652,7 @@ function Issues({
         <VisitedPageNavigation
           current={position.cursor}
           trail={position.trail}
-          offered={result?.next}
+          offered={sparse.progress ? undefined : result?.next}
           section={m.feeds_author_updates_title()}
           busy={page.isFetching}
           onSelect={(cursor, direction, trigger) => {

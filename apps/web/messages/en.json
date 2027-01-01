@@ -6677,7 +6677,6 @@
   "feeds_issuefind_options": "Search options",
   "feeds_issuefind_scope": "“{phrase}” by {author}",
   "feeds_issuefind_words": "Title words in any order",
-  "feeds_issues_continue": "Keep looking for the next post",
   "feeds_issues_done": "You’re caught up.",
   "feeds_issues_first": "First post",
   "feeds_issues_inbox": "Catch up",
