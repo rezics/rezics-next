@@ -36,7 +36,8 @@ shortened chapter title clickable and include chapter details in the menu if tha
 accepted reading against the live placement, keeping that placement for the return to Contents.
 Printed numbers help seek candidates. Titles and numbers alone never establish a match. If the return
 or printed position misses, [look up the exact occurrence](../../../../../services/kernel/src/semantic/chapter-discovery.md)
-in its holder, release and language. Continue each sparse preparation using its cursor. The title and
+in its holder, release and language. Follow up to 128 fresh cursors per activation while visible and
+online. Stop checking to stay here. A future activation can resume at the last cursor. The title and
 discussion actions share that position on retry. Only an exhausted search proves absence. Explain it in
 place and keep the current passage open.
 In both reading modes the only **Contents** button sits by the chapter slider. The other footer
@@ -52,8 +53,8 @@ The [tree](reading-tree.ts) flattens the expanded branches into one scroll area.
 titles and render only the viewport plus nearby rows. Seek each ancestor and the active chapter
 by occurrence in the selected release. Load earlier and later windows at the edges, preserving the
 visible occurrence when rows are prepended. [Title search](../../../../../packages/reader/src/title-search.ts)
-uses an index when available and walks sibling metadata otherwise. Both directions offer an explicit
-step at the edge. Keep partial results through an interruption. **Retry** resumes at the failed window.
+uses an index when available and walks sibling metadata otherwise. Both directions automatically
+cross empty batches and offer an explicit step at the edge of existing results. Keep partial results through an interruption. **Retry** resumes at the failed window.
 Search again after a visit expires. The standalone
 [contents visit](contents.md) keeps its own return position and cursor history.
 

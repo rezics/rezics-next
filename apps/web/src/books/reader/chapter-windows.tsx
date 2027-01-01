@@ -1,24 +1,25 @@
 import type { ChapterSearchPage, ChapterPreparing } from '@rezics/client/chapter-discovery';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { hashKey, useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { useEffect } from 'react';
+import { SearchProgress } from '../../search/search-window';
 import { m } from '../../paraglide/messages.js';
 
 type Choice = ChapterSearchPage['labels'][number];
 type Window<T> = { items: T[]; next: string | null; labels?: Choice[] };
 export const pill = 'ui-touch-target h-auto min-w-0 max-w-full gap-1.5 py-1.5 whitespace-normal wrap-anywhere';
 
-/** Follow at most two preparation continuations automatically. Ordinary pages always wait for the reader. */
+/** Follow preparation or empty windows until the first useful page. More matches remain a reader choice. */
 export function useWindows<T>(
   key: unknown[],
   read: (cursor: string | null, signal: AbortSignal) => Promise<Window<T> | ChapterPreparing | null>,
   initial: string | null = null,
   enabled = true,
 ) {
+  const queryKey = ['book-chapter-search', ...key, initial];
   const query = useInfiniteQuery({
     enabled,
-    queryKey: ['book-chapter-search', ...key, initial],
+    queryKey,
     initialPageParam: initial,
     queryFn: async ({ pageParam, signal }) => {
       const page = await read(pageParam, signal);
@@ -27,6 +28,7 @@ export function useWindows<T>(
     },
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     gcTime: 0,
     getNextPageParam: ({ next }, _, __, seen) => (next && !seen.includes(next) ? next : undefined),
   });
@@ -36,15 +38,8 @@ export function useWindows<T>(
     'preparing' in page ? [] : page.items.map((item) => ({ item, cursor: page.cursor })),
   );
   const labels = pages.flatMap((page) => ('preparing' in page ? [] : (page.labels ?? [])));
-  const preparing = !!last && 'preparing' in last;
-  const advance = preparing && query.hasNextPage && pages.length <= 2;
-  const { fetchNextPage, isFetching } = query;
-  useEffect(() => {
-    if (!advance || isFetching) return;
-    const timer = setTimeout(() => void fetchNextPage({ cancelRefetch: false }), 150);
-    return () => clearTimeout(timer);
-  }, [advance, isFetching, fetchNextPage, last]);
-  const busy = isFetching || advance;
+  const preparing = enabled && !!last && query.hasNextPage && ('preparing' in last || !last.items.length);
+  const busy = query.isFetching || preparing;
   const failed = query.isError || (!!last?.next && !query.hasNextPage);
   const more = query.hasNextPage && !busy;
   const controls = (
@@ -62,16 +57,22 @@ export function useWindows<T>(
             {m.subject_section_retry()}
           </Button>
         </>
+      ) : preparing ? (
+        <SearchProgress
+          progress={<span role="status">{m.discovery_loading()}</span>}
+          key={hashKey(queryKey)}
+          receipt={last}
+          limit={64}
+          suspended={query.isFetching}
+          read={() => void query.fetchNextPage({ cancelRefetch: false })}
+        />
       ) : busy ? (
         <span role="status">{m.discovery_loading()}</span>
       ) : more ? (
-        <>
-          {preparing && <span role="status">{m.book_chapter_search_preparing()}</span>}
-          <Button type="button" size="sm" variant="ghost" className={pill} onClick={() => void query.fetchNextPage()}>
-            <ChevronDown aria-hidden />
-            {preparing ? m.book_chapter_search_continue() : m.disclosure_show_more()}
-          </Button>
-        </>
+        <Button type="button" size="sm" variant="ghost" className={pill} onClick={() => void query.fetchNextPage()}>
+          <ChevronDown aria-hidden />
+          {m.disclosure_show_more()}
+        </Button>
       ) : null}
     </div>
   );

@@ -2247,7 +2247,6 @@
   "book_chapter_search_all": "Require all",
   "book_chapter_search_appearances": "Chapters in this book",
   "book_chapter_search_browse": "All chapters",
-  "book_chapter_search_continue": "Continue searching",
   "book_chapter_search_empty": "No recorded chapters match these filters.",
   "book_chapter_search_empty_cast": "No matching appearances have been recorded.",
   "book_chapter_search_empty_values": "No matching options",

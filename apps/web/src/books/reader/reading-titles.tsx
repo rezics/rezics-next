@@ -1,5 +1,7 @@
 import { BookOpen, FileText, LoaderCircle, MessageCircle, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { SearchProgress } from '../../search/search-window';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 import { m } from '../../paraglide/messages.js';
 import type { ChapterRecordResult } from './chapter-record';
 import type { BookChapterPage } from './source';
@@ -28,11 +30,15 @@ export function useReadingTitles(
   const [fit, setFit] = useState<Fit>('both');
   const request = useRef<AbortController | null>(null);
   const cursor = useRef<string | undefined>(undefined);
+  const visited = useRef<CursorHistory | undefined>(undefined);
+  const [lookup, setLookup] = useState<{ from: Target; next: string }>();
   const [pending, setPending] = useState<Target>();
   const [failure, setFailure] = useState<{ from: Target; unlinked: boolean }>();
   const hasBook = !!page?.publicationTitle && page.publicationTitle !== page.title;
   useLayoutEffect(() => {
     cursor.current = undefined;
+    visited.current = undefined;
+    setLookup(undefined);
     setPending(undefined);
     setFailure(undefined);
     return () => {
@@ -89,33 +95,41 @@ export function useReadingTitles(
     request.current = controller;
     setPending(from);
     setFailure(undefined);
+    let following = false;
     try {
-      for (;;) {
-        const result = await openChapter(page, controller.signal, cursor.current);
-        if (controller.signal.aborted || !current()) return;
-        if (result.state === 'preparing') {
-          if (!result.next || result.next === cursor.current) {
-            setFailure({ from, unlinked: false });
-            return;
-          }
-          // A failed next request must leave this retry point intact.
-          cursor.current = result.next;
-          continue;
+      const result = await openChapter(page, controller.signal, cursor.current);
+      if (controller.signal.aborted || !current()) return;
+      if (result.state === 'preparing') {
+        if (!result.next || seenCursor(visited.current, result.next)) {
+          cursor.current = undefined;
+          visited.current = undefined;
+          setFailure({ from, unlinked: false });
+          return;
         }
-        if (result.state !== 'unavailable' || result.restart) cursor.current = undefined;
-        if (result.state === 'ready') {
-          const href = from === 'comments' ? result.commentsHref : result.href;
-          leave(href);
-          destinations.navigate(href);
-        } else setFailure({ from, unlinked: result.state === 'unlinked' });
+        cursor.current = result.next;
+        visited.current = rememberCursor(visited.current, result.next);
+        following = true;
+        setLookup({ from, next: result.next });
         return;
       }
+      if (result.state !== 'unavailable' || result.restart) {
+        cursor.current = undefined;
+        visited.current = undefined;
+      }
+      if (result.state === 'ready') {
+        const href = from === 'comments' ? result.commentsHref : result.href;
+        leave(href);
+        destinations.navigate(href);
+      } else setFailure({ from, unlinked: result.state === 'unlinked' });
     } catch {
       if (!controller.signal.aborted && current()) setFailure({ from, unlinked: false });
     } finally {
       if (request.current === controller) {
         request.current = null;
-        setPending(undefined);
+        if (!following) {
+          setLookup(undefined);
+          setPending(undefined);
+        }
       }
     }
   }
@@ -124,26 +138,46 @@ export function useReadingTitles(
     'data-chapter-action': from,
     'aria-busy': pending === from,
     'aria-disabled': !!pending,
-    onClick: () => void open(from),
+    onClick: () => !pending && void open(from),
   });
-  const notice = failure && (
+  const notice = lookup ? (
     <div className="reading-title-notice" role="status">
-      <span>
-        {failure.unlinked
-          ? m.book_reader_chapter_unlinked({}, options)
-          : m.book_reader_navigation_unavailable({}, options)}
-      </span>
-      <button
-        type="button"
-        aria-label={m.library_entry_reading_close({}, options)}
-        className="grid size-11 shrink-0 place-items-center"
-        onClick={() => setFailure(undefined)}
-      >
-        <X className="size-4" aria-hidden />
-      </button>
+      <SearchProgress
+        receipt={lookup.next}
+        locale={locale}
+        limit={128}
+        read={() => {
+          if (lookup.next === cursor.current) void open(lookup.from);
+        }}
+        onStop={() => {
+          request.current?.abort();
+          request.current = null;
+          setLookup(undefined);
+          setPending(undefined);
+        }}
+      />
     </div>
+  ) : (
+    failure && (
+      <div className="reading-title-notice" role="status">
+        <span>
+          {failure.unlinked
+            ? m.book_reader_chapter_unlinked({}, options)
+            : m.book_reader_navigation_unavailable({}, options)}
+        </span>
+        <button
+          type="button"
+          aria-label={m.library_entry_reading_close({}, options)}
+          className="grid size-11 shrink-0 place-items-center"
+          onClick={() => setFailure(undefined)}
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+    )
   );
-  const menuError = failure?.from === 'comments' || failure?.from === 'details';
+  const origin = lookup?.from ?? failure?.from;
+  const menuError = origin === 'comments' || origin === 'details';
   const bookOverflow = bookHref && (!hasBook || fit !== 'both');
   const text = <bdi ref={chapter}>{page.title}</bdi>;
   const loading = <LoaderCircle aria-hidden className="size-4 animate-spin" />;

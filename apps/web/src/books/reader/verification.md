@@ -69,8 +69,8 @@ The browsing tree measures visible rows plus eight on either side. It retains up
 and 64 branches. Closing the drawer cancels pending work. A new chapter creates a fresh tree.
 
 [Search titles](../../../tests/hosted-book-title-search.test.ts) from the same drawer. A step reads up to
-eight source windows, stopping after at least 20 matches or exhaustion. **Continue searching** remains
-available after an empty batch. Check the first new result receives keyboard focus after an explicit step.
+eight source windows, stopping after at least 20 matches or exhaustion. Without matches, the visible drawer can check another 64 batches online. Stop or resume at the same edge.
+An interruption or a new query ends the run. Check the first new result receives keyboard focus after an explicit step.
 Retry a late interruption at the failed cursor with all earlier matches from that step still available.
 On return across an evicted volume, seek its last sibling window and verify the same order of occurrences.
 The provider owns uniqueness across windows. The reader also excludes overlapping keys in its retained

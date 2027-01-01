@@ -215,7 +215,9 @@ order. Unavailable chapters keep their numbers. Part headings do not use a numbe
 
 Search by title, Part path or chapter number. **Enter** opens the first match if you can edit it. **Escape** clears the search and restores the list you were browsing.
 **Back to current chapter** returns to the editor's chapter. Each search reads successive intervals
-as needed. After ten consecutive empty intervals, choose **Continue searching** to check more.
+as needed. When the first interval is empty, the open list checks up to 64 more while visible and online.
+**Stop checking** keeps the last number for resuming. With matches already on screen, scroll to see more.
+After ten consecutive empty intervals at a scroll edge, the earlier or later control takes over.
 A temporary failure offers **Retry** at the interrupted edge. The working text stays open.
 
 Open the menu beside the chapter count for other Book actions.

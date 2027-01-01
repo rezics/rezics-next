@@ -14,6 +14,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from '@rezics/ui/shadcn/sheet';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRight, List, LocateFixed, Search, X, LoaderCircle } from 'lucide-react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { SearchProgress } from '../../search/search-window';
 import { m } from '../../paraglide/messages.js';
 import {
   sameSelection,
@@ -389,16 +391,11 @@ function ChapterResults({ tree, text, ...selection }: Selection & { tree: Readin
     side: BookTitleDirection;
     keyboard: boolean;
   } | null>(null);
+  const keyboard = useRef<{ side: BookTitleDirection; source: Element | null } | null>(null);
   const busy = state.before === 'loading' || state.after === 'loading';
 
-  useEffect(() => {
-    const stop = search.connect();
-    const timer = setTimeout(() => void search.load('after'), 180);
-    return () => {
-      clearTimeout(timer);
-      stop();
-    };
-  }, [search]);
+  useEffect(() => search.connect(), [search]);
+  useVisibleRead(search, 180, () => void search.load('after'));
 
   // Keep the same occurrence under the reader's finger when either end is trimmed.
   useLayoutEffect(() => {
@@ -424,7 +421,10 @@ function ChapterResults({ tree, text, ...selection }: Selection & { tree: Readin
 
   const read = (side: BookTitleDirection, activation?: 'pointer' | 'keyboard') => {
     if (busy) return;
-    const trigger = activation === 'keyboard' ? root.current?.ownerDocument.activeElement : undefined;
+    if (activation === 'keyboard')
+      keyboard.current = { side, source: root.current?.ownerDocument.activeElement ?? null };
+    else if (state[side] !== 'paused') keyboard.current = null;
+    const trigger = keyboard.current?.side === side && keyboard.current.source;
     void search.load(side, () => {
       const box = root.current;
       if (!box || (!activation && !near(box, side))) return false;
@@ -434,7 +434,10 @@ function ChapterResults({ tree, text, ...selection }: Selection & { tree: Readin
         row,
         side,
         top: row?.getBoundingClientRect().top ?? 0,
-        keyboard: trigger === box.ownerDocument.activeElement,
+        keyboard:
+          !!trigger &&
+          (trigger === box.ownerDocument.activeElement ||
+            (!trigger.isConnected && box.ownerDocument.activeElement === box.ownerDocument.body)),
       };
       return true;
     });
@@ -443,13 +446,27 @@ function ChapterResults({ tree, text, ...selection }: Selection & { tree: Readin
   const edge = (side: BookTitleDirection) => {
     const status = state[side];
     if (status === 'end') return null;
+    if (status === 'paused' || status === 'loading') {
+      return (
+        <div className="flex min-h-11 items-center justify-center gap-2 text-muted-foreground" role="status">
+          <SearchProgress
+            receipt={state}
+            locale={selection.locale}
+            progress={<LoaderCircle aria-label={m.book_reader_loading({}, options)} className="size-4 animate-spin" />}
+            limit={64}
+            suspended={busy}
+            read={() => read(side)}
+          />
+        </div>
+      );
+    }
     const label =
       status === 'failed'
         ? m.book_reader_retry({}, options)
         : side === 'before'
           ? m.search_window_previous({}, options)
-          : m.book_chapter_search_continue({}, options);
-    const loading = status === 'loading' || (!state.pages.length && status === 'more');
+          : m.disclosure_show_more({}, options);
+    const loading = !state.pages.length && status === 'more';
     return (
       <div className="flex min-h-11 justify-center text-muted-foreground" role="status">
         <Button

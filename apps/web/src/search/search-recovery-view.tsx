@@ -1,12 +1,11 @@
-import { useState, type ReactNode, type Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { discoveryCollectionHref } from './discovery-public-links';
 import type { SearchRecoveryState } from './search-recovery';
-import type { SearchWindowNavigation } from './search-window';
-import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { SearchProgress, type SearchWindowNavigation } from './search-window';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 type MessageOptions = { locale: (typeof locales)[number] };
@@ -55,39 +54,6 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
   }
 }
 
-const checkLimit = 128;
-
-// A committed preparation receipt permits one further read of this exact window.
-function CollectionChecks({
-  state,
-  onRetry,
-  options,
-}: {
-  state: Extract<SearchRecoveryState, { status: 'collection-preparing' }>;
-  onRetry: () => void;
-  options?: MessageOptions | undefined;
-}) {
-  const { mode, receipt = state.retryAt } = state;
-  const [checks, setChecks] = useState({ mode, count: 0, sent: undefined as number | undefined, stopped: false });
-  const pending = checks.sent === receipt;
-  const watching = !checks.stopped && checks.mode === mode && (checks.count < checkLimit || pending);
-  const pause = mode === 'visitor' ? (checks.count && checks.count % 8 === 0 ? 400 : 40) : 0;
-  useVisibleRead(receipt, watching && !pending ? Math.max(state.delay, pause) : null, () => {
-    setChecks({ ...checks, count: checks.count + 1, sent: receipt });
-    onRetry();
-  });
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="ui-control"
-      onClick={() => setChecks({ ...checks, mode, count: 0, stopped: watching })}
-    >
-      {watching ? m.search_collection_check_stop({}, options) : m.search_collection_check_start({}, options)}
-    </Button>
-  );
-}
-
 /** Ordinary failures only enable a manual action when their native delay expires. */
 export function SearchRecovery({
   headingLevel = 3,
@@ -128,7 +94,19 @@ export function SearchRecovery({
         : undefined;
   let action = state.status === 'closed' ? closedAction : undefined;
   if (state.status === 'collection-preparing' && onRetry) {
-    action = <CollectionChecks state={state} onRetry={onRetry} options={options} />;
+    action = (
+      <SearchProgress
+        receipt={state.receipt ?? state.retryAt}
+        mode={state.mode}
+        locale={locale}
+        limit={128}
+        delay={(count) => {
+          const pause = state.mode === 'visitor' ? (count && count % 8 === 0 ? 400 : 40) : 0;
+          return Math.max(state.delay, pause);
+        }}
+        read={onRetry}
+      />
+    );
   } else if (state.status === 'collection-order-unsupported') {
     description = m.search_population_collection_details({}, options);
     action = (

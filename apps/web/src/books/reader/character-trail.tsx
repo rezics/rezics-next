@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronDown } from 'lucide-react';
-import { useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react';
 import { valueLink } from '../../features/catalogue/value-link';
 import { PlanOrder, SaveReadingPlan, planCopy, planLimit, type ReadingStop } from '../../library/reading-plan';
 import { m } from '../../paraglide/messages.js';
@@ -44,6 +44,11 @@ export function StoppingPoint({
     !!position,
   );
   const multiple = page.rows.length > 1 || page.more;
+  const exact = position && !page.busy && !page.failed && !multiple ? page.rows[0]?.item : undefined;
+  const accept = useEffectEvent(choose);
+  useEffect(() => {
+    if (exact) accept(exact);
+  }, [exact]);
   return (
     <form
       className="grid min-w-0 gap-3 text-sm wrap-anywhere"
@@ -83,18 +88,19 @@ export function StoppingPoint({
       {invalid && <p role="alert">{m.book_catalogue_number({}, o)}</p>}
       {position && (
         <div className="flex min-w-0 flex-wrap items-center gap-2" aria-busy={page.busy}>
-          {page.rows.map(({ item }, index) => (
-            <Button
-              type="button"
-              variant="outline"
-              key={item.statement}
-              className={pill}
-              onClick={() => choose(item, multiple ? index + 1 : undefined)}
-            >
-              {copy.through} {item.position}
-              {multiple && ' · ' + m.literary_edition_chapters_entry({ number: index + 1 }, o)}
-            </Button>
-          ))}
+          {multiple &&
+            page.rows.map(({ item }, index) => (
+              <Button
+                type="button"
+                variant="outline"
+                key={item.statement}
+                className={pill}
+                onClick={() => choose(item, index + 1)}
+              >
+                {copy.through} {item.position}
+                {' · ' + m.literary_edition_chapters_entry({ number: index + 1 }, o)}
+              </Button>
+            ))}
           {page.empty && <p role="status">{m.book_catalogue_no_number({ position }, o)}</p>}
           {page.controls}
         </div>
