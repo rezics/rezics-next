@@ -40,7 +40,7 @@ const contributions = [
   createdAt: new Date(Date.UTC(2026, 9, 18 - i, 15, 45)).toISOString(),
 }));
 
-function fixture(mode: 'linked' | 'unlinked' | 'disabled' | 'empty' | 'uncertain') {
+function fixture(mode: 'linked' | 'unlinked' | 'disabled' | 'empty' | 'sparse' | 'uncertain') {
   const cleanup = prepareStoryServerRequests();
   const original = globalThis.fetch;
   const root = '/v1/accounts/' + exampleAccountId + '/external-identities';
@@ -60,6 +60,7 @@ function fixture(mode: 'linked' | 'unlinked' | 'disabled' | 'empty' | 'uncertain
       });
     if (path === base && request.method === 'GET') {
       const before = url.searchParams.get('before');
+      if (mode === 'sparse' && !before) return Response.json({ items: [], next: contributions[4]!.postId });
       const items =
         mode === 'empty'
           ? []
@@ -111,6 +112,13 @@ export const SignedOut: Story = {
 export const Unlinked: Story = { render: () => view('unlinked') };
 export const Unavailable: Story = { render: () => view('disabled') };
 export const Empty: Story = { render: () => view('empty') };
+export const EarlierUnavailablePosts: Story = {
+  render: () => view('sparse'),
+  play: async ({ canvas }) => {
+    await canvas.findByText(contributions[5]!.title!);
+    await expect(canvas.queryByText(m.external_identities_empty())).toBeNull();
+  },
+};
 export const NextPage: Story = {
   render: () => view('linked'),
   play: async ({ canvas, userEvent }) => {
@@ -127,8 +135,8 @@ export const LostResponse: Story = {
     await userEvent.click((await canvas.findAllByRole('button', { name: m.external_identities_claim() }))[0]!);
     const dialog = within(await screen.findByRole('alertdialog'));
     await userEvent.click(dialog.getByRole('button', { name: m.external_identities_claim() }));
-    await canvas.findByText(m.external_identities_failed());
-    await userEvent.click(canvas.getByRole('button', { name: m.external_identities_reload() }));
+    await canvas.findByText(m.external_identities_unconfirmed());
+    await expect(canvas.queryByText(m.external_identities_claimed())).toBeNull();
     await canvas.findByText(contributions[5]!.title!);
     await expect(canvas.queryByText(contributions[0]!.title!)).toBeNull();
   },
