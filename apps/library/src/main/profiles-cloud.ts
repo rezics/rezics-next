@@ -25,7 +25,7 @@ import { readBindings, writeBindings, type Binding } from './profile-bindings';
 import { profileModFiles, reviewMods } from './profile-mods';
 
 class ReviewError extends Error {}
-const changed = 'The local or private copy changed. Refresh and review both copies again.';
+const changed = 'The local or private copy changed. Review both copies again.';
 const instanceIdPattern = /^game-[a-zA-Z0-9_-]{1,115}$/u;
 
 function selectionFor(input: ProfileSelection): ProfileSelection {
@@ -345,7 +345,7 @@ async function boundary<T>(work: () => Promise<T>) {
   } catch (error) {
     if (error instanceof ReviewError) throw error;
     throw new Error(
-      'Could not finish this review. Check account access, connectivity and the local installation, then refresh.',
+      'Could not finish this review. Check account access, connectivity and the local installation, then retry.',
     );
   }
 }
@@ -382,12 +382,14 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
           if (kind === 'collection' && isApplicationDataValue('collection', value))
             groups.set(id, { id, local: groups.get(id)?.local ?? null, remote: value.title });
         }
+        const game = library.instances.find((row) => row.id === selected);
+        const nativeScope = nativeSaveScope(game?.openSource);
         const loaders =
-          selected && library.instances.some((row) => row.id === selected && row.kind === 'local')
-            ? (await ctx.core.workbench.context(selected)).loaders.map(({ id, title }) => ({ id, title }))
+          game?.kind === 'local'
+            ? (await ctx.core.workbench.context(game.id)).loaders.map(({ id, title }) => ({ id, title }))
             : [];
         signal.throwIfAborted();
-        return { profiles, collections: [...groups.values()], links, loaders };
+        return { profiles, collections: [...groups.values()], links, loaders, ...(nativeScope && { nativeScope }) };
       });
     },
     reviewPortableProfile(account, input) {
