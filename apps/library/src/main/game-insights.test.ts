@@ -24,22 +24,24 @@ const core = {
 };
 const ref = { packageId: 'coast.game', releaseId: 'first', ticket: 'private' };
 
-test('a choice belongs to one local profile and account, with a separate reporting grant and offline revocation', async () => {
+test('extension reporting cannot enable game diagnostics or send a saved account choice', async () => {
   const options = profile();
   let online = true;
-  let permitted = false;
+  let scope = 'launcher:report';
+  let authorizations = 0;
   let viewer = { accountId, signal: new AbortController().signal };
   const device = {
     currentAccount: (required = false) => (online || !required ? viewer : undefined),
-    hasScope: (scope: string) => scope === 'launcher:report' && permitted,
+    hasScope: (requested: string) => requested === scope,
     async authorize(): Promise<never> {
+      authorizations++;
       throw new Error('Editing a local preference must not authorize a request.');
     },
   };
   const { handlers } = gameInsights(core, device, options);
-  await expect(handlers.readGameDiagnostics(accountId)).resolves.toEqual({ enabled: false, permitted, online });
+  await expect(handlers.readGameDiagnostics(accountId)).resolves.toEqual({ enabled: false, permitted: false, online });
   await expect(handlers.setGameDiagnostics(accountId, true)).rejects.toThrow('unavailable');
-  permitted = true;
+  scope = 'launcher:observe';
   await expect(handlers.setGameDiagnostics(accountId, 'yes')).rejects.toThrow('whether');
   expect((await handlers.setGameDiagnostics(accountId, true)).enabled).toBeTrue();
   const saved = gameInsights(core, device, options);
@@ -49,9 +51,11 @@ test('a choice belongs to one local profile and account, with a separate reporti
   await expect(saved.handlers.setGameDiagnostics(accountId, false)).rejects.toThrow('current');
   expect((await saved.handlers.readGameDiagnostics(other)).enabled).toBeFalse();
   viewer = { accountId, signal: new AbortController().signal };
+  scope = 'launcher:report';
+  expect(await saved.handlers.readGameDiagnostics(accountId)).toEqual({ enabled: true, permitted: false, online });
+  await saved.impression(ref, async () => true);
+  expect(authorizations).toBe(0);
   online = false;
-  permitted = false;
-  expect(await saved.handlers.readGameDiagnostics(accountId)).toEqual({ enabled: true, permitted, online });
   expect((await saved.handlers.setGameDiagnostics(accountId, false)).enabled).toBeFalse();
   expect((await gameInsights(core, device, options).handlers.readGameDiagnostics(accountId)).enabled).toBeFalse();
 });
@@ -61,12 +65,12 @@ test('revoking consent or changing accounts cancels pending reports and cannot o
   const options = profile();
   const boundary = new AbortController();
   let current = { accountId, signal: boundary.signal };
-  let authorized = 0;
+  const authorized: (readonly string[])[] = [];
   const device = {
     currentAccount: () => current,
-    hasScope: () => true,
-    async authorize() {
-      authorized++;
+    hasScope: (scope: string) => scope === 'launcher:observe',
+    async authorize(scopes: readonly string[]) {
+      authorized.push(scopes);
       return { ...current, ...fixtureAccess(options.catalogUrl, 'fixture-access') };
     },
   };
@@ -88,7 +92,7 @@ test('revoking consent or changing accounts cancels pending reports and cannot o
     await run({}, async ({ report }) => {
       report?.({ phase: 'downloading', title: '', bytes: 1, totalBytes: 1, position: 1, total: 1 });
     });
-  expect(authorized).toBe(0);
+  expect(authorized).toHaveLength(0);
   await metrics.impression(ref, async () => true);
   const signal = await started.promise;
   expect(signal.aborted).toBeFalse();
@@ -102,7 +106,7 @@ test('revoking consent or changing accounts cancels pending reports and cannot o
   review.resolve();
   await pending;
   await metrics.impression(ref, async () => true);
-  expect(authorized).toBe(1);
+  expect(authorized).toEqual([['launcher:observe']]);
 });
 
 test('build diagnostics require the chosen account and report failed verification independently of resumed success', async () => {
@@ -124,7 +128,7 @@ test('build diagnostics require the chosen account and report failed verificatio
   let authorized = 0;
   const device = {
     currentAccount: () => viewer,
-    hasScope: () => true,
+    hasScope: (scope: string) => scope === 'launcher:observe',
     async authorize() {
       authorized++;
       return { ...viewer, ...fixtureAccess(settings.catalogUrl, 'fixture-access') };

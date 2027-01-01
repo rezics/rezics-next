@@ -1,6 +1,12 @@
 import type { LIBRARY_DEVICE_SCOPES } from '@rezics/auth-contract';
 
-type DevicePermission = { label: string; scopes: readonly (typeof LIBRARY_DEVICE_SCOPES)[number][] };
+type DevicePermission = {
+  label: string;
+  chinese?: readonly [simplified: string, traditional: string];
+  scopes: readonly (typeof LIBRARY_DEVICE_SCOPES)[number][];
+};
+
+export const gameObservationScope = 'launcher:observe';
 
 export const libraryPermissions = [
   { label: 'Read Library shelves and progress', scopes: ['library_entry:list', 'progress_session:list'] },
@@ -26,7 +32,16 @@ export const additionalPermissions = [
   },
   { label: 'Record and update progress', scopes: ['progress_session:create', 'progress_session:update'] },
   { label: 'Rate games', scopes: ['rating:vote'] },
-  { label: 'Report extension releases', scopes: ['launcher:report'] },
+  {
+    label: 'Report extension releases',
+    chinese: ['举报扩展版本', '檢舉擴充功能版本'],
+    scopes: ['launcher:report'],
+  },
+  {
+    label: 'Allow game diagnostics when enabled in Settings',
+    chinese: ['允许发送游戏诊断数据（需在设置中另行开启）', '允許傳送遊戲診斷資料（需另於設定中開啟）'],
+    scopes: [gameObservationScope],
+  },
 ] as const satisfies readonly DevicePermission[];
 
 export const devicePermissions = [...libraryPermissions, ...additionalPermissions] as const;

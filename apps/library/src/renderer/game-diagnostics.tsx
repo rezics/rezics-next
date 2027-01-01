@@ -68,9 +68,9 @@ export function GameDiagnosticsSettings({
       ) : state && !state.permitted ? (
         <p role="status">
           {t(
-            'This device lacks reporting permission. Nothing is sent. This switch cannot grant access.',
-            '此设备没有报告权限，不会发送数据。此开关无法授予权限。',
-            '此裝置沒有回報權限，不會傳送資料。此開關無法授予權限。',
+            'Nothing is sent. To allow diagnostics, choose Manage device → Switch account or permissions. This revokes current access. When signing in again, select game diagnostics under Collections, saves and more. Sharing also requires this switch.',
+            '当前不会发送数据。如需允许游戏诊断，请选择“管理设备 → 切换账号或更改权限”。这将撤销当前授权。重新登录时，在“收藏、存档等”中勾选游戏诊断权限。发送数据还需要开启此开关。',
+            '目前不會傳送資料。若要允許遊戲診斷，請選擇「管理裝置 → 切換帳號或變更權限」。這會撤銷目前的授權。重新登入時，在「收藏、存檔等」中勾選遊戲診斷權限。傳送資料也必須開啟此開關。',
           )}
         </p>
       ) : null}

@@ -15,6 +15,7 @@ import {
   type RezicsDeviceApi,
 } from '../shared/rezics-device';
 import { Failure, useAction } from './actions';
+import { useGameText } from './game-text';
 
 export function DeviceDialog({
   api,
@@ -33,6 +34,7 @@ export function DeviceDialog({
   select(mode: 'offline' | 'device' | 'web'): void;
   web(): Promise<void>;
 }) {
+  const t = useGameText();
   const [name, setName] = useState('Gaming PC');
   const [remember, setRemember] = useState(false);
   const [scopes, setScopes] = useState<string[]>([...devicePermissions[0].scopes]);
@@ -76,7 +78,12 @@ export function DeviceDialog({
     group.every((scope) => scopes.includes(scope)),
   ).length;
 
-  function permission({ label, scopes: group }: (typeof devicePermissions)[number]) {
+  function permissionLabel(item: (typeof devicePermissions)[number]) {
+    return 'chinese' in item ? t(item.label, item.chinese[0], item.chinese[1]) : item.label;
+  }
+
+  function permission(item: (typeof devicePermissions)[number]) {
+    const { label, scopes: group } = item;
     return (
       <label className="flex items-center gap-2" key={label}>
         <Checkbox
@@ -87,7 +94,7 @@ export function DeviceDialog({
             )
           }
         />
-        {label}
+        {permissionLabel(item)}
       </label>
     );
   }
@@ -203,11 +210,12 @@ export function DeviceDialog({
               <p>{account.remembered ? 'Remembered in protected storage' : 'Only until REZICS Library quits'}</p>
             </div>
             <ul className="list-inside list-disc">
-              {devicePermissions.map(({ label, scopes }) => {
+              {devicePermissions.map((item) => {
+                const { label, scopes } = item;
                 const granted = scopes.filter((scope) => account.scopes.includes(scope));
                 return (
                   granted.length > 0 && (
-                    <li key={label}>{granted.length === scopes.length ? label : granted.join(', ')}</li>
+                    <li key={label}>{granted.length === scopes.length ? permissionLabel(item) : granted.join(', ')}</li>
                   )
                 );
               })}
@@ -223,7 +231,7 @@ export function DeviceDialog({
                 </Button>
               )}
               <Button variant="outline" disabled={!online || action.pending} onClick={() => signOut(true, true)}>
-                Switch account or permissions
+                {t('Switch account or permissions', '切换账号或更改权限', '切換帳號或變更權限')}
               </Button>
               <Button variant="outline" disabled={!online || action.pending} onClick={() => signOut(true)}>
                 Sign out and revoke
@@ -251,8 +259,12 @@ export function DeviceDialog({
               <NativeDisclosure
                 label={
                   additionalCount
-                    ? `Collections, saves and more · ${additionalCount} selected`
-                    : 'Collections, saves and more'
+                    ? t(
+                        `Collections, saves and more · ${additionalCount} selected`,
+                        `收藏、存档等 · 已选 ${additionalCount} 项`,
+                        `收藏、存檔等 · 已選 ${additionalCount} 項`,
+                      )
+                    : t('Collections, saves and more', '收藏、存档等', '收藏、存檔等')
                 }
               >
                 <div className="grid gap-2">{additionalPermissions.map(permission)}</div>
