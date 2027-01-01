@@ -15,6 +15,13 @@ native windows only on request. A Global Package can request its existing outgoi
 graph even with an empty preview. Keep its truncation notice and the preview's own version
 expressions. An empty preview alone cannot establish the graph result.
 
+An open [group](relation-stream.tsx) with no visible result follows up to three admitted continuations,
+as does the public inverse list. Each group replaces its empty position. The next visible item keeps
+the current page number and returns to the exact admitted cursor. Concrete evidence and saved row
+returns keep their requested window. Changing the viewer, query or group retires outstanding reads.
+Rate limits, refused or malformed results and repeated positions stop the turn. A fresh continuation
+after the bound remains available as a deliberate next step.
+
 The [Connections window](subject-connections-window.ts) keeps eight addresses per group.
 For an uninterrupted forward walk it also stores one cursor checkpoint per group to detect
 cycles longer than that history. Invalid continuations offer a restart for their own stream.
