@@ -17,7 +17,7 @@ export type StoredReport = {
   created_at: Date;
 };
 
-export function reportSubjects(row: StoredReport) {
+export function reportSubjects(row: Pick<StoredReport, 'subject_id' | 'evidence'>) {
   return [row.subject_id, ...row.evidence.results.map((result) => result.releaseId)];
 }
 

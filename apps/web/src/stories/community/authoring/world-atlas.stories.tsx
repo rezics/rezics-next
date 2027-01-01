@@ -1,3 +1,8 @@
+import { useState, useSyncExternalStore } from 'react';
+import { atlasTarget } from '@rezics/document/atlas';
+import { ExplorationGroup } from '../../../atlas/exploration-library';
+import { emptyRun, markTarget, saveRun } from '../../../atlas/progress-model';
+import { ProgressStore } from '../../../atlas/progress-store';
 import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -40,6 +45,59 @@ const meta = {
 } satisfies Meta<typeof WorldAtlas>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+function Journal({ unavailable }: { unavailable: boolean }) {
+  const [store] = useState(() => {
+    const store = new ProgressStore(null, null);
+    const book = store.snapshot().book;
+    let run = { ...emptyRun(atlas.id), label: 'After midnight' };
+    for (const marker of ['west', 'east', 'route', 'port', 'former-pier', 'reunion']) {
+      run = markTarget(run, atlasTarget('bay', marker), 'toggle');
+    }
+    for (const marker of ['west', 'east']) run = markTarget(run, atlasTarget('old-town', marker), 'toggle');
+    run = markTarget(run, 'shared:transfer', { note: 'Meet Mira at the entrance after the last train.' });
+    store.edit(book, saveRun(book, run));
+    return store;
+  });
+  const state = useSyncExternalStore(store.subscribe, store.snapshot);
+  const detail = {
+    ...atlas,
+    definition: {
+      ...atlas.definition,
+      sheets: atlas.definition.sheets.map((sheet) =>
+        sheet.key !== 'old-town'
+          ? sheet
+          : {
+              ...sheet,
+              bindings: sheet.bindings.map((binding) =>
+                binding.marker === 'hall' ? { ...binding, from: 4, branch: 'Night train' } : binding,
+              ),
+            },
+      ),
+      events: [],
+    },
+  };
+  return (
+    <PatternStory visitor="Signed Out" path="/en/library/exploration">
+      <main className="mx-auto max-w-4xl px-4 py-8">
+        <h1 className="text-xl font-semibold">{m.atlas_entry_exploration()}</h1>
+        <AtlasSourcePreview value={unavailable ? drawings.slice(0, 1) : drawings}>
+          <ExplorationGroup
+            atlasId={atlas.id}
+            detail={detail}
+            map={null}
+            runs={state.book.local.runs}
+            session={{ store, identity: 'journal', ...state }}
+            current={{ status: 'ready', retry: () => {} }}
+          />
+        </AtlasSourcePreview>
+      </main>
+    </PatternStory>
+  );
+}
+
+export const SavedPlace: Story = { render: (args) => <Journal {...args} /> };
+export const WithdrawnMap: Story = { args: { unavailable: true }, render: (args) => <Journal {...args} /> };
 
 export const LastTrain: Story = {
   play: async ({ canvasElement }) => {

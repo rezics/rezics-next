@@ -85,6 +85,22 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
       if (result.status !== 200 || result.error) return refusal(result.status);
       if (!Value.Check(benchmarkPageSchema, result.data)) return fail('unavailable');
       const page: BenchmarkPage = result.data;
+      if (query.mine || page.receipts) {
+        if (
+          !accountId ||
+          !query.mine ||
+          query.view !== 'reports' ||
+          !page.receipts ||
+          !page.reports ||
+          page.reports.length ||
+          page.comparison ||
+          page.detail ||
+          page.items.length ||
+          page.providers.length
+        )
+          return fail('unavailable');
+        return { ok: true, value: page };
+      }
       if (query.view === 'reports') {
         const reports = page.reports;
         if (

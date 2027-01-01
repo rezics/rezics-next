@@ -338,6 +338,10 @@ export const Reports: Story = {
   name: 'Find a reported score',
   render: () => accountVisit(contributions),
 };
+export const MySubmissions: Story = {
+  name: 'Withdraw an unavailable report by receipt',
+  render: () => accountVisit(contributions, '/benchmarks?view=reports&mine=1'),
+};
 export const ExpiredReports: Story = {
   name: 'Restart a report list after its page expires',
   render: () => accountVisit(expiredReports),

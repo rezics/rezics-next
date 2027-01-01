@@ -60,8 +60,10 @@ publishing location results. Existing Subject routes own links and full presenta
 Clusters carry `{kind:"cluster",cellId,center,count}`. Cell identity is specific to the clustering profile and
 zoom. Membership, clusters, counts, returned distances and pagination use only currently disclosed geometry.
 Results never include raw candidate positions or counts. A cursor pins the normalized query, viewer, projection
-and sort position. Resume rechecks native permission and currentness. The route fails unavailable when its bounded
-candidate work cannot prove a disclosure-safe result.
+and sort position. Resume rechecks native permission and currentness. A radius feature read can return a sealed continuation after eight batches of up to 100
+candidates. This promises another scan, even on an empty page. It makes no claim about additional
+readable places. Each step verifies the projection, disclosure and account before returning. Other
+modes fail unavailable when bounded candidate work cannot prove a disclosure-safe result.
 
 Zone, Search and Collection composition correlate the spatial predicate with native candidates before
 pagination and aggregation. An owner can pass a bounded, currently admitted Subject cohort to Geo. The same

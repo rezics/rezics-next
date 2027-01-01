@@ -17,6 +17,10 @@ import {
 } from './progress-fields';
 import { fields, markTarget, saveRun, selectRun } from './progress-model';
 
+import { ExplorationPlace, type LocationSource } from './exploration-place';
+
+type RecordProps = RunProps & { location?: LocationSource | undefined };
+
 export const pageSize = 8;
 
 export function usePage(count: number, initialRow = 0) {
@@ -40,7 +44,8 @@ export function usePage(count: number, initialRow = 0) {
   };
 }
 
-function Marks({ run, session }: RunProps) {
+function Marks({ run, session, location }: RecordProps) {
+  const [selected, select] = useState<string | null>(null);
   const id = useId();
   const { start, controls } = usePage(run.targets.length);
   return (
@@ -48,18 +53,35 @@ function Marks({ run, session }: RunProps) {
       <ol start={start + 1} className="divide-y">
         {run.targets.slice(start, start + pageSize).map((mark, index) => (
           <li key={mark.target} className="min-w-0 space-y-2 py-3">
-            <Field orientation="horizontal">
-              <Checkbox
-                id={id + index}
-                checked={mark.visited}
-                onCheckedChange={() =>
-                  session.store.edit(session.book, saveRun(session.book, markTarget(run, mark.target, 'toggle')))
-                }
-              />
-              <FieldLabel htmlFor={id + index}>
-                {m.atlas_progress_target({ number: start + index + 1 })} · {m.subject_map_visited()}
-              </FieldLabel>
-            </Field>
+            <div className="flex items-center justify-between gap-2">
+              <Field orientation="horizontal">
+                <Checkbox
+                  id={id + index}
+                  checked={mark.visited}
+                  onCheckedChange={() =>
+                    session.store.edit(session.book, saveRun(session.book, markTarget(run, mark.target, 'toggle')))
+                  }
+                />
+                <FieldLabel htmlFor={id + index}>
+                  {m.atlas_progress_target({ number: start + index + 1 })} · {m.subject_map_visited()}
+                </FieldLabel>
+              </Field>
+              {location && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className={action}
+                  aria-expanded={selected === mark.target}
+                  onClick={() => select(selected === mark.target ? null : mark.target)}
+                >
+                  {m.subject_map_locate()}
+                </Button>
+              )}
+            </div>
+            {location && selected === mark.target && (
+              <ExplorationPlace {...location} run={run} session={session} target={mark.target} />
+            )}
             <PrivateNote run={run} target={mark.target} session={session} />
           </li>
         ))}
@@ -69,7 +91,7 @@ function Marks({ run, session }: RunProps) {
   );
 }
 
-export function RunRow({ run, session, href }: RunProps & { href: string | null }) {
+export function RunRow({ run, session, href, location }: RecordProps & { href: string | null }) {
   const [inspected, inspect] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const { store, book } = session;
@@ -123,7 +145,7 @@ export function RunRow({ run, session, href }: RunProps & { href: string | null 
               onOpenChange={inspect}
               triggerRef={trigger}
             >
-              <Marks run={run} session={session} />
+              <Marks run={run} session={session} location={location} />
             </ResourceDetailsDialog>
           </>
         ) : (

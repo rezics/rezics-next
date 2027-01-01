@@ -74,10 +74,17 @@ to the second measure. Open a report or compare two sources and choose **Add req
 Enter 7 beside the error rate. Check the direction and method on each row. You can keep
 up to five requirements. A missing score leaves the question open.
 
-Return through **Reports → Decision sheet** in the same browser and account, or as a guest
-if you started signed out. Open a score to check its source. If the evidence changes,
+Return through **Reports → Decision sheet**. Sign in to the account that saved the sheet,
+or stay signed out to open a guest sheet in this browser. Open a score to check its source. If the evidence changes,
 review the new results before setting another target. Use **Refresh** to recheck availability.
-Saved names and notes are local to this browser and may be visible to others using it.
+Guest sheets stay in this browser. Anyone using this browser profile may be able to read
+saved names and notes, even after you sign out.
+
+For an account, **Benchmark sheets** syncs saved names, requirements, notes and deletions
+by default. Open that control and choose **Stop on this device** to keep working here
+without syncing. Both copies stay in place. Changes made while paused or offline can sync
+when you resume or reconnect. **Clear account copy** removes all synced sheets from
+the account and keeps this browser’s copies. [Review sync choices](../../capabilities/benchmarks.md#decision-sheet).
 
 ### Try another candidate
 
@@ -89,8 +96,8 @@ deciding. If a report has changed or cannot be read, review it or retry before c
 
 To change both releases or use different reports, start from another public comparison.
 Use **Saved sheets** to switch back. You can keep four sheets, one per ordered pair.
-**Clear sheet** asks you to confirm which sheet to remove. The other sheets stay in this
-browser. Clearing browser storage removes them all.
+**Clear sheet** asks you to confirm which sheet to remove. When sync is on, this deletion also reaches your account. Other sheets stay intact.
+Clearing browser storage removes local copies.
 
 ### Compare two saved sheets
 
@@ -107,15 +114,23 @@ both notes and the active selection intact.
 
 ### Continue in another browser
 
+For the same account, save your changes, wait for sync to finish and open **Reports →
+Decision sheet → Saved sheets** in the other browser. Choose your pair there. The active
+selection stays on each device.
+
+To transfer one sheet with a file, follow these steps. Excluding a note from the file
+leaves account sync unchanged. Importing into a synced collection also syncs the note
+if you choose to keep it.
+
 1. Save edits and open **Sheet file → Review current sheet**. Check A and B by ID.
    The number after # is a result’s position in the report, independent of your selection.
 2. Choose **Download .json**. The file keeps one pair, its report IDs, evidence fingerprints
    and targets. Leave **Include my private note** off unless anyone with the file may read it.
-   Keep your copy private. Sheet names stay in the original browser.
+   Keep your copy private. The file omits the sheet name.
 3. In the destination browser and profile, open **Reports → Decision sheet → Sheet file**.
    Use **Choose a file** and review the current results. If a note is present, select
    **Save the note from this file** to inspect it. Clear that option to leave it behind.
-4. Choose **Add sheet to this browser**. Give it a local name with **Rename**.
+4. Choose **Add sheet to this browser**. Give it a name with **Rename**.
    You need a free slot and a pair you haven’t saved here. An existing pair stays intact.
 
 If a report changed, review it in the editor and reset the target before judging the new
@@ -155,6 +170,10 @@ declaration distinct from published evidence and from measurements made through 
 Choose **Private** to keep the report to yourself or **Public** to let others inspect it.
 Choose **Save report**. To correct a score, open your report, choose **Withdraw report**
 and submit the corrected values. Withdrawing a report also removes it from comparisons.
+
+If a method or model release becomes unavailable, **Reports → My submissions** still
+shows your receipt. Check the submission time and report ID, then choose **Withdraw report**
+and confirm. This moves the report to Trash even when you can no longer open its scores.
 
 ## Inspect individual answers
 

@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { useDock } from './dock';
-import { browserAccess, type MusicAccess } from './transport';
+import { browserAccess, ReadFailure, type MusicAccess } from './transport';
 
 const OnlineTracks = lazy(() => import('./online-tracks'));
 type Target = { versionId: string } | { tracks: { recording: string; occurrence: string; title: string }[] };
@@ -30,14 +30,15 @@ function AccountAudio(props: Target) {
     () => (subject && csrfToken ? browserAccess({ expectedReader: subject, expectedCredential: csrfToken }) : null),
     [subject, csrfToken],
   );
+  const search = useOperation('subject.search_about');
   if (state !== 'signed-in' || !access) return null;
-  return <CataloguePage key={JSON.stringify([epoch, props])} target={props} access={access} />;
+  return <CataloguePage key={JSON.stringify([epoch, props])} target={props} access={access} canSearch={search} />;
 }
 
-function CataloguePage({ target, access }: { target: Target; access: MusicAccess }) {
+export function CataloguePage({ target, access, canSearch }: { target: Target; access: MusicAccess; canSearch: boolean }) {
   const [start, setStart] = useState(0);
   const [generation, reload] = useState(0);
-  const [failed, fail] = useState(false);
+  const [failure, fail] = useState<'retry' | 'denied'>();
   const [page, setPage] = useState<{ start: number; items: MusicRelease[] }>();
   const total = 'tracks' in target ? target.tracks.length : 1;
   const end = Math.min(total, start + MUSIC_PAGE_SIZE);
@@ -46,16 +47,17 @@ function CataloguePage({ target, access }: { target: Target; access: MusicAccess
       ? { recordingIds: [...new Set(target.tracks.slice(start, end).map((t) => t.recording))] }
       : { versionIds: [target.versionId] },
   );
-  const search = useOperation('subject.search_about');
   useEffect(() => {
     let live = true;
-    fail(false);
+    fail(undefined);
     void access.music('resolve', JSON.parse(ids)).then(
       ({ items }) => {
         if (live) setPage({ start, items });
       },
-      () => {
-        if (live) fail(true);
+      (error: unknown) => {
+        if (!live) return;
+        setPage(undefined);
+        fail(error instanceof ReadFailure && [401, 403, 404, 410].includes(error.status) ? 'denied' : 'retry');
       },
     );
     return () => {
@@ -64,7 +66,7 @@ function CataloguePage({ target, access }: { target: Target; access: MusicAccess
   }, [access, ids, start, generation]);
   const single = total === 1;
   const items = page?.start === start ? page.items : undefined;
-  if (single && (!items?.length || failed)) return null;
+  if (failure === 'denied' || (single && !failure && !items?.length)) return null;
   const controls = (
     <div className="grid min-w-0 gap-2">
       <OffsetPageNavigation
@@ -74,10 +76,13 @@ function CataloguePage({ target, access }: { target: Target; access: MusicAccess
         total={total}
         onOffsetChange={setStart}
       />
-      {failed ? (
-        <Button variant="outline" onClick={() => reload(generation + 1)}>
-          {m.guide_retry()}
-        </Button>
+      {failure === 'retry' ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span role="status">{m.open_music_title()} · {m.open_music_failed()}</span>
+          <Button type="button" variant="outline" onClick={() => reload(generation + 1)}>
+            {m.guide_retry()}
+          </Button>
+        </div>
       ) : !items ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : !items.length ? (
@@ -86,7 +91,7 @@ function CataloguePage({ target, access }: { target: Target; access: MusicAccess
         <Suspense fallback={null}>
           <OnlineTracks
             access={access}
-            canSearch={search}
+            canSearch={canSearch}
             items={items}
             tracks={'tracks' in target ? target.tracks.slice(start, end) : []}
           />

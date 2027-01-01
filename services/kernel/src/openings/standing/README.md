@@ -31,6 +31,14 @@ former terms. Expired dates stay editable. Reopen from the first page to see new
 published listings. A match means the terms fit at read time. A venue might still
 fall short of its minimum, have a proposal in progress or fail to book a date.
 
+## Conflicting saves
+
+If a create or edit collides with the active target key, roll the command back. A separate
+owner-only read seeks that same key once and checks the account and public Subject again.
+Only a still-visible duplicate adds `duplicateStandingId` to the 409 conflict. No terms
+travel in the problem. A stale revision remains a plain conflict. Open the existing request
+in another tab for review. The draft stays here even when the duplicate is beyond row 20.
+
 ## Moving a request
 
 Review the venue, activity, date status, posted price, optional bid, total and saved limits.

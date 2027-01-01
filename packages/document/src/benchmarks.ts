@@ -21,6 +21,7 @@ export const benchmarkQuerySchema = t.Object(
 export const benchmarkPageSchema = t.Object(
   {
     reports: t.Optional(benchmarkReportPageSchema.properties.reports),
+    receipts: benchmarkReportPageSchema.properties.receipts,
     comparison: benchmarkReportPageSchema.properties.comparison,
     ...benchmarkTaskPageSchema.properties,
   },

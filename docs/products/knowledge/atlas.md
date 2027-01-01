@@ -34,6 +34,11 @@ Record notes and visited places for each playthrough. Signed-in readers can reop
 browser copy that survives sign-out. Clear it before leaving a shared device. Optional sync
 requires separate access.
 
+In **Exploration**, open a playthrough’s count and choose **Locate** beside a note. For a place
+on several maps, page through the entrances and check the date and branch before choosing
+**View on map**. The date is the one closest to the opening that shows the place. If a map
+is no longer available or the place is hidden, you can still edit the note.
+
 ## Share a place and time
 
 Open a release, choose a date and branch in **Timeline**, then select a place. Choose **Share this view**

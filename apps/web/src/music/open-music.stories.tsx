@@ -8,13 +8,14 @@ import {
   type MusicResponse,
   type MusicSubmission,
 } from '@rezics/operations/music';
+import { CataloguePage } from './catalogue';
 import { ChoicesPage } from './choices';
 import { MusicDockProvider } from './dock';
 import { MusicStudio } from './studio';
 import type { MusicAccess } from './transport';
 
 const uuid = (n: number) => '01900000-0000-7000-8000-' + String(n).padStart(12, '0');
-function example(): MusicAccess {
+function example(retry = false): MusicAccess {
   const items = Array.from({ length: 21 }, (_, i): MusicSubmission => {
     const { url: _url, title, ...sample } = audioSamples[i % audioSamples.length]!;
     return {
@@ -64,6 +65,12 @@ function example(): MusicAccess {
         throw new Error('Unexpected preview range');
       const bytes = new Uint8Array(await result.arrayBuffer());
       response = { index, base64: bytes.toBase64(), sha256: sample.sha256 };
+    } else if (op === 'resolve' && 'versionIds' in input) {
+      if (retry) {
+        retry = false;
+        throw new Error('Interrupted reading');
+      }
+      response = { items: items.filter((item) => input.versionIds?.includes(item.versionId)) };
     } else if (op === 'resolve') response = { items: items.slice(0, 4) };
     else if (op === 'review' && 'approve' in input)
       response = { ...first, state: input.approve ? 'published' : 'rejected' };
@@ -91,9 +98,9 @@ function example(): MusicAccess {
     },
   };
 }
-function Visit({ children }: { children: (access: MusicAccess) => ReactNode }) {
+function Visit({ children, retry = false }: { children: (access: MusicAccess) => ReactNode; retry?: boolean }) {
   const [query] = useState(() => new QueryClient());
-  const [access] = useState(example);
+  const [access] = useState(() => example(retry));
   return (
     <QueryClientProvider client={query}>
       <MusicDockProvider>
@@ -117,6 +124,13 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const InterruptedVersion: Story = {
+  render: () => (
+    <Visit retry>
+      {(access) => <CataloguePage access={access} target={{ versionId: uuid(100) }} canSearch />}
+    </Visit>
+  ),
+};
 export const Listening: Story = {
   render: () => <Visit>{(access) => <ChoicesPage music access={access} studio />}</Visit>,
 };
