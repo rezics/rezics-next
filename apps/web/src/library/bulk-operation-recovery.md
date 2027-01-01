@@ -27,6 +27,12 @@ The report and Undo readers follow the same active phases. Cancel acceptance als
 A read of the original operation after a lost response cannot acknowledge or replace an uncertain write.
 Keep the same command for deliberate retry.
 
+Explicit Shelf selections read just the totals during active work. At completion, read the captured targets in
+pages of twenty, bounded by the native explicit selection limit. A changed or removed entry is a reason to observe
+the same Shelf page once. Keep command results visible even if their entries move beyond this page. A rejected
+removal preview also reads the current Shelf before the reader chooses a new preview. Observe no more than
+the admitted page and its ordinary cursor recovery. Neither a conflict nor a read grants another confirmation.
+
 Pause while hidden or offline and while the Collection disclosure is closed. Pause updates stops further checks
 without cancelling native work. Resume allows another bounded series. Never advance the results cursor to
 follow progress. A failed read stops automatic work and preserves the requested cursor for recovery.

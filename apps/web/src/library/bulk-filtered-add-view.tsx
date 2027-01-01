@@ -1,4 +1,5 @@
-import { bulkWorkPending, BulkPreviewUpdates, BulkResultUpdates } from './bulk-updates';
+import { bulkWorkPending } from './bulk-result-pages';
+import { BulkPreviewUpdates, BulkResultUpdates } from './bulk-updates';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';

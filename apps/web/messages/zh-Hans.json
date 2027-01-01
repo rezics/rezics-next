@@ -10022,7 +10022,7 @@
   "library_bulk_status_recovering": "正在检查操作状态…",
   "library_bulk_status_requested": "请求的状态 · {status}",
   "library_bulk_status_result_count": "{status}：{count}",
-  "library_bulk_status_result_shelf": "书架可能仍显示之前的状态。刷新页面即可查看更改。",
+  "library_bulk_status_result_shelf": "结果已保存，暂时无法加载书架上的最新条目。",
   "library_bulk_status_retry_confirmation": "重试同一确认",
   "library_bulk_status_retry_preview": "重试同一预览",
   "library_bulk_status_review": "审核状态更改",
