@@ -24,9 +24,12 @@ target type. [Private reads](inventory.ts) use authenticated POST bodies, curren
 CSRF observations, no-store responses and the two [Rating operations](../../../../../services/kernel/src/rating/docs/personal-questions.md#find-an-original-answer).
 No shared vote, shelf or public-profile fallback participates.
 
-Compare scores from highest to lowest, including zero. Only the page count is known. Empty pages
-can have a next page. Retry a failed read at its original cursor. An expired cursor can restart the
-selection. To refresh a live ranking after edits, reopen the question from the beginning.
+Compare scores from highest to lowest, including zero. Only the page count is known.
+A directory or answer request follows empty windows until the first useful page
+or four reads. Keep only the last address for this page. Retry a failed read there.
+A cursor loop or expired cursor can restart the selection. A refused clear, a later
+revision or clearing the last visible row with more answers available reads the same
+position again. Preserve the outcome separately from the fresh ranking.
 [Disclosed Subject links](../../subject/subject-href.ts) use a neutral slug. A merged original displays
 the current destination, its own score, change time and original reference. Rating has no historical
 title to offer. A series can retain a previously valid answer after a type correction.
