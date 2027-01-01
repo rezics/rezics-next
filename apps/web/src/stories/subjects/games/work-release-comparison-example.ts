@@ -63,10 +63,15 @@ function available(statement: GameStatement, related: WorkReleaseCard['related']
 
 /** Public response examples for comparison, withheld targets, partial/TBA dates, sparse pages and retirement. */
 export function workReleaseComparisonExample(scenario: ComparisonExample = 'partial', locale = 'en') {
-  const base: GameExample = scenario === 'tba' ? 'tba' : scenario === 'sparse' ? 'empty' : 'work';
+  const base: GameExample = scenario === 'tba' ? 'tba' : 'work';
   const fixture = gameExample(base, locale);
   if (scenario === 'sparse') {
-    fixture.respond({ ...fixture.first, links: [], workReleaseCards: { state: 'available', cards: [] } });
+    fixture.respond({
+      ...fixture.first,
+      next: 'current-release',
+      links: [],
+      workReleaseCards: { state: 'available', cards: [] },
+    });
     return fixture;
   }
   const row = fixture.first.links[0];

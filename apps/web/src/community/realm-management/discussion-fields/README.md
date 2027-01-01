@@ -86,15 +86,19 @@ the supplied account against the prepared session. The write also uses the sessi
 One private `discussionClassifications?fieldsOnly=yes` read supplies the policy and visible Subject
 names. Opening the editor reads no discussions, catalogue or per-option records. Searching uses the
 shared bounded Subject picker. The [transport](transport.ts) sends the complete field selection and
-policy revision in one `discussionFields` PUT. Retry an uncertain write with the original body and key.
-After an accepted save, reread only the policy to obtain the assigned IDs. A failed refresh retries
-that read. A revision conflict requires discarding the reviewed draft and reloading current fields.
+policy revision in one `discussionFields` PUT. A confirmed save reads the policy again for assigned IDs.
+If the response is lost or another manager changed the fields, the editor checks the current policy
+automatically. A failed check retries only the read. A complete match includes all existing IDs and
+checks server-assigned IDs for new fields, options and rules. It shows the current settings without
+claiming a receipt. Otherwise compare the current fields with **Your draft** before choosing whether
+to discard your edits. An uncertain write can be retried with the original body and key only when the
+policy revision and visible options still permit it.
 
 A 404 on the first save conceals its cause. Hide the draft until a current fields-only read confirms the
 same account, management and policy revision. Use that read for both discard and removal review.
 Clear names, IDs and descriptions of unconfirmed Subjects, retaining the option IDs used by parents
 and rules. If a retry after an uncertain save returns 404, the first write may have succeeded.
-Reload the current fields to check. The editor never starts a replacement write from that draft.
+The editor checks the fields again and keeps the comparison read-only. It never starts a replacement write from that draft.
 
 [Classification contract](../../../../../../docs/capabilities/community/realm-classification.md) ·
 [Protected book club](../../../stories/realms/readers-across-languages/protected-classification.stories.tsx) ·

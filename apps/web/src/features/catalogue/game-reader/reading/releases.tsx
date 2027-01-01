@@ -13,6 +13,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
+import { useSparseNavigation } from '../../../../search/use-sparse-navigation';
 import { gameOrigin, gameVisit, gameReturnAt } from './navigation';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { spoilerLevel } from '../../../pages/shared';
@@ -313,7 +314,18 @@ export function GameReleases({
 }) {
   const { page, locale } = props;
   const { busy, failure } = window;
-  const next = !failure && !window.repeated && page.editionsAdmitted && page.next;
+  const next = !failure && !window.repeated && page.editionsAdmitted ? page.next : null;
+  const [open, setOpen] = useState(false);
+  const fragment = gameReturnAt(props.visitHref);
+  const saved = props.visit.arrival ?? (fragment?.group === 'release' ? fragment : undefined);
+  const exact = saved && saved.cursor === window.requested.cursor;
+  const { pending, cycle } = useSparseNavigation({
+    cursor: window.requested.cursor ?? null,
+    next: open && !busy && !exact && page.caughtUp && !page.editions.length ? next : null,
+    prior: window.history,
+    replace: (cursor) => void window.fill(cursor),
+  });
+  const restart = window.repeated || cycle;
   const target = useReleaseRowFocus();
   const filters = useReleaseFilters(
     { ...props, cursor: window.requested.cursor },
@@ -322,7 +334,11 @@ export function GameReleases({
   const o = { locale: locale as never };
   return (
     <section className="min-w-0">
-      <details data-slot="game-release-destination" className="group/editions min-w-0 border-y border-border">
+      <details
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+        data-slot="game-release-destination"
+        className="group/editions min-w-0 border-y border-border"
+      >
         <NativeDisclosureSummary className="flex min-h-11 scroll-mt-32 items-center justify-between gap-3 py-3 text-sm font-medium wrap-anywhere">
           {m.subject_releases({}, o)}
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/editions:rotate-180" />
@@ -333,7 +349,7 @@ export function GameReleases({
           className="min-w-0 space-y-4 border-t border-border py-4"
           data-slot="game-editions"
         >
-          {busy ? (
+          {busy || pending ? (
             <p role="status">{m.candidate_loading({}, o)}</p>
           ) : failure ? (
             failureNotice
@@ -367,7 +383,7 @@ export function GameReleases({
                   history={window.history}
                 />
               )}
-              {window.repeated ? (
+              {restart ? (
                 <p role="status">{m.game_reader_window_restart({}, o)}</p>
               ) : !page.caughtUp ? (
                 <p role="status">{m.work_parts_pending({}, o)}</p>
@@ -376,8 +392,15 @@ export function GameReleases({
               ) : null}
             </>
           )}
-          {!failure && <ReleaseNavigation locale={locale} window={window} next={next || undefined} request={request} />}
-          {failure?.reason !== 'restart' && (failure || !window.requested.cursor) && (
+          {!failure && !pending && (
+            <ReleaseNavigation
+              locale={locale}
+              window={window}
+              next={!restart ? (next ?? undefined) : undefined}
+              request={request}
+            />
+          )}
+          {failure?.reason !== 'restart' && (failure || restart || !window.requested.cursor) && (
             <button
               type="button"
               className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), action, 'text-muted-foreground')}

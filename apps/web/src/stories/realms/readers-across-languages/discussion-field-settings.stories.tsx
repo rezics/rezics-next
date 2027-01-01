@@ -101,7 +101,23 @@ export const AddLocalFallback: Story = {
 };
 
 export const Capacity: Story = { render: render('full') };
-export const Conflict: Story = { render: render('conflict') };
+export const Conflict: Story = {
+  render: render('conflict'),
+  async play(context) {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
+    await click(m.rfm_edit_named({ name: 'Section' }));
+    await userEvent.type(view.getByLabelText(m.rfm_name()), 's');
+    await click(m.rfm_done());
+    await click(m.rfm_review());
+    await click(m.rfm_confirm());
+    await expect(await view.findByText('Reading section')).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.rfm_confirm() })).toBeNull();
+    await userEvent.click(view.getByText(m.realm_appearance_draft()).closest('summary')!);
+    await expect(view.getByText('Sections')).toBeVisible();
+  },
+};
 
 export const RepairAfterWithdrawal: Story = {
   render: render('withdrawn'),
@@ -143,9 +159,11 @@ export const UnconfirmedAfterInterruption: Story = {
     await click(m.rfm_confirm());
     await click(m.realm_appearance_retry());
     await expect(await view.findByText(m.rfm_unconfirmed())).toBeVisible();
-    await expect(view.queryByText('Sections')).toBeNull();
+    const current = await view.findByRole('heading', { name: m.realm_appearance_current() });
+    await expect(current).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.realm_appearance_retry() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.rfm_confirm() })).toBeNull();
-    await click(m.rfm_reload());
+    await click(m.realm_appearance_discard());
     const body = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(await body.findByRole('button', { name: m.realm_appearance_discard() }));
     await expect(await view.findByRole('button', { name: m.rfm_edit_named({ name: 'Sections' }) })).toBeVisible();
@@ -215,9 +233,9 @@ export const ConfirmAfterInterruption: Story = {
     await click(m.rfm_review());
     await expect(view.getByText(note)).toBeVisible();
     await click(m.rfm_confirm());
-    await expect(await view.findByText(m.rfm_unknown())).toBeVisible();
-    await click(m.realm_appearance_retry());
-    await expect(await view.findByText(m.rfm_saved())).toBeVisible();
+    await expect(await view.findByText(m.realm_appearance_matches())).toBeVisible();
+    await expect(view.queryByText(m.rfm_saved())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_appearance_retry() })).toBeNull();
     await click(m.rfm_edit_named({ name: 'Section' }));
     await expect(await view.findByText(note)).toBeVisible();
   },

@@ -425,7 +425,7 @@ function GameWindow({
       {bound && embedded && (
         <div className={cn(gameColumns, '@2xl/game:has-[>div:not(:empty)]:grid-cols-[minmax(0,1fr)_var(--game-rail)]')}>
           <div className="min-w-0 space-y-8 empty:hidden">
-            {!busy && !failure && (
+            {(window.filling || (!busy && !failure)) && (
               <GameContent
                 page={page}
                 locale={locale}

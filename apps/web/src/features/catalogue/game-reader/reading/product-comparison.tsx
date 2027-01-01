@@ -6,6 +6,7 @@ import { Check, X } from 'lucide-react';
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
+import { readSparseWindows, resolvedCursorPages } from '../../../../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
 import { subjectHref, subjectViewHref } from '../../../../subject/subject-href';
 import { candidateContext } from '../../candidate-context';
@@ -100,7 +101,21 @@ export function ProductComparison({ id, context, locale, digest, definitions, re
       };
       return {
         queryKey: ['game-product', instance, locale, digest, address],
-        queryFn: ({ signal }: { signal: AbortSignal }) => loadGameProduct({ data: address, signal }),
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const { value, cursor, reason } = await readSparseWindows({
+            cursor: releaseCursor ?? null,
+            signal,
+            prior: pages.slice(0, -1).map((page) => page.cursor),
+            read: (target, signal) =>
+              loadGameProduct({
+                data: target ? { ...address, releaseCursor: target } : address,
+                signal,
+              }),
+            next: (row) =>
+              !release && row?.digest === digest && !row.release && !row.choices.length ? row.next : null,
+          });
+          return value && { ...value, cursor, next: reason === 'cycle' ? null : value.next };
+        },
         retry: false,
         gcTime: 0,
         refetchOnWindowFocus: 'always' as const,
@@ -197,16 +212,17 @@ export function ProductComparison({ id, context, locale, digest, definitions, re
   return (
     <ProductContext value={{ locale, selected, toggle }}>
       <section data-slot="game-comparison" className="@container min-w-0 space-y-2">
-        <h3 ref={heading} id={anchor} tabIndex={-1} className="scroll-mt-32 font-semibold">
+        <h2 ref={heading} id={anchor} tabIndex={-1} className="scroll-mt-32 font-semibold">
           {m.game_product_compare({}, o)}
-        </h3>
+        </h2>
         <p className="text-sm text-muted-foreground">{m.game_product_hint({}, o)}</p>
         {selected.length > 0 && (
           <>
             <div className="grid min-w-0 gap-x-4 @xs:grid-cols-2 @lg:gap-x-6">
-              {selected.map(({ item, pages }, index) => {
+              {selected.map(({ item, pages: requested }, index) => {
                 const request = requests[index]!;
                 const row = visible[index];
+                const pages = resolvedCursorPages(requested, row?.cursor);
                 const title = row?.label ?? m.game_product_pick({}, o) + ' ' + (index + 1);
                 return (
                   <article
@@ -215,7 +231,7 @@ export function ProductComparison({ id, context, locale, digest, definitions, re
                     aria-busy={request.isFetching}
                   >
                     <header className="flex min-w-0 items-center justify-between gap-2">
-                      <h4 className="min-w-0 font-semibold">
+                      <h3 className="min-w-0 font-semibold">
                         {row ? (
                           <a href={destination(row, item)} className="hover:underline">
                             {title}
@@ -223,7 +239,7 @@ export function ProductComparison({ id, context, locale, digest, definitions, re
                         ) : (
                           title
                         )}
-                      </h4>
+                      </h3>
                       <Button
                         type="button"
                         size="icon"
@@ -283,7 +299,7 @@ export function ProductComparison({ id, context, locale, digest, definitions, re
                 );
               })}
             </div>
-            <h4 className="text-sm font-medium">{m.game_product_sales({}, o)}</h4>
+            <h3 className="text-sm font-medium">{m.game_product_sales({}, o)}</h3>
             <p className="text-sm text-muted-foreground">{m.game_product_receipts({}, o)}</p>
             {context === PAGE_GLOBAL_CONTEXT && !realm && (
               <ProductPrices locale={locale} today={today} items={visible.flatMap((row) => (row ? [row] : []))} />

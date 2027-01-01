@@ -53,7 +53,9 @@ reveal consent and focus intent. The same retired source cannot revive after an 
 source establishes a new observation. Refresh removes the prior reading; continuation removes its release window
 before fetching but retains work facts on transport failure. Withheld readings remove both sections. Failed reads
 retry their exact address and traversal intent. Native cursor refusal or a forward cycle offers an explicit
-first-window restart. Previous rereads a successful address and restores its cycle checkpoint. More can then
+first-window restart. Opening Releases, Contents, package requirements or a selected comparison follows
+up to three empty continuations under the same admission. Preserve explicit return addresses, the page
+number and the previous useful address. Each read waits while hidden or offline. Previous rereads a successful address and restores its cycle checkpoint. More can then
 revisit that page's successor. An absent next token never supplies a catalogue total. No edit, candidate selection, provider
 login or private Library action occurs.
 

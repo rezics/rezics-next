@@ -52,6 +52,11 @@ export function availableSubjects(policy: Policy): Subject[] {
 // Keep the draft's option IDs so a missing choice can be repaired without breaking its links.
 export function recoverFields(draft: Field[], revision: number, current: Policy): Field[] | null {
   if (revision !== current.policyRevision) return null;
+  return disclosedFields(draft, current);
+}
+
+/** A separate draft preview may never reveal a Subject the latest policy concealed. */
+export function disclosedFields(draft: Field[], current: Policy): Field[] {
   const visible = new Set(current.subjects.map((item) => item.id));
   return draft.map((field) => ({
     ...field,
@@ -63,6 +68,42 @@ export function recoverFields(draft: Field[], revision: number, current: Policy)
       return slot;
     }),
   }));
+}
+
+// New fields and options get server IDs. Every existing ID, and every link between
+// options, must still name the same choice. Matching values do not prove a write.
+export function matchesCurrentFields(before: Field[], draft: Field[], current: Field[]): boolean {
+  const ids = (fields: Field[]) => fields.flatMap((field) => [field.id, ...field.options.map((option) => option.id)]);
+  const known = new Set(ids(before));
+  const incoming = ids(current);
+  const proposed = ids(draft);
+  if (incoming.length !== proposed.length || new Set(incoming).size !== incoming.length) return false;
+  const rebound = new Map<string, string>();
+  for (const [i, from] of proposed.entries()) {
+    const to = incoming[i]!;
+    if (rebound.has(from) || (from !== to && (known.has(from) || known.has(to)))) return false;
+    rebound.set(from, to);
+  }
+  const values = (fields: Field[], key: (id: string) => string | undefined) =>
+    fields.map((field) => [
+      key(field.id),
+      field.name,
+      field.source,
+      field.status,
+      field.required,
+      field.maximum,
+      field.options.map((option) => [
+        key(option.id),
+        option.label,
+        option.description,
+        option.subjectId,
+        option.managerOnly,
+        option.parentId && key(option.parentId),
+        option.restrictedWith?.map(key),
+      ]),
+    ]);
+  const submitted = values(draft, (id) => rebound.get(id) ?? '');
+  return JSON.stringify(submitted) === JSON.stringify(values(current, (id) => id));
 }
 
 export function policyText(raw: string, kind: 'name' | 'description') {
