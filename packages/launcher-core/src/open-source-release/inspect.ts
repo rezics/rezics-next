@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as v from 'valibot';
 import { openSourceArtifactSchema } from '../catalog.ts';
-import { gameFiles, gameIndex, matchesGameFile, stageGameArchive } from './game-files.ts';
+import { instanceFolder } from '../instance-files.ts';
+import { gameIndex, matchesGameFile, stageGameArchive } from './game-files.ts';
 import { downloadGame, partialInfo } from './partial.ts';
 import { repairGameBlocks, reuseGameBlocks, verifiedGameFile } from './reuse.ts';
 
@@ -26,18 +27,30 @@ async function loadArchive(archive: string, pin: string) {
 
 // Exercise the same range planner, block verifier and installer as Library. The only origin
 // is the selected local ZIP. Never request its published URLs or execute the extracted game.
-export async function inspectGame(archive: string, pin: string, previous?: { archive: string; pin: string }) {
+export async function inspectGame(
+  archive: string,
+  pin: string,
+  previous?: { archive: string; pin: string; installed?: string },
+) {
   const { index, artifact } = await loadArchive(archive, pin);
   const prior = previous && (await loadArchive(previous.archive, previous.pin));
   if (prior && (prior.artifact.platform !== artifact.platform || prior.artifact.arch !== artifact.arch))
     throw new Error('Compare builds for the same platform and architecture.');
+  const installed =
+    previous?.installed && prior ? { home: resolve(previous.installed), artifact: prior.artifact } : undefined;
+  if (
+    installed &&
+    (!(await instanceFolder(installed.home)) ||
+      !(await instanceFolder(join(installed.home, 'game'))) ||
+      !(await matchesGameFile(join(installed.home, gameIndex), installed.artifact.payload)))
+  )
+    throw new Error('Choose the installation folder for the previous build.');
   if (!(await matchesGameFile(archive, artifact))) throw new Error('The ZIP differs from the pinned version.');
   const work = await mkdtemp(join(dirname(resolve(archive)), '.game-inspect-'));
   let requests = 0,
     fetchedBytes = 0,
     reusedBytes = 0,
-    files = 0,
-    installedBytes = 0;
+    archiveBytesWritten = 0;
   try {
     await copyFile(index, join(work, gameIndex), constants.COPYFILE_EXCL);
     const local = Bun.file(archive);
@@ -63,6 +76,9 @@ export async function inspectGame(archive: string, pin: string, previous?: { arc
         receiveBytes: async (bytes) => {
           fetchedBytes += bytes;
         },
+        written: (bytes) => {
+          archiveBytesWritten += bytes;
+        },
         repair: (handle, replace) => repairGameBlocks(index, artifact, handle, replace),
         reuse: (file) =>
           reuseGameBlocks(file, index, artifact, prior, fetcher, (bytes) => {
@@ -70,11 +86,14 @@ export async function inspectGame(archive: string, pin: string, previous?: { arc
           }),
       });
     }
-    await stageGameArchive(verified, work, artifact);
-    for await (const file of gameFiles(work, artifact)) {
-      files++;
-      installedBytes += file.size;
-    }
+    const { files, extractedBytes, clonedBytes } = await stageGameArchive(
+      verified,
+      work,
+      artifact,
+      undefined,
+      installed,
+    );
+    const installedBytes = extractedBytes + clonedBytes;
     const indexBytes = artifact.payload.size;
     return {
       platform: artifact.platform,
@@ -90,6 +109,9 @@ export async function inspectGame(archive: string, pin: string, previous?: { arc
           archiveRequests: requests,
           archiveBytesFetched: fetchedBytes,
           archiveBytesReused: reusedBytes,
+          archiveBytesWritten,
+          extractedBytes,
+          clonedBytes,
           transferBytes: indexBytes + fetchedBytes,
           stagedBytes: artifact.size + indexBytes + installedBytes,
         },
@@ -101,14 +123,24 @@ export async function inspectGame(archive: string, pin: string, previous?: { arc
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [archive, pin, before, prior, ...rest] = process.argv.slice(2);
-  if (!archive || !pin || !!before !== !!prior || rest.length) {
-    console.error('bun run game:inspect GAME.zip BUILD.json [PREVIOUS.zip PREVIOUS.json]');
+  const [archive, pin, before, prior, flag, installed, ...rest] = process.argv.slice(2);
+  if (
+    !archive ||
+    !pin ||
+    !!before !== !!prior ||
+    (flag !== undefined && (flag !== '--installed' || !installed || !prior)) ||
+    rest.length
+  ) {
+    console.error('bun run game:inspect GAME.zip BUILD.json [PREVIOUS.zip PREVIOUS.json [--installed DIRECTORY]]');
     process.exitCode = 2;
   } else {
     console.log(
       JSON.stringify(
-        await inspectGame(archive, pin, before && prior ? { archive: before, pin: prior } : undefined),
+        await inspectGame(
+          archive,
+          pin,
+          before && prior ? { archive: before, pin: prior, ...(installed && { installed }) } : undefined,
+        ),
         null,
         2,
       ),

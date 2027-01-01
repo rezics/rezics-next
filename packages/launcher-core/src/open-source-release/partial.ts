@@ -27,6 +27,7 @@ type DownloadOptions = {
   signal?: AbortSignal;
   report?: TransferProgress;
   receiveBytes?: (bytes: number) => Promise<void>;
+  written?: (bytes: number) => void;
   reuse?: (file: PartialGame) => Promise<void>;
   repair?: RepairRanges;
 };
@@ -92,6 +93,7 @@ export class PartialGame implements ResumableArtifactFile {
       this.signal?.throwIfAborted();
       const { bytesWritten } = await this.handle.write(data, offset, data.byteLength - offset, this.bytes);
       if (!bytesWritten) throw new Error('Unable to write the game download.');
+      this.options.written?.(bytesWritten);
       offset += bytesWritten;
       this.bytes += bytesWritten;
     }

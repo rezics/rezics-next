@@ -222,6 +222,9 @@ export async function stageGameArchive(
 ) {
   const directory = join(home, 'game');
   await instanceFolder(directory, true);
+  let files = 0;
+  let extractedBytes = 0;
+  let clonedBytes = 0;
   await withZipFile(verified, async (zip) => {
     const entries = zip.eachEntry();
     const old = previousMembers(previous, signal);
@@ -257,7 +260,8 @@ export async function stageGameArchive(
           if (candidate?.path === file.path && candidate.sha256 === file.sha256 && candidate.size === file.size)
             cloned = await cloneMember(previous, file, output, signal);
         }
-        if (!cloned) {
+        if (cloned) clonedBytes += file.size;
+        else {
           const target = await open(output, 'wx', 0o600);
           try {
             const hash = createHash('sha256');
@@ -265,6 +269,7 @@ export async function stageGameArchive(
               await zip.openReadStreamPromise(entry),
               new Transform({
                 transform(data, _encoding, done) {
+                  extractedBytes += data.byteLength;
                   hash.update(data);
                   done(null, data);
                 },
@@ -282,6 +287,7 @@ export async function stageGameArchive(
           (file.path === gameEntryName(artifact.platform) || (entry.externalFileAttributes >>> 16) & 0o111)
         )
           await chmod(output, 0o700);
+        files++;
       }
       if (!(await entries.next()).done) throw invalidIndex();
     } finally {
@@ -289,6 +295,7 @@ export async function stageGameArchive(
       await entries.return?.();
     }
   });
+  return { files, extractedBytes, clonedBytes };
 }
 
 // Repair rewrites only publisher-owned paths. A side-by-side update always builds a fresh instance.

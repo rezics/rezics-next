@@ -43,6 +43,17 @@ bytes actually read through that reader. `stagedBytes` adds the full recovery ar
 its index and the playable files once each. Allow extra capacity for filesystem metadata,
 block rounding and temporary lookup tables. The temporary files are removed at the end.
 
+To include the local file reuse available to an installed player, append
+`--installed DIRECTORY` after the previous ZIP and JSON. The directory must contain
+`game/` and the previous `verified-game.index`. The tool checks the index and uses
+only named publisher files. It never scans saves. Close the game before inspection.
+
+The update report counts bytes written into the new archive in `archiveBytesWritten`.
+`extractedBytes` counts data streamed from that archive into playable files.
+`clonedBytes` counts files installed through a verified filesystem clone instead.
+The index is a separate copy of `indexBytes` bytes. These counters describe file
+operations. The filesystem determines physical writes and shared space.
+
 ## Why a stored ZIP and a separate index
 
 A browser can save an ordinary ZIP. Library can request the same file in ranges.
