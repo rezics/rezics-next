@@ -185,7 +185,9 @@ The review fixes the text at the time of the check. Include ordered releases, re
 publishers, evidence types, report dates, methods, conditions, observations, units, sample counts
 when known, comparisons and Web links back to the selected scopes. Leave external references in
 the linked reports. Names stay local. A note needs fresh opt-in on every review. Copy or download only on request.
-A concurrent local change invalidates the review. The browser keeps no export history in the sheet.
+A later evidence check with different facts starts a fresh preview in the open review and resets the
+note choice. A concurrent local sheet change invalidates the review. Closing it reveals the latest sheet.
+The browser keeps no export history in the sheet.
 Links resolve under the next reader's access. A plain text copy may outlive access or withdrawal.
 
 ### Report operations
