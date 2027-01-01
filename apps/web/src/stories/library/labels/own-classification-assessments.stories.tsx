@@ -165,12 +165,13 @@ function sample(mode: Mode): OwnClassificationsPage {
 function StoryScreen({ mode }: { mode: Mode }) {
   const refreshed = useRef<OwnClassificationsPage | null>(null);
   const [page, replace] = useState(() => sample(mode));
+  const [cursor, setCursor] = useState<string | null>(null);
   const [state, setState] = useState<OwnClassificationsState>(
     mode === 'unavailable' ? 'unavailable' : mode === 'preparing' ? 'preparing' : 'ready',
   );
   const departure = useRef<OwnVotesDepartureControl | null>(null);
   const frontier = {
-    cursor: null,
+    cursor,
     selected: mode === 'selected' ? { subjectId, associationId: occurrence(20).associationId } : null,
   };
   return (
@@ -184,7 +185,10 @@ function StoryScreen({ mode }: { mode: Mode }) {
         replace(refreshed.current ?? sample('sparse'));
         setState('ready');
       }}
-      onNext={() => replace(sample('empty'))}
+      onNext={(next) => {
+        setCursor(next.cursor);
+        replace(sample(next.cursor ? 'ready' : 'sparse'));
+      }}
       commands={{
         confirmMovement: {
           get current() {
@@ -439,7 +443,10 @@ export const KeyboardAssessmentChange: StoryType = {
       m.subject_classification_assessment_own_lie(),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_saved())).toBeVisible();
     await expect(canvas.getByText(m.own_classifications_acknowledged())).toBeVisible();
+    await expect(canvas.getByText(m.subject_classification_assessment_request())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.own_classifications_refresh() })).toBeNull();
     await expect(canvas.queryByRole('radiogroup')).toBeNull();
   },
 };
