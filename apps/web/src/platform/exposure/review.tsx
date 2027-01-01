@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Action, Intent, Outcome } from './data';
+import { observationTime, type Group } from './availability';
 import { exposureGroupName } from './groups';
 
 export const actionLabel = (action: Action) => (action === 'open' ? m.exposure_open() : m.exposure_close());
@@ -13,13 +14,25 @@ type ReviewProps = {
   intent: Intent;
   outcome: Outcome | null;
   busy: boolean;
-  grantOnly: boolean;
+  selected: Group | undefined;
+  onReturn?: () => void;
   canSend: boolean;
   onCancel(): void;
   onConfirm(): void;
 };
 
-export function ExposureReview({ ref, intent, outcome, busy, grantOnly, canSend, onCancel, onConfirm }: ReviewProps) {
+export function ExposureReview({
+  ref,
+  intent,
+  outcome,
+  busy,
+  selected,
+  canSend,
+  onCancel,
+  onConfirm,
+  onReturn,
+}: ReviewProps) {
+  const grantOnly = selected?.grantOnly === true;
   const recorded = outcome?.status === 'recorded';
   const uncertain = outcome?.status === 'uncertain';
   const Icon = recorded ? CheckCircle2 : TriangleAlert;
@@ -55,7 +68,7 @@ export function ExposureReview({ ref, intent, outcome, busy, grantOnly, canSend,
             {intent.group}
           </code>
           <p>{outcome.receipt.changed ? m.exposure_changed() : m.exposure_unchanged()}</p>
-          <p className="text-muted-foreground">{m.exposure_recorded()}</p>
+          {!selected && <p className="text-muted-foreground">{m.exposure_unknown()}</p>}
         </div>
       ) : (
         <>
@@ -70,29 +83,49 @@ export function ExposureReview({ ref, intent, outcome, busy, grantOnly, canSend,
                   ? m.exposure_open_effect({ group: intent.group })
                   : m.exposure_close_effect({ group: intent.group })}
               </p>
-              {uncertain && <p role="status">{m.exposure_keep_operation()}</p>}
-              {!canSend && !busy && <p role="status">{m.rw_staff_recheck()}</p>}
+              {!canSend && !busy && !onReturn && <p role="status">{m.rw_staff_recheck()}</p>}
             </>
           )}
-          <div className="flex flex-wrap gap-2">
-            {!uncertain && (
-              <Button variant="outline" className={controlClass} disabled={busy} onClick={onCancel}>
-                {m.exposure_cancel()}
-              </Button>
-            )}
-            {!grantOnly && (
-              <Button
-                variant={intent.action === 'close' ? 'destructive' : 'default'}
-                className={controlClass}
-                disabled={busy || !canSend}
-                aria-describedby="exposure-confirm-heading"
-                onClick={onConfirm}
-              >
-                {uncertain ? m.exposure_retry() : m.exposure_confirm()}
-              </Button>
-            )}
-          </div>
         </>
+      )}
+      {selected && (recorded || uncertain) && (
+        <p role="status" className="border-t pt-2">
+          <span className="block font-medium">
+            {grantOnly
+              ? m.exposure_state_grant_only()
+              : selected.open
+                ? m.exposure_state_open()
+                : m.exposure_state_closed()}
+          </span>
+          <span className="text-muted-foreground">
+            {m.exposure_observed_at()} <time dateTime={selected.at}>{observationTime(selected.at)}</time>
+          </span>
+        </p>
+      )}
+      {onReturn && (
+        <Button className={controlClass} type="button" disabled={busy} variant="outline" onClick={onReturn}>
+          {m.exposure_review_page()}
+        </Button>
+      )}
+      {!recorded && (
+        <div className="flex flex-wrap gap-2">
+          {!uncertain && (
+            <Button variant="outline" className={controlClass} disabled={busy} onClick={onCancel}>
+              {m.exposure_cancel()}
+            </Button>
+          )}
+          {!grantOnly && !onReturn && (
+            <Button
+              variant={intent.action === 'close' ? 'destructive' : 'default'}
+              className={controlClass}
+              disabled={busy || !canSend}
+              aria-describedby="exposure-confirm-heading"
+              onClick={onConfirm}
+            >
+              {uncertain ? m.exposure_retry() : m.exposure_confirm()}
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );

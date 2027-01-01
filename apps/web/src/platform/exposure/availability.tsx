@@ -13,9 +13,9 @@ import { useStaffDuty } from '../../staff/workspace';
 import type { CurrentExposure } from './data';
 import { exposureGroupName } from './groups';
 
-type Group = Extract<CurrentExposure, { status: 'available' }>['exposureGroups'][number];
+export type Group = Extract<CurrentExposure, { status: 'available' }>['exposureGroups'][number];
 
-function observationTime(at: string) {
+export function observationTime(at: string) {
   const date = new Date(at);
   if (!Number.isFinite(date.getTime())) return at;
   return new Intl.DateTimeFormat(getLocale(), {

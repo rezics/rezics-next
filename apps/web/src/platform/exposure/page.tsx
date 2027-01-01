@@ -85,13 +85,25 @@ function ExposureView({
     onPage({ pages, query: { ...(cursor ? { cursor } : {}), limit: selection.query.limit ?? 20 } });
   }
 
+  const reviewed = useRef<{ intent: Intent; position: ExposurePosition } | null>(null);
+  if (!intent) reviewed.current = null;
+  else if (reviewed.current?.intent !== intent) reviewed.current = { intent, position: selection };
+  const original = reviewed.current?.position;
   const selected = intent && current?.exposureGroups.find((row) => row.group === intent.group);
   const change =
     intent && current ? (
       <ExposureReview
         ref={review}
         intent={intent}
-        grantOnly={selected?.grantOnly === true}
+        selected={selected ?? undefined}
+        {...(!selected && original && original.query.cursor !== selection.query.cursor
+          ? {
+              onReturn: () => {
+                focusAfter.current = 'review';
+                onPage(original);
+              },
+            }
+          : {})}
         outcome={outcome}
         busy={busy}
         canSend={canSend}

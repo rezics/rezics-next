@@ -208,6 +208,35 @@ export const InvalidContinuation: Story = {
   },
 };
 
+export const ChangedAgain: Story = {
+  name: 'Recorded opening followed by a closed observation',
+  args: {
+    initial: openOnly,
+    io: {
+      read: async () => openOnly,
+      change: async (operation) => ({
+        status: 'recorded',
+        operation,
+        receipt: { group: operation.group, open: true, changed: true },
+        current: openOnly,
+      }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(
+      view.getByRole('button', {
+        name: m.exposure_action_group({ action: m.exposure_open(), group: exposureGroupName('collections') }),
+      }),
+    );
+    await userEvent.click(view.getByRole('button', { name: m.exposure_confirm() }));
+    const receipt = within(await view.findByRole('region', { name: m.rw_staff_receipt() }));
+    await expect(receipt.getByText(m.exposure_changed())).toBeVisible();
+    await expect(receipt.getByText(m.exposure_state_closed())).toBeVisible();
+    await expect(receipt.queryByText(m.exposure_recorded())).toBeNull();
+  },
+};
+
 export const UncertainCommand: Story = {
   args: {
     initial: openOnly,
