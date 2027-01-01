@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { hostedBookHref } from '../src/books/reader/address';
 
-test('the reader restores the exact native download and lets a removal supersede a pending device read', async () => {
+test('the reader restores interrupted downloads from exact device inventory and respects later removals', async () => {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://reader.test/en' });
   const id = (index: number) => `01800000-0000-7000-8000-${String(index).padStart(12, '0')}`;
@@ -69,6 +69,31 @@ test('the reader restores the exact native download and lets a removal supersede
     expect(host.querySelector('button')?.textContent).toBe('Download chapter');
     expect(host.textContent).not.toContain('Chapter downloaded on this device.');
     expect(storeExactChapter).not.toHaveBeenCalled();
+
+    list = Promise.resolve({ chapters: [entry(other)] });
+    const listExactChapters = mock(() => list);
+    const downloadExactChapter = mock(async () => {
+      throw new Error('Lost the reply after dispatch');
+    });
+    Object.defineProperty(browser, 'RezicsDesktopOfflineBook', {
+      value: { readExactChapter: async () => ({ state: 'online' }), listExactChapters, downloadExactChapter },
+    });
+    await act(async () => root.render(<NativeBookDownload key="desktop" href={href} locale="en" />));
+    list = Promise.resolve(stored);
+    await act(async () => host.querySelector('button')?.click());
+    expect(host.textContent).toContain('Chapter downloaded on this device.');
+    expect(downloadExactChapter).toHaveBeenCalledTimes(1);
+    expect(listExactChapters).toHaveBeenCalledTimes(2);
+
+    await act(async () => notifyOfflineBookChange({ kind: 'removed', href }));
+    const recovery = Promise.withResolvers<unknown>();
+    list = recovery.promise;
+    await act(async () => host.querySelector('button')?.click());
+    expect(listExactChapters).toHaveBeenCalledTimes(3);
+    await act(async () => notifyOfflineBookChange({ kind: 'removed', href }));
+    await act(async () => recovery.resolve(stored));
+    expect(host.querySelector('button')?.textContent).toBe('Download chapter');
+    expect(downloadExactChapter).toHaveBeenCalledTimes(2);
   } finally {
     await act(async () => root.unmount());
     await browser.close();

@@ -6,6 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import {
   bridgeForNativeHost,
+  type NativeOfflineBookBridge,
   notifyOfflineBookChange,
   readDownloadedChapters,
   subscribeOfflineBookChanges,
@@ -19,22 +20,34 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
   const [saved, setSaved] = useState<boolean>();
   const [offered, setOffered] = useState(false);
   const [scope, setScope] = useState(0);
-  const lifetime = useRef<AbortSignal | null>(null);
+  const lifetime = useRef<{ bridge: NativeOfflineBookBridge; signal: AbortSignal } | null>(null);
+  const transfer = useRef<symbol | null>(null);
   const offer = '/api/book-offline-offer?' + new URLSearchParams({ href });
   useEffect(() => {
     const bridge = bridgeForNativeHost();
     if (!bridge?.downloadExactChapter && !bridge?.storeExactChapter) return;
     const controller = new AbortController();
-    lifetime.current = controller.signal;
+    lifetime.current = { bridge, signal: controller.signal };
     const stopScope = watchDownloadScope(bridge, () => {
       controller.abort();
+      transfer.current = null;
       setSaved(undefined);
       setStatus(undefined);
       setOffered(false);
       setScope((current) => current + 1);
     });
     const stop = subscribeOfflineBookChanges((change) => {
-      if (change.href === href) setSaved(change.kind === 'saved');
+      if (controller.signal.aborted || bridgeForNativeHost() !== bridge) return;
+      if (change.kind === 'listed') {
+        if (transfer.current) return;
+        const present = change.inventory.some((chapter) => chapter.href === href);
+        setSaved(present);
+        if (present) setStatus(undefined);
+      } else if (change.href === href) {
+        transfer.current = null;
+        setStatus(undefined);
+        setSaved(change.kind === 'saved');
+      }
     });
     const list = bridge.listExactChapters?.bind(bridge);
     if (list) {
@@ -55,6 +68,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       .catch(() => {});
     return () => {
       controller.abort();
+      transfer.current = null;
       stop();
       stopScope?.();
     };
@@ -62,15 +76,20 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
   if (!saved && (!offered || saved === undefined)) return null;
 
   async function download() {
-    const bridge = bridgeForNativeHost();
     const current = lifetime.current;
-    if (!bridge || !current || current.aborted || status === 'saving' || saved || !offered) return;
+    if (!current || current.signal.aborted || transfer.current || saved || !offered) return;
+    const { bridge } = current;
+    if (bridgeForNativeHost() !== bridge) return;
+    const ticket = Symbol();
+    transfer.current = ticket;
+    const active = () => !current.signal.aborted && transfer.current === ticket && bridgeForNativeHost() === bridge;
+    let dispatched = false;
     setStatus('saving');
-    const signal = AbortSignal.any([current, AbortSignal.timeout(15_000)]);
+    const signal = AbortSignal.any([current.signal, AbortSignal.timeout(15_000)]);
     try {
       if (bridge.downloadExactChapter) {
+        dispatched = true;
         await bridge.downloadExactChapter({ href });
-        if (current.aborted) return;
       } else if (bridge.storeExactChapter) {
         const response = await fetch(offer, { credentials: 'omit', redirect: 'error', signal });
         if (!response.ok) throw new Error('Offline chapter is unavailable');
@@ -81,12 +100,27 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
         book.retire();
         signal.throwIfAborted();
         if (!exact) throw new Error('Offline chapter does not match the active reading');
+        if (!active()) return;
+        dispatched = true;
         await bridge.storeExactChapter({ href, manifest });
       } else throw new Error('Offline chapter download is unavailable');
-      notifyOfflineBookChange({ kind: 'saved', href });
-      if (!current.aborted) setStatus(undefined);
+      if (active()) notifyOfflineBookChange({ kind: 'saved', href });
     } catch {
-      if (!current.aborted) setStatus('error');
+      if (!active()) return;
+      const list = bridge.listExactChapters;
+      if (dispatched && list) {
+        // A lost reply can follow a committed copy. Use the host's exact inventory once, never repeat the transfer.
+        const inventory = await readWithin(() => list.call(bridge), current.signal, 5_000)
+          .then(readDownloadedChapters)
+          .catch(() => undefined);
+        if (!active()) return;
+        if (inventory?.some((chapter) => chapter.href === href)) {
+          notifyOfflineBookChange({ kind: 'saved', href, inventory });
+          return;
+        }
+      }
+      transfer.current = null;
+      setStatus('error');
     }
   }
 

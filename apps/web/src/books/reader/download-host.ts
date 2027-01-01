@@ -29,7 +29,10 @@ type NativeBookWindow = Window & {
   };
 };
 
-type OfflineBookChange = { kind: 'saved' | 'removed'; href: string };
+type OfflineBookChange =
+  | { kind: 'saved'; href: string; inventory?: DownloadedChapter[] }
+  | { kind: 'removed'; href: string }
+  | { kind: 'listed'; href?: never; inventory: DownloadedChapter[] };
 const offlineBookListeners = new Set<(change: OfflineBookChange) => void>();
 
 export function subscribeOfflineBookChanges(listener: (change: OfflineBookChange) => void) {
