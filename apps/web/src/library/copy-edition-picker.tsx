@@ -1,3 +1,6 @@
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { classifySubjectInput } from '../subject/pasted-reference';
 import { CopyPlatform } from './copy-platform';
@@ -29,6 +32,7 @@ type Results = {
   items: EntityPickerSubject[];
   page?: PickerPosition | undefined;
   next?: string | null;
+  retryAt?: number | undefined;
 };
 
 export function EditionIdentity({
@@ -122,7 +126,11 @@ export function CopyEditionPicker({
     clearTimeout(pending.current.timer);
     pending.current.controller?.abort();
   };
-  useEffect(() => cancel, []);
+  const waiting = useRetryWait(results.retryAt);
+  useEffect(() => {
+    if (disabled) setResults({ phase: 'idle', query: '', items: [] });
+    return cancel;
+  }, [disabled, platform]);
 
   function search(typed: string, page?: PickerPosition, delay = 250) {
     cancel();
@@ -137,14 +145,28 @@ export function CopyEditionPicker({
     pending.current = { controller };
     setResults({ phase: 'loading', query, items: [], page });
     pending.current.timer = setTimeout(async () => {
+      let reached = page;
+      async function matches(start: PickerPosition) {
+        const { value, history } = await readSparseWindows({
+          signal: controller.signal,
+          cursor: start.cursor ?? null,
+          prior: start.trail.prior,
+          read: (cursor, signal) => {
+            reached = { ...start, cursor: cursor ?? undefined };
+            return searchContentSubjects.page(query, signal, reached.cursor, platform ? 'rezics:Platform' : undefined);
+          },
+          next: ({ items, next }) => (items.length ? null : next),
+        });
+        if (
+          value.next !== null &&
+          (!value.next || seenCursor(history, value.next) || start.trail.prior.includes(value.next))
+        )
+          throw new Error('Invalid continuation.');
+        return value;
+      }
       try {
         const { items, next } = page
-          ? await searchContentSubjects.page(
-              query,
-              controller.signal,
-              page.cursor,
-              platform ? 'rezics:Platform' : undefined,
-            )
+          ? await matches(page)
           : {
               items:
                 platform && lookup.kind === 'name'
@@ -156,13 +178,14 @@ export function CopyEditionPicker({
             };
         if (controller.signal.aborted) return;
         if (list.current) list.current.scrollTop = 0;
-        setResults({ phase: 'ready', query, items, page, next });
+        setResults({ phase: 'ready', query, items, page: reached, next });
       } catch (error) {
         if (!controller.signal.aborted)
           setResults({
             phase: error instanceof ContentSubjectSearchError ? error.reason : 'unavailable',
             query,
-            page,
+            page: reached,
+            retryAt: error instanceof ContentSubjectSearchError ? error.retryAt : undefined,
             items: [],
           });
       }
@@ -302,7 +325,7 @@ export function CopyEditionPicker({
           type="button"
           variant="link"
           size="sm"
-          disabled={disabled}
+          disabled={disabled || waiting}
           className="ui-control-sm justify-self-start px-0"
           onClick={() => move(results.page)}
         >

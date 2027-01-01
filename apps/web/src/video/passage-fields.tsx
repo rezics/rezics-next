@@ -1,5 +1,7 @@
+import { useSparseNavigation } from '../search/use-sparse-navigation';
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
+import { cursorPageNavigation, firstCursorPage, type CursorHistory, type CursorPage } from '../search/visited-pages';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { videoTime, type VideoReference } from '@rezics/document/snapshot';
 import type { VideoResolution, VideoTarget } from '@rezics/definitions/video';
@@ -7,10 +9,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserSessionOwner } from '../reader/lifetime/index';
-import { videoClient } from './client';
+import { VideoReaderContext } from './sources';
 import { externalPassages, passageReference, selectedPassage, type Passage } from './passage';
 import { watchDestinations } from './resolve';
 import { passageTiming, timingTarget } from './passage-timing';
@@ -26,26 +28,48 @@ function Cuts({ subjectId, use, change, value }: Fields) {
   const [pages, setPages] = useState(() => firstCursorPage());
   const cursor = pages.at(-1)?.cursor;
   const [requireSource, fix] = useState<boolean | undefined>(value?.sourceId ? true : undefined);
-  const [result, setResult] = useState<VideoResolution | 'error'>();
+  const reader = useContext(VideoReaderContext);
+  const [origin] = useState(browserSessionOwner.getSnapshot);
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  const [response, show] = useState<{ pages: CursorPage[]; result: VideoResolution | 'error' }>();
+  const result = response?.pages === pages && owner === origin ? response.result : undefined;
   useEffect(() => {
     const controller = new AbortController();
-    setResult(undefined);
-    void videoClient
+    if (owner !== origin) return;
+    void reader
       .resolve(
         { reference: { subjectId }, use, context: PAGE_GLOBAL_CONTEXT, ...(cursor && { cursor }) },
         { signal: controller.signal },
       )
       .then(
         (read) => {
-          if (!controller.signal.aborted) setResult(read);
+          if (!controller.signal.aborted) show({ pages, result: read });
         },
         () => {
-          if (!controller.signal.aborted) setResult('error');
+          if (!controller.signal.aborted) show({ pages, result: 'error' });
         },
       );
     return () => controller.abort();
-  }, [pages, cursor, subjectId, use]);
-  if (!result) return <p role="status">{m.candidate_loading()}</p>;
+  }, [pages, cursor, subjectId, use, reader, owner, origin]);
+  const admitted = result && result !== 'error' && !result.blocked ? result : undefined;
+  const sources = admitted?.sources.filter((source) => source.subjectId === subjectId) ?? [];
+  const watch = admitted ? watchDestinations(admitted.watch) : [];
+  const fixed = requireSource ?? (!sources.length && !!watch.length && !watch.some((choice) => choice.timelineId));
+  const external = externalPassages(watch, fixed);
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    prior: pages.slice(0, -1).map((page) => page.cursor),
+    next: !sources.length && !external.length ? admitted?.nextCursor : null,
+    replace: (position) => {
+      if (origin === browserSessionOwner.getSnapshot()) setPages(resolvedCursorPages(pages, position));
+    },
+  });
+  if (owner !== origin) return null;
+  if (!result || sparse.pending) return <p role="status">{m.candidate_loading()}</p>;
   if (result === 'error')
     return (
       <div role="alert">
@@ -55,13 +79,9 @@ function Cuts({ subjectId, use, change, value }: Fields) {
         </Button>
       </div>
     );
-  const sources = result.blocked ? [] : result.sources.filter((source) => source.subjectId === subjectId);
-  const watch = result.blocked ? [] : watchDestinations(result.watch);
-  const fixed = requireSource ?? (!sources.length && !!watch.length && !watch.some((choice) => choice.timelineId));
-  const external = externalPassages(watch, fixed);
   const identifiers = external.map((cut) => (cut.sourceId ?? cut.timelineId)!);
   const hostedIds = sources.map((source) => (fixed ? source.publicationId : source.packageRevisionId));
-  const next = result.blocked ? undefined : result.nextCursor;
+  const next = sparse.cycle ? undefined : admitted?.nextCursor;
   return (
     <div className="grid min-w-0 gap-1">
       {(!!watch.length || !!sources.length || fixed) && !result.blocked && (
@@ -102,7 +122,16 @@ function Cuts({ subjectId, use, change, value }: Fields) {
           <bdi className="font-mono text-xs">{shortenIdentifier(identifiers[index]!, identifiers)}</bdi>
         </Button>
       ))}
-      {!sources.length && !external.length && !next && <p role="status">{m.document_video_no_cuts()}</p>}
+      {sparse.cycle ? (
+        <div role="status">
+          {m.search_window_repeated()}
+          <Button type="button" variant="outline" className="ui-control" onClick={() => setPages(firstCursorPage())}>
+            {m.av_first_page()}
+          </Button>
+        </div>
+      ) : (
+        !sources.length && !external.length && !next && <p role="status">{m.document_video_no_cuts()}</p>
+      )}
       <VisitedPageNavigation section={m.document_video_cut()} {...cursorPageNavigation(pages, next, setPages)} />
     </div>
   );
@@ -119,7 +148,10 @@ function CheckTiming({
   use: Fields['use'];
   change: (value: Passage) => void;
 }) {
-  const [status, show] = useState<'pending' | 'failed' | 'unavailable' | 'whole' | { cursor: string }>();
+  const reader = useContext(VideoReaderContext);
+  const [status, show] = useState<'pending' | 'failed' | 'unavailable' | 'whole' | 'cycle' | { cursor: string }>();
+  const attempted = useRef<string | null>(null);
+  const history = useRef<CursorHistory | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
   const current = useRef(change);
   useLayoutEffect(() => {
@@ -131,17 +163,31 @@ function CheckTiming({
     const owner = browserSessionOwner.getSnapshot();
     const controller = new AbortController();
     request.current = controller;
-    const page = typeof status === 'object' ? status : {};
+    const cursor = typeof status === 'object' ? status.cursor : status === 'failed' ? attempted.current : null;
+    if (!cursor) history.current = undefined;
     show('pending');
     try {
-      const delivery = await videoClient.resolve(
-        { reference, use, context: PAGE_GLOBAL_CONTEXT, ...page },
-        { signal: controller.signal },
-      );
+      const turn = await readSparseWindows<ReturnType<typeof passageTiming>>({
+        cursor,
+        signal: controller.signal,
+        current: () => owner === browserSessionOwner.getSnapshot(),
+        history: history.current,
+        read: async (position, signal) => {
+          attempted.current = position;
+          const delivery = await reader.resolve(
+            { reference, use, context: PAGE_GLOBAL_CONTEXT, ...(position && { cursor: position }) },
+            { signal },
+          );
+          return passageTiming(reference, value, delivery);
+        },
+        next: (value) => (typeof value === 'object' && 'cursor' in value ? value.cursor : null),
+      });
       if (controller.signal.aborted) return;
       if (owner !== browserSessionOwner.getSnapshot()) return show('failed');
-      const result = passageTiming(reference, value, delivery);
-      if (typeof result === 'string' || 'cursor' in result) show(result);
+      history.current = turn.history;
+      const result = turn.value;
+      if (turn.reason === 'cycle') show('cycle');
+      else if (typeof result === 'string' || 'cursor' in result) show(result);
       else current.current(result);
     } catch {
       if (!controller.signal.aborted) show('failed');
@@ -161,21 +207,25 @@ function CheckTiming({
         >
           {status === 'pending'
             ? m.candidate_loading()
-            : typeof status === 'object'
-              ? m.document_video_more()
-              : m.document_video_check_time()}
+            : status === 'failed'
+              ? m.asset_model_retry()
+              : typeof status === 'object'
+                ? m.document_video_more()
+                : m.document_video_check_time()}
         </Button>
       )}
       <span role="status" className="text-muted-foreground empty:hidden">
         {status === 'whole'
           ? m.document_video_whole_cut_only()
-          : status === 'unavailable'
-            ? m.video_player_cut_missing()
-            : status === 'failed'
-              ? m.document_video_read_failed()
-              : typeof status === 'object'
-                ? m.video_player_no_match()
-                : null}
+          : status === 'cycle'
+            ? m.search_window_repeated()
+            : status === 'unavailable'
+              ? m.video_player_cut_missing()
+              : status === 'failed'
+                ? m.document_video_read_failed()
+                : typeof status === 'object'
+                  ? m.video_player_no_match()
+                  : null}
       </span>
     </div>
   );

@@ -7,7 +7,9 @@ current inventory’s matching summary or keep the applied ID alone when the tit
 restore an old suggestion or ask for a second preview to label the applied filter.
 
 Reject malformed references locally. Reserve the 64-character warning for long titles.
-**Search all matches** can split namesakes across pages. Show the full ID even on a
+**Search all matches** can split namesakes across pages. Skip empty windows up to four reads
+per request. Return to the previous visible choices and retry at the interrupted address.
+Show the full ID even on a
 single-row page and keep it on the selected row until the filters are applied.
 Use the [picker’s selection context](../../../../packages/ui/docs/identity.md#entity-picker)
 for display only. Compact suggestions still compare their visible peers.

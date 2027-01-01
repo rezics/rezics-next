@@ -133,7 +133,9 @@ needs five eligible votes for that question and group.
    score visible to readers, even if your saved rating is private. Leave it unchecked to omit the score.
 3. Publish and follow replies in the thread. **Your reviews** finds your writing across
    places. If your opinion changes, edit the review and use **Check current answer** to
-   update the quoted score. Changing a rating alone keeps the published quotation intact.
+   compare that quotation with your current answer, even when the answer is private. If the
+   comparison fails, retry it in place. Choose whether to replace the score in this draft.
+   Changing a rating alone keeps the published quotation intact.
 
 To continue later, reopen the same work and destination in this browser with the same account.
 The title and text return automatically. Choose your themes and rating again. **More tools** offers

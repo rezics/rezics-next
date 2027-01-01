@@ -228,7 +228,13 @@ export function ReviewRatingSelection(props: Props) {
                 </div>
                 {!props.disabled ? (
                   <CitationCheck
-                    key={JSON.stringify([props.subjectId, vote.units, vote.revision])}
+                    key={JSON.stringify([
+                      props.expectedReader,
+                      props.subjectId,
+                      vote.questionId,
+                      vote.units,
+                      vote.revision,
+                    ])}
                     subjectId={props.subjectId}
                     expectedReader={props.expectedReader}
                     selected={vote}
@@ -268,6 +274,7 @@ function CitationCheck({
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ question: ReviewRatingQuestionChoice; vote: VoteCitation | null } | null>();
   const { questionId } = selected;
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
@@ -285,7 +292,7 @@ function CitationCheck({
       },
     );
     return () => abort.abort();
-  }, [open, expectedReader, subjectId, questionId]);
+  }, [open, expectedReader, subjectId, questionId, attempt]);
 
   const vote = result?.vote;
   const score = vote && citationScore(vote, result?.question, getLocale());
@@ -309,13 +316,29 @@ function CitationCheck({
           {result?.question.retired ? <p>{m.subject_community_retired_question()}</p> : null}
           {result === undefined ? (
             <p>{m.subject_rating_control_reading()}</p>
-          ) : !result ? (
-            <p>{m.library_my_ratings_review_failed()}</p>
+          ) : !result ||
+            (vote &&
+              (vote.revision < selected.revision ||
+                (vote.revision === selected.revision && vote.units !== selected.units))) ? (
+            <>
+              <p>{m.library_my_ratings_review_failed()}</p>
+              <Button
+                type="button"
+                className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
+                variant="outline"
+                onClick={(event) => {
+                  const panel = event.currentTarget.closest('details');
+                  if (!panel?.open) return;
+                  if (event.detail === 0) panel.querySelector('summary')?.focus();
+                  setResult(undefined);
+                  retry((value) => value + 1);
+                }}
+              >
+                {m.thread_review_vote_retry()}
+              </Button>
+            </>
           ) : !vote ? (
             <p>{m.library_my_ratings_review_missing()}</p>
-          ) : vote.revision < selected.revision ||
-            (vote.revision === selected.revision && vote.units !== selected.units) ? (
-            <p>{m.library_my_ratings_review_failed()}</p>
           ) : vote.revision === selected.revision ? (
             <>
               <p>{m.review_rating_matches()}</p>

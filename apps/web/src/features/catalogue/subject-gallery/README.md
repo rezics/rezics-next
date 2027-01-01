@@ -39,6 +39,8 @@ action. Without poster access a hosted stream uses the same Play target on a neu
 
 Open the source button for other releases, verified destinations and eligible device playback.
 The [source picker](../../../video/source-picker.tsx) keeps its cursor and filters separate from playback.
+Opening a work or moving the picker follows up to four admitted pages to reach an eligible source.
+Empty pages keep their position out of Back. Stop at a failed read, a block or a repeated cursor.
 Dismissal discards the preview. Choosing Play commits the new source and language preferences.
 Use each source’s menu for additional actions such as copying its pinned URL or correcting a cited
 destination. Quality and track changes stay in the player.
@@ -52,8 +54,10 @@ eligible stream leads, followed by an official embed and other cited destination
 
 Each external choice comes from a disclosed `rezics:watchUrl` statement with a cited public URL.
 Language, status, edition and timeline claims stay with that statement. Conflicting edits on one
-provider ID disable time transfer. Check a destination to obtain its current outbound link, then
-open it explicitly. Loading the YouTube player checks the same choice again. No provider request
+provider ID disable time transfer. The primary destination is checked automatically against its exact
+statement, provider URL and cut. In the open picker one fresh source page supplies all links. A hidden
+visit clears links, and a failed or changed check requires a new choice. Opening the external link
+is explicit. Loading the YouTube player checks the same choice again. No provider request
 precedes that action. An embedding failure leaves the separately checked destination available.
 
 A selected local file uses a temporary browser object URL. Changing source or leaving the visit
@@ -70,8 +74,9 @@ creator and topic from the current work, and up to two directly related works. A
 Subject ID. A shared name alone supplies no evidence. A Global visit keeps a separate, complete
 [list of citing Posts](../../../video/post-appearances.tsx) with their exact revisions and blocks.
 
-The first gallery can contain just the current work and a video without delivery. **More recommendations**
-can continue after either a filtered window or a partial delivery read. **First page** restarts the sample.
+The first gallery can contain just the current work and a video without delivery. Continue automatically
+through fully filtered windows, up to four steps per turn. Citing Posts use the same bound independently.
+**More recommendations** continues after a visible sample or the limit. **First page** restarts the sample.
 A failed source offers retry while other sources stay usable. Changing the reader, work, Context, language
 or spoiler ceiling discards the previous reading.
 

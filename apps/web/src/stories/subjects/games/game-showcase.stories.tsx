@@ -937,6 +937,7 @@ export const VideoWork: Story = {
       await expect(canvas.queryByRole('button', { name: m.shell_open_navigation() })).toBeNull();
     }
     await expect(await canvas.findByRole('heading', { name: m.video_comments_heading() })).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="video-appearances"] li a')).toBeVisible());
     await expect(
       canvasElement.querySelector('[data-slot="work-rating-headline"], [data-slot="personal-rating-trigger"]'),
     ).toBeNull();

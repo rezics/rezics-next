@@ -199,7 +199,9 @@ function preparePlatformInventory(regional = false) {
         : platformCopies.map(({ subject }) => subject).slice(0, 2);
     const matches = options.filter(({ label }) => label.toLowerCase().includes(query));
     const paged = regional && !platform && url.searchParams.has('page');
-    const offset = url.searchParams.has('cursor') ? 1 : 0;
+    if (paged && !url.searchParams.has('cursor'))
+      return Response.json({ subjects: [], types: {}, next: 'first-regional-match' });
+    const offset = url.searchParams.get('cursor') === 'second-release' ? 1 : 0;
     return Response.json({
       subjects: (paged ? matches.slice(offset, offset + 1) : matches).map(({ id, type, label }) => ({
         id,
@@ -226,7 +228,8 @@ function prepareRegionalInventory() {
   return preparePlatformInventory(true);
 }
 
-// Search for Signals. The European copy is on the next platform page, behind the two Japanese copies.
+// Search for Signals, then all matches. An empty first page precedes the Japanese release.
+// The European copy is on the next platform page, behind the two Japanese copies.
 export const RegionalEditions: Story = {
   name: 'Two releases on the same shelf',
   render: () => (

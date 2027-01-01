@@ -1,6 +1,8 @@
 import type { VideoRequest } from '@rezics/definitions/video';
 import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
-import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useAdmittedWindow } from '../search/use-admitted-page-trail';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -64,7 +66,10 @@ export function SourcePicker({
   const [page, setPage] = useState(initial);
   const [requestedOffset, setOffset] = useState(0);
   const [filters, setFilters] = useState(preferences);
-  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed' | 'refresh'>(
+    initial.delivery.watch.length ? 'refresh' : 'idle',
+  );
+  const retry = useRef({ cursor: initial.cursor, offset: 0 });
   const read = useRef<AbortController | null>(null);
   const results = useRef<HTMLDivElement>(null);
   const { cursor, delivery } = page;
@@ -72,9 +77,22 @@ export function SourcePicker({
     () => resolveVideo({ reference, delivery, requirements: filters }),
     [reference, delivery, filters],
   );
-  useLayoutEffect(() => () => read.current?.abort(), []);
+  useLayoutEffect(() => {
+    function hidden() {
+      if (!document.hidden) return;
+      read.current?.abort();
+      setStatus((previous) => (previous === 'failed' ? 'failed' : 'refresh'));
+    }
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      read.current?.abort();
+    };
+  }, []);
+  useVisibleRead(page, status === 'refresh' ? 0 : null, () => void browse(cursor, requestedOffset, true));
 
-  async function browse(cursor: string | undefined, offset: number) {
+  async function browse(cursor: string | undefined, offset: number, automatic = false) {
+    retry.current = { cursor, offset };
     read.current?.abort();
     const trigger = results.current?.ownerDocument.activeElement;
     const controller = new AbortController();
@@ -90,7 +108,8 @@ export function SourcePicker({
       }
       setPage(next);
       setStatus('idle');
-      if (results.current?.ownerDocument.activeElement === trigger) move(offset);
+      if ((!automatic || trigger === results.current) && results.current?.ownerDocument.activeElement === trigger)
+        move(offset);
       else setOffset(offset);
     } catch (error) {
       if (signal.aborted) return;
@@ -127,37 +146,52 @@ export function SourcePicker({
       : delivery.nextCursor && delivery.nextCursor !== cursor
         ? sourceAddress(delivery.nextCursor, 0)
         : undefined;
-  const trail = useAdmittedPageTrail(JSON.stringify([selection, filters, locale]), current, offered ?? null);
+  const sparse = useAdmittedWindow(
+    JSON.stringify([selection, filters, locale]),
+    current,
+    offered ?? null,
+    status === 'idle' ? 'ready' : 'pending',
+    undefined,
+    !groups.length && status === 'idle' ? (address) => choosePage(address, true) : undefined,
+  );
+  const pending = status === 'pending' || status === 'refresh' || sparse.pending;
+  const cycle = sparse.cycle || (!!delivery.nextCursor && delivery.nextCursor === cursor && next >= groups.length);
   const navigation = m.document_video_choose({}, o);
-  function choosePage(address: string | undefined) {
+  function choosePage(address: string | undefined, automatic = false) {
     const [native, start]: [string | null, number] = address ? JSON.parse(address) : [null, 0];
-    if ((native ?? undefined) !== cursor) return void browse(native ?? undefined, start);
+    if ((native ?? undefined) !== cursor) return void browse(native ?? undefined, start, automatic);
     setStatus('idle');
     move(start);
   }
   const sourceId = reference.sourceId ?? requirements?.sourceId;
   return (
     <div className="grid min-w-0 gap-1">
-      {!requirements && (choices.options.length > 1 || !!filters.audio || !!filters.subtitles || filters.captions) && (
-        <LanguageSelection
-          locale={locale}
-          options={choices.options}
-          value={filters}
-          onChange={(value) => {
-            read.current?.abort();
-            setStatus('idle');
-            setFilters(value);
-            setOffset(0);
-          }}
-        />
-      )}
-      <div ref={results} tabIndex={-1} className="min-w-0 focus:outline-none" aria-busy={status === 'pending'}>
-        {groups.length > 0 ? (
+      {!pending &&
+        status === 'idle' &&
+        !requirements &&
+        (choices.options.length > 1 || !!filters.audio || !!filters.subtitles || filters.captions) && (
+          <LanguageSelection
+            locale={locale}
+            options={choices.options}
+            value={filters}
+            onChange={(value) => {
+              read.current?.abort();
+              setStatus('idle');
+              setFilters(value);
+              setOffset(0);
+            }}
+          />
+        )}
+      <div ref={results} tabIndex={-1} className="min-w-0 focus:outline-none" aria-busy={pending}>
+        {pending ? (
+          <p role="status">{m.candidate_loading({}, o)}</p>
+        ) : status === 'failed' ? null : groups.length > 0 ? (
           <ul className="grid min-w-0 gap-1">
             {groups.slice(offset, next).map(({ option, host, ordinal }) => (
               <li key={option.key} className="min-w-0">
                 <SourceAction
                   option={option}
+                  refreshPage={() => setStatus('refresh')}
                   reference={reference}
                   locale={locale}
                   active={active && selected?.key === option.key}
@@ -191,11 +225,20 @@ export function SourcePicker({
         )}
       </div>
       {status === 'failed' && (
-        <p role="status" className="text-sm">
+        <div role="status" className="text-sm">
           {m.video_player_read_failed({}, o)}
-        </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => void browse(retry.current.cursor, retry.current.offset)}
+          >
+            {m.changes_retry({}, o)}
+          </Button>
+        </div>
       )}
-      {!cursor && !delivery.nextCursor ? (
+      {cycle && !pending && <p role="status">{m.search_window_repeated({}, o)}</p>}
+      {status === 'failed' ? null : !cursor && !delivery.nextCursor ? (
         <IndexedPageNavigation
           page={1 + offset / pageSize}
           pages={pages}
@@ -206,15 +249,17 @@ export function SourcePicker({
       ) : (
         <VisitedPageNavigation
           current={current}
-          offered={offered}
-          trail={trail}
+          offered={cycle ? undefined : offered}
+          trail={sparse.trail}
           section={navigation}
           locale={locale}
-          busy={status === 'pending'}
-          onSelect={choosePage}
+          busy={pending}
+          onSelect={(address) => choosePage(address)}
         />
       )}
-      {choices.local && !screen && <DeviceChoice locale={locale} file={file} choose={choose} />}
+      {!pending && status === 'idle' && choices.local && !screen && (
+        <DeviceChoice locale={locale} file={file} choose={choose} />
+      )}
     </div>
   );
 }

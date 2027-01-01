@@ -84,8 +84,9 @@ but must include every applied field.
 [viewer’s suggestion scope](../../../../services/kernel/src/search/scoped-suggestion.md).
 A name can be one character. Show up to eight quick suggestions. Nine Subjects named 猫
 can share every searchable word. **Search all matches** starts a separate native Subject search
-at page one. Request eight per action. Keep the reader, language order, released field targets
-and complete predicate. Preserve the cursor through local filtering, including an empty page.
+at page one. Request eight per window. Keep the reader, language order, released field targets
+and complete predicate. The shared Entity Picker and Library's edition picker follow an empty
+continuation automatically for up to four windows. Stop on the first choices or a failed read.
 Field adapters should use `mapPicker` or pass both reads through the same field checks.
 Keep only the current results and a bounded trail of visited addresses. A new query or owner
 retires pending reads. Retry the same page after a temporary failure.
