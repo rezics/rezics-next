@@ -8,6 +8,7 @@
   },
   "scripts": {
     "registry": "bun src/registry-cli.ts",
+    "game:pack": "bun src/open-source-release/pack.ts",
     "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test",
     "typecheck": "bun check --no-script -p tsconfig.json"
   },

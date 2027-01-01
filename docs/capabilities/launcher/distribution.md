@@ -44,10 +44,10 @@ items have independent admission in their owning modules.
 
 **REZICS online → Open-source games** and the Library host list exact versions and their platform and architecture pairs.
 Select an exact release and confirm the build matching the current Linux or Windows x64 or arm64 host. This
-lane accepts a standalone executable shipped ready to run. A game uses its instance game folder as its working
+lane accepts a standalone executable or a [multi-file ZIP with a block index](game-builds.md). A game uses its instance game folder as its working
 directory and its `saves` subfolder for Launcher-managed saves. Review performs no artifact download.
 Confirming reads the exact release again and rejects changes to the review. Launcher verifies size and SHA-256
-in staging and publishes the executable, private recovery copy and instance record together. Replaying the same
+in staging and publishes the verified game tree, private recovery copy and instance record together. Replaying the same
 install returns the existing instance. Another release is a separate explicit install. The profile retains one
 private verified copy per installed release. Where the filesystem supports copy-on-write, Launcher can share
 storage blocks with the executable. Launch reads one executable to verify the pinned digest.

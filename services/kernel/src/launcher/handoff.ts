@@ -28,7 +28,13 @@ export async function createLauncherHandoff(
   const release = await readLauncherHandoffRelease(config, input, deadline);
   const proof = {
     ...input,
-    artifacts: release.artifacts.map(({ platform, arch, size, sha256 }) => ({ platform, arch, size, sha256 })),
+    artifacts: release.artifacts.map(({ platform, arch, size, sha256, payload }) => ({
+      platform,
+      arch,
+      size,
+      sha256,
+      ...(payload && { payload: { size: payload.size, sha256: payload.sha256 } }),
+    })),
     expiresAt: config.clock().getTime() + lifetimeMs,
   };
   if (!validProof(proof)) throw new Error('Invalid Launcher handoff selection');

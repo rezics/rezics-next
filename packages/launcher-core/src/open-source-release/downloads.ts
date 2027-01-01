@@ -6,6 +6,7 @@ import type {
   Page,
 } from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
+import { nativeBuildIdentity } from '@rezics/launcher-contract';
 import { mkdir, opendir, rename, statfs, unlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -15,8 +16,9 @@ import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall, volumeDirectory } from '../installed.ts';
 import { fileInfo, reclaimLocalTree } from '../storage.ts';
 import { downloadGame, partialInfo, type TransferProgress } from './partial.ts';
+import { reuseGameBlocks, verifiedGameFile, type GameSource } from './reuse.ts';
 
-export const verifiedGameFile = 'verified-game';
+export { verifiedGameFile };
 const pageSize = 25;
 const digest = /^[a-f0-9]{64}$/u;
 const descriptor = v.strictObject({
@@ -31,39 +33,49 @@ type PartialInfo = NonNullable<Awaited<ReturnType<typeof partialInfo>>>;
 type Offer = Pick<OpenSourceReleaseReview, 'package' | 'release' | 'artifact'>;
 
 function describe({ release, artifact, package: pkg }: Offer, repairInstanceId?: string): Descriptor {
-  const { platform, arch, size, sha256 } = artifact;
   return v.parse(descriptor, {
     packageId: release.packageId,
     releaseId: release.id,
     title: pkg.title,
     version: release.version,
-    artifact: { platform, arch, size, sha256 },
+    artifact: nativeBuildIdentity(artifact),
     ...(repairInstanceId && { repairInstanceId }),
   });
 }
 
 function keyFor({ packageId, releaseId, version, artifact, repairInstanceId }: Omit<Descriptor, 'title'>) {
-  const { platform, arch, size, sha256 } = artifact;
   return createHash('sha256')
-    .update(JSON.stringify([packageId, releaseId, version, platform, arch, size, sha256, repairInstanceId ?? null]))
+    .update(JSON.stringify([packageId, releaseId, version, nativeBuildIdentity(artifact), repairInstanceId ?? null]))
     .digest('hex');
 }
 
-function revision(key: string, generation: string, info: PartialInfo) {
+function revision(key: string, generation: string, ...files: (PartialInfo | undefined)[]) {
   return createHash('sha256')
-    .update([key, generation, info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs].join(':'))
+    .update(
+      [
+        key,
+        generation,
+        ...files.map((info) => (info ? [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs].join(':') : '-')),
+      ].join(':'),
+    )
     .digest('hex');
 }
 
-async function spaceFor(path: string, target: string, size: number, retained: number): Promise<PackageInstallSpace> {
+async function spaceFor(
+  path: string,
+  target: string,
+  artifact: Descriptor['artifact'],
+  retained: number,
+): Promise<PackageInstallSpace> {
   try {
     const [volume, installation] = await Promise.all([volumeDirectory(path), volumeDirectory(target)]);
     if (volume.device !== installation.device) return { status: 'different-volume' };
     const { bsize, bavail } = await statfs(volume.path, { bigint: true });
     if (bsize <= 0n) return { status: 'unavailable' };
     // The verified recovery file and an independent playable copy coexist, even without reflinks.
-    const blocks = (BigInt(size) + bsize - 1n) / bsize;
-    const required = (blocks * 2n - BigInt(retained) / bsize) * bsize;
+    const blocks = (BigInt(artifact.size) + bsize - 1n) / bsize;
+    const index = (BigInt(artifact.payload?.size ?? 0) + bsize - 1n) / bsize;
+    const required = ((blocks + index) * 2n - BigInt(Math.min(retained, artifact.size)) / bsize) * bsize;
     const available = bavail > 0n ? bavail * bsize : 0n;
     return {
       status: available < required ? 'insufficient' : 'ready',
@@ -146,10 +158,32 @@ export class GameDownloads {
       db.exec(
         'CREATE TABLE IF NOT EXISTS downloads (key TEXT PRIMARY KEY, generation TEXT NOT NULL, descriptor TEXT NOT NULL) STRICT',
       );
+      db.exec(
+        'CREATE TABLE IF NOT EXISTS sources (package TEXT NOT NULL, target TEXT NOT NULL, instance TEXT NOT NULL, PRIMARY KEY(package,target)) STRICT',
+      );
       return run(db);
     } finally {
       db.close();
     }
+  }
+
+  async previous(review: Offer) {
+    if (!review.artifact.payload || !(await this.folder())) return;
+    const row = await this.query(false, (db) =>
+      db
+        .prepare('SELECT instance FROM sources WHERE package=? AND target=?')
+        .get(review.release.packageId, review.artifact.platform + '/' + review.artifact.arch),
+    );
+    if (typeof row?.instance === 'string' && /^game-[a-f0-9-]{36}$/u.test(row.instance)) return row.instance;
+  }
+
+  async remember(review: Offer, instance: string) {
+    if (!review.artifact.payload) return;
+    await this.query(false, (db) =>
+      db
+        .prepare('INSERT OR REPLACE INTO sources(package,target,instance) VALUES(?,?,?)')
+        .run(review.release.packageId, review.artifact.platform + '/' + review.artifact.arch, instance),
+    );
   }
 
   async preview(review: Offer) {
@@ -158,7 +192,7 @@ export class GameDownloads {
     const retained = Number(info?.size ?? 0n);
     return {
       ...(retained > 0 && { retainedBytes: retained }),
-      space: await spaceFor(this.directory, this.stages, review.artifact.size, retained),
+      space: await spaceFor(this.directory, this.stages, review.artifact, retained),
     };
   }
 
@@ -176,8 +210,9 @@ export class GameDownloads {
       const key = String(row.key);
       if (this.active.has(key)) continue;
       const info = await partialInfo(this.file(key));
+      const manifest = await partialInfo(this.file(key) + '.index');
       if (this.active.has(key)) continue;
-      if (!info?.size) {
+      if (!info?.size && !manifest?.size) {
         // An exit after publication can leave just the index row. Never erase a later attempt.
         if (!(await fileInfo(join(this.stages, key, verifiedGameFile))))
           await this.query(false, (db) =>
@@ -187,7 +222,12 @@ export class GameDownloads {
       }
       const entry = v.parse(descriptor, JSON.parse(String(row.descriptor)));
       if (key !== keyFor(entry)) throw new Error('The saved game download changed.');
-      items.push({ ...entry, key, revision: revision(key, String(row.generation), info), bytes: Number(info.size) });
+      items.push({
+        ...entry,
+        key,
+        revision: revision(key, String(row.generation), info, manifest),
+        bytes: Number(info?.size ?? 0n),
+      });
     }
     return { items, nextCursor: rows.length > pageSize ? String(rows[pageSize - 1]!.key) : null };
   }
@@ -213,9 +253,15 @@ export class GameDownloads {
         (await this.folder()) &&
         (await this.query(false, (db) => db.prepare('SELECT generation FROM downloads WHERE key = ?').get(key)));
       const info = row && (await partialInfo(path));
-      if (!row || !info || revision(key, String(row.generation), info) !== expected)
+      const manifest = row && (await partialInfo(path + '.index'));
+      if (
+        !row ||
+        (!info && !manifest) ||
+        revision(key, String(row.generation), info || undefined, manifest || undefined) !== expected
+      )
         throw new Error('The saved game download changed. Review it again before discarding.');
-      await unlink(path);
+      if (info) await unlink(path);
+      if (manifest) await unlink(path + '.index');
       await this.forget(key);
     });
   }
@@ -226,25 +272,30 @@ export class GameDownloads {
     stage: (path: string) => Promise<T>,
     control?: PackageInstallControl,
     repairInstanceId?: string,
+    source?: GameSource,
   ) {
     const entry = describe(review, repairInstanceId);
     const key = keyFor(entry);
     const signal = control?.signal;
+    const { payload } = review.artifact;
+    let readingIndex = !!payload;
+    let reusedBytes = 0;
     const report: TransferProgress = (phase, bytes, sourceOrigin) =>
       reportPackageInstall(control, {
         phase,
         title: entry.title + ' · ' + entry.version + ' · ' + entry.packageId + ' / ' + entry.releaseId,
-        position: 1,
-        total: 1,
+        position: readingIndex || !payload ? 1 : 2,
+        total: payload ? 2 : 1,
         bytes,
-        totalBytes: entry.artifact.size,
+        totalBytes: readingIndex && payload ? payload.size : entry.artifact.size,
+        ...(reusedBytes > 0 && { reusedBytes }),
         ...(sourceOrigin && { sourceOrigin }),
       });
     return this.exclusive(key, async (path) => {
       await this.folder(true);
       const info = await partialInfo(path);
       const target = repairInstanceId ? join(this.root, repairInstanceId) : this.stages;
-      const space = await spaceFor(this.directory, target, entry.artifact.size, Number(info?.size ?? 0n));
+      const space = await spaceFor(this.directory, target, entry.artifact, Number(info?.size ?? 0n));
       if (space.status === 'different-volume') throw new Error('The game and its download must be on the same volume.');
       if (space.status === 'insufficient')
         throw new Error('Free more space for the game and its recovery copy, then resume the download.');
@@ -255,8 +306,36 @@ export class GameDownloads {
           .run(key, randomUUID(), JSON.stringify(entry)),
       );
       try {
-        await downloadGame(path, info, review.artifact, fetcher, signal, report);
-        return await stage(path);
+        const index = path + '.index';
+        if (payload) {
+          await downloadGame(index, await partialInfo(index), payload, fetcher, signal, report);
+          readingIndex = false;
+        }
+        await downloadGame(
+          path,
+          info,
+          review.artifact,
+          fetcher,
+          signal,
+          report,
+          payload && source
+            ? (file) =>
+                reuseGameBlocks(
+                  file,
+                  index,
+                  review.artifact,
+                  source,
+                  fetcher,
+                  (bytes) => {
+                    reusedBytes += bytes;
+                  },
+                  signal,
+                )
+            : undefined,
+        );
+        const result = await stage(path);
+        if (payload) await unlink(index).catch(() => {});
+        return result;
       } finally {
         // A successful move consumes the partial. Retain any other nonempty file for a fresh review.
         await this.cleanEmpty(key, path).catch(() => {});
@@ -268,6 +347,9 @@ export class GameDownloads {
     const info = await partialInfo(path);
     if (info?.size || (!info && (await fileInfo(join(this.stages, key, verifiedGameFile))))) return;
     if (info) await unlink(path);
+    const index = await partialInfo(path + '.index');
+    if (index?.size) return;
+    if (index) await unlink(path + '.index');
     await this.forget(key);
   }
 }

@@ -46,10 +46,14 @@ const addonRelease = v.object({
   artifact: v.pipe(v.object(artifact), v.check(validSources)),
   requires: v.pipe(v.array(releaseRef), v.maxLength(64)),
 });
-export const openSourceArtifactSchema = v.strictObject({
+const nativeDownload = {
   ...artifact,
   url: v.pipe(url, v.maxLength(2048), v.regex(/^https:\/\/[^\s\x00-\x1f\x7f]+(?![\s\S])/u)),
   sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}(?![\s\S])/u)),
+};
+export const openSourceArtifactSchema = v.strictObject({
+  ...nativeDownload,
+  payload: v.exactOptional(v.pipe(v.strictObject(nativeDownload), v.check(validSources))),
   platform: v.picklist(['linux', 'win32']),
   arch: v.picklist(['x64', 'arm64']),
 });
@@ -58,6 +62,7 @@ export const openSourceArtifactIdentitySchema = v.strictObject({
   arch: openSourceArtifactSchema.entries.arch,
   size: openSourceArtifactSchema.entries.size,
   sha256: openSourceArtifactSchema.entries.sha256,
+  payload: v.exactOptional(v.strictObject({ size: nativeDownload.size, sha256: nativeDownload.sha256 })),
 });
 const activationProof = v.strictObject({
   version: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),

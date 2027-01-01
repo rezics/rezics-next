@@ -36,6 +36,7 @@ import { libraryExecutableKey } from './library-import.ts';
 import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
 import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
+import { sameNativeBuild } from '@rezics/launcher-contract';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
 import {
   fileInfo,
@@ -807,8 +808,7 @@ export class Instances {
           active.openSource.releaseId === openSource.releaseId
         ) {
           if (
-            active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
-            active.openSource.artifact.size !== openSource.artifact.size ||
+            !sameNativeBuild(active.openSource.artifact, openSource.artifact) ||
             (expectedSubject !== undefined &&
               (active.subjectId !== expectedSubject || active.openSource.version !== openSource.version))
           ) {

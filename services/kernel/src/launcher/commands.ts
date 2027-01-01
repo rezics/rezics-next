@@ -111,6 +111,7 @@ function validatePublication(packageId: string, input: { package: LauncherPackag
         throw new ProblemError('invalid_request', { detail: 'Supply one artifact per platform and architecture.' });
       targets.add(target);
       validateArtifact(artifact);
+      if (artifact.payload) validateArtifact(artifact.payload);
     }
     return titleKey;
   }
