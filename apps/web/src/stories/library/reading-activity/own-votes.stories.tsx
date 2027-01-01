@@ -509,6 +509,18 @@ export default meta;
 type StoryType = StoryObj<typeof meta>;
 
 export const MyQuestions: StoryType = { render: () => <Story mode="personal" /> };
+export const SparseAnswers: StoryType = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Story mode="personal" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = m.rating_personal_title() + ' · ' + m.rating_personal_only();
+    await userEvent.click(await canvas.findByRole('link', { name }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Setting.*picture/ }));
+    await expect(await canvas.findByRole('link', { name: 'Snow Country' })).toBeVisible();
+    await expect(canvas.queryByText(m.library_my_ratings_sparse())).toBeNull();
+  },
+};
 export const EmbeddedMyQuestions: StoryType = { render: () => <Story mode="personal-embedded" /> };
 export const RecoverPrivateClear: StoryType = { render: () => <Story mode="personal-uncertain" /> };
 export const RecoverOriginalAfterMerge: StoryType = {

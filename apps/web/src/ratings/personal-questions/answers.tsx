@@ -21,7 +21,8 @@ type Props = {
   port: PersonalPort;
   locale: string;
   lock: (locked: boolean) => void;
-  reload: () => void;
+  initialNotice: string | undefined;
+  reload: (message: string) => void;
   deny: (acknowledged: boolean) => void;
 };
 
@@ -29,12 +30,12 @@ function title(row: PersonalAnswer) {
   return row.subject.label?.value || m.subject_value_unlabelled();
 }
 
-export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
+export function AnswerList({ page, port, locale, lock, reload, deny, initialNotice }: Props) {
   const describedBy = useId();
   const { question } = page;
   const [rows, setRows] = useState(page.answers);
   const [decision, setDecision] = useState<Decision | null>(null);
-  const [notice, setNotice] = useState<'cleared' | 'conflict' | 'replaced' | 'rejected' | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const cancel = useRef<HTMLButtonElement>(null);
   const lastAsked = useRef<PersonalAnswer | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -105,24 +106,38 @@ export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
     const current = result.kind === 'saved' ? result.current : result.kind === 'page' ? result.page.questions[0] : null;
     const answer = current?.answer;
     if (result.kind === 'conflict' || result.kind === 'rejected') {
-      setNotice(result.kind);
+      lock(false);
+      reload(result.kind === 'conflict' ? m.rating_conflict_notice() : m.rating_personal_clear_refused());
+      return;
     } else if (current?.id !== question.id || !answer || answer.revision <= original.row.revision) {
       // An acknowledged clear still needs its exact tombstone. A retry here is a read only.
       lock(false);
       setDecision({ ...original, state: 'review' });
       return;
     } else if (answer.units === null && answer.revision === original.row.revision + 1) {
+      if (current.lifecycle.revision !== question.lifecycle.revision || (rows.length === 1 && page.next)) {
+        lock(false);
+        reload(m.library_my_ratings_cleared());
+        return;
+      }
       setRows((before) => before.filter((row) => row.targetId !== original.row.targetId));
-      setNotice(current.lifecycle.revision === question.lifecycle.revision ? 'cleared' : 'replaced');
-    } else setNotice('replaced');
+      setNotice(m.library_my_ratings_cleared());
+    } else {
+      lock(false);
+      reload(m.rating_personal_clear_changed());
+      return;
+    }
     lock(false);
     setDecision(null);
   }
 
-  const peers = identityPeers(rows, (row) => row.targetId, (row) => [title(row)]);
+  const peers = identityPeers(
+    rows,
+    (row) => row.targetId,
+    (row) => [title(row)],
+  );
   const number = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
-  const stale = notice !== null && notice !== 'cleared';
   const pending = decision?.state === 'sending' || decision?.state === 'checking';
   return (
     <>
@@ -144,19 +159,17 @@ export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
         </div>
       </div>
       {notice && (
-        <p className="scroll-mt-24" ref={status} role={stale ? 'alert' : 'status'} tabIndex={-1}>
-          {notice === 'cleared' ? m.library_my_ratings_cleared()
-            : notice === 'conflict' ? m.rating_conflict_notice()
-              : notice === 'replaced' ? m.rating_personal_saved() : m.library_my_ratings_rejected()}
+        <p className="scroll-mt-24" ref={status} role="status" tabIndex={-1}>
+          {notice}
         </p>
       )}
-      {stale ? (
-        <Button onClick={reload}>{m.rating_conflict_reload()}</Button>
-      ) : rows.length === 0 ? (
+      {rows.length === 0 ? (
         <p role="status">{page.next ? m.library_my_ratings_sparse() : m.library_my_ratings_empty()}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{m.rating_personal_order({ count: number.format(rows.length) })}</p>
+          <p className="text-sm text-muted-foreground">
+            {m.rating_personal_order({ count: number.format(rows.length) })}
+          </p>
           <ol className="divide-y">
             {rows.map((row, index) => {
               const scoreId = describedBy + '-score-' + index;
@@ -195,7 +208,9 @@ export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
                           </span>
                         )}
                       </div>
-                      {row.targetState === 'retyped' && <p className="text-sm">{m.library_my_ratings_target_changed()}</p>}
+                      {row.targetState === 'retyped' && (
+                        <p className="text-sm">{m.library_my_ratings_target_changed()}</p>
+                      )}
                     </div>
                     {page.canClear && port.writable && !selected && (
                       <Button
@@ -221,7 +236,9 @@ export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
                       {selected.state === 'confirm' ? (
                         <>
                           <p className="font-medium">{m.library_my_ratings_confirm_clear_title()}</p>
-                          <p className="text-sm whitespace-pre-wrap">{question.label} · {question.meaning}</p>
+                          <p className="text-sm whitespace-pre-wrap">
+                            {question.label} · {question.meaning}
+                          </p>
                           <p className="text-sm">
                             {merged ? m.rating_personal_clear_merged() : m.library_my_ratings_confirm_clear_text()}
                           </p>
@@ -240,7 +257,9 @@ export function AnswerList({ page, port, locale, lock, reload, deny }: Props) {
                         </>
                       ) : pending ? (
                         <p role="status">
-                          {selected.state === 'checking' ? m.library_my_ratings_reviewing() : m.library_my_ratings_clearing()}
+                          {selected.state === 'checking'
+                            ? m.library_my_ratings_reviewing()
+                            : m.library_my_ratings_clearing()}
                         </p>
                       ) : (
                         <>
