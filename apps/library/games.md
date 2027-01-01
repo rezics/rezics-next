@@ -202,7 +202,7 @@ host work after a restart. Close the terminal host and open that profile in desk
 | `stop-game`               | The exact live direct session ID. Force-stops its process. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                |
 | `restart-overlay`         | The exact live session ID. Requests a restart and returns the current Overlay status.                                                                                |
 | `overlay-preferences`     | No argument. Returns whether Overlay starts with games and the saved shortcut. Works while the profile is idle.                                                      |
-| `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut`, or both. Returns the saved preferences and applies them to the current game.                                           |
+| `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut` or local `controller` with `primary` (`south` or `east`), boolean `large` and boolean `overlay`. Returns the saved preferences and applies them to the current game.                                           |
 | `set-overlay-shortcut`    | JSON file with the live `sessionId` and `shortcut`. Use `ctrl-shift-space`, `ctrl-shift-f9` or `ctrl-shift-f10`.                                                     |
 
 An unavailable Overlay reports its startup or attachment failure in `game-status` while the game continues.

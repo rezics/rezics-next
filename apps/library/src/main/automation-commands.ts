@@ -257,19 +257,22 @@ export async function runAutomation(
       return { value: overlay.status() };
     case 'overlay-preferences':
       return { value: overlay.preferences() };
-    case 'read-portable-preferences':
-      return { value: { overlay: overlay.preferences(), favoriteExtensions: await core.workbench.favorites() } };
+    case 'read-portable-preferences': {
+      const { enabled, shortcut } = overlay.preferences();
+      return { value: { overlay: { enabled, shortcut }, favoriteExtensions: await core.workbench.favorites() } };
+    }
     case 'apply-portable-preference': {
       const fields = record(argument);
       const patch = record(fields.patch);
       const expected = record(fields.expected);
       if (patch.overlay) {
-        const before = overlayPreferencesPatch(expected.overlay);
+        const before = overlayPreferencesPatch(expected.overlay, false);
         const current = overlay.preferences();
         if (current.enabled !== before.enabled || current.shortcut !== before.shortcut) {
           throw new Error('Local Overlay settings changed. Preview sync again.');
         }
-        return { value: { overlay: await overlay.updatePreferences(overlayPreferencesPatch(patch.overlay)) } };
+        const { enabled, shortcut } = await overlay.updatePreferences(overlayPreferencesPatch(patch.overlay, false));
+        return { value: { overlay: { enabled, shortcut } } };
       }
       if (!Array.isArray(patch.favoriteExtensions) || !Array.isArray(expected.favoriteExtensions)) {
         throw new Error('Supply the previous and next favorites.');

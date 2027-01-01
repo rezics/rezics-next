@@ -180,6 +180,24 @@ kbd {
   text-underline-offset: 3px;
 }
 
+.panel[data-controller] :focus {
+  outline: 3px solid var(--destination);
+  outline-offset: 2px;
+}
+
+.panel[data-controller] .panel-scroll:focus {
+  outline-offset: -3px;
+}
+
+.panel[data-controller$='-large'] {
+  zoom: 1.25;
+}
+
+.pad-tips {
+  font-weight: 620;
+  font-size: 0.875rem;
+}
+
 @media (max-width: 400px) {
   .panel {
     inset-inline-end: 0.5rem;
@@ -198,7 +216,7 @@ kbd {
   }
 }
 
-@media (max-height: 360px) {
+@media (max-height: 520px) {
   .panel {
     overflow-y: auto;
   }

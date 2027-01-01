@@ -104,6 +104,7 @@ import { CommandPalette } from './command-palette';
 import { CollectionPage } from './library/collections/collection-page';
 import { LibraryPage, LibraryNotice } from './library/shelf/library-page';
 import { useLibraryState, useShelfResults, type LibraryState } from './library/model/library-state';
+import { ControllerHints, ControllerSettings, useController } from './controller';
 import './styles.css';
 import './library/library.css';
 import './appearance.css';
@@ -547,8 +548,14 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
     flushSync(() => setRailOpen(true));
     document.getElementById('active-game')?.focus();
   }
+  const controller = useController(api, resetWorkspace, () => setView({ type: 'settings' }));
   const desktop = (
-    <div className="desktop" data-rail-open={railOpen}>
+    <div
+      className="desktop"
+      data-rail-open={railOpen}
+      data-controller={controller.active || undefined}
+      data-controller-large={controller.options.large || undefined}
+    >
       <header className="launcher-top">
         <Button
           className="rail-toggle"
@@ -878,6 +885,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
               <Button variant="outline" className="self-start" onClick={workspaces.manage}>
                 <PanelsTopLeft /> Manage workspaces
               </Button>
+              <ControllerSettings controls={controller} api={api} />
               <AppearanceSettings />
               {offline && accountId && (
                 <CloudWorkspace
@@ -1174,6 +1182,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             : []),
         ]}
       />
+      <ControllerHints controls={controller} />
       <ReleaseActivation api={api} onInstalled={reloadInstances} openGame={openGame} />
     </div>
   );

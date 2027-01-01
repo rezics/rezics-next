@@ -1,3 +1,5 @@
+import { navigateController, type ControllerAction } from '@rezics/ui/hooks/controller-navigation';
+import { expect, waitFor } from 'storybook/test';
 import type { Snapshot } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DesktopApi } from '../shared/desktop';
@@ -130,5 +132,30 @@ export const InterruptedRestore: StoryObj<typeof meta> = {
   beforeEach: withDesktop('returning', interrupted),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+  },
+};
+
+export const ControllerRestore: StoryObj<typeof meta> = {
+  tags: ['interaction'],
+  beforeEach: withDesktop('returning', interrupted),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+    const act = (action: ControllerAction) => navigateController(action, { primary: 'south', back: () => {} });
+    function moveTo(button: HTMLElement) {
+      for (let n = 0; n < 30 && button !== document.activeElement; n++) act('down');
+      expect(button).toHaveFocus();
+      act('south');
+    }
+    moveTo(await canvas.findByRole('button', { name: 'Save history' }));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      // A closed disclosure immediately before the first preview must not trap focus.
+      const previews = await canvas.findAllByRole('button', { name: /Preview restore/ });
+      moveTo(previews[0]!);
+      const restore = await canvas.findByRole('button', { name: 'Restore this backup' });
+      await waitFor(() => expect(restore).toBeEnabled());
+      moveTo(restore);
+      if (attempt === 0) await canvas.findByText(/The save destinations changed/);
+    }
+    await expect(await canvas.findByText('Backup restored.')).toBeVisible();
   },
 };
