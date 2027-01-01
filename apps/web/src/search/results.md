@@ -261,7 +261,10 @@ sparse batches. The address stays stable while reading. No ordinary scroll creat
   or absolute page number. Return to the first results using the cursor-free address.
 - Browser return reads the selected native address with no-store. The first successful read
   rechecks the exact browser entry if loading began before traversal completed. Restore at most the two adjacent
-  batches that intersected the viewport when the link opened. An unfinished preparation
+  batches that intersected the viewport when the link opened. When an independent read returns
+  a different continuation, follow that address at most once per boundary. Require the same
+  ordered successor IDs, exhaustion and checkpoint. Do not retain the extra response.
+  A changed successor cannot be prepended to the current results. An unfinished preparation
   gains no position. Each explicit Retry can follow another preparation token or retry the same one.
   The [cursor history](visited-pages.ts) keeps twelve recent tokens and a doubling checkpoint
   that detects longer cycles. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.
