@@ -1,3 +1,4 @@
+import { useDeviceVersion } from '../device-changes';
 import { Popover, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { FilterButton } from '@rezics/ui/filter-panel';
 import { Menu } from '@rezics/ui/menu';
@@ -7,7 +8,7 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRight, Bookmark, Expand, HardDrive, Folders, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, Bookmark, Expand, HardDrive, Folders, Search } from 'lucide-react';
 import { Check } from '../controls';
 import type { ClipCursor, ClipFilters, Entry, SavedClip } from './saved';
 import { setLimit } from './selection';
@@ -149,6 +150,7 @@ export function Saved({
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
+  const changes = useDeviceVersion('clips');
   const [version, refresh] = useState(0);
   const [history, page] = useState<ClipCursor[]>([]);
   const [result, setResult] = useState<Awaited<ReturnType<typeof listClips>>>();
@@ -194,7 +196,6 @@ export function Saved({
     const controller = new AbortController();
     const { signal } = controller;
     fail('');
-    wait(true);
     const timer = setTimeout(
       () => {
         void listClips(query, history.at(-1), filters, signal)
@@ -215,7 +216,22 @@ export function Saved({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [active, finding, editing, listClips, query, filters, history, version, returnId, review, backup, note, kept]);
+  }, [
+    active,
+    finding,
+    editing,
+    listClips,
+    query,
+    filters,
+    history,
+    version,
+    changes,
+    returnId,
+    review,
+    backup,
+    note,
+    kept,
+  ]);
 
   useLayoutEffect(() => {
     if (!focus.current || loading || !active || editing || !result) return;
@@ -307,7 +323,7 @@ export function Saved({
         if (!current) return;
         select(undefined);
         if (later && !value.reading) {
-          fail('This clip left Read later. Refresh or find it in All clips.');
+          fail('This clip left Read later. Find it in All clips.');
           return;
         }
         if (later && opening.revision !== value.revision) {
@@ -315,7 +331,7 @@ export function Saved({
           return;
         }
         if (opening.highlight && opening.highlight.revision !== value.revision) {
-          fail('This clip changed. Refresh to see its current highlights.');
+          fail('This clip changed. Choose a current highlight.');
           return;
         }
         setReturnStart(opening.highlight?.start);
@@ -331,7 +347,7 @@ export function Saved({
     return () => {
       current = false;
     };
-  }, [active, opening, getClip, open, later]);
+  }, [active, opening, getClip, open, later, changes]);
 
   function choose(next: string[]) {
     change({ ids: next, set: next.length ? set : undefined });
@@ -360,7 +376,7 @@ export function Saved({
       return 'No clips in Read later match. Try another search or clear filters.';
     if (later) return 'Read later is empty. Open a saved passage or article and choose Add to Read later.';
     return libraryOnly
-      ? 'Highlight text on a page, open Connect in the side panel and choose New clip. Refresh here after saving.'
+      ? 'Highlight text on a page, open Connect in the side panel and choose New clip.'
       : 'Choose New clip to save a passage, article or citation here.';
   }
 
@@ -474,15 +490,6 @@ export function Saved({
               <Expand aria-hidden /> <span>Open in tab</span>
             </a>
           )}
-          <Button
-            size="icon-sm"
-            className="ui-touch-target"
-            variant="ghost"
-            aria-label="Refresh saved clips"
-            onClick={() => refresh(version + 1)}
-          >
-            <RefreshCw />
-          </Button>
         </div>
       </div>
       <div ref={shelf} className="clip-shelf">
@@ -719,10 +726,11 @@ export function Saved({
                 className="ui-control-sm"
                 onClick={() => {
                   clearReadingAction();
+                  wait(true);
                   refresh(version + 1);
                 }}
               >
-                Refresh
+                Retry
               </Button>
             </div>
           )}

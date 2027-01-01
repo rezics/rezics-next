@@ -14,6 +14,7 @@ interface Options {
 }
 
 export function createConversations(record: (message: string) => void, options: Options = {}): ConversationServices {
+  const listeners = new Set<() => void>();
   let requested: string | undefined;
   let denyStudio = options.denyStudioOnce;
   let pending: Promise<Map<string, RecordItem>> | undefined;
@@ -48,6 +49,10 @@ export function createConversations(record: (message: string) => void, options: 
 
   return {
     listSaved,
+    observeSaved(update) {
+      listeners.add(update);
+      return () => listeners.delete(update);
+    },
     async searchSaved(query, after, signal) {
       const rows = await listSaved();
       signal?.throwIfAborted();
@@ -62,13 +67,14 @@ export function createConversations(record: (message: string) => void, options: 
     },
     async loadSaved(id) {
       const row = (await device()).get(id);
-      if (!row) throw new Error('This conversation was removed. Refresh the list.');
+      if (!row) throw new Error('This conversation was removed.');
       return structuredClone(row.item);
     },
     async updateSaved(add, remove) {
       const saved = await device();
       for (const row of add) saved.set(row.id, structuredClone(row));
       for (const id of remove) saved.delete(id);
+      for (const update of listeners) update();
     },
     async takeSavedId() {
       if (options.openTakeout) await device();

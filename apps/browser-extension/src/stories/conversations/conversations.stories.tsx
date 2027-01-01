@@ -1,5 +1,5 @@
 import { useMemo, type ComponentProps } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Library } from '../../library';
 import { studioAccessDeclined } from '../../studio';
@@ -146,10 +146,6 @@ export const SharedDevice: Story = {
     await click('Back to side panel');
     await click('Remove');
     await click('Discard temporary');
-    await waitFor(() =>
-      expect(canvas.queryByRole('button', { name: /Reading the ferry dispatch ledger/ })).not.toBeInTheDocument(),
-    );
-    await click('Refresh locally saved items');
     await expect(await canvas.findByRole('button', { name: /Reading the ferry dispatch ledger.*Saved/ })).toBeVisible();
   },
 };

@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+
+type Area = 'clips' | 'sets' | 'selections' | 'conversations';
+
+// One channel per document. The writer already owns its result. Other Connect
+// windows need only the store name, never a clip, query or private annotation.
+let channel: BroadcastChannel | undefined;
+function changes() {
+  if (typeof document === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  return (channel ??= new BroadcastChannel('rezics-connect-device'));
+}
+
+export function deviceChanged(area: Area) {
+  changes()?.postMessage(area);
+}
+
+export function useDeviceVersion(area: Area, observe?: (update: () => void) => () => void) {
+  const [version, advance] = useState(0);
+  useEffect(() => {
+    const source = observe ? undefined : changes();
+    let pending = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function resume() {
+      if (pending && !document.hidden && !timer) {
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (document.hidden) return;
+          pending = false;
+          advance((value) => value + 1);
+        }, 40);
+      }
+    }
+    function changed() {
+      pending = true;
+      resume();
+    }
+    function receive({ data }: MessageEvent) {
+      if (data === area) changed();
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) changed();
+    }
+    const unsubscribe = observe?.(changed);
+    source?.addEventListener('message', receive);
+    document.addEventListener('visibilitychange', source ? resume : changed);
+    window.addEventListener('pageshow', restored);
+    return () => {
+      unsubscribe?.();
+      clearTimeout(timer);
+      source?.removeEventListener('message', receive);
+      document.removeEventListener('visibilitychange', source ? resume : changed);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, [area, observe]);
+  return version;
+}

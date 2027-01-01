@@ -73,8 +73,8 @@ The device workflows below start in **Saved → On this device** when linked.
    surrounding text differs, expand **Surrounding text** and compare the
    saved words with the page. If the words are missing or matches tie,
    choose **Open offline copy**. Capture a changed version separately to keep both.
-3. To connect the clip to a work, choose **Link a Subject**. **Search this device**
-   checks local material. **Look up** sends the reviewed query to REZICS. Compare
+3. To connect the clip to a work, choose **Link a Subject**. Local matches appear
+   as you type. **Look up** sends the reviewed query to REZICS. Compare
    titles and editions in the [Catalogue](../knowledge/catalogue.md) before linking.
 
 Opening [Library](../personal/library.md) or a discussion leaves the clip on your device.
@@ -160,8 +160,10 @@ a part boundary, search for a shorter phrase. To use the saved words in a
 ## Build a research set
 
 Open **Web clipper → Saved**. Choose **Open in tab** for a wider view of
-the same device library. Capture new material in the side panel. Refresh the
-library to pick up changes from another window.
+the same device library. Capture new material in the side panel. Saved clips appear in
+the open library when they match your current search and page. If another window
+changes the clip you are editing, copy your changes before discarding them to
+open the current version.
 
 1. Search by original or edited title, site, source address, author, passage,
    identifier, annotation, tag or linked Subject. Use **Filters** to narrow by

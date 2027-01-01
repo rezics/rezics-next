@@ -123,8 +123,8 @@ Use **Web clipper → Subjects → Use this page** to propose a query from the G
 address, first recognized work identifier or title. Use **Link a Subject** to choose a clue on
 a clip. Verify the work and edition before linking. Saving the clip keeps the Subject ID and
 the identifying text you chose for offline recognition. The ID controls where links open.
-**Search this device** looks for saved conversation titles, sources, notes and clips without a
-network request. **Look up** sends the reviewed query to REZICS. Paste a Subject link or exact ID
+Local matches for saved conversation titles, sources, notes and clips appear as you type
+without a network request. **Look up** sends the reviewed query to REZICS. Paste a Subject link or exact ID
 in the same field to check a public preview. For a private or offline Subject, verify the destination
 yourself before choosing it without a preview. Link actions leave the clip on your device.
 

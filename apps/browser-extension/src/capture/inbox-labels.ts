@@ -18,7 +18,7 @@ const en = {
   reopened: 'Reopened',
   finished: 'Marked read',
   empty: 'Nothing left to read here.',
-  changed: 'This clip changed. Refresh before trying again.',
+  changed: 'This clip changed. Check the current copy.',
 };
 
 const translations: Record<ReadingLocale, typeof en> = {
@@ -41,7 +41,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: 'Wieder geöffnet',
     finished: 'Als gelesen markiert',
     empty: 'Hier ist nichts mehr zu lesen.',
-    changed: 'Dieser Clip wurde geändert. Bitte zuerst aktualisieren.',
+    changed: 'Dieser Clip wurde geändert. Prüfe die aktuelle Kopie.',
   },
   es: {
     state: 'Estado de lectura',
@@ -61,7 +61,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: 'Reabierto',
     finished: 'Marcado como leído',
     empty: 'No queda nada por leer aquí.',
-    changed: 'Este recorte ha cambiado. Actualiza antes de volver a intentarlo.',
+    changed: 'Este recorte ha cambiado. Revisa la copia actual.',
   },
   fr: {
     state: 'État de lecture',
@@ -81,7 +81,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: 'Rouvert',
     finished: 'Marqué comme lu',
     empty: 'Il ne reste rien à lire ici.',
-    changed: 'Cet extrait a changé. Actualisez avant de réessayer.',
+    changed: 'Cet extrait a changé. Vérifiez la copie actuelle.',
   },
   ja: {
     state: '読書状況',
@@ -101,7 +101,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: '読むリストに戻しました',
     finished: '既読にしました',
     empty: 'ここで読むものはもうありません。',
-    changed: 'クリップが変更されました。更新してからもう一度お試しください。',
+    changed: 'クリップが変更されました。現在の内容を確認してください。',
   },
   ko: {
     state: '읽기 상태',
@@ -121,7 +121,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: '다시 열림',
     finished: '읽음으로 표시됨',
     empty: '여기에 더 읽을 글이 없습니다.',
-    changed: '클립이 변경되었습니다. 새로 고침 후 다시 시도하세요.',
+    changed: '클립이 변경되었습니다. 현재 내용을 확인하세요.',
   },
   'zh-Hans': {
     state: '阅读状态',
@@ -141,7 +141,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: '已重新加入待阅读',
     finished: '已标为已读',
     empty: '这里没有待阅读的内容。',
-    changed: '此剪藏已更改，请刷新后重试。',
+    changed: '此剪藏已更改，请检查当前内容。',
   },
   'zh-Hant': {
     state: '閱讀狀態',
@@ -161,7 +161,7 @@ const translations: Record<ReadingLocale, typeof en> = {
     reopened: '已重新加入待閱讀',
     finished: '已標為已讀',
     empty: '這裡沒有待閱讀的內容。',
-    changed: '此剪藏已變更，請重新整理後再試。',
+    changed: '此剪藏已變更，請檢查目前的內容。',
   },
 };
 

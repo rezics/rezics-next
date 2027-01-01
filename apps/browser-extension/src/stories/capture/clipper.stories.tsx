@@ -247,7 +247,6 @@ export const RelatedOnThisDevice: Story = {
   args: { view: 'subjects' },
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Subject search' }), 'Tides');
-    await userEvent.click(canvas.getByRole('button', { name: 'Search this device' }));
     await canvas.findByRole('button', { name: /^Listening to the breakwater/ });
   },
 };
@@ -257,7 +256,6 @@ export const RelatedSurvey: Story = {
   play: async ({ canvas, userEvent }) => {
     const title = /Old ferry steps · horn at 10:12/;
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Subject search' }), 'Coast survey');
-    await userEvent.click(canvas.getByRole('button', { name: 'Search this device' }));
     const clips = await canvas.findByRole('button', { name: 'Saved clips and notes' });
     await userEvent.click(canvas.getByRole('button', { name: 'Next conversations' }));
     await canvas.findByRole('link', { name: title });

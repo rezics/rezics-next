@@ -1,3 +1,4 @@
+import { deviceChanged } from '../device-changes';
 import {
   capacity,
   libraryVersion,
@@ -33,6 +34,8 @@ export async function transferLibrary(signal: AbortSignal, restore?: Restore): P
       };
       tx.oncomplete = () => {
         signal.removeEventListener('abort', abort);
+        if (restore?.additions.clips.length) deviceChanged('clips');
+        if (restore?.additions.sets.length) deviceChanged('sets');
         resolve(library);
       };
       let bytes = 0;
