@@ -297,6 +297,10 @@ async function readPublicCredit(client: KernelClient, current: SubjectRead, slot
       )
         return;
       statements.push(row.statement);
+      if (row.summary && row.summary.id === slot.target) {
+        const { label, type } = row.summary;
+        related[slot.target] = { type, labels: label ? { [label.language]: label.value } : {} };
+      }
       for (const [target, entry] of Object.entries(row.related ?? {})) {
         if (!entry) continue;
         related[target] = {
@@ -349,6 +353,7 @@ export async function readRelationEditor(
     const matches = (item: Candidate['statement']) => relationSlotMatches(item, slot, field);
     const selected = result.page?.candidates.filter((item) => item.rank === 'normal' || item.rank === 'preferred') ?? [];
     if (
+      preview.length >= 12 ||
       !preview.some((item) => matches(item) && item.rank !== 'deprecated') ||
       selected.some((item) => !preview.some((row) => row.id === item.id && row.rank === item.rank))
     ) {

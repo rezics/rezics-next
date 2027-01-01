@@ -683,7 +683,8 @@ function RelationEditorLive({
   admittedDraft.current = draft;
   const visibleNow = useRef(visible);
   visibleNow.current = visible;
-  const publicRead = result?.public ?? current?.public;
+  // The post-command competition refresh reads the complete public credit slot after the receipt preview.
+  const publicRead = field?.group === 'credit' ? current?.public : result?.public ?? current?.public;
   const hasOperation = (operation: 'propose' | 'accept' | 'reject' | 'adopt') =>
     current?.viewer === 'signed-in' &&
     current.authority?.actions.state === 'available' &&
@@ -854,17 +855,21 @@ function RelationEditorLive({
       : undefined;
   // The subject preview can stop before a late placement. The private slot read carries its current selected ranks.
   const currentSlot =
-    composition?.reviewCandidate && current?.authority?.disclosure === 'available' && current.page
+    field?.group !== 'credit' && composition?.reviewCandidate && current?.authority?.disclosure === 'available' && current.page
       ? current.page.candidates
           .filter((item) => item.rank === 'normal' || item.rank === 'preferred')
           .map((item) => item.statement)
       : publishedSlot;
-  const creditUnconfirmed = field?.group === 'credit' &&
-    (current?.creditUnconfirmed || result?.kind === 'pending' ||
-      (!!candidate && (candidate.rank === 'normal' || candidate.rank === 'preferred') &&
+  const selectedByReader =
+    !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
+  const creditUnconfirmed =
+    field?.group === 'credit' &&
+    (current?.creditUnconfirmed ||
+      (result?.kind === 'pending' && !selectedByReader) ||
+      (!!candidate &&
+        (candidate.rank === 'normal' || candidate.rank === 'preferred') &&
         !currentSlot?.some((item) => item.id === candidate.id && item.rank === candidate.rank)));
-  const selected =
-    !creditUnconfirmed && !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
+  const selected = !creditUnconfirmed && selectedByReader;
   const dirty = !proposed && JSON.stringify([draft, citation]) !== initialProposal.current;
 
   function retireCompositionClose() {
