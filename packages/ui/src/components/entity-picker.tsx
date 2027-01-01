@@ -3,6 +3,7 @@
 import type { ComboboxRootActions } from '@base-ui/react/combobox';
 import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { nextVisibleRead } from '../hooks/use-visible-read.tsx';
 import { useRetryWait } from '../hooks/use-retry-wait.tsx';
 import { identifierPreview, identityPeers, ShortIdentifier, shortenIdentifier } from './short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -384,9 +385,18 @@ export function EntityPicker({
         const { search, loadPage } = searchRef.current;
         if (!page && typeof search === 'function') return complete('done', await search(query, request.signal));
         if (!page || !loadPage) throw new Error('Missing search provider.');
-        const { items, next } = await loadPage(query, request.signal, page.cursors.at(-1));
-        if (next !== null && (!next || page.cursors.includes(next))) throw new Error('Invalid continuation.');
-        complete('done', items, next);
+        const seen = new Set(page.cursors);
+        for (let reads = 1; ; reads++) {
+          const { items, next } = await loadPage(query, request.signal, page.cursors.at(-1));
+          if (pending.current !== invocation || request.signal.aborted) return;
+          if (next !== null && (!next || seen.has(next))) throw new Error('Invalid continuation.');
+          if (items.length || next === null || reads === 4) return complete('done', items, next);
+          seen.add(next);
+          await nextVisibleRead(request.signal);
+          if (pending.current !== invocation) return;
+          // Retry the position that failed. Back still points to the previous visible choices.
+          page = { number: page.number, cursors: [...page.cursors.slice(0, -1), next] };
+        }
       };
       void read().catch((error: unknown) => complete('failed', [], undefined, error));
     }, wait);
@@ -430,6 +440,7 @@ export function EntityPicker({
   const retryWaiting = useRetryWait(currentResults.phase === 'failed' ? currentResults.retryAt : undefined);
   const { page, next } = currentResults;
   const paged = !!page && (page.number > 1 || !!next);
+  const exact = paged || !!page?.cursors.length;
   const suggestions = typeof search === 'function';
   const showAll =
     suggestions &&
@@ -528,7 +539,7 @@ export function EntityPicker({
           // Only a current, completed result may add a selection; removals and an explicit clear remain available.
           if (additions.some((subject) => !eligibleSubjects.has(subject))) return;
           if (!multiple && value[0] && !selectedIds.has(value[0].id) && !eligibleSubjects.has(value[0])) return;
-          if (paged) {
+          if (exact) {
             for (const [index, item] of value.entries()) {
               if (eligibleSubjects.has(item)) {
                 value[index] = { ...item, distinction: entityPickerPageDistinction(item) };
@@ -653,7 +664,7 @@ export function EntityPicker({
                 className="min-w-0 items-start gap-3 py-2"
               >
                 {src && <ResultCover subject={subject} src={src} ratio={resultRatio} />}
-                <ResultText subject={subject} peers={resultPeers.get(subject.id)} exact={paged} />
+                <ResultText subject={subject} peers={resultPeers.get(subject.id)} exact={exact} />
               </ComboboxItem>
             )}
           </ComboboxList>

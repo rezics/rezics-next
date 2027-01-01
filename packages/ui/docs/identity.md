@@ -85,6 +85,9 @@ characters. Copy and exact inspection preserve the full original value, includin
   pass `search={{ page: readPage }}`. The page provider receives the trimmed query, abort signal and
   optional cursor. Return `{ items, next }`. Only `next: null` ends the search. Keep the same scope,
   locale and disclosure rules on every page. Remount when the scope changes.
+- A full search follows empty continuations until choices arrive, the list ends or four reads
+  finish. A remaining continuation offers the next group. Empty positions do not add Back stops.
+  Repeated addresses and failed reads stop the search. Closing the field cancels the whole turn.
 - Page Down and Page Up move between pages. Tab reaches the actions. A failed page can be retried
   with the same cursor. The picker retains only the current rows and up to sixteen page addresses.
   From the oldest retained address, **First page** returns to the start.
