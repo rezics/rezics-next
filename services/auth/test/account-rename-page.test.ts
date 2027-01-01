@@ -109,9 +109,12 @@ test('the actual host returns safe rename readiness and never reads the private 
     const internal = host.service.internal as unknown as {
       withFreshHuman: (_input: unknown, work: (proof: SessionProof) => Promise<unknown>) => Promise<unknown>;
       accessTokenForProof: (proof: SessionProof) => Promise<string>;
+      renamePageVisit: (proof: SessionProof) => string;
     };
     internal.withFreshHuman = async (_input, work) => work(human);
     internal.accessTokenForProof = async () => 'native-access-token';
+    const visit = 'a'.repeat(43);
+    internal.renamePageVisit = () => visit;
 
     const ordinaryPage = await host.handler(request('/account-management/rename-page', {}));
     expect(ordinaryPage.status).toBe(200);
@@ -124,11 +127,14 @@ test('the actual host returns safe rename readiness and never reads the private 
     expect(reads).toEqual({ profile: 0, page: 0 });
 
     human = exact;
+    const replaced = await host.handler(request('/account-management/rename-page', { visit: 'b'.repeat(43) }));
+    expect(await replaced.json()).toEqual({ state: 'refused' });
+    expect(reads.page).toBe(0);
     const admittedPage = await host.handler(request('/account-management/rename-page', {}));
     expect(admittedPage.headers.get('cache-control')).toBe('private, no-store');
     expect(await admittedPage.json()).toMatchObject({
       state: 'ready',
-      viewer: { accountId, kind: 'actor', authnEpoch: 1, amr: ['pwd'] },
+      viewer: { visit, accountId, kind: 'actor', authnEpoch: 1, amr: ['pwd'] },
       profile: { id: accountId, kind: 'actor', handle: null },
       authActions: { state: 'ready', operations: [{ operationId: 'auth.account.rename' }] },
     });

@@ -58,6 +58,7 @@ if (!process.env.RENAME_COST_CHILD) {
     const storage = new Map<string, string>(),
       calls: string[] = [];
     const viewer = {
+      visit: 'v'.repeat(43),
       accountId: '00000000-0000-4000-8000-000000000001',
       kind: 'actor',
       clientId: RENAME_PROFILE.client_id,
@@ -137,24 +138,33 @@ if (!process.env.RENAME_COST_CHILD) {
     const f = fixture();
     expect((await nativeRenameSource.readCurrent()).kind).toBe('ready');
     expect(f.calls.splice(0)).toEqual(['/session', '/account-management/rename-page']);
+    expect(await nativeRenameSource.run(f.selected)).toMatchObject({
+      kind: 'unknown',
+      current: { kind: 'ready', target: { handle: 'after' } },
+    });
+    expect(f.calls.splice(0)).toEqual([
+      '/session',
+      '/account-management/rename-page',
+      '/account-operations/approve',
+      '/account-operations/execute',
+      '/account-management/rename-page',
+    ]);
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('unknown');
     expect(f.calls.splice(0)).toHaveLength(4);
-    expect((await nativeRenameSource.run(f.selected)).kind).toBe('unknown');
-    expect(f.calls.splice(0)).toHaveLength(3);
     expect(readRenameContinuationState()).toMatchObject({ kind: 'valid', value: { submitted: true } });
     f.state.acknowledged = true;
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('renamed');
-    expect(f.calls.splice(0)).toHaveLength(5);
+    expect(f.calls.splice(0)).toHaveLength(4);
     f.state.malformed = true;
     expect((await nativeRenameSource.readCurrent()).kind).toBe('unavailable');
     expect(f.calls).toEqual(['/session', '/account-management/rename-page']);
   });
 
-  test('a complete acknowledged turn has six calls; aborting a released session read starts no profile read', async () => {
+  test('an acknowledged turn checks one bound page and an aborted session starts no profile read', async () => {
     const f = fixture();
     f.state.acknowledged = true;
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('renamed');
-    expect(f.calls).toHaveLength(6);
+    expect(f.calls).toHaveLength(5);
     const abort = new AbortController();
     let release!: (response: Response) => void;
     const started = Promise.withResolvers<void>();
@@ -185,13 +195,13 @@ if (!process.env.RENAME_COST_CHILD) {
     f.state.expired = false;
     f.state.acknowledged = true;
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('renamed');
-    expect(f.calls).toHaveLength(6);
+    expect(f.calls).toHaveLength(5);
   });
-  test('native conflict and failed readback preserve their existing whole-call costs', async () => {
+  test('native conflict and failed readback each check one bound page without another session read', async () => {
     const conflict = fixture();
     conflict.state.refusal = 409;
     expect((await nativeRenameSource.run(conflict.selected)).kind).toBe('conflict');
-    expect(conflict.calls).toHaveLength(6);
+    expect(conflict.calls).toHaveLength(5);
     conflict.calls.length = 0;
     conflict.state.refusal = 401;
     expect((await nativeRenameSource.run(conflict.selected)).kind).toBe('step-up');
@@ -201,7 +211,7 @@ if (!process.env.RENAME_COST_CHILD) {
     readback.state.acknowledged = true;
     readback.state.failReadback = true;
     expect((await nativeRenameSource.run(readback.selected)).kind).toBe('acknowledged');
-    expect(readback.calls).toHaveLength(6);
+    expect(readback.calls).toHaveLength(5);
   });
 
   const { confirmStepUp } = await import('../src/step-up');

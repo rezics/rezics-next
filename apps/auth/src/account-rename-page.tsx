@@ -373,7 +373,10 @@ function RenameReview({
         if (selected.submitted) remember(selected.acknowledged ? 'acknowledged' : 'unknown');
         setMessage(result.kind === 'conflict' ? m.auth_rename_conflict() : m.auth_rename_denied());
       } else {
-        if (result.current) receiveCurrent(result.current, selected);
+        if (result.current) {
+          receiveCurrent(result.current, selected);
+          setReturned(false);
+        }
         if (selected.submitted) remember(selected.acknowledged ? 'acknowledged' : 'unknown');
         if (result.kind === 'unknown' && selected.submitted) focusHistory.current = true;
         else setMessage(result.kind === 'unknown' ? m.auth_rename_unknown() : m.auth_rename_unavailable());

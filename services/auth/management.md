@@ -26,13 +26,16 @@ account:update admission remain unchanged; request/proof/cache rules below cover
 
 Rename-page uses public `RENAME_PAGE_MAX_RESPONSE_BYTES`, apart from scope catalogues.
 SessionProof permits opaque securityId1024; excess is unavailable. The bound counts syntax, two escaped IDs, nullable
-ASCII handle64, exact client/scope, safe epoch/time,
+ASCII handle64, a 43-character visit tag, exact client/scope, safe epoch/time,
 up to three verified authentication methods and eight rename/account:update entries with UUID36 resource IDs and signed safe routes. Retained
 actions force both ID copies to UUID36; the bound takes the larger case. Bytes precede fatal UTF-8/JSON parsing
 within five seconds including body; common `/session` uses `AUTH_SECURITY_SCOPE_CONFIGURATION` separately.
 Native proof revalidation and its three-second deadline remain.
 
-Rename-page accepts only `{}`. Without the exact management profile it returns only management-auth-required plus
+Rename-page accepts `{}` on entry and `{visit}` for one follow-up. The ready viewer includes an opaque
+visit tag scoped to this page and the [original authenticated session](private-reads.md#recent-security-activity).
+An in-memory tag can only narrow the read. Reject a mismatch before loading the profile or advice. Never
+save the tag with a pending command. Without the exact management profile it returns only management-auth-required plus
 continuation. `readRenameAccountPage` composes private profile and `readManagedAuthActions`: matching rename
 advice enables review, empty advice refuses, dependency loss is unavailable. Failed profile/proof/floor discloses no
 identity or reason; action loss may retain an admitted profile. Both require same-issuer Origin, JSON, no query/bearer, revalidated human cookie proof and private/no-store. Stale review is allowed; approval
@@ -60,9 +63,10 @@ same-command retry costs four or five. Read Retry/restoration: one session read,
 survives final-read failure; private results need current original caller/descriptor. Cleanup
 preserves replacements. Rename keeps its live reference, expiry and `expectedHandle`.
 
-Review costs session GET + rename-page POST: entry/return/read Retry cost two and send zero commands.
-Fresh acknowledged submit costs six; unknown four. Exact live-reference retry costs three while unknown or five
-with acknowledgement; expiry renewal adds one. Supported 409 uses the second pair as advice instead of readback.
+Each review uses one session GET and one rename-page POST. Entering, returning or retrying a read sends no command.
+A fresh submit costs up to five calls. Exact live-reference retry costs up to four, plus one for expiry renewal.
+Acknowledgement, an uncertain execution or a supported conflict can trigger one visit-bound rename-page POST.
+A matching current handle never proves which command set it.
 Step-up return needs same-account review and confirmation, with zero commands.
 
 ## Bind approval to the command

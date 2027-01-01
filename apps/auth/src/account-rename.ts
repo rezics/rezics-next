@@ -31,6 +31,7 @@ export type RenameOperation = Readonly<{
   expectedHandle: string | null;
 }>;
 export type RenameTarget = {
+  visit?: string;
   accountId: string;
   handle: string | null;
   clientId?: string;
@@ -62,7 +63,7 @@ export function parseRenameProfile(body: unknown, accountId: string): { handle: 
   return { handle: profile.handle };
 }
 
-async function readNativeRenamePage(_accountId: string, signal?: AbortSignal): Promise<unknown> {
+async function readNativeRenamePage(_accountId: string, signal?: AbortSignal, visit?: string): Promise<unknown> {
   return privateAuthRead(async (readSignal) => {
     const response = await fetch('/account-management/rename-page', {
       method: 'POST',
@@ -70,7 +71,7 @@ async function readNativeRenamePage(_accountId: string, signal?: AbortSignal): P
       redirect: 'error',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
+      body: visit ? JSON.stringify({ visit }) : '{}',
       signal: readSignal,
     });
     if (response.status !== 200) throw new Error('Account profile unavailable');
@@ -101,7 +102,9 @@ export function parseRenamePage(body: unknown, accountId: string): RenameRead {
     return { kind: 'unavailable' };
   const viewer = body.viewer;
   if (
-    Object.keys(viewer).sort().join(',') !== 'accountId,amr,authTime,authnEpoch,clientId,kind,scopes' ||
+    Object.keys(viewer).sort().join(',') !== 'accountId,amr,authTime,authnEpoch,clientId,kind,scopes,visit' ||
+    typeof viewer.visit !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(viewer.visit) ||
     viewer.kind !== 'actor' ||
     typeof viewer.accountId !== 'string' ||
     !viewer.accountId ||
@@ -123,6 +126,7 @@ export function parseRenamePage(body: unknown, accountId: string): RenameRead {
   const profile = parseRenameProfile({ profile: body.profile }, accountId);
   if (!profile) return { kind: 'unavailable' };
   const target: RenameTarget = {
+    visit: viewer.visit,
     accountId,
     handle: profile.handle,
     clientId: viewer.clientId,
@@ -369,7 +373,7 @@ export type RenameResult =
  * supplies authorization, principal, assignment or a synthetic native proof. */
 export async function runRenameAttempt(
   attempt: RenameAttempt,
-  readCurrent: () => Promise<RenameRead>,
+  readCurrent: (expected?: RenameTarget) => Promise<RenameRead>,
   isCurrent: () => boolean = () => true,
   signal?: AbortSignal,
 ): Promise<RenameResult> {
@@ -393,6 +397,23 @@ export async function runRenameAttempt(
   ) {
     return { kind: 'conflict', current };
   }
+  const observe = async (): Promise<RenameRead> => {
+    if (!owns()) return { kind: 'unavailable' };
+    try {
+      const page = await readCurrent(current.target);
+      if (!owns()) return { kind: 'unavailable' };
+      if (
+        'target' in page &&
+        page.target &&
+        (page.target.accountId !== closed.accountId || page.target.visit !== current.target.visit)
+      ) {
+        return { kind: 'refused' };
+      }
+      return page;
+    } catch {
+      return { kind: 'unavailable' };
+    }
+  };
   const body = { operationKey: closed.operationKey, operation: closed.operation };
   if (attempt.referenceExpiresAt && Date.parse(attempt.referenceExpiresAt) <= Date.now()) {
     delete attempt.reference;
@@ -404,7 +425,8 @@ export async function runRenameAttempt(
     if (approval.kind === 'unavailable') return { kind: attempt.submitted ? 'unknown' : 'unavailable' };
     if (approval.kind === 'refused') {
       if (approval.value.error === 'step_up_required') return { kind: 'step-up' };
-      if (approval.status === 409) return { kind: 'conflict', current: await readCurrent() };
+      if (approval.status === 409)
+        return { kind: 'conflict', current: approval.deferRead ? { kind: 'unavailable' } : await observe() };
       return { kind: approval.status === 401 || approval.status === 403 ? 'denied' : 'unavailable' };
     }
     if (Date.parse(approval.value.expiresAt) <= Date.now())
@@ -431,33 +453,32 @@ export async function runRenameAttempt(
     signal,
   );
   if (!owns()) return { kind: attempt.submitted ? 'unknown' : 'unavailable' };
-  if (executed.kind === 'unavailable') return { kind: dispatched || previouslySubmitted ? 'unknown' : 'unavailable' };
+  if (executed.kind === 'unavailable') {
+    if (!dispatched && !previouslySubmitted) return { kind: 'unavailable' };
+    return { kind: 'unknown', current: dispatched && !executed.deferRead ? await observe() : { kind: 'unavailable' } };
+  }
   if (executed.kind === 'refused') {
     if ([401, 403, 409].includes(executed.status)) {
       if (!previouslySubmitted) clearRenameContinuation(attempt);
       attempt.submitted = previouslySubmitted;
     }
-    if (executed.status === 409) return { kind: 'conflict', current: await readCurrent() };
+    if (executed.status === 409)
+      return { kind: 'conflict', current: executed.deferRead ? { kind: 'unavailable' } : await observe() };
     if (executed.value.error === 'step_up_required') {
       delete attempt.reference;
       delete attempt.referenceExpiresAt;
       return { kind: 'step-up' };
     }
     if (executed.status === 401 || executed.status === 403) return { kind: 'denied' };
-    return { kind: 'unknown' };
+    return { kind: 'unknown', current: { kind: 'unavailable' } };
   }
-  if (executed.value.accountId !== closed.accountId) return { kind: 'unknown' };
+  if (executed.value.accountId !== closed.accountId) return { kind: 'unknown', current: { kind: 'unavailable' } };
   attempt.acknowledged = true;
   // Settle only the admitted original descriptor, including a failed marker write.
   const stored = readRenameContinuationState();
   if (stored.kind === 'valid' && sameRenameContinuation(stored.value, attempt)) clearRenameContinuation(stored.value);
   // A workflow receipt alone never establishes the currently effective handle.
-  let observed: RenameRead;
-  try {
-    observed = await readCurrent();
-  } catch {
-    observed = { kind: 'unavailable' };
-  }
+  const observed = await observe();
   if (!owns()) return { kind: 'acknowledged', current: { kind: 'unavailable' } };
   return observed.kind === 'ready' &&
     observed.target.accountId === closed.accountId &&
@@ -479,7 +500,18 @@ export interface RenameSource {
 export const nativeRenameSource: RenameSource = {
   readCurrent: (signal) => loadRenameTarget(undefined, signal),
   run: (attempt, isCurrent, signal) =>
-    runRenameAttempt(attempt, () => nativeRenameSource.readCurrent(signal), isCurrent, signal),
+    runRenameAttempt(
+      attempt,
+      async (expected) => {
+        if (!expected) return nativeRenameSource.readCurrent(signal);
+        if (!expected.visit || signal?.aborted) return { kind: 'unavailable' };
+        // The exact-profile issuer checks the original visit before any private lookup.
+        const page = await readNativeRenamePage(expected.accountId, signal, expected.visit);
+        return signal?.aborted ? { kind: 'unavailable' } : parseRenamePage(page, expected.accountId);
+      },
+      isCurrent,
+      signal,
+    ),
   stepUp: async (attempt, isCurrent = () => true) => {
     if (!renameContinuationPermits(attempt)) return false;
     const input = { accountId: attempt.accountId, operationKey: attempt.operationKey, operation: attempt.operation };

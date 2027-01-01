@@ -175,6 +175,8 @@ test('a first known refusal is discardable, while refusal after a lost send pres
   const saved = readRenameContinuationState();
   if (saved.kind !== 'valid') throw new Error('Expected the pending rename');
   response = 403;
+  await flush(() => second.host.querySelector<HTMLButtonElement>('button[type=button]:last-child')!.click());
+  await flush(() => second.host.querySelector<HTMLInputElement>('#rename-confirm')!.click());
   await send(second.host);
   expect(second.host.textContent).toContain(m.auth_rename_unknown());
   expect(second.host.textContent).not.toContain('private_');
@@ -308,6 +310,7 @@ test('a later conflicting handle preserves unknown work; a replacement draft can
   const { host, selected } = await savedReview(async () => current);
   await send(host);
   current = { kind: 'ready', target: { ...target, handle: 'concurrent' } };
+  await flush(() => host.querySelector<HTMLInputElement>('#rename-confirm')!.click());
   await send(host);
   expect(host.textContent).toContain(m.auth_rename_unknown());
   expect(readRenameContinuationState()).toMatchObject({

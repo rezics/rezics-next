@@ -18,21 +18,22 @@ function Page({ after }: { after: 'refused' | 'signed-out' | 'management-auth-re
       clientId: RENAME_PROFILE.client_id,
       scopes: ['account:update'],
     };
+    const readCurrent = async (): Promise<RenameRead> =>
+      !sent || after === 'acknowledged'
+        ? { kind: 'ready', target }
+        : after === 'ready'
+          ? { kind: 'ready', target: { ...target, handle: 'new-reader' } }
+          : after === 'management-auth-required'
+            ? { kind: after, accountId: target.accountId }
+            : { kind: after };
     return {
-      readCurrent: async (): Promise<RenameRead> =>
-        !sent || after === 'acknowledged'
-          ? { kind: 'ready', target }
-          : after === 'ready'
-            ? { kind: 'ready', target: { ...target, handle: 'new-reader' } }
-            : after === 'management-auth-required'
-              ? { kind: after, accountId: target.accountId }
-              : { kind: after },
+      readCurrent,
       run: async (attempt) => {
         sent = true;
         attempt.submitted = true;
         return after === 'acknowledged'
           ? { kind: 'acknowledged', current: { kind: 'unavailable' } }
-          : { kind: 'unknown' };
+          : { kind: 'unknown', current: await readCurrent() };
       },
       stepUp: async () => false,
       stepUpForReview: async () => false,
@@ -57,7 +58,6 @@ const reviewed = (after: 'refused' | 'signed-out' | 'management-auth-required' |
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await sent(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_rename_unknown()));
-    button(canvasElement, m.auth_rename_reload())!.click();
     await waitFor(() => canvasElement.querySelector('button[aria-busy="false"]'));
   },
 });
