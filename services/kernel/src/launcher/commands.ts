@@ -34,7 +34,7 @@ import type { Pool } from 'pg';
 import { jsonParameter } from '../database/json.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor } from '../request/access.ts';
-import { launcherSearchKey } from './catalogue.ts';
+import { isPublicGame, launcherSearchKey } from './catalogue.ts';
 import { readLauncherRelease } from './published-release.ts';
 import {
   LAUNCHER_TITLE_KEY_BYTES,
@@ -386,11 +386,7 @@ function studioDigest(pkg: LauncherPackage, release: LauncherRelease) {
 async function requireGameSubject(tx: CommandTransaction, subjectId: string) {
   if (routeOf(subjectId) === null) throw new ProblemError('invalid_request');
   const [subject] = await readSubjectPublicStates(tx, [subjectId]);
-  if (
-    subject?.visibility !== 'visible' ||
-    !['schema:VideoGame', 'wd:Q209163', 'wd:Q20631656'].includes(subject.type ?? '')
-  )
-    throw new ProblemError('not_found');
+  if (!isPublicGame(subject)) throw new ProblemError('not_found');
 }
 
 async function requireSubmitter(
@@ -535,7 +531,9 @@ export function changeGameChannel(config: CommandConfig, context: CommandContext
           rollout,
           paused,
           compatibilityNotes: notes,
-          ...(previous ? { previousReleaseId: previous } : {}),
+          ...(previous && previousNotes
+            ? { previousReleaseId: previous, previousCompatibilityNotes: previousNotes }
+            : {}),
         },
         events: [studioEvent(newId(0))],
       };

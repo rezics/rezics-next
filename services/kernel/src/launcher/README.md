@@ -63,8 +63,10 @@ its exact byte size and SHA-256 digest. A different build needs its own identity
 all URLs and rejects duplicate locations, including the preferred URL repeated as a mirror.
 
 The [artifact contract](../../../../packages/distribution/ARTIFACTS.md) describes the GitHub Release and
-HTTPS forms. Each source URL is bounded to 2,048 characters. A native release contains at most 20 URLs
-across four builds. Order and identity are immutable and replay preserves the submitted choices.
+HTTPS forms. Each source URL is bounded to 2,048 characters. A native release can list up to 20 build
+URLs and 20 index URLs across four platform targets. The proposal supports 128 KiB of JSON metadata.
+Publication reserves a further 1 KiB for approval. These limits apply only to metadata. Order and
+identity are immutable and replay preserves the submitted choices.
 Exact and browse reads expose the same metadata. Handoff tickets bind just the platform build identity.
 The client reviews actual origins before installing. Kernel makes no requests to the file hosts.
 Signed workbench extensions retain their separate GitHub identity and signature protocol.
@@ -117,6 +119,8 @@ a stable installation bucket against that percentage within the chosen lane. A f
 paused with `{"packageId":"studio.game","channel":"test","action":"pause","expectedRevision":2}`.
 Use `rollback` at revision 3 to restore the previous live build and its notes. Increasing the percentage
 for the same target and pausing both preserve that fallback. A retired current release reads as paused.
+When a previous build is still public, use its `previousCompatibilityNotes` with `previousReleaseId`
+for installations outside the rollout. The current compatibility notes apply only to the promoted build.
 Each change appends one revision, and a stale edit fails. Lookup seeks one revision and at most two
 exact releases. Rollback leaves the failed build available for inspection and never changes another
 lane or removes a local installation. Withdraw a broken download separately.
