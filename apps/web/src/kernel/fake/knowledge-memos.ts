@@ -253,6 +253,11 @@ type Scenario =
   | 'checklists'
   | 'unchecked'
   | 'rounds'
+  | 'views-changed'
+  | 'views-renamed'
+  | 'views-lost'
+  | 'views-unknown'
+  | 'views-interrupted'
   | 'task-duet'
   | 'task-rewritten'
   | 'task-tags'
@@ -308,7 +313,9 @@ function taskConflict(mode: Scenario) {
   return { memo, saveElsewhere };
 }
 
-function setup(mode: Scenario) {
+function setup(scenario: Scenario) {
+  const change = scenario.startsWith('views-') ? scenario : undefined;
+  const mode = change ? 'rounds' : scenario;
   const items =
     mode === 'find' || mode === 'topics' || mode === 'tags'
       ? fieldNotes()
@@ -606,6 +613,9 @@ function setup(mode: Scenario) {
     failedPage: mode === 'list-failed',
     failedMonth: mode === 'calendar',
     changedDay: mode === 'calendar',
+    viewChange: change,
+    viewReadFailed: false,
+    viewRetry: undefined as { key: string; body: string } | undefined,
     memoViews: {
       versionId: crypto.randomUUID(),
       views:
@@ -958,13 +968,37 @@ for (const method of ['GET', 'PUT']) {
         request.headers.get('authorization') !== 'Bearer recorded-story-token'
       )
         return { status: 403, code: 'forbidden', headers };
-      if (method === 'GET') return { status: 200, ...visit.memoViews, headers };
+      if (method === 'GET') {
+        if (visit.viewReadFailed) {
+          visit.viewReadFailed = false;
+          return unavailable;
+        }
+        return { status: 200, ...visit.memoViews, headers };
+      }
       const key = request.headers.get('idempotency-key');
       const input: unknown = await request.json();
       if (!key || !isRecord(input) || active !== visit) return invalid;
       const body = JSON.stringify(input);
       const saved = visit.viewCommands.get(key);
       if (saved) return saved.body === body ? { status: 200, versionId: saved.versionId, headers } : invalid;
+      const change = visit.viewChange;
+      visit.viewChange = undefined;
+      if (change === 'views-unknown') {
+        visit.viewRetry = { key, body };
+        return unavailable;
+      }
+      if (visit.viewRetry && (key !== visit.viewRetry.key || body !== visit.viewRetry.body)) return invalid;
+      visit.viewRetry = undefined;
+      if (change && change !== 'views-lost') {
+        const [first, second] = visit.memoViews.views;
+        if (!first || !second) return invalid;
+        visit.memoViews = memoViewSet(crypto.randomUUID(), [
+          { ...first, ...(change === 'views-renamed' ? { name: 'Dawn patrol' } : { filters: { tag: 'Mooring' } }) },
+          { ...second, name: 'Estuary notes' },
+          { id: crypto.randomUUID(), name: 'Evening rounds', filters: { tag: 'Rookery' } },
+        ]);
+        visit.viewReadFailed = change === 'views-interrupted';
+      }
       if (input.expectedVersionId !== visit.memoViews.versionId) return stale;
       const versionId = crypto.randomUUID();
       try {
@@ -973,6 +1007,7 @@ for (const method of ['GET', 'PUT']) {
         return invalid;
       }
       visit.viewCommands.set(key, { body, versionId });
+      if (change === 'views-lost') return unavailable;
       return { status: 200, versionId, headers };
     },
   });

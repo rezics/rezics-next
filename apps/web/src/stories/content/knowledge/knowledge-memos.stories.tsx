@@ -108,6 +108,32 @@ export const SavedTimelines: Story = {
   },
   render: screen('rounds'),
 };
+export const ViewFiltersChanged: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: { story: 'Rename Morning calls. Another device changed its filters and added Evening rounds.' },
+    },
+  },
+  render: screen('views-changed'),
+};
+export const ViewRenamedElsewhere: Story = {
+  parameters: Recent.parameters,
+  render: screen('views-renamed'),
+};
+export const ViewReplyLost: Story = {
+  parameters: Recent.parameters,
+  render: screen('views-lost'),
+};
+export const ViewSaveUnconfirmed: Story = {
+  parameters: Recent.parameters,
+  render: screen('views-unknown'),
+};
+export const ViewCheckInterrupted: Story = {
+  parameters: Recent.parameters,
+  render: screen('views-interrupted'),
+};
+
 export const TaskInbox: Story = {
   parameters: Recent.parameters,
   render: screen('rounds', '/knowledge?view=tasks'),

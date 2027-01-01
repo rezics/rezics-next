@@ -65,9 +65,13 @@ filter narrows ordinary memo results.
 Choose **Save view** after applying filters. The [view manager](memo-views.tsx)
 names and orders [account searches](../../../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
 within the current admission. Read the list outside the query cache. Commit
-the list against its observed version. On a lost reply offer the same command
-again. On a conflict reload before editing. Choosing a shortcut starts a new
-search at the first window, regardless of where the author saved it.
+the list against its observed version. A conflict or lost reply reads the same
+list once. An observed match never proves delivery. Preserve exact retry while
+the result is unknown. Retry a failed comparison without resending the change.
+Review a single edit on the fresh list by ID, preserving independent renames,
+filters and ordering. Recheck normalized names and capacity. Competing edits,
+missing identities and separated move targets cannot be overwritten. Choosing
+a shortcut starts a new search at the first window.
 [Compare opening the morning round](../../../../docs/research/product-visits/inkhome.md).
 
 ### Search and filters

@@ -234,6 +234,10 @@ Choose **Saved views** above the list to reorder, rename or remove a shortcut.
 To change what it finds, adjust the filters, choose **Save view**, then
 **Update view** beside the old name and select **Use the current filters**.
 Removing a view leaves your writing intact. Views belong to your account.
+If another device changes a view, compare the current name and filters with
+your change in the same dialog. Apply the change or keep the current views.
+If both devices renamed it, **Keep editing** preserves the name you typed.
+An unconfirmed save checks the account before offering the same request again.
 
 ### Link a correction to the right survey
 
