@@ -174,6 +174,7 @@ export type Interruption =
   | 'uncertain'
   | 'withdrawn'
   | 'withdrawn-detour'
+  | 'long-history'
   | 'late-choice'
   | 'late-reply'
   | 'changing-preview';
@@ -247,7 +248,20 @@ export async function openIllustratedStory(
     for (const language of ['en', 'zh-Hans'] as const)
       translations[language] = translations[language].filter((row) => row.occurrenceId !== withdrawn);
   }
-  let head: Head = { count: visits.length, cursor, ...(cursor && { endings: [cursor] }) };
+  if (interruption === 'long-history') {
+    // One ledger detour before many revisits to the rail route from the opening.
+    const first = translations[initial][0]!;
+    const opening = start(first.occurrenceId);
+    const chapter = compileChapter(first.document);
+    for (let index = 0; index < 37; index++)
+      cursor = visits.push(advance(chapter, opening, 0, ['option:' + token(index ? 2 : 1)]));
+    revision = cursor * 2 - 1;
+  }
+  let head: Head = {
+    count: visits.length,
+    cursor,
+    ...(cursor && interruption !== 'long-history' && { endings: [cursor] }),
+  };
   const receipts = new Map<string, SaveReceipt>();
   let attempts = 0;
   const source: GamebookSource = {

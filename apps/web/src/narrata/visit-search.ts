@@ -1,4 +1,5 @@
 import { advance, InvalidMove, saveLimits } from '@rezics/narrata';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ReaderFailure } from './contract';
 import { chapterReader, Timeline, type GamebookSession, type Reading, type Stop } from './session';
 
@@ -11,7 +12,8 @@ type Answer = {
 };
 
 export type DecisionHit = Pick<Answer, 'step' | 'parent' | 'from' | 'to'> & { match: string };
-export type DecisionPage = { hits: DecisionHit[]; next: number; omitted: boolean };
+export type DecisionPage = { hits: DecisionHit[]; next: number; omitted: boolean; interrupted?: true };
+const limit = Symbol('search budget');
 
 const fold = (text: string) => text.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
 
@@ -24,7 +26,7 @@ async function openDecisions(session: GamebookSession, reading: Reading, end: nu
     if (state.reading !== reading || state.refresh || state.busy) throw new ReaderFailure('conflict');
   }
   check();
-  const page = await session.source.read(end);
+  const page = await session.source.read(end, signal);
   check();
   const expected = reading.timeline.page;
   if (
@@ -35,8 +37,35 @@ async function openDecisions(session: GamebookSession, reading: Reading, end: nu
     page.count !== expected.count
   )
     throw new ReaderFailure('conflict');
-  const timeline = new Timeline(page, session.source, session.scope.gamebookEntryId);
-  const read = chapterReader(session.source, reading.preference);
+  // Keep looking only within this search's existing caches. A sparse continuation
+  // may read four more progress pages and at most one pair of new programs.
+  let extra: { page: number; program: number } | undefined;
+  async function permit(kind: 'page' | 'program') {
+    check();
+    if (extra && extra[kind]-- <= 0) throw limit;
+    await nextVisibleRead(signal);
+    check();
+  }
+  const timeline = new Timeline(
+    page,
+    {
+      async read(step) {
+        await permit('page');
+        return session.source.read(step, signal);
+      },
+    },
+    session.scope.gamebookEntryId,
+  );
+  const read = chapterReader(
+    {
+      chapter: (...args) => session.source.chapter(...args),
+      async program(id, preference) {
+        await permit('program');
+        return session.source.program(id, preference, signal);
+      },
+    },
+    reading.preference,
+  );
 
   async function answer({ step, visit }: Stop): Promise<Answer | null> {
     const parent = await timeline.at(visit.parent);
@@ -45,7 +74,7 @@ async function openDecisions(session: GamebookSession, reading: Reading, end: nu
     const to = visit.position.occurrenceId;
     if (visit.chosenAt && visit.chosenAt !== from) return null;
     try {
-      const [origin, landing] = await Promise.all([read(from), read(to)]);
+      const [origin, landing] = extra ? [await read(from), await read(to)] : await Promise.all([read(from), read(to)]);
       check();
       // Use the real parent, even when another path was appended between the two visits.
       // Do not resolve a stored ID against a different question or a hidden answer.
@@ -68,7 +97,14 @@ async function openDecisions(session: GamebookSession, reading: Reading, end: nu
       throw error;
     }
   }
-  return { timeline, answer, check };
+  return {
+    timeline,
+    answer,
+    check,
+    extend() {
+      extra = { page: 4, program: 2 };
+    },
+  };
 }
 
 /** Search recorded decisions on every path, newest first. next is the next inclusive child step, or zero. */
@@ -78,32 +114,52 @@ export async function findDecisions(
   query: string,
   end: number,
   signal: AbortSignal,
+  progress?: (page: DecisionPage) => void,
 ): Promise<DecisionPage> {
   const needle = fold(query);
   if (!needle || !Number.isInteger(end) || end < 1 || end > reading.timeline.page.count)
     throw new ReaderFailure('unavailable');
-  const { timeline, answer, check } = await openDecisions(session, reading, end, signal);
+  const { timeline, answer, check, extend } = await openDecisions(session, reading, end, signal);
   const hits: DecisionHit[] = [];
   let omitted = false;
   let next = end;
-  for (let window = 0; window < 4 && next && hits.length < saveLimits.page; window++) {
-    check();
-    const stops = await timeline.history(next);
-    for (const stop of stops) {
-      if (!stop.step || hits.length === saveLimits.page) break;
+  try {
+    for (let window = 0; window < 8 && next && hits.length < saveLimits.page; window++) {
       check();
-      next = stop.step - 1;
-      if (!stop.visit.selected.length) continue;
-      const row = await answer(stop);
-      if (!row) {
-        omitted = true;
-        continue;
+      const automatic = window >= 4;
+      if (window === 4) {
+        if (hits.length || omitted) break;
+        extend();
       }
-      const { step, parent, from, to, choices } = row;
-      const words = choices.flatMap((o) => (o.reply ? [o.label, o.reply] : [o.label]));
-      const match = words.find((word) => fold(word).includes(needle));
-      if (match || fold(from).includes(needle) || fold(to).includes(needle))
-        hits.push({ step, parent, from, to, match: match ?? choices[0]!.label });
+      const stops = await timeline.history(next);
+      for (const stop of stops) {
+        if (!stop.step || hits.length === saveLimits.page) break;
+        check();
+        if (stop.visit.selected.length) {
+          const row = await answer(stop);
+          if (!row) omitted = true;
+          else {
+            const { step, parent, from, to, choices } = row;
+            const words = choices.flatMap((o) => (o.reply ? [o.label, o.reply] : [o.label]));
+            const match = words.find((word) => fold(word).includes(needle));
+            if (match || fold(from).includes(needle) || fold(to).includes(needle))
+              hits.push({ step, parent, from, to, match: match ?? choices[0]!.label });
+          }
+        }
+        next = stop.step - 1;
+        if (automatic && (omitted || hits.length)) break;
+      }
+      check();
+      if (automatic && (omitted || hits.length)) break;
+      if (next) progress?.({ hits: hits.slice(), next, omitted });
+    }
+  } catch (error) {
+    check();
+    if (error !== limit) {
+      if (next === end || (error instanceof ReaderFailure && (error.kind === 'denied' || error.kind === 'conflict')))
+        throw error;
+      // Keep the first unread step. A retry need not repeat completed reads.
+      return { hits, next, omitted, interrupted: true };
     }
   }
   check();

@@ -149,7 +149,11 @@ export class Timeline {
 }
 
 /** Share chapter reads only within a single presentation, never across account, language or release changes. */
-export function chapterReader(source: GamebookSource, preference: Preference, initial?: ChapterRead) {
+export function chapterReader(
+  source: Pick<GamebookSource, 'chapter' | 'program'>,
+  preference: Preference,
+  initial?: ChapterRead,
+) {
   const cache = new Map<string, Promise<ChapterRead>>();
   if (initial) cache.set((initial.document ? 'text/' : '') + initial.occurrenceId, Promise.resolve(initial));
   return (id: string, withText = false) => {

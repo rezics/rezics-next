@@ -109,10 +109,13 @@ confirmed answers and replies leading to that arrival, including up to three ear
 
 [findDecisions](visit-search.ts) takes the current session, its reading, a phrase, the last
 child step to include (initially the save count) and an abort signal. Each request examines
-up to 32 visits in windows of eight and stops at eight hits. Pass a positive `next` to
-continue even after an empty window. Zero means the beginning. A decision can require a
-separate parent page and two admitted programs. Each action shares repeated reads in the
-bounded timeline and chapter caches. A complete scan is linear in recorded visits for fixed
+up to 32 visits in windows of eight and stops at eight hits. With no match or withheld
+choice, search can inspect another 32 visits within the same caches. That continuation
+stops at the first hit or unresolved choice and can fetch at most four more progress pages
+and two programs. Reads wait for visibility and connectivity. **Stop searching** keeps
+the last complete window. A positive `next` starts at the first unchecked child, even
+after a partial failure. Zero means the beginning. A decision can require a separate
+parent page and two admitted programs. A complete scan is linear in recorded visits for fixed
 program and page limits.
 
 `reviewDecision` takes the same session, reading, a result step and a signal. Both operations

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { visitSearchCopy } from './visit-search-copy';
 import { narrataReaderCopy } from './reader-copy';
 import { narrataPlayLabel } from './book';
 import { m } from '../paraglide/messages.js';
@@ -16,6 +17,21 @@ type Story = StoryObj<typeof meta>;
 
 export const StormLedger: Story = {};
 
+export const EarlierDetour: Story = {
+  args: { interruption: 'long-history' },
+  play: async ({ canvasElement }) => {
+    const locale = getLocale();
+    const copy = narrataReaderCopy(locale);
+    await userEvent.click(await within(canvasElement).findByText(copy.history));
+    const visits = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: copy.history }));
+    await userEvent.click(await visits.findByRole('button', { name: visitSearchCopy(locale).find }));
+    await userEvent.type(
+      await visits.findByRole('searchbox'),
+      (locale.startsWith('zh-') ? '风暴日志' : 'ledger') + '{Enter}',
+    );
+    await expect(await visits.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ })).toBeVisible();
+  },
+};
 export const StoryContents: Story = { args: { fromContents: true } };
 
 export const ChangingPreview: Story = {

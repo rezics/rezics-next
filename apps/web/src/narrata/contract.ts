@@ -60,9 +60,9 @@ export type GamebookSource = {
   trial?: 'tab' | 'page';
   readonly offer?: TrialOffer | undefined;
   chapter(id: string, preference?: BookLanguagePreference): Promise<ChapterData>;
-  program(id: string, preference?: BookLanguagePreference): Promise<ChapterProgram>;
+  program(id: string, preference?: BookLanguagePreference, signal?: AbortSignal): Promise<ChapterProgram>;
   languages(id: string, cursor?: string): Promise<LanguagePage>;
-  read(step?: number): Promise<SavePage>;
+  read(step?: number, signal?: AbortSignal): Promise<SavePage>;
   hints?(keys: string[], generation: number, revision: number, signal: AbortSignal): Promise<readonly string[]>;
   save(request: SaveRequest): Promise<SavePage>;
 };

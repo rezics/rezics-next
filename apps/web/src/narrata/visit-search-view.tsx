@@ -21,23 +21,30 @@ export function VisitSearch({ session, reading }: { session: GamebookSession; re
   const [words, setWords] = useState('');
   const [request, setRequest] = useState<Request>();
   const [result, setResult] = useState<Result>();
+  const scan = useRef<AbortController>(null);
+  const [partial, setPartial] = useState<DecisionPage>();
   const back = useRef<HTMLButtonElement>(null);
   const focus = useRef<number | undefined>(undefined);
   const results = useRef<HTMLDivElement>(null);
   const count = reading.timeline.page.count;
   function change(next?: Request) {
+    scan.current?.abort();
+    setPartial(undefined);
     setResult(undefined);
     setRequest(next);
   }
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
+    scan.current = controller;
     const { signal } = controller;
     const { step, end, query } = request;
     if (step) back.current?.focus();
     const pending = step
       ? reviewDecision(session, reading, step, signal)
-      : findDecisions(session, reading, query, end, signal).then((page) => ({ page }));
+      : findDecisions(session, reading, query, end, signal, (page) => {
+          if (!signal.aborted) setPartial(page);
+        }).then((page) => ({ page }));
     void pending.then(
       (value) => {
         if (!signal.aborted) setResult(value);
@@ -119,7 +126,33 @@ export function VisitSearch({ session, reading }: { session: GamebookSession; re
         className="grid min-w-0 grid-cols-1 gap-2 outline-none"
         aria-busy={!!request && !result}
       >
-        {request && !result && <p role="status">{copy.loading}</p>}
+        {request && !result && (
+          <div className="flex flex-wrap gap-2 items-center">
+            <p role="status">
+              {copy.loading}
+              {partial && (
+                <>
+                  {' '}
+                  · {copy.visit} {partial.next + 2}–{request.end + 1}
+                </>
+              )}
+            </p>
+            {!request.step && (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                onClick={() => {
+                  scan.current?.abort();
+                  if (partial) setResult({ page: partial });
+                  else change();
+                }}
+              >
+                {labels.stop}
+              </Button>
+            )}
+          </div>
+        )}
         {request &&
           result &&
           ('error' in result ? (
@@ -137,7 +170,8 @@ export function VisitSearch({ session, reading }: { session: GamebookSession; re
                 {copy.visit} {result.page.next + 2}–{request.end + 1} · {copy.current} {reading.step + 1}
               </p>
               {result.page.omitted && <p>{labels.omitted}</p>}
-              {!result.page.hits.length && <p>{labels.none}</p>}
+              {result.page.interrupted && <p role="alert">{copy.unavailable}</p>}
+              {!result.page.hits.length && !result.page.omitted && <p>{labels.none}</p>}
               <ol className="min-w-0 divide-y">
                 {result.page.hits.map((hit) => (
                   <li key={hit.step}>
@@ -173,10 +207,14 @@ export function VisitSearch({ session, reading }: { session: GamebookSession; re
                     variant="outline"
                     className="ui-control"
                     onClick={() =>
-                      change({ query: request.query, end: result.page.next, newer: [...request.newer, request.end] })
+                      change({
+                        query: request.query,
+                        end: result.page.next,
+                        newer: result.page.hits.length ? [...request.newer, request.end] : request.newer,
+                      })
                     }
                   >
-                    {copy.older}
+                    {result.page.interrupted ? copy.retry : copy.older}
                   </Button>
                 )}
                 {!!request.newer.length && (
