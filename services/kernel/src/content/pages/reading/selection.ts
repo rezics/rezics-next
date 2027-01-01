@@ -5,6 +5,7 @@ export type Release = {
   article_id: string;
   revision_id: string;
   starts_at: Date;
+  published_at: Date;
   visibility: PublishedSummary['visibility'];
   choices: string[];
   kind: PublishedSummary['kind'];
@@ -25,7 +26,7 @@ export function selection(ctx: PageRead) {
 
 export function summary(ctx: PageRead, row: Release): PublishedSummary {
   const policy = ctx.page.classification;
-  const publishedAt = row.starts_at.toISOString();
+  const publishedAt = row.published_at.toISOString();
   return {
     pageId: ctx.pageId,
     articleId: row.article_id,
@@ -33,7 +34,7 @@ export function summary(ctx: PageRead, row: Release): PublishedSummary {
     visibility: row.visibility,
     publishedAt,
     // The head can change privately long after the selected edition went live.
-    updatedAt: publishedAt,
+    updatedAt: row.starts_at.toISOString(),
     kind: row.kind,
     slug: row.slug,
     language: row.language,

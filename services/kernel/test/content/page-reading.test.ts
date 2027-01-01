@@ -119,6 +119,49 @@ test('a sparse guest archive continues past a full window and resolves tied body
   }
 }, 180_000);
 
+test('an imported article keeps its archive month across a scheduled correction without disclosing it early', async () => {
+  const f = await postPublicationFixture();
+  try {
+    const { pageId, read, change, publish } = await publicPage(f);
+    const originalDate = '2013-06-30T23:59:59.999Z';
+    const first = await publish('tides', { ...draft('Tides', 'First edition'), originalDate });
+    const { articleId } = first;
+    const archive = { op: 'entries', month: '2013-06' };
+    const edited = await change({
+      op: 'saveArticle',
+      pageId,
+      articleId,
+      expectedVersionId: first.versionId,
+      draft: draft('Tides', 'Corrected edition'),
+    });
+    const due = new Date(Date.now() + 60_000).toISOString();
+    await change({
+      op: 'publish',
+      pageId,
+      articleId,
+      revisionId: edited.revisionId,
+      expectedVersionId: edited.versionId,
+      visibility: 'public',
+      publishAt: due,
+    });
+    expect((await read(archive)).items).toMatchObject([
+      { articleId, publishedAt: originalDate, revisionId: first.revisionId },
+    ]);
+    expect((await read({ ...archive, query: 'Corrected' })).items).toEqual([]);
+    await f.system.clock.setCommandTime(due);
+    expect((await read(archive)).items).toMatchObject([
+      { articleId, publishedAt: originalDate, updatedAt: due, revisionId: edited.revisionId },
+    ]);
+    expect((await read({ ...archive, month: due.slice(0, 7) })).items).toEqual([]);
+    expect((await read({ op: 'entry', slug: 'tides' })).article).toMatchObject({
+      publishedAt: originalDate,
+      updatedAt: due,
+    });
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
 test('a scheduled unlisting ends public export at its boundary while a later private edit stays private', async () => {
   const f = await postPublicationFixture();
   try {

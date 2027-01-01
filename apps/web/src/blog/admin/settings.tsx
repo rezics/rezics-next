@@ -24,7 +24,7 @@ function initial(page: ManagedPage | undefined, language: string, blogEnabled: b
     language: page?.language ?? language,
     visibility: page?.visibility ?? 'private',
     blogEnabled: page?.blogEnabled ?? blogEnabled,
-    commentsEnabled: page?.commentsEnabled ?? false,
+    commentsEnabled: page?.commentsEnabled ?? blogEnabled,
     website: page?.website ?? '',
     avatarUrl: page?.avatarUrl ?? '',
     coverUrl: page?.coverUrl ?? '',
@@ -46,6 +46,7 @@ export function Settings({
   const links = getBlogLinks(owner.locale);
   const start = initial(page, owner.locale, blog);
   const [draft, edit] = useState(start);
+  const [commentsChosen, setCommentsChosen] = useState(false);
   const { submit, busy, notice } = useDeskWrite(owner);
   const dirty = JSON.stringify(draft) !== JSON.stringify(start);
   const { release } = useAuthoringDeparture(
@@ -152,7 +153,13 @@ export function Settings({
             <Switch
               checked={blogEnabled}
               disabled={busy}
-              onCheckedChange={(blogEnabled) => edit({ ...draft, blogEnabled })}
+              onCheckedChange={(blogEnabled) =>
+                edit({
+                  ...draft,
+                  blogEnabled,
+                  ...(!page && !commentsChosen && { commentsEnabled: blogEnabled }),
+                })
+              }
             />
             {m.blog_admin_enable_blog()}
           </label>
@@ -161,7 +168,10 @@ export function Settings({
             <Switch
               checked={commentsEnabled}
               disabled={busy}
-              onCheckedChange={(commentsEnabled) => edit({ ...draft, commentsEnabled })}
+              onCheckedChange={(commentsEnabled) => {
+                setCommentsChosen(true);
+                edit({ ...draft, commentsEnabled });
+              }}
             />
             {m.blog_admin_allow_comments()}
           </label>
@@ -218,7 +228,15 @@ export function Settings({
           </Button>
         )}
         {dirty && (
-          <Button className="ui-control" variant="ghost" disabled={busy} onClick={() => edit(start)}>
+          <Button
+            className="ui-control"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setCommentsChosen(false);
+              edit(start);
+            }}
+          >
             {m.action_cancel()}
           </Button>
         )}

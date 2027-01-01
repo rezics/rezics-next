@@ -44,7 +44,7 @@ live admission and mounted disclosure at the Incentive integration boundary.
 
 ## Check-in XP tracks
 
-Check-in awards use one versioned non-spendable track for Global and a separate one for each exact Space. An award
+Check-in awards use one versioned non-spendable track for Global and a separate one for each Realm. An award
 adds 25 XP. Every 100 accumulated XP advances one level from Level 1. Scope balances are independent and carry no
 entitlement or exchange value. Incentive supplies authenticated attendance and a qualified, independently adopted
 source. Progression reads only the awarded scope and never expands its audience.
@@ -53,12 +53,12 @@ source. Progression reads only the awarded scope and never expands its audience.
 one possible daily award. Account, scope, Subject and candidate preserve once-only credit through re-adoption and
 retry. `check_in_xp_total` serves each scope by exact Account and scope. The entry and its aggregate increment
 commit together. Progress reads probe that aggregate, the current-day entry and the latest exact-scope award.
-Global and Space each register an immutable version-one XP policy. A scope with an award keeps its recorded
+Global and Realm each register an immutable version-one XP policy. A scope with an award keeps its recorded
 policy version for progress and subsequent grants. An empty scope uses its current policy. Account erasure
 removes the aggregate and awards by bounded indexed pages.
 
-A trusted Space correction holds the existing Space XP admission and records one negative entry for the exact
-account, Space and original award. It reverses the balance once while keeping the award and its daily and candidate
+A trusted Realm correction holds the existing Realm XP admission and records one negative entry for the exact
+account, Realm and original award. It reverses the balance once while keeping the award and its daily and candidate
 identities. An exact retry returns the retained receipt. The correction has the same account and scope as its
 original award through a composite foreign key, which removes the correction during the existing bounded erasure.
 

@@ -1921,6 +1921,7 @@
   "blog_editor_licence_hint": "SPDX 識別子か独自の LicenseRef-… コードを入力してください。",
   "blog_editor_now": "今すぐ公開",
   "blog_editor_open": "公開版を見る",
+  "blog_editor_late_original": "初回公開日は今回の公開日時より前または同じ日時にしてください。",
   "blog_editor_original_date": "初回公開日",
   "blog_editor_page": "固定ページ",
   "blog_editor_private": "この Page は非公開です。チームだけが公開版を閲覧できます。",

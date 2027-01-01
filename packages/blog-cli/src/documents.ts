@@ -142,7 +142,7 @@ export function download(article: ManagedArticle, value: ArticleDraft, policy: P
     language: article.language,
     kind: article.kind,
     ...selections(policy, filing),
-    date: originalDate ?? article.updatedAt,
+    date: originalDate ?? article.current?.publishedAt ?? article.updatedAt,
     ...(originalDate === undefined && { originalDate: null }),
     comments: commentsEnabled,
     draft: true,

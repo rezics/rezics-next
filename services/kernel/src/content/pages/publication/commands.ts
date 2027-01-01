@@ -35,6 +35,7 @@ type Head = {
 type Slot = {
   revision_id: string;
   starts_at: Date;
+  published_at: Date;
   ends_at: Date | null;
   visibility: ArticleRelease['visibility'];
   choices: string[];
@@ -66,6 +67,7 @@ async function insertSlot(ctx: PageWrite, articleId: string, slot: Slot) {
     ...address(ctx, articleId),
     revision_id: slot.revision_id,
     starts_at: slot.starts_at.toISOString(),
+    published_at: slot.published_at.toISOString(),
     ends_at: slot.ends_at?.toISOString() ?? null,
     visibility: slot.visibility,
     choices: slot.choices,
@@ -106,9 +108,14 @@ async function release(
       if (starts <= ctx.now) invalid();
       if (current) next.push({ ...current, ends_at: starts });
     }
+    // The edition may start later than its original publication. A correction
+    // keeps the article in its archive month unless the publisher supplies another date.
+    const published = draft.originalDate ? new Date(draft.originalDate) : (current?.published_at ?? starts);
+    if (published > starts) invalid();
     next.push({
       revision_id: input.revisionId,
       starts_at: starts,
+      published_at: published,
       ends_at: null,
       visibility: input.visibility,
       choices: filing.choices,

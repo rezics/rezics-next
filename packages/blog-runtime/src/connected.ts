@@ -85,7 +85,7 @@ export function createBlogHandler(config: BlogConfig) {
           limit: String(windowSize),
           ...filter,
           ...(cursor && { cursor }),
-          ...(kind === 'home' ? { kind: 'article' } : kind === 'pages' ? { kind: 'page' } : {}),
+          ...(kind === 'home' || kind === 'archive' ? { kind: 'article' } : kind === 'pages' ? { kind: 'page' } : {}),
         },
         signal,
       );

@@ -1921,6 +1921,7 @@
   "blog_editor_licence_hint": "請輸入 SPDX 識別碼或自訂的 LicenseRef-… 代碼。",
   "blog_editor_now": "立即發布",
   "blog_editor_open": "查看已發布的版本",
+  "blog_editor_late_original": "原始發佈日期不能晚於本次發佈時間。",
   "blog_editor_original_date": "首次發布日期",
   "blog_editor_page": "網站頁面",
   "blog_editor_private": "此 Page 為私人狀態，只有團隊成員可以閱讀已發布的內容。",

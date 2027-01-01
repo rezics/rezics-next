@@ -55,7 +55,12 @@ export function Publication({
   const id = useId();
   const publish = mode === 'now' || mode === 'later';
   const publishAt = mode === 'later' ? fromLocal(time) : null;
-  const problem = publish ? validateDraft(openDraft(page, selected, selected.article.kind), page, saved, true) : '';
+  const releaseTime = mode === 'now' ? Date.now() : publishAt ? Date.parse(publishAt) : null;
+  const dateConflict = draft.originalDate && releaseTime !== null && Date.parse(draft.originalDate) > releaseTime;
+  const problem = publish
+    ? validateDraft(openDraft(page, selected, selected.article.kind), page, saved, true) ||
+      (dateConflict ? m.blog_editor_late_original() : '')
+    : '';
   const actions = {
     now: m.blog_editor_now(),
     later: m.blog_editor_schedule(),

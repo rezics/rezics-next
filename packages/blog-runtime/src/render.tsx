@@ -46,7 +46,7 @@ export function renderPage(site: Site, page: PublisherPage, path: string, conten
   if ('articleId' in content) {
     title = content.title + ' · ' + page.name;
     data = { body: content.body, locale: language, imageOrigin };
-    const comments = web + '/blogs/' + page.id + '/posts/' + encodeURIComponent(content.slug) + '#comments';
+    const comments = web + '/blogs/' + page.id + '/posts/' + encodeURIComponent(content.slug) + '#comment';
     view = {
       kind: 'article',
       article: content,

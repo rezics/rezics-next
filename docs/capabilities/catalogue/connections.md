@@ -107,7 +107,7 @@ Home mounts four native TypeLists alongside the Home feed. Each preview returns 
 Films and series, and Recipes use collection order. The Visual novels section lists games with the reviewed
 visual novel genre in name order. Its See all link resolves the same scoped list, so a game that also belongs to other
 genres keeps one Subject and a single destination across those visits.
-The anime and visual-novel Realm pages retain their delivered native Space page and independently authorized
+The anime and visual-novel Realms each have a home and an independently authorized
 publication shelf. Native publication membership, not a Realm title or a source record, admits a work to that shelf. Neither
 page reads an Imports manifest, invents a featured seed card, or performs a per-hit detail fetch. The authentic
 Imports cross-media producer supplies selected identities and statements; a proposed statement is not a public

@@ -1921,6 +1921,7 @@
   "blog_editor_licence_hint": "Verwende eine SPDX-Kennung oder einen eigenen LicenseRef-…-Code.",
   "blog_editor_now": "Jetzt veröffentlichen",
   "blog_editor_open": "Veröffentlichte Version ansehen",
+  "blog_editor_late_original": "Das ursprüngliche Veröffentlichungsdatum darf nicht nach dem Freigabetermin liegen.",
   "blog_editor_original_date": "Ursprüngliches Veröffentlichungsdatum",
   "blog_editor_page": "Unterseite",
   "blog_editor_private": "Diese Page ist privat. Nur das Team kann die Veröffentlichung lesen.",

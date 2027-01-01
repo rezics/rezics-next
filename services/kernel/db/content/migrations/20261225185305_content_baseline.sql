@@ -7428,6 +7428,7 @@ CREATE TABLE content.blog_release (
     revision_id uuid NOT NULL,
     starts_at timestamptz(3) NOT NULL CHECK (isfinite(starts_at)),
     ends_at timestamptz(3) CHECK (isfinite(ends_at) AND ends_at > starts_at),
+    published_at timestamptz(3) NOT NULL CHECK (isfinite(published_at) AND published_at <= starts_at),
     visibility text NOT NULL CHECK (visibility IN ('public','unlisted')),
     choices uuid[] NOT NULL,
     PRIMARY KEY (route,page_id,article_id,starts_at),
@@ -7439,7 +7440,7 @@ CREATE UNIQUE INDEX blog_release_slots ON content.blog_release
 CREATE INDEX blog_release_stamp ON content.blog_release
     (route,page_id,starts_at DESC,article_id DESC);
 CREATE INDEX blog_release_entries ON content.blog_release
-    (route,page_id,starts_at DESC,article_id DESC) WHERE visibility='public';
+    (route,page_id,published_at DESC,article_id DESC,starts_at DESC) WHERE visibility='public';
 
 -- Only terminal account erasure can change the stored record of a selection.
 CREATE FUNCTION content.guard_blog_revision() RETURNS trigger

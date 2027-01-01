@@ -1921,6 +1921,7 @@
   "blog_editor_licence_hint": "Utilisez un identifiant SPDX ou un code LicenseRef-… personnalisé.",
   "blog_editor_now": "Publier maintenant",
   "blog_editor_open": "Voir la version publiée",
+  "blog_editor_late_original": "La date de publication d’origine ne peut pas être postérieure à celle de cette version.",
   "blog_editor_original_date": "Date de publication initiale",
   "blog_editor_page": "Page du site",
   "blog_editor_private": "Cette Page est privée. Seule l’équipe peut lire la publication.",

@@ -21,7 +21,7 @@ WITH candidates AS MATERIALIZED (
 )
 SELECT a.article_id,a.author_id,a.kind,a.language,a.slug,a.head_revision_id,a.version_id,a.updated_at,
        v.title,v.summary,v.comments_enabled,v.cover_url,v.byline,v.original_date,v.filing,
-       live.revision_id AS live_id,live.starts_at AS live_at,live.visibility AS live_visibility,
+       live.revision_id AS live_id,live.published_at AS live_at,live.visibility AS live_visibility,
        pending.revision_id AS pending_id,pending.starts_at AS pending_at,pending.visibility AS pending_visibility
 FROM candidates a
 JOIN content.blog_revision v ON v.route=a.route AND v.page_id=a.page_id

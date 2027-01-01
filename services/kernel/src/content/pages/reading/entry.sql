@@ -1,5 +1,5 @@
 SELECT a.article_id, a.kind, a.slug, a.language, a.author_id,
-       r.revision_id, r.starts_at, r.visibility, r.choices,
+       r.revision_id, r.starts_at, r.published_at, r.visibility, r.choices,
        v.title, v.summary, v.cover_url, v.byline, v.original_date, v.comments_enabled,
        v.canonical_bytes, v.body_sha256, v.licence, v.subject_ids
 FROM content.blog_article a

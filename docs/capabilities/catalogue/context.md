@@ -304,7 +304,7 @@ and explicit review before a new intent. Deleted metadata can be displayed only 
 a directly opened deleted Context. Server-supplied purge dates are informational: no browser clock grants restore
 eligibility or promises success. Context deletion makes its editorial source unavailable and normally allows a
 30-day restore period subject to current native permission and retention checks. This workspace changes no
-Realm/Space binding, fallback, grant or ownership.
+Realm binding, fallback, grant or ownership.
 
 Existing Context deletion and restoration protect route departure and browser unload while sent or unavailable:
 Stay retains exact recovery; Leave retires local callbacks without cancelling native work. Ordinary reads and

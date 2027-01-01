@@ -112,7 +112,7 @@ cache between calls; missing, retired or unavailable Types omit optional display
 next read. This also clears a previously attached Type label when current metadata is unavailable.
 
 For N supplied subject/Type slots, U distinct Types require at most U descriptor requests, U ≤ N; there are no
-registry, release or ancestor reads. Existing page limits bound N (for example Space's 12 publication slots or
+registry, release or ancestor reads. Existing page limits bound N (for example a Realm’s 12 publication slots or
 the shelf chooser's 20 Type slots); a subject frame needs one descriptor. Each descriptor retains the native
 1,024-Type/4 MiB Release bounds and at most 104 property points. Whole-release consumers and historical pinned
 readers keep their existing contracts, as do subject access, session/no-store handling, rendering and links.

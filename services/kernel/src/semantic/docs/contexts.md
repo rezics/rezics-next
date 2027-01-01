@@ -31,7 +31,7 @@ including Auth/scopes, denials and the exclusive original thirty-day deadline. A
 The metadata is a retained native read, not an owner flag or another grant. Global is its actual seeded row and
 never has delete/restore availability. The existing viewerActions catalogue uses the same reader and native
 state constraints for read, create on Global, delete on active community Contexts and restore on retained tombstones.
-Realm/Space availability does not change independent Context discovery, authority or lifecycle.
+Realm availability does not change independent Context discovery, authority or lifecycle.
 
 The Source-owned candidate index stores bounded normalized label prefixes and technical keys, not authorization.
 Only the backend reads native Context rows and batches the current Access decisions by home. It releases Source

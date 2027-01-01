@@ -30,7 +30,7 @@ export function isBlogLanguage(value: unknown): value is string {
 }
 
 export function isBlogDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !dateExpression.test(value)) return false;
+  if (typeof value !== 'string' || !dateExpression.test(value) || value.startsWith('0000-')) return false;
   const instant = Date.parse(value);
   return Number.isFinite(instant) && new Date(instant).toISOString() === value;
 }

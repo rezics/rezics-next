@@ -113,9 +113,10 @@ export function buildBlog(config: BlogConfig, outputDir: string) {
         write(path + 'index.html', renderPage(site, page, path, article));
         map.add(path, article.updatedAt);
         articles++;
-        archive.push(item);
-        if (item.kind === 'article') home.push(item);
-        else pages.push(item);
+        if (item.kind === 'article') {
+          archive.push(item);
+          home.push(item);
+        } else pages.push(item);
         const record: SearchRecord = {
           href: site.root + path,
           title: item.title,

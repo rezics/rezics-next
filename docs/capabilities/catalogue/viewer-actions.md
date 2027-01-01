@@ -156,7 +156,7 @@ The four mounted personal operations (`follow.put`, `follow.delete`, `library_en
 `library_entry.delete`) declare `x-authority-anchor: own-account` alongside
 `x-authority-resource-types`, whose displayed types come from the bundled semantic catalogue. This trusted
 metadata selects the verified Actor's account, never an ID or actor supplied in the batch body. These operations
-keep their existing native Collection and Space follow-target behaviour.
+use the [native follow targets](../../../services/kernel/src/library/cost-follows.md#follow) for Collections, Realms, Realm categories, Zones and Pages.
 
 Own-account authority is the verified acting account's native owner authority, the same basis as `runner.ownAccount`.
 The mounted declaration contributes that self-account authority to Access's existing formula; the operation keeps

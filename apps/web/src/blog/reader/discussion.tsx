@@ -1,6 +1,6 @@
 import type { BlogComment, PublishedArticle } from '@rezics/blog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage } from '../../search/visited-pages';
@@ -33,6 +33,8 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
   const [pages, setPages] = useState(() => firstCursorPage());
   const [startAt, setStartAt] = useState<string>();
   const [draft, setDraft] = useState<BlogComment | null>();
+  const [signIn, setSignIn] = useState<BlogComment | null>();
+  const loginTrigger = useRef<HTMLButtonElement | null>(null);
   const [message, setMessage] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const returnFocus = useRef<string | null | undefined>(undefined);
@@ -90,6 +92,7 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
     if (!data) return;
     returning.current = false;
     if (hash === '#comments' || hash === '#comment' || target) focusHeading();
+    if (guest && hash === '#comment') setSignIn(null);
     if (!member) return;
     if (hash === '#comment') setDraft(null);
     if (target) {
@@ -97,7 +100,7 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
       if (parent) setDraft(parent);
       else setMessage(m.blog_reader_missing());
     }
-  }, [data, state, member, startAt, comments.error]);
+  }, [data, state, member, guest, startAt, comments.error]);
 
   function close(published?: string) {
     setDraft(undefined);
@@ -121,39 +124,33 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
       returnFocus.current = undefined;
       requestAnimationFrame(() => button.focus());
     };
-    const open = () => {
-      if (!member || blocked) return;
+    const open = (event: MouseEvent<HTMLButtonElement>) => {
+      if (blocked) return;
       setMessage('');
-      setDraft(parent);
+      if (guest) {
+        loginTrigger.current = event.currentTarget;
+        setSignIn(parent);
+      } else if (member) setDraft(parent);
     };
-    const trigger = parent ? (
+    return parent ? (
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className="ui-control"
         disabled={blocked}
+        aria-haspopup={guest ? 'dialog' : undefined}
         ref={restore}
         onClick={open}
       >
         {m.thread_reply_label()}
       </Button>
     ) : (
-      <ReplyEntry disabled={blocked} ref={restore} onClick={open}>
-        {m.video_comment_write()}
+      <ReplyEntry disabled={blocked} ref={restore} aria-haspopup={guest ? 'dialog' : undefined} onClick={open}>
+        <span className="whitespace-normal wrap-anywhere">
+          {guest ? m.blog_reader_sign_comment() : m.video_comment_write()}
+        </span>
       </ReplyEntry>
-    );
-    if (!guest) return trigger;
-    return (
-      <AccountActionDialog
-        action={{
-          label: m.blog_reader_sign_comment(),
-          target: article.title,
-          detail: parent && <bdi className="line-clamp-3">{parent.body}</bdi>,
-        }}
-        returnTo={href + (parent ? '#reply-' + parent.id : '#comment')}
-        trigger={trigger}
-      />
     );
   }
 
@@ -183,6 +180,21 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
         <p role="status" className="py-2 text-sm">
           {message}
         </p>
+      )}
+      {guest && (
+        <AccountActionDialog
+          action={{
+            label: m.blog_reader_sign_comment(),
+            target: article.title,
+            detail: signIn && <bdi className="line-clamp-3">{signIn.body}</bdi>,
+          }}
+          returnTo={href + (signIn ? '#reply-' + signIn.id : '#comment')}
+          open={signIn !== undefined}
+          onOpenChange={(open) => {
+            if (!open) setSignIn(undefined);
+          }}
+          finalFocus={() => (loginTrigger.current?.isConnected ? loginTrigger.current : title.current)}
+        />
       )}
       {comments.notice}
       {moderate.notice}

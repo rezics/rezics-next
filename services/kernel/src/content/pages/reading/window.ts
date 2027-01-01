@@ -17,7 +17,12 @@ type Entries = PageQueryFor<'entries'>;
 type Candidate = Release & { readable: boolean; fits: boolean; search_text: string | null };
 
 async function range(ctx: PageRead, input: Entries) {
-  const seek = { since: '-infinity', before: 'infinity', before_id: '00000000-0000-0000-0000-000000000000' };
+  const seek = {
+    since: '-infinity',
+    before: 'infinity',
+    before_start: 'infinity',
+    before_id: '00000000-0000-0000-0000-000000000000',
+  };
   if (input.month !== undefined) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month) || input.month.startsWith('0000')) invalid();
     const first = new Date(input.month + '-01T00:00:00Z');
@@ -29,8 +34,9 @@ async function range(ctx: PageRead, input: Entries) {
   }
   const key = await readCursor(ctx, input, input.op);
   if (key !== null) {
-    const [time, id] = key.split('|');
-    if (!isBlogDate(time) || !id || routeOf(id) !== ctx.route) invalidCursor();
+    const [time, id, start] = key.split('|');
+    if (!isBlogDate(time) || !isBlogDate(start) || !id || routeOf(id) !== ctx.route) invalidCursor();
+    seek.before_start = start;
     seek.before = time;
     seek.before_id = id;
   }
@@ -84,6 +90,11 @@ export async function entries(ctx: PageRead, input: Entries) {
   // An empty page can still carry progress. Never skip the first over-budget document.
   const last = rows[examined - 1];
   if (!last) throw new Error('Published document exceeds the search window');
-  const next = await nextCursor(ctx, input, input.op, last.starts_at.toISOString() + '|' + last.article_id);
+  const next = await nextCursor(
+    ctx,
+    input,
+    input.op,
+    [last.published_at.toISOString(), last.article_id, last.starts_at.toISOString()].join('|'),
+  );
   return { items, next };
 }

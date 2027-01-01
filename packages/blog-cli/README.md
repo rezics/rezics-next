@@ -46,7 +46,9 @@ comments: true
 A folded **survey map** led us past the harbour.
 ```
 
-Use ISO UTC timestamps including milliseconds. The example sets the original publication date. Pulled entries
+Use ISO UTC timestamps including milliseconds. The example sets the original publication date. This date
+controls the archive month and feed order and must fall on or before the release. Corrections keep the
+article’s place in the archive unless you supply a new original date. Pulled entries
 with no original date carry `originalDate: null` to preserve that choice. Optional fields include `byline`,
 `coverUrl`, `subjectIds` and `licence` (default `LicenseRef-All-Rights-Reserved`). Use public HTTPS URLs for media. A cover or Markdown image can also reference
 `/media/{uuid}/blog` from the REZICS editor. Each revision may use up to 32 distinct native images, including

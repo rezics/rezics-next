@@ -154,7 +154,7 @@ void. Only Access issues and verifies an opaque buyer fact.
 
 Access reads each distinct applicable actor/principal once; a fact supplies only its exact buyer grant operand.
 Scopes, principal authority, denials, assignments, account eligibility and deadlines remain mandatory. Content must
-independently enforce current edition/source/licence and complete parent/Realm/Space authority immediately before
+independently enforce current edition/source/licence and complete parent and Realm authority immediately before
 byte disclosure. The fact cannot change scope, public floor, history, Library facts or source availability.
 No cache, mirror, grant SQL or client fact/selector endpoint is introduced.
 

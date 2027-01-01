@@ -121,7 +121,7 @@ export async function saveRevision(
     !title.trim() ||
     [title, summary, byline ?? ''].some((text) => text.includes('\0') || !text.isWellFormed()) ||
     (byline !== undefined && !byline.trim()) ||
-    (originalDate !== undefined && (!isBlogDate(originalDate) || originalDate.startsWith('0000')))
+    (originalDate !== undefined && !isBlogDate(originalDate))
   )
     invalid();
   const validated = validateContentDocument({ body, licence, subjectIds });

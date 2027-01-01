@@ -25,13 +25,18 @@ articles, [category tree](../community/pages.md#organize-articles) and readers s
    by direct link and stays out of the archive and feeds. A public release still respects a private or
    unlisted Page. Open **Visit** as a reader to confirm the result.
 
-A new Page starts private with comments off. Check both settings before sharing the first link.
+New Pages start private. **Start a blog** enables signed-in comments by default. Check both settings
+before sharing the first link.
 
 ## Correct or withdraw a release
 
 Editing after publication creates another draft revision. Readers keep the selected release.
 Preview an earlier revision in history and use it as the basis for a correction. If another editor
 saved first, reload the current version and compare before saving again.
+
+Set the original publication date when bringing over a past article. The archive and feeds use
+that date. A correction keeps its place in the archive by default. The original date cannot be
+later than the release. Archive months use UTC.
 
 Schedule a revision for a future time to leave the current release in place until then.
 Cancel the schedule to keep the current release. Withdrawing an article removes the live
@@ -47,8 +52,8 @@ restores the comment section or the reply target. A reader confirms their own co
 after signing in. Authors can remove their own comments. Editors and managers can hide,
 restore or remove a comment from the discussion. Removing a parent preserves replies.
 
-A standalone site links to the same discussion on REZICS. The independently hosted theme
-receives no account session. Reload the article after a permission or publication change.
+A standalone site opens the same article on REZICS, ready to sign in or write a comment.
+The independently hosted theme receives no account session. Reload the article after a permission or publication change.
 
 ## Make the site yours
 

@@ -81,8 +81,7 @@ export function validateDraft(work: WorkingDraft, page: ManagedPage, saved: Save
   if (!isArticleSlug(slug)) return m.blog_editor_invalid_slug();
   if (!isBlogLanguage(language)) return m.editor_behavior_invalid_language();
   if (!draft.licence) return m.blog_editor_licence_hint();
-  if (draft.originalDate && (!isBlogDate(draft.originalDate) || draft.originalDate.startsWith('0000')))
-    return m.blog_editor_invalid_date();
+  if (draft.originalDate && !isBlogDate(draft.originalDate)) return m.blog_editor_invalid_date();
   if (draft.coverUrl && !isBlogImage(draft.coverUrl)) return m.blog_editor_invalid_cover();
   const native = new Set<string>();
   for (const src of [draft.coverUrl, ...documentPhotoAlts(draft.body.doc, true).keys()]) {

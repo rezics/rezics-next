@@ -86,7 +86,7 @@ test('a sparse export preserves the previous site during withdrawal, then remove
   try {
     await buildBlog(config, output);
     const previous = readFileSync(html, 'utf8');
-    expect(previous).toContain('https://web.example/fr/blogs/' + page.id + '/posts/opening#comments');
+    expect(previous).toContain('https://web.example/fr/blogs/' + page.id + '/posts/opening#comment');
     expect(previous).not.toContain('with </script>');
     expect(previous).toContain('content="https://web.example' + cover + '"');
     expect(readFileSync(join(output, 'index.html'), 'utf8')).toContain('src="https://web.example' + cover + '"');

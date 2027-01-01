@@ -28,6 +28,10 @@ failure, reload the article and compare it with the unsaved work.
 
 A release has a start and an optional exclusive end. The [public reader](../reading/index.ts)
 uses the request clock, so an idle site needs no timer to switch revisions.
+The start also supplies the reader's update time. The archive orders by publication
+date, then article ID and release start. An original date can predate the release
+but cannot make the revision readable early. Without an explicit date, keep the
+live article's publication date or use the first release start.
 Publication checks the current classification policy and the choices on the
 head and selected releases. An article must satisfy required fields. A site
 page may omit them. Subject links confer no access and public reads check

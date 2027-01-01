@@ -186,13 +186,17 @@ export async function release(
   if (op === 'publish') {
     if (local.choices.length) currentBinding((await session.client.read({ op: 'manage', pageId })).page, slug);
     if (local.digest !== source(slug).digest) throw new Error('Push local changes before publishing.');
-    const { article } = await session.client.read({ op: 'draft', pageId, articleId });
+    const { article, draft } = await session.client.read({ op: 'draft', pageId, articleId });
     if (article.versionId !== expectedVersionId || article.headRevisionId !== revisionId)
       throw new Error('The article changed. Pull it and review the new revision.');
     if (article.scheduled && !options.replaceSchedule)
       throw new Error('Review the schedule before using --replace-schedule.');
     if (options.at !== undefined && (!isBlogDate(options.at) || Date.parse(options.at) <= Date.now()))
       throw new Error('--at requires a future ISO UTC timestamp including milliseconds.');
+    if (draft.originalDate && Date.parse(draft.originalDate) > (options.at ? Date.parse(options.at) : Date.now()))
+      throw new Error(
+        'The original publication date cannot be later than the release. Choose a later --at or edit the date.',
+      );
     await session.write(
       {
         op,
