@@ -296,10 +296,14 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     this.#clearMapping();
     const epoch = this.#selection;
     await this.#work(async () => {
-      const reply = await this.port.choices(subjectId);
+      const reply = await this.port.choices(subjectId).catch(() => ({ kind: 'uncertain' as const }));
       if (!this.#live() || epoch !== this.#selection) return;
       const value = this.#accept(reply);
       if (!value) return;
+      if (value.subjectId !== subjectId) {
+        this.#state.notice = 'refused';
+        return;
+      }
       this.#state.choices = value.choices;
       this.#state.mappedSubject = value.subjectId;
     });

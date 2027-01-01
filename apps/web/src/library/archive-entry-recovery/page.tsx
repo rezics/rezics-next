@@ -5,7 +5,7 @@ import { EntryStateChoice, JournalSessionChoice } from './destinations';
 import { SubjectDestination } from '../subject-destination';
 import { PreviewScope } from '../../threads/subject-boards/preview-scope';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { NativeCheckbox } from '@rezics/ui/native-checkbox';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ArchiveIntake } from '../private-export/archive-intake';
 import { TransferSteps } from '../transfer-steps';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
@@ -136,7 +136,6 @@ export function ArchiveEntryRecoveryView({
   const trashHelpId = useId();
   const cancelHelpId = useId();
   const focusSequence = useRef(0);
-  const [confirmation, setConfirmation] = useState<unknown>(null);
   const [focusIntent, setFocusIntent] = useState<FocusIntent | null>(null);
   const [opened, setOpened] = useState<{
     uploadId: string | undefined;
@@ -151,7 +150,7 @@ export function ArchiveEntryRecoveryView({
   useEffect(() => {
     if (state?.upload || state?.results) return;
     setOpened(null);
-    setConfirmation(null);
+
     setFocusIntent(null);
   }, [state?.upload, state?.results]);
   const displayedRows = new Map<number, ArchiveRow>(state?.page?.rows.map((row) => [row.ordinal, row]) ?? []);
@@ -162,7 +161,6 @@ export function ArchiveEntryRecoveryView({
       ? snapshot.located.title
       : undefined;
   const reviewCurrent = snapshot?.reviewCurrent === true;
-  const confirmed = !!review && reviewCurrent && confirmation === review;
   const phase = state?.phase ?? 'idle';
   const locked = ['applying', 'uncertain', 'recoverable', 'cancelling'].includes(phase);
   const terminal = ['cancelled', 'expired'].includes(phase);
@@ -199,6 +197,19 @@ export function ArchiveEntryRecoveryView({
           : locked
             ? 'review'
             : 'records';
+  const checkSelection =
+    area === 'review' &&
+    !terminal &&
+    hasUpload &&
+    selectedCount > 0 &&
+    !busy &&
+    !locked &&
+    !snapshot?.preflight &&
+    !snapshot?.preflightUnavailable &&
+    phase !== 'complete';
+  useVisibleRead(uploadId, checkSelection ? 0 : null, () => {
+    if (journey?.snapshot().state?.upload === state?.upload) void journey?.preflight();
+  });
   const beginFocusIntent = (targetArea: RecoveryArea, trigger: HTMLElement, ready = true) => {
     const intent: FocusIntent = {
       token: ++focusSequence.current,
@@ -760,34 +771,35 @@ export function ArchiveEntryRecoveryView({
             ))}
           </ImportBatchList>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={busy || locked || selectedCount === 0}
-          onClick={(event) => {
-            setConfirmation(null);
-            actWithFocus('review', event.currentTarget, journey!.preflight());
-          }}
-        >
-          {m.library_archive_preflight_run()}
-        </Button>
+        {snapshot?.preflightUnavailable || (snapshot?.preflight && (!snapshot.canReview || reviewCurrent)) ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={control}
+            disabled={busy || locked || selectedCount === 0}
+            onClick={(event) => actWithFocus('review', event.currentTarget, journey!.preflight())}
+          >
+            {m.library_archive_preflight_refresh()}
+          </Button>
+        ) : null}
         {snapshot?.preflightUnavailable ? <p role="alert">{m.library_archive_preflight_failed()}</p> : null}
         {snapshot?.preflight ? (
           <TransferPreview preview={snapshot.preflight} reviewOrdinals={snapshot.reviewOrdinals} />
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={busy || locked || !snapshot?.canReview}
-          onClick={(event) => {
-            if (journey!.snapshot().canReview) actWithFocus('review', event.currentTarget, journey!.review());
-          }}
-        >
-          {m.library_archive_entry_review()}
-        </Button>
-        {review && (
+        {!reviewCurrent && !locked && (
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            disabled={busy || !snapshot?.canReview}
+            onClick={(event) => {
+              if (journey!.snapshot().canReview) actWithFocus('review', event.currentTarget, journey!.review());
+            }}
+          >
+            {m.library_archive_entry_review()}
+          </Button>
+        )}
+        {review && (reviewCurrent || locked) && (
           <div className="space-y-3 border-t border-border pt-4">
             {(snapshot!.reviewed.length > 1 || !state!.choices.some(({ choice }) => 'fields' in choice)) && (
               <ImportBatchList>
@@ -806,30 +818,14 @@ export function ArchiveEntryRecoveryView({
             )}
             {reviewCurrent && !locked ? <p>{m.library_archive_entry_confirmation_help()}</p> : null}
             <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} />
-            <label className={locked ? 'hidden' : 'flex min-h-11 items-center gap-3'}>
-              <NativeCheckbox
-                checked={confirmed}
-                disabled={busy || locked || !reviewCurrent}
-                onChange={(event) => {
-                  const current = journey!.snapshot();
-                  setConfirmation(
-                    event.currentTarget.checked && current.reviewCurrent && current.state?.review === review
-                      ? review
-                      : null,
-                  );
-                }}
-              />
-              {m.library_archive_entry_confirm()}
-            </label>
             <Button
               type="button"
               className={locked ? 'hidden' : control}
-              disabled={busy || locked || !confirmed}
+              disabled={busy || locked || !reviewCurrent}
               data-archive-apply=""
               onClick={(event) => {
                 const current = journey!.snapshot();
-                if (!confirmed || !current.reviewCurrent || current.state?.review !== review) return;
-                setConfirmation(null);
+                if (!current.reviewCurrent || current.state?.review !== review) return;
                 actWithFocus('results', event.currentTarget, journey!.apply());
               }}
             >
@@ -1298,6 +1294,20 @@ function AnnotationMappingForm({
   const [subjectId, setSubjectId] = useState('');
   const [custom, setCustom] = useState(false);
   const candidate = custom ? subjectId : archivedId;
+  async function locate() {
+    if (disabled || checking || !candidate || !uuid.test(candidate)) return;
+    setChecking(true);
+    const found = await journey.findAnnotationEntry(row, candidate);
+    setTarget(found);
+    setChecking(false);
+    if (!found && alternatives.current) alternatives.current.open = true;
+  }
+  // The archived ID remains an unchosen candidate. A new destination has already been chosen.
+  useVisibleRead(
+    candidate,
+    custom && candidate && !disabled && !checking && target === undefined ? 200 : null,
+    () => void locate(),
+  );
   return (
     <form
       className="space-y-3"
@@ -1330,22 +1340,11 @@ function AnnotationMappingForm({
             }}
           />
         </details>
-        <Button
-          type="button"
-          className={control}
-          variant="outline"
-          disabled={!candidate || !uuid.test(candidate)}
-          onClick={async () => {
-            if (!candidate) return;
-            setChecking(true);
-            const found = await journey.findAnnotationEntry(row, candidate);
-            setTarget(found);
-            setChecking(false);
-            if (!found && alternatives.current) alternatives.current.open = true;
-          }}
-        >
-          {m.library_archive_compare_lookup()}
-        </Button>
+        {candidate && (!custom || target === null) && !target && (
+          <Button type="button" className={control} variant="outline" onClick={() => void locate()}>
+            {m.library_archive_compare_lookup()}
+          </Button>
+        )}
         {checking ? (
           <p role="status">{m.library_archive_entry_working()}</p>
         ) : target === null ? (

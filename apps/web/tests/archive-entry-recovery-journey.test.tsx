@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers.ts';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
@@ -550,7 +551,7 @@ test('Original text, displayed revisions, original retry, cancellation and curre
     expect(firstReview!.body.items[0]!.reviewRevision).toBe(1);
     const html = renderToStaticMarkup(<ArchiveEntryRecoveryView journey={f.journey} />);
     expect(html).toContain('reviewRevision');
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Apply confirmed changes/);
+    expect(html).toContain(m.library_archive_entry_apply());
     await f.journey.apply();
     expect(f.applied()).toBe(true);
     expect(f.journey.snapshot().state!.phase).toBe('uncertain');
@@ -970,7 +971,7 @@ test('reviewable provenance uses observation identity and preserve fields, never
   }
 });
 
-test('Working areas retain drafts and native confirmation, original retry, results and retirement authority', async () => {
+test('Review checks the exact draft, waits for explicit application and retains retry and retirement authority', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/recover-archive' });
   const restoreDomGlobals = installLayoutGlobals(window);
@@ -1021,34 +1022,34 @@ test('Working areas retain drafts and native confirmation, original retry, resul
       expect(input.isConnected).toBe(true);
       expect(input.value).toBe(`unsent-${index}`);
     });
-    const checkbox = () => area('selected').querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     const apply = () =>
       [...area('selected').querySelectorAll('button')].find(
         (button) => button.textContent === m.library_archive_entry_apply(),
       )!;
-    expect(apply().disabled).toBe(true);
-    await act(async () => checkbox().click());
+    expect(apply().disabled).toBe(false);
     const exactReview = f.journey.snapshot().state!.review;
     await navigate('rows');
     await navigate('selected');
-    expect(checkbox().checked).toBe(true);
     expect(f.journey.snapshot().state!.review).toBe(exactReview);
-    await act(async () => f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } }));
-    expect(f.journey.snapshot().state!.review).toBeNull();
-    expect(area('selected').querySelector('input[type="checkbox"]')).toBeNull();
-    const saveReview = [...area('selected').querySelectorAll('button')].find(
-      (button) => button.textContent === m.library_archive_entry_review(),
-    )!;
-    expect(saveReview.disabled).toBe(true);
-    await act(async () => f.journey.preflight());
-    expect(saveReview.disabled).toBe(false);
+    const clock = controlledReadTimers(0);
+    try {
+      await act(async () => f.journey.choose({ ordinal: 1, kind: 'label', target: { mode: 'create' } }));
+      expect(f.journey.snapshot().state!.review).toBeNull();
+      expect(apply()).toBeUndefined();
+      const saveReview = [...area('selected').querySelectorAll('button')].find(
+        (button) => button.textContent === m.library_archive_entry_review(),
+      )!;
+      expect(saveReview.disabled).toBe(true);
+      await clock.fireNext();
+      expect(saveReview.disabled).toBe(false);
+      expect(f.calls.filter((call) => call.path.endsWith('/preflight'))).toHaveLength(2);
+    } finally {
+      clock.restore();
+    }
     await act(async () => f.journey.review());
-    expect(checkbox().checked).toBe(false);
-    expect(apply().disabled).toBe(true);
-    await act(async () => {
-      checkbox().click();
-      await f.journey.apply();
-    });
+    expect(apply().disabled).toBe(false);
+    expect(f.calls.some((call) => call.path.endsWith('/apply'))).toBe(false);
+    await act(async () => apply().click());
     const original = f.calls.find((call) => call.path.endsWith('/apply'))!;
     expect(f.journey.snapshot().state!.phase).toBe('uncertain');
     await navigate('results');
