@@ -25,7 +25,10 @@ test('global vote review keeps zero distinct from clearing, and queues only unti
         vote: { units: 0, revision: 2 },
       })),
       queueActivity: mock<CloudApi['queueActivity']>(async () => [item]),
-      resolveActivity: mock<CloudApi['resolveActivity']>(async () => [{ ...item, status: 'conflict' }]),
+      resolveActivity: mock<CloudApi['resolveActivity']>(async () => ({
+        items: [{ ...item, status: 'conflict' }],
+        changed: { review: 'review', refresh: true },
+      })),
     };
     const props: CloudProps = {
       api: api as unknown as CloudProps['api'],
@@ -44,8 +47,20 @@ test('global vote review keeps zero distinct from clearing, and queues only unti
     await click('Queue rating');
     expect(api.queueActivity).toHaveBeenCalledWith('owner', 'review', { kind: 'rating', units: 15 });
     expect(api.resolveActivity).not.toHaveBeenCalled();
+    api.reviewActivity.mockResolvedValueOnce({
+      kind: 'rating',
+      review: 'current',
+      more: false,
+      vote: { units: 16, revision: 3 },
+    });
     await click('Send now');
     expect(api.resolveActivity).toHaveBeenCalledWith('owner', 'change', 'send');
+    expect(api.reviewActivity).toHaveBeenCalledTimes(2);
+    expect(api.reviewActivity).toHaveBeenLastCalledWith('owner', 'copy', 'subject', 'rating', {
+      kind: 'refresh',
+      review: 'review',
+    });
+    expect(text()).toContain('Your rating is 8/10');
     expect(text()).toContain('Review the current value');
     expect(button('Retry')).toBeUndefined();
     await act(async () => root.render(<CloudPanel {...props} accountId="another" />));

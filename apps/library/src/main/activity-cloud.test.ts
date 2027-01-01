@@ -85,7 +85,7 @@ test('only a reviewed run leaves the profile and an interrupted upload retries t
   expect(f.grants).toEqual([]);
   expect(f.requests).toEqual([]);
   const key = items[0]!.key;
-  expect((await api.resolveActivity(account, key, 'send'))[0]?.status).toBe('uncertain');
+  expect((await api.resolveActivity(account, key, 'send')).items[0]?.status).toBe('uncertain');
   const file = (await readdir(f.dataDir)).find((name) => name.startsWith('activity-'))!;
   const stored = await readFile(join(f.dataDir, file), 'utf8');
   expect(stored).not.toMatch(/private-token|secret local title|private note|private network/);
@@ -102,7 +102,7 @@ test('only a reviewed run leaves the profile and an interrupted upload retries t
     Response.json({ id: entryId, revision: 1 }, { status: 201 }),
     Response.json({ record: { ...run, id: entryId, measurement: 'process_elapsed' } }),
   );
-  expect(await next.resolveActivity(account, key, 'send')).toEqual([]);
+  expect((await next.resolveActivity(account, key, 'send')).items).toEqual([]);
   expect(f.requests).toHaveLength(3);
   for (const request of f.requests.slice(0, 2)) {
     expect(request.url).toBe('https://catalog.example.invalid/v1/footprints');
@@ -123,16 +123,16 @@ test('a corrected Footprint stays online, a revoked grant cannot send and discar
   const page = await api.reviewActivity(account, game.id, subjectId, 'runs');
   const [item] = await api.queueActivity(account, page.review, { kind: 'upload', originId: run.originId });
   f.device.revoked = true;
-  expect(await api.resolveActivity(account, item!.key, 'send')).toMatchObject([{ status: 'denied' }]);
+  expect((await api.resolveActivity(account, item!.key, 'send')).items).toMatchObject([{ status: 'denied' }]);
   expect(f.requests).toHaveLength(0);
   f.device.revoked = false;
   f.replies.push(
     Response.json({ id: entryId, revision: 2 }, { status: 201 }),
     Response.json({ record: { ...run, id: entryId, measurement: 'process_elapsed', durationSeconds: 12 } }),
   );
-  expect(await api.resolveActivity(account, item!.key, 'send')).toMatchObject([{ status: 'conflict' }]);
+  expect((await api.resolveActivity(account, item!.key, 'send')).items).toMatchObject([{ status: 'conflict' }]);
   await expect(api.resolveActivity(account, item!.key, 'send')).rejects.toThrow();
-  expect(await api.resolveActivity(account, item!.key, 'discard')).toEqual([]);
+  expect((await api.resolveActivity(account, item!.key, 'discard')).items).toEqual([]);
   expect(f.requests.map((req) => req.method)).toEqual(['POST', 'GET']);
 });
 
@@ -181,9 +181,11 @@ test('Library, progress and rating use separate reviews, scopes, native versions
     Response.json({ progressSession: { ...session, amount: '30', revision: 4 } }),
     Response.json({ units: 13, revision: 9 }),
   );
-  expect((await api.resolveActivity(account, entry!.key, 'send'))[0]?.status).toBe('conflict');
+  const conflict = await api.resolveActivity(account, entry!.key, 'send');
+  expect(conflict.items[0]?.status).toBe('conflict');
+  expect(conflict.changed).toBeUndefined();
   await api.resolveActivity(account, update!.key, 'send');
-  expect(await api.resolveActivity(account, vote!.key, 'send')).toMatchObject([
+  expect((await api.resolveActivity(account, vote!.key, 'send')).items).toMatchObject([
     { status: 'conflict', key: entry!.key },
   ]);
   expect(await f.requests[3]!.json()).toEqual({ revision: 4, incarnationId: entryId, state: 'in_progress' });
@@ -199,6 +201,33 @@ test('Library, progress and rating use separate reviews, scopes, native versions
     ['subject:read', 'progress_session:update'],
     ['subject:read', 'rating:vote'],
   ]);
+});
+
+test('a lost vote reply permits one current view, while a retry deadline closes the review', async () => {
+  await using f = await fixture();
+  const api = f.open();
+  f.replies.push(Response.json({ units: 0, revision: 8 }));
+  const vote = await api.reviewActivity(account, game.id, subjectId, 'rating');
+  const [item] = await api.queueActivity(account, vote.review, { kind: 'rating', units: 13 });
+  const lost = await api.resolveActivity(account, item!.key, 'send');
+  expect(lost).toMatchObject({ items: [{ status: 'uncertain' }], changed: { review: vote.review, refresh: true } });
+  f.replies.push(
+    Response.json({ units: 13, revision: 9 }),
+    Response.json({}, { status: 503, headers: { 'Retry-After': '60' } }),
+  );
+  const current = await api.reviewActivity(account, game.id, subjectId, 'rating', {
+    kind: 'refresh',
+    review: vote.review,
+  });
+  const retry = await api.resolveActivity(account, item!.key, 'send');
+  expect(retry).toMatchObject({
+    items: [{ status: 'uncertain' }],
+    changed: { review: current.review, refresh: false },
+  });
+  await expect(
+    api.reviewActivity(account, game.id, subjectId, 'rating', { kind: 'refresh', review: current.review }),
+  ).rejects.toThrow('expired');
+  expect(f.requests.map((req) => req.method)).toEqual(['GET', 'PUT', 'GET', 'PUT']);
 });
 
 test('one playthrough keeps minutes and percent, targeting each reviewed unit at its current revision', async () => {
@@ -238,14 +267,18 @@ test('one playthrough keeps minutes and percent, targeting each reviewed unit at
   const review = () => api.reviewActivity(account, game.id, subjectId, 'progress');
   const start = await review();
   const [create] = await api.queueActivity(account, start.review, { kind: 'start', units: ['minute', 'percent'] });
-  expect(await api.resolveActivity(account, create!.key, 'send')).toEqual([]);
+  const created = await api.resolveActivity(account, create!.key, 'send');
+  expect(created).toEqual({ items: [], changed: { review: start.review, refresh: true } });
   expect(await f.requests[1]!.json()).toEqual({
     subjectId,
     mode: 'scalar_amount',
     unit: 'minute',
     additionalMeasures: [{ unit: 'percent' }],
   });
-  const initial = await review();
+  const initial = await api.reviewActivity(account, game.id, subjectId, 'progress', {
+    kind: 'refresh',
+    review: start.review,
+  });
   const [minutes] = await api.queueActivity(account, initial.review, {
     kind: 'record',
     sessionId,
@@ -254,15 +287,20 @@ test('one playthrough keeps minutes and percent, targeting each reviewed unit at
   });
   const record = { kind: 'record', sessionId, unit: 'percent', amount: '35' } as const;
   await expect(api.queueActivity(account, initial.review, record)).rejects.toThrow('queued change');
-  expect(await api.resolveActivity(account, minutes!.key, 'send')).toEqual([]);
+  const delivered = await api.resolveActivity(account, minutes!.key, 'send');
+  expect(delivered).toEqual({ items: [], changed: { review: initial.review, refresh: true } });
   expect(await f.requests[3]!.json()).toEqual({ revision: 1, measureId: 'minute', amount: '120' });
-  const current = await review();
+  await expect(api.queueActivity(account, initial.review, record)).rejects.toThrow('expired');
+  const position = { kind: 'refresh', review: initial.review } as const;
+  await expect(api.reviewActivity(account, game.id, subjectId, 'rating', position)).rejects.toThrow();
+  const current = await api.reviewActivity(account, game.id, subjectId, 'progress', position);
+  await expect(api.reviewActivity(account, game.id, subjectId, 'progress', position)).rejects.toThrow('expired');
   await expect(api.queueActivity(account, current.review, { ...record, amount: '35.001' })).rejects.toThrow(
     'two decimal',
   );
   const [percent] = await api.queueActivity(account, current.review, record);
   // The persisted queue retains the selected measure across a host restart.
-  expect(await f.open().resolveActivity(account, percent!.key, 'send')).toEqual([]);
+  expect((await f.open().resolveActivity(account, percent!.key, 'send')).items).toEqual([]);
   expect(await f.requests[5]!.json()).toEqual({ revision: 2, measureId: 'percent', amount: '35' });
   expect(await review()).toMatchObject({ sessions: [{ id: sessionId, revision: 3, measures: both.measures }] });
   expect(f.requests).toHaveLength(7);
@@ -284,6 +322,6 @@ test('a new link or expired review cannot redirect a queued operation to a repla
   f.device.controller = new AbortController();
   await expect(api.queueActivity(account, history.review, choice)).rejects.toThrow('expired');
   f.device.linked = randomUUID();
-  expect(await api.resolveActivity(account, removal!.key, 'send')).toMatchObject([{ status: 'conflict' }]);
+  expect((await api.resolveActivity(account, removal!.key, 'send')).items).toMatchObject([{ status: 'conflict' }]);
   expect(f.requests).toHaveLength(1);
 });

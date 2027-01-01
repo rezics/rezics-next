@@ -49,6 +49,8 @@ const meta = {
   component: ConnectedLibrary,
   beforeEach: withDesktop('single', () => {
     let items: ActivityItem[] = [];
+    const reviewed = structuredClone(progress);
+    let pending: Extract<ActivityChoice, { kind: 'record' }> | undefined;
     return {
       async runCloudCommand(_account, command, args) {
         switch (command) {
@@ -57,11 +59,12 @@ const meta = {
           case 'pendingActivity':
             return items;
           case 'reviewActivity':
-            if (args[3] === 'progress') return progress;
+            if (args[3] === 'progress') return structuredClone(reviewed);
             break;
           case 'queueActivity': {
             const choice = args[2] as ActivityChoice;
             if (choice.kind !== 'record' && choice.kind !== 'start') break;
+            pending = choice.kind === 'record' ? choice : undefined;
             items = [
               {
                 key: 'fixture',
@@ -78,10 +81,20 @@ const meta = {
             ];
             return items;
           }
-          case 'resolveActivity':
-            if (args[2] !== 'discard') break;
+          case 'resolveActivity': {
             items = [];
-            return items;
+            if (args[2] === 'discard') return { items };
+            if (args[2] !== 'send' || !pending || reviewed.kind !== 'progress') break;
+            const session = reviewed.sessions[0]!;
+            const measure = session.measures.find((item) => item.unit === pending?.unit);
+            if (!measure) break;
+            measure.amount = pending.amount;
+            session.revision++;
+            const review = reviewed.review;
+            reviewed.review = 'current-' + session.revision;
+            pending = undefined;
+            return { items, changed: { review, refresh: true } };
+          }
         }
         throw new Error('This example covers progress review and local queueing.');
       },
@@ -105,6 +118,11 @@ export const IndependentMeasures: Story = {
     await canvas.findByText('Record 36.25%');
     await userEvent.click(canvas.getByRole('button', { name: 'Discard' }));
     await expect(await canvas.findByText('120 min · 35%')).toBeVisible();
-    await expect(await canvas.findByRole('spinbutton', { name: /New minute/ })).toHaveValue(null);
+    const minutes = await canvas.findByRole('spinbutton', { name: /New minute/ });
+    await expect(minutes).toHaveValue(null);
+    await userEvent.type(minutes, '140');
+    await userEvent.click(canvas.getByRole('button', { name: 'Queue minutes' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Send now' }));
+    await expect(await canvas.findByText('140 min · 35%')).toBeVisible();
   },
 };

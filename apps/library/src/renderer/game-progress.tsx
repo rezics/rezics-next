@@ -129,8 +129,8 @@ export function GameProgress({ sessions, add, items }: { sessions: Session[]; ad
   return (
     <>
       <p className="muted">
-        Each playthrough can track minutes and percent independently. Send one change at a time, then reopen Progress.
-        Completion is a separate action.
+        Each playthrough can track minutes and percent independently. Send one change at a time. Completion is a
+        separate action.
       </p>
       {!sessions.length && <p>No progress sessions found.</p>}
       <ul>
