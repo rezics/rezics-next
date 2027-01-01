@@ -6,7 +6,7 @@ return. Video playback requires a deliberate choice. The desktop navigation keep
 or collapsed state. Size the columns from the available page width after navigation.
 Keep the optional one-sentence Summary with the title. With a gallery, group the cover, studio,
 public score, Description, tags, form, platforms and first release date in the narrow column.
-Keep the gallery and current player counts together in the wider column. On narrow screens this media
+Keep the gallery and public Library status counts together in the wider column. On narrow screens this media
 group follows the title and Summary.
 Without a gallery, place the Description beside the cover and its actions where space permits. Let
 it use the full width when there is no cover. Link the Details heading to the complete facts.
@@ -198,7 +198,9 @@ text. The title field also has its own clear action.
 
 The finder applies the same criteria to each deliberate page turn, Previous and a retry in the same
 reading. Its count covers the current page. A zero match and an empty page both keep their supplied
-continuation. Neither triggers a scan of later windows or a retry for comparison data. A hidden membership
+continuation. A deliberate **Filters** visit in the full directory also reads up to four later windows
+in sequence. **Check more releases** continues by cursor. Only a compact block of choices survives.
+A jump to a match must read that page again. Keep the page count, scope and incomplete evidence visible. A hidden membership
 contributes no filter values. An absent related target keeps its selected ID with a page-local absence
 message until a new card supplies its label. Changing the committed criteria or replacing the page closes
 inspection and comparison.
@@ -289,7 +291,8 @@ discard retired rows. There is one accepted native edition page and one in-fligh
 An empty native page with a following token still offers **Next page**. Its count covers only that page. The server response is private/no-store.
 
 The finder reads five fields per admitted row, sorts their distinct choices and uses the current
-namesake group to shorten ambiguous IDs. Work is bounded by the current page and the field limits above.
+namesake group to shorten ambiguous IDs. One facet request retains up to four extra pages of scalar descriptors. Native page and field
+limits apply separately to each read. The call stops on a cycle, loss of authorization or a failed page.
 A title has at most 256 input characters. The return URL identifies the exact release and membership on the original cursor. A copied
 return reopens that public window. If the release disappears, offer the list again and focus the
 notice. A cached list can remount when the current projection arrives. Keep the handoff through that

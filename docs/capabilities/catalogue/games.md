@@ -230,19 +230,24 @@ release or Copies link separately to inspect platform evidence.
 
 ## Choose a release for a language or patch
 
-Start in **Releases** on the game page. Open **Filters**, choose a platform and language,
+On the game page, select **Choose a release**. Open **Filters**, choose a platform and language,
 then select **Apply**. Type part of a release title to narrow the list further. Remove a single choice
 from the summary or use **Clear filters** to keep only the title search.
 
-The count covers the current page. **Next page** keeps your criteria even when this page has no matches.
+The count covers the current page. Opening Filters checks up to four later pages for more choices.
+Use **Check more releases** to continue. **See the next matching release** reopens the matching
+page, where current evidence decides which rows are visible. A failure leaves ordinary pagination available.
+**Next page** keeps your criteria even when this page has no matches.
 An empty page can also have a next page. Open an exact release and use Back or **Return to the source
 page** in the same tab to return to that page and its selection. The reader checks the current data again
 and drops the selection if it would hide the release you opened.
 
 If the language is missing, **Show releases with no language listed** can reveal other matches.
 Use **Show all languages** to check releases with a separate translation. Both actions keep the platform,
-title and publication filters. A language filter sees only the release’s own listed languages. It says
-nothing about a translator, voice track, translation quality or optional download.
+title and publication filters. Select Interface, Audio or Subtitles when the source names the role.
+Language and role must agree on one platform statement. A single-platform release can list an unqualified
+language. On a multi-platform release an unqualified language cannot identify any particular platform.
+A language pack has its own requirements and never supplies a built-in language.
 
 Open the exact release and expand **Patches, language packs and other packages**. Use **Compare**
 on two packages that require this release. The second can come from another page. Read the required

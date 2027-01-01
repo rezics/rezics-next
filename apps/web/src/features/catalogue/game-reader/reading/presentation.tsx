@@ -99,18 +99,28 @@ export function GameDirectoryLinks() {
   if (!props) return null;
   const { editions, characters, contents } = props.destinations ?? {};
   const { page, locale, spoiler } = props;
-  const relevant = page.editions.some((row) =>
-    row.assertion && row.summary && row.summary.id === row.subject &&
-    page.editionTypes.includes(row.summary.type) && spoilerLevel(row.assertion) <= spoiler);
+  const relevant = page.editions.some(
+    (row) =>
+      row.assertion &&
+      row.summary &&
+      row.summary.id === row.subject &&
+      page.editionTypes.includes(row.summary.type) &&
+      spoilerLevel(row.assertion) <= spoiler,
+  );
   const destination = gameExternalReading(page.public.subject, page.destinationFields ?? []).links.length > 0;
-  const release = editions && (relevant || page.next || page.editionFailure || !page.editionsAdmitted)
-    ? editions : undefined;
+  const release =
+    editions && (relevant || page.next || page.editionFailure || !page.editionsAdmitted) ? editions : undefined;
   const access = !!(release || destination);
   if (!characters && !access) return null;
   return (
     <>
-      <WorkLinks editions={release} characters={characters} locale={locale} grain={page.grain}
-        access={destination && contents ? contents.split('#')[0] + '#game-access' : undefined} />
+      <WorkLinks
+        editions={release}
+        characters={characters}
+        locale={locale}
+        grain={page.grain}
+        access={destination && contents ? contents.split('#')[0] + '#game-access' : undefined}
+      />
       {access && <GameLibraryLinks subject={page.public.subject} locale={locale} />}
     </>
   );
@@ -158,8 +168,12 @@ function WorkLinks({
         </bdi>
       )}
       {editions && (
-        <a href={editions} data-history-return-key={editions} onClick={open}
-          className={cn(buttonVariants(), 'ui-touch-target h-auto min-h-11 whitespace-normal')}>
+        <a
+          href={editions}
+          data-history-return-key={editions}
+          onClick={open}
+          className={cn(buttonVariants(), 'ui-touch-target h-auto min-h-11 whitespace-normal')}
+        >
           {m.game_choose_release({}, o)}
         </a>
       )}

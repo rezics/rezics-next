@@ -154,12 +154,16 @@ export function GameExternalLinks({
     <>
       {children && (
         <GameStoreContext value={{ subjectId: subject.id, stores }}>
-          <GamePlayContext value={inLead ? (
-            <>
-              {actions}
-              {!packages?.realm && <GameLibraryLinks subject={subject} locale={locale} />}
-            </>
-          ) : null}>
+          <GamePlayContext
+            value={
+              inLead ? (
+                <>
+                  {actions}
+                  {!packages?.realm && <GameLibraryLinks subject={subject} locale={locale} />}
+                </>
+              ) : null
+            }
+          >
             <GamePackagesContext
               value={
                 packages && (

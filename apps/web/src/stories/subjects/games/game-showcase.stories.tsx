@@ -845,6 +845,18 @@ export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
 };
+export const PlatformLanguages: Story = {
+  name: 'Find the Japanese Switch release on page two',
+  args: { view: 'editions', state: 'language-pages', entry: 'visitor' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Switch and Japanese, then follow the next matching release. The same build lists English only on PC. Open Buy, close it and return to the first of two Festival editions.',
+      },
+    },
+  },
+};
 export const ReleasePages: Story = {
   name: 'Find a Windows reissue on the next page',
   args: { view: 'editions', state: 'release-pages' },

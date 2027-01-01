@@ -4,6 +4,8 @@ types:
   wd:Q20631656: '게임 출시판'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gameInterfaceLanguage: "인터페이스"
+  rezics:gameAudioLanguage: "음성"
   wdt:P1889: 다음과 다름
   wdt:P144: 다음에 기반을 두었음
   schema:game: "지원 게임"

@@ -4,6 +4,8 @@ types:
   wd:Q20631656: 'lanzamiento de videojuego'
   wd:Q209163: 'complemento'
 properties:
+  rezics:gameInterfaceLanguage: "Interfaz"
+  rezics:gameAudioLanguage: "Voces"
   wdt:P1889: diferente de
   wdt:P144: basado en
   schema:game: "juego"
