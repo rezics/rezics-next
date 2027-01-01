@@ -8,11 +8,13 @@ import {
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Value } from 'typebox/value';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { FieldEditor, summary } from './field-editor';
 import { clean, OptionEditor } from './option-editor';
 import { optionText } from './options';
+import { reconcileField } from './reconcile';
 
 type Props = {
   policy: PageClassification;
@@ -31,7 +33,12 @@ function count(fields: PageField[]) {
 }
 
 export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
-  const [editing, setEditing] = useState<{ base: PageClassification; field: PageField }>();
+  const [editing, setEditing] = useState<{
+    revision: number;
+    original: PageField | undefined;
+    base: PageField | undefined;
+    field: PageField;
+  }>();
   const [option, setOption] = useState<PageOption>();
   const [review, setReview] = useState<'save' | 'remove'>();
   const [pending, setPending] = useState(false);
@@ -44,9 +51,9 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
     focus.current = true;
   }, [phase]);
 
-  const saved = editing?.base.fields.find((field) => field.id === editing.field.id);
-  const dirty =
-    !!editing && (!!option || review === 'remove' || JSON.stringify(saved) !== JSON.stringify(editing.field));
+  const saved = editing && policy.fields.find((field) => field.id === editing.field.id);
+  const field = editing && reconcileField(editing.base, editing.field, saved);
+  const dirty = !!field && (!!option || review === 'remove' || !Value.Equal(saved, field));
   useAuthoringDeparture(dirty, pending, JSON.stringify([editing, option, review]), undefined, undefined, undefined, {
     title: m.blog_webfields_title(),
     unsaved: m.benchmark_leave_unsaved(),
@@ -59,11 +66,12 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
     setReview(undefined);
   }
 
-  if (!editing) {
+  if (!editing || !field) {
     const total = count(policy.fields);
     const edit = (field: PageField) => {
       setConfirmed(false);
-      setEditing({ base: policy, field });
+      const base = policy.fields.find((item) => item.id === field.id);
+      setEditing({ revision: policy.revision, base, original: base, field });
     };
     return (
       <section className="grid min-w-0 gap-3">
@@ -115,17 +123,27 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
     );
   }
 
-  const { base, field } = editing;
-  const conflict = base.revision !== policy.revision && !pending;
+  const previous = editing.original;
+  const conflict = editing.revision !== policy.revision && !pending;
+  const recreated =
+    conflict &&
+    previous &&
+    (!saved ||
+      previous.options.some(
+        (option) =>
+          field.options.some((item) => item.id === option.id) && !saved.options.some((item) => item.id === option.id),
+      ));
+  // The command replaces the whole policy. Rebuild the impact review against current fields and options.
+  const base = policy;
   const cleanField = { ...field, name: clean(field.name) };
   const removing = review === 'remove';
   const next: PageClassification = {
     revision: base.revision,
     fields: removing ? base.fields.filter((item) => item.id !== field.id) : put(base.fields, cleanField),
   };
-  const ready = dirty && !validatePageClassification(next);
+  const ready = dirty && (!removing || !!saved) && base.revision < limits.revision && !validatePageClassification(next);
   const duplicate = base.fields.some((item) => item.id !== field.id && item.name === cleanField.name);
-  const change = (patch: Partial<PageField>) => setEditing({ ...editing, field: { ...field, ...patch } });
+  const change = (patch: Partial<PageField>) => setEditing({ ...editing, base: saved, field: { ...field, ...patch } });
   const removed =
     saved?.options.filter((item) => removing || !field.options.some((candidate) => candidate.id === item.id)) ?? [];
   const existing = field.options.find((item) => item.id === option?.id);
@@ -143,11 +161,24 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
       </h2>
       {conflict && (
         <div className="space-y-2">
-          <p role="alert" className="text-sm">
-            {m.rfm_conflict()}
-          </p>
-          <Button type="button" className="ui-control" variant="outline" onClick={close}>
-            {m.rfm_reload()}
+          {saved ? (
+            <>
+              <h3 className="font-medium">
+                {m.thread_edit_current_title()} · <bdi>{saved.name}</bdi>
+              </h3>
+              <p className="text-sm text-muted-foreground">{summary(saved)}</p>
+              <ul className="space-y-1 text-sm">
+                {saved.options.map((item) => (
+                  <li key={item.id}>{optionText(saved, item, true)}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            previous && <p role="status">{m.blog_webfields_gone()}</p>
+          )}
+          {recreated && !removing && <p className="text-sm text-destructive">{m.blog_webfields_recreate()}</p>}
+          <Button type="button" className="ui-control" variant="outline" disabled={locked} onClick={close}>
+            {m.realm_appearance_discard()}
           </Button>
         </div>
       )}
@@ -164,6 +195,7 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
       ) : review ? (
         <div className="grid min-w-0 gap-3">
           <h3 className="font-medium wrap-anywhere">
+            {conflict && !removing && <>{m.thread_inspect_draft_title()} · </>}
             <bdi>{removing ? saved?.name : cleanField.name}</bdi>
           </h3>
           {!removing && (
@@ -191,7 +223,7 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
             <Button
               type="button"
               className="ui-control"
-              disabled={locked || conflict || !ready}
+              disabled={locked || !ready}
               variant={removed.length ? 'destructive' : 'default'}
               onClick={async () => {
                 setPending(true);
@@ -225,7 +257,7 @@ export function PageFieldSettings({ policy, onSave, disabled = false }: Props) {
           total={count(next.fields)}
           duplicate={duplicate}
           saved={!!saved}
-          ready={ready && !conflict && !locked}
+          ready={ready && !locked}
           change={change}
           edit={setOption}
           review={(remove) => setReview(remove ? 'remove' : 'save')}

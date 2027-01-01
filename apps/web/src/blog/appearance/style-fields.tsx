@@ -5,10 +5,103 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
+import { CurrentValues, type ComparedValue } from '../admin/current-values';
 import type { ThemeControls } from './composition';
+
+function styleOptions() {
+  return {
+    surface: {
+      label: m.blog_appearance_background(),
+      values: {
+        paper: m.book_reader_display_warm(),
+        white: m.blog_appearance_white(),
+        ink: m.blog_appearance_ink(),
+        auto: m.shell_theme_system(),
+      },
+    },
+    font: {
+      label: m.book_reader_display_face(),
+      values: {
+        serif: m.editor_preferences_serif(),
+        sans: m.editor_preferences_sans(),
+        mono: m.editor_preferences_mono(),
+      },
+    },
+    measure: {
+      label: m.book_reader_display_width(),
+      values: {
+        narrow: m.book_reader_display_narrow(),
+        regular: m.book_reader_display_standard(),
+        wide: m.book_reader_display_wide(),
+      },
+    },
+    header: {
+      label: m.blog_appearance_header(),
+      values: {
+        masthead: m.blog_appearance_masthead(),
+        sidebar: m.blog_appearance_sidebar(),
+      },
+    },
+    listing: {
+      label: m.blog_appearance_posts(),
+      values: {
+        stream: m.blog_appearance_stream(),
+        grid: m.library_layout_grid(),
+        index: m.blog_appearance_index(),
+      },
+    },
+    cover: {
+      label: m.blog_appearance_cover(),
+      values: {
+        wide: m.book_reader_display_wide(),
+        inline: m.blog_appearance_inline(),
+        hidden: m.editor_preferences_hidden(),
+      },
+    },
+  };
+}
+
+export function ThemeChanges({ current, draft }: { current: BlogThemeSettings; draft: BlogThemeSettings }) {
+  const options = styleOptions();
+  const home = (settings: BlogThemeSettings) =>
+    settings.home
+      .map(
+        (section) =>
+          ({
+            intro: m.blog_appearance_intro(),
+            posts: m.blog_appearance_posts(),
+            links: m.settings_profile_links(),
+          })[section],
+      )
+      .join(' · ');
+  const links = (settings: BlogThemeSettings) =>
+    settings.links.map(({ label, href }) => label + ' · ' + href).join('\n');
+  const styles = (Object.keys(options) as (keyof typeof options)[]).map((key): ComparedValue => {
+    const { label, values } = options[key];
+    const names: Record<string, string> = values;
+    return [label, names[current[key]]!, names[draft[key]]!];
+  });
+  return (
+    <CurrentValues
+      rows={[
+        [m.blog_appearance_name(), current.name ?? '', draft.name ?? ''],
+        [
+          m.book_reader_display_theme(),
+          current.theme === 'journal' ? 'Journal' : 'Folio',
+          draft.theme === 'journal' ? 'Journal' : 'Folio',
+        ],
+        [m.blog_appearance_accent(), current.accent, draft.accent],
+        ...styles,
+        [m.blog_appearance_sections(), home(current), home(draft)],
+        [m.settings_profile_links(), links(current), links(draft)],
+      ]}
+    />
+  );
+}
 
 export function StyleFields({ theme, change }: ThemeControls) {
   const id = useId();
+  const options = styleOptions();
   const validAccent = /^#[0-9a-f]{6}$/i.test(theme.accent);
   function option<K extends 'font' | 'measure' | 'header' | 'listing' | 'cover' | 'surface'>(
     key: K,
@@ -82,36 +175,12 @@ export function StyleFields({ theme, change }: ThemeControls) {
           </div>
           {!validAccent && <span className="text-sm text-destructive">#RRGGBB</span>}
         </Field>
-        {option('surface', m.blog_appearance_background(), {
-          paper: m.book_reader_display_warm(),
-          white: m.blog_appearance_white(),
-          ink: m.blog_appearance_ink(),
-          auto: m.shell_theme_system(),
-        })}
-        {option('font', m.book_reader_display_face(), {
-          serif: m.editor_preferences_serif(),
-          sans: m.editor_preferences_sans(),
-          mono: m.editor_preferences_mono(),
-        })}
-        {option('measure', m.book_reader_display_width(), {
-          narrow: m.book_reader_display_narrow(),
-          regular: m.book_reader_display_standard(),
-          wide: m.book_reader_display_wide(),
-        })}
-        {option('header', m.blog_appearance_header(), {
-          masthead: m.blog_appearance_masthead(),
-          sidebar: m.blog_appearance_sidebar(),
-        })}
-        {option('listing', m.blog_appearance_posts(), {
-          stream: m.blog_appearance_stream(),
-          grid: m.library_layout_grid(),
-          index: m.blog_appearance_index(),
-        })}
-        {option('cover', m.blog_appearance_cover(), {
-          wide: m.book_reader_display_wide(),
-          inline: m.blog_appearance_inline(),
-          hidden: m.editor_preferences_hidden(),
-        })}
+        {option('surface', options.surface.label, options.surface.values)}
+        {option('font', options.font.label, options.font.values)}
+        {option('measure', options.measure.label, options.measure.values)}
+        {option('header', options.header.label, options.header.values)}
+        {option('listing', options.listing.label, options.listing.values)}
+        {option('cover', options.cover.label, options.cover.values)}
       </div>
     </>
   );

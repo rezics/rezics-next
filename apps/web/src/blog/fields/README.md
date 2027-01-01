@@ -7,8 +7,11 @@ choose its parent in the same field. A manager-only parent restricts every child
 field needs at least one unrestricted option so that an author can publish.
 
 [The settings editor](settings.tsx) sends the entire bounded policy with the revision in effect
-when editing began. It keeps the review after a rejected write. The desk owns the account,
-retry key and fresh read after saving. Renaming an option preserves its identity across
+when editing began. If another manager saves first, the desk reads the current policy and
+updates the review in place. Untouched choices, restrictions and other fields follow the
+saved version. Changes to the same value appear alongside the proposal. Review any removals
+or recreated choices before confirming again. The desk owns the account, retry key and
+fresh read after saving. Renaming an option preserves its identity across
 publications. Removing an option retires it. Moving or removing its children first avoids
 dangling references. Review all the affected labels before saving.
 

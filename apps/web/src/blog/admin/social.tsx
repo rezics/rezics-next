@@ -58,7 +58,7 @@ export function Following({ owner }: Pick<Props, 'owner'>) {
               variant="ghost"
               className="ui-control"
               disabled={write.busy}
-              onClick={() => void write.follow(item.id, false, false, refresh)}
+              onClick={() => void write.follow(item.id, false, false, refresh, refresh)}
             >
               {m.library_follow_unfollow()}
             </Button>
@@ -95,7 +95,7 @@ export function Following({ owner }: Pick<Props, 'owner'>) {
                   variant="outline"
                   className="ui-control"
                   disabled={write.busy}
-                  onClick={() => void write.follow(item.id, true, !item.subscribed, refresh)}
+                  onClick={() => void write.follow(item.id, true, !item.subscribed, refresh, refresh)}
                 >
                   {item.subscribed ? m.feeds_author_updates_stop() : m.feeds_author_updates_subscribe()}
                 </Button>
@@ -143,6 +143,7 @@ export function Moderation({ owner, page }: Props) {
                 commentId: item.id,
                 action,
               },
+              refresh,
               refresh,
             );
           const hidden = item.state === 'hidden';

@@ -252,6 +252,7 @@ export function Articles({ owner, page }: { owner: BlogPrivateProps; page: Manag
                           expectedVersionId: item.versionId,
                         },
                         refresh,
+                        refresh,
                       )
                     }
                   >

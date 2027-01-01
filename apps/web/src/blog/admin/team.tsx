@@ -8,14 +8,24 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import type { BlogPrivateProps } from '../bridge';
 import { actions, Confirm, roleLabel, secondary, subheading } from './controls';
-import { useDeskWrite } from './operations';
+import { useDeskWrite, type ReadCurrent } from './operations';
 import { accountIdPattern } from './settings';
 
 type Role = PageGrant['role'];
 const roles: Role[] = ['author', 'editor', 'designer', 'analyst', 'admin'];
 const blank: PageGrant = { role: 'author', accountId: '' };
 
-export function Team({ owner, page, refresh }: { owner: BlogPrivateProps; page: ManagedPage; refresh: () => void }) {
+export function Team({
+  owner,
+  page,
+  refresh,
+  readCurrent,
+}: {
+  owner: BlogPrivateProps;
+  page: ManagedPage;
+  refresh: () => void;
+  readCurrent: ReadCurrent;
+}) {
   const [draft, edit] = useState(blank);
   const { busy, submit, notice } = useDeskWrite(owner);
   const { role } = draft;
@@ -45,10 +55,14 @@ export function Team({ owner, page, refresh }: { owner: BlogPrivateProps; page: 
     admin: m.blog_admin_administrator_help(),
   };
   function save(grants: PageGrant[]) {
-    void submit({ op: 'setTeam', pageId: page.id, expectedVersionId: page.versionId, grants }, () => {
-      release();
-      refresh();
-    });
+    void submit(
+      { op: 'setTeam', pageId: page.id, expectedVersionId: page.versionId, grants },
+      () => {
+        release();
+        refresh();
+      },
+      readCurrent,
+    );
   }
 
   return (

@@ -41,6 +41,11 @@ through a contributor organization. Removing one role can leave another route to
 A byline credits a contributor. It gives them no editing permission. Use each person’s own
 REZICS account when a team publishes together.
 
+If someone saves changes first, the desk reads the current Page. Your edited settings stay
+in the form. Unedited values follow the current Page. Check the audience, team member and
+role before confirming again. A missing reply keeps the original request available for retry.
+A refresh failure after a receipt retries only the read.
+
 ## Organize articles
 
 In **Article categories**, add a field for each question you ask about an article.

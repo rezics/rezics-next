@@ -9,7 +9,8 @@ import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { getBlogLinks, type BlogPrivateProps } from '../bridge';
 import { actions, audience, Confirm, heading, secondary, subheading } from './controls';
-import { useDeskWrite } from './operations';
+import { CurrentValues } from './current-values';
+import { useDeskWrite, type ReadCurrent } from './operations';
 
 export const accountIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,18 +38,29 @@ export function Settings({
   page,
   blog = false,
   refresh,
+  readCurrent,
 }: {
   owner: BlogPrivateProps;
   page?: ManagedPage;
   blog?: boolean;
   refresh?: () => void;
+  readCurrent?: ReadCurrent;
 }) {
   const links = getBlogLinks(owner.locale);
   const start = initial(page, owner.locale, blog);
-  const [draft, edit] = useState(start);
+  const [base, reset] = useState(start);
+  const [changes, preserve] = useState<Partial<typeof start>>({});
+  // A change to an unrelated field must survive our whole-Page command.
+  const draft = { ...start, ...changes };
+  function edit(next: typeof start) {
+    const changed = (Object.keys(next) as (keyof typeof start)[]).filter((key) => next[key] !== start[key]);
+    preserve(Object.fromEntries(changed.map((key) => [key, next[key]])));
+    if (!changed.length) reset(start);
+  }
   const [commentsChosen, setCommentsChosen] = useState(false);
   const { submit, busy, notice } = useDeskWrite(owner);
   const dirty = JSON.stringify(draft) !== JSON.stringify(start);
+  const conflict = dirty && JSON.stringify(base) !== JSON.stringify(start);
   const { release } = useAuthoringDeparture(
     dirty || busy,
     busy,
@@ -106,6 +118,7 @@ export function Settings({
         if (page) refresh?.();
         else window.location.assign(links.manage(receipt.pageId));
       },
+      readCurrent,
     );
   }
 
@@ -207,9 +220,34 @@ export function Settings({
         )}
       </fieldset>
       {notice}
+      {conflict && (
+        <CurrentValues
+          rows={[
+            [m.blog_admin_name(), start.name, draft.name],
+            [m.subject_about(), start.description, draft.description],
+            [m.editor_behavior_language_tag(), start.language, draft.language],
+            [m.settings_privacy_visibility_label(), audience(start.visibility), audience(draft.visibility)],
+            [
+              m.blog_admin_enable_blog(),
+              start.blogEnabled ? m.blog_admin_blog_on() : m.blog_admin_blog_off(),
+              draft.blogEnabled ? m.blog_admin_blog_on() : m.blog_admin_blog_off(),
+            ],
+            [
+              m.blog_admin_allow_comments(),
+              start.commentsEnabled ? m.blog_admin_comments_on() : m.blog_admin_comments_off(),
+              draft.commentsEnabled ? m.blog_admin_comments_on() : m.blog_admin_comments_off(),
+            ],
+            ...urls.map(([key, label]): [string, string, string] => [label, start[key], draft[key]]),
+          ]}
+        />
+      )}
       <div className={actions}>
         {(page &&
-          (page.visibility !== access ||
+          ((conflict &&
+            (base.visibility !== page.visibility ||
+              base.blogEnabled !== page.blogEnabled ||
+              base.commentsEnabled !== page.commentsEnabled)) ||
+            page.visibility !== access ||
             page.blogEnabled !== blogEnabled ||
             page.commentsEnabled !== commentsEnabled)) ||
         organizationId ? (
@@ -251,10 +289,14 @@ export function Settings({
             disabled={busy || dirty}
             destructive
             confirm={() =>
-              void submit({ op: 'trashPage', pageId: page.id, expectedVersionId: page.versionId }, () => {
-                release();
-                window.location.assign(links.desk() + '#trash');
-              })
+              void submit(
+                { op: 'trashPage', pageId: page.id, expectedVersionId: page.versionId },
+                () => {
+                  release();
+                  window.location.assign(links.desk() + '#trash');
+                },
+                readCurrent,
+              )
             }
           />
         </section>
