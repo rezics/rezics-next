@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -7,16 +7,18 @@ import type { LocalSession } from './local-session.ts';
 import { useMarkdownPicker } from './markdown-picker.tsx';
 
 export function CompareFileDialog({
+  input,
   session,
   onClose,
   onSource,
 }: {
+  input: RefObject<HTMLInputElement | null>;
   session: LocalSession;
   onClose: () => void;
   onSource: (line: number) => void;
 }) {
   const [{ visit, edits }] = useState(() => ({ visit: session.visit, edits: session.source }));
-  const { picker, chooseFile, reading, error, copy } = useMarkdownPicker(16);
+  const { picker, chooseFile, reading, error, copy } = useMarkdownPicker(16, { input, onCancel: onClose });
   const choose = useRef<HTMLButtonElement>(null);
   const current = () => visit === session.visit && edits === session.source;
   const stale = !current();

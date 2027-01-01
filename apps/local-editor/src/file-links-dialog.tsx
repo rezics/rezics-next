@@ -44,7 +44,7 @@ function Location({ link }: { link: FileLink }) {
 }
 
 function Review({ link, choose }: { link: FileLink; choose: RefObject<HTMLButtonElement | null> }) {
-  const { picker, chooseFile, reading, error, copy } = useMarkdownPicker(1, link.name);
+  const { picker, chooseFile, reading, error, copy } = useMarkdownPicker(1, { expectedName: link.name });
   const source = useMemo(() => copy?.source.replace(/^\uFEFF/u, '').replace(/\r\n?/g, '\n'), [copy]);
   useLayoutEffect(() => {
     if (!reading) choose.current?.focus();

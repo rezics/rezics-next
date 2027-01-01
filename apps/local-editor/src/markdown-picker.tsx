@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 // A picker grants one read. Native Open would replace the active save handle.
-export function useMarkdownPicker(limitMiB: number, expectedName?: string) {
-  const input = useRef<HTMLInputElement>(null);
+export function useMarkdownPicker(
+  limitMiB: number,
+  options: { expectedName?: string; input?: RefObject<HTMLInputElement | null>; onCancel?: () => void },
+) {
+  const fallback = useRef<HTMLInputElement>(null);
+  const input = options.input ?? fallback;
+  const { expectedName, onCancel } = options;
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [copy, setCopy] = useState<{ name: string; source: string; revision: number }>();
@@ -48,7 +53,10 @@ export function useMarkdownPicker(limitMiB: number, expectedName?: string) {
 
   const picker = (
     <input
-      ref={input}
+      ref={(element) => {
+        input.current = element;
+        if (element && onCancel) element.oncancel = onCancel;
+      }}
       type="file"
       disabled={reading}
       accept=".md,.markdown"

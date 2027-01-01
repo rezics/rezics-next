@@ -276,7 +276,7 @@ the current manuscript, including any copy you just saved.
 ## Compare with an earlier file
 
 To check an author's rewrite, open the new manuscript first. Choose
-**Compare with → Choose earlier file** and select the previous UTF-8 `.md`
+**Compare with** and select the previous UTF-8 `.md`
 or `.markdown` file up to 16 MiB. Check its folder in the picker if both
 versions have the same name. The editor uses your choice as the earlier version.
 
@@ -323,7 +323,8 @@ shown beside your manuscript. The selected file may already contain your edits.
 - If **Save** reports the same conflict again, the pause survives. Resume
   checks the file again. With the same draft, last save and file on disk,
   you return to the same change with your choices intact. If the text
-  changed, the comparison starts over. Returning never applies a choice.
+  changed, the comparison starts over. If the file matches the last save
+  again, the editor returns to your draft. Returning never applies a choice.
 - To abandon the choices, choose **Discard choices** or press **Esc** in
   the open comparison when no check is running. **End review** in the
   editor also dismisses the warning. Both leave your draft and disk file
@@ -346,7 +347,8 @@ and a deletion can belong together. Overlapping changes still need a decision.
 2. Choose **Apply to Draft**, or **Keep draft** if you kept every passage
    from your edits. During this check, **Cancel check** or **Esc** keeps
    the review open without applying anything. Each attempt checks the
-   file. If it changed, close the review and compare again. After applying,
+   file. If it changed again, a new comparison opens with fresh choices.
+   If the conflict went away, the original draft stays open. After applying,
    continue in Source. **Undo** reverses a combined edit. The file on
    disk stays untouched.
 3. Choose **Save a Copy** or **Save As** and pick a new name. The editor
