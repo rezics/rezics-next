@@ -81,7 +81,7 @@ test('recovers without replay and retries only the latest repair of the original
     const repairId = randomUUID();
     const uploadId = randomUUID();
     try {
-      const insert = db.prepare("INSERT INTO tasks VALUES (?, ?, 'game-a', ?, 1, 3, 9)");
+      const insert = db.prepare("INSERT INTO tasks VALUES (?, ?, 'game-a', ?, 1, 3, 9, NULL)");
       insert.run(repairId, 'game-repair', 'running');
       insert.run(uploadId, 'upload', 'committing');
     } finally {
@@ -118,6 +118,20 @@ test('recovers without replay and retries only the latest repair of the original
       await recovered.close();
     }
     expect(hub.snapshot().tasks).toHaveLength(0);
+  }));
+
+test('each completed restore reopens its exact displaced snapshot after restart', () =>
+  withHub(async (hub, dataDir) => {
+    const ids = ['snapshot-' + randomUUID(), 'snapshot-' + randomUUID(), null];
+    for (const recoverySnapshotId of ids) {
+      await hub.run({ kind: 'restore', instanceId: 'ridge' }, async () => ({ recoverySnapshotId }));
+    }
+    const reopened = new TaskHub(dataDir);
+    try {
+      expect(reopened.snapshot().tasks.map((task) => task.recoverySnapshotId)).toEqual([undefined, ids[1], ids[0]]);
+    } finally {
+      await reopened.close();
+    }
   }));
 
 test('retains bounded history without account secrets or filesystem errors', () =>

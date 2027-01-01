@@ -19,7 +19,7 @@ import {
 } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
-import { RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
+import { readRestorePreview, RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
 
 function details(save: StoredSave) {
   const scope = save.worldId
@@ -191,7 +191,8 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
   const [review, setReview] = useState<SaveReview>();
   const [status, setStatus] = useState('');
   const [imported, setImported] = useState<Snapshot>();
-  const [preview, setPreview] = useState<RestorePreview>();
+  const [preview, setPreview] = useState<RestorePreview & { fromReceipt?: boolean }>();
+  const [recoveryId, setRecoveryId] = useState<string>();
   const [world, setWorld] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
   const action = useAction();
@@ -206,6 +207,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
     void action.run(async () => {
       setStatus('');
       setPreview(undefined);
+      setRecoveryId(undefined);
       setReview(await api.previewCloudSave(instanceId, data.profileId, kind, id));
     });
   }
@@ -229,7 +231,9 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
 
   async function restore(from: RestorePreview) {
     if (!from.review) return;
-    await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
+    const receipt = await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
+    setRecoveryId(receipt.recoverySnapshotId ?? undefined);
+    setImported(undefined);
     setPreview(undefined);
     setStatus('Backup restored. Any replaced saves are in Save history.');
     inventory.reload();
@@ -243,6 +247,29 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
       <Failure error={action.error} />
       {action.pending && <Pending>Working on this backup… Check Tasks for transfer progress.</Pending>}
       {status && <p role="status">{status}</p>}
+      {recoveryId && !preview && !review && (
+        <div className="actions">
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() =>
+              void action.run(async () => {
+                const { snapshots } = await api.readSnapshotHistory(instanceId);
+                if (!snapshots.some((row) => row.id === recoveryId)) {
+                  setRecoveryId(undefined);
+                  throw new Error('The backup of your previous saves is unavailable.');
+                }
+                const original = await readRestorePreview(api, instanceId, recoveryId);
+                setImported(original.snapshot);
+                setPreview({ ...original, fromReceipt: true });
+              })
+            }
+          >
+            Preview replaced saves
+          </Button>
+          <Identifier value={recoveryId} label="Replaced saves" />
+        </div>
+      )}
       {review ? (
         <TransferReview
           key={review.ticket}
@@ -256,7 +283,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
       ) : (
         imported && (
           <div className="stack">
-            <SnapshotDetails snapshot={imported} />
+            {!preview && <SnapshotDetails snapshot={imported} />}
             {preview ? (
               <RestoreReview
                 api={api}
@@ -265,7 +292,10 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                 preview={preview}
                 savesBusy={false}
                 action={action}
-                setPreview={setPreview}
+                setPreview={(next) => {
+                  if (!next && preview.fromReceipt) setImported(undefined);
+                  setPreview(next && { ...next, fromReceipt: !!preview.fromReceipt });
+                }}
                 restore={restore}
               />
             ) : (
@@ -273,7 +303,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                 <Button
                   disabled={disabled}
                   onClick={() =>
-                    void action.run(async () => setPreview(await api.previewRestore(instanceId, imported.id)))
+                    void action.run(async () => setPreview(await readRestorePreview(api, instanceId, imported.id)))
                   }
                 >
                   Preview restore

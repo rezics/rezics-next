@@ -144,7 +144,7 @@ export function useAutomaticBackup(
   return { status: observed ?? initial.data, error: observed ? undefined : initial.error, reload: initial.reload };
 }
 
-async function readRestorePreview(
+export async function readRestorePreview(
   api: Pick<DesktopApi, 'previewRestore'>,
   instanceId: string,
   snapshotId: string,
@@ -161,12 +161,14 @@ export function Saves({
   instance,
   edition,
   initialWorld,
+  initialRecoveryId,
   running,
   automatic,
 }: {
   instance: Instance;
   edition?: string | undefined;
   initialWorld?: string | undefined;
+  initialRecoveryId?: string | undefined;
   running: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
@@ -262,6 +264,16 @@ export function Saves({
       }
     });
   }
+
+  const target = useRef(initialRecoveryId);
+  useEffect(() => {
+    if (!target.current || !snapshots || history.pending || history.error || action.pending) return;
+    const id = target.current;
+    target.current = undefined;
+    const original = snapshots.find((snapshot) => snapshot.id === id);
+    if (original) openPreview(original, true);
+    else setFailedRestore({ id, message: 'The backup of your previous saves is unavailable.' });
+  }, [snapshots, history.pending, history.error, action.pending]);
 
   async function restore(from: LocalPreview) {
     if (!from.review) return;
@@ -708,7 +720,7 @@ export function RestoreReview({
       tabIndex={-1}
       ref={focusResult}
     >
-      <h3>{preview.fromReceipt ? 'Saves replaced by the last restore' : 'Restore destinations'}</h3>
+      <h3>{preview.fromReceipt ? 'Saves replaced by this restore' : 'Restore destinations'}</h3>
       <SnapshotDetails snapshot={preview.snapshot} reference={preview.reference} />
       {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">

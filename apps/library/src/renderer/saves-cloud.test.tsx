@@ -33,7 +33,9 @@ test('an imported game shows its folder and file review, then downloads to histo
     const applyCloudSave = mock(async (ticket: string, _parent: string | null, _confirmed?: boolean) =>
       ticket === 'upload' ? null : imported,
     );
-    const restoreSnapshot = mock(async () => ({ recoverySnapshotId: null }));
+    const displaced = [1, 2].map((n) => ({ ...local, id: 'before-' + n, label: 'Before restore' }));
+    let current = 0;
+    const restoreSnapshot = mock(async () => ({ recoverySnapshotId: displaced[current++]!.id }));
     const api = {
       inspectAccountStorage: async () => ({ ...quota, snapshots: [remote], review: 'inventory' }),
       listCloudSaves: async () => ({ ...quota, folder, profileId, local: [local], remote: [remote], worlds: [] }),
@@ -51,8 +53,9 @@ test('an imported game shows its folder and file review, then downloads to histo
         parents: [],
       }),
       applyCloudSave,
-      previewRestore: async () => ({
-        snapshot: imported,
+      readSnapshotHistory: async () => ({ snapshots: [...displaced, imported], issues: [] }),
+      previewRestore: async (_game: string, id: string) => ({
+        snapshot: displaced.find((snapshot) => snapshot.id === id) ?? imported,
         targets: [{ path: folder, files: 1, bytes: 128 }],
         currentSaves: {},
         review,
@@ -101,4 +104,16 @@ test('an imported game shows its folder and file review, then downloads to histo
     expect(restoreSnapshot).not.toHaveBeenCalled();
     await click('Restore this backup');
     expect(restoreSnapshot).toHaveBeenCalledWith(game.id, imported.id, undefined, review);
+    await click('Review download');
+    await confirm();
+    await click('Download to Save history');
+    await click('Preview restore');
+    await click('Restore this backup');
+    await click('Preview replaced saves');
+    expect(text()).toContain('Before restore');
+    await click('Cancel');
+    displaced.pop();
+    await click('Preview replaced saves');
+    expect(text()).toContain('previous saves is unavailable');
+    expect(restoreSnapshot).toHaveBeenCalledTimes(2);
   }));

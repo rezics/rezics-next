@@ -80,7 +80,9 @@ both the records and their issues.
 
 ## Review the saves replaced by a restore
 
-In **Save history**, choose **Preview replaced saves** on the current restore receipt to review the
+In **Save history** or **Cloud saves**, choose **Preview replaced saves** on the current restore receipt.
+After a restart, open **Task Hub → Recent tasks** and choose that action on the completed restore.
+Dismissing a task clears its receipt and leaves local backups in place. Review the
 **Before restore** copy for that operation. When backups look alike, match the short reference on
 the receipt, in the history and in the preview. Recheck the destinations and shared installations
 before confirming another restore. Cancel leaves the saves unchanged.
