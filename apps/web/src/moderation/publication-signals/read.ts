@@ -1,4 +1,4 @@
-import { readQueueWindow } from '../queue-window';
+import { readNativeWindow } from '../../search/read-native-window';
 import type { KernelClient } from '@rezics/client';
 import type { QueryClient } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
@@ -33,7 +33,7 @@ export async function readNativePublicationSignals(
 ): Promise<PublicationSignalsPage> {
   try {
     return await withVerificationDeadline(async (deadline): Promise<PublicationSignalsPage> => {
-      return readQueueWindow(
+      return readNativeWindow(
         input.cursor,
         deadline,
         async (cursor): Promise<PublicationSignalsPage> => {

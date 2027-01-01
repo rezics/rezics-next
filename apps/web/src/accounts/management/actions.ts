@@ -34,7 +34,9 @@ export const readManagedAccounts = createServerFn({ method: 'GET' })
       const { signal } = request;
       const authorization = await reader(request);
       if (!authorization) return { state: 'signed-out' };
-      const page = await loadInventory(kernelClient(), authorization, data, signal);
+      const viewer = sessionSubject(request);
+      if (!viewer) return { state: 'signed-out' };
+      const page = await loadInventory(kernelClient(), authorization, data, signal, viewer);
       if (page.state !== 'ready') return page;
       const organizationsAvailable = await loadOrganizationsAvailable(kernelClient(), authorization, signal);
       if (signal.aborted) return { state: 'unavailable' };

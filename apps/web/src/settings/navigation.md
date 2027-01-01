@@ -88,7 +88,13 @@ Personal Account opens no inventory. Direct `?managedAccount=` destinations stil
 return to the localized directory with the remaining query context. Management links belong to the selected
 account. A link opens a review and conveys no authority. **Manage organization apps** opens the selected
 publisher in Auth. **Help with a pending change** explains where to resume an uncertain operation.
-A responsibility window with a continuation can be empty before later holds appear.
+Organization and member pages can lose every candidate when the current roles are checked. The
+[account reads](../accounts/management/data.ts) and [selected Settings detail](adapters/accounts.ts) follow
+up to three more empty windows under the same credential and ten-second deadline. A displayed page keeps its
+requested address for Back, Retry and links. Only the membership cursor advances. A responsibility request
+in Settings ignores the incidental roster. Preparation, denial, a changed viewer or target, a wait or a
+broken cursor stops the scan. Each response keeps its [native work bounds](../../../../services/kernel/src/access/management-contract.md#verify-the-current-management-scope).
+If more candidates remain after four reads the page offers Next.
 Account security opens the configured Auth
 destination. Payment methods and contribution progress keep their own access checks. An author opens
 [withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private

@@ -228,6 +228,8 @@ export const routes: FakeRoute[] = [
       if (mode === 'paged') {
         const query = new URL(request.url).searchParams;
         if (query.get('organizationsCursor') === 'groups-2') {
+          value.organizations = { state: 'ready', items: [], next: 'groups-current' };
+        } else if (query.get('organizationsCursor') === 'groups-current') {
           value.organizations.items = [{ account: readingGroup, role: 'member', navigation: admitted }];
         } else value.organizations.next = 'groups-2';
         if (query.get('operatorsCursor') === 'operators-2') {
