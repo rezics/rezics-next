@@ -117,6 +117,8 @@ import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktop
 import type { ThunderstoreApi } from './thunderstore';
 import type { ResourceBridge } from './resource-api';
 
+export type GameDiagnostics = { enabled: boolean; permitted: boolean; online: boolean };
+
 export type DesktopApi = GameServerApi &
   ResourceBridge &
   CreativeToolsApi &
@@ -179,6 +181,8 @@ export type DesktopApi = GameServerApi &
     | 'exportFootprints'
     | 'launchDiagnosticText'
   > & {
+    readGameDiagnostics(accountId: string): Promise<GameDiagnostics>;
+    setGameDiagnostics(accountId: string, enabled: boolean): Promise<GameDiagnostics>;
     previewCatalogInstall(ref: ReleaseRef, instanceId?: string): Promise<CatalogInstallPreview>;
     installReviewedCatalogPackage(
       ref: ReleaseRef,

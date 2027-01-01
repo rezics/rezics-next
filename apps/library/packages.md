@@ -36,10 +36,17 @@ instance to play it again. Resuming a ZIP requires both the archive and its matc
 
 ### Optional game diagnostics
 
-Desktop build reporting starts off. To participate for one signed-in account, set
-`REZICS_GAME_METRICS_ACCOUNT` to your own account UUID when opening the desktop and allow
-`launcher:report` on this device. Remove that setting and reopen the desktop to stop. Switching
-accounts, going offline or losing access stops reporting. Signing in alone leaves reporting off.
+In Library, sign in and open **Settings → Game diagnostics**. Sharing starts off. The choice
+is private to this account and this device's Library profile. It stays local when you sync
+preferences. The switch requires an online session and the existing `launcher:report` device
+permission to turn on. It cannot grant access. Permission alone never turns diagnostics on.
+
+Turn off sharing to cancel pending reports without interrupting a game or download. You can
+also turn it off while the account is available offline. Switching accounts, going offline or
+signing out interrupts reporting. Signing back in uses that account's saved choice. Only
+actions started with permission and sharing enabled can be reported. Turning sharing back on
+never sends previous actions or queued work that began while sharing was off. Turning it off
+does not remove observations already received by REZICS.
 
 The desktop reports the reviewed package and build IDs, OS, architecture, UTC day and the relevant
 review, download, verification, first successful process start, retry, repair or failure stage.

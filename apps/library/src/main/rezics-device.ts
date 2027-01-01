@@ -321,6 +321,9 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
   return {
     handlers,
     authorize,
+    hasScope(scope: string) {
+      return (enabled || localOnly) && !!account?.grant.scopes.includes(scope);
+    },
     currentAccount(onlineOnly = false) {
       return (enabled || (!onlineOnly && localOnly)) && account
         ? { accountId: account.grant.accountId, signal: boundary.signal }

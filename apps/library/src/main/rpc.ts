@@ -250,6 +250,7 @@ export function createDesktopRpc(
     runCloudCommand: cloud.runCloudCommand,
     resourceCall: library.resourceCall,
     ...device.handlers,
+    ...metrics.handlers,
     ...shelf.handlers,
     ...gameImport.handlers,
     ...steam.handlers,
@@ -449,12 +450,13 @@ export function createDesktopRpc(
     async installOpenSourceRelease(review, attempt, fromTransfer) {
       const fields = record(review);
       const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
+      const observe = metrics.transfer(ref);
       const folder = await transferFolder(fromTransfer);
       if (folder === null) return false;
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
         (control) =>
-          metrics.transfer(ref, control, (observed) =>
+          observe(control, (observed) =>
             core.installOpenSourceRelease(ref, folder ? { ...observed, gameSourceFolder: folder } : observed),
           ),
         { kind: 'game-install', release: ref },
@@ -469,12 +471,13 @@ export function createDesktopRpc(
     async installReleaseActivation(activation, revision, attempt, fromTransfer) {
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       const pinned = reviewRevision(revision, 'open-source release');
+      const observe = metrics.transfer(activation);
       const folder = await transferFolder(fromTransfer);
       if (folder === null) return false;
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
         (control) =>
-          metrics.transfer(activation, control, (observed) =>
+          observe(control, (observed) =>
             core.installReleaseActivation(
               activation,
               pinned,

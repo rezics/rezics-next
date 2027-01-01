@@ -7,6 +7,8 @@ export const hostDesktopCommands = [
   'runCloudCommand',
   'resourceCall',
   'readGameLibrary',
+  'readGameDiagnostics',
+  'setGameDiagnostics',
   'restoreInstallationRecord',
   'listCreativeTools',
   'chooseCreativeTool',
