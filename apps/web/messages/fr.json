@@ -21455,7 +21455,7 @@
   "studio_source_consent_unknown": "L’état de l’autorisation est inconnu. Vous pouvez révoquer uniquement une autorisation confirmée pendant cette visite.",
   "studio_tab_compare": "Comparer avec le texte précédent",
   "studio_tab_conflict": "Cet onglet contient un autre brouillon. Copiez le texte à garder avant de le supprimer pour réactiver la restauration automatique.",
-  "studio_tab_missing": "Sans copie locale",
+  "studio_tab_missing": "Récupération limitée",
   "studio_tab_privacy": "Chaque onglet peut restaurer deux chapitres pendant huit heures. Le titre et le texte, passages masqués inclus, sont en clair. Enregistrez un brouillon pour le conserver dans votre compte. Désactiver cette option efface les copies de cet onglet.",
   "studio_tab_recover": "Restaurer les chapitres en cours dans le même onglet",
   "studio_tab_unavailable": "Cet onglet ne peut pas restaurer toutes vos modifications. Enregistrez le brouillon ou copiez le texte avant de partir.",

@@ -19,6 +19,7 @@ const entry = v.strictObject({
   base: v.string(),
   created: v.number(),
   uncertain: v.boolean(),
+  incomplete: v.boolean(),
   title: v.pipe(
     v.string(),
     v.maxLength(512),
@@ -27,18 +28,49 @@ const entry = v.strictObject({
   body: v.string(),
 });
 
-function parse(raw: string) {
+function decode(raw: string) {
   if (raw.length > limit || encoder.encode(raw).byteLength > limit) return;
   try {
-    const data = v.parse(entry, JSON.parse(raw));
-    const age = Date.now() - data.created;
-    if (age >= 0 && age < lifetime) return data;
+    return v.parse(entry, JSON.parse(raw));
   } catch {
     // No part of an invalid entry can supply a read address, permission or displayed writing.
   }
 }
 
+function parse(raw: string) {
+  const data = decode(raw);
+  if (!data) return;
+  const age = Date.now() - data.created;
+  if (age >= 0 && age < lifetime) return data;
+}
+
 export type TabText = { writing: Prose; created: number; uncertain: boolean; same: boolean };
+
+type Slot = { readonly raw: string; readonly target: string } | null;
+
+type Claim = { readonly index: 0 | 1; readonly raw: string };
+
+// Before the first checkpoint, space can become available at either slot.
+// An existing writer must still own its exact bytes at their original slot.
+function chooseSlot(
+  slots: readonly [first: Slot, second: Slot],
+  target: string,
+  claim: Claim | null,
+): 0 | 1 | undefined {
+  if (claim !== null) {
+    const { index, raw } = claim;
+    const current = slots[index];
+    const other = slots[index === 0 ? 1 : 0];
+    if (current === null || current.raw !== raw || current.target !== target) return undefined;
+    return other?.target === target ? undefined : index;
+  }
+
+  const [first, second] = slots;
+  if (first?.target === target || second?.target === target) return undefined;
+  if (first === null) return 0;
+  if (second === null) return 1;
+  return undefined;
+}
 
 /** Only the admitted editor supplies the destination. Keep no account grants, links to media or command operands. */
 export function chapterTab(
@@ -53,58 +85,95 @@ export function chapterTab(
   const placement = selection.placement;
   const base = JSON.stringify([saved?.revisionId, saved?.sha256, placement?.revisionId, placement?.target.revisionId]);
   const scope = { permission, owner, target, base };
-  let slot: string | undefined;
-  let previous: string | null = null;
+  let claim: Claim | null = null;
+  let lost = chapterPermission() !== permission;
   let copy: TabText | undefined;
-  for (const key of chapterSlots) {
+  for (const index of [0, 1] as const) {
+    if (lost) break;
+    const key = chapterSlots[index];
     const raw = storage.getItem(key);
-    const item = raw && parse(raw);
+    if (raw === null) continue;
+    const item = parse(raw);
     if (!item || item.permission !== permission || item.owner !== owner) {
-      if (raw !== null) storage.removeItem(key);
-      slot ??= key;
+      storage.removeItem(key);
     } else if (item.target === target) {
       try {
         const body = tabProse(item.body);
         if (body) {
-          slot = key;
-          previous = raw;
+          if (claim) {
+            // Two copies for the same destination cannot choose a winner.
+            lost = true;
+            copy = undefined;
+            break;
+          }
+          claim = { index, raw };
           copy = {
             writing: { title: item.title, body },
             created: item.created,
             uncertain: item.uncertain,
-            same: item.base === base,
+            same: !item.incomplete && item.base === base,
           };
-          break;
+          continue;
         }
       } catch {
         // A changed codec can reject a previously supported snapshot. Never mix it with a newer edit.
       }
       storage.removeItem(key);
-      slot ??= key;
     }
   }
-  const owns = () => {
+
+  function read(index: 0 | 1): Slot {
+    const raw = storage.getItem(chapterSlots[index]);
+    if (raw === null) return null;
+    if (claim?.index === index && claim.raw === raw) return { raw, target };
+    // A long-lived editor can outlast the other copy. Replace it only on a successful write.
+    const item = decode(raw);
+    if (item?.owner === owner && item.permission === permission && Date.now() - item.created >= lifetime) return null;
+    return { raw, target: item?.target ?? '' };
+  }
+  function locate() {
+    if (lost) return;
+    if (chapterPermission() !== permission) {
+      lost = true;
+      return;
+    }
+    const index = chooseSlot([read(0), read(1)], target, claim);
+    if (index === undefined && claim) lost = true;
+    return index;
+  }
+  function owns() {
     try {
-      return slot !== undefined && chapterPermission() === permission && storage.getItem(slot) === previous;
+      return !!claim && locate() === claim.index;
     } catch {
       return false;
     }
-  };
+  }
   function clear() {
-    if (!slot || previous === null || !owns()) return;
-    storage.removeItem(slot);
-    previous = null;
+    if (!claim || !owns()) return;
+    storage.removeItem(chapterSlots[claim.index]);
+    claim = null;
+  }
+  function markIncomplete() {
+    if (!claim || !owns()) return;
+    const prior = parse(claim.raw);
+    if (!prior || prior.incomplete) return;
+    // Keep the last lossless text for comparison only, with its original expiry.
+    const raw = JSON.stringify({ ...prior, incomplete: true });
+    const { index } = claim;
+    storage.setItem(chapterSlots[index], raw);
+    claim = { index, raw };
   }
   function keep(working: Prose, uncertain: boolean) {
-    if (!slot || !owns()) return false;
     const body = serializeDocument(working.body);
-    const item = { ...scope, title: working.title, body, uncertain, created: Date.now() };
+    const item = { ...scope, title: working.title, body, uncertain, incomplete: false, created: Date.now() };
     const raw = JSON.stringify(item);
     if (raw.length > limit || encoder.encode(raw).byteLength > limit || !v.is(entry, item) || !tabProse(body))
       return false;
-    storage.setItem(slot, raw);
-    previous = raw;
+    const index = locate();
+    if (index === undefined) return false;
+    storage.setItem(chapterSlots[index], raw);
+    claim = { index, raw };
     return true;
   }
-  return { copy, owns, keep, clear };
+  return { copy, owns, keep, markIncomplete, clear };
 }

@@ -21455,7 +21455,7 @@
   "studio_source_consent_unknown": "许可状态未知。你只能撤销本次访问中确认过的许可。",
   "studio_tab_compare": "对照先前的文字",
   "studio_tab_conflict": "此标签页另有一份草稿。请先复制需要的内容。丢弃旧副本后会继续自动恢复。",
-  "studio_tab_missing": "无本页副本",
+  "studio_tab_missing": "恢复受限",
   "studio_tab_privacy": "每个标签页可在 8 小时内恢复两章。标题和正文（包括隐藏段落）未经加密。要留在账号中，请保存草稿。关闭后会清除此标签页的副本。",
   "studio_tab_recover": "在原标签页自动恢复未保存的章节",
   "studio_tab_unavailable": "此标签页无法完整恢复改动。离开前请保存草稿或复制文字。",

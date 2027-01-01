@@ -21455,7 +21455,7 @@
   "studio_source_consent_unknown": "El estado del permiso es desconocido. Solo puedes revocar un permiso confirmado durante esta visita.",
   "studio_tab_compare": "Comparar con el texto anterior",
   "studio_tab_conflict": "Esta pestaña tiene otro borrador. Copia lo que necesites antes de descartarlo para reanudar la recuperación automática.",
-  "studio_tab_missing": "Sin copia local",
+  "studio_tab_missing": "Recuperación limitada",
   "studio_tab_privacy": "Cada pestaña puede recuperar dos capítulos durante ocho horas. Los títulos y el texto, incluso los pasajes ocultos, se guardan sin cifrar. Guarda un borrador para conservarlo en tu cuenta. Al desactivar esta opción se borran las copias de esta pestaña.",
   "studio_tab_recover": "Recuperar capítulos sin guardar en la misma pestaña",
   "studio_tab_unavailable": "Esta pestaña no puede recuperar todos los cambios. Guarda el borrador o copia el texto antes de salir.",

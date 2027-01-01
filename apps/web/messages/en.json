@@ -21455,7 +21455,7 @@
   "studio_source_consent_unknown": "Permission state is unknown. You can revoke only a permission confirmed during this visit.",
   "studio_tab_compare": "Compare with earlier writing",
   "studio_tab_conflict": "This tab has a different draft. Copy anything you need before discarding it to resume automatic recovery.",
-  "studio_tab_missing": "No tab copy",
+  "studio_tab_missing": "Recovery limited",
   "studio_tab_privacy": "Each tab can recover two chapters for eight hours. Titles and text, including hidden passages, are unencrypted. Save a draft to keep it in your account. Turning this off clears this tab’s copies.",
   "studio_tab_recover": "Recover unfinished chapters in the same tab",
   "studio_tab_unavailable": "This tab can’t recover all your changes. Save the draft or copy your writing before leaving.",

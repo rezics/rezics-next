@@ -21455,7 +21455,7 @@
   "studio_source_consent_unknown": "許可狀態未知。你只能撤銷本次造訪中確認過的許可。",
   "studio_tab_compare": "對照先前的文字",
   "studio_tab_conflict": "此分頁另有一份草稿。請先複製需要的內容。捨棄舊副本後會繼續自動復原。",
-  "studio_tab_missing": "無分頁副本",
+  "studio_tab_missing": "復原受限",
   "studio_tab_privacy": "每個分頁可在 8 小時內復原兩章。標題和內文（含隱藏段落）未加密。若要保留在帳號中，請儲存草稿。關閉後會清除此分頁的副本。",
   "studio_tab_recover": "在原分頁自動復原未儲存的章節",
   "studio_tab_unavailable": "此分頁無法完整復原變更。離開前請儲存草稿或複製文字。",

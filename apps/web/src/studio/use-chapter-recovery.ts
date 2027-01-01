@@ -35,6 +35,7 @@ export function protectChapter(
   let restored: ManuscriptInput | undefined;
   let last: ManuscriptInput | undefined;
   let uncertain = false;
+  let incomplete = false;
   const cancel = () => {
     window.clearTimeout(timer);
     timer = undefined;
@@ -56,9 +57,16 @@ export function protectChapter(
     const state = visit.snapshot();
     const { working, phase, snapshot, dirty } = state;
     if (!dirty) return clear();
-    if (snapshot === 'pending') return;
     const sending = phase === 'sending' || phase === 'uncertain';
-    if (last === working && uncertain === sending && !state.uploading && snapshot === 'ready') return;
+    if (
+      last === working &&
+      !incomplete &&
+      uncertain === sending &&
+      !state.uploading &&
+      snapshot === 'ready' &&
+      tab?.owns()
+    )
+      return;
     try {
       if (
         snapshot === 'ready' &&
@@ -70,14 +78,20 @@ export function protectChapter(
       ) {
         last = working;
         uncertain = sending;
+        incomplete = false;
         report();
         return;
       }
     } catch {
       // Denied storage and unsupported editor snapshots leave the normal departure protection in place.
     }
-    clear();
-    report('unavailable');
+    incomplete = true;
+    try {
+      tab?.markIncomplete();
+    } catch {
+      // The storage provider can also reject replacing an earlier copy.
+    }
+    if (snapshot !== 'pending') report('unavailable');
   }
   const changed = () => {
     cancel();

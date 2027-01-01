@@ -968,6 +968,77 @@ test('combining two edits and undoing the merge move the same tab copy with the 
   }
 });
 
+test('a chapter can use a released or expired slot without competing for another live draft', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { chapterSlots } = await import('../editor/browser-writing-preference');
+  try {
+    const storage = window.sessionStorage;
+    const open = (n: number) =>
+      chapterTab(
+        viewer,
+        { ...placed, placement: { ...placed.placement, occurrenceId: id(n) } },
+        chapter,
+        'tab',
+        storage,
+      );
+    const first = open(20);
+    const second = open(21);
+    expect(first.keep(chapter, false)).toBe(true);
+    expect(second.keep({ ...chapter, title: 'New moon' }, false)).toBe(true);
+    const original = storage.getItem(chapterSlots[0])!;
+    const waiting = open(22);
+    const earlier = storage.getItem(chapterSlots[1])!;
+    storage.setItem(
+      chapterSlots[1],
+      JSON.stringify({ ...JSON.parse(earlier), created: Date.now() - 8 * 60 * 60 * 1000 }),
+    );
+    expect(waiting.keep({ ...chapter, title: 'Ebb tide' }, false)).toBe(true);
+    expect(open(22).copy?.writing.title).toBe('Ebb tide');
+    expect(storage.getItem(chapterSlots[0])).toBe(original);
+    expect(second.owns()).toBe(false);
+    storage.setItem(chapterSlots[1], earlier);
+    second.clear();
+    expect(second.keep(chapter, false)).toBe(false);
+    expect(storage.getItem(chapterSlots[1])).toBe(earlier);
+  } finally {
+    await dom.restore();
+  }
+});
+
+test('unsupported changes keep the last recoverable prose for comparison without renewing or restoring it', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { protectChapter } = await import('./use-chapter-recovery');
+  const open = () => chapterTab(viewer, placed, chapter, 'tab', window.sessionStorage);
+  const first = setup(placed, { readDocument: async () => ok(chapter) });
+  const next = setup(placed, { readDocument: async () => ok(chapter) });
+  try {
+    await first.visit.open();
+    const capture = protectChapter(first.visit, open(), true, () => {});
+    first.visit.edit({ title: 'Across the water' });
+    window.dispatchEvent(new Event('pagehide'));
+    const saved = open().copy!;
+    expect(saved.same).toBe(true);
+    first.visit.edit({ licence: 'CC0-1.0', title: 'Ineligible' });
+    window.dispatchEvent(new Event('pagehide'));
+    capture.dispose();
+    expect(open().copy).toMatchObject({ same: false, created: saved.created, writing: { title: 'Across the water' } });
+    await next.visit.open();
+    const issues: unknown[] = [];
+    const guard = protectChapter(next.visit, open(), true, (issue) => issues.push(issue));
+    expect(next.visit.snapshot().dirty).toBe(false);
+    expect(issues[0]).toMatchObject({ copy: { same: false, writing: { title: 'Across the water' } } });
+    guard.dispose();
+  } finally {
+    first.visit.dispose();
+    next.visit.dispose();
+    await dom.restore();
+  }
+});
+
 test('the chapter, placement, language, baseline and permission govern a tab copy, even after another writer wins', async () => {
   const { installPostReadingDom } = await import('../../tests/post-reading-dom');
   const dom = installPostReadingDom();
@@ -997,7 +1068,10 @@ test('the chapter, placement, language, baseline and permission govern a tab cop
     expect(other.copy).toBeUndefined();
     expect(other.keep(chapter, false)).toBe(true);
     const third = { ...target, placement: { ...placement, occurrenceId: id(19) } };
-    expect(chapterTab(viewer, third, chapter, 'tab', storage).keep(chapter, false)).toBe(false);
+    const waiting = chapterTab(viewer, third, chapter, 'tab', storage);
+    expect(waiting.keep(chapter, false)).toBe(false);
+    other.clear();
+    expect(waiting.keep(chapter, false)).toBe(true);
     const raw = storage.getItem(chapterSlots[0])!;
     expect(setChapterRecovery(false)).toBe(true);
     expect(storage.getItem(chapterSlots[0])).toBeNull();

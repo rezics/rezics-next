@@ -21455,7 +21455,7 @@
   "studio_source_consent_unknown": "Der Erlaubnisstatus ist unbekannt. Du kannst nur eine während dieses Besuchs bestätigte Erlaubnis widerrufen.",
   "studio_tab_compare": "Mit früherem Text vergleichen",
   "studio_tab_conflict": "Dieser Tab enthält einen anderen Entwurf. Kopiere benötigte Stellen, bevor du ihn verwirfst. Danach ist die automatische Wiederherstellung wieder aktiv.",
-  "studio_tab_missing": "Keine Tab-Kopie",
+  "studio_tab_missing": "Wiederherstellung eingeschränkt",
   "studio_tab_privacy": "Pro Tab lassen sich zwei Kapitel acht Stunden lang wiederherstellen. Titel und Text samt verborgenen Stellen sind unverschlüsselt. Speichere einen Entwurf, um ihn im Konto zu behalten. Beim Ausschalten werden die Kopien in diesem Tab gelöscht.",
   "studio_tab_recover": "Ungespeicherte Kapitel im selben Tab wiederherstellen",
   "studio_tab_unavailable": "In diesem Tab lassen sich nicht alle Änderungen wiederherstellen. Speichere den Entwurf oder kopiere den Text, bevor du die Seite verlässt.",

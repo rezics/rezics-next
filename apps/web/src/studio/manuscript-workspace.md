@@ -741,8 +741,11 @@ After 750 ms without an edit, or when the page hides, the browser keeps up to tw
 chapters for eight hours each. Each record must fit in 1 MiB and round-trip without repairs.
 Hidden passages and eligible links are included. Attachments, interactive choices, uploads,
 unfinished snapshots, version copies and changes to subjects or licences cannot be recovered
-this way. Outline edits stay separate. If a copy fails, protect the text before leaving.
-An acknowledged save or deliberate discard clears the corresponding working copy.
+this way. Outline edits stay separate. If a later edit falls outside these limits, the last eligible
+text can still be compared without replacing the open version. It keeps its original expiry.
+If both spaces are full, the next checkpoint can use a space that has since cleared or expired.
+A different live copy stays intact. If a copy fails, protect the text before leaving.
+An acknowledged save or deliberate discard clears only that editor's working copy.
 
 This convenience cannot protect closing the tab, switching accounts or losing the device.
 **Save draft** still creates an account version. [Download a chapter backup](manuscript-contract.md#chapter-backup)
