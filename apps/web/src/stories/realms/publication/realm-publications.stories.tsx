@@ -1,5 +1,5 @@
 import type { PublicationPrepare, PublicationPresentation } from '../../../community/realm-publication-preparation';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { sessionQuery } from '../../../session/query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -98,6 +98,7 @@ function PublicationStory({ children, signedOut = false }: { children: ReactNode
 const sendUnavailable = async () => ({ kind: 'unavailable' as const });
 
 function BookShelves() {
+  const preparing = useRef(true);
   const book = subjects[0]!;
   return (
     <PublicationStory>
@@ -109,6 +110,14 @@ function BookShelves() {
             inventory: async (work, _signal, cursor) => {
               if (work !== book.id) return { kind: 'denied' };
               if (cursor !== undefined && cursor !== 'later-shelves') return { kind: 'stale' };
+              if (preparing.current) {
+                preparing.current = false;
+                return {
+                  kind: 'read',
+                  reader: 'story-viewer',
+                  value: { scope: 'same-home', allRealms: 'preparing', state: 'preparing' },
+                };
+              }
               return {
                 kind: 'read',
                 reader: 'story-viewer',
@@ -144,28 +153,34 @@ async function findBookShelves(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   const heading = m.realm_publication_same_home_heading();
   const shelf = within(await view.findByRole('region', { name: heading }));
-  await userEvent.click(shelf.getByRole('button', { name: m.realm_publication_same_home_read() }));
-  await expect(await shelf.findByText(m.realm_shelf_sparse({ shelf: heading }))).toBeVisible();
-  await expect(shelf.queryByText(m.realm_publication_same_home_empty())).toBeNull();
-  await userEvent.tab();
-  await expect(shelf.getByRole('button', { name: m.realm_publication_same_home_next() })).toHaveFocus();
-  return { view, shelf };
+  const destination = view.getByRole('textbox', { name: m.realm_publication_destination() });
+  return { view, shelf, destination };
 }
 
 export const BookSameHomeSparse: Story = {
   render: () => <BookShelves />,
   play: async ({ canvasElement }) => {
-    await findBookShelves(canvasElement);
+    const { view, shelf, destination } = await findBookShelves(canvasElement);
+    await userEvent.click(await shelf.findByRole('button', { name: m.search_collection_check_stop() }));
+    await userEvent.type(destination, 'another-realm');
+    await userEvent.click(shelf.getByRole('button', { name: m.search_collection_check_start() }));
+    const current = await shelf.findByRole('button', { name: realm.title }, { timeout: 6000 });
+    await expect(current).toBeEnabled();
+    await expect(current).toHaveFocus();
+    await expect(destination).toHaveValue('another-realm');
+    await expect(view.queryByRole('button', { name: m.realm_publication_withdraw() })).toBeNull();
+    await expect(shelf.queryByText(m.realm_publication_same_home_empty())).toBeNull();
   },
 };
 
 export const BookSameHomeReview: Story = {
   render: () => <BookShelves />,
   play: async ({ canvasElement }) => {
-    const { view, shelf } = await findBookShelves(canvasElement);
-    await userEvent.keyboard('{Enter}');
-    await expect(await shelf.findByRole('button', { name: realm.title })).toHaveFocus();
+    const { view, shelf, destination } = await findBookShelves(canvasElement);
+    const choice = await shelf.findByRole('button', { name: realm.title }, { timeout: 6000 });
+    await expect(destination).toHaveValue('');
     await expect(shelf.queryByRole('button', { name: m.realm_publication_same_home_next() })).toBeNull();
+    choice.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('button', { name: m.realm_publication_withdraw() })).toBeEnabled();
     await expect(view.getByRole('textbox', { name: m.realm_publication_destination() })).toHaveValue(realm.realmId);

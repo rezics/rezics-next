@@ -120,9 +120,13 @@ card returns focus to the stable region heading; replacing the source remounts i
   owner. Credentials remain owned by the existing session/command boundary.
 - **Page:** One planned native page per placed region, at most five rows on overview or twenty in a full view,
   plus at most one shared public author batch for ordinary rows per composition page. Context, reaction freshness and current watch baseline
-  come from that same page. A full view mounts at most twenty reaction controls and twenty watch controls. A sparse
-  page retains its native continuation without refill; explicit retry repeats the same opaque cursor. Projection
-  and cache subscriptions add zero session, media, activity, question, vote or per-card requests.
+  come from that same page. A full view mounts at most twenty reaction controls and twenty watch controls.
+  During the admitted view read, only the selected full Review or Discussion region can follow up to three
+  further empty windows. Keep its address, filters, first-page counts, themes and summary. Content supplies
+  fresh place and command advice for the visible rows. The first visible row ends the search for a page.
+  Failed reads retry the attempted cursor. Private followed reviews have the same three-skip limit in their
+  mounted history entry, with each step waiting for a visible, online visit. Projection and cache subscriptions
+  add zero session, media, activity, question, vote or per-card requests.
 - **Commands:** Each deliberate reaction change uses the existing exact thread target and one idempotency key; an
   unresolved change retains one intent and retries that same key. A watch toggle uses the one desired-state
   PUT/DELETE currently admitted by the page; an uncertain write retries the same desired state. A confirmed watch
@@ -152,7 +156,7 @@ card returns focus to the stable region heading; replacing the source remounts i
   Each native discussion retains at most one accepted answer with two UUIDs and up to 320 UTF-16 units of text.
   Native media admission inspects at most 32 supplied images within 32 KiB. Native authors retain only display name/handle (each ≤4096 units), presentation language ≤256 units, and one public count/source pair. One local observation UUID uses 36 ASCII characters. These maxima compose under the stricter JSON byte caps.
 - **Retained memory:** One raw accepted native window (at most 43,319,296 JSON bytes), one normalized window
-  (at most twenty × 48 KiB), one context/cursor, at most twenty distinct author keys, and at most 2560 JSON bytes
+  (at most twenty × 48 KiB), one context, requested and effective cursor, at most twenty distinct author keys, and at most 2560 JSON bytes
   of normalized action advice per region. Up to twenty pending reaction intents and twenty pending watch commands
   are retained, one of each per card; no command history or automatic retry queue is retained. Composition
   regions share the identity batch. Retirement retains no prior card subtree, cursor history or source registry.

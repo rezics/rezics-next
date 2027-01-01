@@ -17383,7 +17383,6 @@
   "realm_publication_same_home_empty": "No manageable placements were found in this partition. This does not cover other Realms.",
   "realm_publication_same_home_heading": "Manageable placements in this partition",
   "realm_publication_same_home_next": "Next page of shelves",
-  "realm_publication_same_home_read": "Find shelves in this partition",
   "realm_publication_same_home_unavailable": "This partial list is unavailable right now. Reading it again does not repeat any publication change.",
   "realm_publication_saved": "Published here.",
   "realm_publication_saving": "Saving publication…",

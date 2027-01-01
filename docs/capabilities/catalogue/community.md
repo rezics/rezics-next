@@ -41,6 +41,9 @@ review search and order. Keep the rating chart stable. Do not publish a count, t
 reader's follows. A single review could identify a private follow. Following implies neither friendship nor a
 library state. Keep the choice and continuation out of shared addresses and caches. Back repeats the private read
 for the same session and restores the review when still available. Switching off restores the ordinary window.
+When the selected review list has no visible results but offers another page, follow up to three empty
+windows in place. Keep the editorial summary and current controls. Stop at the first visible result,
+failed read or repeated position. Keep Next available if the bounded search still has a fresh position.
 
 ## Browse and narrow reviews
 

@@ -179,11 +179,15 @@ export const FollowingReturn: Story = {
     const canvas = within(context.canvasElement);
     const toggle = () => canvas.findByRole('button', { name: m.review_following() });
     const title = 'I missed the harbour bell';
-    const row = () => canvas.findByRole('link', { name: title });
+    const row = () => canvas.findByRole('link', { name: title }, { timeout: 5000 });
+    await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: m.subject_review_editorial() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
     await expect(canvas.queryByRole('link', { name: title })).toBeNull();
     (await toggle()).focus();
     await userEvent.keyboard('{Enter}');
     await expect(await row()).toBeVisible();
+    await expect(await row()).not.toHaveAttribute('href', expect.stringContaining('book-window-'));
     await expect(
       context.canvasElement.querySelector('[data-slot="review-themes"], [data-slot="book-review-window"]'),
     ).toBeNull();
@@ -203,6 +207,10 @@ export const FollowingReturn: Story = {
       const bottom = bounds?.height ? bounds.top : window.innerHeight;
       expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
     });
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName(2) }));
+    await expect(await canvas.findByRole('link', { name: 'Every borrowed day has a cost' })).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName('previous') }));
+    await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
   },
 };
 

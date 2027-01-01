@@ -43,9 +43,9 @@ test('same-home placement read is private and cannot silently become anonymous',
 
 test('preparing remains explicit and conflicting scope, partial items or malformed authority fail closed', async () => {
   const signal = new AbortController().signal;
-  const read = (body: object, status = 200) =>
+  const read = (body: object, status = 200, headers: HeadersInit = {}) =>
     readBookRealmHome(
-      (() => Promise.resolve(Response.json(body, { status }))) as typeof fetch,
+      (() => Promise.resolve(Response.json(body, { status, headers }))) as typeof fetch,
       work,
       origin,
       'Bearer fixture',
@@ -55,6 +55,9 @@ test('preparing remains explicit and conflicting scope, partial items or malform
     );
   const preparing = { ...nativeScope, state: 'preparing' };
   expect(await read(preparing)).toEqual({ kind: 'read', reader, value: preparing });
+  const before = Date.now();
+  const advised = await read(preparing, 202, { 'Retry-After': '95' });
+  expect(advised.kind === 'read' && advised.retryAt).toBeGreaterThanOrEqual(before + 95_000);
   expect(await read({ ...preparing, items: [] })).toEqual({ kind: 'unavailable' });
   expect(await read({ ...nativeScope, allRealms: 'ready', state: 'ready', items: [], next: null })).toEqual({
     kind: 'unavailable',
