@@ -2,6 +2,7 @@ import { ZONE_HISTORY_EVENT_TYPES } from '../history/contract/index.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
+  CREDIT_HOLDER_REFRESH,
   IDENTITY_EPOCH_BOOTSTRAP,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
   IDENTITY_RATING_REPAIR_CHECKPOINT,
@@ -28,6 +29,7 @@ export function semanticLocatorTypes(): string[] {
         !type.startsWith('com.rezics.semantic.erasure.') &&
         // These Source commands only schedule delivery. The receiving commands
         // still have locator coverage for any work committed by the receiver.
+        type !== CREDIT_HOLDER_REFRESH &&
         type !== IDENTITY_RATING_REPAIR_CHECKPOINT &&
         type !== CANONICAL_GENERATION_COMMITTED &&
         type !== CANONICAL_GENERATION_CONTINUATION,

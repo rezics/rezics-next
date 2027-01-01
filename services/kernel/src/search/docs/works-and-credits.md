@@ -167,8 +167,9 @@ holder once per page and home. This deliberately includes non-credit links.
 A late installation at a target with a security revision also nominates
 the holder during the existing exact install check.
 
-Each home records an empty `com.rezics.search.credit-holder-refresh.v1`
-event with the holder as its subject. Both indexes reopen current Source
+The [Semantic link receiver](../../semantic/docs/links.md#receiver-ownership)
+records one `com.rezics.semantic.links.holder-refresh.v1` notice per touched home
+and page. Both indexes check the holder addresses and reopen current Source
 at the new home floor. A refresh alone never starts another reverse walk.
 No name, creator identity or permission is copied into the notice. A repeated
 delivery can entail another write. Score and count by document identity,
