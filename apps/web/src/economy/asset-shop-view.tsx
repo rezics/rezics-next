@@ -450,6 +450,7 @@ export function AssetShop({
                         <ShopReceipt
                           key={order.orderId + ':' + order.revision + ':' + order.downloadable}
                           order={order}
+                          offers={page.offers}
                           peers={receiptIds}
                           locale={locale}
                           asset={page.assetId}

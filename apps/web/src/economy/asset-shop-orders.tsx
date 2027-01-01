@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { previewTool } from '../features/asset-tools/catalogue';
 import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
+import { economyHref } from './address';
 import { WalletReceiptLink } from './wallet-receipt-link';
 import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from './amount';
 import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder, type ShopPage } from './asset-shop';
@@ -215,8 +216,16 @@ export function MatchingOrders({
   );
 }
 
+/** A returned dependency can also be reached through a shared child or a cycle. */
+export function affectedOffers(offers: ShopPage['offers'], id: string) {
+  const seen = new Set([id]);
+  for (const child of seen) for (const offer of offers) if (offer.requires.includes(child)) seen.add(offer.id);
+  return offers.filter((offer) => offer.id !== id && offer.owned && seen.has(offer.id));
+}
+
 export function ShopReceipt({
   order,
+  offers,
   peers,
   locale,
   asset,
@@ -228,6 +237,7 @@ export function ShopReceipt({
   opening,
 }: {
   order: ShopOrder;
+  offers: ShopPage['offers'];
   peers: readonly string[];
   locale: string;
   asset: string;
@@ -253,6 +263,12 @@ export function ShopReceipt({
     if (!opening || !canDownload) setPreview(undefined);
     else if (preview) previewBox.current?.focus();
   }, [opening, canDownload, preview]);
+  const affected =
+    seller ||
+    (decision !== 'refund' && order.status !== 'refunded') ||
+    (order.status === 'refunded' && offers.some((current) => current.id === offer.id && current.owned))
+      ? []
+      : affectedOffers(offers, offer.id);
   const refund = m.economy_shop_refund({ amount: units(String(remaining)) });
   return (
     <li className="space-y-3 py-4">
@@ -341,6 +357,28 @@ export function ShopReceipt({
         </div>
       )}
       {!seller && !order.downloadable && order.status !== 'refunded' && <p>{m.economy_shop_unavailable()}</p>}
+      {affected.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p>{m.economy_shop_affected()}</p>
+          <ul className="list-disc ps-5">
+            {affected.map((item) => (
+              <li key={item.id}>
+                <a
+                  className="ui-touch-target underline underline-offset-4"
+                  href={
+                    economyHref(locale, {
+                      kind: 'wallet',
+                      search: { shopSubject: item.targetId, shopOffer: item.id, shopStamp: item.stamp },
+                    }) + '#wallet-shop'
+                  }
+                >
+                  {item.title} · {item.version} · {item.license.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {order.status === 'held' && !seller && admission.decide && (
         <div className="space-y-2">
           <p className="text-sm">{m.economy_shop_policy()}</p>

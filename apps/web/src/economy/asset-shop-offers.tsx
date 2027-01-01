@@ -211,6 +211,8 @@ export function ShopOffers({
   const matching = filterShopOffers(page.offers, filter);
   const exact = pinned ? matching.find((offer) => offer.id === shopOffer && offer.targetId === shopSubject) : null;
   const visible = pinned ? (exact ? [exact] : []) : matching;
+  const selectable = (offer: Offer) => (offer.owned ? offer.requires.length > 0 : offer.active);
+  const checkingRequirements = page.offers.some((offer) => offer.owned && ids.includes(offer.id));
   const [accepted, setAccepted] = useState<ShopQuote | null>(null);
   const id = useId();
   const units = (value: string) => formatEconomyAmount(locale, value, page.scale);
@@ -218,7 +220,10 @@ export function ShopOffers({
     const lines = page.assetId === quote.assetId ? reviewedLines(page, quote, ids) : null;
     return (
       <div className="space-y-4">
-        <h3 className="font-semibold">{m.economy_review_purchase()}</h3>
+        <h3 className="font-semibold">
+          {checkingRequirements ? m.economy_shop_check_requirements() : m.economy_review_purchase()}
+        </h3>
+        {checkingRequirements && <p className="text-sm">{m.economy_shop_missing_price()}</p>}
         {lines ? (
           <>
             <ul className="divide-y">
@@ -408,7 +413,7 @@ export function ShopOffers({
           return (
             <li className="space-y-2 py-3" key={offer.stamp}>
               <div className="flex flex-wrap items-baseline justify-between gap-2 font-semibold">
-                {!seller && canEdit && offer.active && !offer.owned ? (
+                {!seller && canEdit && selectable(offer) ? (
                   <FieldLabel className="font-semibold" htmlFor={id + '-offer-' + offer.id}>
                     <Checkbox
                       id={id + '-offer-' + offer.id}
@@ -418,7 +423,12 @@ export function ShopOffers({
                         setIds(value ? [...ids, offer.id] : ids.filter((id) => id !== offer.id))
                       }
                     />
-                    {title}
+                    <span>
+                      {title}
+                      {offer.owned && (
+                        <span className="block text-sm font-normal">{m.economy_shop_check_requirements()}</span>
+                      )}
+                    </span>
                   </FieldLabel>
                 ) : (
                   title
@@ -450,7 +460,7 @@ export function ShopOffers({
           );
         })}
       </ul>
-      {!seller && canEdit && (ids.length > 0 || visible.some((offer) => offer.active && !offer.owned)) && (
+      {!seller && canEdit && (ids.length > 0 || visible.some(selectable)) && (
         <div className="space-y-2">
           {ids.length > 0 && (
             <p className="text-sm">
@@ -478,7 +488,8 @@ export function ShopOffers({
                 preview(ids, code);
               }}
             >
-              {m.economy_review_purchase()} ({ids.length}/8)
+              {checkingRequirements ? m.economy_shop_check_requirements() : m.economy_review_purchase()} ({ids.length}
+              /8)
             </Button>
           </div>
           {!validCode && <p className="text-sm">{m.economy_shop_code_help()}</p>}

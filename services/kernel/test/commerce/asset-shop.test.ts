@@ -235,8 +235,14 @@ test('the buyer receives only the discounted payment back and a returned item do
   ).rejects.toThrow();
   await shop.commit(buyer(), 'refund', { kind: 'refund', orderId, revision });
   expect(await balance()).toMatchObject({ value: { available: '748' } });
-  expect((await shop.quote(buyer(), ids)).total).toBe('120');
+  const replacement = await shop.quote(buyer(), ids);
+  expect(replacement.total).toBe('120');
+  expect(replacement.lines.filter((line) => !line.owned)).toMatchObject([{ id: 'quay-locale', units: '120' }]);
   await expect(shop.quote(buyer(), ids, code)).rejects.toMatchObject({ code: 'conflict' });
+  const restored = await shop.commit(buyer(), 'restore', { ids, quote: replacement.quote, acceptTerms: true });
+  expect(restored.orders).toHaveLength(1);
+  expect((await shop.quote(buyer(), ids)).total).toBe('0');
+  expect(await balance()).toMatchObject({ value: { available: '628' } });
 });
 
 test('changing a listing schedule invalidates the discounted review even when list price is unchanged', async () => {

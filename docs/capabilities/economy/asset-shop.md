@@ -40,6 +40,13 @@ settle for a combined 300. The sample fee takes 30 and the 70/30 creator split p
 The buyer has 700. Each prerequisite has its own terms and refund decision. The refunded sound loses
 download access even though the separate kit order remains valid.
 
+The refund confirmation and returned receipt link back to affected owned offers in the current
+catalogue. Select **Check requirements** on the retained kit to quote it again. Existing licences
+stay at zero and shared dependencies appear once. A previous promotion can be exhausted. For
+example, the locale in a 360-unit kit with a 10% discount refunds 108 and costs 120 to replace at
+list price. The buyer must accept fresh terms before checkout. A zero total needs no purchase.
+This checks licences only. It makes no claim about installed files or whether a game can start.
+
 ### Try a creator submission and two discounts
 
 From `services/kernel`, run the campaign variant in another new directory.
