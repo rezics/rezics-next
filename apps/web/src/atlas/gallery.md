@@ -62,6 +62,7 @@ reader access to all releases. Retirement also stops editing and copying. Restor
 to private use. Publish again to share it.
 
 Each confirmation uses the publication version returned with the reviewed selection. After a change
-the page reads the selection again before offering more actions. If a request fails, retry the read
-or open the current version to review changes. A change of visitor, locale or reading scope discards
+the page reads the selection again before offering more actions. After a conflict or interrupted
+change, an older selection shows its differences from the current working version if you still
+have editing access. A failed read offers Retry. A change of visitor, locale or reading scope discards
 previous results. A denied read removes the affected content, history and actions together.
