@@ -5617,6 +5617,8 @@
   "economy_shop_training": "Entraînement de modèles autorisé",
   "economy_shop_unavailable": "Impossible de récupérer ou de vérifier ce fichier. Actualisez vos achats et réessayez.",
   "economy_shop_unlisted": "Hors vente",
+  "economy_shop_compare_variants": "Comparer les licences de cette version",
+  "economy_shop_selection_changed": "Cette offre a changé ou est indisponible. Vérifiez les conditions et le prix avant d’acheter.",
   "economy_shop_withdraw_warning": "Retirer cette proposition ? Les envois et la vérification prendront fin. La boutique de test conserve les fichiers déposés sans date de suppression automatique. Les offres et achats existants restent inchangés.",
   "economy_side": "Sens",
   "economy_source_confirmed": "Les données recevables de la source ont confirmé le résultat.",

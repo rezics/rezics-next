@@ -5617,6 +5617,8 @@
   "economy_shop_training": "Modelltraining erlaubt",
   "economy_shop_unavailable": "Datei konnte nicht abgerufen oder geprüft werden. Aktualisiere deine Käufe und versuche es erneut.",
   "economy_shop_unlisted": "Nicht gelistet",
+  "economy_shop_compare_variants": "Lizenzen dieser Version vergleichen",
+  "economy_shop_selection_changed": "Dieses Angebot wurde geändert oder ist nicht verfügbar. Prüfe vor dem Kauf die aktuellen Bedingungen und den Preis.",
   "economy_shop_withdraw_warning": "Einreichung zurückziehen? Upload und Prüfung enden. Der Testshop behält die bereitgestellten Dateien ohne automatischen Löschtermin. Bestehende Angebote und Käufe bleiben unverändert.",
   "economy_side": "Seite",
   "economy_source_confirmed": "Daten aus zulässigen Quellen bestätigen das Ergebnis.",

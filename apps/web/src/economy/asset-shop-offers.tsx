@@ -176,6 +176,8 @@ export function BuyerTerms({
 export function ShopOffers({
   page,
   shopSubject,
+  shopOffer,
+  shopStamp,
   orderHistory,
   locale,
   seller,
@@ -186,6 +188,8 @@ export function ShopOffers({
 }: {
   page: ShopPage;
   shopSubject: string | undefined;
+  shopOffer?: string | undefined;
+  shopStamp?: string | undefined;
   orderHistory: (offer: Offer) => ReactNode;
   locale: string;
   seller: boolean;
@@ -203,7 +207,10 @@ export function ShopOffers({
   });
   const [code, setCode] = useState('');
   const validCode = !code || shopCode.test(code);
-  const visible = filterShopOffers(page.offers, filter);
+  const [pinned, setPinned] = useState(Boolean(shopSubject && shopOffer && shopStamp));
+  const matching = filterShopOffers(page.offers, filter);
+  const exact = pinned ? matching.find((offer) => offer.id === shopOffer && offer.targetId === shopSubject) : null;
+  const visible = pinned ? (exact ? [exact] : []) : matching;
   const [accepted, setAccepted] = useState<ShopQuote | null>(null);
   const id = useId();
   const units = (value: string) => formatEconomyAmount(locale, value, page.scale);
@@ -316,59 +323,70 @@ export function ShopOffers({
   return (
     <>
       {shopSubject && <p className="text-sm">{catalogueLink(locale, shopSubject, m.economy_shop_origin())}</p>}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-auto space-y-1">
-          <FieldLabel htmlFor={id + '-find'}>{m.economy_shop_search()}</FieldLabel>
-          <Input
-            id={id + '-find'}
-            type="search"
-            maxLength={144}
-            value={filter.query}
-            onChange={(event) => setFilter({ ...filter, query: event.currentTarget.value })}
-          />
-        </div>
-        <div className="min-w-0">
-          <ChoiceField<ShopFilter['kind']>
-            label={m.home_kind_label()}
-            value={filter.kind}
-            onValueChange={(kind) => setFilter({ ...filter, kind })}
-            items={[
-              { value: '', label: m.home_kind_all() },
-              ...(Object.keys(kinds) as Offer['kind'][]).map((value) => ({ value, label: kinds[value]() })),
-            ]}
-          />
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <FieldLabel htmlFor={id + '-commercial'}>
-          <Checkbox
-            id={id + '-commercial'}
-            checked={filter.commercial}
-            onCheckedChange={(next) => setFilter({ ...filter, commercial: next === true })}
-          />
-          {m.economy_shop_commercial()}
-        </FieldLabel>
-        {!seller && (
-          <FieldLabel htmlFor={id + '-owned'}>
-            <Checkbox
-              id={id + '-owned'}
-              checked={filter.owned}
-              onCheckedChange={(next) => setFilter({ ...filter, owned: next === true })}
-            />
-            {m.economy_shop_owned()}
-          </FieldLabel>
-        )}
-        {(filter.kind || filter.owned || filter.commercial || filter.query) && (
-          <Button
-            size="sm"
-            className="ui-control-sm"
-            variant="ghost"
-            onClick={() => setFilter({ query: '', kind: '', owned: false, commercial: false })}
-          >
-            {m.refinement_clear()}
+      {pinned ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {exact?.stamp !== shopStamp && <p role="status">{m.economy_shop_selection_changed()}</p>}
+          <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => setPinned(false)}>
+            {m.economy_shop_compare_variants()}
           </Button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-auto space-y-1">
+              <FieldLabel htmlFor={id + '-find'}>{m.economy_shop_search()}</FieldLabel>
+              <Input
+                id={id + '-find'}
+                type="search"
+                maxLength={144}
+                value={filter.query}
+                onChange={(event) => setFilter({ ...filter, query: event.currentTarget.value })}
+              />
+            </div>
+            <div className="min-w-0">
+              <ChoiceField<ShopFilter['kind']>
+                label={m.home_kind_label()}
+                value={filter.kind}
+                onValueChange={(kind) => setFilter({ ...filter, kind })}
+                items={[
+                  { value: '', label: m.home_kind_all() },
+                  ...(Object.keys(kinds) as Offer['kind'][]).map((value) => ({ value, label: kinds[value]() })),
+                ]}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <FieldLabel htmlFor={id + '-commercial'}>
+              <Checkbox
+                id={id + '-commercial'}
+                checked={filter.commercial}
+                onCheckedChange={(next) => setFilter({ ...filter, commercial: next === true })}
+              />
+              {m.economy_shop_commercial()}
+            </FieldLabel>
+            {!seller && (
+              <FieldLabel htmlFor={id + '-owned'}>
+                <Checkbox
+                  id={id + '-owned'}
+                  checked={filter.owned}
+                  onCheckedChange={(next) => setFilter({ ...filter, owned: next === true })}
+                />
+                {m.economy_shop_owned()}
+              </FieldLabel>
+            )}
+            {(filter.kind || filter.owned || filter.commercial || filter.query) && (
+              <Button
+                size="sm"
+                className="ui-control-sm"
+                variant="ghost"
+                onClick={() => setFilter({ query: '', kind: '', owned: false, commercial: false })}
+              >
+                {m.refinement_clear()}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
       {seller && (
         <p className="text-sm">
           {m.economy_shop_fee({
@@ -378,7 +396,7 @@ export function ShopOffers({
           })}
         </p>
       )}
-      {!visible.length && <p role="status">{m.economy_no_listings()}</p>}
+      {!pinned && !visible.length && <p role="status">{m.economy_no_listings()}</p>}
       <ul className="divide-y">
         {visible.map((offer) => {
           const title = (
@@ -432,7 +450,7 @@ export function ShopOffers({
           );
         })}
       </ul>
-      {!seller && canEdit && (
+      {!seller && canEdit && (ids.length > 0 || visible.some((offer) => offer.active && !offer.owned)) && (
         <div className="space-y-2">
           {ids.length > 0 && (
             <p className="text-sm">

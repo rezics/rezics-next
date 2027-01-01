@@ -5617,6 +5617,8 @@
   "economy_shop_training": "Entrenamiento de modelos permitido",
   "economy_shop_unavailable": "No se pudo obtener o verificar el archivo. Actualiza tus compras e inténtalo de nuevo.",
   "economy_shop_unlisted": "Sin publicar",
+  "economy_shop_compare_variants": "Comparar licencias de esta versión",
+  "economy_shop_selection_changed": "Esta oferta ha cambiado o no está disponible. Revisa las condiciones y el precio antes de comprar.",
   "economy_shop_withdraw_warning": "¿Retirar esta propuesta? Se detendrán las subidas y la revisión. La tienda de prueba conserva los archivos sin fecha de eliminación automática. Las ofertas y compras anteriores no cambian.",
   "economy_side": "Opción",
   "economy_source_confirmed": "Los datos válidos de la fuente confirmaron el resultado.",

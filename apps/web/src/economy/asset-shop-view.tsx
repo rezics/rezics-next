@@ -143,6 +143,8 @@ export function AssetShop({
   AccountPicker,
   admission,
   shopSubject,
+  shopOffer,
+  shopStamp,
   subject,
   locale,
   request,
@@ -151,6 +153,8 @@ export function AssetShop({
 }: ShopCreatorPicker & {
   admission: ShopAdmission;
   shopSubject: string | undefined;
+  shopOffer?: string | undefined;
+  shopStamp?: string | undefined;
   subject: string;
   locale: string;
   request: (request: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
@@ -478,6 +482,8 @@ export function AssetShop({
                     <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
                   )}
                   shopSubject={selling ? undefined : shopSubject}
+                  shopOffer={selling ? undefined : shopOffer}
+                  shopStamp={selling ? undefined : shopStamp}
                   locale={locale}
                   seller={selling}
                   canEdit={!retained && (selling ? admission.listing : admission.buy)}

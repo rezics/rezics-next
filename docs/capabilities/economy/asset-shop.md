@@ -123,7 +123,9 @@ only the actions needed by the caller.
 Admitted buyers can follow a global Catalogue Subject into Wallet. The
 `shopSubject` query matches the exact product or target UUID. A shared title or file is
 insufficient. Configure approved offers with actual Subject IDs to see those matches. Inventory
-stays private and the link does not place an order.
+stays private and the link does not place an order. A Library offer link also carries the exact
+target, `shopOffer` and `shopStamp`. Wallet checks that target and offer against its fresh buyer
+read. A changed stamp calls for a new review. Other licences appear only on explicit comparison.
 
 | Job | Actions |
 | --- | --- |
