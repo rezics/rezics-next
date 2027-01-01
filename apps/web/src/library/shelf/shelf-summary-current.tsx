@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { createContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import type { ShelfOrigin } from './personal-shelf-origin';
@@ -6,7 +7,7 @@ import { shelfSummaryObservation, type ShelfSummaryState } from './shelf-summary
 
 export const ShelfSummaryAcknowledgement = createContext<(() => void) | undefined>(undefined);
 const denied: ShelfSummaryState = { state: 'denied' };
-const preparing: ShelfSummaryState = { state: 'preparing' };
+const preparing: ShelfSummaryState = { state: 'loading' };
 
 /** Shares Entry-list admission with the route; progress authority never owns summary counts. */
 export function useShelfSummaryCurrent(
@@ -35,6 +36,9 @@ export function useShelfSummaryCurrent(
   useEffect(() => {
     if (hydrated) void observation.start();
   }, [hydrated, observation]);
+  useVisibleRead(page, hydrated && page.state === 'stale' && observation.admitted() ? 200 : null, () => {
+    if (observation.snapshot() === page) void observation.refresh();
+  });
   return {
     page: !hydrated ? preparing : observation.admitted() ? page : denied,
     retry: observation.refresh,

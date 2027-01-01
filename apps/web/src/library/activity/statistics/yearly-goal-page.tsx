@@ -65,12 +65,13 @@ export type YearlyGoalPageApi = {
 };
 
 type Loaded = { state: 'loading' } | YearlyGoalReadResult;
+type ReviewReason = 'stale' | 'key-conflict' | 'erased' | 'invalid';
 type Operation =
   | null
   | 'sending'
   | 'refreshing'
   | 'review'
-  | Exclude<YearlyGoalWriteResult['state'], 'applied' | 'retired'>;
+  | Exclude<YearlyGoalWriteResult['state'], 'applied' | 'retired' | ReviewReason>;
 type PendingIntent = { command: YearlyGoalCommand; sender: YearlyGoalPageApi['write'] };
 type FocusDestination = 'edit-input' | 'edit-action' | 'clear-action' | 'clear-confirm' | 'result';
 type FocusRequest = {
@@ -145,6 +146,7 @@ function YearlyGoalScreen({
   const [pending, setPending] = useState<PendingIntent>();
   const [operation, setOperation] = useState<Operation>(null);
   const [acknowledged, setAcknowledged] = useState<number | null>();
+  const [reviewReason, setReviewReason] = useState<ReviewReason>();
   const generation = useRef(0);
   const inFlight = useRef(false);
   const unresolved = useRef<PendingIntent | undefined>(undefined);
@@ -156,7 +158,6 @@ function YearlyGoalScreen({
   const clearActionRef = useRef<HTMLButtonElement>(null);
   const clearConfirmRef = useRef<HTMLButtonElement>(null);
   const targetResultRef = useRef<HTMLParagraphElement>(null);
-  const refreshActionRef = useRef<HTMLButtonElement>(null);
   const retryExactRef = useRef<HTMLButtonElement>(null);
   const readbackRetryRef = useRef<HTMLButtonElement>(null);
   const resultStatusRef = useRef<HTMLParagraphElement>(null);
@@ -179,15 +180,12 @@ function YearlyGoalScreen({
   function resultFocusTarget(): HTMLElement | null | 'wait' {
     if (busy || loaded.state === 'loading') return 'wait';
     if (operation === 'uncertain') return retryExactRef.current;
-    if (operation === 'stale') return refreshActionRef.current;
     if (operation === 'review') {
       if (mode === 'edit') return editInputRef.current;
       if (mode === 'clear') return clearConfirmRef.current;
     }
     if (operation === 'denied') return resultStatusRef.current;
-    if (operation === 'invalid') return readbackRetryRef.current ?? resultStatusRef.current;
-    if (operation === 'unavailable' || operation === 'key-conflict' || operation === 'erased')
-      return readbackRetryRef.current ?? resultStatusRef.current;
+    if (operation === 'unavailable') return readbackRetryRef.current ?? resultStatusRef.current;
     if (loaded.state === 'ready') return targetResultRef.current;
     return resultStatusRef.current;
   }
@@ -261,9 +259,9 @@ function YearlyGoalScreen({
 
   useLoadingFeedback(operation === 'refreshing');
 
-  async function refreshCurrent(purpose: 'conflict' | 'manual' | 'readback') {
+  async function refreshCurrent(purpose: 'manual' | 'readback', afterWrite?: ReviewReason) {
     if (!api || year === undefined || !live() || inFlight.current || unresolved.current) return;
-    requestFocus('result');
+    if (!afterWrite) requestFocus('result');
     inFlight.current = true;
     const current = generation.current;
     setOperation('refreshing');
@@ -276,15 +274,18 @@ function YearlyGoalScreen({
       setOperation(null);
       return;
     }
-    setOperation(
-      result.state === 'ready'
-        ? purpose === 'conflict' || mode !== 'view'
-          ? 'review'
-          : null
-        : purpose === 'conflict'
-          ? 'stale'
-          : 'unavailable',
-    );
+    if (result.state !== 'ready') {
+      setOperation('unavailable');
+      return;
+    }
+    const target = result.value.target;
+    const canReview =
+      afterWrite !== 'erased' &&
+      target.state !== 'unavailable' &&
+      ((mode === 'edit' && result.value.viewer.actions.editTarget.allowed) ||
+        (mode === 'clear' && target.state === 'set' && result.value.viewer.actions.clearTarget.allowed));
+    if (!canReview) setMode('view');
+    setOperation(canReview ? 'review' : null);
   }
 
   async function send(intent: PendingIntent) {
@@ -324,6 +325,18 @@ function YearlyGoalScreen({
     }
     unresolved.current = undefined;
     setPending(undefined);
+    if (
+      result.state === 'stale' ||
+      result.state === 'invalid' ||
+      result.state === 'key-conflict' ||
+      result.state === 'erased'
+    ) {
+      // Resolve the current revision without resubmitting the proposal or recapturing moved focus.
+      setReviewReason(result.state);
+      if (result.state === 'erased') setMode('view');
+      await refreshCurrent('readback', result.state);
+      return;
+    }
     setOperation(result.state === 'retired' ? null : result.state);
   }
 
@@ -350,6 +363,7 @@ function YearlyGoalScreen({
     const intent = { command, sender: api.write.bind(api) };
     unresolved.current = intent;
     setAcknowledged(undefined);
+    setReviewReason(undefined);
     requestFocus('result');
     void send(intent);
   }
@@ -370,6 +384,7 @@ function YearlyGoalScreen({
   function beginEdit() {
     if (!snapshot || !live() || inFlight.current || unresolved.current) return;
     setAcknowledged(undefined);
+    setReviewReason(undefined);
     setDraft(snapshot.target.state === 'set' ? formatGoalTarget(metric, snapshot.target.target) : '');
     setOperation(null);
     setInvalidTarget(false);
@@ -379,6 +394,8 @@ function YearlyGoalScreen({
 
   function cancel() {
     if (!live() || inFlight.current || unresolved.current) return;
+    setReviewReason(undefined);
+    setOperation(null);
     requestFocus(mode === 'edit' ? 'edit-action' : 'clear-action');
     setMode('view');
   }
@@ -386,6 +403,7 @@ function YearlyGoalScreen({
   function beginClear() {
     if (!live() || inFlight.current || unresolved.current) return;
     setAcknowledged(undefined);
+    setReviewReason(undefined);
     requestFocus('clear-confirm');
     setMode('clear');
   }
@@ -593,6 +611,7 @@ function YearlyGoalScreen({
                           onChange={(event) => {
                             setDraft(event.currentTarget.value);
                             if (invalidTarget) setInvalidTarget(false);
+                            if (reviewReason === 'invalid') setReviewReason(undefined);
                           }}
                           aria-invalid={invalidTarget || undefined}
                           aria-describedby={
@@ -681,22 +700,16 @@ function YearlyGoalScreen({
                 </>
               ) : null}
               {busy && loaded.state !== 'loading' ? <p role="status">{m.library_yearly_goal_loading()}</p> : null}
-              {operation === 'key-conflict' ? <p role="alert">{m.library_yearly_goal_key_conflict()}</p> : null}
-              {operation === 'erased' ? <p role="status">{m.library_yearly_goal_receipt_erased()}</p> : null}
-              {operation === 'invalid' ? <p role="alert">{invalidMessage}</p> : null}
-              {operation === 'stale' ? (
-                <div className="space-y-3" role="alert">
-                  <p>{m.library_yearly_goal_stale()}</p>
-                  <Button
-                    variant="outline"
-                    ref={refreshActionRef}
-                    type="button"
-                    className={actionClass}
-                    onClick={() => void refreshCurrent('conflict')}
-                  >
-                    {m.library_yearly_goal_refresh()}
-                  </Button>
-                </div>
+              {reviewReason && loaded.state !== 'denied' && loaded.state !== 'retired' ? (
+                <p role={reviewReason === 'erased' ? 'status' : 'alert'}>
+                  {reviewReason === 'key-conflict'
+                    ? m.library_yearly_goal_key_conflict()
+                    : reviewReason === 'erased'
+                      ? m.library_yearly_goal_receipt_erased()
+                      : reviewReason === 'invalid'
+                        ? invalidMessage
+                        : m.library_yearly_goal_stale()}
+                </p>
               ) : null}
               {operation === 'uncertain' ? (
                 <div className="space-y-3" role="alert">
@@ -712,7 +725,7 @@ function YearlyGoalScreen({
                   </Button>
                 </div>
               ) : null}
-              {['unavailable', 'key-conflict', 'erased', 'invalid'].includes(operation ?? '') ? (
+              {operation === 'unavailable' ? (
                 <Button
                   variant="outline"
                   ref={readbackRetryRef}

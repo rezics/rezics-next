@@ -826,7 +826,12 @@ export function useShelfRows(
         }
       }
       const applied = result.outcomes.some((outcome) => outcome.state === 'applied');
-      if (applied && !review.outcomes.some((outcome) => outcome.state === 'applied')) summaryAcknowledged?.();
+      if (
+        applied &&
+        result.outcomes.filter((outcome) => outcome.state === 'applied').length >
+          review.outcomes.filter((outcome) => outcome.state === 'applied').length
+      )
+        summaryAcknowledged?.();
       const currentShelf = applied || result.outcomes.some((outcome) => outcome.state === 'conflict');
       const phase =
         returnPhase === 'uncertain' ? 'uncertain' : result.operation.phase === 'preview' ? 'ready' : 'complete';

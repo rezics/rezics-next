@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -30,6 +31,18 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
   const [ids, setIds] = useState<string[]>([]);
   const locked = snap.busy || snap.pending;
   const mapped = subject !== '' && subject === snap.mappedSubject;
+  const [attempted, setAttempted] = useState('');
+  function loadProfile() {
+    if (!subject || locked || mapped || snap.cancelled) return;
+    setAttempted(subject);
+    void journey.mapSubject(subject);
+  }
+  // SubjectDestination emits only an exact pasted address, ID or chosen search result.
+  useVisibleRead(
+    subject,
+    subject && !locked && !mapped && !snap.cancelled && attempted !== subject ? 200 : null,
+    loadProfile,
+  );
   const pairs = mapped
     ? (snap.choices?.flatMap((choice) => choice.units.map((unit) => ({ mode: choice.mode, ...unit }))) ?? [])
     : [];
@@ -95,22 +108,14 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
           }))}
         />
       ) : null}
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPair('');
-          setAdditional({});
-          setIds([]);
-          void journey.mapSubject(subject);
-        }}
-      >
+      <div className="space-y-3">
         <SubjectDestination
           required
           disabled={locked}
           value={subject}
           label={m.library_copy_edition()}
           onChange={(next) => {
+            setAttempted('');
             setSubject(next);
             setPair('');
             setAdditional({});
@@ -118,10 +123,12 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
             journey.invalidateMapping();
           }}
         />
-        <Button type="submit" variant="outline" className={action} disabled={locked}>
-          {m.library_archive_progress_profile()}
-        </Button>
-      </form>
+        {subject && !mapped && attempted === subject && !locked ? (
+          <Button type="button" variant="outline" className={action} onClick={loadProfile}>
+            {m.library_archive_progress_profile()}
+          </Button>
+        ) : null}
+      </div>
       {mapped ? (
         <>
           {!pairs.length ? (

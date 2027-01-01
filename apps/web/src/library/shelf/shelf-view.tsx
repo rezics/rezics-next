@@ -49,8 +49,19 @@ import {
   ListChecksIcon,
   LockKeyholeIcon,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { shelfCover } from './shelf-cover';
+import { ShelfSummaryAcknowledgement } from './shelf-summary-current';
 import { m } from '../../paraglide/messages.js';
 import { useShelfDestination } from './shelf-destination';
 import { libraryEntryStateWrite, type LibraryEntryStateRead, type PersonalLibraryEntry } from './entries-read';
@@ -1255,8 +1266,12 @@ export function ShelfEntries(props: ShelfEntriesProps) {
     });
   }
   const sourceGeneration = source.generation;
+  const summaryAcknowledged = useContext(ShelfSummaryAcknowledgement);
   const onBulkRemovalLanded = (targets: readonly ShelfRemovalIdentity[]) => {
     if (source.generation !== sourceGeneration || !source.active || !(latest.current?.() ?? true)) return;
+    if (targets.some((target) => !source.landedEntries.some((known) => known.removeKey === target.removeKey))) {
+      summaryAcknowledged?.();
+    }
     setSource((current) => {
       if (current.generation !== sourceGeneration || !current.active) return current;
       const known = new Set(

@@ -289,11 +289,9 @@ export const PopulatedReview: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_archive_present_review_complete())).toBeVisible();
     const confirm = canvas.getByRole('button', { name: m.library_archive_progress_confirm() });
-    await expect(confirm).toBeDisabled();
     const exact = await openResourceDetails(canvasElement, m.library_archive_progress_exact());
     await expect(exact.getByRole('heading', { name: m.library_archive_progress_exact() })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_progress_consent() }));
     await expect(confirm).toBeEnabled();
   },
 };
@@ -329,7 +327,6 @@ export const SparseContinuation: Story = {
     const subject = canvas.getByRole('combobox', { name: m.library_copy_edition() });
     await userEvent.type(subject, subjectId);
     await userEvent.tab();
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_archive_progress_profile() }));
     await userEvent.click(await canvas.findByRole('combobox', { name: m.library_archive_progress_pair() }));
     const page = within(canvasElement.ownerDocument.body);
     const option = m.library_progress_mode_amount() + ' · ' + m.library_progress_unit_unspecified();

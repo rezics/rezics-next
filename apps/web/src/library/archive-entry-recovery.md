@@ -17,7 +17,7 @@ or clear; privacy and source timestamps use only the exact observation branch, n
 ## Working area
 
 Decision: derive the current working area from native upload, immutable review and observed results; retain mapping
-forms while hidden, and keep locked original retry and cancellation together. Navigation changes presentation only.
+forms while hidden, and keep locked original retry and cancellation together. Returning to an unchanged selection reuses its preview.
 
 For Entry and assignment mappings, choose the current subject from a catalogue search or enter an exact ID.
 Keep the source and destination together in review. A destination change returns the local action to preserve.
@@ -35,8 +35,8 @@ current review and apply phase. Changing the visible area or reading results can
 Failed page reads point back to their own retry. An uncertain upload keeps its original retry outside the file
 disclosure. Closing the page ends the visit, so a returning reader should inspect the Library before uploading again.
 
-Mapping, selected review/confirmation and results share one visible working area. Navigation exposes already retained
-content and submits nothing. A newly admitted native review leads to confirmation; a newly observed result page leads
+Mapping, selected review/confirmation and results share one visible working area. Opening the selected area checks conflicts once for a new draft.
+Navigation alone never saves a review or applies a change. A newly admitted native review leads to confirmation; a newly observed result page leads
 to results, including sparse pages. Result reads and continuation remain explicit and independent of preview paging.
 The disclosure state holds only upload identity, review ordinal/revision text and native result generation, never another
 page, private row cache or workflow phase. Native visit/controller state remains authoritative.
@@ -46,8 +46,7 @@ switching areas, preserving unsent text and field choices through review and ret
 replaces its bounded page. Selections from other pages remain in the native twenty-row selection with exact choices;
 unavailable titles/values stay unavailable rather than triggering hydration. Selected effects show supplied archive
 values, independent preserve/set/clear choices, current review and warnings; exact review operands remain inspectable.
-Returning to edit alone preserves confirmation. Changing selection or refreshing review withdraws it through the native
-review identity. Returning after results explicitly explains that acknowledged changes are not rolled back.
+Returning to edit alone preserves the review. Selection changes or a refreshed check retire its authority. Returning after results explicitly explains that acknowledged changes are not rolled back.
 
 Locked operations retain their exact reviewed items, original retry and cancellation consequences beside each other,
 even when viewing records or results. Cancellation cannot release an uncertain started command. Partial acknowledgement,
@@ -87,7 +86,8 @@ A person explicitly enters the current canonical Subject, a supported current st
 or chooses a current private label ID or validated creation using its archived name. Annotation rows require a current
 Subject and exact existing Entry incarnation; journal rows require a current Subject and one explicit existing
 non-retired Session. For an annotation, **Find this work in my Library** explicitly reads one current FULL Entry
-using the entered Subject ID or, if blank, the archived Subject as a candidate. Only a returned matching Subject
+when using the archived Subject as a candidate. Choosing a different Subject or entering an exact ID reads
+that single current Entry automatically. Only a returned matching Subject
 and current incarnation fill the form. Manual ID entry remains available. An admitted title from the last lookup
 can identify the matching Subject and incarnation during this visit. Selecting the row is still separate.
 Names and archived identities alone never supply mappings.
@@ -101,17 +101,18 @@ Personal fields start as preserve. Set and clear are deliberate field-level choi
 assignments and wait for acknowledgement of a created label before reviewing its assignments.
 
 One explicit selection holds at most twenty original archive ordinals across branches and page navigation.
-Submitted mappings and records selected for inspection share this limit. **Preview conflicts** runs a read-only
-check on the current owner's admitted upload. It reports each selected original ordinal, including unmatched
+Submitted mappings and records selected for inspection share this limit. The conflict check is a read of
+the current owner's admitted upload. Run it once on opening the selected area or editing that selection.
+A failed read offers **Recheck conflicts**. It reports each selected original ordinal, including unmatched
 and unsupported records selected for inspection. Selection, mapping or upload changes retire the preview and
 discard any stale reply. Preview keeps the draft mappings, field choices and current values.
 
-Each preview record and the eligible count use the same filtered original ordinals as **Save review**. A
+Each preview record and the eligible count use the same filtered original ordinals as **Review selected changes**. A
 conflict label alone cannot determine eligibility. Inspection-only rows remain visible without entering review.
 
-**Save review** sends only eligible mappings to native review. The selected choices and returned
-ordinal, status and `reviewRevision` appear together. Apply requires a separate explicit confirmation of the
-returned revisions. A review refresh or selection edit clears confirmation. Native currentness checks still run
+**Review selected changes** sends only eligible mappings to native review. The selected choices and returned
+ordinal, status and `reviewRevision` appear together. **Confirm and apply reviewed changes** sends exactly
+these revisions in one action. Rechecking conflicts or editing the selection requires a fresh review. Native currentness checks still run
 at apply. A changed current revision or incarnation requires a new review and explicit confirmation for unstarted
 effects. You can unselect accepted rows before reviewing the remaining work. A new review covers unstarted effects.
 
@@ -151,8 +152,8 @@ Canonical destinations open separately to keep the private receipt mounted. The 
 Session or Collection in its own recovery visit. Current values belong directly under the requested result.
 A failed read removes earlier values and offers another read without changing the receipt or retry identity.
 
-One selected result page retains acknowledged rows for the current selection when a later native page omits them. Explicit readback uses the actual
-current Entry, private annotation reader, occurrence journal reader or addressed FULL
+One selected result page retains acknowledged rows for the current selection when a later native page omits them. **Read the current private record** remains a separate choice because it can disclose fields outside the reviewed
+selection. It uses the actual current Entry, private annotation reader, occurrence journal reader or addressed FULL
 label-assignment reader, never historical archive values. Removal and seven-day expiry of private evidence do not
 undo admitted Library changes.
 Result refresh retains the original selected mappings, bounded to twenty choices, alongside their acknowledged
