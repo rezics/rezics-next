@@ -418,8 +418,8 @@ export const BrowseByCategory: Story = {
     await userEvent.click(browse);
     const genre = pageText(args.definitions!.properties['schema:genre']!.labels, getLocale()).text;
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: genre }));
-    await expect(await canvas.findByText(m.subject_work_tag_empty_page())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
+    await expect((await canvas.findAllByRole('link', { name: /^Time loop/ }))[0]).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
     await userEvent.click(canvas.getByRole('button', { name: /Time loop.*000101$/ }));
     await expect(

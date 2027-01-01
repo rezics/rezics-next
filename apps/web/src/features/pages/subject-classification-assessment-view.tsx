@@ -1,3 +1,4 @@
+import type { ClassificationWindow } from './subject-classification-window';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronDown } from 'lucide-react';
 import { IdentifierDetail } from '../../resource-identifier';
@@ -12,7 +13,17 @@ import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../../ratings/own-
 import { ownClassificationsHref } from '../../ratings/own-classifications/link';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { typeExtends } from '@rezics/definitions/contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -672,7 +683,44 @@ function SubjectClassificationRows(
     () => ({}),
     [props.related, definitions, props.spoilerThreshold, reader?.session, reader?.csrfToken],
   );
+  const visibleRows = useCallback(
+    (property?: string, result?: ClassificationWindow) => {
+      const related = result?.related ?? props.related;
+      const supplied = property ? { [property]: result?.statements ?? [] } : subject.statements;
+      return Object.entries(supplied).flatMap(([property, items]) => {
+        if (!classificationProperty(definitions, subject.type, property)) return [];
+        const propertyLabel = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
+        const statements = (items ?? []) as unknown as Stmt[];
+        return (subject.relationCounts ? statements : bestRank(statements)).flatMap((statement) => {
+          if (
+            statement.property.id !== property ||
+            statement.value.type !== 'value' ||
+            typeof statement.value.content !== 'string'
+          )
+            return [];
+          const target = pageText(related[statement.value.content]?.labels, locale).text;
+          if (!propertyLabel.trim() || !target.trim()) return [];
+          const label = `${propertyLabel} · ${target}`;
+          const binding = bindDisclosedClassificationAssociation({
+            subjectId: subject.id,
+            contextId: subject.context,
+            statement,
+            related,
+            spoilerThreshold: props.spoilerThreshold,
+          });
+          if ('kind' in binding) return [];
+          return [{ statement, label }];
+        });
+      });
+    },
+    [subject, props.related, definitions, locale, props.spoilerThreshold],
+  );
+  const empty = useCallback(
+    (property: string, result: ClassificationWindow) => !visibleRows(property, result).length,
+    [visibleRows],
+  );
   const browser = useClassificationBrowser({
+    empty,
     subject,
     locale,
     source,
@@ -694,32 +742,7 @@ function SubjectClassificationRows(
     : [];
   const { page, result } = browser;
   const related = result?.related ?? props.related;
-  const supplied = page ? { [page.property]: result?.statements ?? [] } : subject.statements;
-  const rows = Object.entries(supplied).flatMap(([property, items]) => {
-    if (!classificationProperty(definitions, props.subject.type, property)) return [];
-    const propertyLabel = fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text;
-    const statements = (items ?? []) as unknown as Stmt[];
-    return (props.subject.relationCounts ? statements : bestRank(statements)).flatMap((statement) => {
-      if (
-        statement.property.id !== property ||
-        statement.value.type !== 'value' ||
-        typeof statement.value.content !== 'string'
-      )
-        return [];
-      const target = pageText(related[statement.value.content]?.labels, locale).text;
-      if (!propertyLabel.trim() || !target.trim()) return [];
-      const label = `${propertyLabel} · ${target}`;
-      const binding = bindDisclosedClassificationAssociation({
-        subjectId: subject.id,
-        contextId: props.subject.context,
-        statement,
-        related,
-        spoilerThreshold: props.spoilerThreshold,
-      });
-      if ('kind' in binding) return [];
-      return [{ statement, label }];
-    });
-  });
+  const rows = visibleRows(page?.property, result);
   if (!rows.length && !fields.length) return null;
   const peers = identityPeers(
     rows,
