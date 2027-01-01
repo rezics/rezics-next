@@ -1,3 +1,5 @@
+import { useRouter } from '@tanstack/react-router';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { PassageEditReader } from '@rezics/editor';
 import { PassageHandoff } from '../ai/passage-handoff';
 import { ManuscriptBylinePicker } from './manuscript-byline';
@@ -274,6 +276,28 @@ function Editor({
   const id = useId();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
+  // Creation reaches this phase only after the original private revision and owner were read back.
+  // Keep the receipt links usable if the author leaves first or navigation is unavailable.
+  const router = useRouter({ warn: false });
+  const origin = useRef(router?.history.location);
+  const created = selection.kind === 'create' && phase === 'created' ? state.created : null;
+  useVisibleRead(created, created && router ? 0 : null, () => {
+    if (!created || !router || !origin.current || !visit.isCurrent() || visit.snapshot().created !== created) return;
+    const location = router.history.location;
+    if (
+      router.state.status === 'pending' ||
+      location.href !== origin.current.href ||
+      location.state.__TSR_key !== origin.current.state.__TSR_key
+    )
+      return;
+    void router
+      .navigate({
+        to: '/studio',
+        search: hostedOwnerBookSearch(created.item, created.viewer),
+        replace: Boolean(directCreation),
+      })
+      .catch(() => undefined);
+  });
   const writing = useRef<HTMLDivElement>(null);
   const targeted = Boolean(hit || revisionPass || (selection.kind === 'chapter' && selection.placement?.sourceJump));
   const recovery = useChapterRecovery(visit, binding, owner, state, targeted);

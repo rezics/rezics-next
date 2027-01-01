@@ -2,9 +2,10 @@
 
 Choose **Create** → **New book** to go straight to the editor. Writers can also start a Book on the
 Studio overview or in **Works**. Enter a title and opening text. Open **Document properties**
-to change the licence or link a Subject. Choose **Create private book**, then
-**New chapter** to begin writing.
-**Open book** leads to the confirmed owner entry and empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
+to change the licence or link a Subject. **Create private book** checks the new private revision
+and opens its Book workspace. Choose **New chapter** to begin writing. Back from an inline creation
+returns to your books. A standalone creation form is replaced by its Book. If the workspace cannot
+open automatically, the receipt still offers **Open book** and **New chapter**. If a recovered
 creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.

@@ -64,7 +64,6 @@ async function createBook(page: Page, title: string, introduction = 'A journal f
   await editor(page).getByLabel('Book title', { exact: true }).fill(title);
   await editor(page).getByRole('textbox', { name: 'Opening text', exact: true }).fill(introduction);
   await button(documentBar(page), 'Create private book').click();
-  await openBook(page).click();
   await button(page, 'New chapter').waitFor();
   const url = new URL(page.url());
   const id = url.searchParams.get('catalogueId');

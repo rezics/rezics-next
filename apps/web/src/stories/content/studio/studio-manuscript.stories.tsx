@@ -1018,9 +1018,9 @@ export const CreateAndPlaceChapter: Story = {
   play: async ({ canvasElement }) => {
     const books = await startBook(canvasElement);
     await compose(books, 'book');
-    const link = await books.findByRole('link', { name: copy().newChapter });
-    await expect(link).toHaveAttribute('href', expect.stringContaining(bookPath));
-    await userEvent.click(link);
+    const next = await within(canvasElement).findByRole('button', { name: copy().newChapter }, { timeout: 5000 });
+    await expect(books.queryByRole('form', { name: copy().newBook })).toBeNull();
+    await userEvent.click(next);
     await within(canvasElement).findByRole('form', { name: copy().newChapter }, { timeout: 5000 });
     const workspace = await manuscript(canvasElement);
     await compose(workspace, 'chapter');
