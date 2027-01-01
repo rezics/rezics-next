@@ -542,6 +542,33 @@ test('list loader moves only enabled files, preserves BOM and CRLF and restores 
   expect(await text(config)).toBe(original);
 });
 
+test('a complete loader order requires all 100 files and restores one exact checkpoint', async () => {
+  const { workbench, game, config, packs, restore, open } = await packsFixture();
+  const names = ['a.pak', 'b.pak', 'c.pak', ...Array.from({ length: 97 }, (_, i) => 'pack' + i + '.pak')];
+  const install = async (name: string) => writeFile(join(game, 'Packs', name), name);
+  for (const name of names.slice(3, -3)) await install(name);
+  const before = names.slice(0, -3).join('\n') + '\n';
+  await writeFile(config, before);
+  const request = {
+    ...packs,
+    action: 'order' as const,
+    files: names.toReversed().map((name) => ({ name, enabled: true })),
+  };
+  await expect(workbench.previewMods(request)).rejects.toThrow('complete set');
+  for (const name of names.slice(-3)) await install(name);
+  const review = await workbench.previewMods(request);
+  expect(review.after).toBe(names.toReversed().join('\n') + '\n');
+  await writeFile(config, 'a.pak\n');
+  await expect(workbench.applyMods(request, review.revision)).rejects.toThrow('plan has changed');
+  expect(await text(config)).toBe('a.pak\n');
+  await writeFile(config, before);
+  await workbench.applyMods(request, (await workbench.previewMods(request)).revision);
+  const restarted = open().workbench;
+  expect(await text(config)).toBe(review.after!);
+  await restarted.applyMods(restore, (await restarted.previewMods(restore)).revision);
+  expect(await text(config)).toBe(before);
+});
+
 test('an interrupted backup promotion is readable and the next edit leaves one checkpoint', async () => {
   const { workbench, config, move, restore, packs, open, profile } = await packsFixture();
   const folder = join(profile, 'workbench');

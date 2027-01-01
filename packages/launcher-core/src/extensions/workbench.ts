@@ -535,7 +535,13 @@ export class Workbench {
         });
       }
       await checkSnapshot();
-      return { files, game: access.loader.game, owner: access.owner.manifest.id, revision: view.revision };
+      return {
+        files,
+        orderable: view.orderable,
+        game: access.loader.game,
+        owner: access.owner.manifest.id,
+        revision: view.revision,
+      };
     });
   }
 

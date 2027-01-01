@@ -167,7 +167,13 @@ function Compare({
         </ul>
       )}
       {review.kind === 'mods' && review.adjustment && (
-        <pre className="whitespace-pre-wrap">Next change · {review.adjustment}</pre>
+        <pre
+          className="max-h-80 overflow-auto rounded-md border p-3 whitespace-pre-wrap wrap-anywhere"
+          tabIndex={0}
+          aria-label="Reviewed loader changes"
+        >
+          {review.adjustment}
+        </pre>
       )}
       {review.kind === 'mods' && review.local && review.remote && !review.adjustment && !review.warnings.length && (
         <p>The installed artifacts, enabled mods and load order agree.</p>
@@ -373,7 +379,7 @@ const commands: Record<ProfileChoice, string> = {
   link: 'Link installation',
   unlink: 'Disconnect locally',
   remove: 'Delete cloud record',
-  adjust: 'Apply next change',
+  adjust: 'Apply reviewed changes',
   collect: 'Collect missing files',
 };
 

@@ -65,10 +65,15 @@ preserves both copies of the profile. **Save to cloud** replaces the cloud mod l
 local one after confirmation. Review providers separately in Extensions. Check the publisher,
 licence and digest for each missing release before obtaining it separately. A withdrawn artifact must remain
 unresolved until an exact trusted copy is available. There is no automatic download, installation,
-removal or substitution. With matching bytes, **Apply next change** confirms one local operation
-through the normal loader or Minecraft review. Check all dependent changes before confirming.
-Compare again until the enabled files and order match. A cancelled review leaves completed steps
-in place. Reopening reads actual installed state.
+removal or substitution. With matching bytes, **Apply reviewed changes** confirms one operation.
+For list and script loaders, review the complete enabled order, disabled files and configuration
+before and after the edit. Launcher checks each installed file and provider again, writes the new
+configuration atomically and keeps one exact checkpoint. Use the loader’s restore action before
+another edit to return to that checkpoint. A changed configuration stops restore.
+
+Rename loaders and Minecraft still require individual reviewed operations. Check all dependent
+changes before confirming and compare again until the enabled files agree. A cancelled review
+leaves completed steps in place. Reopening reads actual installed state.
 
 The service accepts at most 512 distinct artifacts and 64 requirements per artifact, 2,048 manual
 collection members and 192 KiB per record. Repair unidentified or damaged files before exporting.
