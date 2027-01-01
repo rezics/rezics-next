@@ -22,7 +22,13 @@ const PlatformPicker = lazy(() =>
 const link = 'ui-touch-target inline-flex items-center text-sm font-medium text-destination hover:underline';
 
 export function GameSessionSearch({
-  state, plan, locale, hrefFor, groups, hide, onHide,
+  state,
+  plan,
+  locale,
+  hrefFor,
+  groups,
+  hide,
+  onHide,
 }: {
   state: SearchLoaderDeps;
   plan: GamePlan;
@@ -43,18 +49,22 @@ export function GameSessionSearch({
   const [composing, compose] = useState(false);
   const [platform, setPlatform] = useState<ReleaseSearchSubjectSelection | undefined>(() => {
     if (!plan.platform) return;
-    const value = groups.find((g) => g.property === 'schema:gamePlatform')?.values.find((v) => v.value === plan.platform);
+    const value = groups
+      .find((g) => g.property === 'schema:gamePlatform')
+      ?.values.find((v) => v.value === plan.platform);
     return { id: plan.platform, label: value ? pickText(value.labels, locale).text : shortenIdentifier(plan.platform) };
   });
   if (!advanced) return null;
   const draft = { mode, players, minutes, platform: platform?.id ?? '' };
   const valid = !pending && validGamePlan(draft);
-  const href = valid ? hrefFor({
-    ...state,
-    type: gameRelease,
-    condition: gameSessionCondition(draft),
-    cursor: undefined,
-  }) : undefined;
+  const href = valid
+    ? hrefFor({
+        ...state,
+        type: gameRelease,
+        condition: gameSessionCondition(draft),
+        cursor: undefined,
+      })
+    : undefined;
   const modes = [
     { value: '', label: m.search_book_band_any() },
     { value: 'local-coop', label: m.search_game_local() },
@@ -67,7 +77,8 @@ export function GameSessionSearch({
       onToggle={(event) => expand(event.currentTarget.open)}
       className="my-2 border-y text-sm"
       label={[m.library_backlog_title(), plan.mode && modes.find((item) => item.value === plan.mode)?.label]
-        .filter(Boolean).join(' · ')}
+        .filter(Boolean)
+        .join(' · ')}
     >
       {expanded && (
         <div className="grid gap-3 pb-3">
@@ -102,7 +113,11 @@ export function GameSessionSearch({
             <a href={href} aria-disabled={!href} className={buttonVariants({ size: 'sm' })}>
               {m.search_apply()}
             </a>
-            {library && <a className={link} href={shelfHref(locale, { type: gameRelease })}>{m.library_playlog_releases()}</a>}
+            {library && (
+              <a className={link} href={shelfHref(locale, { type: gameRelease })}>
+                {m.library_playlog_releases()}
+              </a>
+            )}
             {onHide && state.type === gameRelease && (
               <label className="ui-touch-target inline-flex items-center gap-2">
                 <input type="checkbox" checked={hide} onChange={(event) => onHide(event.currentTarget.checked)} />
@@ -116,7 +131,12 @@ export function GameSessionSearch({
   );
 }
 
-export function GameSessionCheck({ id, plan, locale, signedIn }: {
+export function GameSessionCheck({
+  id,
+  plan,
+  locale,
+  signedIn,
+}: {
   id: string;
   plan: GamePlan;
   locale: string;

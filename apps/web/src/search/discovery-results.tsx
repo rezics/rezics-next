@@ -380,9 +380,7 @@ export function DiscoveryResults({
                 scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry : undefined}
                 hit={subjectRow(hit)}
-                inspectAsset={
-                  inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href))
-                }
+                inspectAsset={inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href))}
                 locale={locale}
                 hitTypes={kinds}
                 yearProperties={yearProperties}

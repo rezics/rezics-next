@@ -36,14 +36,21 @@ export function gameSessionCondition({ mode, players, minutes, platform }: GameP
 export function readGamePlan(state: SearchLoaderDeps) {
   if (
     (state.type !== 'schema:VideoGame' && state.type !== 'wd:Q20631656') ||
-    state.resourceScope || state.filter || state.kinds?.length || state.geo || state.ratingPopulation ||
-    state.facets.type?.length || state.invalidInput
-  ) return;
+    state.resourceScope ||
+    state.filter ||
+    state.kinds?.length ||
+    state.geo ||
+    state.ratingPopulation ||
+    state.facets.type?.length ||
+    state.invalidInput
+  )
+    return;
   const plan: GamePlan = { mode: '', players: '', minutes: '', platform: '' };
   const node = state.condition;
   if (!node) return plan;
-  if (!('statement' in node) || !('in' in node.statement) || node.statement.property !== 'rezics:gamePlayMode') return;
+  if (!('statement' in node)) return;
   const { statement } = node;
+  if (!('in' in statement) || statement.property !== 'rezics:gamePlayMode') return;
   if (statement.in.length === 1) {
     plan.mode = statement.in[0]!;
     if (!playModes.some((mode) => mode === plan.mode)) return;
@@ -55,11 +62,12 @@ export function readGamePlan(state: SearchLoaderDeps) {
   }
   if (!validGamePlan(plan)) return;
   // The parser may reorder the keys of an object, but never the qualifier sequence.
-  const stable = (input: unknown) => JSON.stringify(input, (_, value) =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
-      : value,
-  );
+  const stable = (input: unknown) =>
+    JSON.stringify(input, (_, value) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+        : value,
+    );
   if (stable(gameSessionCondition(plan)) === stable(node)) return plan;
 }
 
