@@ -307,12 +307,15 @@ test('Realm publication selection and outcomes use installed shared family with 
       await click(button(m.realm_publication_retry()));
       expect(writes.at(-1)!.input).toEqual(original);
       const head = publicationsRecording.items[3]!.publicationId;
+      currentSubjects = [{ ...supplied, publicationId: head }];
       await settle({ kind: 'conflict', currentHead: head });
+      await act(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      });
       expect(status()).toContain(m.realm_publication_conflict());
       expect(buttons().some((node) => node.textContent === m.realm_publication_retry())).toBe(false);
       noFalseResult();
-      currentSubjects = [{ ...supplied, publicationId: head }];
-      await click(button(m.realm_publication_review()));
+      expect(control.preparation?.current?.publicationId).toBe(head);
       await startChange(action);
       expect(writes.at(-1)!.input).toMatchObject({
         ...original,

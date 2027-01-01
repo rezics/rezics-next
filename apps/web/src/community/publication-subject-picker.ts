@@ -131,12 +131,13 @@ export function createPublicationDraft(
     const read = ++reading;
     // Display metadata is replaceable; the original command input remains sealed.
     if (request) request.target = identity(request.target);
-    // A new read supersedes old notices. An unknown command still owns its original retry.
+    // A fresh decision explains a change. Only the original command can resolve a lost receipt.
+    const explaining = !!request || state.outcome?.kind === 'conflict';
     update({
       target: identity(target),
-      outcome: request ? state.outcome : null,
+      outcome: explaining ? state.outcome : null,
       busy: false,
-      ...(request ? { action: request.input.action } : {}),
+      ...(explaining && state.action ? { action: state.action } : {}),
       preparation: null,
       preparationState: 'loading',
     });

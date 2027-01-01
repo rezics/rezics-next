@@ -167,6 +167,18 @@ async function findBookShelves(canvasElement: HTMLElement) {
   return { view, shelf, destination };
 }
 
+export const BookById: Story = {
+  tags: ['interaction', '!dev'],
+  render: () => <BookShelves />,
+  play: async ({ canvasElement }) => {
+    const { view, destination } = await findBookShelves(canvasElement);
+    await userEvent.type(destination, realm.realmId);
+    await expect(await view.findByRole('button', { name: m.realm_publication_withdraw() })).toBeEnabled();
+    await expect(destination).toHaveFocus();
+    await userEvent.clear(destination);
+    await expect(view.queryByRole('button', { name: m.realm_publication_withdraw() })).toBeNull();
+  },
+};
 export const BookSameHomeSparse: Story = {
   render: () => <BookShelves />,
   play: async ({ canvasElement }) => {
@@ -482,8 +494,7 @@ export const Conflict: Story = {
     const view = within(canvasElement);
     await withdraw(canvasElement);
     await view.findByText(m.realm_publication_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.realm_publication_review() }));
-    await userEvent.click(view.getByRole('button', { name: m.realm_publication_withdraw() }));
+    await userEvent.click(await view.findByRole('button', { name: m.realm_publication_withdraw() }));
     await view.findByText(m.realm_publication_removed());
   },
 };
@@ -493,6 +504,7 @@ export const Uncertain: Story = {
     const view = within(canvasElement);
     await withdraw(canvasElement);
     await view.findByText(m.realm_publication_uncertain());
+    await expect(await view.findByText(m.realm_publication_current_adopted())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.realm_publication_retry() }));
     await view.findByText(m.realm_publication_removed());
   },

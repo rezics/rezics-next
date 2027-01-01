@@ -116,7 +116,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
   };
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find(
-      (x) => x.textContent === label || x.getAttribute('aria-label') === label,
+      (x) => x.textContent === label || x.getAttribute('aria-label') === label || x.title === label,
     );
   const click = async (label: string) => {
     const target = button(label);
@@ -223,11 +223,13 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     unavailableWrite = true;
     await click(m.realm_publication_withdraw());
     expect(writes).toHaveLength(4);
+    await advance();
+    expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
     const remembered = button(realm)!;
     expect(remembered.disabled).toBe(true);
     expect(button('Realm A')?.disabled).toBe(true);
     await act(async () => remembered.click());
-    expect(reads).toHaveLength(beforeRecovery);
+    expect(reads).toHaveLength(beforeRecovery + 1);
     expect(button(m.realm_publication_retry())).toBeDefined();
     unavailableWrite = false;
     inventoryReads.length = 0;
