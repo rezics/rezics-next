@@ -18,6 +18,7 @@ import type {
   ProfileReview,
   ProfileSelection,
 } from '../shared/profiles-cloud';
+import { nativeSaveScope } from './save-transfer';
 import { privateSaveKind } from '../shared/saves-cloud';
 import type { CloudContext } from './cloud-context';
 import { readBindings, writeBindings, type Binding } from './profile-bindings';
@@ -197,8 +198,13 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
           });
           const { snapshots } = await listPrivateFiles(client, account, access.signal);
           const expected = privateSaveKind(game);
-          if (!expected || !snapshots.some((item) => item.profileId === id && item.kind === expected))
-            throw new ReviewError('Choose an available backup for this game type.');
+          if (
+            !expected ||
+            !snapshots.some(
+              (item) => item.profileId === id && item.kind === expected && item.nativeScope === nativeSaveScope(game),
+            )
+          )
+            throw new ReviewError('Choose an available backup for this game type and save format.');
           warnings.push(
             'This will recreate the profile for the selected backup and link this installation. Check the edition before restoring any saves.',
           );

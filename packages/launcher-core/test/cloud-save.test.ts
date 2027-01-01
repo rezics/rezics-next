@@ -99,6 +99,11 @@ test('a local archive needs exactly one selected root and cannot be relabeled as
   }
   await expect(encodeCloudSave(await make('local'), local, signal)).rejects.toThrow('scope');
   const source = await make('selected');
+  const native = { ...local, nativeScope: 'a'.repeat(64) };
+  const portable = await buffer((await encodeCloudSave(source, native, signal)).content());
+  await unpack(portable, native);
+  await expect(unpack(portable, local)).rejects.toThrow('scope');
+  await expect(unpack(portable, { ...native, nativeScope: 'b'.repeat(64) })).rejects.toThrow('scope');
   const encoded = await encodeCloudSave(source, local, signal);
   const bytes = await buffer(encoded.content());
   expect(encoded.files).toEqual([{ name: 'slot.sav', bytes: 12 }]);

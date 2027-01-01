@@ -324,6 +324,45 @@ test('managed releases expose read-only details, and Minecraft and visual novels
   }
 });
 
+test('managed saves use the declared subfolder and keep other files local', async () => {
+  const { launcher, store } = await fixture();
+  for (const portable of [false, true]) {
+    const saves = { directory: 'saves/linux', format: 'puzzle-1', portable };
+    const game = await store.installOpenSourceGame(
+      'game-puzzle-' + portable,
+      'Puzzle',
+      undefined,
+      {
+        packageId: 'studio.puzzle',
+        releaseId: 'release-1',
+        version: '1.0',
+        artifact: {
+          platform: process.platform === 'win32' ? 'win32' : 'linux',
+          arch: 'x64',
+          url: 'https://example.invalid/play',
+          size: 7,
+          sha256: 'a'.repeat(64),
+          saves,
+        },
+      },
+      async (file, publish) => {
+        await writeFile(file, 'fixture', { mode: 0o700 });
+        await writeFile(file + '.download', 'fixture');
+        return publish(file + '.download');
+      },
+    );
+    expect(game.openSource?.saves).toEqual(saves);
+    const path = join(store.gamePath(game.id), saves.directory);
+    await writeFile(join(path, 'slot.sav'), 'abc');
+    await writeFile(join(dirname(path), 'sibling.sav'), 'unrelated');
+    const backup = await launcher.createSnapshot(game.id);
+    expect(backup.bytes).toBe(3);
+    const inventory = await launcher.localCloudHistory(game.id);
+    expect(inventory.snapshots.map((row) => row.id)).toEqual(portable ? [backup.id] : []);
+    if (portable) expect(inventory.folder?.path).toBe(path);
+  }
+});
+
 test('launch passes literal arguments and the chosen working folder, and blocks edits until exit', async () => {
   const {
     launcher,

@@ -12,6 +12,8 @@ import {
   type MinecraftSettings,
   type MinecraftWorldVersionRisk,
   type ModrinthPackInstallControl,
+  nativeSaveDirectory,
+  nativeSaveFormat,
   type OpenSourceArtifact,
   type OpenSourceInstallation,
   type PackageInstallControl,
@@ -52,6 +54,18 @@ import { isRenpySaveName, renpySaveDirectory } from './visual-novel.ts';
 import { inspectVisualNovelInstallation } from './visual-novel-engines.ts';
 import { scanVisualNovelFolders, visualNovelInstallationKey } from './visual-novel-discovery.ts';
 import type { LocalVisualNovelInspection } from './visual-novel-metadata.ts';
+
+export function managedSaveDirectory(game: LocalInstance) {
+  const saves = game.openSource?.artifact.saves;
+  if (!saves) return;
+  if (
+    !nativeSaveDirectory.test(saves.directory) ||
+    !nativeSaveFormat.test(saves.format) ||
+    typeof saves.portable !== 'boolean'
+  )
+    throw new Error('The installed game has an invalid save declaration.');
+  return saves.directory;
+}
 
 export type ManagedGameRelease = OpenSourceInstallation & { artifact: OpenSourceArtifact };
 
@@ -111,7 +125,12 @@ export function instanceView(record: StoredInstance): Instance {
     ...(kind === 'local' && !openSource && record.modProfile && { modProfile: record.modProfile }),
     ...(minecraft && { minecraft }),
     ...(openSource && {
-      openSource: { packageId: openSource.packageId, releaseId: openSource.releaseId, version: openSource.version },
+      openSource: {
+        packageId: openSource.packageId,
+        releaseId: openSource.releaseId,
+        version: openSource.version,
+        ...(openSource.artifact.saves && { saves: openSource.artifact.saves }),
+      },
     }),
   };
 }
@@ -809,6 +828,9 @@ export class Instances {
           if (
             active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
             active.openSource.artifact.size !== openSource.artifact.size ||
+            active.openSource.artifact.saves?.directory !== openSource.artifact.saves?.directory ||
+            active.openSource.artifact.saves?.format !== openSource.artifact.saves?.format ||
+            active.openSource.artifact.saves?.portable !== openSource.artifact.saves?.portable ||
             (expectedSubject !== undefined &&
               (active.subjectId !== expectedSubject || active.openSource.version !== openSource.version))
           ) {
@@ -834,6 +856,8 @@ export class Instances {
         try {
           const game = join(staging, 'game');
           await mkdir(game);
+          const declared = managedSaveDirectory(record);
+          if (declared) await mkdir(join(game, declared), { recursive: true });
           return await populate(join(game, executableName), async (recovery) => {
             await writeJson(join(staging, 'instance.json'), record);
             signal?.throwIfAborted();
@@ -900,6 +924,11 @@ export class Instances {
   async saveRoots(instance: StoredInstance): Promise<SaveRoot[]> {
     if (instance.kind === 'minecraft')
       return [{ id: minecraftWorldsSaveRoot, path: join(this.gamePath(instance.id), 'saves') }];
+    if (instance.kind === 'local' && instance.openSource) {
+      const directory = managedSaveDirectory(instance);
+      if (directory)
+        return [{ id: 'selected', path: join(managedHome(instance, this.directory(instance.id)), 'game', directory) }];
+    }
     if (instance.saveDirectory) return [{ id: 'selected', path: instance.saveDirectory }];
     if (instance.kind === 'local') return [{ id: 'local', path: join(instance.workingDirectory, 'saves') }];
     const { executable, workingDirectory, renpySaveName } = instance;

@@ -423,9 +423,16 @@ export const openSourceLicenses = [
   'MPL-2.0',
 ] as const;
 
+/** Relative to the managed game folder. Only one portable child name is allowed. */
+export const nativeSaveDirectory =
+  /^saves(?:\/(?!(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])(?![\s\S]))[A-Za-z0-9][A-Za-z0-9_-]{0,63})?(?![\s\S])/u;
+export const nativeSaveFormat = /^[a-z0-9][a-z0-9._-]{0,63}(?![\s\S])/u;
+export type NativeSaveDeclaration = { directory: string; format: string; portable: boolean };
+
 export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   platform: 'linux' | 'win32';
   arch: 'x64' | 'arm64';
+  saves?: NativeSaveDeclaration;
 };
 export type OpenSourceRelease = CatalogReleaseIdentity & {
   compatibility: { kind: 'native-game' };
@@ -434,7 +441,7 @@ export type OpenSourceRelease = CatalogReleaseIdentity & {
   requires: [];
 };
 export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
-export type OpenSourceInstallation = ReleaseRef & { version: string };
+export type OpenSourceInstallation = ReleaseRef & { version: string; saves?: NativeSaveDeclaration };
 export type OpenSourceReleaseReview = {
   revision: string;
   package: CatalogPackage;
@@ -445,7 +452,7 @@ export type OpenSourceReleaseReview = {
   space: PackageInstallSpace;
 };
 
-export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url' | 'mirrors'>;
+export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'>;
 /** A local partial has no download location, activation ticket or authority to publish. */
 export type OpenSourceDownload = OpenSourceInstallation & {
   key: string;

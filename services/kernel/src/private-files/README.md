@@ -44,14 +44,16 @@ and chunk position enforcing convergence after an unknown outcome.
 | `downloadPrivateFileChunk` | GET `/{snapshotId}/chunks/{index}` | Read any completed chunk by index. Kernel and the helper both verify its SHA-256. |
 | `deletePrivateFile` | POST `/{snapshotId}:retire` with `{}` | Move a complete or partial snapshot to Trash in one command. |
 
-Begin accepts exactly `snapshotId`, `profileId`, `kind`, `worldId`, `parentId`, `savedAt`, `sourceDevice`, `gameVersion`, `bytes` and `sha256` (lowercase
+Begin accepts exactly `snapshotId`, `profileId`, `kind`, `worldId`, `parentId`, `savedAt`, `sourceDevice`, `nativeScope`, `gameVersion`, `bytes` and `sha256` (lowercase
 hex of the entire archive). Profile and world IDs have 1 to 128 ASCII letters, digits, hyphens or
 underscores. Both `vn-save` and `local-save` require a null world ID and have independent ancestry,
 even under the same profile ID. A `minecraft-world` requires a world ID. Inventory and
 successful begin and completion responses add `generation`, `createdAt`, `state` and `nextChunk`.
 The client reports snapshot creation in UTC with milliseconds as `savedAt`. The server assigns
 `createdAt` when it reserves the upload. Neither timestamp measures progress. `sourceDevice` is an
-opaque 12-digit hexadecimal identifier scoped to the account and installation. Never send hostnames
+opaque 12-digit hexadecimal identifier scoped to the account and Library data directory.
+A managed `local-save` has a `nativeScope` digest binding package, release and publisher save format.
+Other backups set it to null. An upload and its parent must share this scope. Never send hostnames
 or local paths. `gameVersion` is the build recorded by the client, or null when unknown.
 
 Every inventory page reports account-wide totals. A fresh upload needs one available slot under

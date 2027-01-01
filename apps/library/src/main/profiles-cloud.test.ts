@@ -276,6 +276,7 @@ test('recovering a cleared profile verifies the local game family and surviving 
     parentId: null,
     savedAt: '2026-01-01T00:00:00.000Z',
     sourceDevice: '123456789abc',
+    nativeScope: null,
     gameVersion: null,
     generation: 1,
     nextChunk: 1,

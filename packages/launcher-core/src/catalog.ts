@@ -1,5 +1,7 @@
 import { artifactSources, maxArtifactMirrors, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import {
+  nativeSaveDirectory,
+  nativeSaveFormat,
   openSourceLicenses,
   type CatalogPackage,
   type CatalogRelease,
@@ -52,6 +54,13 @@ export const openSourceArtifactSchema = v.strictObject({
   sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}(?![\s\S])/u)),
   platform: v.picklist(['linux', 'win32']),
   arch: v.picklist(['x64', 'arm64']),
+  saves: v.exactOptional(
+    v.strictObject({
+      directory: v.pipe(v.string(), v.regex(nativeSaveDirectory)),
+      format: v.pipe(v.string(), v.regex(nativeSaveFormat)),
+      portable: v.boolean(),
+    }),
+  ),
 });
 export const openSourceArtifactIdentitySchema = v.strictObject({
   platform: openSourceArtifactSchema.entries.platform,

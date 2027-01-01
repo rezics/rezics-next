@@ -1,3 +1,4 @@
+import { nativeSaveDirectory, nativeSaveFormat } from '@rezics/launcher-contract';
 import { maxArtifactMirrors } from '@rezics/distribution/artifacts';
 import type { ExtensionRelease } from '@rezics/launcher-contract/registry';
 import { t } from 'elysia';
@@ -258,6 +259,16 @@ export function launcherRouteSchemas() {
             {
               ...downloadFields,
               ...nativeBuildFields,
+              saves: t.Optional(
+                t.Object(
+                  {
+                    directory: t.String({ pattern: nativeSaveDirectory.source }),
+                    format: t.String({ pattern: nativeSaveFormat.source }),
+                    portable: t.Boolean(),
+                  },
+                  closed,
+                ),
+              ),
             },
             closed,
           ),

@@ -7,6 +7,7 @@ const maxBytes = 2 * 1024 ** 3;
 export type PrivateFileInput = {
   snapshotId: string;
   savedAt: string;
+  nativeScope: string | null;
   sourceDevice: string;
   gameVersion: string | null;
   profileId: string;
@@ -62,6 +63,7 @@ function valid(value: unknown): value is PrivateFileInput & Record<string, unkno
     typeof value.savedAt === 'string' &&
     Number.isFinite(Date.parse(value.savedAt)) &&
     new Date(value.savedAt).toISOString() === value.savedAt &&
+    (value.nativeScope === null || (value.kind === 'local-save' && matches(value.nativeScope, digest))) &&
     matches(value.sourceDevice, /^[0-9a-f]{12}$/u) &&
     (value.gameVersion === null ||
       (typeof value.gameVersion === 'string' && value.gameVersion.length > 0 && value.gameVersion.length <= 128)) &&
@@ -77,7 +79,7 @@ function valid(value: unknown): value is PrivateFileInput & Record<string, unkno
 function snapshot(value: unknown): PrivateFileSnapshot {
   if (
     !valid(value) ||
-    Object.keys(value).length !== 14 ||
+    Object.keys(value).length !== 15 ||
     !count(value.generation, 2147483647) ||
     value.generation === 0 ||
     typeof value.createdAt !== 'string' ||
@@ -90,6 +92,7 @@ function snapshot(value: unknown): PrivateFileSnapshot {
   return {
     snapshotId: value.snapshotId,
     savedAt: value.savedAt,
+    nativeScope: value.nativeScope,
     sourceDevice: value.sourceDevice,
     gameVersion: value.gameVersion,
     profileId: value.profileId,
@@ -243,7 +246,7 @@ export async function beginPrivateFile(
   signal?: AbortSignal,
 ) {
   const body = structuredClone(input);
-  if (!valid(body) || Object.keys(body).length !== 10) throw new PrivateFileError(400);
+  if (!valid(body) || Object.keys(body).length !== 11) throw new PrivateFileError(400);
   const current = snapshot(data(await endpoint(client, accountId).post(body, command(signal))));
   if (Object.entries(body).some(([key, value]) => current[key as keyof PrivateFileInput] !== value))
     throw new PrivateFileError(502);

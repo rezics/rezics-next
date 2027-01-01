@@ -276,7 +276,14 @@ test('publishes and reads an exact native game release with a build larger than 
       license: 'MIT',
     },
     artifacts: [
-      { platform: 'linux', arch: 'x64', url: 'https://example.test/puzzle-linux', size: 128, sha256: 'b'.repeat(64) },
+      {
+        platform: 'linux',
+        arch: 'x64',
+        url: 'https://example.test/puzzle-linux',
+        saves: { directory: 'saves/linux', format: 'puzzle-1', portable: true },
+        size: 128,
+        sha256: 'b'.repeat(64),
+      },
       {
         platform: 'win32',
         arch: 'arm64',
@@ -298,6 +305,12 @@ test('publishes and reads an exact native game release with a build larger than 
     { ...release, provenance: { ...release.provenance, repository: `${release.provenance.repository}/tree/main` } },
     { ...release, provenance: { ...release.provenance, commit: 'main' } },
     { ...release, provenance: { ...release.provenance, license: 'CC-BY-NC-4.0' } },
+    {
+      ...release,
+      artifacts: [
+        { ...release.artifacts[0], saves: { directory: 'saves/../cache', format: 'puzzle-1', portable: true } },
+      ],
+    },
     { ...release, artifacts: [release.artifacts[0], { ...release.artifacts[1], platform: 'linux', arch: 'x64' }] },
     { ...release, artifacts: [{ ...release.artifacts[0], url: 'https://user@example.test/puzzle' }] },
     { ...release, artifacts: [{ ...release.artifacts[0], mirrors: ['https://example.test/puzzle-linux'] }] },
