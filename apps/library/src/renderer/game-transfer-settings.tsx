@@ -21,7 +21,6 @@ export function GameTransferSettings({ status, api }: { status: GameTransferStat
     <section className="grid min-w-0 gap-1 text-sm">
       <NativeDisclosure label={t('Game download settings', '游戏下载设置', '遊戲下載設定')}>
         <form
-          key={JSON.stringify(plan)}
           className="grid min-w-0 gap-3 py-3"
           onChange={() => setSaved(false)}
           onSubmit={(event) => {
@@ -40,7 +39,7 @@ export function GameTransferSettings({ status, api }: { status: GameTransferStat
             });
           }}
         >
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <div key={JSON.stringify(plan)} className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <label>
               {t('Limit (KiB/s)', '限速 (KiB/s)', '速度上限 (KiB/s)')}
               <Input type="number" min={0} required name="limit" defaultValue={plan.limitKiB} />
@@ -71,7 +70,7 @@ export function GameTransferSettings({ status, api }: { status: GameTransferStat
           </p>
           <Failure error={action.error} />
           <div className="actions">
-            <Button type="submit" disabled={action.pending} size="sm">
+            <Button type="submit" disabled={action.pending} focusableWhenDisabled size="sm">
               {t('Save settings', '保存设置', '儲存設定')}
             </Button>
             {saved && <span role="status">{t('Settings applied', '已应用设置', '已套用設定')}</span>}

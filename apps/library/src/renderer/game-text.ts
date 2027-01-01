@@ -9,6 +9,14 @@ export function useGameText() {
 
 // Translate known host diagnostics only. Preserve unknown provider and operating-system wording verbatim.
 const recovery = new Map<string, [string, string]>([
+  [
+    'Could not save Overlay settings. Try again.',
+    ['无法保存 Overlay 设置，请重试。', '無法儲存 Overlay 設定，請再試一次。'],
+  ],
+  [
+    'Wait for the current Overlay settings to save.',
+    ['请等待当前的 Overlay 设置保存完毕。', '請等候目前的 Overlay 設定儲存完畢。'],
+  ],
   ['This exact release is no longer published.', ['此版本已下架。', '此版本已下架。']],
   ['That game release is already queued.', ['此版本已在下载队列中。', '此版本已在下載佇列中。']],
   [
