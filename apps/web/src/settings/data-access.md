@@ -20,7 +20,7 @@ choose to restore it.
 
 In **Settings → Account**, [review automatic sync](../../../../docs/capabilities/accounts/device-sync.md).
 The [selection](../account-sync/selection.tsx) starts enabled for each account in
-this browser. Pause all or change a category immediately. **Sync now** checks all
+this browser. Pause the listed categories or change one category immediately. Game saves and extensions remain independent. **Sync now** checks all
 enabled features. Each result opens its ordinary controls for conflicts, pause
 and erasure. Count completed passes separately from enabled categories.
 
