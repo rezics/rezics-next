@@ -30,7 +30,7 @@ export type MarketSearch = {
   auctionOffers?: string;
   auctionReceipts?: string;
 };
-export type InventorySearch = { items?: string; balances?: string };
+export type InventorySearch = { item?: string; items?: string; balances?: string };
 export type EconomyDestination =
   | { kind: 'giveaways'; search: GiveawaySearch }
   | { kind: 'inventory'; search: InventorySearch }
@@ -85,9 +85,9 @@ function cursor(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096;
 }
 
-export function inventorySearch({ items, balances }: Record<string, unknown>): InventorySearch {
+export function inventorySearch({ items, balances, item }: Record<string, unknown>): InventorySearch {
   return {
-    ...(cursor(items) ? { items } : {}),
+    ...(isNativeEconomyId(item) ? { item } : cursor(items) ? { items } : {}),
     ...(cursor(balances) ? { balances } : {}),
   };
 }

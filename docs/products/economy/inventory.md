@@ -16,6 +16,13 @@ Open **Inventory** from your account menu. Look under **Items** for the exact co
 Copies with the same name have separate short codes, even when their statuses differ.
 Select a code to copy the full reference.
 
+Paste the complete, case-sensitive reference into **Owned item ID** and choose **Search**.
+This looks across your inventory without opening Market. An exact match shows the current
+generation and status. A transfer advances the generation. Recent history shows your own
+incoming or outgoing transfers among the last eight generation changes in this book. Other
+holders' identities, prices and trades stay private. If you no longer hold a copy, its ID
+returns no match. Clear the search to return to your items.
+
 Choose **Compare copies** to see full item IDs and statuses together. Type a name or paste
 a code to narrow the list. **Show in list** takes you back to that copy. Use **Back** to
 leave the comparison without choosing one.
