@@ -268,7 +268,6 @@ export const loadCataloguePreview = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<TopicPage> => {
     const reader = anonymousBooks(data.locale);
     const { readCataloguePreview } = await import('./topic-read');
-    if (data.cursor && data.selection.kind !== 'all' && data.selection.kind !== 'text') return { state: 'unavailable' };
     return readCataloguePreview(reader, data.selection, data.language, data.cursor);
   });
 

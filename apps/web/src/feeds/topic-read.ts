@@ -218,7 +218,7 @@ export async function readCataloguePreview(
 ): Promise<TopicPage> {
   const { client, locale, signal } = reader;
   const state = catalogueSearch(query, language);
-  if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, state);
+  if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, { ...state, cursor });
   const outcome = await readBookCataloguePreview(
     state,
     locale,
@@ -238,10 +238,9 @@ export async function readCataloguePreview(
     if (problem?.code === 'rate_limited' || problem?.status === 429) return { state: 'limited', retryAt };
     if (status === 'invalid' && problem?.code === 'unsupported_query') return { state: 'unsupported' };
     if (status === 'closed' || status === 'denied') return { state: 'denied' };
-    if (
-      cursor &&
-      (status === 'restart' || status === 'invalid-cursor' || status === 'exhausted' || status === 'sparse')
-    )
+    if (recovery.status === 'sparse' && recovery.next) return { state: 'ready', books: [], next: recovery.next };
+    if (status === 'exhausted') return { state: 'ready', books: [], next: null };
+    if (cursor && (status === 'restart' || status === 'invalid-cursor' || status === 'sparse'))
       return { state: 'restart', retryAt };
     return {
       state: status === 'index-not-ready' || status === 'source-not-ready' ? 'preparing' : 'unavailable',

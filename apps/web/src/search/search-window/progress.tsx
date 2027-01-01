@@ -1,13 +1,17 @@
 import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+
+export const preparationDelay = (checks: number) => 1000 * 2 ** Math.min(3, checks);
 
 /** Keep this mounted for one requested window, including its in-flight reads. Only a fresh reply permits another. */
 export function SearchProgress({
   receipt,
   progress,
+  retryAt,
+  describedBy,
   read,
   onStop,
   limit,
@@ -18,6 +22,8 @@ export function SearchProgress({
 }: {
   receipt: unknown;
   progress?: ReactNode;
+  retryAt?: number | undefined;
+  describedBy?: string | undefined;
   read: () => void;
   onStop?: () => void;
   limit: number;
@@ -33,7 +39,8 @@ export function SearchProgress({
   });
   const pending = 'sent' in checks && checks.sent === receipt;
   const watching = !checks.stopped && checks.mode === mode && (checks.count < limit || pending);
-  const wait = typeof delay === 'number' ? delay : delay(checks.count);
+  const remaining = useMemo(() => (retryAt ? Math.max(0, retryAt - Date.now()) : 0), [retryAt, receipt]);
+  const wait = Math.max(remaining, typeof delay === 'number' ? delay : delay(checks.count));
   useVisibleRead(receipt, watching && !pending && !suspended ? wait : null, () => {
     setChecks({ ...checks, count: checks.count + 1, sent: receipt });
     read();
@@ -46,6 +53,7 @@ export function SearchProgress({
       <Button
         type="button"
         variant="outline"
+        aria-describedby={describedBy}
         className="ui-control h-auto whitespace-normal"
         onClick={() => {
           setChecks({ ...checks, mode, count: 0, stopped: watching });
