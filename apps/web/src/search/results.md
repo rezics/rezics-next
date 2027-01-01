@@ -175,10 +175,10 @@ mismatch. Use that read's revision and unambiguous public quantities with their 
 bounds. Compare an exact triangle count, including zero, with the applied integer range in
 unit `1`. A later reading may fall outside those limits. Never calculate from stated bounds.
 
-Switching normally replaces the reading. **Keep for comparison** retains one inspected
-model while the reader opens another visible model on the same page. Show [both readings](asset-triangles.tsx)
-with their own links and revisions. Only explicit activation or retry issues a request.
-Clear the comparison when the panel closes or the page, query, reader or release changes. See the
+**Keep for comparison** keeps one model's address and revision across pages. The second inspection
+or retry reads both records in parallel and shows [both readings](asset-triangles.tsx) with their
+own links and revisions. Flag a changed revision. Withhold the pair if either read fails or no longer
+matches. End the comparison on close or a change of query, reader, locale or released definitions. See the
 [model and sprite choices](../../../../docs/products/creation/assets.md#find-a-model-or-sprite-sheet)
 and [mounted examples](../stories/discover/search/creative-assets.stories.tsx).
 

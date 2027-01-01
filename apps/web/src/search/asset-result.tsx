@@ -9,7 +9,6 @@ import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
 import type { AssetInspection, AssetInspectionAddress } from './asset-result-inspection';
 import { ModelTriangles, type ModelReading } from './asset-triangles';
-import type { DiscoveryPage } from './discovery';
 import type { ResultHit } from './results';
 
 export function assetIdentity(hit: ResultHit) {
@@ -92,10 +91,23 @@ function SheetSpecifications({ result, locale }: { result: Sheet; locale: Locale
   );
 }
 
-type Selection = { key: string; result?: AssetInspection; kept?: ModelReading | undefined };
+type ModelPin = {
+  address: AssetInspectionAddress;
+  title: string;
+  href: string;
+  revision: number;
+};
+type Selection = {
+  key: string;
+  result?: AssetInspection;
+  previous?: ModelReading | undefined;
+};
+
+/** One public comparison belongs to the search and reader, independently of visible page boundaries. */
 export function useAssetInspection(
   release: string | undefined,
-  page: DiscoveryPage | undefined,
+  owner: string | undefined,
+  cursor: string | undefined,
   language: string,
   range: FilterRange | undefined,
 ) {
@@ -103,6 +115,7 @@ export function useAssetInspection(
   const panel = useId();
   const rangeKey = JSON.stringify(range);
   const [selected, select] = useState<Selection>();
+  const [kept, keep] = useState<ModelPin>();
   const pending = useRef<AbortController | null>(null);
   const disclosure = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -111,66 +124,83 @@ export function useAssetInspection(
       box.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [selected]);
   useLayoutEffect(() => {
+    keep(undefined);
+  }, [release, owner, locale, rangeKey]);
+  useLayoutEffect(() => {
     select(undefined);
     return () => pending.current?.abort();
-  }, [release, page, locale, rangeKey]);
+  }, [release, owner, locale, rangeKey, cursor]);
 
-  async function open(key: string, data: AssetInspectionAddress, kept?: ModelReading) {
+  function close() {
+    pending.current?.abort();
+    select(undefined);
+    keep(undefined);
+  }
+
+  async function open(key: string, data: AssetInspectionAddress) {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    select({ key, kept });
-    const result = await readWithin(
+    const pin = data.kind === 'model' && kept?.address.id !== data.id ? kept : undefined;
+    if (data.kind !== 'model') keep(undefined);
+    select({ key });
+    const pair = await readWithin(
       async (signal) => {
         const { inspectAssetResult } = await import('./asset-result-inspection');
         signal.throwIfAborted();
-        return inspectAssetResult({ data, signal });
+        return Promise.all([
+          inspectAssetResult({ data, signal }),
+          pin ? inspectAssetResult({ data: pin.address, signal }) : undefined,
+        ]);
       },
       controller.signal,
       8000,
     ).catch(() => null);
     if (controller.signal.aborted) return;
-    // A failed request can be retried explicitly. A changed or missing measurement ends the comparison.
-    select({
-      key,
-      result,
-      kept: result === null || (result.status === 'model' && result.triangles) ? kept : undefined,
-    });
+    const [result, other] = pair ?? [null, null];
+    if (!result || (pin && !other)) return select({ key, result: null });
+    if (pin && (other?.status !== 'model' || !other.triangles))
+      return select({ key, result: { status: 'changed' } });
+    const previous = pin && other?.status === 'model' && other.triangles
+      ? {
+          id: pin.address.id,
+          title: pin.title,
+          href: pin.href,
+          format: pin.address.format,
+          version: pin.address.version,
+          revision: other.revision,
+          triangles: other.triangles,
+        }
+      : undefined;
+    select({ key, result, previous });
   }
 
-  if (!release || !page) return;
-  return (row: string, asset: AssetIdentity, title: string, href: string, subjects: readonly ResultHit[]) => {
+  if (!release || !owner) return;
+  const inspect = (row: string, asset: AssetIdentity, title: string, href: string) => {
     const { kind } = asset;
     if (kind !== 'model' && kind !== 'sprite') return null;
-    const key = JSON.stringify([row, asset, release, page.as_of, locale, rangeKey]);
+    const key = JSON.stringify([row, asset, release, locale, rangeKey]);
     const active = selected?.key === key;
     const result = active ? selected?.result : undefined;
     const current =
       result?.status === 'model' && result.triangles
         ? {
-            key,
             id: asset.id,
             title,
             href,
             format: asset.format,
+            version: asset.version,
             revision: result.revision,
             triangles: result.triangles,
           }
         : undefined;
-    const kept = selected?.kept;
-    const previous = current && kept && kept.id !== asset.id ? kept : undefined;
-    const compare = current && subjects.some((hit) => hit.id !== asset.id && assetIdentity(hit)?.kind === 'model');
+    const previous = current && active ? selected?.previous : undefined;
+    const address = { ...asset, kind, release, locale } satisfies AssetInspectionAddress;
     const options = { locale };
     const label = m.asset_inspect_action({}, options);
     const load = () => {
       if (active) disclosure.current?.querySelector('button')?.focus({ preventScroll: true });
-      // Carry the chosen model to one other row, or through a retry of that row.
-      const carry = kept && kind === 'model' && kept.id !== asset.id && (active || kept.key === selected?.key);
-      void open(key, { ...asset, kind, release, locale }, carry ? kept : undefined);
-    };
-    const close = () => {
-      pending.current?.abort();
-      select(undefined);
+      void open(key, address);
     };
     return (
       <div
@@ -206,7 +236,7 @@ export function useAssetInspection(
               ) : (
                 m.asset_inspect_missing({}, options)
               )}
-              {current && kept && !previous && <p>{m.asset_inspect_choose({}, options)}</p>}
+              {previous && previous.revision !== kept?.revision && <p>{m.asset_inspect_changed({}, options)}</p>}
             </div>
             {result &&
               result.status !== 'changed' &&
@@ -236,15 +266,19 @@ export function useAssetInspection(
                   <span className="sr-only"> · {title}</span>
                 </a>
               )}
-              {result && compare && (
+              {current && !kept && (
                 <Button
                   type="button"
                   variant="link"
                   size="sm"
                   className="ui-touch-target h-auto max-w-full px-0 whitespace-normal"
-                  onClick={() => select({ key, result, kept: kept ? undefined : current })}
+                  onClick={() => {
+                    keep({ address, title, href, revision: current.revision });
+                    disclosure.current?.querySelector('button')?.focus({ preventScroll: true });
+                    select(undefined);
+                  }}
                 >
-                  {kept ? m.asset_inspect_end({}, options) : m.asset_inspect_keep({}, options)}
+                  {m.asset_inspect_keep({}, options)}
                 </Button>
               )}
             </div>
@@ -252,5 +286,18 @@ export function useAssetInspection(
         )}
       </div>
     );
+  };
+  return {
+    inspect,
+    notice: kept && (
+      <div className="flex flex-wrap items-baseline gap-x-3 border-b py-2 text-sm wrap-anywhere">
+        <span role="status">
+          <bdi className="font-medium">{kept.title}</bdi> · {m.asset_inspect_choose({}, { locale })}
+        </span>
+        <Button type="button" variant="link" className="ui-touch-target px-0" onClick={close}>
+          {m.asset_inspect_end({}, { locale })}
+        </Button>
+      </div>
+    ),
   };
 }
