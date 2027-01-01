@@ -50,10 +50,12 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
   let nativeSource = 'native-pending';
   let gate: Promise<void> | undefined;
   let release: (() => void) | undefined;
+  let reads = 0;
   let commandResult: ReporterWithdrawalResult = 'retry';
   const calls: Array<{ id: string; subject: string; idempotencyKey: string }> = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: (async () => {
+      reads++;
       await gate;
       return Response.json({ report: nextReport }, { headers: { 'rezics-session-token': nativeSource } });
     }) as typeof fetch,
@@ -114,6 +116,8 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
   try {
     await openReceipt();
     await confirm();
+    expect(reads).toBe(2);
+    expect(calls).toHaveLength(1);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.reporter_status_withdraw_unavailable());
 
     commandResult = 'revalidate';
@@ -134,6 +138,8 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
     nextReport = { ...report, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
     await confirm();
     expect(host.textContent).toContain(m.reporter_status_withdrawn());
+    expect(host.textContent).not.toContain(m.reporter_status_refresh());
+    expect(host.textContent).toContain(m.reporter_status_check_target());
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.textContent).toContain(report.evidence!);
     expect(calls).toEqual(

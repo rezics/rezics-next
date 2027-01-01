@@ -333,10 +333,12 @@ While the current exact report is pending, its status page offers a confirmed wi
 the reason, submission time and a short excerpt when evidence exists. Focus starts on Keep report and dismissal
 returns to the trigger without sending a command. On confirmation Web sends the one
 report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key
-for retry within the visit. A command receipt or refusal triggers a fresh exact report read under the original
-browser and reader binding. Only a matching withdrawal receipt confirms the command. If the exact status
-still reads pending or cannot be read, retain that confirmation in the same admitted visit, hide old evidence
-and offer a read-only refresh. The first current terminal read can admit the new native position even after
+for retry within the visit. A dispatched command triggers one fresh exact report read under the original
+browser and reader binding, even if the response was lost. Only a matching withdrawal receipt confirms the
+command. If the report is still pending after confirmation, retain the receipt and hide old evidence. Check
+the report up to three more times while visible and online, without reading a rule for a lagging pending report.
+An unavailable read or a remaining delay after the last check offers read-only recovery. A refusal and
+an uncertain delivery never start a series. The first current terminal read can admit the new native position even after
 an intermediate pending response. A refusal alone never confirms withdrawal. The status and history show
 the withdrawn outcome and keep the original submission available.
 

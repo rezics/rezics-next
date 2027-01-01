@@ -4,7 +4,10 @@ Reports, Appeals, Decision and Reporter Status capture the original QueryClient 
 before calling their existing server reader. Each server boundary prepares its Request once. The authorization used
 for its bounded native reads also supplies the prepared subject and a SHA-256 fingerprint of the prepared CSRF token.
 The fingerprint has distinct null and token domains. No bearer, raw CSRF, decoded token or expected browser identity
-is transported as provenance. Low-level injected read and presenter APIs remain separate from production admission.
+is transported as provenance. A follow-up carrying `X-Moderation-Visit` compares the previous prepared origin and
+the exact read scope by digest before accessing native data. A mismatch conceals the resource. That comparison
+can only narrow access. The native service still authorizes each read, and the browser still checks the original
+visit after it finishes. Low-level injected read and presenter APIs remain separate from production admission.
 
 Decision selects one exact composed native read and never hydrates a post or thread or rereads the decision to compose
 the page. The installed generated client exposes closed `viewer.appeal` and `targetContext` variants. The producer's
@@ -47,7 +50,10 @@ observation. Decision's explicit recovery after retirement creates a new prepara
 outage has no actual origin: recovery UI can belong to an observation without tagging private data with that browser's
 expected identity. There is no automatic retry, refetch loop, extra session/native identity read or page expansion.
 
-Reporter Status offers explicit refresh for every loaded outcome using that same original reader; loading hides the prior submission and unavailable results reuse retry recovery.
+Reporter Status can check the current outcome while a report is pending. Once it closes, the reported item can
+still change availability. Keep that optional check with the item. Both use the same original reader, hide the
+prior submission while loading and recover unavailable reads separately. A [confirmed withdrawal](README.md#own-reporter-inventory)
+that still appears pending follows the same receipt for up to three visible checks.
 
 Reports retain individual and sequential bulk controllers, loaded-only maximum 20, immutable payloads/keys and confirmed
 receipts. Appeals passes its original-current command callback to AppealResolution before freeze/retry/send/settlement.

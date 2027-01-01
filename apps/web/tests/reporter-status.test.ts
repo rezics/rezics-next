@@ -494,9 +494,15 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     },
   } as unknown as import('../src/session/client').SessionEnv;
   // Replace only the server-function transport; retain real preparation, generated GET and private projection.
-  const transport = ({ data }: { data: { id: string; generation: string } }) =>
+  const transport = ({
+    data,
+    headers,
+  }: {
+    data: { id: string; generation: string };
+    headers?: Record<string, string>;
+  }) =>
     requestRead(
-      new Request(window.location.href, { headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` } }),
+      new Request(window.location.href, { headers: { ...headers, cookie: `__Host-rezics_session=${'a'.repeat(43)}` } }),
       sessionEnv,
       data,
       () => client,
@@ -554,6 +560,15 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     await mount();
     expect(host.textContent).toContain(report.evidence!);
     expect(host.textContent).toContain(m.moderation_target_unavailable());
+    const prior = calls.length;
+    // The server has already changed sessions, even though this browser cache still looks current.
+    browser = { ...original, csrfToken: 'new-cookie-for-same-reporter' };
+    await refresh();
+    await flush();
+    expect(calls).toHaveLength(prior);
+    expect(host.textContent).toContain(m.reporter_status_read_concealed());
+    absent();
+    browser = original;
     for (const next of ['actioned', 'dismissed'] as const) {
       report = { ...report, outcome: null, resolvedAt: null };
       await mount();
@@ -608,6 +623,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     expect(host.textContent).not.toContain(m.reporter_status_copied());
 
     // A current native transient failure offers exactly one explicit read per click and no automatic retry.
+    report = { ...report, outcome: null, resolvedAt: null };
     await mount();
     status = 503;
     await refresh();

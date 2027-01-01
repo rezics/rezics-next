@@ -43,6 +43,7 @@ export async function loadPrivateReporterStatus(
   authorization: string,
   viewer: ReporterStatusViewer | { subject: string; csrfToken: string | null },
   signal?: AbortSignal,
+  confirmedWithdrawal = false,
 ): Promise<ReporterStatusRead> {
   const readerOrigin =
     'csrfFingerprint' in viewer
@@ -71,7 +72,11 @@ export async function loadPrivateReporterStatus(
         report.id === id && report.reporterId === readerOrigin.subject
           ? {
               state: 'loaded',
-              report: await withCitedRule(client, authorization, report, signal),
+              // A lagging report stays concealed behind the withdrawal receipt.
+              report:
+                confirmedWithdrawal && report.outcome === null
+                  ? report
+                  : await withCitedRule(client, authorization, report, signal),
               nativeSourceFingerprint,
             }
           : { state: 'concealed' },
@@ -112,7 +117,7 @@ export async function loadReporterStatusRequest(
   try {
     await prepareSession(request, sessionEnv);
     const authorization = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization, `report:${data.id}`);
     if (!authorization || !readerOrigin) return { ...base, result: { state: 'concealed' } };
     return await loadPrivateReporterStatus(
       client(),
@@ -121,6 +126,7 @@ export async function loadReporterStatusRequest(
       authorization,
       readerOrigin,
       request.signal,
+      request.headers.get('X-Confirmed-Withdrawal') === '1',
     );
   } catch {
     return { ...base, result: { state: 'unavailable' } };
