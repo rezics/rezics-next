@@ -7,7 +7,6 @@ import { withDesktop } from './desktop-test';
 test('an imported game shows its folder and file review, then downloads to history before a separate restore', () =>
   withDesktop(async ({ root, click, text, button, window }) => {
     const { CloudPanel } = await import('./saves-cloud');
-    const { StorageInventory } = await import('./save-inventory');
     const game = { kind: 'local', id: 'game-orbit', name: 'Orbit' } as const;
     const folder = '/games/orbit/saves';
     const profileId = 'orbit-edition';
@@ -80,20 +79,17 @@ test('an imported game shows its folder and file review, then downloads to histo
       act(async () => window.document.querySelector<import('happy-dom').HTMLElement>('[role="checkbox"]')!.click());
     await act(async () =>
       root.render(
-        <>
-          <StorageInventory api={api} />
-          <CloudPanel
-            api={api}
-            instance={game}
-            instances={[game]}
-            accountId="account"
-            refresh={() => {}}
-            openGame={() => {}}
-          />
-        </>,
+        <CloudPanel
+          api={api}
+          instance={game}
+          instances={[game]}
+          accountId="account"
+          refresh={() => {}}
+          openGame={() => {}}
+        />,
       ),
     );
-    await click('Show all backups');
+    await click('All account backups');
     expect(text()).toContain('1 backup · 256 B counted');
     expect(text()).toContain('640 B in backups');
     expect(text()).toContain('1 of 128 slots used');
@@ -105,6 +101,7 @@ test('an imported game shows its folder and file review, then downloads to histo
     const verification = window.document.querySelector('details');
     expect(verification?.open).toBeFalse();
     expect(verification?.textContent).toContain(profileId);
+    await click('Back to game backups');
     await click('Review upload');
     expect(text()).toContain(folder);
     expect(text()).toContain('player/slot.sav');

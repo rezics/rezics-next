@@ -7,9 +7,9 @@ import { useGameText } from './game-text';
 import { trashProjection, privateSaveKind } from '../shared/saves-cloud';
 import { Identifier } from './identifier';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { saveKindNames } from '../shared/saves-cloud';
-import { Failure, useAction } from './actions';
+import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
 import { SaveUsageLine, trashForecast } from './saves';
 import { ConfirmAction } from './confirm-action';
@@ -72,11 +72,18 @@ export function ProfileRecovery({
   index: ProfileIndex;
   review(input: ProfileSelection): void;
 }) {
-  const action = useAction();
-  const [backups, setBackups] = useState<PrivateFileSnapshot[]>();
+  const [open, setOpen] = useState(false);
+  const inventory = useRemote(
+    useCallback(async () => {
+      if (!open) return;
+      const { snapshots } = await inspect();
+      return snapshots.toSorted((a, b) => b.savedAt.localeCompare(a.savedAt));
+    }, [inspect, open]),
+  );
+  const backups = inventory.error || inventory.pending ? undefined : inventory.data;
   const [query, setQuery] = useState('');
   const [selected, select] = useState('');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(instance.name.slice(0, 80));
   const [edition, setEdition] = useState('');
   const [patch, setPatch] = useState('');
   const linked = index.links.find((row) => row.instanceId === instance.id)?.profileId;
@@ -86,7 +93,11 @@ export function ProfileRecovery({
   ]);
   const kind = privateSaveKind(instance);
   const eligible = backups?.filter(
-    (row) => row.kind === kind && !reserved.has(row.profileId) && (!linked || linked === row.profileId),
+    (row) =>
+      row.kind === kind &&
+      row.nativeScope === (index.nativeScope ?? null) &&
+      !reserved.has(row.profileId) &&
+      (!linked || linked === row.profileId),
   );
   const needle = query.trim().toLowerCase();
   const matches =
@@ -96,16 +107,14 @@ export function ProfileRecovery({
       ),
     ) ?? [];
   const peers = backupPeers(matches);
-  const choice = matches.find((row) => row.snapshotId === selected);
-  async function load() {
-    setBackups(undefined);
-    select('');
-    setQuery('');
-    const { snapshots } = await inspect();
-    setBackups(snapshots.toSorted((a, b) => b.savedAt.localeCompare(a.savedAt)));
-  }
+  const onlyLinked = linked && eligible?.length === 1 ? eligible[0] : undefined;
+  const choice = onlyLinked ?? matches.find((row) => row.snapshotId === selected);
   return (
-    <NativeDisclosure label="Recover a profile from a cloud backup">
+    <NativeDisclosure
+      name={'profile-label-' + instance.id}
+      label="Recover a profile from a cloud backup"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <div className="mt-3 grid min-w-0 gap-3">
         <p className="muted">
           {linked
@@ -113,17 +122,10 @@ export function ProfileRecovery({
             : 'Choose a backup from the same game and edition.'}{' '}
           Recovery links the profile to <bdi>{instance.name}</bdi> and leaves save files untouched.
         </p>
-        <Failure error={action.error} />
+        {open && inventory.pending && <Pending>Finding backups…</Pending>}
+        <Failure error={inventory.error} retry={inventory.reload} />
         {!choice && (
           <>
-            <Button
-              variant="outline"
-              className="justify-self-start"
-              disabled={action.pending}
-              onClick={() => void action.run(load)}
-            >
-              {action.pending ? 'Finding backups…' : backups ? 'Refresh backups' : 'Show eligible backups'}
-            </Button>
             {eligible && !eligible.length && <p role="status">No eligible backups found.</p>}
             {!!eligible?.length && (
               <>
@@ -168,9 +170,11 @@ export function ProfileRecovery({
           <>
             <div className="grid min-w-0 gap-2 rounded-lg border p-3 wrap-anywhere">
               <Backup row={choice} peers={peers.get(choice.snapshotId)} />
-              <Button variant="outline" size="sm" className="justify-self-start" onClick={() => select('')}>
-                Change backup
-              </Button>
+              {!onlyLinked && (
+                <Button variant="outline" size="sm" className="justify-self-start" onClick={() => select('')}>
+                  Change backup
+                </Button>
+              )}
             </div>
             <label>
               Recovered profile name
@@ -204,23 +208,26 @@ export function ProfileRecovery({
   );
 }
 
-export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
+export function StorageInventory({ api, back }: Pick<CloudProps, 'api'> & { back?: () => void }) {
   const t = useGameText();
-  const [inventory, setInventory] = useState<Awaited<ReturnType<typeof api.inspectAccountStorage>>>();
+  const read = useRemote(api.inspectAccountStorage);
+  const inventory = read.pending || read.error ? undefined : read.data;
   const action = useAction();
+  const [removed, setRemoved] = useState(false);
   const peers = backupPeers(inventory?.snapshots ?? []);
-  async function load() {
-    setInventory(undefined);
-    setInventory(await api.inspectAccountStorage());
-  }
   return (
-    <section id="account-storage" aria-label="Account storage" className="grid min-w-0 gap-3">
+    <section aria-label="Account storage" className="grid min-w-0 gap-3">
       <div className="section-heading">
         <h2>Account storage</h2>
-        <Button variant="outline" disabled={action.pending} onClick={() => void action.run(load)}>
-          {inventory ? 'Refresh backups' : 'Show all backups'}
-        </Button>
+        {back && (
+          <Button variant="outline" disabled={action.pending} onClick={back}>
+            Back to game backups
+          </Button>
+        )}
       </div>
+      {removed && <p role="status">Cloud copy moved to Trash.</p>}
+      {read.pending && <Pending>Checking account backups…</Pending>}
+      <Failure error={read.error && 'Could not load account backups. ' + read.error} retry={read.reload} />
       <p className="muted">
         This includes backups for games no longer installed. For a missing profile, select the installation and choose
         Recover a profile from a cloud backup in Game profiles.
@@ -253,10 +260,18 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
                     ' will move to account Trash for 30 days. Local files stay on this computer. ' +
                     trashForecast(trashProjection(inventory, row.bytes), row.bytes, t)
                   }
-                  confirm={async () => {
-                    await api.removeAccountSave(inventory.review, row.snapshotId);
-                    await action.run(load);
-                  }}
+                  disabled={action.pending}
+                  confirm={() =>
+                    action.run(async () => {
+                      setRemoved(false);
+                      try {
+                        await api.removeAccountSave(inventory.review, row.snapshotId);
+                        setRemoved(true);
+                      } finally {
+                        read.reload();
+                      }
+                    })
+                  }
                 />
               </div>
             </div>

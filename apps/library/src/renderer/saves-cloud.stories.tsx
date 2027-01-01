@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { CloudProps } from './cloud-props';
 import type { StoredSave } from '../shared/saves-cloud';
 import { CloudPanel } from './saves-cloud';
-import { StorageInventory } from './save-inventory';
 
 const game = { id: 'harbor', name: 'Harbor Pilot', kind: 'visual-novel' } as const;
 function backup(generation: number, day: number, upload: number, sourceDevice: string): StoredSave {
@@ -101,7 +100,6 @@ function SaveComparison({ managed = false }: { managed?: boolean }) {
         accountId="owner"
         refresh={() => {}}
       />
-      <StorageInventory api={api} />
     </div>
   );
 }

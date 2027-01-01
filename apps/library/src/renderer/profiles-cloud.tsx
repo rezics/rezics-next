@@ -7,7 +7,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ManifestSummary } from './mod-manifest';
 import { ManualModCollection } from './manual-mod-collection';
 import type {
@@ -19,7 +19,7 @@ import type {
   ProfileReview,
   ProfileSelection,
 } from '../shared/profiles-cloud';
-import { Failure, useAction } from './actions';
+import { Failure, Pending, useAction, useRemote } from './actions';
 import { privateSaveKind } from '../shared/saves-cloud';
 import type { CloudProps } from './cloud-props';
 import { ConfirmAction } from './confirm-action';
@@ -207,7 +207,7 @@ function Choices({
     (row) => row.id,
     (row) => [row.local ?? row.remote, !!row.local, !!row.remote],
   );
-  const [name, setName] = useState(current?.label ?? '');
+  const [name, setName] = useState(current?.label ?? instance?.name.slice(0, 80) ?? '');
   const [edition, setEdition] = useState(current?.edition ?? '');
   const [patch, setPatch] = useState(current?.patch ?? '');
   const [notes, setNotes] = useState(false);
@@ -256,15 +256,11 @@ function Choices({
             </div>
           )}
           {!current && privateSaveKind(instance) && (
-            <ProfileRecovery
-              instance={instance}
-              inspect={() => api.inspectAccountStorage()}
-              index={index}
-              review={review}
-            />
+            <ProfileRecovery instance={instance} inspect={api.inspectAccountStorage} index={index} review={review} />
           )}
           {(!linked || current) && (
             <NativeDisclosure
+              name={'profile-label-' + instance.id}
               open={!linked && !index.profiles.length}
               label={linked ? 'Edit portable label' : 'Create a separate profile'}
             >
@@ -384,7 +380,10 @@ const commands: Record<ProfileChoice, string> = {
 };
 
 export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
-  const [index, setIndex] = useState<ProfileIndex>();
+  const profiles = useRemote(
+    useCallback(() => api.listPortableProfiles(accountId, instance?.id ?? null), [api, accountId, instance?.id]),
+  );
+  const index = profiles.error || profiles.pending ? undefined : profiles.data;
   const [review, setReview] = useState<ProfileReview>();
   const [collection, setCollection] = useState<{ job: string; selection: ProfileSelection }>();
   const [message, setMessage] = useState('');
@@ -399,7 +398,6 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
     window.addEventListener('blur', hide);
     return () => window.removeEventListener('blur', hide);
   }, [review]);
-  const load = async () => setIndex(await api.listPortableProfiles(accountId, instance?.id ?? null));
   const compare = async (input: ProfileSelection) => {
     setMessage('');
     const next = await api.reviewPortableProfile(accountId, input);
@@ -409,7 +407,8 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
   const decide = async (choice: ProfileChoice) => {
     if (!review) return;
     const result = await api.applyPortableProfile(accountId, review.key, choice).catch((error: unknown) => {
-      if (choice === 'collect') setReview(undefined);
+      setReview(undefined);
+      profiles.reload();
       throw error;
     });
     setReview(undefined);
@@ -422,9 +421,8 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
       return;
     }
     setMessage(result);
-    setIndex(undefined);
+    profiles.reload();
     refresh();
-    await load();
   };
   return (
     <section className="grid min-w-0 gap-3" aria-label="Game profiles">
@@ -432,16 +430,10 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
         <h2 ref={heading} tabIndex={-1}>
           Game profiles
         </h2>
-        {!review && !collection && (
-          <Button size="sm" variant="outline" disabled={action.pending} onClick={() => void action.run(load)}>
-            {index ? 'Refresh profiles' : 'Read private profiles'}
-          </Button>
-        )}
       </div>
-      {!index && (
-        <p className="muted">Match each installation to a private copy. Sharing a Subject never joins two editions.</p>
-      )}
       {message && <p role="status">{message}</p>}
+      {profiles.pending && <Pending>Reading game profiles…</Pending>}
+      <Failure error={profiles.error && 'Could not load game profiles. ' + profiles.error} retry={profiles.reload} />
       <Failure error={action.error} />
       {action.pending && <p role="status">Reading and comparing copies…</p>}
       {collection && (
@@ -465,8 +457,11 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
           <ManualModCollection api={api} job={collection.job} />
         </>
       )}
-      {index && !review && !collection && (
-        <fieldset disabled={action.pending} className="min-w-0">
+      {index && !collection && (!review || review.kind === 'profile') && (
+        <fieldset hidden={!!review} disabled={action.pending || !!review} className="min-w-0">
+          {!instance && !index.collections.length && (
+            <p className="muted">Choose an installation to manage game profiles.</p>
+          )}
           <Choices
             key={JSON.stringify([accountId, instance?.id, index.links])}
             api={api}
@@ -498,7 +493,7 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
                     label={commands.push}
                     title="Replace the cloud mod list?"
                     description="This replaces the profile’s saved mod list with this computer’s configuration. Other devices will use the new list when comparing mods."
-                    confirm={() => decide(choice)}
+                    confirm={() => action.run(() => decide(choice))}
                   />
                 ) : choice === 'remove' ? (
                   <ConfirmAction
@@ -512,7 +507,7 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
                         ? 'This removes the entire cloud journal, including hidden routes and private notes. Local data stays in place.'
                         : 'Local data stays in place. Deleting a profile disconnects its local link. Other cloud records remain.'
                     }
-                    confirm={() => decide(choice)}
+                    confirm={() => action.run(() => decide(choice))}
                   />
                 ) : (
                   <Button

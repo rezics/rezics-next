@@ -1,12 +1,12 @@
 # Portable game profiles
 
-Open **REZICS online**, choose **Game profiles**, select the local installation and choose
-**Read private profiles**. The [application data service](../../../services/kernel/src/application-data/README.md)
+Open **REZICS online** and choose **Game profiles**. Private profiles load automatically.
+Select the local installation to see its links and compatible options. The [application data service](../../../services/kernel/src/application-data/README.md)
 requires permission for this account. Reading makes no local game changes.
 
 ## Connect two computers
 
-On the first computer, create a separate profile. Enter a name, edition and patch that will help you
+On the first computer, create a separate profile. Check the suggested game name and enter an edition and patch that will help you
 recognize this copy later. Review the game type, optional Subject and portable fields, then choose
 **Create and link**. A second installation gets its own profile even if both editions have the same
 Subject. You can also create a profile without any Subject link.

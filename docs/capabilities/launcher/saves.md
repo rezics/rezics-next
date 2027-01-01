@@ -211,7 +211,7 @@ keep independent histories. Signing in and closing a game never transfer a save.
    **Upload started** is the server reservation time. An older offline backup can arrive later.
 
    New uploads reserve one account slot and the entire archive size. Account storage separates
-   pending transfers from Trash. **Show all backups** includes missing games. To keep a copy before
+   pending transfers from Trash. **All account backups** includes missing games. To keep a copy before
    removal, download the exact generation through its linked game and choose **Export**.
    Review the resulting slot count and retained bytes. A changed projection stops removal.
    Trash reserves a slot and the full size even for a discounted backup. Clearing ends recovery
@@ -278,7 +278,7 @@ contents at cloud review. A ZIP-based save, including a Ren'Py slot with a ZIP s
 local because Launcher cannot inspect its contents. A link, program, hidden entry, suspected
 credential or unrecognized file blocks the whole copy. These checks cannot identify all private data in game files.
 Only confirm saves you trust. The same restrictions protect existing files at restore. Keep unsupported
-games in local Save history. **Show all backups** still allows removal and profile recovery independently
+games in local Save history. **All account backups** still allows removal and profile recovery independently
 of the local folder.
 
 ### Integrity and interruption

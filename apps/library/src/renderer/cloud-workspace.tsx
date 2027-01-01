@@ -1,5 +1,4 @@
 import { editionNames } from './library/model/library-model';
-import { StorageInventory } from './save-inventory';
 import { CloudPanel as Agent } from './agent-cloud';
 import type { Instance, Session } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -50,7 +49,7 @@ export function CloudWorkspace({
   refresh(): void;
 }) {
   const [page, select] = useState<Destination>(reviewAgent ? 'agent' : initialId ? 'profiles' : 'sources');
-  const [id, choose] = useState(initialId);
+  const [id, choose] = useState<string | null | undefined>(initialId);
   const instance = instances.find((game) => game.id === id);
   const scoped = useMemo(() => forCloudAccount(api, accountId), [api, accountId]);
   const props: CloudProps = {
@@ -82,7 +81,10 @@ export function CloudWorkspace({
             size="sm"
             variant={page === target ? 'secondary' : 'ghost'}
             aria-pressed={page === target}
-            onClick={() => select(target)}
+            onClick={() => {
+              if (target === 'profiles' && id === undefined && instances.length === 1) choose(instances[0]!.id);
+              select(target);
+            }}
           >
             {label}
           </Button>
@@ -101,7 +103,7 @@ export function CloudWorkspace({
               <Button size="sm" variant="outline" onClick={() => openGame(instance)}>
                 <ArrowLeft aria-hidden="true" /> Open game
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => choose(undefined)}>
+              <Button size="sm" variant="ghost" onClick={() => choose(null)}>
                 <Search aria-hidden="true" /> Change installation
               </Button>
             </div>
@@ -109,8 +111,13 @@ export function CloudWorkspace({
         ) : (
           <InstallationPicker games={instances} choose={choose} />
         ))}
-      {page === 'saves' && <StorageInventory api={scoped} />}
-      <Panel key={perGame ? instance?.id : page} {...props} />
+      {page === 'saves' && id === null ? (
+        <Button variant="outline" className="justify-self-start" onClick={() => choose(undefined)}>
+          All account backups
+        </Button>
+      ) : (
+        <Panel key={perGame ? instance?.id : page} {...props} />
+      )}
     </section>
   );
 }
