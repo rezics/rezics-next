@@ -469,7 +469,7 @@ async function advancePage(
     if (!current) return 'advanced';
     const committedPhase = current.phase;
     const committedRetryPhase = current.retry_phase;
-    async function pending(reason: string): Promise<NativeErasureResult> {
+    const pending = async (reason: string): Promise<NativeErasureResult> => {
       // A late continuation child can sort behind this saved cursor. Only
       // after the original consumers are done, reopen that same home under
       // a fresh page number. A stale worker cannot consume this replacement.
@@ -501,7 +501,7 @@ async function advancePage(
         ],
       );
       return expected.retry ? 'pending-native-consumer' : 'advanced';
-    }
+    };
     const obligation = await tx.query(`SELECT 1 FROM access.erasure WHERE route=$1 AND account_id=$2`, [
       current.route,
       current.account_id,
