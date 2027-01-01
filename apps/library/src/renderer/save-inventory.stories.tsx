@@ -32,6 +32,7 @@ function Recovery({ linked }: { linked: boolean }) {
     backup(3, { state: 'uploading' }),
     backup(4, { kind: 'vn-save' }),
     backup(5),
+    backup(6, { nativeScope: 'b'.repeat(64) }),
   ];
   return (
     <div className="mx-auto grid max-w-xl gap-3 p-4">

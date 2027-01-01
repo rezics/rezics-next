@@ -253,22 +253,23 @@ only to admitted results. A different revision starts at the first current hit.
 The discussion link opens the thread as usual.
 [Why distinguish two mentions?](../../research/product-visits/allpassages.md)
 
-On an empty page with more to check, a search scoped to one available writer
-offers **Continue to first result** alongside the ordinary page controls.
-Run up to three more queue pages in order. Each page rechecks the directory,
+A fresh search scoped to one available writer automatically crosses up to three
+empty queue pages to find the first result. At that limit, offer **Continue to
+first result** alongside the ordinary page controls. Each page rechecks the directory,
 account, native visibility and current local marks. Stop at the first page with
 results, even when it has only one. Stop on a missing or renamed writer, partial
 page, failed read, cursor drift or exhaustion. When a writer is unavailable,
 further star references can still exist. Offer retry without claiming that
 the page has no matches. Keep the bounded trail for every completed page.
 
-**Stop**, hiding the tab or going offline interrupts the current page. **Try again** checks that page alone. A changed filter starts over with
-the submitted search. Never continue on a timer, on Back or in another tab.
+**Stop** interrupts the current page. **Try again**, Back and numbered navigation
+check that page alone. Hide the tab or go offline to pause further reads. A changed
+filter starts over with the submitted search. The check belongs to this visit only.
 
-One press costs at most three directory reads and nine list reads (45 openings).
+One continuation costs at most three directory reads and nine list reads (45 openings).
 **Starred** checks up to 15 saved references in order, using at most three recent
-pages and 15 exact reads. The first page of a sparse 300-post search plus seven
-deliberate continuations can cover all 60 full native pages. A single page
+pages and 15 exact reads. The first page of a sparse 300-post search, the automatic
+continuation and six further batches can cover all 60 full native pages. A single page
 remains available at every gap. [Why stop after three?](../../research/product-visits/sparseissue.md)
 
 Keep the submitted phrase, selection and one prior queue position in the same
@@ -289,18 +290,21 @@ instead. One batch resolves up to 16 subscriptions and one preview from Channels
 A handle preview adds one exact lookup.
 In the single-author archive, read at most five openings per move and one exact thread when
 the saved place is outside the page.
-The reader can continue through sparse pages and restart an expired cursor. Keep at most one
+Follow up to 32 fresh cursors through empty pages while visible and online. Expired cursors
+require an explicit restart. Keep at most one
 return visit per router with the [bounded trail](../../../apps/web/src/feeds/feed-trail.ts).
 
 The sixth opening can itself be the marker. The first five then show no proof of which
 comes next if hidden rows separate them from the marker. [Each inbox step](../../../apps/web/src/feeds/next-issue.ts)
 reads at most three pages of five per author, with two authors in parallel. One extra exact
 read per writer checks either an off-page marker or the candidate carried across a pause.
-Keep the next cursor, eight recent cursors for loop detection and at most one candidate ID per
-writer in this group. Continue explicitly. Restart an expired cursor or a lost candidate.
+Keep the next cursor, eight recent cursors, one checkpoint for longer loops and at most one
+candidate ID per writer. Automatically cross up to eight more steps while visible and online.
+Stop on a result, missing marker, repeat or failure. Offer a stop and resume control. Restart an expired cursor or a lost candidate.
 Never persist an excerpt or cursor in preferences.
 
-Finding a marker on page P takes up to P native pages and one user step per three pages.
+Finding a marker on page P takes up to P native pages. Beyond the first 27 pages, each
+explicit continuation checks up to 24 more.
 Advancing starts that writer from the newest page again. This favors frequent visits with
 a short gap. A long backlog can require repeated walks. For bulk sequential reading the
 oldest-first archive advances one page at a time. Writes replace at most 16 ID pairs within

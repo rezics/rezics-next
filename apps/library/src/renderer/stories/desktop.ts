@@ -266,6 +266,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readLastLaunchFailure: async () => null,
     readLaunchReport: async () => null,
     workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
+    onExtensionActivityChanged: () => () => {},
     listExtensionActivity: async () => [],
     copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},

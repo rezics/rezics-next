@@ -21,6 +21,7 @@ import { ResultEmptyState } from '../result-empty-state';
 import { RatingReadinessMessage } from '../rating-population-control';
 import { SearchSort, searchSortLabel } from '../sort.tsx';
 import { discoveryKey, type CatalogueSearchPage } from '../discovery';
+import { searchPreparing } from '../search-recovery';
 import { SearchRecovery, searchRecoveryRestarts } from '../search-recovery-view';
 import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
@@ -103,7 +104,12 @@ export type SearchResultsRegionProps = {
     | undefined;
   share?: ReactNode;
   save?: ReactNode;
-  fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
+  fixedSearch?: {
+    href: string;
+    progress?: ReactNode;
+    restart(): void;
+    toolbar(coverage: ReactNode, sort: string): ReactNode;
+  };
   saveAccess?: 'pending' | 'signed-out' | 'host';
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
@@ -333,7 +339,12 @@ export function SearchResultsRegion({
   const subjectHrefFor = currentSearchHref
     ? (subject: { id: string; label: string }) => realmCatalogueSubjectHref(subject, locale, currentSearchHref)
     : undefined;
-  const recovery = data?.recovery && data.recovery.status !== 'ready' ? data.recovery : undefined;
+  const recovery =
+    data?.recovery &&
+    data.recovery.status !== 'ready' &&
+    !(data.recovery.status === 'sparse' && allowed && windowNavigation?.readWindow)
+      ? data.recovery
+      : undefined;
   const unavailableOrder =
     recovery?.status === 'unavailable' &&
     recovery.retryAt === undefined &&
@@ -571,11 +582,10 @@ export function SearchResultsRegion({
             locale={locale}
           />
         ) : (
-          !pendingWindow &&
-          recovery &&
-          data?.queryState && (
+          (fixedSearch?.progress ??
+          (!pendingWindow && recovery && data?.queryState && (
             <SearchRecovery
-              key={recovery.status === 'collection-preparing' ? recoveryOwnerKey : undefined}
+              key={searchPreparing(recovery) ? recoveryOwnerKey : undefined}
               headingLevel={standalone ? 2 : 3}
               state={recovery}
               windowNavigation={windowNavigation}
@@ -587,7 +597,7 @@ export function SearchResultsRegion({
               locale={locale}
               {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
             />
-          )
+          )))
         )}
         {allowed && windowNavigation && (
           <SearchReadingEdge
@@ -683,7 +693,7 @@ export function SearchResultsRegion({
           ) : (
             <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
           ))}
-        {!pendingWindow && reading.sparse && !recovery && (
+        {!pendingWindow && reading.sparse && !reading.scan && !reading.failure && !recovery && (
           <p role="status" className="text-sm text-muted-foreground">
             {m.search_recovery_sparse({}, options)}
           </p>
@@ -691,12 +701,11 @@ export function SearchResultsRegion({
         {allowed && windowNavigation && reading.failure && !reading.repeated && !reading.failure.blocked && (
           <SearchRecovery
             headingLevel={standalone ? 2 : 3}
+            key={JSON.stringify([recoveryOwnerKey, reading.failure.target, reading.failure.direction])}
             state={reading.failure.page?.recovery ?? { status: 'unavailable' }}
             retryHref={windowNavigation.href(reading.failure.target)}
             restartHref={windowNavigation.firstHref}
-            onRetry={() =>
-              reading.retry(document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
-            }
+            onRetry={reading.retry}
             locale={locale}
           />
         )}

@@ -18,7 +18,9 @@ introduction without a follow or authoring action. Private results are excluded 
 The guest picker and Connect preserve the directory cursor while omitting private introductions from
 publication choices. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
-waiting. A sparse page can continue. Closure removes every row.
+waiting. An empty page with a fresh cursor checks up to 32 more while visible and online. The
+reader may stop and resume the same check. A page with rows still offers the next page.
+Closure removes every row.
 
 Show the public address beside the linked name, for example `Reading group r/fox-west`. When names repeat and
 a row has no address, show a short ID. Expand colliding fragments to the full UUID. Compare only

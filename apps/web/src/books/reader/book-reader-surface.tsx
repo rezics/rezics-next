@@ -107,6 +107,8 @@ export type HostedBookReaderProps = {
   renderCurrentChapter?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** A route can leave a refused selection without reopening it through ordinary Contents navigation. */
   renderRecovery?: (retrySelection: boolean) => ReactNode;
+  /** Only the ordinary installed reading route offers a temporary tab return. */
+  ordinarySubject?: string | null | undefined;
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (
     page: BookPage,
@@ -128,6 +130,7 @@ export type HostedBookReaderProps = {
 
 /** A mounted reader usable with a supplied native projection source, without a second Studio/editor. */
 type OnlineFeatures = {
+  PostReadingBody: typeof import('../../threads/hosted-reading-body').PostReadingBody;
   freePassage: typeof import('../../narrata/free-passage').freePassage;
   renderBookAtlas: typeof import('./atlas').renderBookAtlas;
   ChapterManuscriptDetails: typeof import('./book-subjects').ChapterManuscriptDetails;
@@ -296,6 +299,7 @@ type ViewProps = Pick<
   | 'renderRecovery'
   | 'renderProgress'
   | 'renderCheckpoint'
+  | 'ordinarySubject'
   | 'renderBookmarks'
   | 'renderDiscussion'
   | 'renderQuote'
@@ -335,6 +339,7 @@ function BookReaderView({
   renderRecovery,
   renderProgress,
   renderCheckpoint,
+  ordinarySubject,
   renderBookmarks,
   renderDiscussion,
   renderChapterActions,
@@ -477,6 +482,7 @@ function BookReaderView({
     root,
     checkpointPosition,
     isPageCurrent,
+    ordinarySubject,
   );
 
   const titles = useReadingTitles(
@@ -732,13 +738,14 @@ function BookReaderView({
       {outline}
     </>
   );
+  const ReadingBody = online?.PostReadingBody ?? PostReadingBody;
   const body = (item: BookChapterPage, selected: boolean) => (
     <AtlasDisclosureProvider value={{ chapter: hostedChapterNumber(item) }}>
-      <PostReadingBody
+      <ReadingBody
         {...item.body}
-        linkedVideos={selected && !!online && !offline && state.state === 'ready'}
         {...(selected && online && !offline && state.state === 'ready'
           ? {
+              linkedVideos: true,
               renderExtension: story
                 ? (occurrence: DocumentExtensionOccurrence) =>
                     online.freePassage(occurrence, isLocale(locale) ? locale : getLocale()) ??

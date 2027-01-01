@@ -112,6 +112,7 @@ import {
   facetSearchInvalidation,
   readSearchOutcome,
   searchPageForRecovery,
+  searchPreparing,
   searchRecoveryFromResponse,
   searchUnavailablePage,
   type SearchRecoveryState,
@@ -710,10 +711,9 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
-  const preparingCollection = data?.recovery?.status === 'collection-preparing';
+  const preparingResults = searchPreparing(data?.recovery);
   const recoverable =
-    preparingCollection ||
-    ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
+    preparingResults || ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
   // Freshness is sampled for each read. The native cursor and admitted addresses own window continuity.
   const windowNavigation = useSearchWindow({
     readWindow,
@@ -728,7 +728,7 @@ export function SearchPage({
     isCurrent,
     enabled: !filtersOnly && isCurrent(),
     // Allow Previous during preparation without consuming the pending Back-to-row focus.
-    resultReturn: standalone && !preparingCollection,
+    resultReturn: standalone && !preparingResults,
   });
   const filterApplicability =
     data?.refinementApplicability ??
@@ -1230,7 +1230,7 @@ export function SearchPage({
             : value
         : initialOptionsPending || data?.recovery?.status === 'loading'
           ? m.candidate_loading({}, options)
-          : preparingCollection ||
+          : preparingResults ||
               data?.recovery?.status === 'index-not-ready' ||
               data?.recovery?.status === 'source-not-ready' ||
               (data?.refinement?.initial?.status === 'preparing' && !recoveredLabels?.[property])

@@ -136,8 +136,9 @@ the draft.
 ## Return to your writing
 
 On **Overview**, choose **Resume draft** beside the last manuscript you opened on this device.
-Studio loads the latest saved text. On a fresh device, you may see a recent chapter from one Book
-instead. **Resume editing here** takes you to your previous edit when the block still exists.
+Studio checks the latest saved text first. On a fresh device, you may see a recent chapter from one Book
+instead. Studio restores the last edited block automatically unless you targeted a specific passage, started
+interacting or the block is missing.
 In **Outline and statistics**, set a word target for this saved document on this device. Studio keeps
 the position and target separately for each document and account. These preferences cannot restore
 unsaved text. If storage is unavailable, open the Book from **Works**.
@@ -215,7 +216,9 @@ order. Unavailable chapters keep their numbers. Part headings do not use a numbe
 
 Search by title, Part path or chapter number. **Enter** opens the first match if you can edit it. **Escape** clears the search and restores the list you were browsing.
 **Back to current chapter** returns to the editor's chapter. Each search reads successive intervals
-as needed. After ten consecutive empty intervals, choose **Continue searching** to check more.
+as needed. When the first interval is empty, the open list checks up to 64 more while visible and online.
+**Stop checking** keeps the last number for resuming. With matches already on screen, scroll to see more.
+After ten consecutive empty intervals at a scroll edge, the earlier or later control takes over.
 A temporary failure offers **Retry** at the interrupted edge. The working text stays open.
 
 Open the menu beside the chapter count for other Book actions.
@@ -725,6 +728,24 @@ images and placements on the platform. Outstanding moderation restrictions still
 
 ## Recovery and private access
 
+With [chapter recovery](../settings/privacy.md#local-drafts) on, reopen the same chapter or the same
+blank new chapter of this Book in the same tab. Studio can put the unfinished title and formatted
+text back after checking the author, authorization epoch, chapter, language, placement and saved
+version. A targeted search or review keeps its selected passage. A competing version or unresolved
+save leaves the editor alone. Use **Compare with earlier writing** and copy any passages you need
+before discarding the earlier copy. Check **Chapter drafts** after an interrupted first save.
+
+After 750 ms without an edit, or when the page hides, the browser keeps up to two unfinished
+chapters for eight hours each. Each record must fit in 1 MiB and round-trip without repairs.
+Hidden passages and eligible links are included. Attachments, interactive choices, uploads,
+unfinished snapshots, version copies and changes to subjects or licences cannot be recovered
+this way. Outline edits stay separate. If a copy fails, protect the text before leaving.
+An acknowledged save or deliberate discard clears the corresponding working copy.
+
+This convenience cannot protect closing the tab, switching accounts or losing the device.
+**Save draft** still creates an account version. [Download a chapter backup](manuscript-contract.md#chapter-backup)
+to transfer eligible prose privately. Recovery never creates a version, places a chapter or publishes it.
+
 The shared rich editor blocks saving a pending or invalid snapshot and waits for outstanding image uploads.
 For an existing Book you can dismiss a stalled upload, retry the same image reservation or replace a
 rejected file. Saved images use the exact private revision and digest in
@@ -732,7 +753,7 @@ both the editor and historical review. The shared departure guard covers unsaved
 unknown results. [Recover a save](#recover-a-save) in the same visit. A new session, including one
 for the same account, retires pending reads, selections and retries. If the workspace ends, choose **Reopen your books**
 to load the current account’s inventory. Open the Book and choose **Chapter drafts** to recover a saved
-chapter that was never placed. Unsaved text does not transfer to another session.
+chapter that was never placed. Pending commands never transfer to another session.
 
 [Private manuscript operations](manuscript-contract.md) · [Command recovery cases](manuscript-editor-visit.test.ts) ·
 [Chapter history and departure](manuscript-workspace.test.tsx)

@@ -6,15 +6,7 @@ import { shellFollowingQueryKey } from '../library/mine-following-refresh';
 import { getLocale } from '../paraglide/runtime.js';
 import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
 import { mergePages, type FeedDefinition, type FeedPage, type Frontier } from './model';
-import {
-  address,
-  appendActivity,
-  offered,
-  prependActivity,
-  type Batch,
-  type Movement,
-  type Reading,
-} from './reading';
+import { address, appendActivity, offered, prependActivity, type Batch, type Movement, type Reading } from './reading';
 
 const operations = ['follow.list', 'collection_member.list', 'collection.get'] as const;
 
@@ -75,7 +67,14 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
       const populated = preview ? page.sources.length : page.entries.length;
       // Keep the existing two extra sparse reads. Never follow an exhausted or repeated frontier.
       const repeated = page.next && seen.has(address(page.next));
-      if (populated || !page.next || repeated || page.partial || examined.length === 3)
+      if (
+        populated ||
+        !page.next ||
+        repeated ||
+        page.partial ||
+        examined.length === 3 ||
+        (typeof document !== 'undefined' && (document.hidden || navigator.onLine === false))
+      )
         return { ...mergePages(examined), next: page.next, position, stalled: !!repeated };
       cursor = page.next;
     }

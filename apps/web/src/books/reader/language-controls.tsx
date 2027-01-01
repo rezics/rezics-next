@@ -5,8 +5,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Check, Languages } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
-import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
+import { cursorPageNavigation, firstCursorPage, nextCursorPage, type CursorPage } from '../../search/visited-pages';
 import { bookPreferredLanguages, type BookLanguageSource } from './languages';
+import { ContentsProgress } from './contents-progress';
 import { createBookLanguageVisit } from './language-state';
 import type { BookChapterAddress, BookChapterPage } from './source';
 
@@ -45,7 +46,8 @@ export function BookLanguageControls({
     preference?.preferredLanguages ??
     bookPreferredLanguages(typeof navigator === 'undefined' ? [] : navigator.languages);
   const busy = state.state === 'loading' || state.state === 'selecting';
-  const [attempt, setAttempt] = useState<{ visit: typeof visit; pages: CursorPage[] }>();
+  const [opened, setOpened] = useState(false);
+  const [attempt, setAttempt] = useState<{ visit: typeof visit; pages: CursorPage[]; scanning?: string }>();
   const pages = attempt?.visit === visit ? attempt.pages : firstCursorPage();
   const region = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement | null>(null);
@@ -60,7 +62,11 @@ export function BookLanguageControls({
     setAttempt({ visit, pages: target });
     void visit.load(target.at(-1)?.cursor ?? null);
   };
-  const navigation = cursorPageNavigation(pages, state.nextCursor, load);
+  const sparse = state.state === 'ready' && !state.selectionFailed && !state.choices.length ? state.nextCursor : null;
+  const navigation = cursorPageNavigation(pages, sparse ? null : state.nextCursor, load);
+  const target = sparse ? nextCursorPage(pages, sparse)?.at(-1) : null;
+  const stalled = !!sparse && !target;
+  const scanning = target ? sparse : state.state === 'loading' && attempt?.visit === visit ? attempt.scanning : null;
   useLayoutEffect(() => {
     const owner = focus.current;
     if (!owner) return;
@@ -68,7 +74,7 @@ export function BookLanguageControls({
       focus.current = null;
     };
     const document = owner.ownerDocument;
-    if (state.state === 'loading') {
+    if (state.state === 'loading' || scanning) {
       document.addEventListener('pointerdown', clear, true);
       document.addEventListener('focusin', clear, true);
       window.addEventListener('blur', clear);
@@ -84,7 +90,7 @@ export function BookLanguageControls({
     const first = region.current.querySelector<HTMLButtonElement>('li button, [data-language-retry]');
     const next = region.current.querySelector<HTMLButtonElement>('[data-page-direction="next"]');
     (first ?? next ?? region.current.querySelector<HTMLElement>('[aria-current="page"]'))?.focus();
-  }, [attempt, current, state, visit]);
+  }, [attempt, current, state, visit, scanning]);
   const pager = (footer = false) => (
     <VisitedPageNavigation
       {...navigation}
@@ -114,6 +120,7 @@ export function BookLanguageControls({
       data-slot="book-language-controls"
       data-reading-pending={state.state === 'selecting'}
       onToggle={(event) => {
+        setOpened(event.currentTarget.open);
         if (!event.currentTarget.open) focus.current = null;
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);
       }}
@@ -142,10 +149,24 @@ export function BookLanguageControls({
           {m.book_reader_language_automatic({}, options)}
           {selectedLanguage === null && <Check aria-hidden="true" />}
         </Button>
-        {state.state === 'loading' || state.state === 'selecting' ? (
+        {scanning ? (
+          <ContentsProgress
+            locale={locale}
+            pending={busy || !opened}
+            cursor={scanning}
+            read={() => {
+              if (!target || !current() || !region.current?.closest('details')?.open) return;
+              // Keep the previous language page reachable. No selection or chapter read is implied.
+              const page = navigation.trail.page;
+              const replacement = page === null ? target : { ...target, page };
+              setAttempt({ visit, pages: [...pages.slice(0, -1), replacement], scanning });
+              void visit.load(scanning);
+            }}
+          />
+        ) : state.state === 'loading' || state.state === 'selecting' ? (
           <p role="status">{m.book_reader_language_loading({}, options)}</p>
         ) : null}
-        {state.state === 'unavailable' ? (
+        {state.state === 'unavailable' || stalled ? (
           <div className="space-y-2">
             <p role="status">{m.book_reader_language_unavailable({}, options)}</p>
             <Button
@@ -163,7 +184,7 @@ export function BookLanguageControls({
         {state.state === 'ready' && state.selectionFailed ? (
           <p role="status">{m.book_reader_language_unavailable({}, options)}</p>
         ) : null}
-        {state.state === 'ready' && state.choices.length === 0 ? (
+        {state.state === 'ready' && !state.nextCursor && state.choices.length === 0 ? (
           <p>{m.book_reader_language_empty({}, options)}</p>
         ) : null}
         {state.state === 'ready' && state.choices.length > 8 && pager()}

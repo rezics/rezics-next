@@ -48,6 +48,14 @@ cannot reserve an image, restore private writing, change a
 replacement editor or call its parent. A prepared editor with an unknown session does not gain upload authority.
 Choosing an ordinary reply parent keeps the current writing and reply-intent rules.
 
+After a media refusal, [observe processing images](composer.tsx) in one batch for this writer and exact
+attachment set. A reserved or uploaded image permits a status read. Leave other states alone. Wait
+1.5 seconds, double up to eight seconds and stop after eight reads. Pause hidden or offline. Stop on
+retirement or attachment replacement and ignore late answers. Failed or exhausted checks offer an
+image-specific read. Once the last issue clears, enable submission. Never repeat a submission or upload
+while waiting. A failed copy offers **Retry upload** for just that source. An existing image that needs
+a new copy offers **Upload again**.
+
 Copied images retain their original File and target in the existing bounded upload recovery. Explicit retry resumes
 the exact reservation when known and never makes a second fresh reservation after an uncertain reserve. Removal
 retires that image's recovery. Network uncertainty stays unknown. Submissions reject synchronous duplicates and

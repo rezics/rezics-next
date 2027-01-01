@@ -528,6 +528,10 @@ export const RecapStop: Story = {
     const page = within(canvasElement);
     await page.findByRole('heading', { level: 2, name: stop(2) });
     await expect(await page.findByRole('link', { name: m.atlas_reader_chapter({ chapter: '1601' }) })).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: copy.checkpoint }));
+    const changed = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: copy.recap }));
+    await userEvent.type(changed.getByRole('textbox', { name: copy.checkpoint }), '1600{Enter}');
+    await page.findByRole('heading', { level: 2, name: copy.through + ' 1600' });
     await userEvent.click(page.getByRole('button', { name: copy.leave }));
     await page.findByRole('textbox', { name: m.book_catalogue_jump() });
   },
@@ -571,7 +575,7 @@ export const ExtraWithBoth: Story = {
     await userEvent.click(search.getByRole('checkbox', { name: m.book_chapter_search_all() }));
     await userEvent.click(search.getByRole('button', { name: m.search_submit() }));
     const matches = () => canvasElement.querySelectorAll<HTMLAnchorElement>('[data-slot="chapter-search-results"] a');
-    await waitFor(() => expect(matches()).toHaveLength(1));
+    await waitFor(() => expect(matches()).toHaveLength(1), { timeout: 5000 });
     await expect(matches()[0]).toHaveTextContent('1600');
     await userEvent.click(matches()[0]!);
     const parent = await page.findByRole('combobox', { name: m.book_catalogue_parent() });

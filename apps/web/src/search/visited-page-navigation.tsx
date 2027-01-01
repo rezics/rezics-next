@@ -110,7 +110,8 @@ export function VisitedPageNavigation({
     offered != null && (allowEmptyCursor || offered !== '') && offered !== current && !prior.includes(offered)
       ? offered
       : undefined;
-  if ((current === undefined || (!allowEmptyCursor && current === '')) && next === undefined) return null;
+  // The first visible page can have a cursor when earlier windows supplied no rows.
+  if ((current === undefined || (!allowEmptyCursor && current === '') || page === 1) && next === undefined) return null;
 
   const pageName = (number: number) => m.library_window_number({ page: number }, options);
   const labels = {

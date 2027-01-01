@@ -149,9 +149,6 @@ export const Sparse: Story = {
   render: () => <DiscoveryFixture variant="sparse" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await expect(view.queryByRole('link')).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: visitedPageName('next') }));
     await expect(await view.findByText(discoveryRealm.name)).toBeVisible();
     await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },

@@ -1,5 +1,6 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { useSearchWindow } from './search-window';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SearchProgress, useSearchWindow } from './search-window';
 import { useContinuousSearch, type WindowReport } from './search-window/continuous';
 import { SearchReadingEdge } from './search-window/navigation';
 import type { ReaderOrigin } from '../session/reader';
@@ -41,7 +42,7 @@ export function ReleaseSearchPage({
   parsed,
   types = [],
   selections,
-  state: initial,
+  state: incoming,
   retryHref,
   reader,
 }: {
@@ -60,13 +61,20 @@ export function ReleaseSearchPage({
     ? Object.values(criteria).filter((value) => value != null).length + Number(Boolean(parsed?.search.condition))
     : 0;
   const current = () => !reader || reader.isCurrent();
+  const criteriaKey = JSON.stringify([parsed?.form, parsed?.search.cursor, locale]);
+  const attempt = useMemo(() => ({}), [incoming, reader?.lifetime, criteriaKey]);
+  const [prepared, setPrepared] = useState<{ attempt: object; state: ReleaseSearchState; cursor: string }>();
+  const applied = prepared?.attempt === attempt ? prepared : undefined;
+  const initial = applied?.state ?? incoming;
+  const cursor = applied?.cursor ?? parsed?.search.cursor;
+  const request = useRef<AbortController | null>(null);
   const source = current() && 'page' in initial ? initial.page : undefined;
   const restartHref = parsed
     ? releaseSearchHref(locale, parsed.form)
     : (retryHref ?? `/${encodeURIComponent(locale)}/search/releases`);
 
   const visit = useSearchWindow<ReleaseSearchState>({
-    cursor: parsed?.search.cursor,
+    cursor,
     href: (cursor) => (parsed ? releaseSearchHref(locale, parsed.form, cursor) : restartHref),
     isCurrent: current,
     locale,
@@ -83,11 +91,35 @@ export function ReleaseSearchPage({
     },
     ready: source?.status === 'ready',
     preparing: source?.status === 'preparing',
-    settled: initial.status !== 'loading',
+    settled: initial.status !== 'loading' && initial.status !== 'preparing',
     checkpoint: source?.as_of,
     recoverable: initial.status === 'unavailable' || initial.status === 'preparing',
     enabled: !!parsed && !parsed.invalid.length,
   });
+
+  useLayoutEffect(() => {
+    const cancel = () => {
+      request.current?.abort();
+      request.current = null;
+    };
+    const stop = visit.router?.subscribe('onBeforeNavigate', cancel);
+    return () => {
+      stop?.();
+      cancel();
+    };
+  }, [attempt, visit.router]);
+
+  async function follow(target: string) {
+    if (!visit.current() || request.current || !visit.readWindow) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const state = await visit.readWindow
+      .read(target, controller.signal)
+      .catch(() => ({ status: 'unavailable' as const }));
+    if (controller.signal.aborted || request.current !== controller) return;
+    request.current = null;
+    if (visit.current()) setPrepared({ attempt, state, cursor: target });
+  }
 
   const reading = useContinuousSearch({
     visit,
@@ -99,7 +131,7 @@ export function ReleaseSearchPage({
   const page = current() && 'page' in state ? state.page : undefined;
   const ready = page?.status === 'ready';
   const failed = reading.failure && !reading.failure.blocked && !reading.failure.repeated;
-  const retry = state.status === 'preparing' ? (state.page.next ?? undefined) : parsed?.search.cursor;
+  const retry = state.status === 'preparing' ? (state.page.next ?? undefined) : cursor;
   const canRetry = state.status === 'unavailable' || state.status === 'not-ready' || state.status === 'preparing';
 
   const owner = useReleaseChildOwner(
@@ -186,22 +218,35 @@ export function ReleaseSearchPage({
             )}
           </div>
         )}
-        {state.status === 'preparing' && (
-          <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-            {discoveryMessage('preparing', locale)}
-          </p>
-        )}
         {canRetry &&
-          (!retry || visit.nextAllowed(retry) || retry === parsed?.search.cursor ? (
-            <a
-              href={parsed ? visit.href(retry) : restartHref}
-              data-window-action="retry"
-              className={buttonVariants({ variant: 'outline' })}
-              aria-disabled={visit.busy || undefined}
-              onClick={parsed ? (event) => visit.activate(event, retry, 'retry') : undefined}
-            >
-              {m.search_facet_retry({}, options)}
-            </a>
+          (!retry || visit.nextAllowed(retry) || retry === cursor ? (
+            state.status === 'preparing' && parsed && retry ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+              >
+                <SearchProgress
+                  key={criteriaKey}
+                  receipt={state}
+                  limit={32}
+                  locale={locale}
+                  progress={discoveryMessage('preparing', locale)}
+                  suspended={visit.busy || !visit.authoritative}
+                  read={() => void follow(retry)}
+                />
+              </div>
+            ) : (
+              <a
+                href={parsed ? visit.href(retry) : restartHref}
+                data-window-action="retry"
+                className={buttonVariants({ variant: 'outline' })}
+                aria-disabled={visit.busy || undefined}
+                onClick={parsed ? (event) => visit.activate(event, retry, 'retry') : undefined}
+              >
+                {m.search_facet_retry({}, options)}
+              </a>
+            )
           ) : (
             <a href={restartHref} data-window-action="first" className={buttonVariants({ variant: 'outline' })}>
               {m.discovery_restart_action({}, options)}
@@ -209,7 +254,14 @@ export function ReleaseSearchPage({
           ))}
         {ready && (
           <>
-            <SearchReadingEdge visit={visit} reading={reading} locale={locale} before retry />
+            <SearchReadingEdge
+              visit={visit}
+              reading={reading}
+              locale={locale}
+              before
+              retry
+              restartInResults={!!applied && !parsed?.search.cursor}
+            />
             <div>
               {reading.pages.map(({ page: batch, cursor }) =>
                 batch.status === 'ready' && batch.page.groups.length > 0 ? (
@@ -247,7 +299,7 @@ export function ReleaseSearchPage({
                 ) : null,
               )}
             </div>
-            {reading.sparse && (
+            {reading.sparse && !reading.scan && !reading.failure && (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.release_search_page_empty({}, options)}
               </p>

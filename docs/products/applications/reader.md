@@ -52,6 +52,10 @@ Choose **Use this browser’s layout** to review and copy those differences.
 
 ## Read and return
 
+- **To pick up where you left off**, return to the work and choose **Read** in the same tab.
+  The reader can reopen your last paragraph in that edition for up to 30 minutes.
+  Reloading, closing the tab or changing accounts clears this temporary place.
+  A direct chapter link still opens the chapter you chose.
 - **To resume later**, sign in, open the bookmark icon and choose **Save position** when reading from a
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.

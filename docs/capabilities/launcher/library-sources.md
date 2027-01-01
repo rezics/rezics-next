@@ -53,7 +53,7 @@ The [same four Types as Web](../../../packages/client/src/distribution.ts) come 
 version here. Neither a game installation nor a progress entry is required.
 
 1. **View versions** or **View releases** opens the exact Subject on the Web. Check the files, terms
-   and source there. Save the desired version or release in Library, then **Refresh** in Library.
+   and source there. Save the desired version or release in Library. Returning to the desktop refreshes My assets.
    Get the file separately from a source you can use.
 2. On that version or release, **Choose file** opens the system picker. Review the filename, format,
    size, SHA-256 and the selected Subject. A catalogue digest match identifies bytes. If there is no
@@ -122,7 +122,8 @@ works without application data permission. Leaving the panel discards unsaved ch
    distinguishes Collections with the same title and type. Renaming a Collection in REZICS preserves the selection.
 3. Choose **Read** on a selected row. In this panel, only reading and paging request entries. Each source retains
    its native order and occurrences. A dynamic Collection uses the current result of the native reader.
-   Reading another source replaces the displayed page. A failed source leaves the other choices intact.
+   A page still being prepared gets up to three further checks while visible and online.
+   An expired page cursor restarts the source from its first page. Reading another source replaces the displayed page. A failed source leaves the other choices intact.
 4. **Installed only** filters the current page of up to 24 entries. A sparse or filtered page can be
    empty and still offer **Next page**. **First page** restarts the current source.
 5. Choose **Open** on a linked installation to visit its local game. Two editions of a visual novel
@@ -131,7 +132,8 @@ works without application data permission. Leaving the panel discards unsaved ch
 **Save selection** replaces the ordered list on this account. Expand **Previously saved order** to
 compare source names with the current selection. Removing every source makes **Clear saved selection** available.
 This deletes just the source profile. The original Collections, Library entries and local games stay intact.
-Reload saved sources on the next device to resolve their current names there.
+A confirmed save updates the revision in place, keeping the current source page and filters.
+An interrupted upload stays in the sync queue. Load saved sources on another device to see the order there.
 
 ## Access and recovery
 

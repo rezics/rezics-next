@@ -13,7 +13,8 @@ import type { ExactRevision, ExactRevisionIdentity, ExactRevisionState } from '.
 import { exactRevisionHref } from './exact-revision-href';
 import { historicalReaderSource } from './historical-reader-provenance';
 import { postLanguageCopy } from './post-language-copy';
-import { PostReadingBody, ReadingToolsLayout, type RenderReadingTools } from './reading-body';
+import { PostReadingBody } from './hosted-reading-body';
+import { ReadingToolsLayout, type RenderReadingTools } from './reading-body';
 
 const Editor = lazy(() => import('./post-language-editor'));
 type Pin = NonNullable<ExactRevision['translations']>['choices'][number];

@@ -74,7 +74,12 @@ export const routes: FakeRoute[] = [
       const fixture = active;
       if (!fixture) return;
       const body = (await request.json()) as ReleaseSearchRequest | ReleaseChildrenRequest;
-      if (fixture !== active || body.representation !== 'release-groups-v1' || body.cursor) return;
+      if (
+        fixture !== active ||
+        body.representation !== 'release-groups-v1' ||
+        (body.cursor && (fixture.kind !== 'harbour' || body.cursor !== 'harbour:groups'))
+      )
+        return;
       const clauses = 'and' in body.filter ? body.filter.and : [body.filter];
       if (
         !clauses.some(
@@ -120,6 +125,8 @@ export const routes: FakeRoute[] = [
           __responseBody: { status: 'ready', children: group.releases.slice(3), next: null, as_of },
         };
       }
+      if (fixture.kind === 'harbour' && !body.cursor)
+        return { status: 200, __responseBody: { status: 'preparing', groups: [], next: 'harbour:groups', as_of } };
       if (group?.kind === 'work' && group.releases.length > 3)
         groups[0] = { ...group, releases: group.releases.slice(0, 3), next: 'harbour:3' };
       return { status: 200, __responseBody: { groups, status: 'ready', next: null, as_of } };

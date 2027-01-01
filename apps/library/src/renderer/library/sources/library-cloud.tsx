@@ -1,3 +1,4 @@
+import { useSourceRetry } from './source-retry';
 import { gameCue } from '../../game-cue';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
@@ -114,7 +115,12 @@ function Matches({ instances, openGame, page, title, owned, pending, next, insta
 }
 
 function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
-  const { run, pending, error } = useAction();
+  const { run: perform, pending, error } = useAction();
+  const retry = useSourceRetry(pending);
+  function run(work: () => Promise<unknown>) {
+    retry.clear();
+    return perform(work);
+  }
   const [review, setReview] = useState<SourceReview>();
   const [original, setOriginal] = useState<SourceChoice[]>([]);
   const [owned, setOwned] = useState<{ platform: PlatformChoice; result: OwnedPage }>();
@@ -155,6 +161,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
     });
   }
 
+  const queued = receipt === 'queued';
   const selected = review?.selected ?? [];
   const inUse = sourcePeers(selected);
   const previous = sourcePeers(original);
@@ -163,16 +170,22 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   const saved = review?.saved;
   const changed = saved && (ids.length !== saved.ids.length || ids.some((id, i) => saved.ids[i] !== id));
 
-  function browse(next?: string) {
+  function browse(next?: string, attempt = 0) {
     if (!review) return;
     void run(async () => {
       setDirectory(undefined);
-      setDirectory(await api.listLibraryCollections(review.handle, next));
+      const result = await api.listLibraryCollections(review.handle, next);
+      if (!retry.schedule(result.status, next, attempt, browse)) setDirectory(result);
     });
   }
 
   function select(order: string[]) {
-    if (review) update(() => api.selectLibrarySources(review.handle, order));
+    if (review)
+      update(async () => {
+        const result = await api.selectLibrarySources(review.handle, order);
+        setReceipt(undefined);
+        return result;
+      });
   }
 
   function move(index: number, delta: number) {
@@ -182,7 +195,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
     select(order);
   }
 
-  function readOwned(platform: PlatformChoice, next?: string) {
+  function readOwned(platform: PlatformChoice, next?: string, attempt = 0) {
     if (!review) return;
     void run(async () => {
       setPage(undefined);
@@ -190,11 +203,12 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
       setDirectory(undefined);
       if (owned?.platform.id !== platform.id) setInstalled('all');
       const result = await api.readOwnedGames(review.handle, platform.id, next);
-      setOwned({ platform, result });
+      if (!retry.schedule(result.status, next, attempt, (cursor, n) => readOwned(platform, cursor, n)))
+        setOwned({ platform, result });
     });
   }
 
-  function read(id: string, next?: string) {
+  function read(id: string, next?: string, attempt = 0) {
     if (!review) return;
     void run(async () => {
       setPage(undefined);
@@ -202,6 +216,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
       if (page?.choice.source.id !== id) setInstalled('all');
       setDirectory(undefined);
       const result = await api.readLibrarySource(review.handle, id, next);
+      if (retry.schedule(result.choice.problem, next, attempt, (cursor, n) => read(id, cursor, n))) return;
       setReview({ ...review, selected: selected.map((choice) => (choice.source.id === id ? result.choice : choice)) });
       if (!result.choice.problem) setPage(result);
     });
@@ -210,7 +225,15 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   function save() {
     if (!review) return;
     void run(async () => {
-      setReceipt(await api.saveLibrarySources(review.handle));
+      const session = active.current;
+      const result = await api.saveLibrarySources(review.handle);
+      if (session !== active.current) return;
+      if (result === 'queued') setReceipt('queued');
+      else {
+        setReview(result);
+        setOriginal(result.selected);
+        setReceipt('saved');
+      }
       refresh();
     });
   }
@@ -222,7 +245,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
       <Button
         size="sm"
         variant="outline"
-        disabled={pending || included || ids.length >= 32 || !!receipt}
+        disabled={pending || included || ids.length >= 32 || queued}
         aria-label={(included ? 'Selected ' : 'Add ') + sourceTitle(choice, available.get(choice.source.id))}
         onClick={() => select([...ids, id])}
       >
@@ -239,22 +262,25 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
           Browse games you own on a platform, or combine shelves and Collections to find linked games on this device.
         </p>
       </div>
-      <div className="actions">
-        <Button variant={review ? 'outline' : 'default'} disabled={pending} onClick={() => open(true)}>
-          {review
-            ? changed && !receipt
-              ? 'Discard changes and reload'
-              : 'Reload saved sources'
-            : 'Load saved sources'}
-        </Button>
-        {!review && (
-          <Button variant="outline" disabled={pending} onClick={() => open(false)}>
-            Browse without saving
+      {(!saved || changed || queued || error) && (
+        <div className="actions">
+          <Button variant={review ? 'outline' : 'default'} disabled={pending} onClick={() => open(true)}>
+            {review
+              ? changed && !queued
+                ? 'Discard changes and reload'
+                : 'Reload saved sources'
+              : 'Load saved sources'}
           </Button>
-        )}
-      </div>
+          {!review && (
+            <Button variant="outline" disabled={pending} onClick={() => open(false)}>
+              Browse without saving
+            </Button>
+          )}
+        </div>
+      )}
       <Failure error={error} />
       {pending && <Pending>Updating Library sources…</Pending>}
+      {!pending && retry.waiting && <Pending>Preparing the requested page…</Pending>}
       {review && (
         <>
           <section className="grid min-w-0 gap-2" aria-label="Games I own">
@@ -273,7 +299,10 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                 setPage(undefined);
                 return page;
               }}
-              clear={() => setOwned(undefined)}
+              clear={() => {
+                retry.clear();
+                setOwned(undefined);
+              }}
               choose={(platform) => readOwned(platform)}
               action={(platform) => (owned?.platform.id === platform.id ? 'First page' : 'Owned on ' + platform.title)}
             />
@@ -310,7 +339,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
               </>
             )}
           </section>
-          {!receipt && (
+          {!queued && (
             <div className="grid gap-2">
               <div className="actions">
                 {typedShelves.map((choice) => (
@@ -365,7 +394,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                   <div className="row-item row-content">
                     <SourceName choice={choice} peers={inUse.get(id)} />
                     <div className="actions">
-                      {!receipt && (
+                      {!queued && (
                         <>
                           <Button
                             size="icon-sm"
@@ -424,12 +453,9 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
               );
             })}
           </ol>
-          {receipt ? (
-            <p role="status">
-              {receipt === 'saved'
-                ? 'Saved. Reload for the latest revision before editing again.'
-                : 'Upload not confirmed. Review or retry this change in the sync queue.'}
-            </p>
+          {receipt === 'saved' && <p role="status">Saved.</p>}
+          {queued ? (
+            <p role="status">Upload not confirmed. Review or retry this change in the sync queue.</p>
           ) : !saved ? (
             <p className="muted">Temporary selection. Loading saved sources or leaving this page discards it.</p>
           ) : !saved.writable ? (

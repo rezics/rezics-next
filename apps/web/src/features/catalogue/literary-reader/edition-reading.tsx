@@ -112,7 +112,7 @@ export function EditionReading({
   inList,
 }: Reading & { row: string; retry(): void; inList?: boolean }) {
   const action = useSubjectBookAction(edition, locale, { includeEstimates: true });
-  const openChapter = useChapterEntry(locale);
+  const openChapter = useChapterEntry(locale, edition);
   const o = { locale };
   if (!action)
     return (

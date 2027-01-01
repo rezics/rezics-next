@@ -257,7 +257,9 @@ Supply the full cursor-free address, locale, reader, sort, criteria, languages, 
 rating basis and native checkpoint. Routes provide localized actions and positions.
 [useContinuousSearch](search-window/continuous.ts) retains at most three adjacent batches.
 [SearchReadingEdge](search-window/navigation.tsx) supports keyboard continuation, short results and
-sparse batches. The address stays stable while reading. No ordinary scroll creates a browser entry.
+sparse batches. A visible reader follows up to 32 authorized continuations through empty results,
+pausing offline. Stopping preserves the pending cursor. Hold the original focus and viewport guard
+until a useful row arrives. The address stays stable while reading. No ordinary scroll creates a browser entry.
 
 - [History](search-window/history.ts) accepts only successful addresses for this browser entry
   and reader observation. Keep up to 12 positions total, including the first while retained.
@@ -274,7 +276,7 @@ sparse batches. The address stays stable while reading. No ordinary scroll creat
   a different continuation, follow that address at most once per boundary. Require the same
   ordered successor IDs, exhaustion and checkpoint. Do not retain the extra response.
   A changed successor cannot be prepended to the current results. An unfinished preparation
-  gains no position. Each explicit Retry can follow another preparation token or retry the same one.
+  gains no position. A pending Release search can revisit its current preparation token.
   The [cursor history](visited-pages.ts) keeps twelve recent tokens and a doubling checkpoint
   that detects longer cycles. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.
   Escape closes the active composer or sheet without adding history. Back returns to the prior
@@ -342,13 +344,13 @@ Preparation retries keep the intended number. Never persist child data or cursor
 
 | Native outcome                          | Rows and continuation                                                                                                     |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Ready                                   | Replace the preview or accepted window, even with a sparse empty page. Announce the current window in the supplied locale |
-| Preparing                               | Keep the last accepted rows and offer explicit Retry with the supplied next token. The same token can be valid here       |
+| Ready                                   | Replace the preview when rows arrive or the search ends. Follow an empty window with a fresh cursor automatically |
+| Preparing                               | Keep the last accepted rows and check the supplied next token automatically. The same token can be valid here       |
 | Unavailable                             | Keep the last accepted rows and requested token                                                                           |
 | Restart, denied, invalid or unsupported | Withhold the old window                                                                                                   |
 
 Each work uses the same bounded cursor history for its own ready and preparing responses.
-Continue through sparse pages until native exhaustion. A cycle offers **First window** using
+Check up to 32 pending or empty windows at a time. Closing the group pauses new checks. A cycle offers **First window** using
 the exact release form without the group-page cursor. Never treat a preview size as a total.
 
 For W works and S standalone releases with W + S ≤ 20, retain at most

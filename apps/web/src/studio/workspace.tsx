@@ -352,10 +352,20 @@ function StudioWorkbenchVisit({
       live.source.permissions.edit
     );
   };
-  const editPosition = useDraftEditPosition(draftDeviceIdentity, draftDeviceCurrent);
+  const editPosition = useDraftEditPosition(
+    draftDeviceIdentity,
+    draftDeviceCurrent,
+    () =>
+      canvas === 'document' &&
+      view === 'write' &&
+      !historyOpen &&
+      !blocked &&
+      !selected?.dirty &&
+      !selected?.conflicted &&
+      editorCurrent() &&
+      visibleWorkbenchTarget(writingCanvas.current),
+  );
   const wordTarget = useDraftWordTarget(draftDeviceIdentity, draftDeviceCurrent);
-  const positionVisit = draftDeviceIdentity ? JSON.stringify([draftDeviceAccount, postId, editorGeneration]) : null;
-  const [positionUnavailable, setPositionUnavailable] = useState<string | null>(null);
   const uploadThreadId =
     input.nativeDrafts && selected?.source.permissions.edit ? selected.source.native?.threadId : null;
   const upload =
@@ -1515,26 +1525,6 @@ function StudioWorkbenchVisit({
                         onTitle={(title) => controller.changeTitle(title)}
                       />
                     )}
-                    {draftDeviceIdentity && editPosition.hasPosition ? (
-                      <div className="studio-action-row">
-                        <Button
-                          className="ui-control-sm"
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={blocked}
-                          onClick={() => {
-                            if (!editorCurrent() || !visibleWorkbenchTarget(writingCanvas.current)) return;
-                            setPositionUnavailable(editPosition.resume() ? null : positionVisit);
-                          }}
-                        >
-                          {m.studio_workspace_resume_editing({}, options)}
-                        </Button>
-                        {positionUnavailable === positionVisit ? (
-                          <p role="status">{m.studio_workspace_edit_position_unavailable({}, options)}</p>
-                        ) : null}
-                      </div>
-                    ) : null}
                     <RichTextEditor
                       {...extensions}
                       {...editorPresentation}
@@ -1565,7 +1555,7 @@ function StudioWorkbenchVisit({
                       {...(draftDeviceIdentity
                         ? {
                             onEditPosition: editPosition.record,
-                            editPositionRef: editPosition.restoreRef,
+                            editPositionRef: editPosition.attach,
                             outlineWordTarget: editorWordTarget(wordTarget, locale),
                           }
                         : {})}

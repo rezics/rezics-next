@@ -28,7 +28,7 @@
   "auth_account_delete_prerequisites_description": "請先完成以下事項。這份清單無法確認你是否能刪除帳號。",
   "auth_account_delete_prerequisites_heading": "刪除帳號前須符合的條件",
   "auth_account_delete_privacy_contact": "如需在刪除前或刪除後取得你的資料副本，請聯絡 {contact}。",
-  "auth_account_delete_recovery_description": "先前的刪除要求可能已經完成。重新整理只會再次檢查審閱，不會送出刪除。若此次審閱允許，請再次輸入確認文字，確認同一項要求。",
+  "auth_account_delete_recovery_description": "檢查目前的要求不會再次傳送刪除請求。如要重新提交同一請求，必須再次輸入確認短語。",
   "auth_account_delete_recovery_precision": "返回後，只剩一則表示已送出的儲存提示。此頁面無法判斷刪除進行到什麼程度。",
   "auth_account_delete_recovery_refresh": "重新整理刪除審核",
   "auth_account_delete_recovery_refreshing": "正在重新整理刪除審閱…",

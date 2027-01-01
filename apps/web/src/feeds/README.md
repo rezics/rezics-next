@@ -7,7 +7,10 @@ and organization cursors independently. Other feeds use the narrowest common Fol
 separate Collection member cursor when selected. One activity read considers up to eight follows, or four
 when resolving works, and the same limit of selected members. Two sources resolve concurrently. An expanded
 sidebar or Sources view reads up to twelve candidates per population without loading activity.
-A sparse read can advance over two additional empty pages. Pull down at the top to reread the
+One native batch can advance over two additional empty pages. If there are still no visible
+entries or sources, follow up to ten more batches while visible and online. The reader can stop or
+resume. Saved Search, Topic, Zone and Author updates can cross 32 such cursors per request.
+Replace each gap at its original page rank so Previous returns directly to the last useful page. Pull down at the top to reread the
 current selection. With a keyboard, reselect the active stream or use the focus-only refresh action.
 On a transport error while moving, keep the displayed selection and offer retry. A withdrawn
 population during continuation retires earlier private results. An initial read can still show
@@ -17,8 +20,8 @@ Share [Home controls](../features/feed/home.md#feed-browsing) across saved reade
 with Newest, or Best when ranking rules apply. Newest, Oldest and Title apply within each page or batch.
 Later sources can contribute newer releases. Preserve the chapter coverage notice and the item anchor
 without inserting a repeated heading between responses. Advance on downward travel near the
-end, keep an explicit keyboard action and stop automatic movement for sparse, failed, partial or
-repeated results. Keep up to four batches. [Reading continuity](../features/feed/home.md#new-items-and-return) owns the trail and its storage budget. A release found
+end, keep an explicit keyboard action and stop automatic movement after a populated batch
+meets a gap, failure, partial read or repeated result. Keep up to four batches. [Reading continuity](../features/feed/home.md#new-items-and-return) owns the trail and its storage budget. A release found
 through multiple sources keeps its first position and distinct paths while those batches are
 present. Retiring the original batch cannot move an overlapping copy down the timeline.
 
@@ -28,7 +31,7 @@ Released work evidence uses the current public catalogue, bounded inverse links,
 and [Hosted chapter selection](../../../../services/kernel/src/content/hosted-catalogue-subject.md). An edit
 timestamp cannot stand in for a release date. Distinguish Following from selected Collection membership.
 Show author, developer and publisher roles only for a confirmed credit or the author's own Hosted publication.
-An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
+An empty source page with more candidates advances within the same budget. A quiet set of sources leads to Sources.
 A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
 
 ## Syncing Author updates marks

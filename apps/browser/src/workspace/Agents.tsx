@@ -1,7 +1,7 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Ban, Cable, Hand, Pause, Play, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Ban, Cable, Hand, Pause, Play, ShieldCheck } from 'lucide-react';
 import { Reader } from './Reader';
 import { Dialog } from './common';
 import { ReviewSources } from './ReviewSources';
@@ -180,37 +180,38 @@ function TaskQueue({ state }: { state: ReturnType<typeof useTasks> }) {
     <section className="agent-panel min-w-0" aria-label="External agent tasks">
       <div className="section-head">
         <h2>External agents · MCP</h2>
-        <div className="actions">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="ui-touch-target"
-            aria-label="Refresh tasks"
-            title="Refresh tasks"
-            onClick={refresh}
-          >
-            <RefreshCw />
-          </Button>
-          <Button
-            variant={connected ? 'outline' : 'default'}
-            className="ui-control"
-            disabled={busy}
-            onClick={() => act(connected ? 'disconnect' : 'connect')}
-          >
-            <Cable />
-            {connected ? 'Disconnect' : 'Connect'}
+        {!error && (
+          <div className="actions">
+            <Button
+              variant={connected ? 'outline' : 'default'}
+              className="ui-control"
+              disabled={busy}
+              onClick={() => act(connected ? 'disconnect' : 'connect')}
+            >
+              <Cable />
+              {connected ? 'Disconnect' : 'Connect'}
+            </Button>
+          </div>
+        )}
+      </div>
+      {!error && (
+        <p>
+          {connected
+            ? pending.length
+              ? 'Disconnect stops all pending requests in this browser profile.'
+              : 'Connected. Start or restart the local REZICS Browser MCP server to receive requests.'
+            : 'Connect this profile, then start the local MCP server. Only one profile can receive requests at a time.'}
+        </p>
+      )}
+      {failure && <p role="alert">{failure}</p>}
+      {error && (
+        <div role="alert" className="actions">
+          <p>Could not load tasks. {error}</p>
+          <Button size="sm" variant="outline" onClick={refresh}>
+            Retry
           </Button>
         </div>
-      </div>
-      <p>
-        {connected
-          ? pending.length
-            ? 'Disconnect stops all pending requests in this browser profile.'
-            : 'Connected. Start or restart the local REZICS Browser MCP server to receive requests.'
-          : 'Connect this profile, then start the local MCP server. Only one profile can receive requests at a time.'}
-      </p>
-      {failure && <p role="alert">{failure}</p>}
-      {error && <p role="alert">Could not refresh tasks. {error}</p>}
+      )}
       {pending.map((task) => (
         <Request
           key={task.id}

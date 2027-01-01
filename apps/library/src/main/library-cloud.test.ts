@@ -42,7 +42,7 @@ function fixture(sources: LibrarySource[], replies: (Response | Promise<Response
   const sync = {
     read: mock(async () => ({ ...base, writable: true })),
     enqueue: mock(async (..._args: unknown[]) => {}),
-    flush: mock(async (..._args: unknown[]) => {}),
+    flush: mock(async (..._args: unknown[]) => ({ ...base, value: null, revision: 5 })),
   };
   const requests: { url: URL; init: RequestInit }[] = [];
   const fetcher = Object.assign(
@@ -160,7 +160,11 @@ test('clear only deletes the reviewed source profile, and a replacement session 
   const { api, sync, base, boundary } = fixture([shelf], []);
   const first = await api.openLibrarySources(accountId, true, crypto.randomUUID());
   const empty = await api.selectLibrarySources(first.handle, []);
-  expect(await api.saveLibrarySources(empty.handle)).toBe('saved');
+  const cleared = await api.saveLibrarySources(empty.handle);
+  expect(cleared).toMatchObject({ saved: { revision: 5, ids: [] } });
+  if (cleared === 'queued') throw new Error('Expected a delivery receipt');
+  const edited = await api.selectLibrarySources(cleared.handle, ['video-games']);
+  expect(edited.saved?.revision).toBe(5);
   expect(sync.enqueue).toHaveBeenCalledWith(accountId, base, null);
   const next = await api.openLibrarySources(accountId, true, crypto.randomUUID());
   const another = await api.selectLibrarySources(next.handle, ['video-games']);

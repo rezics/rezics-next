@@ -57,7 +57,7 @@ people who must keep their local data separate should use separate OS profiles.
 
 ## Recover a backup after clearing profiles
 
-Open **Cloud saves** and choose **Show all backups**. The list also covers interrupted uploads
+Open **Cloud saves**. If an installation is selected, choose **All account backups**. The account list covers interrupted uploads
 and games no longer installed. With private file access, you can move a backup to Trash without
 recreating its profile. Removing a cloud copy leaves local saves intact.
 Account storage separates completed saves from space reserved for transfers. A byte limit appears only
@@ -66,8 +66,9 @@ or transfer to Trash preserves the uploaded bytes and storage reservation. The s
 after clearing or expiry. Restoring an incomplete transfer starts a fresh seven-day upload window.
 
 Select the correct installation and open **Game profiles** → **Recover a profile from a cloud backup**.
-Choose **Show eligible backups**. A surviving link limits the list to that profile. Otherwise, the list
-shows backups for the same game type whose profiles are missing and free to link. Filter by date or
+Eligible backups load when recovery opens. A surviving link limits the list to that profile and
+selects its backup when there is only one. Otherwise, choose a backup for the same game type and
+compatible save format whose profile is missing and free to link. Filter by date or
 exact reference. Open **Verify backup** to check the profile, backup and checksum before choosing.
 Confirm the edition matches this installation and review the new profile name, edition and patch.
 Check the game type and the save branch again before importing and restoring. Recovery does not bring

@@ -1,3 +1,4 @@
+import { SearchProgress } from '../search/search-window';
 import { useRouter } from '@tanstack/react-router';
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -226,13 +227,8 @@ function ChapterList({
   const router = useRouter({ warn: false });
   const options = { locale };
   const copy = writingControlsCopy(locale);
-  const { range, previous, next, earlier, later, pending, failed, paused, manual, number } = useWritingChapters(
-    visit,
-    resume?.range ?? anchor,
-    search,
-    panel,
-    retire,
-  );
+  const { range, previous, next, earlier, later, pending, failed, paused, searching, manual, number } =
+    useWritingChapters(visit, resume?.range ?? anchor, search, panel, retire);
   useImperativeHandle(snapshot, () => () => range && { range, top: panel.current?.scrollTop ?? 0 }, [range, panel]);
   useLayoutEffect(() => {
     setResults(!search || earlier || later || failed || pending ? undefined : (range?.items.length ?? 0));
@@ -314,13 +310,7 @@ function ChapterList({
   const edge = (direction: Direction, more: boolean) => {
     const retry = failed === direction;
     const visible = retry || paused;
-    const label = retry
-      ? copy.retry
-      : search && paused
-        ? m.book_chapter_search_continue({}, options)
-        : direction === 'earlier'
-          ? m.book_catalogue_earlier({}, options)
-          : copy.later;
+    const label = retry ? copy.retry : direction === 'earlier' ? m.book_catalogue_earlier({}, options) : copy.later;
     return (
       <div ref={direction === 'earlier' ? previous : next} className="min-h-px">
         {retry && (
@@ -328,25 +318,41 @@ function ChapterList({
             {choiceCopy[locale].failed}
           </p>
         )}
-        {(more || retry) && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={visible ? 'ui-control-sm w-full' : 'sr-only focus:not-sr-only focus:w-full'}
-            aria-disabled={!!pending}
-            onClick={(event) => {
-              if (pending) return;
-              afterManual.current = {
-                button: event.currentTarget,
-                direction,
-                boundary: direction === 'earlier' ? (range?.firstChapter ?? 1) : (range?.lastChapter ?? 0),
-              };
-              manual(direction);
-            }}
-          >
-            {label}
-          </Button>
+        {direction === 'later' && searching ? (
+          <SearchProgress
+            receipt={range}
+            progress={
+              <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+                {m.book_chapter_search_preparing({}, options)}{' '}
+                {range && `${range.lastChapter.toLocaleString(locale)} / ${range.chapterCount.toLocaleString(locale)}`}
+              </p>
+            }
+            limit={64}
+            suspended={!!pending}
+            locale={locale}
+            read={() => manual(direction)}
+          />
+        ) : (
+          (more || retry) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={visible ? 'ui-control-sm w-full' : 'sr-only focus:not-sr-only focus:w-full'}
+              aria-disabled={!!pending}
+              onClick={(event) => {
+                if (pending) return;
+                afterManual.current = {
+                  button: event.currentTarget,
+                  direction,
+                  boundary: direction === 'earlier' ? (range?.firstChapter ?? 1) : (range?.lastChapter ?? 0),
+                };
+                manual(direction);
+              }}
+            >
+              {label}
+            </Button>
+          )
         )}
       </div>
     );
@@ -417,18 +423,13 @@ function ChapterList({
           );
         })}
       </SidebarMenu>
-      {!rows.length && !failed && (
+      {!rows.length && !failed && !searching && (
         <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-          {pending || later ? (
-            <>
-              {m.book_chapter_search_preparing({}, options)}{' '}
-              {range && `${range.lastChapter.toLocaleString(locale)} / ${range.chapterCount.toLocaleString(locale)}`}
-            </>
-          ) : number !== undefined ? (
-            m.book_catalogue_no_number({ position: search }, options)
-          ) : (
-            m.book_reader_search_no_matches({}, options)
-          )}
+          {pending || later
+            ? m.book_chapter_search_preparing({}, options)
+            : number !== undefined
+              ? m.book_catalogue_no_number({ position: search }, options)
+              : m.book_reader_search_no_matches({}, options)}
         </p>
       )}
       {edge('later', later)}

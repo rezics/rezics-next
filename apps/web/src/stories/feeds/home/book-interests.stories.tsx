@@ -435,7 +435,7 @@ export const PartialCatalogue: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
   name: 'Find a book while topics are preparing',
   render: () => guestBooks('partial'),
-  play: async ({ canvasElement, mount, userEvent }) => {
+  play: async ({ canvasElement, mount }) => {
     const books = Promise.withResolvers<void>();
     const page = within(canvasElement);
     try {
@@ -443,17 +443,15 @@ export const PartialCatalogue: StoryObj<typeof meta> = {
       await page.findByText(m.books_discovery_topics_preparing(), { exact: false });
       books.resolve();
       const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
-      const retry = await page.findByRole('button', { name: m.search_facet_retry() });
+      const stop = await page.findByRole('button', { name: m.search_collection_check_stop() });
       const title = within(within(sample).getAllByRole('heading', { level: 3 })[0]!).getByRole('link');
       const top = () => title.getBoundingClientRect().top + canvasElement.ownerDocument.defaultView!.scrollY;
       await canvasElement.ownerDocument.fonts.ready;
       const before = top();
-      await expect(sample.getBoundingClientRect().bottom).toBeLessThanOrEqual(retry.getBoundingClientRect().top);
-      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
-      retry.focus();
-      await userEvent.keyboard('{Enter}');
-      const shuffle = await page.findByRole('button', { name: m.books_discovery_shuffle() });
-      await waitFor(() => expect(shuffle).toHaveFocus());
+      await expect(sample.getBoundingClientRect().bottom).toBeLessThanOrEqual(stop.getBoundingClientRect().top);
+      title.focus();
+      await page.findByRole('button', { name: m.books_discovery_shuffle() }, { timeout: 5000 });
+      await expect(title).toHaveFocus();
       await expect(title).toBeInTheDocument();
       await expect(top()).toBeCloseTo(before, 0);
     } finally {
@@ -488,11 +486,7 @@ export const SampleChoices: StoryObj<typeof meta> = {
       router.history.back();
       const returned = within(await group()).getAllByRole('link');
       await waitFor(() => expect(returned[0]).toHaveFocus());
-      const retry = await page.findByRole('button', { name: m.search_facet_retry() });
-      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
-      retry.focus();
-      await userEvent.keyboard('{Enter}');
-      await waitFor(() => expect(reads).toContain('schema:genre'));
+      await waitFor(() => expect(reads).toContain('schema:genre'), { timeout: 5000 });
       returned[1]!.focus();
       genre.resolve();
       await page.findByText(m.books_discovery_tags_preparing(), { exact: false });
@@ -516,32 +510,27 @@ export const RecoverOneList: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
   name: 'Browse genres while tags are preparing',
   render: () => guestBooks('recover'),
-  play: async ({ canvasElement, mount, userEvent }) => {
+  play: async ({ canvasElement, mount }) => {
     const reads: string[] = [];
     await mount(guestBooks('recover', { reads }));
     const page = within(canvasElement);
     const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
     const discovery = within(sample.parentElement!);
-    const retry = async () => {
-      const button = await discovery.findByRole('button', { name: m.search_facet_retry() });
-      await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
-      button.focus();
-      await userEvent.keyboard('{Enter}');
-    };
+    const book = within(within(sample).getAllByRole('heading', { level: 3 })[0]!).getByRole('link');
+    book.focus();
     await discovery.findByText(m.books_discovery_topics_preparing(), { exact: false });
     await expect(reads).toEqual(['facets']);
-    await retry();
-    await discovery.findByText(m.books_discovery_tags_preparing(), { exact: false });
+    await discovery.findByText(m.books_discovery_tags_preparing(), { exact: false }, { timeout: 5000 });
     await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
     const genre = discovery.getAllByRole('region')[1]!;
     const link = within(within(genre).getByRole('heading', { level: 2 })).getByRole('link');
-    await waitFor(() => expect(link).toHaveFocus());
+    await expect(book).toHaveFocus();
     const href = link.getAttribute('href')!;
     await expect(new URL(href, canvasElement.baseURI).searchParams.get('f.schema:genre')).toBe(crossingId);
     await expect(reads.slice(1).sort()).toEqual(['schema:genre', 'schema:keywords']);
-    await retry();
-    const shuffle = await discovery.findByRole('button', { name: m.books_discovery_shuffle() });
-    await waitFor(() => expect(shuffle).toHaveFocus());
+    link.focus();
+    await discovery.findByRole('button', { name: m.books_discovery_shuffle() }, { timeout: 5000 });
+    await expect(link).toHaveFocus();
     await expect(reads.slice(3)).toEqual(['schema:keywords']);
     await expect(sample).toBeInTheDocument();
     await expect(link).toHaveAttribute('href', href);
@@ -574,17 +563,11 @@ export const OneReadyTopic: StoryObj<typeof meta> = {
       await expect(shuffle).toHaveFocus();
       await expect(link.getBoundingClientRect().bottom).toBeLessThan(shuffle.getBoundingClientRect().top);
       otherTopics.resolve();
-      const retries = () => discovery.queryAllByRole('button', { name: m.search_facet_retry() });
-      await waitFor(() => expect(retries()).toHaveLength(2));
+      const checks = () => discovery.queryAllByRole('button', { name: m.search_collection_check_stop() });
+      await waitFor(() => expect(checks()).toHaveLength(2));
       await expect(top()).toBeCloseTo(before, 0);
-      const retry = retries()[0]!;
-      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
-      retry.focus();
-      await userEvent.keyboard('{Enter}');
-      await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
-      const recovered = within(discovery.getAllByRole('region')[1]!);
-      const heading = recovered.getByRole('heading', { level: 2 });
-      await waitFor(() => expect(within(heading).getByRole('link')).toHaveFocus());
+      await waitFor(() => expect(discovery.getAllByRole('region').length).toBeGreaterThan(1), { timeout: 5000 });
+      await expect(shuffle).toHaveFocus();
       await expect(link).toBeInTheDocument();
       await expect(top()).toBeCloseTo(before, 0);
     } finally {
@@ -602,7 +585,7 @@ export const PreparingShuffle: StoryObj<typeof meta> = {
     const discovery = within(sample.parentElement!);
     const title = within(within(sample).getAllByRole('heading', { level: 3 })[0]!).getByRole('link');
     const top = () => title.getBoundingClientRect().top + canvasElement.ownerDocument.defaultView!.scrollY;
-    const retries = () => discovery.queryAllByRole('button', { name: m.search_facet_retry() });
+    const retries = () => discovery.queryAllByRole('button', { name: m.search_collection_check_stop() });
     await waitFor(() => expect(retries()).toHaveLength(2));
     const original = retries();
     const shuffle = discovery.getByRole('button', { name: m.books_discovery_shuffle() });
@@ -615,18 +598,17 @@ export const PreparingShuffle: StoryObj<typeof meta> = {
     await expect(title).toBeInTheDocument();
     await expect(top()).toBeCloseTo(before, 0);
     const [first, second] = retries();
-    await waitFor(() => expect(second).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+    await userEvent.click(first!);
+    const resume = await discovery.findByRole('button', { name: m.search_collection_check_start() });
     const description = canvasElement.ownerDocument.getElementById(
       second!.getAttribute('aria-describedby')!,
     )!.textContent;
-    second!.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+    shuffle.focus();
+    await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2), { timeout: 5000 });
     const recovered = discovery.getAllByRole('region')[1]!;
     await expect(description).toContain(recovered.getAttribute('aria-label'));
-    const heading = within(recovered).getByRole('heading', { level: 2 });
-    await waitFor(() => expect(within(heading).getByRole('link')).toHaveFocus());
-    await expect(first).toBeInTheDocument();
+    await expect(shuffle).toHaveFocus();
+    await expect(resume).toBeInTheDocument();
     discovery.getByRole('button', { name: m.books_discovery_reset() }).focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(shuffle).toHaveFocus());
@@ -643,9 +625,9 @@ export const ColdCatalogue: StoryObj<typeof meta> = {
   name: 'Wait for a cold catalogue and its topic list',
   render: () => guestBooks('cold'),
   play: async ({ canvas }) => {
-    const retry = await canvas.findByRole('button', { name: m.search_facet_retry() });
-    await expect(retry).toBeDisabled();
-    await expect(canvas.getByText(m.feeds_topic_preparing(), { exact: false })).toBeVisible();
+    await canvas.findByText(m.feeds_topic_preparing(), { exact: false });
+    await canvas.findByRole('region', { name: m.feeds_topic_catalogue() }, { timeout: 7000 });
+    await waitFor(() => expect(canvas.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull());
   },
 };
 export const LimitedSearch: StoryObj<typeof meta> = {

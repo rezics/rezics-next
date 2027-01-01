@@ -309,7 +309,7 @@ async function handle({ method, id, name, urls, generation, details }, sender) {
         finish(task, 'Unable to open page');
       }
     }
-  } else throw Error('The task changed. Refresh and try again.');
+  } else throw Error('The task changed. Review the current request.');
   return { ok: true };
 }
 

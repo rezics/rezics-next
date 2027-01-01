@@ -11,7 +11,7 @@ Each group owns its [child disclosure](results.md#release-child-windows) indepen
 Leaving the retained list cancels child reads. Returning from a child focuses the group's
 closed disclosure without reopening it or replaying child requests.
 
-A temporary failure keeps the admitted groups. Retry at the failed cursor or at the producer's
-preparation cursor. An unfinished preparation adds no position. A deliberate retry can revisit
-the same token. Stop on a cycle through other preparation tokens. Denial or an expired snapshot
+A temporary failure keeps the admitted groups. Retry at the failed cursor. A producer's preparation
+cursor advances automatically while the visit is visible and online. Check at most 32 follow-ups
+before offering to resume. An unfinished preparation adds no position and can revisit the same token. Stop on a cycle through other preparation tokens. Denial or an expired snapshot
 withdraws the groups and their actions.

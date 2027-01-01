@@ -1,11 +1,15 @@
+import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { ComponentPropsWithRef, MouseEvent, MouseEventHandler } from 'react';
+import { useContext, type ComponentPropsWithRef, type MouseEvent, type MouseEventHandler } from 'react';
+import { readerSessionSource } from '../../reader/lifetime';
+import { readInVisit } from './chapter-return';
 
 type Props = Pick<ComponentPropsWithRef<'a'>, 'children' | 'className' | 'ref' | 'title'> & { href: string };
 
 /** Keep a same-tab Book handoff in the current router. The destination loader still
  * admits the address. Modified links and readers outside the shell stay native. */
-function useReadingActivation() {
+function useReadingActivation(work?: string) {
+  const session = readerSessionSource(useContext(QueryClientContext));
   const router = useRouter({ warn: false });
   return (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (
@@ -21,13 +25,13 @@ function useReadingActivation() {
     const link = event.currentTarget;
     if (link.target || link.hasAttribute('download') || link.origin !== link.ownerDocument.location.origin) return;
     event.preventDefault();
-    void router.navigate({ href });
+    void router.navigate({ href: work ? readInVisit(router, work, session, href) : href });
   };
 }
 
-/** A Subject's Read action can also lead to Story contents. Keep the exact chapter URL and return trail. */
-export function useChapterEntry(locale: string): MouseEventHandler<HTMLAnchorElement> {
-  const follow = useReadingActivation();
+/** Only the unqualified Read action supplies a work. Explicit choices keep their exact links. */
+export function useChapterEntry(locale: string, ordinaryWork?: string): MouseEventHandler<HTMLAnchorElement> {
+  const follow = useReadingActivation(ordinaryWork);
   return (event) => {
     const link = event.currentTarget;
     const href = link.getAttribute('href');

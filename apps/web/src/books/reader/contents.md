@@ -37,8 +37,9 @@ out of the choices, including on later pages. An earlier release in that catalog
 [comparison](current-chapter.tsx). Each request reads at most 20 entries. Reveal eight at a time
 with their own cursor. Open one publication at a time and request nested parts only on expansion.
 Keep sibling positions one-based within that parent, including withheld slots. The ordered rows
-supply neighbour context without requesting candidate bodies. A sparse page can still have more
-choices. Returning to the list retains its revealed rows. Count repeated publication
+supply neighbour context without requesting candidate bodies. Follow an empty page's continuation
+until there is a choice, the end, or an interruption. This never proves a sole publication after a gap.
+Returning to the list retains its revealed rows. Count repeated publication
 labels in one pass over those rows, avoiding a pairwise scan as the list grows.
 
 Open a fresh [pinned chapter](links.md) with its own body language and Contents return. Leave
@@ -163,8 +164,13 @@ In **Edit chapters**, this also keeps the entries already checked. A gap in Cont
 surrounding rows without selecting a substitute. Ties stay in native order. Selecting a row stores the
 Chapter ID, statement ID and numeric position (or the unnumbered group) in the parent Contents address.
 A cold return reads at that key and strictly before it, up to 24 placements per direction. Each request
-rechecks the reader and redacts spoilers before sending labels to the browser. Explicit continuation
-can advance through an empty window. Nothing requires a total or the preceding pages.
+rechecks the reader and redacts spoilers before sending labels to the browser. Automatically cross
+empty and duplicate-only windows. In a Chapter record, if the exact row is the only forward result,
+also look for its next entry. Stop on a changed assertion. Nothing requires a total or the preceding pages.
+
+Subject, record, outline, publication and language lists follow up to 32 fresh continuations at a
+time while visible and online. Readers can stop or resume checking. Populated lists still offer a
+choice to reveal more. A failed request waits for Retry. Never advance a repeated cursor automatically.
 
 A Chapter shows its book and printed position with the link to Contents. Keep the full position visible
 when switching between entries in the same edition. **Read online** on the record opens the exact text.
@@ -230,7 +236,9 @@ of ten. A type belongs to the placement. Tags and characters must occur on that 
 within a dimension match any by default. **Require all** makes each selected tag or each character necessary
 within the same chapter. An empty result describes the recorded facts within the current disclosure.
 
-A preparing window can advance automatically twice. Continue searching requests one further window.
+While the page is visible and online, a pending or empty window with a fresh cursor advances until
+matches arrive, the search ends or the reader stops. After 64 such reads, resume from the last cursor.
+An interruption or a repeated cursor stops the search. Additional matches still use **Show more**.
 Failures offer retry and leave All chapters accessible. A direct trip to a result keeps one bounded return
 in the current tab for 30 minutes, tied to the work, reader, context, locale and spoiler setting. It holds
 the query, cursor, publication and exact focus coordinates. Labels and reading content come from fresh reads.
@@ -257,7 +265,7 @@ the chosen placement keys in the same tab and rebuilds labels from current rows.
 absent from the restored window, review again before saving.
 
 For one book or edition, **Catch me up** asks for the last printed chapter the reader finished.
-If that number occurs more than once, choose its entry in Contents order. The stop is the exact
+A unique match opens the recap directly. If that number occurs more than once, choose its entry in Contents order. The stop is the exact
 placement, including its statement. The [picker](subject-contents-read.ts) passes only matching
 coordinates to the browser. The recap starts at that placement and lists recorded appearances
 latest first at spoiler level zero. It omits chapter titles, profile summaries, other characters
@@ -310,7 +318,7 @@ published alternatives, fallback, exact-link preservation and access revocation;
 
 Opening the language chooser requests up to 20 native alternatives. Each page change replaces just that
 metadata. The shared [visited page controls](../../search/visited-page-navigation.tsx) retain up to eight
-earlier cursors and the number reached from the first page. An empty page can offer another page.
+earlier cursors and the number reached from the first page. Skip empty pages while the tool is open.
 After failure, Retry repeats the exact request and First page restarts the list. Keyboard focus follows
 the first choice, the available continuation or Retry while the reader stays in the chooser.
 Selection performs one body-free native metadata choice,

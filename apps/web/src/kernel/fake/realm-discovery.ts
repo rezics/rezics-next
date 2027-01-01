@@ -100,9 +100,9 @@ const subjectWindows = [
   { cursor: 'last_subjects', rows: pagingConcepts.slice(5) },
 ];
 const threadCursors = [null, 'more_topics', 'last_topics'];
-let subjectVisit: { state: 'paging' | 'unavailable' } | undefined;
+let subjectVisit: { state: 'paging' | 'unavailable' | 'sparse' } | undefined;
 
-export function prepareSubjectVisit(state: 'paging' | 'unavailable') {
+export function prepareSubjectVisit(state: 'paging' | 'unavailable' | 'sparse') {
   const visit = { state };
   subjectVisit = visit;
   return () => {
@@ -127,15 +127,17 @@ function discussionSubjects(params: URLSearchParams) {
       ];
   const index = windows.findIndex((window) => window.cursor === directoryCursor);
   const topic = threadCursors.indexOf(threadCursor);
-  const paged = paging && selected?.id === pagingNotes.id;
+  const sparse = subjectVisit?.state === 'sparse' && selected?.id === linkedModel.id;
+  if (sparse && !threadCursor) return { status: 200, ...empty, nextThreadCursor: threadCursors[1] };
+  const paged = (paging && selected?.id === pagingNotes.id) || sparse;
   if (index < 0 || topic < 0 || (topic > 0 && !paged)) return expired;
   const page: RealmDiscussionSubjectsPage = {
     ...empty,
     subjects: directoryRows(windows[index]!.rows),
     nextDirectoryCursor: windows[index + 1]?.cursor ?? null,
     selection: selected ? { id: selected.id, name: selected.name, type } : null,
-    discussions: paged ? pagingNotes.discussions.slice(topic, topic + 1) : (selected?.discussions ?? []),
-    nextThreadCursor: paged ? (threadCursors[topic + 1] ?? null) : null,
+    discussions: paged && !sparse ? pagingNotes.discussions.slice(topic, topic + 1) : (selected?.discussions ?? []),
+    nextThreadCursor: paged && !sparse ? (threadCursors[topic + 1] ?? null) : null,
   };
   return { status: 200, ...page };
 }

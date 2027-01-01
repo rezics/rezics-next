@@ -627,7 +627,7 @@ const preparedQuery = {
 const preparedPath = '/search?' + new URLSearchParams(preparedQuery);
 const activeReads: PrivateCollectionReads = [];
 const building = collectionFixture('preparing', activeReads);
-const checkButton = () => ({ name: m.search_collection_check_start() });
+const stopChecking = () => ({ name: m.search_collection_check_stop() });
 
 // Cross the simulated server's one-second Retry-After to detect an unexpected request.
 async function noBackgroundRead() {
@@ -656,27 +656,28 @@ function preparedRows(root: HTMLElement, first: number) {
 }
 
 export const PreparingCollection: Story = {
-  name: 'Choose how to check a large Collection',
+  name: 'Results arrive as the Collection is prepared',
   render: () => collectionPage(building, preparedPath),
   play: async ({ canvas, canvasElement }) => {
-    await expect(await canvas.findByRole('button', checkButton())).toBeEnabled();
+    await expect(await canvas.findByRole('button', stopChecking())).toBeEnabled();
     expect(canvasElement.querySelector('[data-search-results] a')).toBeNull();
     expect(canvas.queryByText(m.feeds_search_save())).toBeNull();
+    selectCollection('prepared', activeReads);
+    await preparedRows(canvasElement, 0);
   },
 };
 
 export const PreparedCollectionReturn: Story = {
-  name: 'Keep checking while visible and return to the second namesake in 420 books',
+  name: 'Return to the second namesake in 420 books after preparation',
   tags: ['!dev', '!autodocs', 'interaction'],
   render: PreparingCollection.render!,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
-    const start = await canvas.findByRole('button', checkButton());
+    await canvas.findByRole('button', stopChecking());
     const { router } = visit!;
     const origin = router.state.location;
     const first = activeReads.at(-1)!;
-    await step('Opt in once, pause while hidden and resume one request per advice', async () => {
+    await step('Pause while hidden and resume one request per advice', async () => {
       const before = activeReads.length;
-      await userEvent.click(start);
       const previous = Object.getOwnPropertyDescriptor(document, 'visibilityState');
       try {
         Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
@@ -689,7 +690,7 @@ export const PreparedCollectionReturn: Story = {
         document.dispatchEvent(new Event('visibilitychange'));
         window.dispatchEvent(new Event('online'));
       }
-      await waitFor(() => expect(activeReads).toHaveLength(before + 1));
+      await waitFor(() => expect(activeReads).toHaveLength(before + 1), { timeout: 4000 });
       selectCollection('prepared', activeReads);
       const rows = await preparedRows(canvasElement, 0);
       expect(activeReads).toHaveLength(before + 2);
@@ -717,10 +718,8 @@ export const PreparedCollectionReturn: Story = {
       await expect(await canvas.findByRole('heading', { name: preparedBook(100).labels.en!, level: 1 })).toBeVisible();
       selectCollection('preparing', activeReads);
       router.history.back();
-      const once = await canvas.findByRole('button', { name: m.search_collection_check_once() });
-      await waitFor(() => expect(once).toBeEnabled(), { timeout: 4000 });
+      await canvas.findByRole('button', stopChecking());
       selectCollection('prepared', activeReads);
-      await userEvent.click(once);
       const restored = await preparedRows(canvasElement, 100);
       await waitFor(() => expect(restored[0]).toHaveFocus());
       expect(router.state.location.publicHref).toBe(current);
@@ -834,23 +833,19 @@ export const SharedCollectionContinuation: Story = {
   tags: ['!dev', '!autodocs', 'interaction'],
   render: SharedCollectionVisit.render!,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
-    const start = await canvas.findByRole('button', checkButton());
+    await canvas.findByRole('button', stopChecking());
     const { router } = visit!;
     const origin = router.state.location;
     await step('Stop on an unmarked 503 even with zero delay', async () => {
-      expect(sharedReads).toBe(1);
-      await userEvent.click(start);
       const retry = await canvas.findByRole('button', { name: m.search_facet_retry() }, { timeout: 8000 });
       await waitFor(() => expect(retry).toBeEnabled());
-      expect(canvas.queryByRole('button', checkButton())).toBeNull();
+      expect(canvas.queryByRole('button', stopChecking())).toBeNull();
       expect(sharedReads).toBe(9);
       await userEvent.click(retry);
-      await expect(await canvas.findByRole('button', checkButton())).toBeEnabled();
-      expect(sharedReads).toBe(10);
+      await expect(await canvas.findByRole('button', stopChecking())).toBeEnabled();
       expect(canvasElement.querySelector('[data-search-results] a')).toBeNull();
     });
-    await step('Renew consent once for 120 committed steps in the same visit', async () => {
-      await userEvent.click(canvas.getByRole('button', checkButton()));
+    await step('Finish 120 committed steps in the same visit without another click', async () => {
       await waitFor(() => expect(sharedReads).toBe(130), { timeout: 60000, interval: 200 });
       const rows = await preparedRows(canvasElement, 0);
       expect(rows[99]!.href).toContain('/subjects/' + preparedBook(99).id + '/');
@@ -883,7 +878,7 @@ export const PreparedCollectionSessionEnded: Story = {
     await preparedRows(canvasElement, 100);
     selectCollection('preparing', activeReads);
     await userEvent.click(next());
-    const watch = await canvas.findByRole('button', checkButton());
+    await canvas.findByRole('button', stopChecking());
     const { router, queryClient } = visit!;
     const address = router.state.location.publicHref;
     const request = activeReads.at(-1)!.input;
@@ -891,7 +886,6 @@ export const PreparedCollectionSessionEnded: Story = {
     const late = Promise.withResolvers<void>();
     try {
       selectCollection('prepared', activeReads, late.promise);
-      await userEvent.click(watch);
       await waitFor(() => expect(activeReads).toHaveLength(before + 1), { timeout: 4000 });
       expect(activeReads.at(-1)).toMatchObject({ authenticated: true, input: request });
       setStoryRequestContext({ visitor: 'Signed Out', url: address });
@@ -927,22 +921,20 @@ export const PreparingSavedCollection: Story = {
     />
   ),
   play: async ({ canvas, userEvent }) => {
-    const start = await canvas.findByRole('button', checkButton());
-    await userEvent.click(start);
-    await userEvent.click(await canvas.findByRole('button', { name: m.search_collection_check_stop() }));
+    await userEvent.click(await canvas.findByRole('button', stopChecking()));
     await noBackgroundRead();
     const before = activeReads.length;
     selectCollection('index-wait', activeReads);
-    await userEvent.click(canvas.getByRole('button', checkButton()));
+    await userEvent.click(canvas.getByRole('button', { name: m.search_collection_check_start() }));
     await expect(await canvas.findByText(m.search_reader_results_not_ready())).toBeVisible();
     expect(activeReads).toHaveLength(before + 1);
-    expect(canvas.queryByRole('button', checkButton())).toBeNull();
+    expect(canvas.queryByRole('button', stopChecking())).toBeNull();
     await noBackgroundRead();
     selectCollection('invalid-delay', activeReads);
     await userEvent.click(canvas.getByRole('button', { name: m.search_facet_retry() }));
     await waitFor(() => expect(activeReads).toHaveLength(before + 2));
     await noBackgroundRead();
-    expect(canvas.queryByRole('button', checkButton())).toBeNull();
+    expect(canvas.queryByRole('button', stopChecking())).toBeNull();
     expect(canvas.getByRole('button', { name: m.search_edit_criteria() })).toBeEnabled();
   },
 };

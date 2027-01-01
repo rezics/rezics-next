@@ -168,7 +168,7 @@ export function exactChapter(search: HostedBookSearch) {
   };
 }
 
-function chapterVisit(href: string) {
+export function chapterVisit(href: string) {
   if (href.length > 1024) return;
   const query = href.indexOf('?');
   if (query < 0) return;

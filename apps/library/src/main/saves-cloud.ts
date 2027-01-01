@@ -48,7 +48,7 @@ import {
 
 const read = ['private_file:read'];
 const write = [...read, 'private_file:write'];
-const changed = 'The account, game link or backup changed. Refresh and review the copy again.';
+const changed = 'The account, game link or backup changed. Review the copy again.';
 
 function safeError(error: unknown) {
   if (error instanceof SaveProblem || error instanceof LocalSaveProblem) return error;

@@ -139,8 +139,8 @@ test('the Zone directory uses the shared discovery tile with its localized desti
 
 test('sparse and final empty pages, and unavailable state keep their distinct messages and controls', () => {
   const sparse = render({ kind: 'ready', realms: [], next: 'next-page' });
-  expect(sparse).toContain(m.realm_discovery_page_empty({}, { locale: 'en' }));
-  expect(sparse).toContain(m.library_window_number({ page: 2 }, { locale: 'en' }));
+  expect(sparse).toContain(m.realm_discovery_loading({}, { locale: 'en' }));
+  expect(sparse).toContain(m.search_collection_check_stop({}, { locale: 'en' }));
   expect(sparse).not.toContain(m.realm_discovery_empty({}, { locale: 'en' }));
 
   const empty = render({ kind: 'ready', realms: [], next: null });

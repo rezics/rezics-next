@@ -1332,7 +1332,10 @@ async function mountModelFilter(linked = false) {
       item.textContent?.includes(text),
     );
   const link = () => label(m.rfc_link_subject());
-  const draft = () => label(m.thread_new_private_option())!;
+  const draft = () =>
+    Array.from(browser.host.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === m.thread_new_private_save(),
+    )!;
   async function dispose() {
     directory.mockRestore();
     await browser.dispose();
@@ -1341,6 +1344,34 @@ async function mountModelFilter(linked = false) {
   }
   return { browser, link, draft, directory, ready, model, returnTo, dispose, m };
 }
+
+test('a direct private save excludes classification and an uncertain retry cannot publish', async () => {
+  const { browser, link, draft, dispose, m } = await mountModelFilter();
+  try {
+    await browser.render();
+    await browser.settle(() => !!link());
+    await browser.fill('A translation problem', 'This edition differs from the other one.');
+    await browser.settle(() => !draft().disabled);
+    expect(browser.writes).toHaveLength(0);
+    await act(async () => browser.user.click(draft()));
+    await browser.settle(() => browser.writes.length === 1);
+    const original = browser.writes[0]!;
+    expect(original.data).toMatchObject({ visibility: 'draft', subjectIds: [], title: 'A translation problem' });
+    expect(original.data).not.toHaveProperty('classification');
+    expect(original.data).not.toHaveProperty('poll');
+    await act(async () => original.work.resolve({ ok: false, reason: 'unavailable' }));
+    await browser.submit();
+    expect(browser.writes).toHaveLength(1);
+    const retry = Array.from(browser.host.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === m.own_drafts_retry_save(),
+    );
+    await act(async () => browser.user.click(retry!));
+    await browser.settle(() => browser.writes.length === 2);
+    expect(browser.writes[1]!.data).toEqual(original.data);
+  } finally {
+    await dispose();
+  }
+}, 15_000);
 
 test('a public Realm question keeps the selection for a writer with only public directory access', async () => {
   const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
@@ -1460,7 +1491,7 @@ test('a writer can inspect a current title or an exact reply without changing th
   }
 }, 15_000);
 
-test('a linked subject beyond an empty opening window is rechecked at the fresh position on opt-in', async () => {
+test('a linked subject appears past an empty window without another action and is rechecked only on opt-in', async () => {
   const transport = await import('../src/community/realm-community/linked-subject-transport');
   const { browser, link, model, dispose, m } = await mountModelFilter(true);
   const directory = spyOn(transport, 'readDiscussionSubjects').mockImplementation(async ({ data }) => {
@@ -1486,12 +1517,12 @@ test('a linked subject beyond an empty opening window is rechecked at the fresh 
       [...browser.host.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === m.rfc_link_continue(),
       );
-    await browser.settle(() => !!more());
-    expect(link()).toBeUndefined();
-    expect(browser.host.textContent).not.toContain(model.name);
-    expect(directory.mock.calls[0]![0].data.threadCursor).toBeUndefined();
-    await act(async () => browser.user.click(more()!));
     await browser.settle(() => !!link());
+    expect(more()).toBeUndefined();
+    expect(link()!.ownerDocument.getElementById(link()!.getAttribute('for')!)?.getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect(directory.mock.calls.map(([{ data }]) => data.threadCursor)).toEqual([undefined, 'fresh-position']);
     await browser.fill('Model question', 'The thirteenth opening is readable.');
     const before = directory.mock.calls.length;
     await act(async () => browser.user.click(link()!));
@@ -1534,16 +1565,11 @@ test('only a confirmed opt-in adds the model to the opening, never the primary S
     await act(async () => browser.user.click(link()!));
     await browser.submit();
     expect(browser.writes).toHaveLength(0);
-    await act(async () => browser.user.click(draft()));
-    expect(link()).toBeUndefined();
-    await act(async () => browser.user.click(draft()));
+    expect(draft().disabled).toBe(true);
     await act(async () => confirmation.resolve(ready));
-    await browser.settle(() => !!link());
     const subjects = () =>
       browser.host.querySelector(`section[aria-label="${m.thread_discussion_subjects()}"] [role="status"]`);
-    expect(subjects()?.textContent).toBe('');
-    await act(async () => browser.user.click(link()!));
-    await browser.settle(() => !!subjects()?.textContent);
+    await browser.settle(() => !!subjects()?.textContent && !draft().disabled);
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     const input = browser.writes[0]!.data;

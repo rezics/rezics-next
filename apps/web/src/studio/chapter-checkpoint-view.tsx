@@ -1,3 +1,4 @@
+import type { ChapterProblem } from './use-chapter-recovery';
 import type { WritingDialog } from './manuscript-controls';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -284,7 +285,77 @@ function BackupDialog({
   );
 }
 
-function Preview({ state, review, locale }: Pick<Props, 'state' | 'locale'> & { review: ChapterReview }) {
+export function ChapterRecoveryIssue({
+  problem,
+  state,
+  locale,
+  focus,
+}: Pick<Props, 'state' | 'locale'> & { problem: ChapterProblem; focus: () => void }) {
+  const options = { locale };
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  if (problem === 'unavailable')
+    return (
+      <p role="status" className="max-w-prose text-sm">
+        {m.studio_tab_unavailable({}, options)}
+      </p>
+    );
+  const { copy } = problem;
+  const title = m.studio_tab_compare({}, options);
+  const description = copy.uncertain ? m.studio_tab_unknown({}, options) : m.studio_tab_conflict({}, options);
+  return (
+    <div className="studio-action-row text-sm">
+      <p role="status" className="max-w-prose">
+        {description}
+      </p>
+      <Button ref={trigger} type="button" variant="outline" className={control} onClick={() => setOpen(true)}>
+        {title}
+      </Button>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={description}
+        closeLabel={m.editor_workbench_close({}, options)}
+        finalFocus={() => trigger.current ?? false}
+        className="sm:max-w-2xl"
+      >
+        {open &&
+          (problem.current() ? (
+            <div data-private-writing className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+              <p>{m.thread_draft_dated({ date: new Date(copy.created).toLocaleString(locale) }, options)}</p>
+              <Preview state={state} review={copy} locale={locale} />
+              <div className="studio-action-row">
+                <Button type="button" variant="outline" className={control} onClick={() => setOpen(false)}>
+                  {m.action_cancel({}, options)}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className={control}
+                  onClick={() => {
+                    if (!problem.current()) return setOpen(false);
+                    problem.resolve();
+                    requestAnimationFrame(focus);
+                  }}
+                >
+                  {m.thread_draft_discard({}, options)}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p role="alert">{m.studio_document_operation_unavailable({}, options)}</p>
+          ))}
+      </ResponsiveDialog>
+    </div>
+  );
+}
+
+function Preview({
+  state,
+  review,
+  locale,
+}: Pick<Props, 'state' | 'locale'> & { review: Pick<ChapterReview, 'writing'> }) {
   const copy = checkpointCopy(locale);
   const comparison = useMemo(
     () =>

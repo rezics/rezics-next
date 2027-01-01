@@ -516,11 +516,12 @@ test('real reply and inline composers retire pending copies and submissions, whi
       mediaMode = 'unknown-read';
       await pasteImage();
       await completeOriginal();
-      await settle(() => host.textContent?.includes(m.thread_media_state_unavailable()) === true);
+      await settle(() => host.textContent?.includes(m.editor_upload_unavailable()) === true);
       expect(host.textContent).not.toContain(m.thread_media_rejected());
       expect(blocked()).toBe(true);
       mediaMode = 'available';
-      await click(m.thread_media_check_again());
+      expect(host.textContent).not.toContain(m.thread_media_check_again());
+      await click(m.editor_retry_upload());
       await settle(() => !button(kind === 'reply' ? m.thread_write_send() : m.thread_edit_save()).disabled);
       expect(
         host.querySelector('img[alt="Private copied chart"], [role="img"][aria-label="Private copied chart"]'),
@@ -539,8 +540,9 @@ test('real reply and inline composers retire pending copies and submissions, whi
       mediaMode = 'unknown-reserve';
       await pasteImage();
       await completeOriginal();
-      await settle(() => host.textContent?.includes(m.thread_media_state_unavailable()) === true);
-      await click(m.thread_media_check_again());
+      await settle(() => host.textContent?.includes(m.editor_upload_unavailable()) === true);
+      expect(host.textContent).not.toContain(m.thread_media_check_again());
+      await click(m.editor_retry_upload());
       const reservations = hops.filter((hop) => hop.method === 'POST');
       expect(reservations).toHaveLength(2);
       expect(reservations[0]?.key).toMatch(/^"[0-9a-f-]{36}"$/);

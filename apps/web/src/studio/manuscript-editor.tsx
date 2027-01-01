@@ -47,7 +47,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DocumentBody } from '../document-body';
 import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
-import { useAuthoringSelection } from './workbench-region';
+import { useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
 import { OpeningReaderLink, OpeningReviewContent, openingDecision } from './manuscript-editor-opening';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
@@ -92,7 +92,8 @@ import { ManuscriptReference } from './manuscript-reference';
 import { sceneCopy } from './chapter-scene-copy';
 import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
-import { ChapterCheckpoint } from './chapter-checkpoint-view';
+import { useChapterRecovery } from './use-chapter-recovery';
+import { ChapterCheckpoint, ChapterRecoveryIssue } from './chapter-checkpoint-view';
 import { intakeCopy } from './manuscript-intake-copy';
 import { ManuscriptIntake } from './manuscript-intake-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
@@ -273,9 +274,23 @@ function Editor({
   const id = useId();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
-  const progress = useManuscriptProgress(visit, binding, state);
+  const writing = useRef<HTMLDivElement>(null);
+  const targeted = Boolean(hit || revisionPass || (selection.kind === 'chapter' && selection.placement?.sourceJump));
+  const recovery = useChapterRecovery(visit, binding, owner, state, targeted);
+  const progress = useManuscriptProgress(
+    visit,
+    binding,
+    state,
+    () =>
+      !targeted &&
+      !recovery.problem &&
+      !state.acknowledged &&
+      (!dirty || recovery.canResume()) &&
+      !error &&
+      phase === 'editing' &&
+      visibleWorkbenchTarget(writing.current),
+  );
   const passage = useRef<PassageEditReader>(null);
-  const [positionMissing, setPositionMissing] = useState(false);
   const [missed, setMissed] = useState(false);
   const [kept, setKept] = useState(false);
   const [chapterDecision, setChapterDecision] = useState<ChapterDecision>();
@@ -319,11 +334,11 @@ function Editor({
     if (creation.pending.id && saved.subjectIds.includes(creation.pending.id)) creation.dismiss();
     else setPanel('properties');
   }, [creation?.pending, saved]);
-  const { restoreRef } = progress.editPosition;
+  const { restoreRef, attach } = progress.editPosition;
   const pass = useDraftReview(revisionPass, locale, visit, state, restoreRef);
   const revealedPassage = useRef<DraftHit | undefined>(undefined);
   const restorePosition = useMemo(() => {
-    if (!hit) return restoreRef;
+    if (!hit) return attach;
     // The editor attaches its imperative handle once before the editable view exists,
     // then again with the mounted view. Only the current, untouched head can take focus.
     return (restore: typeof restoreRef.current) => {
@@ -352,9 +367,8 @@ function Editor({
         restoreRef.current = null;
       };
     };
-  }, [restoreRef, hit, saved, visit]);
+  }, [restoreRef, attach, hit, saved, visit]);
   const [preview, setPreview] = useState(false);
-  const writing = useRef<HTMLDivElement>(null);
   const caret = useAuthoringSelection(writing, id);
   const restore = useRef(false);
   const previewPanel = useRef<HTMLDivElement>(null);
@@ -543,6 +557,7 @@ function Editor({
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
+    recovery.discard();
     if (afterDiscard.current === 'leave') leave();
     else if (visit.isCurrent()) reopen();
   };
@@ -551,7 +566,10 @@ function Editor({
     unresolved,
     id,
     discard,
-    visit.dispose,
+    () => {
+      recovery.discard();
+      visit.dispose();
+    },
     undefined,
     workbenchCopy[locale].departure,
     (location) => JSON.stringify([location.pathname, location.search]),
@@ -600,6 +618,7 @@ function Editor({
     if (snapshot === 'invalid') return m.studio_workspace_snapshot_error({}, options);
     if (!working.title.trim() || !hasBody) return copy.required;
     if (!working.licence.trim()) return controls.licenceRequired;
+    if (dirty && recovery.problem === 'unavailable') return m.studio_tab_missing({}, options);
     if (dirty) return m.studio_workspace_unsaved({}, options);
     if (stale) return null;
     if (openingReceipt) return openingReceipt;
@@ -876,12 +895,6 @@ function Editor({
     void visit.save();
   };
   const file: MenuEntry[] = [];
-  if (!stale && !busy && !dirty && !state.acknowledged && progress.editPosition.hasPosition)
-    file.push({
-      type: 'item',
-      label: m.studio_workspace_resume_editing({}, options),
-      onSelect: () => setPositionMissing(!progress.editPosition.resume()),
-    });
   if (startNext && !placementDirty && visit.canStartNextChapter(state))
     file.push({
       type: 'item',
@@ -1321,6 +1334,14 @@ function Editor({
                 {!saved && !previewing && (
                   <ManuscriptIntake dialog={dialog('intake')} state={state} visit={visit} locale={locale} />
                 )}
+                {canBackup && !previewing && recovery.problem && (
+                  <ChapterRecoveryIssue
+                    problem={recovery.problem}
+                    state={state}
+                    locale={locale}
+                    focus={() => contextHeading.current?.focus()}
+                  />
+                )}
                 {canBackup && !previewing && (
                   <ChapterCheckpoint
                     dialog={dialog('checkpoint')}
@@ -1420,11 +1441,6 @@ function Editor({
                 {missed && !dirty && !state.acknowledged && (
                   <p role="status" className="studio-help">
                     {findCopy[locale].moved}
-                  </p>
-                )}
-                {positionMissing && !previewing && !dirty && (
-                  <p role="status" className="studio-help">
-                    {m.studio_workspace_edit_position_unavailable({}, options)}
                   </p>
                 )}
                 {placement?.translation && saved && !alreadyPinned && !previewing && !dirty && (

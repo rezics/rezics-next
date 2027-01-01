@@ -83,6 +83,7 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
       return [
         m.thread_draft_heading(),
         m.thread_draft_autosave(),
+        m.studio_tab_recover(),
         ...(scope.presence
           ? [
               m.presence_privacy(),

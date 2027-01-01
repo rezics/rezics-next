@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import type { StudioFailure } from './contract';
 import type { HostedOwnerViewer } from './hosted-contract';
@@ -86,8 +87,7 @@ type Step = {
 };
 
 const initialSearch: Step = { direction: 'later' };
-// Sparse ranges must advance even when empty. Pause after a bounded run without
-// any matches, keeping the exact edge available for an explicit continuation.
+// After a useful result the scroll edge can prefetch only a short distance.
 const sparseLimit = 10;
 
 export function useWritingChapters(
@@ -107,7 +107,8 @@ export function useWritingChapters(
   const next = useRef<HTMLDivElement>(null);
   const earlier = number === undefined && !!range && range.firstChapter > 1;
   const later = number === undefined && !!range && range.lastChapter < range.chapterCount;
-  const paused = sparse >= sparseLimit;
+  const searching = !!search && later && !range.items.length && !failed;
+  const paused = !searching && sparse >= sparseLimit;
   const manual = (direction: Direction) => {
     if (step) return;
     fail(undefined);
@@ -119,7 +120,7 @@ export function useWritingChapters(
     scrollContainer: panel,
     rowAttribute: 'data-chapter-row',
     automatic: true,
-    enabled: later && !paused && failed !== 'later',
+    enabled: later && !searching && !paused && failed !== 'later',
     edge: next,
     next: later ? String(range.lastChapter) : null,
     retiringKeys: range && retiringChapters(range, 'later'),
@@ -162,17 +163,14 @@ export function useWritingChapters(
       start(undefined);
     }
   });
-  useEffect(() => {
+  const active = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => active.current?.abort(), [step]);
+  useVisibleRead(step, !step ? null : step === initialSearch ? 220 : 0, () => {
     if (!step) return;
     const controller = new AbortController();
-    const run = () => void load(step, controller.signal);
-    const timer = step === initialSearch ? setTimeout(run, 220) : undefined;
-    if (timer === undefined) run();
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [step]);
+    active.current = controller;
+    void load(step, controller.signal);
+  });
 
-  return { range, previous, next, earlier, later, pending: step?.direction, failed, paused, manual, number };
+  return { range, previous, next, earlier, later, pending: step?.direction, failed, paused, searching, manual, number };
 }

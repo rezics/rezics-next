@@ -282,12 +282,32 @@ function readingPlaces(interrupted: boolean) {
 }
 
 export const ReadingPlaces: Story = {
+  tags: ['interaction'],
   name: 'Find the translation question on a later page',
   args: {
     visitor: 'Signed In',
     credentialMode: 'session',
     accountId: discussionReaderId,
     prepareFixture: readingPlaces(false),
+  },
+  play: async (context) => {
+    await pageReady(context);
+    await userEvent.click(
+      await within(context.canvasElement).findByRole('button', {
+        name: m.board_directory_discussion() + ' · ' + m.thread_content_more_actions(),
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: m.thread_saved_discussions_title() }));
+    const dialog = within(await screen.findByRole('dialog', { name: m.thread_saved_discussions_title() }));
+    await userEvent.click(await dialog.findByRole('button', { name: m.thread_saved_discussions_resumable() }));
+    const title = dialog.getByRole('searchbox', { name: m.thread_saved_discussions_find() });
+    await userEvent.type(title, 'translation');
+    await expect(await dialog.findByText(questionThread.title!, {}, { timeout: 5_000 })).toBeVisible();
+    await expect(title).toHaveFocus();
+    await userEvent.click(dialog.getByRole('button', { name: m.thread_saved_discussions_resumable() }));
+    await userEvent.clear(title);
+    await userEvent.type(title, m.threads_untitled());
+    await expect(await dialog.findByText(m.threads_untitled(), {}, { timeout: 5_000 })).toBeVisible();
   },
 };
 

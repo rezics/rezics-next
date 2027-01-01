@@ -1,6 +1,7 @@
 import { isApplicationDataValue, type ApplicationDataRecord } from '@rezics/client';
 import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   typedShelves,
   type AssetEntry,
@@ -226,9 +227,11 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         if (!review.platforms.some(({ id }) => id === platformId))
           throw new Error('Select a platform from the current search.');
         const after = resume(review.ownedNext, platformId, continuation);
-        review.ownedNext = undefined;
         const result = await review.reader.owned(platformId, after);
-        if (result.status !== 'ready') return result;
+        if (result.status !== 'ready') {
+          if (result.status !== 'preparing' || !continuation) review.ownedNext = undefined;
+          return result;
+        }
         review.ownedNext = cursor(platformId, result.page.next);
         return { status: 'ready', page: { ...result.page, next: review.ownedNext?.ticket ?? null } };
       });
@@ -239,7 +242,8 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         const after = resume(review.directoryNext, 'directory', continuation);
         const result = await review.reader.directory(after);
         review.directory = result.status === 'ready' ? result.choices : [];
-        review.directoryNext = cursor('directory', result.status === 'ready' ? result.next : null);
+        if (result.status !== 'preparing' || !continuation)
+          review.directoryNext = cursor('directory', result.status === 'ready' ? result.next : null);
         if (result.status !== 'ready') return result;
         return { ...result, next: review.directoryNext?.ticket ?? null };
       });
@@ -271,18 +275,17 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         const selected = review.selected.find(({ source }) => source.id === id);
         if (!selected) throw new Error('Select this source before reading it.');
         const after = resume(review.pageNext, id, continuation);
-        review.pageNext = undefined;
         const result = await review.reader.page(selected.source, after);
         review.selected = review.selected.map((choice) => (choice === selected ? result.choice : choice));
         review.directory = review.directory.filter((choice) => choice.source.id !== id);
-        review.pageNext = cursor(id, result.next);
+        if (result.choice.problem !== 'preparing' || !continuation) review.pageNext = cursor(id, result.next);
         return { ...result, next: review.pageNext?.ticket ?? null };
       });
     },
 
     async saveLibrarySources(handle, ...extra: unknown[]) {
       if (extra.length) throw expired();
-      return useReview<'saved' | 'queued'>(handle, async (review) => {
+      return useReview<SourceReview | 'queued'>(handle, async (review) => {
         const { accountId, base } = review;
         if (!base?.writable) throw expired();
         const original = base.value?.sources ?? [];
@@ -296,9 +299,10 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         if (!grant || grant.accountId !== accountId || grant.signal.aborted)
           throw new Error('Review application data write access for this device.');
         const sources = review.selected.map(({ source }) => source);
+        const value = sources.length ? { sources } : null;
         try {
           const { writable: _, ...record } = base;
-          await ctx.sync.enqueue(accountId, record, sources.length ? { sources } : null);
+          await ctx.sync.enqueue(accountId, record, value);
         } catch {
           throw new Error('Could not queue this revision. Check the sync queue and reload saved sources.');
         }
@@ -307,8 +311,11 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         check(review);
         if (grant.signal.aborted) return 'queued';
         try {
-          await ctx.sync.flush(accountId, key);
-          return 'saved';
+          const result = await ctx.sync.flush(accountId, key);
+          if (result?.kind !== key.kind || result.id !== key.id || !isDeepStrictEqual(value, result.value))
+            return 'queued';
+          review.base = { ...base, value, revision: result.revision, generation: result.generation };
+          return preview(review);
         } catch {
           return 'queued';
         }
