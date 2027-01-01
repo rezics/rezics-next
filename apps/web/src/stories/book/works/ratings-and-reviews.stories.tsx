@@ -533,12 +533,15 @@ export const SparseRatingQuestions: Story = {
   render: () => <BookStory view="reviews" state="rating-directory-sparse" />,
   play: async (context) => {
     const { picker } = await openRatingPanel(context);
-    await picker.findByText(m.work_rating_directory_next());
-    await expect(picker.queryByText(firstClub)).toBeNull();
-    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
     const result = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
     await expect(result).toHaveTextContent(firstClub);
-    await expect(picker.getByRole('button', { name: visitedPageName('previous') })).toBeVisible();
+    await expect(picker.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
+    await waitFor(() => expect(picker.queryByText(narrationQuestion.label)).toBeNull());
+    await userEvent.click(await picker.findByRole('button', { name: visitedPageName('previous') }));
+    await expect(
+      await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) }),
+    ).toHaveTextContent(firstClub);
   },
 };
 

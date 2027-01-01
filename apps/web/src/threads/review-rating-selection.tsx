@@ -380,6 +380,7 @@ function QuestionSelection({
 }: SourceProps & { prefix: string }) {
   const options = useReviewQuestions({
     enabled: !disabled,
+    excludeStandard: !!standard,
     locale: getLocale(),
     expectedReader,
     realmId: realm,
@@ -389,8 +390,9 @@ function QuestionSelection({
   const [chosen, setChosen] = useState<RatingQuestion>();
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ id: string; vote: VoteCitation | null; failed: boolean }>();
-  const choices = options.page?.rows.filter((row) => !standard || row.id !== STANDARD_QUESTION_ID) ?? [];
-  const fixed = realm && !options.first && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
+  const choices = [...(options.page?.rows ?? [])];
+  const fixed =
+    realm && !options.navigation.current && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
   const choiceOnPage = choices.find((row) => row.id === chosen?.id);
   const choice = choiceOnPage ?? chosen ?? fixed;
   if (chosen && !choiceOnPage) choices.unshift(chosen);
@@ -434,7 +436,7 @@ function QuestionSelection({
     <div className="space-y-2">
       {!choice && options.page && !choices.length ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.review_rating_page_empty()}
+          {options.next ? m.work_rating_directory_next() : m.review_rating_page_empty()}
         </p>
       ) : fixed && choices.length === 1 ? (
         <div className="text-sm wrap-anywhere">

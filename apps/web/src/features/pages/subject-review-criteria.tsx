@@ -203,7 +203,11 @@ function QuestionLinks({
           ))
         ) : directory.page && !directory.failed && !directory.pending ? (
           <li role="status" className="text-sm text-muted-foreground">
-            {prefix && !directory.page.next ? m.work_rating_no_match() : m.home_questions_empty()}
+            {directory.next
+              ? m.work_rating_directory_next()
+              : prefix
+                ? m.work_rating_no_match()
+                : m.home_questions_empty()}
           </li>
         ) : null}
       </RatingChoiceList>

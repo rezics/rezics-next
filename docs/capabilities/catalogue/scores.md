@@ -71,7 +71,11 @@ Open **Reviews → Advanced ratings** to explore other points of view.
 [Compare two Pacing questions](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--similar-rating-questions)
 or [find one across communities](../../journeys/ratings.md#try-find-a-rating-question-across-communities).
 Each list keeps its own search and page when you open a question and go back.
-If a page has no visible results and offers **Next page**, keep going or narrow your search.
+Question lists, community pickers and your own reviews skip empty pages, checking up to four
+windows at a time within the chosen source and search. Stop on a partial result. **Next page**
+continues after the limit, **Previous page** returns to the last visible group, and Retry resumes
+at the failed window. Repeated positions offer a restart. Selecting a question or another source
+remains a separate choice.
 
 Open a question to read your answer for that exact work. Use the same star control as the
 overall rating on a scale it can represent. A zero on a scale that includes zero is a score.
@@ -87,7 +91,7 @@ ISBN or Subject identifier. For games and applications, open the precise version
 version number and choose **Rate this release**. A named game edition has its own edition question.
 The game and its genre views keep the same work rating.
 Use the current Realm or choose a community you have joined. Select an active release question
-whose wording fits this version. A page can have no matching questions even when another page follows.
+whose wording fits this version. **Next page** can continue a longer search.
 Realm managers maintain these questions under Publishing. The directory can span books, games and applications.
 Return to the same edition or release, community and question to reopen the answer. A title match
 never transfers a vote between versions.
