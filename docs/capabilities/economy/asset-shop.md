@@ -318,7 +318,10 @@ The listing also shows matching orders from the loaded page. Compare each order'
 status, date, reference and captured terms with the current offer. Closing the disclosure
 keeps the listing search and selections in place. **My purchases** also finds orders
 by title, version, licence, file, offer code, catalogue reference, order or transaction ID.
-The filter applies to one page at a time. An empty result says nothing about older pages.
+Paste a complete order ID to open **Order details** across all pages. A listing with current
+order access also links directly to this view. This buyer-only read checks the account and
+returns up to one order, including a returned purchase, independently of the catalogue.
+Other filter text applies to one page at a time. An empty result says nothing about older pages.
 
 The [Wallet caller](../../../apps/web/src/economy/current.tsx) mounts the
 [shop](../../../apps/web/src/economy/asset-shop-view.tsx) only with admission.

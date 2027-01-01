@@ -10,7 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { previewTool } from '../features/asset-tools/catalogue';
 import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
-import { economyHref } from './address';
+import { economyHref, isShopSubject } from './address';
 import { WalletReceiptLink } from './wallet-receipt-link';
 import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from './amount';
 import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder, type ShopPage } from './asset-shop';
@@ -39,7 +39,15 @@ export function matchingPurchases(orders: ShopOrder[], query: string, peers: rea
   );
 }
 
-export function PurchaseFilter({ value, change }: { value: string; change: (text: string) => void }) {
+export function PurchaseFilter({
+  value,
+  change,
+  locale,
+}: {
+  locale: string;
+  value: string;
+  change: (text: string) => void;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -56,6 +64,14 @@ export function PurchaseFilter({ value, change }: { value: string; change: (text
           onChange={(event) => change(event.currentTarget.value)}
         />
       </div>
+      {isShopSubject(value.trim()) && (
+        <a
+          className="ui-touch-target underline underline-offset-4"
+          href={economyHref(locale, { kind: 'wallet', search: { shopOrder: value.trim() } }) + '#wallet-shop'}
+        >
+          {m.economy_shop_order_details()}
+        </a>
+      )}
       {value && (
         <Button
           size="sm"
@@ -142,6 +158,14 @@ export function DeliverySource({
           )}
         </span>
         <ResourceIdentifier value={reference} label={offer.title} locale={locale} />
+        {order && (
+          <a
+            className="ui-touch-target underline underline-offset-4"
+            href={economyHref(locale, { kind: 'wallet', search: { shopOrder: source.orderId } }) + '#wallet-shop'}
+          >
+            {m.economy_shop_order_details()}
+          </a>
+        )}
         <WalletReceiptLink
           locale={locale}
           asset={page.assetId}

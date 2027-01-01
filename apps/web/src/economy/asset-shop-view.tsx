@@ -160,6 +160,7 @@ export function AssetShop({
   shopSubject,
   shopOffer,
   shopStamp,
+  shopOrder,
   subject,
   locale,
   request,
@@ -170,6 +171,7 @@ export function AssetShop({
   shopSubject: string | undefined;
   shopOffer?: string | undefined;
   shopStamp?: string | undefined;
+  shopOrder?: string | undefined;
   subject: string;
   locale: string;
   request: (request: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
@@ -179,7 +181,10 @@ export function AssetShop({
   const visit = useId();
   const storage = pendingShopCommand(subject);
   const [retained, setRetained] = useState(() => storage.read());
-  const [view, setView] = useState<View | null>(shopSubject && admission.browse ? 'browse' : null);
+  const [orderId, setOrderId] = useState(admission.browse ? shopOrder : undefined);
+  const [view, setView] = useState<View | null>(
+    orderId ? 'purchases' : shopSubject && admission.browse ? 'browse' : null,
+  );
   const [pages, setPages] = useState(() => firstCursorPage());
   const before = pages.at(-1)?.cursor ?? null;
   const [revision, setRevision] = useState(0);
@@ -196,12 +201,12 @@ export function AssetShop({
   useLayoutEffect(() => () => active.current?.abort(), []);
   const selling = view !== null && seller(view);
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['economy-asset-shop', visit, subject, selling, view === 'subscriptions', before, revision],
+    queryKey: ['economy-asset-shop', visit, subject, selling, view === 'subscriptions', before, orderId, revision],
     queryFn: ({ signal }) =>
       request(
         view === 'subscriptions'
           ? { kind: 'subscriptions', ...(before ? { before } : {}) }
-          : { kind: 'page', seller: selling, ...(before ? { before } : {}) },
+          : { kind: 'page', seller: selling, ...(before ? { before } : {}), ...(orderId ? { orderId } : {}) },
         signal,
       ),
     enabled: view !== null && view !== 'submissions',
@@ -227,6 +232,7 @@ export function AssetShop({
     setOpening(undefined);
     if (next === 'purchases' && view === 'purchases') purchasesTab.current?.focus();
     else setPurchaseQuery('');
+    setOrderId(undefined);
     setView(next);
     setPages(destinations);
     setQuote(null);
@@ -460,9 +466,14 @@ export function AssetShop({
             <div inert={busy} className="space-y-3">
               {history ? (
                 <>
+                  {orderId && (
+                    <Button className="ui-control-sm" variant="outline" size="sm" onClick={() => navigate('purchases')}>
+                      {m.economy_back()} · {m.economy_shop_purchases()}
+                    </Button>
+                  )}
                   {selling && page.orders.length > 0 && <SellerReport page={page} locale={locale} />}
                   {!selling && (page.orders.length > 1 || purchaseQuery || before || page.next) && (
-                    <PurchaseFilter value={purchaseQuery} change={setPurchaseQuery} />
+                    <PurchaseFilter locale={locale} value={purchaseQuery} change={setPurchaseQuery} />
                   )}
                   {visibleOrders.length ? (
                     <ul className="divide-y">

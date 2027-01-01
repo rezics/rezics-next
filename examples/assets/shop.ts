@@ -201,6 +201,11 @@ async function run() {
     case 'browse':
     case 'orders':
     case 'sales': {
+      if (action === 'orders' && values.order !== undefined) {
+        only('order');
+        const page = result(await shop.get({ query: { orderId: required(values.order, uuid, 'order') } }));
+        return { assetId: page.assetId, orders: page.orders, next: page.next };
+      }
       only('before');
       const query = values.before === undefined ? {} : { before: required(values.before, uuid, 'before') };
       if (action === 'sales') {

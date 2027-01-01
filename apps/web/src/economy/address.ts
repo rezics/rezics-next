@@ -2,6 +2,7 @@ export type WalletSearch = {
   shopSubject?: string;
   shopOffer?: string;
   shopStamp?: string;
+  shopOrder?: string;
   usage?: string;
   asset?: string;
   after?: string;
@@ -97,8 +98,13 @@ export function walletSearch(value: Record<string, unknown>): WalletSearch {
   const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
     ...(cursor(value.usage) ? { usage: value.usage } : {}),
-    ...(isShopSubject(shopSubject) ? { shopSubject } : {}),
-    ...(isShopSubject(shopSubject) &&
+    ...(isShopSubject(value.shopOrder)
+      ? { shopOrder: value.shopOrder }
+      : isShopSubject(shopSubject)
+        ? { shopSubject }
+        : {}),
+    ...(!isShopSubject(value.shopOrder) &&
+    isShopSubject(shopSubject) &&
     typeof shopOffer === 'string' &&
     /^[a-z0-9][a-z0-9._-]{0,63}$/.test(shopOffer) &&
     isMarketId(shopStamp)

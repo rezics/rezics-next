@@ -5647,6 +5647,7 @@
   "economy_shop_projection": "보류 중인 주문 금액은 바뀔 수 있습니다. 정산된 주문에는 금액 분배 후 지급 내역이 연결됩니다.",
   "economy_shop_net": "환불 후 금액",
   "economy_shop_sharing_unavailable": "선물 및 가족 공유를 이용할 수 없습니다. 사용 인원수만으로 다른 계정에 다운로드 권한이 부여되지는 않습니다.",
+  "economy_shop_order_details": "주문 상세 정보",
   "economy_shop_withdraw_warning": "제출을 철회할까요? 업로드와 검토가 중단됩니다. 테스트 상점은 임시 파일을 보관하며 자동 삭제 날짜는 정해져 있지 않습니다. 기존 판매 등록과 구매에는 영향이 없습니다.",
   "economy_side": "주문 방향",
   "economy_source_confirmed": "판정 기준에 맞는 출처 자료로 결과를 확인했습니다.",

@@ -5647,6 +5647,7 @@
   "economy_shop_projection": "保留中の注文金額は変わる場合があります。精算済み注文には分配後に支払明細へのリンクが表示されます。",
   "economy_shop_net": "返金後の金額",
   "economy_shop_sharing_unavailable": "ギフトと家族共有は利用できません。ライセンスの人数枠だけでは別のアカウントにダウンロード権は付与されません。",
+  "economy_shop_order_details": "注文の詳細",
   "economy_shop_withdraw_warning": "申請を取り下げますか？アップロードと審査は終了します。テストショップでは一時保存したファイルを保持し、自動削除日は設定されていません。既存の出品や購入には影響しません。",
   "economy_side": "注文の方向",
   "economy_source_confirmed": "判定条件を満たす情報源で結果を確認しました。",

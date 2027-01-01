@@ -132,6 +132,7 @@ export type ShopCommand =
   | Static<typeof orderAction>
   | Static<ShopSchemas['listing']>
   | Static<typeof adjustment>;
+export const buyerHistoryQuery = t.Object({ before: t.Optional(subject), orderId: t.Optional(subject) }, closed);
 export const historyQuery = t.Object({ before: t.Optional(subject) }, closed);
 export const fileRequest = t.Object(
   { orderId: subject, sha256: hash, offset: t.Integer({ minimum: 0, maximum: shopFileBytes - 1 }) },
@@ -359,7 +360,7 @@ export interface AssetLicenseReader<Transaction> {
 }
 
 export interface AssetShopPort {
-  page(request: ShopRequest, seller: boolean, before?: string): Promise<ShopPage>;
+  page(request: ShopRequest, seller: boolean, before?: string, orderId?: string): Promise<ShopPage>;
   subscriptions(request: ShopRequest, before?: string): Promise<SubscriptionPage>;
   benefit(request: ShopRequest, input: BenefitRequest): Promise<Static<typeof chunkSchema>>;
   quote(request: ShopRequest, ids: string[], code?: string): Promise<ShopQuote>;

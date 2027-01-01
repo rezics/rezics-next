@@ -5647,6 +5647,7 @@
   "economy_shop_projection": "暂存款订单的金额仍可能变动。已结算的订单在分款后会提供到账凭证。",
   "economy_shop_net": "退款后金额",
   "economy_shop_sharing_unavailable": "暂不支持赠礼和家庭共享。席位数不会授予其他账号下载权限。",
+  "economy_shop_order_details": "订单详情",
   "economy_shop_withdraw_warning": "撤回这份提案？撤回后无法继续上传或审核。测试商店会保留暂存文件，未设置自动删除日期。已上架的商品和订单不受影响。",
   "economy_side": "方向",
   "economy_source_confirmed": "符合条件的来源证据已证实该结果。",
