@@ -270,17 +270,10 @@ function MutationFeedback({ intent, locale }: { intent: ReturnType<typeof useCon
           {m.ctxw_retry_same({}, o)}
         </Button>
       ) : null}
-      {intent.pending ? (
-        <div className="flex flex-wrap gap-2">
-          <Button className={actionClassName} variant="outline" onClick={() => void intent.refresh()}>
-            {m.ctxw_reread({}, o)}
-          </Button>
-          {result.kind !== 'unknown' ? (
-            <Button className={actionClassName} variant="outline" onClick={() => void intent.refresh(true)}>
-              {m.ctxw_review_request({}, o)}
-            </Button>
-          ) : null}
-        </div>
+      {intent.pending && intent.pending.operation !== 'create' ? (
+        <Button className={actionClassName} variant="outline" onClick={() => void intent.refresh()}>
+          {m.ctxw_reread({}, o)}
+        </Button>
       ) : null}
     </div>
   );
@@ -584,6 +577,7 @@ export function ContextCreateView({
   const preview = useRef<SettingsPreview | null>(null);
   const intent = useContextIntent(submit, reload);
   const locked = intent.busy || !!intent.pending || preparing;
+  const creationReady = (!intent.result || intent.reviewed) && !!actions && admits(actions, 'create');
   const created = intent.result?.kind === 'confirmed' ? intent.result : null;
   const createdContext = created?.created ?? (created?.current.kind === 'ready' ? created.current.value.context : null);
   const createdName = createdContext && pickText(createdContext.labels, locale);
@@ -642,7 +636,7 @@ export function ContextCreateView({
     };
   }, [capturedDigest, current, loadSettings, snapshot]);
   async function confirm() {
-    if (!current() || !actions || !admits(actions, 'create') || locked || preparingRef.current) return;
+    if (!current() || !actions || !creationReady || locked || preparingRef.current) return;
     const labels = labelsFromDraft(rows);
     if (!labels) return;
     preparingRef.current = true;
@@ -709,7 +703,7 @@ export function ContextCreateView({
           {!created &&
             actions &&
             !intent.pending &&
-            (admits(actions, 'create') ? (
+            (creationReady ? (
               <RefreshContext locale={locale} disabled={locked} onRefresh={() => void intent.refresh()} />
             ) : (
               <Button
@@ -813,7 +807,7 @@ export function ContextCreateView({
                 className="ui-control-lg"
                 size="lg"
                 type="submit"
-                disabled={locked || !actions || !admits(actions, 'create') || !settingsReady || !draftLabels}
+                disabled={locked || !creationReady || !settingsReady || !draftLabels}
               >
                 {m.ctxw_create({}, o)}
               </Button>
@@ -1023,9 +1017,10 @@ export function ContextDetailView({
   const intent = useContextIntent(submit, reload);
   const [confirm, setConfirm] = useState(false);
   const [captured, setCaptured] = useState<SettingsRead | null | undefined>(settings);
-  const visible = !intent.busy && (!intent.pending || intent.reviewed);
+  const visible = !intent.busy && (!intent.result || intent.result.kind === 'confirmed' || intent.reviewed);
   const current = visible && data?.kind === 'ready' ? data.value : null;
-  const canChoose = !!search && current?.context?.id === id && current.lifecycle?.state !== 'deleted';
+  const canChoose =
+    !intent.pending && !!search && current?.context?.id === id && current.lifecycle?.state !== 'deleted';
   useLayoutEffect(() => {
     if (data && live() && router && directoryScope && !canChoose)
       restoreSubjectChooser(router, directoryScope, detailHref(locale, id), null);

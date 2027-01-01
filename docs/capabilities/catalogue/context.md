@@ -197,8 +197,13 @@ Denial, revoked or transferred authority, conflicts and expired native restorati
 Confirmed deletion unmounts private candidate comparisons and drops cached Context labels before rereading the
 actual native state. A concealed or unavailable reread displays no old private payload. Confirmed restoration is
 separate from successful current reading. Ordinary subjects, contributions and Global selections remain independent;
-no page claims cascade deletion or completed cleanup. A failed request keeps its draft, exact action and key.
-An uncertain request remains sealed for exact retry; a definite refusal allows explicit review of a new request.
+no page claims cascade deletion or completed cleanup.
+On conflict, read current lifecycle and permissions once and show the refusal with that result.
+A failed creation keeps its draft editable after a definite refusal. Recheck creation permission
+where still admitted. Denial and disappearance withdraw the old labels and controls.
+If delivery is uncertain, check only the already opened Context. An uncertain creation has no
+confirmed address. Show the unknown outcome separately. A current reading cannot confirm a command.
+Keep its exact payload, key and session for deliberate retry. Never resubmit automatically.
 Lifecycle controls admit only their current observed draft, target, action and confirmation; a retained
 retry may replay only its still-unresolved command with its original payload, key and session.
 Current keyboard commands keep a surviving opener or focus their local result/recovery summary after
@@ -299,8 +304,9 @@ does not infer ownership.
 
 Each mutation seals one payload and idempotency key. Unknown outcomes permit only exact replay while retaining the
 draft. Confirmed writes reread native current Context, lifecycle and actions with returned session continuity;
-a failed reread never resurrects cached labels or grants. Conflicts, expiry and holds require current rereading
-and explicit review before a new intent. Deleted metadata can be displayed only from the lifecycle read, including
+a failed reread never resurrects cached labels or grants. Use the same refusal and recovery rules
+as the editorial workspace. On conflicts, expiry and holds, bring the current reading forward
+before offering a fresh action. Each new action still needs explicit review. Deleted metadata can be displayed only from the lifecycle read, including
 a directly opened deleted Context. Server-supplied purge dates are informational: no browser clock grants restore
 eligibility or promises success. Context deletion makes its editorial source unavailable and normally allows a
 30-day restore period subject to current native permission and retention checks. This workspace changes no

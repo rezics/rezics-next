@@ -230,7 +230,6 @@ function WorkspacePage({
       submit={async (command) => {
         const result = await fixture.api.submit(command);
         if (result.kind === 'confirmed') setDetail(result.current);
-        else await readDetail();
         return result;
       }}
       search={async () => [
