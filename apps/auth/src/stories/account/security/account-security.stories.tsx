@@ -64,6 +64,55 @@ export const Owner = {
     </AuthStory>
   ),
 };
+function InterruptedEmailChange() {
+  const requested = useRef(false);
+  const operation = '20261201-0000-4000-8000-000000000001';
+  return (
+    <AuthStory>
+      <SecurityPage
+        identitySource={identitySource}
+        initial={initial}
+        inventorySource={emptyInventory}
+        securitySource={{
+          act: async () => ({ kind: 'failure' }),
+          read: async () => ({ kind: 'unavailable' }),
+          emailChange: async (request) => {
+            if (request.action === 'prove') {
+              requested.current = true;
+              return { kind: 'unknown' };
+            }
+            if (request.action !== 'status' || (requested.current && request.operationId !== operation))
+              return { kind: 'unavailable' };
+            return {
+              kind: 'pending',
+              operation_id: operation,
+              current_email: 'reader@example.test',
+              new_email: 'desk@example.test',
+              current_confirmed: true,
+              new_confirmed: requested.current,
+              expires_at: '2027-04-20T12:00:00Z',
+            };
+          },
+        }}
+      />
+    </AuthStory>
+  );
+}
+
+export const InterruptedMailboxProof = {
+  render: () => <InterruptedEmailChange />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_security_email_change_begin()))).click();
+    fill(
+      await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#security-email-change-new-code')),
+      'c'.repeat(43),
+    );
+    (await waitFor(() => button(canvasElement, m.auth_security_email_change_check_code()))).click();
+    await waitFor(() => button(canvasElement, m.auth_security_email_change_review()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_security_email_change_unknown()));
+  },
+};
+
 function DeviceConnectionsExample({ library = false }: { library?: boolean }) {
   const rows = useRef<SecurityPageSession[]>([
     otherSessionsInitial.page.sessions.rows[0]!,

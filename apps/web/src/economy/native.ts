@@ -416,7 +416,7 @@ export type ItemViewData = Awaited<ReturnType<typeof items>>;
 export type SellerViewData = Awaited<ReturnType<typeof seller>>;
 export type AuctionViewData = Awaited<ReturnType<typeof auctions>>;
 export type EconomyPage =
-  | { kind: 'giveaways'; admission: EconomyAdmission; data: BookGiveawayPage; host: boolean }
+  | { kind: 'giveaways'; admission: EconomyAdmission; data: BookGiveawayPage; host: boolean; after?: string }
   | { kind: 'inventory'; admission: EconomyAdmission; data: InventoryViewData }
   | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
   | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
@@ -429,21 +429,37 @@ export async function readEconomy(
   client: KernelClient,
   subject: string,
   destination: EconomyDestination,
+  giveawayReview?: { host: boolean; signal: AbortSignal },
 ): Promise<EconomyPage> {
   try {
+    const signal =
+      destination.kind === 'giveaways' ? (giveawayReview?.signal ?? AbortSignal.timeout(10_000)) : undefined;
     const allowed = await admission(
       client,
       subject,
-      undefined,
+      signal,
       destination.kind === 'giveaways' ? (destination.search.view === 'host' ? 'stock' : 'browse') : undefined,
     );
     if (destination.kind === 'giveaways') {
-      const { after, view } = destination.search;
-      const host = view === 'host' || (!view && !after && !allowed.giveaways?.browse);
-      if (!allowed.giveaways?.[host ? 'stock' : 'browse']) return { kind: 'denied' };
+      let { after } = destination.search;
+      const host = destination.search.view === 'host' || (!giveawayReview && !after && !allowed.giveaways?.browse);
+      if ((giveawayReview && giveawayReview.host !== host) || !allowed.giveaways?.[host ? 'stock' : 'browse'])
+        return { kind: 'denied' };
       const route = host ? client.bookGiveaways.stock : client.bookGiveaways;
-      const data = resultData(await route.get({ query: after ? { after } : {}, fetch }));
-      return { kind: 'giveaways', admission: allowed, data, host };
+      const seen = new Set<string>();
+      // The portfolio holds at most 32 allocations in four windows of eight. A check stays on the exact served window.
+      for (let page = 0; page < 4; page++) {
+        if (after) seen.add(after);
+        signal?.throwIfAborted();
+        const data: BookGiveawayPage = resultData(
+          await route.get({ query: after ? { after } : {}, fetch: signal ? { ...fetch, signal } : fetch }),
+        );
+        if (data.next && (!isMarketId(data.next) || seen.has(data.next))) return { kind: 'unavailable' };
+        if (giveawayReview || data.items.length || !data.next || page === 3)
+          return { kind: 'giveaways', admission: allowed, data, host, ...(after && { after }) };
+        after = data.next;
+      }
+      return { kind: 'unavailable' };
     }
     if (destination.kind === 'inventory') {
       if (!allowed.inventory) return { kind: 'denied' };

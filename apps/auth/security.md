@@ -18,6 +18,20 @@ attempt remains pending. The approving browser makes two review requests and one
 one status request and, for protected accounts, a recovery status read. Protected passkey and email mutations
 add two requests to confirm the exact action before the existing native write.
 
+## Check an interrupted email change
+
+Opening the email section starts one private status POST after the owner chooses **Change email**.
+After an interrupted start, mailbox proof, application or notice request, or a stale review,
+read that same status once within the current Security operation. The original account and session
+must still match. The page and server accept only the same operation ID, or the submitted address
+for a pending first request with no ID yet. Each status read has its own five-second limit. Denial,
+session loss, a rate limit or a server request to wait stops this follow-up.
+
+An unrelated or unavailable observation leaves only the option to check the current change again.
+Keep the command outcome separate from the observed state. Verified mailboxes can lead to review.
+Codes, resending mail, approval, application, notice delivery and signing back in require user action.
+Only the reviewed application or the issuer's explicit session end can retire the old session as applied.
+
 ## Security
 
 Security opens with the current identity and a checkup. The checkup shows session and passkey counts only for

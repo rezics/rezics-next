@@ -10,7 +10,7 @@ import { retainedCommand } from '../commands';
 export type GiveawayAdmission = NonNullable<Awaited<ReturnType<typeof bookGiveawayAccess>>>;
 export type GiveawayRequest = BookGiveawayCommand | BookGiveawayDownload;
 export type GiveawayResult =
-  | { kind: 'accepted' | 'denied' | 'changed' | 'uncertain' | 'unavailable' }
+  | { kind: 'accepted' | 'denied' | 'changed' | 'uncertain' | 'deferred' | 'unavailable' }
   | { kind: 'file'; chunk: ShopChunk };
 const reference = {
   id: v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9._-]{0,63}$/)),

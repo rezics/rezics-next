@@ -5,6 +5,7 @@ import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
+import { prepareExpectedReader } from '../session/expected-reader';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
   giveawaySearch,
@@ -92,10 +93,27 @@ export const readEconomyPage = createServerFn({ method: 'GET' })
     else if (address.kind === 'inventory') destination = { kind: 'inventory', search: inventorySearch(search) };
     else if (address.kind === 'market') destination = { kind: 'market', search: marketSearch(search) };
     else throw new Error('Invalid Economy destination');
-    return { ...viewerInput(input), destination };
+    const giveawayHost =
+      destination.kind === 'giveaways' && typeof input.giveawayHost === 'boolean' ? input.giveawayHost : undefined;
+    return { ...viewerInput(input), destination, giveawayHost };
   })
   .handler(async ({ data }): Promise<EconomyPage> => {
     try {
+      if (data.giveawayHost !== undefined) {
+        setResponseHeader('cache-control', 'private, no-store');
+        setResponseHeader('x-robots-tag', 'noindex, nofollow');
+        const request = getRequest();
+        if (request.headers.has('authorization')) return { kind: 'denied' };
+        const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
+          expectedReader: data.subject,
+          expectedCredential: request.headers.get('X-CSRF-Token') ?? '',
+        });
+        if (!authorization) return { kind: 'denied' };
+        return readEconomy(kernelClient(data.locale, authorization), data.subject, data.destination, {
+          host: data.giveawayHost,
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
+        });
+      }
       const authorization = await currentAuthorization(data.subject);
       if (!authorization) return { kind: 'denied' };
       return readEconomy(kernelClient(data.locale, authorization), data.subject, data.destination);

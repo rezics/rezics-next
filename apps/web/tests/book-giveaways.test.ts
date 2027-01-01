@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient, sendBookGiveaway } from '@rezics/client';
+import { requestGiveaway } from '../src/economy/giveaways/native';
 import { readEconomy, readEconomyMenuDestinations } from '../src/economy/native';
 
 const subject = '019b557a-f0e1-7000-a77c-000000000001';
@@ -51,6 +52,62 @@ test('a free giveaway is discoverable without Wallet and cannot borrow the other
     admission: { giveaways: { browse: true, publish: false } },
   });
   expect(calls).toEqual([directory]);
+});
+
+test('an empty allocation page advances once, but checking a claim stays at its served cursor and directory', async () => {
+  const after = 'ab'.repeat(32);
+  const calls: (string | null)[] = [];
+  let admit = true;
+  const client = viewer((request) => {
+    const url = new URL(request.url);
+    if (url.pathname === '/v1/viewerActions')
+      return Response.json({
+        resources: [
+          {
+            id: subject,
+            type: 'access.account',
+            viewerActions: [
+              {
+                action: 'book_giveaway:host',
+                operations: ['book_giveaways.stock', ...(admit ? ['book_giveaways.browse'] : [])],
+              },
+            ],
+          },
+        ],
+      });
+    if (url.pathname === '/v1/openapi.json') {
+      const operationId = url.searchParams.get('operationId');
+      const path = operationId === 'book_giveaways.stock' ? directory + '/stock' : directory;
+      return Response.json({ paths: { [path]: { get: { operationId } } } });
+    }
+    const cursor = url.searchParams.get('after');
+    calls.push(cursor);
+    return Response.json({ items: [], next: cursor ? null : after });
+  });
+  const review = { host: false, signal: new AbortController().signal };
+  const browse = { kind: 'giveaways', search: {} } as const;
+  expect(await readEconomy(client, subject, browse)).toMatchObject({ kind: 'giveaways', after });
+  expect(calls).toEqual([null, after]);
+  expect(await readEconomy(client, subject, browse, review)).toMatchObject({
+    kind: 'giveaways',
+    data: { next: after },
+  });
+  admit = false;
+  expect(await readEconomy(client, subject, browse, review)).toEqual({ kind: 'denied' });
+  expect(calls).toEqual([null, after, null]);
+});
+
+test('a deferred giveaway request does not trigger the immediate read for lost claims', async () => {
+  const client = viewer(() => Response.json({}, { status: 503, headers: { 'Retry-After': '60' } }));
+  const command = {
+    kind: 'claim',
+    id: 'quay',
+    review: 'ab'.repeat(32),
+    confirm: true,
+    key: crypto.randomUUID(),
+    ticket: crypto.randomUUID(),
+  } as const;
+  expect(await requestGiveaway(client, command, new AbortController().signal)).toEqual({ kind: 'deferred' });
 });
 
 test('a personal agent retries the identical reviewed ticket without sending the account or key in the body', async () => {
