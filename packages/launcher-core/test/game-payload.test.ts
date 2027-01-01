@@ -83,12 +83,15 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     let wire = 0;
     let ranges = 0;
     let offline = false;
+    let withdrawn = false;
     let damagedRangeBytes = 0;
     const fetcher = (async (input, init) => {
       if (offline) throw new Error('Offline');
       const url = new URL(String(input));
-      if (url.hostname === 'catalog.example.invalid')
+      if (url.hostname === 'catalog.example.invalid') {
+        if (withdrawn && url.pathname.endsWith('/evening')) return new Response(null, { status: 404 });
         return Response.json(releases.get(url.pathname.split('/').at(-1)!) ?? pkg);
+      }
       const bytes = files.get(url.href)!;
       const range = /^bytes=(\d+)-(\d*)$/u.exec(new Headers(init?.headers).get('Range') ?? '');
       if (!range) {
@@ -127,7 +130,26 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     await writeFile(previousMap, customMap);
     wire = 0;
     ranges = 0;
+    const candidate = { packageId: pkg.id, releaseId: 'evening' };
+    const approved = await games.review(candidate);
+    await expect(
+      games.install(
+        { ...candidate, revision: approved.revision },
+        {
+          report: ({ phase }) => {
+            if (phase === 'staging') withdrawn = true;
+          },
+        },
+      ),
+    ).rejects.toThrow('no longer published');
+    expect((await store.list()).map((item) => item.id)).toEqual([dawn.id]);
+    expect((await store.gameDownloads.list()).items).toMatchObject([
+      { ...candidate, bytes: approved.artifact.size, indexBytes: approved.artifact.payload!.size },
+    ]);
+    const retainedWire = wire;
+    withdrawn = false;
     const evening = await install('evening');
+    expect(wire).toBe(retainedWire);
     expect(wire).toBeLessThan(4096);
     expect(ranges).toBeGreaterThan(0);
     expect(await readFile(join(store.gamePath(dawn.id), 'data', 'color'), 'utf8')).toBe('dawn!');

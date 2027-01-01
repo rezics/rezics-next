@@ -58,6 +58,13 @@ function buildForThisHost<Artifact extends OpenSourceArtifactIdentity>(artifacts
 }
 
 type ActivationBuild = { version: string; artifact: OpenSourceArtifactIdentity };
+type ReviewedOffer = Pick<OpenSourceReleaseReview, 'package' | 'release' | 'artifact'>;
+
+function publisherRevision({ package: pkg, release, artifact }: ReviewedOffer) {
+  return createHash('sha256')
+    .update(JSON.stringify({ package: pkg, release, artifact }))
+    .digest('hex');
+}
 
 function requireActivationReview(
   activation: LauncherReleaseActivation,
@@ -250,10 +257,18 @@ export class OpenSourceGames {
       throw new Error('Choose an open-source game release.');
     }
     const artifact = buildForThisHost(release.artifacts);
-    const revision = createHash('sha256')
-      .update(JSON.stringify({ package: pkg, release, artifact }))
-      .digest('hex');
-    return { package: pkg, release, artifact, revision };
+    const offer = { package: pkg, release, artifact };
+    return { ...offer, revision: publisherRevision(offer) };
+  }
+
+  // A transfer can span a catalogue withdrawal. Only recheck publication here.
+  // The instance is already locked and a Web activation was consumed at approval.
+  private async confirmPublication(review: ReviewedOffer, signal?: AbortSignal) {
+    const ref = { packageId: review.release.packageId, releaseId: review.release.id };
+    const current = await this.offer(ref, signal).catch(catalogueNotFound);
+    if (!current) throw new Error('This exact release is no longer published.');
+    if (current.revision !== publisherRevision(review))
+      throw new Error('The release review changed. Review the installation again.');
   }
 
   async review(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview> {
@@ -362,6 +377,7 @@ export class OpenSourceGames {
               await rename(verified + '.index', join(home, gameIndex));
               await stageGameArchive(verified, home, artifact, signal, previous?.transfer ? undefined : previous);
             } else await this.stageExecutable(verified, file, artifact, signal);
+            await this.confirmPublication(review, signal);
             return publish(verified);
           },
           control,
@@ -428,7 +444,8 @@ export class OpenSourceGames {
     const staging = join(root, repairFolder);
     const verified = join(root, verifiedGameFile);
     const pending = join(staging, 'play');
-    const installRepair = async (replacement?: string) => {
+    const installRepair = async (online?: { path: string; review: ReviewedOffer }) => {
+      const replacement = online?.path;
       reportPackageInstall(control, { phase: 'staging' });
       if (artifact.payload) {
         await copyFile(
@@ -447,6 +464,8 @@ export class OpenSourceGames {
         if (!(await this.matches(recovery, artifact, signal)))
           throw new Error('The copied recovery file does not match the installed release.');
       }
+      signal?.throwIfAborted();
+      if (online) await this.confirmPublication(online.review, signal);
       signal?.throwIfAborted();
       control?.beginCommit?.();
       reportPackageInstall(control, { phase: 'publishing' });
@@ -471,10 +490,14 @@ export class OpenSourceGames {
         if (!sameManagedBuild(published, artifact) || release.version !== instance.openSource.version) {
           throw new Error('The published build differs from the installed release.');
         }
-        return await this.instances.gameDownloads.transfer(review, this.fetcher, installRepair, control, instance.id, {
-          home: root,
-          artifact,
-        });
+        return await this.instances.gameDownloads.transfer(
+          review,
+          this.fetcher,
+          (path) => installRepair({ path, review }),
+          control,
+          instance.id,
+          { home: root, artifact },
+        );
       }
       await requireRepairSpace(root, artifact, join(root, gameIndex), signal);
       return await installRepair();
