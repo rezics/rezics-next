@@ -2,7 +2,7 @@ import { notFound } from '@tanstack/react-router';
 import { releaseSearch, releaseVisitFromHash } from '../features/catalogue/release-fidelity/navigation';
 import { subjectVisitReturn } from '../features/pages/subject-visit-navigation';
 import { candidateContext } from '../features/catalogue/candidate-context';
-import { parseBuildQuery, type BuildQuery } from '../open-source-market/project-release-data';
+import { isBuildFragment, parseBuildQuery, type BuildQuery } from '../open-source-market/project-release-data';
 import { getLocale } from '../paraglide/runtime';
 
 export function subjectReleaseSearch(input: Record<string, unknown>) {
@@ -50,11 +50,17 @@ export function canonicalReleaseInput(input: {
     typeof input.slug !== 'string' ||
     input.slug.length > 768 ||
     typeof input.locale !== 'string' ||
+    typeof input.hash !== 'string' ||
     typeof input.search !== 'string' ||
     input.search.length > 32768
   )
     throw notFound();
-  if (input.hash && !releaseVisitFromHash(input.hash)) throw notFound();
+  if (
+    input.hash &&
+    !(input.launcher?.launcherRelease && isBuildFragment(input.hash)) &&
+    !releaseVisitFromHash(input.hash)
+  )
+    throw notFound();
   if (input.launcher !== undefined) {
     if (!input.launcher || typeof input.launcher !== 'object' || input.context !== candidateContext || input.realm)
       throw notFound();

@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { isLauncherBuildPin } from '@rezics/launcher-contract';
 import { keepSearch, subjectUrlForView, type SubjectHref } from '../subject/subject-href';
 
 type PackageRoute = ReturnType<KernelClient['launcher']['packages']>;
@@ -8,6 +9,24 @@ type NativeGameRelease = Extract<ReleaseData, { artifacts: unknown[] }>;
 type Package = Pick<NonNullable<Awaited<ReturnType<PackageRoute['get']>>['data']>, 'id' | 'title' | 'publisher'>;
 
 export type LauncherReleaseRef = Readonly<{ packageId: string; releaseId: string }>;
+
+export function buildFragment(version: string, build: string) {
+  return '#build?' + new URLSearchParams({ version, build });
+}
+
+export function isBuildFragment(hash: string) {
+  if (!hash.startsWith('#build?') || hash.length > 2048) return false;
+  const params = new URLSearchParams(hash.slice('#build?'.length));
+  const version = params.get('version');
+  const build = params.get('build');
+  return (
+    !!version &&
+    [...version].length <= 128 &&
+    !/[\u0000-\u001f\u007f]/u.test(version) &&
+    isLauncherBuildPin(build) &&
+    hash === buildFragment(version, build)
+  );
+}
 export type ProjectReleaseData = Readonly<{ title: string; publisher: string; release: NativeGameRelease }>;
 export const buildTargets = ['Windows x64', 'Windows arm64', 'Linux x64', 'Linux arm64'] as const;
 export type BuildQuery = {

@@ -14,7 +14,7 @@ import { useFeatureSlots } from '../shell/feature-slots';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
 import { buildChannel } from './release-choices';
 import { LauncherHandoffButton } from './launcher-handoff-button';
-import { projectReleaseHref, type ProjectReleaseData } from './project-release-data';
+import { buildFragment, projectReleaseHref, type ProjectReleaseData } from './project-release-data';
 
 function downloadHref(value: string) {
   try {
@@ -78,7 +78,7 @@ function ProjectDownloads({
     if (!href) return [];
     const target = `${artifact.platform === 'win32' ? 'Windows' : 'Linux'} ${artifact.arch}`;
     const build = launcherBuildPin(artifact);
-    const fragment = '#build?' + new URLSearchParams({ version: release.version, build });
+    const fragment = buildFragment(release.version, build);
     return [{ href, target: artifact.payload ? target + ' · ZIP' : target, artifact, build, fragment }];
   });
   const selection = downloads.find(({ fragment }) => fragment === hash);
