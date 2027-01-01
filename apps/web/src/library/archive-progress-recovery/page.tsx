@@ -370,7 +370,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         {applyAction}
         <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
         {restoredSession}
-        {snap.application && snap.review && !snap.pending && !snap.result ? (
+        {snap.application?.sessionId && snap.review && !snap.pending && !snap.result?.progressSession ? (
           <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
             {m.library_archive_progress_readback()}
           </Button>

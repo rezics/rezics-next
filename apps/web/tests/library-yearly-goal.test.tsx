@@ -332,7 +332,7 @@ test('uncertain delivery retries the exact native command and resolves its recei
   }
 });
 
-test('a stale revision keeps the proposal until explicit refresh and review against the current revision', async () => {
+test('a stale revision reads the current target and keeps the proposal for deliberate review', async () => {
   const commands: YearlyGoalCommand[] = [];
   let target: YearlyGoalSnapshot['target'] = { state: 'none', revision: null };
   let reads = 0;
@@ -360,9 +360,8 @@ test('a stale revision keeps the proposal until explicit refresh and review agai
     await submitTarget(page.container);
     expect(page.container.textContent).toContain(m.library_yearly_goal_stale());
     expect(page.container.textContent).not.toContain(m.library_yearly_goal_unavailable());
-    expect(window.document.activeElement?.textContent).toBe(m.library_yearly_goal_refresh());
-    expect(reads).toBe(1);
-    await click(page.container, m.library_yearly_goal_refresh());
+    expect(reads).toBe(2);
+    expect(commands).toHaveLength(1);
     expect(page.container.querySelector<HTMLInputElement>('#yearly-goal-target-value')?.value).toBe('9');
     expect(page.container.textContent).toContain(m.library_yearly_goal_review());
     expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '7' }));

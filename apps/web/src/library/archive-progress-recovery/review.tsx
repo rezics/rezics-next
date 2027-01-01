@@ -337,9 +337,9 @@ export function RecoveryResult({
                 </div>
               ) : null}
             </>
-          ) : (
+          ) : outcome?.sessionId ? (
             <p>{m.library_archive_progress_no_result()}</p>
-          )}
+          ) : null}
         </>
       )}
       <EvidenceDetails value={unreconciled ? { application: outcome } : { application, result }} />
