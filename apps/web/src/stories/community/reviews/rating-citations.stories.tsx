@@ -170,7 +170,16 @@ const laterRating = { ...recordedRating, units: 17, revision: 3 };
 
 let refusedLabel = false;
 
-type Scenario = 'default' | 'large' | 'themes' | 'changed' | 'filtered' | 'refused' | 'discover' | 'uncounted';
+type Scenario =
+  | 'interrupted'
+  | 'default'
+  | 'large'
+  | 'themes'
+  | 'changed'
+  | 'filtered'
+  | 'refused'
+  | 'discover'
+  | 'uncounted';
 
 function installFixture(scenario: Scenario = 'default') {
   const discovery = scenario === 'discover' || scenario === 'uncounted';
@@ -181,7 +190,8 @@ function installFixture(scenario: Scenario = 'default') {
   const themes = scenario === 'themes' || discovery;
   const concepts = discovery ? themeDirectory : themeExamples;
   const links = themeExamples.slice(0, discovery ? 2 : 1);
-  const changed = scenario === 'changed' || large;
+  let interrupted = scenario === 'interrupted';
+  const changed = scenario === 'changed' || large || interrupted;
   const openingScores = changed ? [recordedRating, citations[filtered ? 0 : 1]!] : [...citations];
   let author = discovery ? [...themeExamples.slice(2), memories[1]!, memories[8]!] : themeExamples.slice(0, 2);
   let version = 0;
@@ -431,6 +441,10 @@ function installFixture(scenario: Scenario = 'default') {
         return Response.json(question);
       }
       if (pathname.startsWith(`/v1/subjects/${workId}/ratings/`) && pathname.endsWith('/vote')) {
+        if (interrupted && pathname.endsWith('/' + laterRating.questionId + '/vote')) {
+          interrupted = false;
+          return new Response(null, { status: 503 });
+        }
         const answers = changed ? [laterRating, ...citations] : citations;
         const vote = answers.find((row) => pathname === `/v1/subjects/${workId}/ratings/${row.questionId}/vote`);
         return vote
@@ -523,6 +537,7 @@ const fixtures = {
   refused: () => installFixture('refused'),
   themes: () => installFixture('themes'),
   changed: () => installFixture('changed'),
+  interrupted: () => installFixture('interrupted'),
 };
 
 function ReviewStory({ edit, scenario = 'default' }: { edit?: boolean; scenario?: keyof typeof fixtures }) {
@@ -705,6 +720,23 @@ export const CompareSavedAnswer: Story = {
     await userEvent.click(rating.getByText(m.library_my_ratings_review_original()));
     const replace = await rating.findByRole('button', { name: m.review_rating_replace() });
     replace.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  },
+};
+
+export const InterruptedComparison: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory edit scenario="interrupted" />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: m.thread_review_details_heading() });
+    await editOpening(canvasElement);
+    const rating = await waitFor(() => selectedRow(canvasElement, standardQuestion.label));
+    const disclosure = rating.getByText(m.library_my_ratings_review_original());
+    await userEvent.click(disclosure);
+    const retry = await rating.findByRole('button', { name: m.thread_review_vote_retry() });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await rating.findByRole('button', { name: m.review_rating_replace() })).toBeVisible();
+    expect(disclosure).toHaveFocus();
   },
 };
 
