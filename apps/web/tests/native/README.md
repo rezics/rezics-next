@@ -130,6 +130,35 @@ alongside navigation timing's `notRestoredReasons` when supplied, including acro
 Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
 this receipt separate from cold Back evidence.
 
+## Shared return sample
+
+Use two independent readers. B opens a noninitial list with three distinguishable rows,
+a next cursor and a filter where available. Record the middle identity, its immediate
+neighbors, the filter, cursor and document identity. Open the middle row in the same tab.
+A withdraws just that association. Confirm a new B read excludes it. Hold the next response
+while B goes Back. The old row and offered cursor must stay unavailable. Release the fresh
+response. Prefer the surviving next member, then the previous member, then the owning section.
+Repeat with a fresh row still present, an empty list, a refused cursor and an intervening focus
+change. A failed read must not assert that a member disappeared.
+
+| Surface | Source sample | Distinguishing observation |
+| --- | --- | --- |
+| Profile overview and named Collections | [Mounted case](../public-account-collection-windows.test.tsx) | Use page one on the overview. Withdraw the entire listing separately. A direct public Collection remains independent. |
+| Game and Book Zone lists | [Shared list case](../zone-book-page.test.tsx) | Change another list containing the same member. Only the original section can supply a neighbor. A direct address without the history hint falls back to that section. |
+| Editions | [Visitor case](./books-zone-catalogue.host.test.ts) | Distinguish the illustrated and paperback IDs even when titles match. Resume an ordinary Work separately after a locale change. |
+
+For each surface record the revision and the outcome separately at each layer. Keep missing observations open.
+
+| Layer | Evidence needed |
+| --- | --- |
+| Source | Owners, fixture and state transitions under review |
+| Mounted | Held response, absence of old actions, final focus and current links at narrow and wide widths |
+| Device | Browser and build, document identity, trusted transition and observed physical Back on B while A changes the listing |
+| Service | Deployed revision, withdrawal acknowledgement, first excluded read, continuation result and elapsed time |
+
+A synthetic transition cannot demonstrate browser eligibility. A reload cannot demonstrate
+a restored profile. Keep the [release-specific work](../../../../docs/development/tasks/qualification.md) separate.
+
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture

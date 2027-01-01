@@ -1,23 +1,14 @@
 # Which journey needs evidence?
 
-Use these workload IDs to locate a failure and choose a check that can reproduce it.
-All 17 still need evidence for the complete [release conditions](../../areas/performance.md).
-The [P01–P17 browser diagnostics](../../areas/performance.capabilities.md#first-public-journey-evidence)
-cover a different set of signed-in actions.
+All 17 workloads need [release evidence](../../areas/performance.md).
+[P01–P17](../../areas/performance.capabilities.md#first-public-journey-evidence)
+cover different signed-in actions.
 
-Start at scheduled arrival for API work and at input on a device. Keep the first useful
-result, correct completion and subsequent visibility on separate clocks. Count every
-original, including late, refused, unissued and interrupted work. A failed prerequisite
-leaves dependent actions unverified.
-
-Compare the [fixed product block](../../../scripts/performance/product-journeys.mjs)
-against all seven original families, including one with no completed rows. For
-[public](../../../scripts/performance/public-reads.js) and [mixed](../../../scripts/performance/mixed-api.md)
-HTTP offers, report dispatch delay separately from service time. Count transport
-timeouts, HTTP 408 and 504, and Kernel 503 `deadline_exceeded` as timed-out
-failures. Keep overload and unknown unavailability separate. A dropped k6
-iteration prevents reconstructing the exact due slots from dispatch order.
-Retain missing counts and withhold timing qualification for that window.
+Measure from scheduled arrival or device input through first useful result,
+correct completion and later visibility. Count late, refused, missed and
+interrupted originals. A failed prerequisite leaves dependent actions open.
+Apply the [arrival rules](../../../scripts/performance/README.md#arrival-accounting)
+to the seven product families, public reads and mixed offers.
 
 ## Shared Subjects
 

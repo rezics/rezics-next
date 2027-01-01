@@ -87,8 +87,12 @@ not grant a wire field or permission to publish.
    Opening a Work, Edition, chapter or review in the current tab leaves a single focus hint on
    that browser history entry. Opening a chapter from a successful sample uses the same pinned
    reader destination and returns to its list title. On Back the list consumes the hint and
-   matches the section, row and exact destination against fresh links. A missing match falls
-   back to the section or page. A changed chapter release cannot focus a replacement chapter.
+   matches the section, row and exact destination against fresh links. If an ordinary Work,
+   Edition or Game disappears, the [one-entry hint](../../../apps/web/src/zones/reading-origin.ts)
+   can focus the next surviving member of that list, then the previous one. Announce the
+   missing row even when a neighbor survives. Repeated placements, editorial choices and
+   chapters require an exact occurrence. A changed release cannot focus a replacement
+   chapter. Without a match, use the surviving section or page.
    The hint carries no title, body or permission. Other tabs and copied links keep the normal
    public address, including the explicit Work return when available.
 

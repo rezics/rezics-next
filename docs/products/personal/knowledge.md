@@ -7,35 +7,35 @@ Open **Notes** at `/knowledge` and start writing. A note needs no title.
 
 ## Try Notes before signing in
 
-Write a first line you will recognize. Each new memo stays on this page until
-you choose **Keep in this browser** and confirm. Wait for **Saved in this browser**
-before leaving. Further edits to that memo save automatically. Choose **New memo**
-to start another. To write without saving, leave the new memo on the page.
+Start with a memorable line. A new memo stays on this page until you confirm
+**Keep in this browser**. Wait for **Saved in this browser**. Later edits
+save automatically. Choose **New memo** to start another. For a temporary
+note, leave the new memo on the page.
 
-Use a browser profile you trust. Anyone using it can read these memos, including
-links and spoilers. They are unencrypted and do not sync. Clearing site data
-or closing a private browsing session can erase them. Keep a file for important work.
+Use a trusted profile. These unencrypted memos never sync. Anyone using the
+profile can read links and spoilers. Clearing site data or closing a private
+session can erase them. Keep important work in a file.
 
-Open **This browser** to find a memo again. Search by words in the body, even
-when two first lines match. Search skips spoilers. Open a result to edit or
-choose **Delete from this browser** to remove it permanently. If another tab
-changed the memo, keep your edits as a new memo before opening the latest version.
+Open **This browser** and search the body to distinguish similar memos.
+Search skips spoilers. Open a result to edit it or **Delete from this browser**
+to erase it. If another tab changed it, save your edits as a new memo before
+opening the latest version.
 
 ### Copy selected memos into your account
 
-Sign in using the same browser profile. In **Notes**, open **This browser**.
-If the tools are collapsed, choose **More** first. Check the account ID and select up to ten memos.
-Choose **Review selection**. Review any spoilers and choose separately for
-each memo whether to include link destinations. **Save private copies** adds
-the chosen memos to your account. Open them in Recent. Your originals stay in
-the browser. Edits to either copy stay separate. After all copies are saved,
-use **Delete from this browser** on an individual original to remove it.
-Check any links you left out first. A newer browser edit prevents removal.
+Sign in with the same profile. In **Notes**, open **This browser** under
+**More** if collapsed. Check the account ID. Select up to ten memos and
+choose **Review selection**. Review spoilers and decide which memos should
+include link destinations. **Save private copies** adds them to Recent.
 
-If a reply was lost, retry the same action before continuing with the rest.
-If another tab edited or deleted the original, retry only checks whether the
-reviewed copy reached your account. A newer edit stays in the browser.
-Leaving the review loses that retry. Check Recent before making another copy.
+Originals and copies change independently. After saving all copies, check
+omitted links before you **Delete from this browser** for each original.
+A newer browser edit blocks removal.
+
+If a reply gets lost, retry before continuing. If another tab edited or
+deleted the original, retry only checks whether the reviewed copy reached
+your account. Newer edits stay local. Leaving ends the retry. Check Recent
+before copying again.
 
 ### Keep a file instead
 
@@ -48,16 +48,14 @@ Anyone with the file or clipboard contents can read them.
 - **Plain text** keeps line breaks and typed URLs. It loses formatting, list
   structure, annotations, spoiler protection and link destinations.
 
-Download the file and check that it arrived. If it does not arrive, choose
-**Copy**. Paste the complete contents into a UTF-8 file with the matching
-`.json` or `.txt` extension. Use **View full file** to inspect the JSON.
-If copying fails, use **Select all text** and copy manually. Choose **I have
-my copy** after checking it. Make a fresh copy after any changes.
+Check the download. If it fails, choose **Copy** or **Select all text**
+and copy manually. Paste everything into a UTF-8 `.json` or `.txt` file.
+Use **View full file** to inspect JSON. After checking the file, choose
+**I have my copy**. Repeat after edits.
 
-To use the file after signing in, open **Import & export** in Notes and
-choose **Import files**. Pick the saved file on its own. Review its contents
-and choose again whether to include any link destinations. Select the note
-and choose **Save page**. Open the new private memo in Recent.
+After signing in, open **Import & export** in Notes. Choose **Import files**
+and pick just this file. Review it, choose whether to include links, select
+the note and choose **Save page**. Find the private memo in Recent.
 
 ## Save a private memo
 

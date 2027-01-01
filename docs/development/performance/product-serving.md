@@ -148,12 +148,10 @@ For positive demand take the least upper/required ratio r and earliest tied
 `create_suffix_min_compression_pct` gives a lower bound on f of `100 × max(0, 1−r)%`.
 Missing common clocks or too few starts before close leave blanks. No CPU or score credit.
 
-Use `window_service.py` to compare issued and missed originals, timeouts, dispatch delay and
-service tails with First, Next and destination Detail. A missing step is charged to the original
-Search. Compare matching arms only. An unresolved arrival clock leaves scheduled tails open.
-Match finished arms by start, from zero. `http_mix` counts timely completions,
-`delivered_mix` requires physical confirmation and `complete_offer` adds probes,
-replay, errors and drain. Growing queues or gaps leave capacity open.
+Match completed arms from zero. Compare [arrivals](../../../scripts/performance/README.md#arrival-accounting)
+in `window_service.py`. `http_mix` counts timely completions. `delivered_mix`
+requires physical confirmation. `complete_offer` adds probes, replay, errors
+and drain. Gaps or queue growth leave capacity open.
 
 Use `--pressure` for stalls and reclaim and
 `--wal` for [WAL comparisons](../../../scripts/performance/book-capacity.md#native-book-capacity-run).
