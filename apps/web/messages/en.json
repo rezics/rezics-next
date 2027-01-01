@@ -23216,6 +23216,7 @@
   "value_denied": "You cannot read this value right now.",
   "value_error": "This value could not be loaded. Try again.",
   "value_invalid": "This value address is invalid.",
+  "value_metadata_checking": "Checking the review for this statement…",
   "value_metadata_denied": "You cannot read this review information right now.",
   "value_metadata_unavailable": "Review information is unavailable. The statement above is still what is shown.",
   "value_missing": "This value is unavailable or concealed.",

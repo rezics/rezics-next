@@ -23216,6 +23216,7 @@
   "value_denied": "No puedes leer este valor en este momento.",
   "value_error": "No se pudo cargar este valor. Inténtalo de nuevo.",
   "value_invalid": "La dirección de este valor no es válida.",
+  "value_metadata_checking": "Buscando la revisión de esta declaración…",
   "value_metadata_denied": "No puedes leer esta información de revisión en este momento.",
   "value_metadata_unavailable": "La información de revisión no está disponible. La afirmación de arriba sigue siendo lo que se muestra.",
   "value_missing": "Este valor no está disponible o está oculto.",

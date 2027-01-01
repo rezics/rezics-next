@@ -23216,6 +23216,7 @@
   "value_denied": "Vous ne pouvez pas lire cette valeur actuellement.",
   "value_error": "Impossible de charger cette valeur. Réessayez.",
   "value_invalid": "L’adresse de cette valeur est invalide.",
+  "value_metadata_checking": "Recherche de la décision sur cette déclaration…",
   "value_metadata_denied": "Vous ne pouvez pas lire ces informations de révision actuellement.",
   "value_metadata_unavailable": "Les informations de révision sont indisponibles. L’assertion ci-dessus reste celle qui est affichée.",
   "value_missing": "Cette valeur est indisponible ou masquée.",

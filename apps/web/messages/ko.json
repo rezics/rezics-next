@@ -23216,6 +23216,7 @@
   "value_denied": "현재 이 값을 읽을 수 없습니다.",
   "value_error": "이 값을 불러오지 못했습니다. 다시 시도하세요.",
   "value_invalid": "값의 주소가 잘못되었습니다.",
+  "value_metadata_checking": "이 진술의 검토 결과를 확인하는 중…",
   "value_metadata_denied": "현재 이 검토 정보를 읽을 수 없습니다.",
   "value_metadata_unavailable": "검토 정보를 이용할 수 없습니다. 위의 서술은 그대로 표시됩니다.",
   "value_missing": "이 값은 이용할 수 없거나 숨겨져 있습니다.",

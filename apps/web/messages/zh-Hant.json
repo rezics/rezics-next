@@ -23216,6 +23216,7 @@
   "value_denied": "你目前無法讀取此值。",
   "value_error": "無法載入此值。請再試一次。",
   "value_invalid": "此值的位址無效。",
+  "value_metadata_checking": "正在查詢這項陳述的審核結果…",
   "value_metadata_denied": "你目前無法讀取此審核資訊。",
   "value_metadata_unavailable": "審核資訊無法使用。上方的陳述仍是目前所顯示的內容。",
   "value_missing": "此值無法使用或已隱去。",

@@ -23216,6 +23216,7 @@
   "value_denied": "Du kannst diesen Wert derzeit nicht lesen.",
   "value_error": "Dieser Wert konnte nicht geladen werden. Versuche es erneut.",
   "value_invalid": "Die Adresse dieses Werts ist ungültig.",
+  "value_metadata_checking": "Prüfung dieser Aussage wird gesucht…",
   "value_metadata_denied": "Du kannst diese Prüfinformationen derzeit nicht lesen.",
   "value_metadata_unavailable": "Prüfinformationen sind nicht verfügbar. Die Aussage oben ist weiterhin das, was angezeigt wird.",
   "value_missing": "Dieser Wert ist nicht verfügbar oder verborgen.",

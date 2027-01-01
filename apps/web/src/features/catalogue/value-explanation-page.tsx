@@ -1,3 +1,5 @@
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import type { CursorHistory } from '../../search/visited-pages';
 import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ArrowLeft, Link2 } from 'lucide-react';
@@ -115,6 +117,7 @@ export function ValueExplanationPage({
   result,
   locale,
   busy = false,
+  following = false,
   onMore,
   onReload,
   onRetry,
@@ -131,6 +134,7 @@ export function ValueExplanationPage({
   result?: ValueRead | undefined;
   locale: string;
   busy?: boolean;
+  following?: boolean;
   onMore?: (cursor: string, action: ValueAction) => void;
   onReload?: (action: ValueAction) => void;
   onRetry?: ((action: ValueAction) => void) | undefined;
@@ -402,18 +406,20 @@ export function ValueExplanationPage({
                     <ContentItemHeading id={`${headingId}-decision`} className="text-xl leading-snug font-semibold">
                       {m.value_decision({}, o)}
                     </ContentItemHeading>
-                    <p>
-                      {competition?.kind === 'returned'
-                        ? competition.decision === 'accepted'
-                          ? m.value_accepted({}, o)
-                          : competition.decision === 'rejected'
-                            ? m.candidate_rejected_state({}, o)
-                            : m.candidate_unresolved({}, o)
-                        : competition?.kind === 'denied'
-                          ? m.value_metadata_denied({}, o)
-                          : competition?.kind === 'not-returned'
-                            ? m.value_not_returned({}, o)
-                            : m.value_metadata_unavailable({}, o)}
+                    <p role={following ? 'status' : undefined}>
+                      {following
+                        ? m.value_metadata_checking({}, o)
+                        : competition?.kind === 'returned'
+                          ? competition.decision === 'accepted'
+                            ? m.value_accepted({}, o)
+                            : competition.decision === 'rejected'
+                              ? m.candidate_rejected_state({}, o)
+                              : m.candidate_unresolved({}, o)
+                          : competition?.kind === 'denied'
+                            ? m.value_metadata_denied({}, o)
+                            : competition?.kind === 'not-returned'
+                              ? m.value_not_returned({}, o)
+                              : m.value_metadata_unavailable({}, o)}
                     </p>
                     <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
                       <div>
@@ -440,7 +446,7 @@ export function ValueExplanationPage({
                               : m.value_adoption_unavailable({}, o)}
                       </p>
                     )}
-                    {competition?.kind === 'not-returned' && competition.next !== null && onMore && (
+                    {!following && competition?.kind === 'not-returned' && competition.next !== null && onMore && (
                       <Button
                         variant="outline"
                         className="ui-control"
@@ -463,9 +469,7 @@ export function ValueExplanationPage({
                   {detail ? (
                     <ChangeExplanation detail={detail} revision={detail.revision} locale={locale} />
                   ) : (
-                    <p>
-                      {change?.kind === 'denied' ? m.changes_denied({}, o) : m.value_change_unavailable({}, o)}
-                    </p>
+                    <p>{change?.kind === 'denied' ? m.changes_denied({}, o) : m.value_change_unavailable({}, o)}</p>
                   )}
                   {detail && revisionHref && (
                     <a
@@ -605,6 +609,12 @@ type ReadingInputs = {
 };
 type PageRequest = { cursor: string | undefined; session: string | undefined };
 
+function nextReview(result: ValueRead | undefined) {
+  if (result?.kind !== 'ready' || !result.page.statement || result.page.realm) return null;
+  const competition = result.page.competition;
+  return competition?.kind === 'not-returned' ? competition.next : null;
+}
+
 function unavailable(result: ValueRead | undefined) {
   return (
     result?.kind === 'unavailable' || (result?.kind === 'ready' && result.page.competition?.kind === 'unavailable')
@@ -660,38 +670,82 @@ function ValueEpisode({
   );
   const running = useRef(false);
   const generation = useRef(0);
-  function load(request: PageRequest = { cursor: undefined, session: session.current }, action?: ValueAction): void {
+  const history = useRef<CursorHistory | undefined>(undefined);
+  const pending = useRef<AbortController | null>(null);
+  function load(
+    request: PageRequest = { cursor: undefined, session: session.current },
+    action?: ValueAction,
+    seed?: ValueRead,
+  ): void {
     if (!work.active() || running.current) return;
     running.current = true;
     const version = ++generation.current;
+    const controller = new AbortController();
+    pending.current = controller;
+    const current = () => work.active() && version === generation.current;
     if (action) action.token = version;
     setBusy(true);
-    setResult(undefined);
+    setResult(seed);
     setRetry(undefined);
     setCursor(request.cursor);
     setActionResult(undefined);
     void (async () => {
-      const next = await transport(request.cursor, request.session).catch((): ValueRead => ({ kind: 'unavailable' }));
-      if (!work.active() || version !== generation.current) return;
-      session.current = next.kind === 'ready' ? next.session : undefined;
-      setRetry(
-        unavailable(next)
-          ? {
-              cursor: request.cursor,
-              session: next.kind === 'ready' ? next.session : request.session,
+      let attempted = request;
+      let continuity = request.session;
+      try {
+        const turn = await readSparseWindows<ValueRead>({
+          cursor: request.cursor ?? null,
+          signal: controller.signal,
+          current,
+          history: request.cursor ? history.current : undefined,
+          read: async (address) => {
+            attempted = { cursor: address ?? undefined, session: continuity };
+            const value =
+              seed && address === null
+                ? seed
+                : await transport(attempted.cursor, attempted.session).catch((): ValueRead => ({
+                    kind: 'unavailable',
+                  }));
+            if (current() && value.kind === 'ready') {
+              continuity = value.session ?? continuity;
+              // The selected value and its sources are already useful while the review catches up.
+              if (nextReview(value)) setResult(value);
             }
-          : undefined,
-      );
-      setResult(next);
-      setBusy(false);
-      running.current = false;
-      if (action?.keyboard) setActionResult({ token: version, reading: work.generation, result: next });
+            return value;
+          },
+          next: nextReview,
+        });
+        if (!current()) return;
+        history.current = turn.history;
+        const next =
+          turn.reason === 'cycle' && turn.value.kind === 'ready'
+            ? { ...turn.value, page: { ...turn.value.page, competition: { kind: 'unavailable' as const } } }
+            : turn.value;
+        session.current = next.kind === 'ready' ? continuity : undefined;
+        setCursor(attempted.cursor);
+        setRetry(unavailable(next) ? { ...attempted, session: continuity } : undefined);
+        setResult(next);
+        if (action?.keyboard) setActionResult({ token: version, reading: work.generation, result: next });
+      } catch {
+        if (!current()) return;
+        const failure: ValueRead = { kind: 'unavailable' };
+        setCursor(attempted.cursor);
+        setRetry(attempted);
+        setResult(failure);
+        if (action?.keyboard) setActionResult({ token: version, reading: work.generation, result: failure });
+      } finally {
+        if (current()) {
+          setBusy(false);
+          running.current = false;
+        }
+      }
     })();
   }
   useEffect(() => {
-    if (!initial) void load();
+    if (!initial || nextReview(initial)) load(undefined, undefined, initial);
     return () => {
       generation.current++;
+      pending.current?.abort();
       running.current = false;
       session.current = undefined;
     };
@@ -705,6 +759,7 @@ function ValueEpisode({
       result={work.active() ? result : undefined}
       locale={locale}
       busy={busy}
+      following={busy && !!nextReview(result)}
       actionResult={actionResult}
       reading={work.generation}
       isCurrent={work.active}
@@ -722,7 +777,7 @@ function ValueEpisode({
             }
           : undefined
       }
-      reloadFromFirstPage={cursor !== undefined}
+      reloadFromFirstPage={cursor !== undefined && (busy || !!retry || !!nextReview(result))}
     />
   );
 }

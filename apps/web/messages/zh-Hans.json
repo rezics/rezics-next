@@ -23216,6 +23216,7 @@
   "value_denied": "你目前无法读取此值。",
   "value_error": "无法加载此值。请重试。",
   "value_invalid": "此值的地址无效。",
+  "value_metadata_checking": "正在查询此陈述的审核结果…",
   "value_metadata_denied": "你目前无法读取此审核信息。",
   "value_metadata_unavailable": "审核信息不可用。上方的陈述仍是当前显示的内容。",
   "value_missing": "此值不可用或已隐藏。",

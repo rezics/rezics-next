@@ -23216,6 +23216,7 @@
   "value_denied": "現在、この値を読み取れません。",
   "value_error": "この値を読み込めませんでした。もう一度お試しください。",
   "value_invalid": "値のアドレスが無効です。",
+  "value_metadata_checking": "この記述の審査結果を確認しています…",
   "value_metadata_denied": "現在、この審査情報を読み取れません。",
   "value_metadata_unavailable": "審査情報は利用できません。上の記述は、引き続き表示されている内容です。",
   "value_missing": "この値は利用できないか、隠されています。",
