@@ -52,7 +52,13 @@ test('a publication queue reads one filtered window without exposing reporter id
   });
   const page = await readWorkbenchPage(
     client,
-    workbenchSearch({ place: id(1), cursor: 'current/page==', publicationKind: 'review', order: 'oldest', triage: 'urgent' }),
+    workbenchSearch({
+      place: id(1),
+      cursor: 'current/page==',
+      publicationKind: 'review',
+      order: 'oldest',
+      triage: 'urgent',
+    }),
     'Bearer moderator',
     { subject: id(900), csrfFingerprint: 'original' },
   );
@@ -116,9 +122,11 @@ test('report dismissal distinguishes a lost response from a native refusal with 
     ok: false,
     state: 'uncertain',
   });
-  await expect(sendModerationReportAction(refused, dismissal, 'Bearer moderator')).rejects.toThrow(
-    'The moderation action could not be completed',
-  );
+  expect(await sendModerationReportAction(refused, dismissal, 'Bearer moderator')).toEqual({
+    ok: false,
+    state: 'error',
+    wait: true,
+  });
 });
 
 test('the reports page renders target, reason, report time and read outcomes without reporter identity', () => {

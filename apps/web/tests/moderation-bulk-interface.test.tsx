@@ -276,6 +276,21 @@ test('Partial and uncertain receipts stay visible; explicit retry preserves the 
   });
 });
 
+test('a server wait after a dismissal preserves the receipt without starting a queue read', async () => {
+  const controller = createReportsBulkAction(reports);
+  const read = mock(async () => {});
+  controller.selectLoaded();
+  controller.review();
+  await controller.confirm(
+    async ({ reportId }) => (reportId === reports[0]!.id ? { ok: true } : { ok: false, state: 'conflict', wait: true }),
+    read,
+  );
+  expect(controller.getSnapshot().items.map(({ state }) => state)).toEqual(['dismissed', 'conflict', 'unattempted']);
+  expect(read).not.toHaveBeenCalled();
+  await controller.refresh(read);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 test('Localized selection and confirmation preserve the count without issuing commands', async () => {
   await withView(async ({ host, render }) => {
     let calls = 0;

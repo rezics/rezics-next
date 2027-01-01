@@ -171,6 +171,12 @@ test('real stale conflict requires current-state recovery, keeps the reason and 
     expect(requests).toHaveLength(2);
   }
   expect(reportActionResult(412, { code: 'precondition_failed' })).toEqual({ ok: false, state: 'conflict' });
+  const wait = new Response(null, { status: 422, headers: { 'Retry-After': '60' } });
+  expect(reportActionResult(wait.status, { code: 'idempotency_conflict' }, wait)).toEqual({
+    ok: false,
+    state: 'conflict',
+    wait: true,
+  });
   expect(() => reportActionResult(422, { code: 'too_many_events' })).toThrow();
 });
 

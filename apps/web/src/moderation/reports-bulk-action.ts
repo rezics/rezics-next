@@ -35,6 +35,7 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
   const current = () => alive && !retired && originalIsCurrent();
   let active = true;
   let busy = false;
+  let wait = false;
   let operation = 0;
   let failedRead: { operation: number; reportId: string } | undefined;
   let snapshot: BulkSnapshot = {
@@ -64,6 +65,7 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
     const result = retry ? await intent.retry(action) : await intent.submit({ action: 'dismiss', reportId }, action);
     // The private native intent may settle, but an obsolete page cannot publish or continue it.
     if (!active || !current() || operation !== expected) return false;
+    wait = result?.ok === false && result.wait === true;
     itemState(reportId, result?.ok ? 'dismissed' : (result?.state ?? 'error'));
     return result?.ok === true;
   }
@@ -94,7 +96,10 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
     update({ phase: 'complete' });
     // A missing or changed report also invalidates this list, even if the first command stopped.
     // refresh keeps every uncertain intent in place for an explicit exact retry.
-    if (snapshot.items.some(({ state }) => state === 'dismissed' || state === 'conflict' || state === 'unavailable'))
+    if (
+      !wait &&
+      snapshot.items.some(({ state }) => state === 'dismissed' || state === 'conflict' || state === 'unavailable')
+    )
       await refresh(read);
   }
   return {

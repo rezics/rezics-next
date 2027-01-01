@@ -86,8 +86,9 @@ Keep the confirmed action, submitted reason and independent team draft in place.
 queue return, follow that decision directly. Otherwise check the same exact report once, including after
 a revision restriction. Only a matching pending projection permits up to three further visible checks after
 1.5, 3 and 6 seconds. A failed or still pending observation offers a read-only retry. A conflict or unavailable
-command checks the same case once, retains the draft and clears the prior restriction choice. No read repeats
-a command or opens a restricted original or a separate rule revision.
+command checks the same case once, retains the draft and clears the prior restriction choice. If the server
+requests a wait, keep recovery explicit. No read repeats a command or opens a restricted original or a
+separate rule revision.
 
 Match the reader, visit, report, target, reported revision and submission time. A changed identity or refusal of
 the exact read hides the case. Keep unavailable current or reported content visibly unavailable. When delivery

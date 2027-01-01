@@ -258,22 +258,20 @@ function ReportsView({
       </section>
       <BoardReportQueue
         bulkEnabled={tab === 'reports'}
-        queueIdentity={
-          queueIdentity ??
-          JSON.stringify([
-            boardId,
-            threadId,
-            postId,
-            tab,
-            selection.status,
-            selection.targetKind,
-            selection.order,
-            viewerId,
-            session.state,
-            session.subject,
-            session.csrfToken,
-          ])
-        }
+        queueIdentity={JSON.stringify([
+          queueIdentity,
+          boardId,
+          threadId,
+          postId,
+          tab,
+          selection.status,
+          selection.targetKind,
+          selection.order,
+          viewerId,
+          session.state,
+          session.subject,
+          session.csrfToken,
+        ])}
         reports={reports}
         targets={targets}
         revisions={revisions}

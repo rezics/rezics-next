@@ -26,6 +26,7 @@ starts remaining unattempted reports. Pending and uncertain commands block a que
 
 After a confirmed dismissal, conflict or missing report, check the same queue once all attempted commands
 have a definite outcome. This includes a conflict on the first report. Keep other first refusals explicit.
+When the server requests a wait, keep the result and leave the read to the moderator, even after a prior dismissal.
 Release the completed selection before the read. Verify the original reader and queue address before dispatch
 and on return. Keep only previous row positions and public outcomes above the new queue. Its own rows,
 continuation and selection start from the fresh response. A failed read keeps the outcomes and repeats only
