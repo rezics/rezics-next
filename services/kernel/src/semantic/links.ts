@@ -43,7 +43,6 @@ import { readLinkTargetNames } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import checkLinkDate from './link-date-check.sql';
-import { CREDIT_HOLDER_REFRESH } from '../search/query-events.ts';
 import { readLinkDate, readLinkDates } from './link-date.ts';
 import { installedKeys, readLinkEndpoints, type LinkCopy } from './link-endpoints.ts';
 import checkInstalled from './link-installed.sql';
@@ -88,6 +87,7 @@ import { moveMergePage } from './merge-moves.ts';
 import readLinkRedirects from './read-link-redirects.sql';
 import { accountAgentsForSubjects } from './agents.ts';
 import {
+  CREDIT_HOLDER_REFRESH,
   LINK_KEYS_CHANGED,
   LINKS_MOVING,
   LINKS_VISIBILITY_CHANGED,
@@ -1194,7 +1194,8 @@ async function refreshCreditHolders(pool: Pool, holders: Iterable<string>) {
   for (const [partition, group] of homes)
     await runCommand(pool, { maintenance: true, partition }, async () => ({
       value: null,
-      events: [...group].map((subject) => ({ type: CREDIT_HOLDER_REFRESH, subject, data: {} })),
+      // A technical home notification has no personal envelope subject.
+      events: [{ type: CREDIT_HOLDER_REFRESH, data: { subjects: [...group] } }],
     }));
 }
 

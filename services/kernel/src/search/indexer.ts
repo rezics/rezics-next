@@ -31,6 +31,7 @@ import {
   CANONICAL_GENERATION_REBUILD_CONTINUED,
 } from '../semantic/canonical-generation-events.ts';
 import {
+  CREDIT_HOLDER_REFRESH,
   LINKS_CHANGED,
   LINKS_PROJECTED,
   SEMANTIC_LOCATOR_ADVANCED,
@@ -38,7 +39,7 @@ import {
   SUBJECT_PAGE_WORK_COMMITTED,
 } from '../semantic/events.ts';
 import { TEMPLATE_CHANGED } from '../templates/events.ts';
-import { CREDIT_HOLDER_REFRESH, DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
+import { DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
@@ -61,11 +62,7 @@ const SUBJECT_LISTED = 'com.rezics.library.subject.listed.v1';
 /** Lifecycle invalidations carry only the native subject/candidate identities.
  * Context lifecycle events have the same event names but are not subject mutations. */
 export function subjectChanged(event: Envelope['events'][number]): boolean {
-  if (event.type === CREDIT_HOLDER_REFRESH) {
-    if (!event.subject || routeOf(event.subject) === null || lookupEventType(event.type)?.Check(event.data) !== true)
-      throw new TypeError('Invalid routed search holder refresh');
-    return true;
-  }
+  if (event.type === CREDIT_HOLDER_REFRESH) return true;
   if (event.type.startsWith('com.rezics.subject.') || event.type === SUBJECT_LISTED) return true;
   if (!['com.rezics.semantic.record.deleted.v1', 'com.rezics.semantic.record.restored.v1'].includes(event.type))
     return false;
@@ -153,12 +150,31 @@ function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discove
   return second < 0 ? envelopes.length : second;
 }
 
+// Both projections use the same closed payload. Refuse the entire page on any foreign
+// address before a writer sees it. A hint supplies no name or membership evidence.
+function creditHolders(event: Envelope['events'][number], partition: number): string[] {
+  if (event.subject != null || lookupEventType(event.type)?.Check(event.data) !== true)
+    throw new TypeError('Invalid search holder refresh');
+  const { subjects } = event.data as { subjects: string[] };
+  if (subjects.some((id) => routeOf(id) === null || subjectPartition(id) !== partition))
+    throw new TypeError('Invalid search holder home');
+  return subjects;
+}
+
 function subjectIndexKeys(partition: number, envelopes: readonly Envelope[]): string[] {
   const ids: string[] = [];
   const seen = new Set<string>();
   for (const envelope of envelopes) {
     if (envelope.partition !== partition) continue;
     for (const event of envelope.events) {
+      if (event.type === CREDIT_HOLDER_REFRESH) {
+        for (const id of creditHolders(event, partition)) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          ids.push(id);
+        }
+        continue;
+      }
       if (subjectChanged(event)) {
         if (!event.subject || seen.has(event.subject)) continue;
         if (subjectPartition(event.subject) !== partition) continue;
@@ -421,6 +437,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 templates.add(event.subject);
                 continue;
               }
+              if (event.type === CREDIT_HOLDER_REFRESH) {
+                for (const id of creditHolders(event, partition)) subjects.add(id);
+                continue;
+              }
               const changedSubject = subjectChanged(event);
               const changedAccount = [
                 'com.rezics.access.account-discovery-changed.v1',
@@ -442,10 +462,8 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
               if (changedSubject) {
                 subjects.add(event.subject);
-                if (event.type !== CREDIT_HOLDER_REFRESH) {
-                  changedCreators.add(event.subject);
-                  if (event.type !== SUBJECT_LISTED) creatorChanged = true;
-                }
+                changedCreators.add(event.subject);
+                if (event.type !== SUBJECT_LISTED) creatorChanged = true;
               }
               if (envelope.partition === partition && subjectBirth(event)) births.add(event.subject);
               if (event.type === 'com.rezics.rating.public_figure.changed.v1') {

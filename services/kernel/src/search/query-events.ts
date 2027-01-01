@@ -18,9 +18,6 @@ export const SEARCH_ERASURE_EVENTS = {
 
 /** A home advanced its external version. This carries no Subject change or completion receipt. */
 export const DISCOVERY_CREDIT_POSITION_ADVANCED = 'com.rezics.search.discovery.credit-position-advanced.v1';
-// Only the holder travels. Its own home re-reads the entire current public document.
-export const CREDIT_HOLDER_REFRESH = 'com.rezics.search.credit-holder-refresh.v1';
 export const DISCOVERY_CREDIT_EVENTS = {
-  [CREDIT_HOLDER_REFRESH]: Type.Object({}, { additionalProperties: false }),
   [DISCOVERY_CREDIT_POSITION_ADVANCED]: Type.Object({}, { additionalProperties: false }),
 };
