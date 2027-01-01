@@ -182,3 +182,4 @@ export {
 export type { SubjectThreadSort } from './registry.ts';
 export { ZONE_LEFT_PANELS, ZONE_RIGHT_PANELS } from './registry.ts';
 export * from './asset-discovery.ts';
+export { playReviewLine, playReviewFilter, matchesReviewQuery, type PlayReviewFields } from './play-review.ts';

@@ -50,7 +50,7 @@ export type NoticeTarget = Readonly<{
 export type NoticeOpenAction =
   | Readonly<{ kind: 'thread'; threadId: string }>
   | Readonly<{ kind: 'subject'; subjectId: string }>
-  | Readonly<{ kind: 'thread_post'; threadId: string; postId: string }>
+  | Readonly<{ kind: 'thread_post'; threadId: string; postId: string; revisionId?: string }>
   | Readonly<{ kind: 'moderation_decision'; decisionId: string }>
   | Readonly<{ kind: 'report_outcome'; reportId: string }>
   | null;
@@ -218,12 +218,14 @@ export async function discloseNoticeCandidates(
       if (!threadId || !postId || !sourceId || routeOf(threadId) === null || routeOf(threadId) !== routeOf(postId))
         continue;
       let summary: string;
+      let revisionId: string | null = null;
       if (kind === 'answer_change' || kind === 'status_change') {
         const change = { kind, threadId, sourceId } satisfies ChangeSource;
         const observed = await discloseChange(dependencies, change, postId);
         if (!observed) continue;
         changes.set(candidate.notice_id, change);
         summary = observed.summary;
+        revisionId = observed.revisionId;
       } else {
         if (sourceId !== postId) continue;
         summary = {
@@ -239,7 +241,7 @@ export async function discloseNoticeCandidates(
       source.set(candidate.notice_id, {
         summary,
         ref,
-        open: { kind: 'thread_post', threadId, postId },
+        open: { kind: 'thread_post', threadId, postId, ...(revisionId ? { revisionId } : {}) },
         decisionId: null,
         reportId: null,
       });
@@ -400,7 +402,13 @@ export async function discloseNoticeCandidates(
     const change = changes.get(candidate.notice_id);
     if (change && candidate.post_id) {
       const current = await discloseChange(dependencies, change, candidate.post_id);
-      if (current && current.summary === source.get(candidate.notice_id)?.summary) {
+      const observed = source.get(candidate.notice_id);
+      if (
+        current &&
+        current.summary === observed?.summary &&
+        observed.open?.kind === 'thread_post' &&
+        (observed.open.revisionId ?? null) === current.revisionId
+      ) {
         currentSourceIds.add(candidate.notice_id);
         if (current.status) statuses.set(candidate.notice_id, current.status);
       }

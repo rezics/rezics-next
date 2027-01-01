@@ -340,6 +340,9 @@ test('discussion changes cannot substitute another post, a stale label or a priv
   expect(() => decode({ ...item, summary: 'cleared the discussion status' })).toThrow();
   expect(() => decode({ ...item, target: notice().target })).toThrow();
   const answer = notice({ kind: 'answer_change', summary: 'accepted an answer' });
+  expect(() => decode(answer)).toThrow();
+  const open = { kind: 'thread_post', threadId: answer.threadId, postId: answer.postId, revisionId: 'version-a' };
+  expect(decode({ ...answer, actions: { ...answer.actions, open } }).actions.open).toEqual(open);
   expect(() =>
     decode({
       ...answer,

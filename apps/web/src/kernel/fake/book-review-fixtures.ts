@@ -3,7 +3,7 @@ import {
   rankReviewThemes,
   reviewTagIds,
   bookReviewStarBand,
-  normalizeReviewTitle,
+  matchesReviewQuery,
   parseSubjectReviewQuery,
   standardBookReviewRating,
   type SubjectReviewQuery,
@@ -238,12 +238,12 @@ export function matchingBookReviews<T extends Thread>(
       const rating = citations.map(standardBookReviewRating).find((value) => value !== undefined);
       if (rating === undefined || bookReviewStarBand(rating) !== query.stars) return false;
     }
-    if (text === undefined || normalizeReviewTitle(title ?? '').includes(text)) return true;
-    // The fixture can conceal the entire opening without marking individual document spans.
-    if (card?.state === 'current' && card.presentation.state === 'current' && card.presentation.spoiler) return false;
-    return (
-      !!firstPost.body &&
-      documentTextOutsideSpoilers(firstPost.body).some((run) => normalizeReviewTitle(run).includes(text))
+    if (text === undefined) return true;
+    const concealed = card?.state === 'current' && card.presentation.state === 'current' && card.presentation.spoiler;
+    return matchesReviewQuery(
+      title ?? null,
+      () => (!firstPost.body || concealed ? [] : documentTextOutsideSpoilers(firstPost.body)),
+      text,
     );
   });
 }
