@@ -441,23 +441,16 @@ export const Proposed: Story = {
 
     fixture.setScenario('conflict');
     await userEvent.click(submit);
-    await expect(await field.findByText(m.correction_stale())).toBeVisible();
-    const reviewNew = field.getByRole('button', { name: m.catalogue_create_review_new() });
-    const staleRetry = field.getByRole('button', { name: m.correction_retry() });
-    for (const control of [reviewNew, staleRetry]) await phoneControl(control, region);
-    const a = reviewNew.getBoundingClientRect();
-    const b = staleRetry.getBoundingClientRect();
-    await expect(Math.max(b.top - a.bottom, b.left - a.right)).toBeGreaterThanOrEqual(8);
-    await expect(staleRetry).toBeDisabled();
-    await expect(amount).toBeDisabled();
-    await expect(remove).toBeDisabled();
-    reviewNew.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(amount).toBeEnabled();
+    // The rejected proposal triggers one definition read, preserving both edits and retiring its approval.
+    await waitFor(() => expect(amount).toBeEnabled());
+    await expect(field.getByRole('button', { name: m.correction_submit() })).toBeDisabled();
+    await expect(field.queryByRole('button', { name: m.catalogue_create_review_new() })).toBeNull();
+    await expect(remove).toBeEnabled();
     await expect(amount).toHaveValue('+30');
     await expect(citation).toHaveValue('https://cook.example/revised-time');
 
     fixture.setScenario('uncertain');
+    await userEvent.click(field.getByRole('button', { name: m.recipe_review() }));
     await userEvent.click(field.getByRole('button', { name: m.correction_submit() }));
     await expect(await field.findByText(m.correction_unavailable())).toBeVisible();
     const retry = field.getByRole('button', { name: m.correction_retry() });
@@ -499,11 +492,10 @@ export const Proposed: Story = {
     await userEvent.click(review);
     const candidates = within(await field.findByRole('region', { name: m.candidate_title() }));
     await expect(await candidates.findByRole('button', { name: m.candidate_accept() })).toBeEnabled();
-    await expect(candidates.getByRole('combobox', { name: m.candidate_field() })).toHaveTextContent(
-      pickText(definitions.release.properties['schema:cookTime']!.labels, getLocale()).text,
-    );
-    await expectSelectValue(candidates.getByRole('combobox', { name: m.candidate_field() }), 'schema:cookTime');
-    await expect(candidates.getByRole('combobox', { name: m.candidate_field() })).toBeDisabled();
+    await expect(candidates.queryByRole('combobox', { name: m.candidate_field() })).toBeNull();
+    await expect(
+      candidates.getByRole('heading', { level: 3, name: (name) => name.startsWith(fieldName('schema:cookTime')) }),
+    ).toBeVisible();
     const exact = [...fixture.candidates.keys()][0]!;
     await userEvent.click(candidates.getByRole('button', { name: m.candidate_accept() }));
     const confirmation = within(
@@ -541,6 +533,12 @@ export const Proposed: Story = {
     await userEvent.click(method.getByRole('button', { name: m.recipe_review() }));
     await expect(method.getByRole('button', { name: m.correction_submit() })).toBeEnabled();
     await userEvent.click(method.getByRole('button', { name: m.recipe_remove_field() }));
+    const removeDraft = within(
+      method.getByRole('group', {
+        name: m.candidate_confirm_title({ action: m.recipe_remove_field() }),
+      }),
+    );
+    await userEvent.click(removeDraft.getByRole('button', { name: m.recipe_remove_field() }));
     await expect(methodRegion).not.toBeInTheDocument();
     await expect(field.getByText(m.correction_proposed())).toBeVisible();
   },
