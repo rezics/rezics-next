@@ -4,7 +4,7 @@ import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { AppealReceiptSelection, OwnAppealStatus } from './own-appeal-status-read';
 import { moderationControl } from './presentation';
-import { samePrivateReader, type PrivateReaderOrigin } from './private-reader-origin';
+import { privateReaderHeaders, samePrivateReader, type PrivateReaderOrigin } from './private-reader-origin';
 
 export function OwnAppealStatusControl({
   selection,
@@ -41,9 +41,10 @@ export function OwnAppealStatusControl({
       const receipt = await readWithin(
         async (signal) => {
           const { readOwnAppealReceipt } = await import('./own-appeal-status-read');
+          const headers = await privateReaderHeaders(readerOrigin, `appeal:${selection.decisionId}:${selection.id}`);
           signal.throwIfAborted();
           if (!current()) return;
-          return readOwnAppealReceipt({ data: selection, signal });
+          return readOwnAppealReceipt({ data: selection, headers, signal });
         },
         undefined,
         10_000,

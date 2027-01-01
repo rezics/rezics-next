@@ -29,7 +29,8 @@ import { isReporterStatusId } from './reporter-status-model';
 import { exactRevisionHref } from '../threads/exact-revision-href';
 import { threadLocation } from '../threads/thread-href';
 import { ModerationReference, moderationControl, moderationLink } from './presentation';
-import { samePrivateReader } from './private-reader-origin';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { privateReaderHeaders, samePrivateReader } from './private-reader-origin';
 import { OwnAppealStatusControl } from './own-appeal-status-control';
 
 export { decisionReadFailure };
@@ -81,8 +82,18 @@ export type DecisionPageProps = {
 };
 const sendAppeal: DecisionAppealAction = ({ credentials, ...data }) =>
   readWithin(() => appealDecision({ data, headers: credentials }), undefined, 15_000);
-const refreshDecision = (id: string) =>
-  readWithin((signal) => readDecisionPage({ data: { id }, signal }), undefined, 10_000);
+const refreshDecision = (id: string, origin?: DecisionPage['readerOrigin'], isCurrent?: () => boolean) =>
+  readWithin(
+    async (signal) => {
+      const headers = origin ? await privateReaderHeaders(origin, `decision:${id}`) : {};
+      signal.throwIfAborted();
+      if (isCurrent && !isCurrent()) throw new Error('Decision visit ended');
+      return readDecisionPage({ data: { id }, headers, signal });
+    },
+    undefined,
+    10_000,
+  );
+const receiptDelays = [1_500, 3_000, 6_000];
 type Feedback = 'conflict' | 'uncertain' | 'invalid' | 'refused';
 
 /** No private content or native problem details appear in a loading/failed current read. */
@@ -332,7 +343,7 @@ function DecisionVisit({
   page,
   now = Date.now(),
   onAppeal = sendAppeal,
-  onRefresh = refreshDecision,
+  onRefresh,
   isCurrent = () => true,
   canCommand = () => true,
   accepts,
@@ -357,7 +368,10 @@ function DecisionVisit({
   const [readback, setReadback] = useState<DecisionAppealReadback['state'] | null>(null);
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const busy = sending || refreshing;
+  const [checkCurrent, setCheckCurrent] = useState(false);
+  const [receiptId, setReceiptId] = useState<string>();
+  const [receiptChecks, setReceiptChecks] = useState(0);
+  const busy = sending || refreshing || checkCurrent;
   const pending = useRef(false);
   const reading = useRef(false);
   // Invalidate in-flight status checks immediately, including when React batches a fast reread.
@@ -392,6 +406,7 @@ function DecisionVisit({
     clearOutcomeFocus();
     pending.current = false;
     composition.discard();
+    setCheckCurrent(false);
     setSending(false);
     setFeedback(null);
     redraw((value) => value + 1);
@@ -465,6 +480,16 @@ function DecisionVisit({
   const reviewOutcome = appeal?.outcome ?? trackedAppeal?.outcome ?? null;
   // A status-only receipt can settle the outcome, never the review text or target visibility.
   const needsDecisionRead = !!reviewOutcome && !appeal?.outcome;
+  // A command receipt can precede the composed decision. Stop as soon as the exact appeal
+  // appears. A human review in progress does not authorize further checks.
+  const waitingForReceipt = !!receiptId && acknowledged && !appeal && readback === 'available';
+  const wait = waitingForReceipt ? (receiptDelays[receiptChecks] ?? null) : null;
+  useVisibleRead(displayed, sending || refreshing ? null : checkCurrent ? 0 : wait, () => {
+    if (!active() || pending.current || reading.current) return;
+    if (checkCurrent) setCheckCurrent(false);
+    else setReceiptChecks((n) => n + 1);
+    void refresh(true);
+  });
   const manuscript = decision.targetKind === 'manuscript';
   const postRevision = decision.targetKind === 'post' && decision.revisionId !== undefined;
   const revisionRestriction = (manuscript || postRevision) && decision.revisionId !== undefined;
@@ -504,7 +529,8 @@ function DecisionVisit({
               : m.decision_appeal_advice_unavailable()
         : m.decision_appeal_advice_unavailable();
   const count = Array.from(text).length;
-  const locked = Boolean(feedback && feedback !== 'invalid');
+  const locked =
+    feedback === 'uncertain' || ((feedback === 'refused' || feedback === 'conflict') && readback !== 'available');
   const outcome =
     reviewOutcome === 'reversed'
       ? m.decision_appeal_reversed()
@@ -552,6 +578,7 @@ function DecisionVisit({
   }, [current]);
 
   function matchesAppeal(next: DecisionPage['decision']) {
+    if (receiptId && next.appeal && next.appeal.id !== receiptId) return false;
     if (!confirmedAppeal) return true;
     const receipt = trackedAuthorAppeal(next);
     return (
@@ -583,6 +610,7 @@ function DecisionVisit({
     setStatusVersion(++lifetime.current.statusVersion);
     setSending(true);
     setFeedback(null);
+    setReadback(null);
     try {
       if (!active() || !canCommand()) return;
       const result = await onAppeal(command);
@@ -595,7 +623,11 @@ function DecisionVisit({
           result.readback.state === 'available' &&
           (result.readback.nativeSourceFingerprint !== page.nativeSourceFingerprint ||
             !sameDecision(result.readback.decision, page.decision) ||
-            !matchesAppeal(result.readback.decision))
+            !matchesAppeal(result.readback.decision) ||
+            (result.state === 'acknowledged' &&
+              result.receiptId &&
+              result.readback.decision.appeal &&
+              result.readback.decision.appeal.id !== result.receiptId))
         ) {
           return closeReceipt();
         }
@@ -610,6 +642,7 @@ function DecisionVisit({
         if (result.state === 'acknowledged') {
           composition.settle(true);
           setAcknowledged(true);
+          setReceiptId(result.receiptId);
           setFeedback(null);
         } else {
           composition.settle();
@@ -618,9 +651,13 @@ function DecisionVisit({
       } else {
         if (result.state !== 'failed') composition.settle();
         setFeedback(result.state === 'failed' ? 'uncertain' : result.state);
+        if (result.state !== 'invalid') setCheckCurrent(true);
       }
     } catch {
-      if (active() && lifetime.current.serial === token) setFeedback('uncertain');
+      if (active() && lifetime.current.serial === token) {
+        setFeedback('uncertain');
+        setCheckCurrent(true);
+      }
     } finally {
       if (active() && lifetime.current.serial === token) {
         pending.current = false;
@@ -629,7 +666,7 @@ function DecisionVisit({
     }
   }
 
-  async function refresh() {
+  async function refresh(automatic = false) {
     if (!active() || pending.current || reading.current) return;
     const token = ++lifetime.current.readSerial;
     reading.current = true;
@@ -638,7 +675,13 @@ function DecisionVisit({
     if (!current) setReadState('loading');
     setReadback(null);
     try {
-      const next = await onRefresh(decision.id);
+      const next = onRefresh
+        ? await onRefresh(decision.id)
+        : await refreshDecision(
+            decision.id,
+            page.readerOrigin,
+            () => active() && lifetime.current.readSerial === token,
+          );
       if (!active() || lifetime.current.readSerial !== token) return;
       if (
         !sameDecisionObservation(next, page) ||
@@ -655,10 +698,15 @@ function DecisionVisit({
         ...(page.readGeneration === undefined ? {} : { readGeneration: page.readGeneration }),
       };
       admit(admitted);
-      if (!composition.unresolved) setFeedback(null);
+      if (automatic || acknowledged) setReadback('available');
+      if (!automatic && !composition.unresolved) setFeedback(null);
     } catch (error) {
       if (active() && lifetime.current.readSerial === token) {
         const state = decisionReadFailure(error);
+        if (automatic && state === 'unavailable') {
+          setReadback('unavailable');
+          return;
+        }
         setCurrent(null);
         setReadState(state);
         if (state !== 'unavailable') {
@@ -710,10 +758,12 @@ function DecisionVisit({
           <h1 id="decision-heading" className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">
             {m.decision_heading()}
           </h1>
-          <Button className={moderationControl} variant="outline" disabled={busy} onClick={() => void refresh()}>
-            <RefreshCw aria-hidden="true" />
-            {refreshing ? m.decision_refreshing() : m.decision_refresh()}
-          </Button>
+          {readback !== 'unavailable' && !waitingForReceipt && !needsDecisionRead && (
+            <Button className={moderationControl} variant="outline" disabled={busy} onClick={() => void refresh()}>
+              <RefreshCw aria-hidden="true" />
+              {refreshing ? m.decision_refreshing() : m.decision_refresh()}
+            </Button>
+          )}
         </div>
         <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_fit-content(40%)] sm:gap-6">
           <section className="min-w-0 space-y-1" aria-labelledby="decision-current-outcome" role="status">
@@ -773,7 +823,7 @@ function DecisionVisit({
                   : m.decision_target_context_unavailable()}
               </p>
             )}
-            {needsDecisionRead ? (
+            {needsDecisionRead && !busy && readback !== 'unavailable' ? (
               <Button
                 type="button"
                 variant="outline"
@@ -865,7 +915,7 @@ function DecisionVisit({
                   {m.decision_resolved_label()} <DecisionTime instant={appeal.resolvedAt} now={now} locale={locale} />
                 </p>
               ) : null}
-              {decision.viewer?.affectedAuthor && displayed.readerOrigin && !busy ? (
+              {decision.viewer?.affectedAuthor && displayed.readerOrigin && !busy && !needsDecisionRead ? (
                 <OwnAppealStatusControl
                   key={`${appeal.id}:${statusVersion}`}
                   selection={{ id: appeal.id, decisionId: decision.id }}
@@ -877,6 +927,7 @@ function DecisionVisit({
                     if (!trackedAppeal || reviewOutcome) return;
                     setConfirmedAppeal({ id: trackedAppeal.id, outcome });
                     setReadback(null);
+                    setCheckCurrent(true);
                   }}
                 />
               ) : null}
@@ -922,7 +973,7 @@ function DecisionVisit({
                   className={`${moderationControl} w-full sm:w-auto`}
                   disabled={busy || locked || count < 1 || count > 2000}
                 >
-                  {busy ? m.decision_appeal_sending() : m.decision_appeal_submit()}
+                  {sending ? m.decision_appeal_sending() : m.decision_appeal_submit()}
                 </Button>
                 {composition.needsDecision && !composition.unresolved ? (
                   <Button
@@ -953,16 +1004,18 @@ function DecisionVisit({
               ) : null}
             </div>
           ) : null}
-          {readback === 'unavailable' ? (
+          {readback === 'unavailable' || (waitingForReceipt && wait === null) ? (
             <div className="space-y-2 border-t pt-4 text-sm leading-6">
-              <p role="status">{m.decision_readback_unavailable()}</p>
+              <p role="status">
+                {needsDecisionRead ? m.moderation_decision_read_unavailable() : m.decision_readback_unavailable()}
+              </p>
               <Button variant="outline" className={moderationControl} disabled={busy} onClick={() => void refresh()}>
                 {m.decision_refresh()}
               </Button>
             </div>
-          ) : readback === 'available' && (!appeal || reviewOutcome) ? (
-            <p className="border-t border-border pt-4 text-sm leading-6 text-muted-foreground" role="status">
-              {m.decision_current_readback()}: {outcome}
+          ) : waitingForReceipt || checkCurrent ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.decision_refreshing()}
             </p>
           ) : null}
           {feedback ? (
@@ -971,16 +1024,6 @@ function DecisionVisit({
                 {feedbackText}
               </p>
               <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-center">
-                {readback !== 'unavailable' && feedback !== 'invalid' && feedback !== 'uncertain' ? (
-                  <Button
-                    variant="outline"
-                    className={moderationControl}
-                    disabled={busy}
-                    onClick={() => void refresh()}
-                  >
-                    {m.decision_refresh()}
-                  </Button>
-                ) : null}
                 {feedback === 'uncertain' ? (
                   <Button
                     variant="outline"

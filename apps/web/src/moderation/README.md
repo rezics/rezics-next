@@ -33,15 +33,20 @@ remain the places to rediscover the appeal.
 
 Web confirms submission from the native creation receipt with an appeal ID and session header. When
 readback includes an appeal, its ID must match the receipt. An exact appeal check can update the outcome
-of a Thread, Post or manuscript appeal. The review text and current target require a fresh decision read.
+of a Thread, Post or manuscript appeal. When that check first observes a resolution, Web reads the same
+decision once for the review text and current target. An ambiguous submission also reads the decision once.
+Neither read acknowledges a command. A definitive conflict uses its existing decision readback before
+offering a correction. Keep the draft and require a separate submission.
 An explicit access refusal or reader replacement retires the private view. Temporary failures leave an
 unconfirmed command available for exact retry. A delayed response cannot write into a different visit.
 
 ### Cost
 
 - Touches: one selected composed decision read plus existing session preparation; one explicit appeal command and
-  one selected current decision readback after an acknowledgement or conflict.
-- Bound: one decision ID and one visit. There is no target hydration, queue scan, polling, persistent draft, or
+  one selected current decision readback after submission. Only a confirmed appeal ID still missing from a
+  successful read can trigger up to three visible follow-ups. Stop at its first appearance. Checking an existing
+  appeal is explicit and can require one composed read for newly completed review details.
+- Bound: one decision ID and one visit. There is no target hydration, queue scan, polling of human review, persistent draft, or
   accumulated receipt history. Statement, optional context, advice, draft, original intent and readback live only for
   that admitted visit.
 - Growth: Content's current schema declares no `maxLength` or byte cap for retained decision statements, appeal
