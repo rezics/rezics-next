@@ -570,6 +570,7 @@ function SelectedLoan({
       )}
       {(!receipt || (receipt.previous !== item && item.loan.revision >= receipt.saved.loan.revision)) && (
         <LoanControls
+          visible={expanded}
           hasReceipt={receipt?.saved.loan.revision === item.loan.revision}
           restart={restart}
           cutoff={address.dueThrough}

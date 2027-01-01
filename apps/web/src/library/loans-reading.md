@@ -147,7 +147,11 @@ loan, Loan details opens the exact Loan route for a fresh authorized read. Each 
 An attempted command snapshots its operation, exact copy or loan revision, dates, untrimmed counterparty text, key
 and credential. Unavailable responses and thrown transport errors retain that snapshot. Retry dispatches exactly
 that command with its captured credential while the original visit remains current. A later refusal still leaves
-the earlier effect unknown. A definitive first refusal permits correction and a new key. No refresh, replacement
+the earlier effect unknown. A definitive first refusal permits correction and a new key.
+A revision conflict on an existing loan checks that exact loan once while the review is visible.
+Show current dates beside the refused form only for the original reader, locale, loan and copy.
+Keep the attempted dates until the reader goes back or discards them to load fresh operations.
+Creation has no existing loan identity to check. No refresh, replacement
 request or observed row is treated as acknowledgement. Keep the [receipt](loan-receipt.tsx) beside its saved result while checking the
 current state. After a matching acknowledgement, an exact Loan or name review reads that loan once.
 The Copies editor and exact Copy read open loans for that one copy, preserving the draft and treating

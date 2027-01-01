@@ -12,6 +12,7 @@ import { LoanCommandIntent, dispatchForCopy, type LoanCommand, type LoansOrigin 
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
+import { LoanConflict } from './loan-conflict';
 import { LoanReceipt, type RecordedLoan } from './loan-receipt';
 import type { CopyItem } from './copies-read';
 import { useLoanHolding } from './loan-holding';
@@ -32,6 +33,7 @@ export function LoanControls({
   today,
   originating,
   disabled = false,
+  visible = true,
   returnOnly = false,
   onRefresh,
   readVersion = 0,
@@ -50,6 +52,7 @@ export function LoanControls({
   today: string | null;
   originating: LoansOrigin;
   disabled?: boolean;
+  visible?: boolean;
   returnOnly?: boolean;
   onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
   readVersion?: number;
@@ -447,14 +450,32 @@ export function LoanControls({
                   {m.library_loans_correct()}
                 </Button>
               ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={(event) => machine.current() && onRefresh(event.currentTarget)}
-              >
-                {m.library_loans_refresh()}
-              </Button>
+              {state.result.reason === 'conflict' &&
+              state.intent.operation !== 'create' &&
+              loan &&
+              state.intent.input.loanId === loan.id &&
+              state.intent.input.revision === loan.revision &&
+              originating.viewer &&
+              originating.isCurrent('copy.list') ? (
+                <LoanConflict
+                  key={JSON.stringify([originating.viewer, getLocale(), loan.id, loan.copyId, loan.revision])}
+                  original={loan}
+                  viewer={originating.viewer}
+                  locale={getLocale()}
+                  current={() => machine.current() && originating.isCurrent('copy.list')}
+                  visible={visible && !disabled}
+                  onDiscard={onRefresh}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  onClick={(event) => machine.current() && onRefresh(event.currentTarget)}
+                >
+                  {m.library_loans_refresh()}
+                </Button>
+              )}
             </div>
           ) : null}
           <div className="flex flex-wrap gap-3">
