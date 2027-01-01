@@ -178,6 +178,10 @@ export function tabs(element: HTMLElement) {
 export async function atView(context: Context, view: View | 'classification') {
   await pageReady(context);
   await waitFor(() => {
+    if (view === 'contents') {
+      const formats = context.canvasElement.querySelector('[data-slot="book-contents-formats"]');
+      if (formats) expect(formats).not.toHaveAttribute('aria-busy', 'true');
+    }
     const frame = context.canvasElement.querySelector('[data-slot="subject-frame"]');
     if (frame) return expect(frame).toHaveAttribute('data-view-page', view);
     const bar = tabs(context.canvasElement);

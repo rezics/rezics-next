@@ -2834,6 +2834,7 @@ export function SubjectPage({
             messages={messages}
             reader={reader ?? defaultReader}
             readingAdmission={readingAdmission}
+            readerPreferencesPending={readerPreferencesPending}
             subjectLabel={subjectPageTitle(page, locale)}
             {...(verification ? { verification } : {})}
             {...(link ? { link } : {})}
@@ -2898,6 +2899,7 @@ export function SubjectPage({
         {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
           <BookContentsFormats
             page={page}
+            preferencesPending={readerPreferencesPending}
             key={JSON.stringify([
               bookRead.subject.id,
               chapterFocus(currentAddress),
