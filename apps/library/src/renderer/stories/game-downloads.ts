@@ -127,11 +127,12 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
     publish();
     return true;
   }
-  function start(saved: OpenSourceDownload, id: string, stop: () => void) {
+  function start(saved: OpenSourceDownload, id: string, stop: () => void, fromTransfer = false) {
     const { artifact, repairInstanceId } = saved;
     const title = saved.title + ' · ' + saved.version + ' · ' + saved.packageId + ' / ' + saved.releaseId;
     const total = artifact.size;
     const bytes = Math.min(saved.bytes + gigabyte, total);
+    const additionalBytes = bytes - saved.bytes;
     const phase = bytes === total ? 'verifying' : 'downloading';
     saved.bytes = bytes;
     saved.revision = crypto.randomUUID().replaceAll('-', '').repeat(2);
@@ -145,9 +146,21 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
       state: 'running',
       updatedAt: Date.now(),
       progress: { completed: bytes, total },
+      ...(fromTransfer ? { reusedBytes: additionalBytes } : { networkBytes: additionalBytes }),
     });
     publish();
-    if (!repairInstanceId) progress?.(id, { phase, title, position: 1, total: 1, bytes, totalBytes: total });
+    if (!repairInstanceId) {
+      const position = artifact.payload ? 2 : 1;
+      progress?.(id, {
+        phase,
+        title,
+        position,
+        total: position,
+        bytes,
+        totalBytes: total,
+        ...(fromTransfer && { reusedBytes: additionalBytes }),
+      });
+    }
   }
 
   return {
@@ -200,11 +213,11 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
       if (!saved || saved.packageId !== voyage.packageId) throw new Error('This release is no longer available.');
       return voyageReview(saved.bytes, saved);
     },
-    async installOpenSourceRelease(ref, id) {
+    async installOpenSourceRelease(ref, id, fromTransfer) {
       const saved = downloads.find((item) => item.releaseId === ref.releaseId);
       if (!saved || ref.revision !== voyageReview(saved.bytes, saved).revision)
         throw new Error('Review the release again.');
-      return new Promise<false>((settle) => start(saved, id, () => settle(false)));
+      return new Promise<false>((settle) => start(saved, id, () => settle(false), fromTransfer));
     },
     async repairOpenSourceGame(instanceId) {
       const saved = downloads.find((item) => item.repairInstanceId === instanceId);
