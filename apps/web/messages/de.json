@@ -3842,7 +3842,7 @@
   "concept_explore_denied": "Dieser Begriff ist in dieser Sitzung nicht verfügbar.",
   "concept_explore_hierarchy_lagging": "Diese Seite engerer Begriffe kann hinter aktuellen Änderungen der Quelle zurückliegen.",
   "concept_explore_hierarchy_navigation": "Hierarchieseiten",
-  "concept_explore_hierarchy_preparing": "Die untergeordnete Hierarchie wird noch vorbereitet. Wiederholen Sie diese Seite.",
+  "concept_explore_hierarchy_preparing": "Die untergeordnete Hierarchie wird noch vorbereitet.",
   "concept_explore_hierarchy_unavailable": "Diese Seite engerer Begriffe konnte nicht gelesen werden. Versuchen Sie die angeforderte Seite erneut.",
   "concept_explore_history_truncated": "Nur die letzten {limit} Seitenlinks bleiben erhalten.",
   "concept_explore_identity": "Genaue Quellenidentität",

@@ -1,6 +1,21 @@
 import type { KernelClient, SubjectLinksResponse } from '@rezics/client';
 import { typeExtends, type Release } from '@rezics/definitions/contract';
 
+import { problemCode } from '../../../kernel/problem-code';
+import { parseRetryAfterDeadline } from '../../../kernel/retry-after';
+
+export function conceptFailure(page: {
+  status: number;
+  data?: unknown;
+  error?: unknown;
+  headers?: HeadersInit | undefined;
+}): { state: 'preparing' | 'unavailable'; retryAt?: number } {
+  if (page.status !== 503 || problemCode(page.error ?? page.data) !== 'semantic_not_ready')
+    return { state: 'unavailable' };
+  const retryAt = parseRetryAfterDeadline(new Headers(page.headers ?? {}).get('retry-after'), Date.now());
+  return { state: 'preparing', ...(retryAt === undefined ? {} : { retryAt }) };
+}
+
 export const membershipPageCap = 20;
 export const membershipEvidenceBytes = 1024 * 1024;
 export const membershipContinuationLimit = 4096;
@@ -21,6 +36,7 @@ export type ConceptMembershipRow = {
 export type ConceptMembershipStream = {
   property: MembershipProperty;
   state: ConceptHierarchyState;
+  retryAt?: number;
   rows: ConceptMembershipRow[];
   cursor?: string;
   next: string | null;
@@ -187,14 +203,8 @@ export async function readConceptMembership(
           ...(session ? { session } : {}),
         };
       if (page.status !== 200 || !page.data || !('links' in page.data)) {
-        const code = page.data && 'code' in page.data ? page.data.code : undefined;
-        streams[property] = {
-          ...emptyMembershipStream(
-            property,
-            page.status === 503 && code === 'semantic_not_ready' ? 'preparing' : 'unavailable',
-            cursor,
-          ),
-        };
+        const failure = conceptFailure(page);
+        streams[property] = { ...emptyMembershipStream(property, failure.state, cursor), ...failure };
         continue;
       }
       const data = page.data;

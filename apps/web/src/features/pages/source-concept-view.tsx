@@ -1,3 +1,4 @@
+import { SearchProgress, preparationDelay } from '../../search/search-window/progress';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { WorkSections, workSectionTarget, workSelectClass } from '../catalogue/work-sections';
@@ -575,6 +576,18 @@ function ConceptVisitView({
       >
         {visitAnnouncement(visit, locale)}
       </p>
+      {visit.retryAt !== undefined && (
+        <SearchProgress
+          receipt={visit.completed}
+          delay={preparationDelay}
+          retryAt={visit.retryAt}
+          limit={8}
+          suspended={busy}
+          canRead={admission.active}
+          read={visit.proceed}
+          locale={locale}
+        />
+      )}
       {visit.notice && visit.hierarchy?.state !== 'available' && visit.hierarchy?.state !== 'lagging' && (
         <Button
           type="button"
@@ -685,7 +698,7 @@ function ConceptVisitView({
               <div className="@container">
                 <div className="grid min-w-0 gap-x-8 gap-y-6 @2xl:grid-cols-2">
                   <ConceptAssociations
-                    key={JSON.stringify([source.generation, reader, visit.completed])}
+                    key={JSON.stringify([source.generation, reader, visit.presentation ?? visit.completed])}
                     read={read.public}
                     codes={read.codes}
                     locale={locale}
@@ -707,7 +720,7 @@ function ConceptVisitView({
                   )
                 }
                 busy={busy}
-                onRetry={() => void visit.refresh()}
+                onRetry={visit.retryAt === undefined ? () => void visit.refresh() : undefined}
                 onNext={(property) => void visit.membershipNext(property)}
                 onPrevious={(property, index) => void visit.membershipPrevious(property, index)}
                 addressesFor={visit.membershipAddresses}
@@ -725,7 +738,7 @@ function ConceptVisitView({
           className={`${workSectionTarget} border-t border-border pt-5`}
         >
           <ConceptWorksDisclosure
-            key={JSON.stringify([source.generation, reader, visit.completed])}
+            key={JSON.stringify([source.generation, reader, visit.presentation ?? visit.completed])}
             read={read}
             reader={reader}
             locale={locale}

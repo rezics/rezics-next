@@ -3842,7 +3842,7 @@
   "concept_explore_denied": "此概念在本次会话中不可用。",
   "concept_explore_hierarchy_lagging": "此下位页面可能落后于当前来源更改。",
   "concept_explore_hierarchy_navigation": "层级分页",
-  "concept_explore_hierarchy_preparing": "下位层级仍在准备中。请重试此页。",
+  "concept_explore_hierarchy_preparing": "下位层级仍在准备中。",
   "concept_explore_hierarchy_unavailable": "无法读取此下位概念页面。请重试请求的页面。",
   "concept_explore_history_truncated": "只保留最近 {limit} 个页面链接。",
   "concept_explore_identity": "精确来源标识",

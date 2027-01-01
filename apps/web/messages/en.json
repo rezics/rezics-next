@@ -3842,7 +3842,7 @@
   "concept_explore_denied": "This concept is not available in this session.",
   "concept_explore_hierarchy_lagging": "This narrower page may be behind current source changes.",
   "concept_explore_hierarchy_navigation": "Hierarchy pages",
-  "concept_explore_hierarchy_preparing": "The narrower hierarchy is still preparing. Retry this page.",
+  "concept_explore_hierarchy_preparing": "The narrower hierarchy is still preparing.",
   "concept_explore_hierarchy_unavailable": "This narrower page could not be read. Retry the requested page.",
   "concept_explore_history_truncated": "Only the last {limit} page links are kept.",
   "concept_explore_identity": "Exact source identity",

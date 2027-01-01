@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { candidateFailure, type CandidateFailure, type CandidateVisit } from '../candidate-reading-application';
 import { firstChangePage, type ChangePageHistory } from '../../catalogue/subject-changes-navigation';
@@ -27,7 +28,7 @@ export type ConceptInput = {
   membership?: ConceptMembershipCursors | undefined;
   session?: string | undefined;
 };
-export type ConceptTransport = { read: (input: ConceptInput) => Promise<ConceptRead> };
+export type ConceptTransport = { read: (input: ConceptInput, signal?: AbortSignal) => Promise<ConceptRead> };
 type Position = { history: ChangePageHistory; index: number };
 type MembershipPosition = {
   membershipHistory: Record<MembershipProperty, ChangePageHistory>;
@@ -38,6 +39,7 @@ type Destination = {
   mode: 'next' | 'previous' | 'refresh' | 'restore' | 'restart' | 'membership-next' | 'membership-previous';
   index?: number;
   property?: MembershipProperty;
+  fill?: boolean;
   address?: ConceptHierarchyAddress;
 };
 export type FailedPage = Destination & { state: 'preparing' | 'unavailable' };
@@ -50,6 +52,8 @@ type VisitState = Position &
     loading: boolean;
     busy: boolean;
     completed: number;
+    presentation?: number;
+    skipped?: ConceptInput[];
     focus?: ConceptFocus;
     notice?: 'currentness' | 'row-missing';
     noticeSection?: ConceptFocus['section'];
@@ -129,6 +133,68 @@ function usablePage(page: ConceptPage | undefined) {
     : undefined;
 }
 
+// Empty replies do not add destinations to Previous. Each list retains its own effective position.
+function replaceEmpty(history: ChangePageHistory, index: number, cursor: string | undefined): ChangePageHistory {
+  if (history.addresses[index] === cursor) return history;
+  return { ...history, addresses: [...history.addresses.slice(0, index), cursor] };
+}
+
+function progress(state: VisitState): { retryAt?: number; destination?: Destination } {
+  const read = state.read;
+  if (!read?.admitted || state.error || state.notice || state.focus) return {};
+  const hierarchy = read.narrower;
+  const streams = [hierarchy, ...membershipProperties.map((property) => read.membership.streams[property])];
+  if (streams.some((stream) => stream.state === 'unavailable')) return {};
+  const preparing = streams.filter((stream) => stream.state === 'preparing');
+  if (preparing.length) {
+    if (preparing.some((stream) => stream.retryAt === undefined)) return {};
+    const retryAt = Math.max(...preparing.map((stream) => stream.retryAt!));
+    return {
+      retryAt,
+      destination: state.failed ?? {
+        mode: 'refresh',
+        input: visitInput(state, { cursor: hierarchy.cursor, session: read.session }),
+      },
+    };
+  }
+  const skipped = state.skipped ?? [];
+  if (skipped.length >= 3 || state.failed) return {};
+  const empty = (stream: (typeof streams)[number]) =>
+    stream.state === 'available' && !stream.exactEmpty && !stream.rows.length;
+  const membership: ConceptMembershipCursors = {};
+  for (const property of membershipProperties) {
+    const stream = read.membership.streams[property];
+    const next = stream.next;
+    if (
+      empty(stream) &&
+      next &&
+      validMembershipCursor(next) &&
+      !state.membershipHistory[property].addresses.slice(0, state.membershipIndex[property] + 1).includes(next) &&
+      !skipped.some((input) => input.membership?.[property] === next)
+    )
+      membership[property] = next;
+  }
+  const next = hierarchy.next;
+  const advance =
+    empty(hierarchy) &&
+    next &&
+    validConceptCursor(next) &&
+    !state.history.addresses.slice(0, state.index + 1).includes(next) &&
+    !skipped.some((input) => input.cursor === next);
+  if (!advance && !Object.keys(membership).length) return {};
+  return {
+    destination: {
+      mode: 'refresh',
+      fill: true,
+      input: visitInput(state, {
+        cursor: advance && next ? next : hierarchy.cursor,
+        membership,
+        session: read.session,
+      }),
+    },
+  };
+}
+
 function position(state: VisitState, page: ConceptPage, destination: Destination): Position {
   const { cursor } = destination.input;
   if (destination.mode === 'restart') return { history: firstChangePage(), index: 0 };
@@ -142,6 +208,7 @@ function position(state: VisitState, page: ConceptPage, destination: Destination
     };
   }
   if (!samePageSource(state.read, page)) return { history: { addresses: [cursor], truncated: false }, index: 0 };
+  if (destination.fill) return { history: replaceEmpty(state.history, state.index, cursor), index: state.index };
   if (destination.mode === 'membership-next' || destination.mode === 'membership-previous')
     return { history: state.history, index: state.index };
   if (destination.mode === 'previous' && destination.index !== undefined)
@@ -164,6 +231,17 @@ function position(state: VisitState, page: ConceptPage, destination: Destination
 
 function membershipPosition(state: VisitState, page: ConceptPage, destination: Destination): MembershipPosition {
   if (destination.mode === 'restart' || !samePageSource(state.read, page)) return firstMembershipPages();
+  if (destination.fill) {
+    const membershipHistory = { ...state.membershipHistory };
+    for (const property of membershipProperties) {
+      membershipHistory[property] = replaceEmpty(
+        membershipHistory[property],
+        state.membershipIndex[property],
+        destination.input.membership?.[property],
+      );
+    }
+    return { membershipHistory, membershipIndex: state.membershipIndex };
+  }
   if (destination.mode !== 'membership-next' && destination.mode !== 'membership-previous') {
     return { membershipHistory: state.membershipHistory, membershipIndex: state.membershipIndex };
   }
@@ -313,6 +391,7 @@ export function useConceptVisit({
   const sequence = useRef(0);
   const mounted = useRef(false);
   const busy = useRef(false);
+  const requestController = useRef<AbortController | undefined>(undefined);
   const transportRef = useRef(transport);
   transportRef.current = transport;
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -335,7 +414,7 @@ export function useConceptVisit({
     if (active === pending.trigger || active === document.body) statusRef.current?.focus();
   }, [state.completed, admission]);
 
-  async function run(destination: Destination, explicit: boolean, expected?: VisitState) {
+  async function run(destination: Destination, explicit: boolean, expected?: VisitState, automatic = false) {
     if (expected && stateRef.current !== expected) return;
     if (
       busy.current ||
@@ -351,6 +430,8 @@ export function useConceptVisit({
       return;
     busy.current = true;
     const request = ++sequence.current;
+    const controller = new AbortController();
+    requestController.current = controller;
     const source = stateRef.current;
     if (explicit) {
       const pending = { trigger: document.activeElement, moved: false };
@@ -366,13 +447,25 @@ export function useConceptVisit({
     setState((current) => ({ ...current, busy: true }));
     let result: ConceptRead;
     try {
-      result = await transportRef.current.read(destination.input);
+      result = await transportRef.current.read(destination.input, controller.signal);
     } catch {
       result = candidateFailure(503);
     }
     if (!mounted.current || !admission.active() || sequence.current !== request) return;
     busy.current = false;
     const published = publish(source, result, destination, id, role);
+    requestController.current = undefined;
+    if (automatic && published.read && source.read) {
+      if (samePageSource(source.read, published.read)) {
+        published.presentation = source.presentation ?? source.completed;
+        published.skipped = [...(source.skipped ?? [])];
+        if (destination.fill && !published.failed)
+          published.skipped.push(visitInput(source, { cursor: source.read.narrower.cursor }));
+      } else {
+        published.notice = 'currentness';
+        published.noticeSection = 'hierarchy';
+      }
+    }
     stateRef.current = published;
     setState(published);
     const pending = pendingRestore.current;
@@ -413,6 +506,7 @@ export function useConceptVisit({
     return () => {
       mounted.current = false;
       sequence.current++;
+      requestController.current?.abort();
       busy.current = false;
       stopFocus.current?.();
     };
@@ -478,10 +572,21 @@ export function useConceptVisit({
     setState(restored);
   }, [state.completed, state.loading, state.busy, state.read, admission]);
 
+  const { retryAt, destination } = progress(state);
+  const proceed = () => {
+    if (destination && !pendingRestore.current) void run(destination, false, state, true);
+  };
+  useVisibleRead(
+    state.completed,
+    destination?.fill && retryAt === undefined && !state.busy && !state.loading ? 0 : null,
+    proceed,
+  );
   const hierarchy = state.retained?.narrower ?? state.read?.narrower;
   return {
     ...state,
     hierarchy,
+    retryAt,
+    proceed,
     statusRef,
     previous: (index: number) =>
       index >= 0 &&
