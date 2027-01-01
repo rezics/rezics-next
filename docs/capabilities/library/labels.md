@@ -93,6 +93,9 @@ this browser. Preview it before subscribing. A wish, a play state and a rule can
 independently. Removing one leaves the others alone. To change the check interval, cancel an
 alert or remove a delivered result, open **Inbox** on the same device.
 
+Game-wide and language-pack checks require Advanced Search. Single-release checks read
+the exact record directly.
+
 - **Release** requires a cited full stage. **Demo** needs its own cited stage. Check inclusive
   UTC days on that release. A full release without an explicit start can use its exact publication
   day. An undated demo cannot establish current availability. Access terms still apply.

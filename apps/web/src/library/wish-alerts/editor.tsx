@@ -84,6 +84,7 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
       });
     return () => controller.abort();
   }, [kind, viewer, csrf, locale]);
+  const needsSearch = target.type === gameWork && kind !== 'price';
   const choices = game
     ? [
         { value: 'release', label: m.catalogue_file_release() },
@@ -112,7 +113,7 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
         ? advanced && /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(language)
           ? { kind: 'language', language }
           : undefined
-        : kind === 'release' || kind === 'demo'
+        : (!needsSearch || advanced) && (kind === 'release' || kind === 'demo')
           ? { kind }
           : undefined;
   const save = async () => {
@@ -135,6 +136,7 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
           {game && (
             <ChoiceField label={m.inbox_kind_unknown()} value={kind} onValueChange={select} items={choices} wrap />
           )}
+          {needsSearch && !advanced && <p role="status">{m.settings_verification_search_unavailable()}</p>}
           {kind === 'language' && (
             <label className="grid gap-1">
               {m.catalogue_file_language()}

@@ -1,15 +1,14 @@
 import { readNativeCalendarDate } from '@rezics/filter';
 import { visibleStatement } from '@rezics/distribution/catalogue';
-import { publicPublicationStatements } from '../../features/pages/publication-statements';
+import { gameSources } from '../../features/catalogue/game-reader/external';
+import { selectedStatements } from '../../features/catalogue/release-fidelity/model';
 import type { Subject } from '../../subject/read-contract';
 import type { AlertTarget, ReleaseRule } from './rules';
 
 function selected(subject: Subject, property: string) {
-  if (subject.resolution?.[property] === 'unresolved') return [];
-  const visible = new Set(publicPublicationStatements(subject, property));
-  return (subject.statements[property] ?? []).filter(
+  if (subject.resolution?.[property] !== undefined) return [];
+  return selectedStatements(subject.statements[property]).filter(
     (row) =>
-      visible.has(row) &&
       row.property.id === property &&
       row.value.type === 'value' &&
       row.rezics?.release === subject.release &&
@@ -47,7 +46,8 @@ export function releaseEvidence(target: AlertTarget, rule: ReleaseRule, subject:
   const stage = stages.length === 1 ? stages[0] : undefined;
   if (
     !stage ||
-    !stage.references.length ||
+    stage.property.data_type !== 'string' ||
+    !gameSources(stage).length ||
     stage.value.type !== 'value' ||
     stage.value.content !== (rule.kind === 'release' ? 'full' : 'demo')
   )
