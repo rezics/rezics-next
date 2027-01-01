@@ -24,8 +24,8 @@ Realm list still binds Retry, its exact cursor and focus to the current reader a
 ## Composed member continuation
 
 Each mounted Members node retains first-admitted rows and supplied facts in native order per canonical
-Subject ID; More/Retry appends one native page, transient failures preserve the exact cursor, and successful explicit
-restart replaces the reading.
+Subject ID. More or Retry starts at the exact native cursor. A transient failure keeps that address
+and a successful explicit restart replaces the reading.
 
 Collection and Library Members keep all explicitly revealed rows, including through duplicate-only and empty
 intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. [Page numbers](../../../../../docs/design/lists.md#moving-through-a-list)
@@ -33,7 +33,10 @@ select a loaded window locally. More reads from the current native frontier. Sub
 comparison ignores letter case. The first disclosed row owns its label, summary and facts together. Facts remain
 supplied card metadata, with no derived total or authority and no extra lookups.
 
-Each explicit More/Retry makes one existing bounded native page read. No prefetch, refill or scan runs. The node
+Follow an empty or duplicate-only page for up to three further reads. For a preparing 202, check the exact
+request up to eight times, honoring the native delay and spacing checks from one to eight seconds.
+**Stop checking** keeps the current entries and **Resume checking** continues from the admitted address.
+Pause when hidden or offline and stop at any usable page, end, cycle or failure. The node
 retains only projected cards, their facts, a canonical identity set, the current cursor and the existing bounded
 cursor-cycle detector; it keeps no page bodies or traversal history and has no row/page cap. Projection and retained
 data grow with explicitly disclosed rows and canonical identities. A detected cursor cycle keeps the current
@@ -43,9 +46,8 @@ retry. Native 401/403/409 retire it before cursor-free recovery; 404 conceals th
 configuration, initial-section, Context or locale replacement retires all local rows, status and pending effects.
 Each node owns its reading independently. Existing dedicated full-list route links keep their supplied destination.
 
-The persistent polite status starts empty on hydration and clears completion while loading. Each admitted explicit
-page announces the actual newly visible count, including zero, with the existing eight-locale completion/end
-messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
+The persistent polite status announces loading during empty intermediate reads and reports the
+newly visible count at completion, including zero at the end. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
 that keeps the same window retains focus until exhaustion, when focus moves to the visible end marker. A
 replacement window focuses the section heading for keyboard traversal. Moved focus and retired requests cannot
 reclaim it.

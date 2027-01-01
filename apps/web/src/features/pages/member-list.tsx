@@ -1,10 +1,12 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { preparationDelay } from '../../search/search-window/progress';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../../kernel/query';
 import { assetShelfFilter, assetShelfHref } from '../../library/asset-shelf';
 import { AccountActionDialog } from '../../session/account-action-dialog';
 import { AnonymousSessionContext, useSession } from '../../session/query';
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -366,7 +368,7 @@ function MemberReader({
   );
 }
 
-/** Each mounted node owns its explicitly revealed rows; every request still reads one bounded native page. */
+/** Each mounted node retains its own admitted rows and continuation. */
 export function MemberList({
   value,
   section,
@@ -395,7 +397,9 @@ export function MemberList({
   const [restart, setRestart] = useState(false);
   const progress = useRef(createMemberPageProgress(reading.cursor));
   const [error, setError] = useState<Section>();
-  const [retryAt, setRetryAt] = useState(() => (section.ok ? undefined : memberRetryAt(section.retryAfter)));
+  const [retryAt, setRetryAt] = useState(() =>
+    section.ok ? undefined : (section.retryAt ?? memberRetryAt(section.retryAfter)),
+  );
   const waiting = useRetryWait(retryAt);
   const [pending, setPending] = useState(false);
   const [completion, setCompletion] = useState<{
@@ -451,6 +455,22 @@ export function MemberList({
   const cursor = !restart ? reading.cursor : undefined;
   const failed = error && !error.ok ? error : reading.failure;
   const options = { locale: value.locale as never };
+  const action = useRef<HTMLButtonElement>(null);
+  const keepFocus = useRef(false);
+  const [checks, setChecks] = useState(0);
+  const preparing = failed?.status === 202;
+  const gap = paged && !!cursor && !failed && (!items.length || completion?.added === 0) && !value.listHref;
+  const checking = continuationEnabled && !!target && !cachedNext && !restart && (preparing || gap);
+  const stopped = checks < 0 || checks >= (preparing ? 8 : 3);
+  useVisibleRead(
+    checks,
+    !checking || stopped || pending || waiting ? null : preparing ? preparationDelay(checks) : 200,
+    () => {
+      if (!action.current || active.current || !admission.current(incarnation)) return;
+      setChecks(checks + 1);
+      void more(action.current);
+    },
+  );
   const visibleItems = useMemo(
     () => (items.length <= memberWindowSize ? items : items.slice(visibleStart, visibleEnd)),
     [items, visibleStart, visibleEnd],
@@ -461,7 +481,7 @@ export function MemberList({
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'nearest' });
   }
-  async function more(event: MouseEvent<HTMLButtonElement>) {
+  async function more(trigger: HTMLButtonElement) {
     if (
       !continuationEnabled ||
       !target ||
@@ -474,8 +494,7 @@ export function MemberList({
     const generation = lifetime.generation();
     const isCurrent = () => lifetime.current(generation) && admission.current(incarnation);
     if (!isCurrent()) return;
-    const trigger = event.currentTarget;
-    let ownsFocus = trigger.ownerDocument.activeElement === trigger;
+    let ownsFocus = keepFocus.current && trigger.ownerDocument.activeElement === trigger;
     const releaseFocus = () => {
       ownsFocus = false;
     };
@@ -483,9 +502,11 @@ export function MemberList({
     trigger.addEventListener('blur', releaseFocus);
     active.current = true;
     setPending(true);
-    setError(undefined);
-    setRetryAt(undefined);
-    setCompletion(undefined);
+    if (!checking) {
+      setError(undefined);
+      setRetryAt(undefined);
+      setCompletion(undefined);
+    }
     const request: MemberListRequest = {
       target,
       locale: value.locale,
@@ -515,9 +536,11 @@ export function MemberList({
       });
       if (!isCurrent()) return;
       const admitted = admitMemberSection(next);
+      setCompletion((previous) => (isCurrent() ? undefined : previous));
+      setError((previous) => (isCurrent() ? (admitted.ok ? undefined : admitted) : previous));
+      const deadline = admitted.ok ? undefined : (admitted.retryAt ?? memberRetryAt(admitted.retryAfter));
+      setRetryAt((previous) => (isCurrent() ? deadline : previous));
       if (!admitted.ok) {
-        setError((previous) => (isCurrent() ? admitted : previous));
-        setRetryAt((previous) => (isCurrent() ? memberRetryAt(admitted.retryAfter) : previous));
         if ([401, 403, 404, 409].includes(admitted.status ?? 0)) {
           setReading((previous) => (isCurrent() ? emptyMemberReading(admitted) : previous));
           progress.current = createMemberPageProgress();
@@ -549,6 +572,7 @@ export function MemberList({
         );
       }
     } catch {
+      if (isCurrent()) setCompletion(undefined);
       setError((previous) => (isCurrent() ? { ok: false as const } : previous));
       setRetryAt((previous) => (isCurrent() ? undefined : previous));
     } finally {
@@ -613,6 +637,7 @@ export function MemberList({
       ) : (
         !failed &&
         !restart &&
+        !checking &&
         reading.items.length === 0 && (
           <p role="status">
             {cursor
@@ -629,9 +654,9 @@ export function MemberList({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="text-sm text-muted-foreground"
+        className={cn('text-sm text-muted-foreground', completion?.exhausted && !completion.added && 'sr-only')}
       >
-        {pending
+        {pending || (checking && gap && !stopped)
           ? m.subject_relation_loading({}, options)
           : waiting
             ? m.search_recovery_wait({}, options)
@@ -675,16 +700,35 @@ export function MemberList({
           <Button
             type="button"
             variant="outline"
-            onClick={more}
-            aria-disabled={pending || waiting}
+            ref={action}
+            onBlur={() => {
+              keepFocus.current = false;
+            }}
+            onClick={(event) => {
+              const button = event.currentTarget;
+              if (checking) {
+                setChecks(stopped ? 0 : -1);
+                keepFocus.current = stopped && button.ownerDocument.activeElement === button;
+                return;
+              }
+              if (active.current || waiting) return;
+              keepFocus.current = button.ownerDocument.activeElement === button;
+              setChecks(0);
+              void more(button);
+            }}
+            aria-disabled={!checking && (pending || waiting)}
             aria-describedby={`${instance}-status`}
             className="ui-control text-center"
           >
-            {restart
-              ? m.member_window_restart({}, options)
-              : failed
-                ? m.subject_section_retry({}, options)
-                : m.subject_section_more({ label: title }, options)}
+            {checking
+              ? stopped
+                ? m.search_collection_check_start({}, options)
+                : m.search_collection_check_stop({}, options)
+              : restart
+                ? m.member_window_restart({}, options)
+                : failed
+                  ? m.subject_section_retry({}, options)
+                  : m.subject_section_more({ label: title }, options)}
           </Button>
         )
       )}

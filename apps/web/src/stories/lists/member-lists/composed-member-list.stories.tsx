@@ -105,7 +105,10 @@ export const Empty: Story = { args: { state: 'empty' } };
 export const Preparing: Story = {
   args: { state: 'preparing' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(m.public_read_preparing());
+    const list = within(canvasElement);
+    await expect(list.getByRole('status')).toHaveTextContent(m.public_read_preparing());
+    await userEvent.click(list.getByRole('button', { name: m.search_collection_check_stop() }));
+    await expect(list.getByRole('button', { name: m.search_collection_check_start() })).toBeVisible();
   },
 };
 export const Stale: Story = { args: { state: 'stale' } };
@@ -166,11 +169,10 @@ export const Exhausted: Story = {
     const view = within(list);
     const title = view.getByRole('heading', { level: 2 }).textContent!;
     await userEvent.keyboard('{Enter}');
-    await view.findByText(m.subject_relation_completed_more({ label: title, count: 0 }));
+    await expect(await view.findByRole('button', { name: m.search_collection_check_stop() })).toHaveFocus();
     await expect(list.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(2);
     await expect(view.getByRole('link', { name: /^Snow Country$/ })).toBeVisible();
     await expect(view.getByRole('link', { name: /^The Tale of Genji$/ })).toBeVisible();
-    await userEvent.keyboard('{Enter}');
     await view.findByText(m.subject_relation_completed_end({ label: title, count: 0 }));
     await expect(list.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(2);
     await expect(view.queryByRole('button')).toBeNull();

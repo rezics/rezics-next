@@ -229,7 +229,14 @@ test('Default composed member recovery admits only its live reader and preserves
   const list = (node = document.content[0]!.props.id) =>
     host.querySelector(`[data-slot="member-list"][data-node="${node}"]`)!;
   const status = (node?: string) => list(node).querySelector('[aria-live="polite"]')!;
-  const button = (node?: string) => list(node).querySelector('button')!;
+  const button = (node?: string) =>
+    list(node).querySelector<HTMLButtonElement>(`button[aria-describedby="${status(node).id}"]`)!;
+  const waitForReads = async (count: number) => {
+    for (let step = 0; step < 60 && nativeCalls.length < count; step++)
+      await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 25)));
+    expect(nativeCalls).toHaveLength(count);
+    await flush();
+  };
   const flush = async () => {
     await act(async () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -479,7 +486,8 @@ test('Default composed member recovery admits only its live reader and preserves
     );
     responses.push(page(recording.members.slice(0, 3).map(upper), 'empty-end'));
     await press();
-    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 0 }));
+    expect(status().textContent).toBe(m.subject_relation_loading());
+    expect(trigger.textContent).toBe(m.search_collection_check_stop());
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
     expect(list().textContent).toContain('first-fact');
     expect(list().textContent).toContain('second-fact');
@@ -487,14 +495,12 @@ test('Default composed member recovery admits only its live reader and preserves
     expect(window.document.activeElement).toBe(trigger);
     responses.push(page([], 'other-end'));
     await press(button('other-members'));
-    expect(status('other-members').textContent).toBe(
-      m.subject_relation_completed_more({ label: 'Other books', count: 0 }),
-    );
+    expect(status('other-members').textContent).toBe(m.subject_relation_loading());
     expect(list('other-members').querySelectorAll('[data-slot="cover-card"]')).toHaveLength(1);
     const finish = hold();
-    await press(trigger);
+    const finishOther = hold();
     const otherTrigger = button('other-members');
-    otherTrigger.focus();
+    await waitForReads(continuationStart + 6);
     await act(async () => {
       finish(page([], null));
     });
@@ -503,8 +509,8 @@ test('Default composed member recovery admits only its live reader and preserves
     expect(list().querySelector('button')).toBeNull();
     expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
     expect(window.document.activeElement).toBe(otherTrigger);
-    responses.push(page([], null));
-    await press(otherTrigger);
+    await act(async () => finishOther(page([], null)));
+    await flush();
     const end = list('other-members').querySelector('[data-slot="member-list-end"]')!;
     expect(window.document.activeElement).toBe(end);
     await act(async () => {
@@ -541,7 +547,7 @@ test('Default composed member recovery admits only its live reader and preserves
     await flush();
     expect(window.document.activeElement).not.toBe(list().querySelector('[data-slot="member-list-end"]'));
 
-    // Explicit pages accumulate without a cap; sparse pages do not fill themselves. Exact retries retain rows.
+    // Retain admitted rows behind a 24-card window, then retry the exact failed position.
     initial = { ...initial, next: 'window-0' };
     await render();
     for (let index = 1; index <= 32; index++) {
@@ -551,8 +557,10 @@ test('Default composed member recovery admits only its live reader and preserves
         page([member, { ...member, subjectId: id, subject: { ...member.subject, id } }], `window-${index}`),
       );
       await press();
-      expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(index + 2);
-      expect(list().textContent).toContain('Snow Country');
+      expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(
+        index + 2 <= 24 ? index + 2 : index + 2 - 24,
+      );
+      if (index + 2 <= 24) expect(list().textContent).toContain('Snow Country');
     }
     const failWindow = holdFailure();
     await press();
@@ -563,13 +571,14 @@ test('Default composed member recovery admits only its live reader and preserves
     responses.push(page([], 'window-33'));
     await press();
     expect(nativeCalls.slice(-2).map(({ input }) => input.continuation?.cursor)).toEqual(['window-32', 'window-32']);
-    expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(34);
-    expect(status().textContent).toBe(m.subject_relation_completed_more({ label: 'Books', count: 0 }));
+    expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength(10);
+    expect(button().textContent).toBe(m.search_collection_check_stop());
+    await press();
+    expect(button().textContent).toBe(m.search_collection_check_start());
     const callsBeforeSparse = nativeCalls.length;
-    await flush();
-    expect(nativeCalls).toHaveLength(callsBeforeSparse);
     responses.push(page([recording.members[2]!], 'window-32'));
     await press();
+    await waitForReads(callsBeforeSparse + 1);
     expect(button().textContent).toBe(m.member_window_restart());
     expect(list().textContent).toContain('The Little Prince');
     responses.push(new Error('Restart unavailable'));
@@ -784,7 +793,8 @@ test('Default composed member recovery admits only its live reader and preserves
       expect(status().textContent).toBe(code === 202 ? m.public_read_preparing() : '');
       expect(list().querySelectorAll('[data-slot="cover-card"]')).toHaveLength([401, 403, 409].includes(code) ? 0 : 2);
       responses.push(page([], null));
-      await press();
+      if (code === 202) await waitForReads(nativeCalls.length + 1);
+      else await press();
       expect(nativeCalls.at(-1)?.input.continuation?.cursor).toBe(
         [401, 403, 409].includes(code) ? undefined : `retained-refusal-${code}`,
       );
