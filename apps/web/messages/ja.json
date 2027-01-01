@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "投稿 ID",
   "moderation_signals_reference_revision": "検知時のリビジョン",
   "moderation_signals_reference_signal": "シグナル ID",
-  "moderation_signals_review_unavailable": "このシグナルを確認済みにできませんでした。ページを更新して現在の状態を確認してください。",
+  "moderation_signals_review_unavailable": "このシグナルの確認が完了したかどうか分かりません。",
   "moderation_signals_reviewed": "確認済み",
   "moderation_signals_reviewed_at": "確認日時：{time}",
   "moderation_signals_reviewed_empty": "この公開先に確認済みのシグナルはありません。",

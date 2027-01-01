@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "貼文 ID",
   "moderation_signals_reference_revision": "偵測時的版本",
   "moderation_signals_reference_signal": "訊號 ID",
-  "moderation_signals_review_unavailable": "無法將此訊號標為已處理。請重新整理頁面查看目前狀態。",
+  "moderation_signals_review_unavailable": "無法確認此訊號的審核是否已完成。",
   "moderation_signals_reviewed": "已處理",
   "moderation_signals_reviewed_at": "處理時間：{time}",
   "moderation_signals_reviewed_empty": "此發布位置沒有已審查的訊號。",

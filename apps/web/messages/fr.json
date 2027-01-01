@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "ID de la publication",
   "moderation_signals_reference_revision": "Révision détectée",
   "moderation_signals_reference_signal": "ID du signal",
-  "moderation_signals_review_unavailable": "Ce signal n’a pas pu être marqué comme examiné. Actualisez la page pour consulter son état.",
+  "moderation_signals_review_unavailable": "L’examen de ce signal n’a pas pu être confirmé.",
   "moderation_signals_reviewed": "Examinés",
   "moderation_signals_reviewed_at": "Examiné le {time}",
   "moderation_signals_reviewed_empty": "Aucun signal examiné pour cet espace de publication.",

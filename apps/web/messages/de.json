@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "Beitrags-ID",
   "moderation_signals_reference_revision": "Erkannte Version",
   "moderation_signals_reference_signal": "Hinweis-ID",
-  "moderation_signals_review_unavailable": "Dieser Hinweis konnte nicht als geprüft markiert werden. Aktualisiere die Seite, um den aktuellen Status zu sehen.",
+  "moderation_signals_review_unavailable": "Die Prüfung dieses Hinweises konnte nicht bestätigt werden.",
   "moderation_signals_reviewed": "Geprüft",
   "moderation_signals_reviewed_at": "Geprüft am {time}",
   "moderation_signals_reviewed_empty": "Für diesen Veröffentlichungsort liegen keine geprüften Hinweise vor.",

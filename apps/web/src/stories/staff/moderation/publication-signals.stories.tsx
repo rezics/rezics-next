@@ -137,14 +137,10 @@ export const ReviewQueue: Story = {
     const second = view.getByRole('link', { name: visitedPageName(2) });
     await expect(second).toHaveAttribute('href', expect.stringContaining('cursor=native%2Bfrontier%2F2'));
     await userEvent.click(second);
-    await expect(await view.findByText(m.moderation_signals_sparse())).toBeVisible();
-    await expect(view.queryByText(m.moderation_signals_rapid())).not.toBeInTheDocument();
-    await userEvent.click(view.getByRole('link', { name: visitedPageName(3) }));
     await expect(await view.findByText(m.moderation_signals_empty())).toBeVisible();
-    await expect(view.getByRole('link', { name: visitedPageName(2) })).toHaveAttribute(
-      'href',
-      second.getAttribute('href'),
-    );
+    await expect(view.queryByText(m.moderation_signals_sparse())).not.toBeInTheDocument();
+    await expect(view.queryByText(m.moderation_signals_rapid())).not.toBeInTheDocument();
+    await expect(view.queryByRole('link', { name: visitedPageName(3) })).not.toBeInTheDocument();
     await userEvent.click(view.getByRole('link', { name: visitedPageName(1) }));
     await expect(await view.findByText(m.moderation_signals_rapid())).toBeVisible();
 

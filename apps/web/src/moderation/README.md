@@ -419,8 +419,11 @@ The review destination at `/moderation/publication-signals/{placeId}` is reachab
 `GET /v1/publication-places/{placeId}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
 10-item page. The normal entry opens Pending. Reviewed opens the same place's retained reviewed signals. Changing
 the queue starts at its first page, and pagination retains the current queue and opaque cursor. The route owns the
-signed-in visit, place, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,
-unavailability and completed emptiness have different presentations.
+signed-in visit, place, queue, cursor, locale and session replacement. The requested cursor anchors the displayed
+page. Only an empty native window with a new signed continuation allows another read. Follow up to three under
+the same authorization, place, publication kind, queue and ten-second deadline. Keep at most four visited
+cursors and one ten-signal window. Stop on any rows, terminal emptiness, a cycle, expiry, cancellation,
+denial or failure. A longer run of suppressed windows retains the explicit continuation at the last cursor.
 
 A rapid-posting signal shows its detection time and rule threshold with an exact Post and revision reference.
 The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded
@@ -431,4 +434,5 @@ Only the native mark-reviewed advice and a current private command owner present
 the exact publication place and signal IDs, the same-session CSRF token and one idempotency key. A lost response retains the
 original operands and sender for an explicit retry. A later refusal leaves the pending acknowledgement unresolved.
 The exact native confirmation replaces the button on that row, and keyboard activation hands focus to the receipt
-within the same visit. Refreshing Pending or navigating to Reviewed loads the current native disposition.
+within the same visit. A queue read cannot confirm an individual command. Never refresh away the current
+receipt or an unresolved retry. Opening Reviewed or refreshing Pending explicitly loads the chosen queue.

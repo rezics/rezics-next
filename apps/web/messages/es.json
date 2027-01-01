@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "ID de publicación",
   "moderation_signals_reference_revision": "Revisión detectada",
   "moderation_signals_reference_signal": "ID de señal",
-  "moderation_signals_review_unavailable": "No se pudo marcar esta señal como revisada. Actualiza la página para consultar su estado.",
+  "moderation_signals_review_unavailable": "No se pudo confirmar la revisión de esta señal.",
   "moderation_signals_reviewed": "Revisadas",
   "moderation_signals_reviewed_at": "Revisada el {time}",
   "moderation_signals_reviewed_empty": "No hay señales revisadas en este espacio de publicación.",

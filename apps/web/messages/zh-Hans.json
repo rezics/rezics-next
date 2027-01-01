@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "帖子 ID",
   "moderation_signals_reference_revision": "检测时的版本",
   "moderation_signals_reference_signal": "信号 ID",
-  "moderation_signals_review_unavailable": "无法将此信号标为已处理。请刷新页面查看当前状态。",
+  "moderation_signals_review_unavailable": "无法确认此信号的审核是否已完成。",
   "moderation_signals_reviewed": "已处理",
   "moderation_signals_reviewed_at": "处理时间：{time}",
   "moderation_signals_reviewed_empty": "此发布位置没有已审查的信号。",

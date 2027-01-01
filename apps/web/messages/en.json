@@ -14458,7 +14458,7 @@
   "moderation_signals_reference_post": "Post ID",
   "moderation_signals_reference_revision": "Detected revision",
   "moderation_signals_reference_signal": "Signal ID",
-  "moderation_signals_review_unavailable": "This signal could not be marked as reviewed. Refresh for its current status.",
+  "moderation_signals_review_unavailable": "The review of this signal could not be confirmed.",
   "moderation_signals_reviewed": "Reviewed",
   "moderation_signals_reviewed_at": "Reviewed at {time}",
   "moderation_signals_reviewed_empty": "No reviewed signals for this publication place.",
