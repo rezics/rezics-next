@@ -176,7 +176,7 @@ export function publishLauncherRelease(
     if (!submittedBy && pkg.kind === 'native-game' && pkg.subjectId) await requireGameSubject(tx, pkg.subjectId);
     if (submittedBy && pkg.subjectId) {
       if (submittedBy === context.actor.accountId) throw new ProblemError('forbidden');
-      await requireSubmitter(tx, submittedBy, pkg.subjectId, pkg.publisher);
+      await requireSubmitter(tx, submittedBy, pkg.subjectId, pkg.publisher, pkg.id);
       const accepted = await studioApprove.run(tx, {
         account_id: submittedBy,
         package_id: packageId,
@@ -389,8 +389,19 @@ async function requireGameSubject(tx: CommandTransaction, subjectId: string) {
     throw new ProblemError('not_found');
 }
 
-async function requireSubmitter(tx: CommandTransaction, accountId: string, subjectId: string, publisher: string) {
-  const grant = await studioPermission.run(tx, { account_id: accountId, subject_id: subjectId, publisher });
+async function requireSubmitter(
+  tx: CommandTransaction,
+  accountId: string,
+  subjectId: string,
+  publisher: string,
+  packageId: string,
+) {
+  const grant = await studioPermission.run(tx, {
+    account_id: accountId,
+    subject_id: subjectId,
+    publisher,
+    package_id: packageId,
+  });
   if (!grant || (grant.role !== 'submitter' && grant.role !== 'producer')) throw new ProblemError('forbidden');
   await requireGameSubject(tx, subjectId);
 }
@@ -426,7 +437,7 @@ export function submitGame(config: CommandConfig, context: CommandContext, input
     config.pool,
     commandOptions(config, context, 'submit', input, 'launcher.studio.submit'),
     async (tx, { time }) => {
-      await requireSubmitter(tx, context.actor.accountId, pkg.subjectId, pkg.publisher);
+      await requireSubmitter(tx, context.actor.accountId, pkg.subjectId, pkg.publisher, pkg.id);
       await submissionSave.run(tx, {
         account_id: context.actor.accountId,
         package_id: pkg.id,
