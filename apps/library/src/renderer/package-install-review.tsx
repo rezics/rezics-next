@@ -239,9 +239,9 @@ function InstallProgress({ progress, game }: { progress: PackageInstallProgress 
   const { phase, title, position, total, bytes, totalBytes } = progress;
   const count = game
     ? t(
-        `${formatSize(bytes)} of ${formatSize(totalBytes)} received`,
-        `已接收 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
-        `已接收 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
+        `${formatSize(bytes)} of ${formatSize(totalBytes)} saved`,
+        `已保存 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
+        `已儲存 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
       )
     : `${number.format(bytes)} of ${number.format(totalBytes)} bytes received`;
   return (
@@ -249,6 +249,13 @@ function InstallProgress({ progress, game }: { progress: PackageInstallProgress 
       <Pending>
         <span className="min-w-0 wrap-anywhere">
           {status[phase]} <bdi>{title}</bdi>
+          {game &&
+            total === 2 &&
+            ' · ' +
+              (position === 1 ? t('File index', '文件索引', '檔案索引') : t('Game files', '游戏文件', '遊戲檔案'))}
+          {game &&
+            !!progress.reusedBytes &&
+            ' · ' + formatSize(progress.reusedBytes) + ' ' + t('reused', '已复用', '已重用')}
           {!game && ` (${position} of ${total})`}
           {progress.sourceOrigin && (
             <>

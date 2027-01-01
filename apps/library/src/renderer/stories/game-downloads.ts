@@ -18,6 +18,7 @@ export const voyage: OpenSourceDownload = {
     payload: { size: 1732608, sha256: '98ef'.repeat(16) },
   },
   bytes: 7 * gigabyte,
+  indexBytes: 1732608,
   key: '1'.repeat(64),
   revision: '2'.repeat(64),
 };

@@ -15,12 +15,14 @@ the original input and submit it to `install-open-source-release`. Start the ret
 with `start-game` on the running host. If `launch-report` calls for repair, run
 `repair-open-source-game <instance-id>` to restore that installation's pinned build.
 
-Run `installed-game-releases` with the installed `instanceId` and optional `cursor` to browse other builds.
+Run `installed-game-releases` with the installed `instanceId` to browse other builds.
+Follow `replacements.nextCursor` in `cursor`. The receipt status and compatible replacements are independent.
 The first page also returns a suggestion when one fits the host and selected rollout. Read its notes
 before switching versions. A paused or partial rollout can point back to a previous build with its own
 save and mod requirements. Use `set-game-update-channel` with `instanceId` and `channel` to select
 `stable`, `preview`, `test` or `pinned`. Pinning turns off suggestions. A channel change never installs
-a new version. Resuming a ZIP requires both the reviewed archive and the matching index identity.
+a new version. Use the same review and installation steps for a side-by-side version. Keep the old
+instance to play it again. Resuming a ZIP requires both the archive and its matching index.
 
 ### Optional game diagnostics
 
@@ -38,17 +40,10 @@ process start does not prove a player reached the title screen. Only [daily aggr
 with at least five consenting accounts per count are visible to approved studio analysts.
 Failed submissions are dropped without delaying launch or saving a local activity queue.
 
-### Choose an installed release
-
-Pass `{"instanceId":"game-id"}` to `installed-game-releases`. The receipt status and compatible replacements
-are independent. Follow `replacements.nextCursor` in `cursor`. Use `set-game-update-channel` with
-`instanceId` and `channel` of `stable`, `preview`, `test` or `pinned` to change suggestions only.
-Use the same review and installation steps for a side-by-side version. Keep the old instance to play it again.
-
-### Move, unlink or uninstall
+### Copy, move, unlink or uninstall
 
 Read `list-installed` and close the game first. Give `review-game-storage` the selected `instanceId`
-and `action`. For `move`, include an absolute `directory` on the chosen volume. The result shows the
+and `action`. For `move` or `export`, include an absolute `directory` on the chosen volume. The result shows the
 source, destination where applicable, estimated allocated bytes eligible for release and copy size.
 `uninstall` preserves saves and edited files. `unlink` removes an external registration without deleting
 game files. `cleanup` finishes source cleanup after an interruption. See
@@ -58,6 +53,11 @@ After explicit confirmation, pass the **complete returned object** to `apply-gam
 requires another scan. An interrupted terminal request can leave a completed operation. Inspect
 `list-installed` and `list-archived-local-games` before retrying. Restore archived and unlinked entries
 with `restore-archived-local-games`. Use the exact release review and installation for an uninstalled game.
+
+An `export` copies only [verified publisher files](../../docs/capabilities/launcher/game-builds.md#copy-a-game-to-another-device).
+On the other computer, review that exact version and its licence. Supply `gameSourceFolder`
+with the absolute path to its folder under `REZICS Transfers` when calling
+`install-open-source-release`. Allow for missing bytes to come from the listed origins.
 
 ### Control the queue
 

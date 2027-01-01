@@ -228,6 +228,7 @@ export class GameDownloads {
         key,
         revision: revision(key, String(row.generation), info, manifest),
         bytes: Number(info?.size ?? 0n),
+        ...(manifest?.size && entry.artifact.payload ? { indexBytes: Number(manifest.size) } : {}),
       });
     }
     return { items, nextCursor: rows.length > pageSize ? String(rows[pageSize - 1]!.key) : null };

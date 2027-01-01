@@ -350,6 +350,16 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       expect(await readFile(save, 'utf8')).toBe('created\nresumed\nresumed\n');
       const directory = join(root, 'other-volume');
       await mkdir(directory);
+      const exported = await cli<GameStorageReview>(['review-game-storage', '-'], {
+        instanceId: instance.id,
+        action: 'export',
+        directory,
+      });
+      expect(exported.copyBytes).toBe(intact.length);
+      expect(exported.allocatedBytes).toBe(0);
+      await cli(['apply-game-storage', '-'], exported);
+      expect(await readdir(exported.destination!)).toEqual(['verified-game']);
+      expect(await readFile(join(exported.destination!, 'verified-game'))).toEqual(intact);
       const change = await cli<GameStorageReview>(['review-game-storage', '-'], {
         instanceId: instance.id,
         action: 'move',

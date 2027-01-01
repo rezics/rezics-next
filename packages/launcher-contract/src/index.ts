@@ -541,6 +541,8 @@ export type OpenSourceDownload = OpenSourceInstallation & {
   title: string;
   artifact: OpenSourceArtifactIdentity;
   bytes: number;
+  /** Bytes present in the separately resumable file list. */
+  indexBytes?: number;
   repairInstanceId?: string;
 };
 export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance' | 'channel' | 'changes'> & {

@@ -428,8 +428,8 @@ export class TaskHub {
             if (phase === 'downloading') {
               const now = performance.now();
               const elapsed = (now - sampledAt) / 1000;
-              if (!previousPhase || elapsed >= 0.75) {
-                if (previousPhase && task.networkBytes) {
+              if (previousPhase !== 'downloading' || elapsed >= 0.75) {
+                if (previousPhase === 'downloading' && task.networkBytes) {
                   task.bytesPerSecond = Math.round((task.networkBytes - sampleBytes) / elapsed);
                   if (completed > completedBytes)
                     task.etaSeconds = Math.ceil(((total - completed) * elapsed) / (completed - completedBytes));

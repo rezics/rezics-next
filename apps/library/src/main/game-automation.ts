@@ -4,7 +4,7 @@ import type { RegisteredAutomationHandler, AutomationPorts } from './automation-
 import { transferPlan } from './game-transfers';
 import { record, reviewRevision, text } from './rpc-values';
 
-const storageActions: GameStorageAction[] = ['move', 'uninstall', 'unlink', 'cleanup'];
+const storageActions: GameStorageAction[] = ['move', 'export', 'uninstall', 'unlink', 'cleanup'];
 
 function storageAction(value: unknown) {
   const action = storageActions.find((option) => option === value);
@@ -79,7 +79,7 @@ export const gameCommands = {
       const removed = action === 'unlink' || action === 'uninstall';
       return {
         value: { instanceId, action, status: 'applied' },
-        installedChanged: true,
+        ...(action !== 'export' && { installedChanged: true }),
         ...(removed && { archivedInstanceIds: [instanceId] }),
       };
     },
