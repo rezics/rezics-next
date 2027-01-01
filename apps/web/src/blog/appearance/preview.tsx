@@ -11,7 +11,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { BlogNavigation } from '../reader/navigation';
 import { SearchControls } from '../reader/search';
-import { useDeskRead } from '../admin/operations';
+import { useDeskPager, useDeskRead, useDeskWindow } from '../admin/operations';
 
 function specimen(page: PublisherPage): PublishedArticle[] {
   const first = m.blog_appearance_first();
@@ -81,7 +81,12 @@ export function ThemePreview({ client, page }: PreviewProps) {
   const [width, setWidth] = useState<'fit' | 'phone' | 'wide'>('fit');
   const frame = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  const { data, notice } = useDeskRead(client, { op: 'entries', pageId: page.id, kind: 'article', limit: '4' });
+  const pager = useDeskPager(m.blog_appearance_preview());
+  const { data, notice } = useDeskWindow(
+    client,
+    { op: 'entries', pageId: page.id, kind: 'article', limit: '4', ...pager.query },
+    pager,
+  );
   // The full desktop layout needs more space than a docked preview can provide.
   useEffect(() => {
     if (width !== 'wide' || !frame.current) return;
@@ -129,7 +134,15 @@ export function ThemePreview({ client, page }: PreviewProps) {
           </Button>
         ))}
       </div>
-      {sample && <p className="text-sm text-muted-foreground">{m.blog_appearance_specimen()}</p>}
+      {sample &&
+        (data?.next ? (
+          <div ref={pager.top} tabIndex={-1}>
+            <p className="text-sm text-muted-foreground">{m.blog_admin_sparse()}</p>
+            {pager.controls(data.next)}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{m.blog_appearance_specimen()}</p>
+        ))}
       {!data ? (
         notice
       ) : (

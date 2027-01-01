@@ -1,6 +1,8 @@
 import type { PageCommand, PageQuery, PageQueryFor, PageReceipt, PageResultFor } from '@rezics/blog';
+import { BlogClientError } from '@rezics/client/blog';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { resolvedCursorPages } from '../../search/read-sparse-windows';
 import { useSparseNavigation } from '../../search/use-sparse-navigation';
@@ -11,8 +13,12 @@ import type { BlogPrivateProps } from '../bridge';
 type Client = BlogPrivateProps['api'];
 type Outcome<T> = { api: Client; key: string } & ({ data: T } | { error: unknown });
 
+function statusOf(error: unknown) {
+  return error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 0;
+}
+
 function problem(error: unknown) {
-  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  const status = statusOf(error);
   if (status === 401 || status === 403 || status === 404) return m.blog_admin_denied();
   if (status === 409 || status === 412) return m.blog_admin_conflict();
   if (status === 400 || status === 422) return m.blog_admin_invalid();
@@ -43,6 +49,7 @@ export function useDeskRead<Q extends PageQuery>(api: Client, query: Q) {
     error: current && 'error' in current ? current.error : undefined,
     data: current && 'data' in current ? current.data : undefined,
     refresh,
+    reject: (error: unknown) => setResult({ api, key, error }),
     replace: (data: Data) => setResult({ api, key, data }),
     notice: !current ? (
       <p role="status">{m.blog_admin_loading()}</p>
@@ -59,7 +66,7 @@ export function useDeskRead<Q extends PageQuery>(api: Client, query: Q) {
 
 // The API can filter every candidate in a Page or comment window. Keep the
 // effective cursor as the current position, including when the next read fails.
-export function useDeskWindow<Q extends PageQueryFor<'mine' | 'moderation' | 'comments'>>(
+export function useDeskWindow<Q extends PageQueryFor<'mine' | 'moderation' | 'comments' | 'entries'>>(
   api: Client,
   query: Q,
   { pages, setPages }: { pages: CursorPage[]; setPages: (pages: CursorPage[]) => void },
@@ -90,66 +97,103 @@ export function useDeskWindow<Q extends PageQueryFor<'mine' | 'moderation' | 'co
   };
 }
 
-export function useDeskWrite({ api, subject }: BlogPrivateProps) {
+export type ReadCurrent = (signal: AbortSignal) => void | Promise<void>;
+type Complete = (result: PageReceipt, signal: AbortSignal, replayed: boolean) => void | Promise<void>;
+type Change = (key: string, signal: AbortSignal) => Promise<PageReceipt>;
+type Recovery = { retry: () => void; sameCommand: boolean };
+
+export function useDeskWrite({ api, subject }: BlogPrivateProps, role?: string) {
   const pending = useRef<AbortController | null>(null);
-  const retry = useRef<{ body: string; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => () => pending.current?.abort(), [api, subject]);
-  type Complete = (result: PageReceipt, signal: AbortSignal) => void | Promise<void>;
-  type Conflict = (signal: AbortSignal) => Promise<void>;
-  async function send(
-    body: string,
-    change: (key: string, signal: AbortSignal) => Promise<PageReceipt>,
-    done: Complete,
-    onConflict?: Conflict,
-  ) {
-    if (pending.current) return false;
-    const controller = new AbortController();
-    pending.current = controller;
-    setBusy(true);
+  const [recovery, setRecovery] = useState<Recovery>();
+  useLayoutEffect(() => {
+    setBusy(false);
+    setRecovery(undefined);
     setError('');
-    // An interrupted response may already have committed. Replay the same request with its original key.
-    if (retry.current?.body !== body) retry.current = { body, key: crypto.randomUUID() };
-    try {
-      const result = await change(retry.current.key, controller.signal);
-      if (controller.signal.aborted) return false;
-      retry.current = null;
-      await done(result, controller.signal);
-      return !controller.signal.aborted;
-    } catch (cause) {
-      if (!controller.signal.aborted) {
-        setError(problem(cause));
-        const status = cause && typeof cause === 'object' && 'status' in cause ? cause.status : undefined;
-        if ((status === 409 || status === 412) && onConflict) await onConflict(controller.signal);
+    return () => {
+      pending.current?.abort();
+    };
+  }, [api, subject, role]);
+
+  // Each attempt owns its frozen command. A current projection cannot prove that command ran.
+  function send(change: Change, done: Complete, readCurrent?: ReadCurrent) {
+    if (pending.current || recovery) return Promise.resolve(false);
+    const key = crypto.randomUUID();
+    let receipt: PageReceipt | undefined;
+    let rejected = false;
+    async function run(replayed: boolean): Promise<boolean> {
+      if (pending.current) return false;
+      const controller = new AbortController();
+      const { signal } = controller;
+      pending.current = controller;
+      setBusy(true);
+      setError('');
+      setRecovery(undefined);
+      const retry = () => void run(true);
+      try {
+        if (!receipt && !rejected) {
+          try {
+            receipt = await change(key, signal);
+          } catch (cause) {
+            if (signal.aborted) return false;
+            const status = statusOf(cause);
+            if (!status || status === 408 || status === 429 || status >= 500) {
+              setError(m.blog_admin_uncertain());
+              setRecovery({ retry, sameCommand: true });
+              if (status === 429 || (cause instanceof BlogClientError && cause.failure.retryAfter)) return false;
+            } else if ((status === 409 || status === 412) && readCurrent) {
+              rejected = true;
+            } else {
+              setError(problem(cause));
+              return false;
+            }
+          }
+        }
+        if (signal.aborted) return false;
+        if (receipt) {
+          await done(receipt, signal, replayed);
+          return !signal.aborted;
+        }
+        if (readCurrent) {
+          await nextVisibleRead(signal);
+          await readCurrent(signal);
+          if (!signal.aborted && rejected) setError(m.blog_admin_conflict());
+        }
+      } catch {
+        if (!signal.aborted && (receipt || rejected)) {
+          setError(receipt ? m.blog_editor_readback() : m.blog_admin_failure());
+          setRecovery({ retry, sameCommand: false });
+        }
+      } finally {
+        pending.current = null;
+        if (!signal.aborted) setBusy(false);
       }
       return false;
-    } finally {
-      pending.current = null;
-      if (!controller.signal.aborted) setBusy(false);
     }
+    return run(false);
   }
   return {
-    submit(command: PageCommand, done: Complete, onConflict?: Conflict) {
-      return send(
-        JSON.stringify(command),
-        (key, signal) => api.change(subject, command, key, signal),
-        done,
-        onConflict,
-      );
+    submit(command: PageCommand, done: Complete, readCurrent?: ReadCurrent) {
+      return send((key, signal) => api.change(subject, command, key, signal), done, readCurrent);
     },
-    follow(pageId: string, following: boolean, subscribed: boolean, done: Complete) {
+    follow(pageId: string, following: boolean, subscribed: boolean, done: Complete, readCurrent: ReadCurrent) {
       return send(
-        JSON.stringify([pageId, following, subscribed]),
         (key, signal) => api.setFollow(subject, pageId, following, subscribed, key, signal),
         done,
+        readCurrent,
       );
     },
-    busy,
+    busy: busy || !!recovery,
     notice: error ? (
-      <p role="alert" className="text-destructive">
-        {error}
-      </p>
+      <div role="alert" className="flex flex-wrap items-center gap-2">
+        <p>{error}</p>
+        {recovery && (
+          <Button type="button" variant="outline" className="ui-control" disabled={busy} onClick={recovery.retry}>
+            {recovery.sameCommand ? m.studio_workspace_retry() : m.status_retry()}
+          </Button>
+        )}
+      </div>
     ) : null,
   };
 }

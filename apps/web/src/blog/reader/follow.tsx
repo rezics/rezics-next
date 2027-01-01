@@ -52,10 +52,16 @@ function Following(props: BlogPrivateProps & PageAction) {
   if (!relation) return current.notice;
 
   function update(following: boolean, subscribed: boolean) {
-    void write.follow(pageId, following, subscribed, () => {
-      current.replace({ op: 'relationship', following, subscribed });
-      requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
-    });
+    void write.follow(
+      pageId,
+      following,
+      subscribed,
+      () => {
+        current.replace({ op: 'relationship', following, subscribed });
+        requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+      },
+      current.refresh,
+    );
   }
   return (
     <>

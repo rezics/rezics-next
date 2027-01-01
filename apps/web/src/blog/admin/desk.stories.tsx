@@ -7,7 +7,7 @@ import {
   type PageResult,
   type PageResultFor,
 } from '@rezics/blog';
-import type { BlogClient } from '@rezics/client/blog';
+import { BlogClientError, type BlogClient } from '@rezics/client/blog';
 import { fromPlainText } from '@rezics/document';
 import { useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -87,8 +87,15 @@ const articles = titles.map((title, index): ManagedArticle => {
   };
 });
 
-function fixture(): BlogClient {
-  let site = page;
+function fixture(changed = false): BlogClient {
+  const section = {
+    id: id(80),
+    name: 'Section',
+    required: false,
+    maximum: 1,
+    options: [{ id: id(81), label: 'Gardens', managerOnly: false }],
+  };
+  let site = changed ? { ...page, classification: { revision: 1, fields: [section] } } : page;
   const trash = new Set<string>();
   const following = new Map([[site.id, true]]);
   function read(input: PageQuery): PageResult {
@@ -164,12 +171,36 @@ function fixture(): BlogClient {
       return { pageId };
     },
     async change(_, command) {
+      if (changed) {
+        changed = false;
+        site = {
+          ...site,
+          versionId: id(82),
+          description: 'A neighbourhood garden journal.',
+          theme: { ...site.theme, accent: '#3a6755' },
+          classification: {
+            revision: 2,
+            fields: [
+              { ...section, options: [...section.options, { id: id(83), label: 'Members only', managerOnly: true }] },
+              { ...section, id: id(84), name: 'Region', options: [{ id: id(85), label: 'North', managerOnly: false }] },
+            ],
+          },
+        };
+        throw new BlogClientError({ kind: 'http', status: 412, retryAfter: null });
+      }
+      if (
+        ('expectedVersionId' in command &&
+          ['setTheme', 'setTeam', 'updatePage'].includes(command.op) &&
+          command.expectedVersionId !== site.versionId) ||
+        (command.op === 'setFields' && command.policy.revision !== site.classification.revision)
+      )
+        throw new BlogClientError({ kind: 'http', status: 412, retryAfter: null });
       switch (command.op) {
         case 'setTheme':
           site = { ...site, theme: command.theme };
           break;
         case 'setFields':
-          site = { ...site, classification: command.policy };
+          site = { ...site, classification: { ...command.policy, revision: command.policy.revision + 1 } };
           break;
         case 'setTeam':
           site = { ...site, grants: command.grants };
@@ -192,8 +223,8 @@ function fixture(): BlogClient {
   };
 }
 
-function Desk({ section }: { section: string }) {
-  const [api] = useState(fixture);
+function Desk({ section, changed }: { section: string; changed?: boolean }) {
+  const [api] = useState(() => fixture(changed));
   const owner = { api, subject: page.ownerId, locale: getLocale() };
   return (
     <PatternStory visitor="Signed In" path="/my/pages">
@@ -210,6 +241,9 @@ function Desk({ section }: { section: string }) {
   );
 }
 
+export const ChangedCategories: Story = { render: () => <Desk section="fields" changed /> };
+export const ChangedAppearance: Story = { render: () => <Desk section="appearance" changed /> };
+export const ChangedSettings: Story = { render: () => <Desk section="settings" changed /> };
 export const Inventory: Story = { render: () => <Desk section="articles" /> };
 export const StartBlog: Story = { render: () => <Desk section="create" /> };
 export const Team: Story = { render: () => <Desk section="team" /> };

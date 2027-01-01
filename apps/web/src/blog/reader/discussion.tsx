@@ -161,10 +161,14 @@ function Comments({ api, subject, locale, state, enabled, article, href }: Discu
   function change(row: BlogComment, action: 'hide' | 'remove') {
     if (blocked || !subject || state !== 'signed-in') return;
     setMessage('');
-    void moderate.submit({ op: 'moderate', pageId, articleId, commentId: row.id, action }, () => {
-      setMessage(action === 'hide' ? m.blog_reader_hidden() : m.blog_reader_removed());
-      latest();
-    });
+    void moderate.submit(
+      { op: 'moderate', pageId, articleId, commentId: row.id, action },
+      () => {
+        setMessage(action === 'hide' ? m.blog_reader_hidden() : m.blog_reader_removed());
+        latest();
+      },
+      comments.refresh,
+    );
   }
 
   const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });

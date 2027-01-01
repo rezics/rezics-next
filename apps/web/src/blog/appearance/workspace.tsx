@@ -8,12 +8,13 @@ import { m } from '../../paraglide/messages.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { Composition } from './composition';
 import { ThemePreview } from './preview';
-import { StyleFields } from './style-fields';
+import { StyleFields, ThemeChanges } from './style-fields';
 import { Transfer } from './transfer';
 
 export type BlogAppearanceProps = {
   page: PublisherPage;
   client: BlogClient;
+  disabled?: boolean;
   onSave: (theme: BlogThemeSettings) => Promise<void>;
 };
 
@@ -30,13 +31,13 @@ function prepare({ name, links, ...fields }: BlogThemeSettings) {
 }
 
 type Draft = {
-  version: string;
+  base: BlogThemeSettings;
   fields: BlogThemeSettings;
   preview: BlogThemeSettings;
   valid: boolean;
 };
 
-function Designer({ page, client, onSave }: BlogAppearanceProps) {
+function Designer({ page, client, onSave, disabled }: BlogAppearanceProps) {
   const [draft, setDraft] = useState<Draft>();
   const [previous, setPrevious] = useState<BlogThemeSettings>();
   const [busy, setBusy] = useState<'save' | 'import'>();
@@ -47,7 +48,8 @@ function Designer({ page, client, onSave }: BlogAppearanceProps) {
   const valid = draft?.valid ?? true;
   const preview = draft?.preview ?? page.theme;
   const dirty = !!draft && (!valid || !Value.Equal(preview, page.theme));
-  const conflict = dirty && !busy && draft.version !== page.versionId;
+  const conflict = dirty && !busy && !Value.Equal(draft.base, page.theme);
+  const locked = !!busy || !!disabled;
 
   function reset() {
     setDraft(undefined);
@@ -67,7 +69,7 @@ function Designer({ page, client, onSave }: BlogAppearanceProps) {
     setError('');
     setSaved(false);
     setDraft({
-      version: dirty ? draft.version : page.versionId,
+      base: dirty ? draft.base : page.theme,
       fields,
       valid: !!parsed,
       preview: parsed ?? preview,
@@ -75,7 +77,7 @@ function Designer({ page, client, onSave }: BlogAppearanceProps) {
   }
 
   async function apply() {
-    if (!dirty || !valid || conflict || busy) return;
+    if (!dirty || !valid || locked) return;
     setBusy('save');
     setError('');
     try {
@@ -113,7 +115,7 @@ function Designer({ page, client, onSave }: BlogAppearanceProps) {
             type="button"
             variant="ghost"
             className="ui-touch-target px-2"
-            disabled={!!busy}
+            disabled={locked}
             title={m.editor_undo()}
             onClick={() => change(previous)}
           >
@@ -122,18 +124,21 @@ function Designer({ page, client, onSave }: BlogAppearanceProps) {
           </Button>
         )}
         {dirty && (
-          <Button type="button" variant="ghost" disabled={!!busy} onClick={() => requestDiscard(reset)}>
+          <Button type="button" variant="ghost" disabled={locked} onClick={() => requestDiscard(reset)}>
             {m.blog_appearance_revert()}
           </Button>
         )}
-        <Button type="button" disabled={!!busy || !dirty || !valid || !!conflict} onClick={() => void apply()}>
+        <Button type="button" disabled={locked || !dirty || !valid} onClick={() => void apply()}>
           {busy === 'save' ? m.blog_appearance_saving() : m.blog_appearance_apply()}
         </Button>
       </div>
       {conflict && (
-        <p role="alert" className="text-sm text-destructive">
-          {m.blog_appearance_conflict()}
-        </p>
+        <div className="grid min-w-0 gap-3">
+          <p role="status" className="text-sm">
+            {m.blog_appearance_conflict()}
+          </p>
+          <ThemeChanges current={page.theme} draft={theme} />
+        </div>
       )}
       {saved && (
         <p role="status" className="text-sm">
@@ -147,7 +152,7 @@ function Designer({ page, client, onSave }: BlogAppearanceProps) {
       )}
       <div className="grid min-w-0 items-start gap-6 @3xl/appearance:grid-cols-[21rem_minmax(0,1fr)]">
         <fieldset
-          disabled={!!busy}
+          disabled={locked}
           className={'min-w-0 space-y-4 ' + (showPreview ? 'hidden @3xl/appearance:block' : '')}
         >
           <StyleFields theme={theme} change={change} />

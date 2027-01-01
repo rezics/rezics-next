@@ -27,6 +27,7 @@ import { Articles } from './articles';
 import { actions, audience, Confirm, frame, heading, link, outline, primary, roleLabel, secondary } from './controls';
 import { useDeskPager, useDeskRead, useDeskWindow, useDeskWrite } from './operations';
 import { Settings } from './settings';
+import { denied } from '../editor/visit';
 import { Analytics, Following, Moderation } from './social';
 import { Team } from './team';
 
@@ -86,6 +87,7 @@ function Mine({ owner, trash }: { owner: BlogPrivateProps; trash: boolean }) {
                     confirm={() =>
                       void write.submit(
                         { op: 'restorePage', pageId: item.id, expectedVersionId: item.versionId },
+                        refresh,
                         refresh,
                       )
                     }
@@ -214,7 +216,7 @@ type Management = BlogPrivateProps & { pageId: string; initialSection?: string }
 
 function ManagementVisit({ pageId, initialSection, ...owner }: Management) {
   const desk = useDeskRead(owner.api, { op: 'manage', pageId });
-  const write = useDeskWrite(owner);
+  const write = useDeskWrite(owner, desk.data?.page.role);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const choose = useShellContextNavigationSelection();
   const { panel, select } = usePanel(initialSection ?? '');
@@ -232,16 +234,22 @@ function ManagementVisit({ pageId, initialSection, ...owner }: Management) {
   const active = available.find((section) => section.id === requested) ?? available[0]!;
   const props = { owner, page };
   const href = page.blogEnabled ? links.blog(pageId) : links.page(pageId);
-  async function save(command: PageCommandFor<'setFields' | 'setTheme'>) {
-    async function readCurrent(signal: AbortSignal) {
-      try {
-        const result = await owner.api.read({ op: 'manage', pageId }, signal);
-        if (!signal.aborted) desk.replace(result);
-      } catch {
-        if (!signal.aborted) desk.refresh();
-      }
+  async function readCurrent(signal: AbortSignal) {
+    try {
+      const result = await owner.api.read({ op: 'manage', pageId }, signal);
+      if (!signal.aborted) desk.replace(result);
+    } catch (error) {
+      if (signal.aborted) return;
+      if (denied(error)) desk.reject(error);
+      else throw error;
     }
-    const applied = await write.submit(command, (_, signal) => readCurrent(signal), readCurrent);
+  }
+  async function save(command: PageCommandFor<'setFields' | 'setTheme'>) {
+    const applied = await write.submit(
+      command,
+      (_, signal, replayed) => (replayed ? desk.refresh() : readCurrent(signal)),
+      readCurrent,
+    );
     if (!applied) throw new Error('Page change failed');
   }
   return (
@@ -303,11 +311,12 @@ function ManagementVisit({ pageId, initialSection, ...owner }: Management) {
         <BlogAppearance
           page={page}
           client={owner.api}
+          disabled={write.busy}
           onSave={(theme) => save({ op: 'setTheme', pageId, expectedVersionId: page.versionId, theme })}
         />
       )}
-      {active.id === 'team' && <Team {...props} refresh={desk.refresh} />}
-      {active.id === 'settings' && <Settings {...props} refresh={desk.refresh} />}
+      {active.id === 'team' && <Team {...props} readCurrent={readCurrent} refresh={desk.refresh} />}
+      {active.id === 'settings' && <Settings {...props} readCurrent={readCurrent} refresh={desk.refresh} />}
     </div>
   );
 }

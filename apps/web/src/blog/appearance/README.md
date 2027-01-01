@@ -16,7 +16,9 @@ shows a reading layout with inactive links. Visit the public blog after applying
 **Export JSON** saves the current valid design, including the curated links. Import it on another Page and
 check host-relative paths before applying. A file over 256 KiB or one that fails the
 [theme contract](../../../../../packages/blog-theme/README.md#design-a-page) leaves the draft intact.
-Export before reloading to resolve a conflicting edit. The [independent layout SDK](../../../../../packages/blog-theme/README.md#author-a-layout)
+If another designer saves first, compare the current values with your draft on the same screen.
+Apply the draft to replace those values, edit it further or revert to the saved theme.
+The [independent layout SDK](../../../../../packages/blog-theme/README.md#author-a-layout)
 covers custom code for a separate deployment.
 
 ## Review
