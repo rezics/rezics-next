@@ -50,7 +50,10 @@ observation. Decision's explicit recovery after retirement creates a new prepara
 outage has no actual origin: recovery UI can belong to an observation without tagging private data with that browser's
 expected identity. There is no automatic retry, refetch loop, extra session/native identity read or page expansion.
 
-Reporter Status offers explicit refresh for every loaded outcome using that same original reader; loading hides the prior submission and unavailable results reuse retry recovery.
+Reporter Status can check the current outcome while a report is pending. Once it closes, the reported item can
+still change availability. Keep that optional check with the item. Both use the same original reader, hide the
+prior submission while loading and recover unavailable reads separately. A [confirmed withdrawal](README.md#own-reporter-inventory)
+that still appears pending follows the same receipt for up to three visible checks.
 
 Reports retain individual and sequential bulk controllers, loaded-only maximum 20, immutable payloads/keys and confirmed
 receipts. Appeals passes its original-current command callback to AppealResolution before freeze/retry/send/settlement.

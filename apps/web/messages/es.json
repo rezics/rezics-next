@@ -18089,6 +18089,7 @@
   "reporter_status_available": "Este elemento está disponible actualmente.",
   "reporter_status_back": "Volver a la bandeja de entrada",
   "reporter_status_board": "Espacio de publicación",
+  "reporter_status_check_target": "Comprobar disponibilidad",
   "reporter_status_copied": "Referencia copiada.",
   "reporter_status_copy": "Copiar referencia",
   "reporter_status_copy_failed": "No se pudo copiar. Puedes seleccionar y copiar la referencia de arriba.",

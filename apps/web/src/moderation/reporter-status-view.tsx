@@ -416,7 +416,7 @@ export function ReporterStatusReadState({ state }: { state: 'loading' | 'conceal
 }
 
 /** Only the current receipt can name a profile. The submitted ID survives a rename or loss of access. */
-function ReportIdentity({ report }: { report: ReporterStatus }) {
+function ReportIdentity({ report, checkTarget }: { report: ReporterStatus; checkTarget?: Retry | undefined }) {
   const heading = useId();
   const kind = reportTargetKind(report.target.kind);
   const available = report.targetAvailability === 'available';
@@ -443,6 +443,16 @@ function ReportIdentity({ report }: { report: ReporterStatus }) {
             </span>
           ) : (
             <span>{availability}</span>
+          )}
+          {checkTarget && (
+            <Button
+              size="sm"
+              variant="link"
+              className="ui-control-sm h-auto max-w-full whitespace-normal wrap-anywhere px-0"
+              onClick={() => void checkTarget()}
+            >
+              {m.reporter_status_check_target()}
+            </Button>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-2">
@@ -510,7 +520,7 @@ export function ReporterStatusView({
             </Badge>
           </div>
           <p className="max-w-prose text-base leading-7">{status.explanation}</p>
-          <ReportIdentity report={report} />
+          <ReportIdentity report={report} checkTarget={report.outcome === null ? undefined : onRefresh} />
         </div>
         {report.outcome === null && (onRefresh || withdrawal) && (
           <div className="flex flex-wrap gap-2">

@@ -139,6 +139,7 @@ test('withdrawal confirms explicitly, keeps a replay key and reconciles refusal 
     await confirm();
     expect(host.textContent).toContain(m.reporter_status_withdrawn());
     expect(host.textContent).not.toContain(m.reporter_status_refresh());
+    expect(host.textContent).toContain(m.reporter_status_check_target());
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.textContent).toContain(report.evidence!);
     expect(calls).toEqual(
