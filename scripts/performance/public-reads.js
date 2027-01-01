@@ -3,7 +3,7 @@ import { SharedArray } from 'k6/data';
 import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Rate, Trend } from 'k6/metrics';
-import { arrivalCounts, arrivalTiming, offeredByOperation } from './arrival-budget.js';
+import { arrivalCounts, arrivalTiming, offeredByOperation, timeoutResponse } from './arrival-budget.js';
 import { hasCurrentSubjectEvidence, homeReadOutcome, matchesPublicSearchOrder } from './search-evidence.js';
 
 const origin = __ENV.KERNEL_URL?.replace(/\/$/, '');
@@ -89,7 +89,7 @@ function read(path, body, languages, journey) {
     tags: { journey, name: journey },
     timeout: '8s',
   });
-  if (response.error_code === 1050 || [408, 504].includes(response.status)) lanes[journey].timedOut.add(1);
+  if (timeoutResponse(response)) lanes[journey].timedOut.add(1);
   if (response.status !== 200) throw new Error(`http_${response.status}`);
   return response.json();
 }
@@ -173,6 +173,13 @@ export function handleSummary({ metrics }) {
   }));
   const incomplete = journeys.filter((name) => !routes[name].met);
   const json = JSON.stringify({ rate, seconds, budget, dropped, arrivalClock: dropped ? 'unresolved-dropped-slots' : 'scheduled',
-    routes, incomplete, passed: !incomplete.length }, null, 2) + '\n';
+    routes, incomplete, passed: !incomplete.length,
+    failures: {
+      wrongResult: values('public_read_failures{reason:wrong_result}').count ?? 0,
+      unavailable: values('public_read_failures{reason:http_503}').count ?? 0,
+      missingTextId: values('public_read_failures{detail:text_id_missing}').count ?? 0,
+      unconfirmedText: values('public_read_failures{detail:text_evidence_unconfirmed}').count ?? 0,
+    },
+  }, null, 2) + '\n';
   return { stdout: json, ...(__ENV.PUBLIC_READ_REPORT ? { [__ENV.PUBLIC_READ_REPORT]: json } : {}) };
 }
