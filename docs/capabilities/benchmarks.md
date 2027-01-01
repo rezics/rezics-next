@@ -272,8 +272,10 @@ visibility again. A withdrawal can change the next page.
 
 Account cursors expire after 15 minutes. Anonymous cursors have no time expiry. An invalid or mismatched
 token returns `400 invalid_cursor`. An expired cursor or changed source returns `409 stale_cursor`.
-Use **Back to the first page** with the same filters. API clients restart by omitting `cursor` and
-discarding earlier page positions. Retry a temporary outage at the existing position.
+Discard earlier positions and restart by omitting `cursor` with the same filters. Web does this
+once, including when a comparison’s other page has expired. Reports, Versions and My submissions
+follow up to three additional empty windows per page within ten seconds. A remaining continuation
+still offers **Next page**. Retry a temporary outage at the existing position.
 
 ## REZICS Judgment
 
