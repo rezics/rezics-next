@@ -819,9 +819,10 @@ export function ZoneComposedPage({
     document.content.length > 0 &&
     guidePage(page);
   const grouped = !!reading && layout.activeLists.size > 0;
+  const timeline = !!reading && Object.values(slots.plan.reads).some((read) => read.kind === 'eventTimeline');
   const components = books
     ? { ...readingComponents, ...bookPageComponents }
-    : grouped || sections.length || slots.multipleLists || discovery
+    : grouped || timeline || sections.length || slots.multipleLists || discovery
       ? readingComponents
       : undefined;
   return (
@@ -898,14 +899,14 @@ export function ZoneComposedPage({
                 )}
               </>
             );
-            if (reading && (guide || books || grouped || sections.length || slots.readableLists.size)) {
+            if (reading && (guide || books || grouped || timeline || sections.length || slots.readableLists.size)) {
               const reader = (
                 <ZoneReadingSections
                   fragment={books ? '' : fragment}
                   guide={guide}
                   visit={visit}
                   page={page}
-                  nodes={grouped || books ? layout.nodes : undefined}
+                  nodes={grouped || books || timeline ? layout.nodes : undefined}
                   renderTab={books ? renderBookTab : undefined}
                   multipleLists={slots.multipleLists}
                   sections={sections}

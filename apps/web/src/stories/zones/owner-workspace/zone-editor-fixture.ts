@@ -1,4 +1,4 @@
-import { zonePageIndex } from '@rezics/composition';
+import { planReads, platformRegistry, zonePageIndex } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { conditionMetadata } from '../../../search/condition-editor-model';
@@ -14,7 +14,7 @@ import type {
 } from '../../../features/zones/editor/model';
 
 /** Contract-shaped fake API for isolated UI outcomes; it does not prove native authorization. */
-export function zoneEditorFixture(visibility: Visibility = 'private') {
+export function zoneEditorFixture(visibility: Visibility = 'private', includeEvents = false) {
   const id = staticZoneHomeFake.zone.id;
   const authorization = 'Bearer current-zone-reader';
   let resource: ZoneConfigurationResponse = {
@@ -43,7 +43,10 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
   const release: Release = {
     ...(recorded.release as Release),
     digest: recorded.digest,
-    filters: { 'books/fiction': { filter: { type: { in: ['schema:Book'] } } } },
+    filters: {
+      'books/fiction': { filter: { type: { in: ['schema:Book'] } } },
+      ...(includeEvents ? { 'event/all': (recorded.release as Release).filters!['event/all']! } : {}),
+    },
   };
   const calls: Pick<Request, 'url' | 'headers' | 'method' | 'json'>[] = [];
   const mode = {
@@ -134,13 +137,30 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         const page = pages[zonePageIndex(pages, body.target.route)];
         if (!page) return problem(404, 'not_found');
         const { ownerId: _owner, deletedAt: _deleted, restoreUntil: _restore, ...zone } = resource.zone;
+        const reads: Record<string, unknown> = {};
+        if (includeEvents) {
+          const plan = planReads(platformRegistry, page.document, { subject: null });
+          for (const [key, descriptor] of Object.entries(plan.reads)) {
+            if (descriptor.kind === 'eventTimeline')
+              reads[key] = {
+                status: 200,
+                body: {
+                  representation: 'events-v1',
+                  state: 'ready',
+                  events: [],
+                  next: null,
+                  as_of: '2026-12-01T00:00:00Z',
+                },
+              };
+          }
+        }
         return response({
           zone,
           profile: staticZoneHomeFake.profile,
           template: { scope: 'route', key: page.route },
           ...(page.route === body.target.route ? {} : { alias: body.target.route }),
           document: page.document,
-          reads: {},
+          reads,
         });
       }
       if (request.method === 'DELETE' && url.pathname === `/v1/zones/${id}`) {
@@ -269,7 +289,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         },
       };
     },
-    preview: (route) => preview(client, authorization, id, route, 'en'),
+    preview: (route, cursor) => preview(client, authorization, id, route, 'en', cursor),
     collections: (cursor) => collections(client, authorization, cursor),
   };
   const initial: Loaded = {

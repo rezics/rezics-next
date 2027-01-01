@@ -14,11 +14,12 @@ function supportedText(text: unknown): text is PageText {
   );
 }
 
-/** One optional heading, a paragraph and an optional local continuation with no nested content. */
+/** Preserve an optional native timeline and local continuation when editing the page's introduction. */
 export function simplePageFields({ content }: CompositionDocument) {
   let index = 0;
   const heading = content[0]?.type === 'Heading' && content[0].props.level === 1 ? content[index++] : undefined;
   const body = content[index]?.type === 'Text' ? content[index++] : undefined;
+  const timeline = content[index]?.type === 'EventTimeline' ? content[index++] : undefined;
   const next = content[index];
   if (
     next &&
@@ -35,7 +36,7 @@ export function simplePageFields({ content }: CompositionDocument) {
   if (plain ? !text.every((value) => typeof value === 'string') : !text.every(supportedText)) return null;
   const translations = text.filter(supportedText);
   const languages = UI_LOCALES.filter((language) => translations.some((item) => !!item[language]));
-  return { heading, body, next, plain, languages };
+  return { heading, body, timeline, next, plain, languages };
 }
 
 /** A local continuation is ordinary saved content. Renames use pageLinksForSave just like the block editor. */
@@ -52,7 +53,7 @@ export function isSimpleSite({ configuration, mounts }: ZoneConfigureInput) {
   const target = guideTarget(pages);
   return pages.every(({ document, route }) => {
     const fields = simplePageFields(document);
-    if (!fields) return false;
+    if (!fields || fields.timeline) return false;
     if (fields.next && (route !== '' || !target)) return false;
     return !!target || fields.plain || !document.content.length;
   });
@@ -66,7 +67,7 @@ export function editPageText(
 ): CompositionDocument {
   const fields = simplePageFields(document);
   if (!fields) return document;
-  const { heading, body, next } = fields;
+  const { heading, body, timeline, next } = fields;
   if (fields.plain && language) return document;
   if (!fields.plain && !language && (heading || body)) return document;
   const old = type === 'Heading' ? heading : body;
@@ -83,6 +84,6 @@ export function editPageText(
     : old
       ? { ...old, props: { ...old.props, text } }
       : { type, props: { id: crypto.randomUUID(), text, ...(type === 'Heading' ? { level: 1 } : {}) } };
-  const blocks = type === 'Heading' ? [node, body, next] : [heading, node, next];
+  const blocks = type === 'Heading' ? [node, body, timeline, next] : [heading, node, timeline, next];
   return { ...document, content: blocks.filter((item) => item !== undefined) };
 }

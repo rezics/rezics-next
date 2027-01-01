@@ -22,6 +22,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 type Mode =
   | 'ready'
+  | 'timeline'
   | 'dirty'
   | 'conflict'
   | 'missing'
@@ -38,7 +39,7 @@ type Mode =
 
 function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
   const [session] = useState(() => {
-    const fixture = zoneEditorFixture();
+    const fixture = zoneEditorFixture('private', mode === 'timeline');
     if (mode === 'missing' || mode === 'denied') {
       fixture.initial.resource = {
         kind: 'failure',
@@ -129,6 +130,39 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
 }
 
 export const Configuration: Story = { render: () => <EditorStory /> };
+
+export const EventTimeline: Story = {
+  name: 'Add a Collection timeline to a new page',
+  render: () => <EditorStory mode="timeline" />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const path = await view.findByLabelText(m.zone_editor_new_route());
+    await userEvent.type(path, 'timeline');
+    await userEvent.click(view.getByRole('button', { name: m.zone_editor_add() }));
+    await userEvent.click(await view.findByRole('button', { name: m.zone_event_add() }));
+    const source = () => view.getByRole('combobox', { name: m.zone_event_source() });
+    await expectSelectValue(source(), 'scope');
+    await expect(view.getByRole('link', { name: m.zone_event_scope() })).toHaveAttribute('href', '#zone-scopes');
+    await chooseSelectValue(source(), 'collection');
+    await expect(view.getByRole('link', { name: m.zone_event_mount() })).toHaveAttribute('href', '#zone-mounts');
+    await userEvent.click(view.getByRole('checkbox', { name: 'Reading list' }));
+    await expect(view.queryByRole('link', { name: m.zone_event_mount() })).toBeNull();
+    const limit = () => view.getByRole('spinbutton', { name: m.zone_event_limit() });
+    await userEvent.clear(limit());
+    await userEvent.type(limit(), '7');
+    await userEvent.type(view.getByLabelText(m.zone_editor_page_title()), 'Timeline');
+    await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
+    await view.findByText(m.zone_editor_saved());
+    await expectSelectValue(source(), 'collection');
+    await expect(limit()).toHaveValue(7);
+    await userEvent.click(view.getByRole('button', { name: m.zone_editor_preview() }));
+    await view.findByText(m.event_empty(), {}, { timeout: 10_000 });
+    await chooseSelectValue(view.getByRole('combobox', { name: m.zone_event_axis() }), 'story');
+    await expect(view.getByRole('spinbutton', { name: m.zone_event_max_through() })).toHaveValue(1);
+    await expectSelectValue(view.getByRole('combobox', { name: m.zone_event_unit() }), 'episode');
+    source().closest('fieldset')?.scrollIntoView({ block: 'start' });
+  },
+};
 
 export const ConfigureHeaderMode: Story = {
   name: 'Save the Zone sidebar and header behavior',

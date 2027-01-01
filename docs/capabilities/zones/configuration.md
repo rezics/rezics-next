@@ -229,6 +229,54 @@ release makes the scope unavailable until an owner saves against a compatible re
 Recheck mount authority and revision before commit. Do not hold a Zone transaction across a
 foreign checkout. A later withdrawal changes disclosure without rewriting the configuration.
 
+### Add an event timeline
+
+Keep Home readable as a static introduction. Open **More site settings** if needed, choose
+**Add page**, enter `timeline` and select **Add event timeline**. On pages with a custom
+layout, insert the same block in **Edit page composition**. Use one list per timeline page.
+
+Choose an **Event source**. Both kinds can live on separate pages in one Zone.
+
+- **Saved filters** takes Events matching any saved Zone filter. For a mathematics wiki,
+  choose `event/all` and use **Related subjects** to require the Mathematics topic on this
+  page. Future Events with that topic become eligible without manual additions.
+- **One Collection** requires exactly one Collection mounted in the Zone. Choose this for a
+  curated history. Only its eligible Events appear. Every reader needs access to the Collection.
+
+Under **Time scale**, choose **Calendar dates** for historical dates or **Story timeline**
+for events in a particular Work or series. For the latter, select the Work, progress unit
+(episode, chapter or part) and last available number. Readers start at one. Use the unit in
+which the Events record their first disclosure.
+
+Set up to six fixed relationships from the released vocabulary. For a participant, an optional
+role must belong to that participation. Topics and event kinds can include narrower Concepts
+in a chosen scheme. For editorial facts and approved local terms, enter the **Editorial Context ID**.
+Check reader access to that Context. These conditions narrow both sources. Readers can add
+conditions but cannot remove the editor's requirements.
+
+For example, in the full configuration sent to `POST /v1/zones` or
+`PUT /v1/zones/{id}/configuration`, include this block in the page's `document.content`.
+Set `configuration.scope` to `["event/all"]` and replace the example ID with the local topic.
+
+```json
+{
+  "type": "EventTimeline",
+  "props": {
+    "id": "math-history",
+    "source": "scope",
+    "scope": {
+      "axis": "calendar",
+      "relations": [{ "property": "wdt:P921", "in": ["018f0000-0000-7000-8000-000000000001"] }]
+    },
+    "limit": 10
+  }
+}
+```
+
+Save, preview and [check a reader's timeline](reading.md#event-timelines). For working examples,
+see [Mathematics](../../../apps/web/src/stories/zones/discovery/mathematics.stories.tsx) and
+[A Certain Magical Index](../../../apps/web/src/stories/zones/encyclopedia/a-certain-magical-index.stories.tsx).
+
 ### Rename or remove a path
 
 Compare the draft to saved pages by [page ID](reading.md#page-paths). Changing the primary
@@ -348,7 +396,8 @@ On return, select the original block when available or restore the initiating co
 The linked saved page title opens the reader in a new tab. An inline preview renders the saved content,
 including admitted source windows, and its appearance inside the editor. The editor keeps its own
 navigation and search scope. Show saved filters by localized name and identifier alongside mounted
-Collections. Keep other available filters in the expandable list until the new version is saved.
+Collections. When a timeline needs a saved filter, offer `event/all` first. Keep other available
+filters in the expandable list until the new version is saved.
 Show the saved visibility alongside the link even while a different visibility is selected. A private
 link still requires access. For public and unlisted pages, a successful preview also checks that route
 once without credentials. Report whether the page opened, was inaccessible or could not be confirmed.
@@ -360,7 +409,8 @@ different revision withholds the outdated destination across
 page selections and edits until the editor can reconcile the saved version.
 
 Preview sends the saved route and languages to the ordinary reader. Under current credentials,
-distinguish missing, denied, preparing and unavailable. The guest check sends no credentials,
+distinguish missing, denied, preparing and unavailable. Retry a preparing preview with its opaque
+continuation only for the same reader, revision and route. The guest check sends no credentials,
 follows no continuation and returns only its outcome and local reader locators. An unsaved path has no reader link.
 Open, Copy and Share use the localized saved address without private return state, draft,
 selection or cursor. Follow applies to the Zone.

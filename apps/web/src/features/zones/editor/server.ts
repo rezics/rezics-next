@@ -3,7 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { UI_LOCALES } from '@rezics/composition';
 import { readZonePage } from '../../../zones/read-page';
-import { zoneConfiguredRoute } from '../../../zones/visit';
+import { validZoneCursor, zoneConfiguredRoute } from '../../../zones/visit';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
@@ -175,9 +175,13 @@ export const writeConfiguration = createServerFn({ method: 'POST' })
     }
   });
 export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
-  .validator((value: { id: string; locale: string; route: string } & OwnerRequest) => {
+  .validator((value: { id: string; locale: string; route: string; cursor?: string } & OwnerRequest) => {
     requestInput(value);
-    if (typeof value.route !== 'string' || zoneConfiguredRoute(value.route) !== value.route)
+    if (
+      typeof value.route !== 'string' ||
+      zoneConfiguredRoute(value.route) !== value.route ||
+      (value.cursor !== undefined && !validZoneCursor(value.cursor))
+    )
       throw new Error('Invalid Zone route');
     return { ...value, ...ownerRequest(value) };
   })
@@ -187,7 +191,7 @@ export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
       prepared = await preparedReader(data);
       if (!prepared) return denied;
       const client = kernelClient(data.locale);
-      const result = await preview(client, prepared.authorization, data.id, data.route, data.locale);
+      const result = await preview(client, prepared.authorization, data.id, data.route, data.locale, data.cursor);
       if (result.kind !== 'ready' || result.value.zone.visibility === 'private')
         return observed(result, prepared.ownerObservation);
 

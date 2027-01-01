@@ -1,7 +1,8 @@
 import { registerTrash, consumeTrash } from '../command/trash.ts';
 import { enrollResourceRecordSources } from '../semantic/record-purge-custody.ts';
 import { documentFilterValidator, planReads, platformRegistry, validateZoneConfiguration } from '@rezics/composition';
-import { readGameGenreFilter } from '@rezics/filter';
+import { eventCriteriaFor, readGameGenreFilter } from '@rezics/filter';
+import { parseEventRequest } from '../search/index.ts';
 import { admitsGameScopes, gameScopeKind } from './game-scope.ts';
 import {
   authoritativeTimeValue,
@@ -104,10 +105,11 @@ function denied(ports: ZoneResourceAccessPort, error: unknown): never {
 function validateConfiguration(
   configuration: ZoneConfigureInput['configuration'],
   release: NonNullable<Awaited<ReturnType<typeof activeRelease>>>,
-  options: { duplicate?: boolean; hasMounts?: boolean } = {},
+  options: { duplicate?: boolean; mountCount?: number } = {},
 ) {
   const violations = validateZoneConfiguration(platformRegistry, configuration, {
     filters: new Set(Object.keys(release.release.filters ?? {})),
+    mountCount: options.mountCount ?? 0,
   });
   const validateFilters = documentFilterValidator(platformRegistry, release.release);
   const scoped = violations.length
@@ -117,12 +119,28 @@ function validateConfiguration(
         const filters = validateFilters(document);
         if (filters.length) return filters.map((error) => ({ ...error, pointer: pointer + error.pointer }));
         const plan = planReads(platformRegistry, document, { subject: null });
+        for (const read of Object.values(plan.reads)) {
+          if (read.kind !== 'eventTimeline') continue;
+          try {
+            parseEventRequest(
+              { representation: 'events-v1', events: eventCriteriaFor(read.scope, {}) },
+              release.release,
+            );
+          } catch (error) {
+            if (
+              error instanceof ProblemError &&
+              (error.code === 'invalid_request' || error.code === 'unsupported_query')
+            )
+              return [{ pointer, code: 'invalid' as const }];
+            throw error;
+          }
+        }
         const lists = Object.values(plan.reads).filter((read) => read.kind === 'search' || read.kind === 'members');
         const hasGeo = lists.some((read) => read.kind === 'search' && read.body.geo !== undefined);
         return hasGeo &&
           (lists.length !== 1 ||
             !configuration.scope.length ||
-            options.hasMounts ||
+            options.mountCount ||
             configuration.scope.some(gameScopeKind) ||
             lists.some((read) => read.kind === 'search' && readGameGenreFilter(read.body.filter)))
           ? [{ pointer, code: 'invalid' as const }]
@@ -158,7 +176,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies, media:
   ): Promise<PreparedConfiguration> {
     const release = await activeRelease(pool);
     if (!release) throw new ProblemError('semantic_not_ready');
-    validateConfiguration(body.configuration, release, { hasMounts: body.mounts.length > 0 });
+    validateConfiguration(body.configuration, release, { mountCount: body.mounts.length });
     // Existing owning read API supplies current Collection state and native Access, with the caller's actor.
     // Each source checkout is released before the Zone command partition is entered. No source facts are cached.
     const sources = [];

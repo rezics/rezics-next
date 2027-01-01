@@ -6,6 +6,7 @@ import type { FilterDocument } from '@rezics/filter';
 import { bookEditorialComponent, type BookEditorialRead } from './book-editorial.ts';
 import { assetDiscoveryProp } from './asset-discovery.ts';
 import { bookFeedComponent, type BookFeedRead } from './book-feed-component.ts';
+import { eventTimelineComponent, type EventTimelineRead } from './event-timeline.ts';
 import { publicFilterProp, typeListFilter } from './filter.ts';
 import {
   geoTypeListProp,
@@ -82,6 +83,7 @@ export type GeoTypeListRead = TypeListRead<GeoTypeListOptions>;
 export type PageRead =
   | BookEditorialRead
   | BookFeedRead
+  | EventTimelineRead
   | { kind: 'members'; source: MemberSource; filter?: string; sort: 'id'; limit: number; cursor?: string }
   | { kind: 'relatedWorks'; id: string; context?: string; limit: number; preview: boolean; cursor?: string }
   | { kind: 'subject'; id: string; context?: string }
@@ -711,6 +713,7 @@ export const platformRegistry = defineRegistry({
     },
     bookEditorialComponent,
     bookFeedComponent,
+    eventTimelineComponent,
     {
       type: 'ListTabs',
       props: Type.Object({ title: localizedText({ maxLength: 120 }), active: plainText({ maxLength: 64 }) }, closed),

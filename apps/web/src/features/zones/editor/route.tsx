@@ -132,8 +132,17 @@ function AdmittedZoneEditor({
           data: { ...data, locale, expectedReader: reader.reader, admission: reader.admission },
           headers: { 'X-CSRF-Token': csrf },
         }),
-      preview: (route: string) =>
-        readSavedPreview({ data: { id, locale, route, expectedReader: reader.reader, admission: reader.admission } }),
+      preview: (route: string, cursor?: string) =>
+        readSavedPreview({
+          data: {
+            id,
+            locale,
+            route,
+            ...(cursor && { cursor }),
+            expectedReader: reader.reader,
+            admission: reader.admission,
+          },
+        }),
       collections: (cursor: string) =>
         readMountChoices({ data: { locale, cursor, expectedReader: reader.reader, admission: reader.admission } }),
     };

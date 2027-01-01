@@ -1,4 +1,5 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { EVENT_LIMITS } from '@rezics/filter';
 import {
   APPEARANCE,
   UI_LOCALES,
@@ -19,6 +20,7 @@ import { typeListItems } from './type-list-field';
 
 type Schema = {
   '~kind'?: string;
+  '~optional'?: boolean;
   '~safety'?: string;
   const?: unknown;
   anyOf?: Schema[];
@@ -106,7 +108,12 @@ function objectChoices(schema: Schema): boolean {
   return schema['~kind'] === 'Union' && !!schema.anyOf?.length && schema.anyOf.every(closedObject);
 }
 function optionalJsonInput(schema: Schema): boolean {
-  return schema['~kind'] === 'PublicFilter' || schema['~kind'] === 'GeoSearch';
+  // Optional records such as TypeList.discovery must stay absent until authored.
+  return (
+    schema['~kind'] === 'PublicFilter' ||
+    schema['~kind'] === 'GeoSearch' ||
+    (closedObject(schema) && schema['~optional'] === true)
+  );
 }
 
 function integerBounds(schema: Schema): { lower: number; upper: number } {
@@ -365,6 +372,8 @@ function transformNode(
       if (untagged && prop === 'text') continue;
       // Editorial notes are always maps. Keep translations attached to the entry on reorder.
       if (node.type === 'BookEditorial' && prop === 'entries') continue;
+      // The timeline editor owns the complete discriminated scope, including hidden draft fields.
+      if (node.type === 'EventTimeline' && prop === 'scope') continue;
       if (Object.hasOwn(props, prop)) {
         props[prop] = transformValue(props[prop], propSchema, direction, [prop], localizedValues);
         if (optionalJsonInput(propSchema) && props[prop] === undefined) delete props[prop];
@@ -445,7 +454,10 @@ export function listTabChoices(children: unknown, locale: string) {
   if (!Array.isArray(children)) return [];
   // Normalize Puck's type rows and cleared optional JSON fields just as Save does.
   const tabs = toComposition({ root: { props: {} }, content: children }).content.filter(isListTab);
-  return listChoices(tabs.filter(({ props }) => props.id), locale);
+  return listChoices(
+    tabs.filter(({ props }) => props.id),
+    locale,
+  );
 }
 
 export function listOrderLabels(locale: string) {
@@ -519,6 +531,7 @@ export function editorConfig(
 ): Config {
   const components: Record<string, unknown> = {};
   for (const component of registry.components) {
+    if (component.type === 'EventTimeline' && surface !== 'zone') continue;
     const schema = asSchema(component.props);
     if (component.type === 'ListTabs') {
       components[component.type] = listTabs(registry, locale, currentDocument);
@@ -529,6 +542,10 @@ export function editorConfig(
 
     for (const [prop, propSchema] of Object.entries(schemaProperties(schema))) {
       if (component.type === 'TypeList' && prop === 'statisticLabel' && surface !== 'zone') continue;
+      if (component.type === 'EventTimeline' && prop === 'scope') {
+        defaultProps.scope = { axis: 'calendar' };
+        continue;
+      }
       fields[prop] = fieldFor(propSchema, component.type, prop, locale);
       // An optional prop starts absent, so a new node does not carry a filter or type nobody chose.
       if (schema.required?.includes(prop)) defaultProps[prop] = defaultFor(propSchema, component.type, prop, locale);
@@ -539,6 +556,7 @@ export function editorConfig(
     }
 
     const config: EditorComponent = { fields: fields as Record<string, Field>, defaultProps, render: () => null };
+    if (component.type === 'EventTimeline') defaultProps.limit = EVENT_LIMITS.defaultPage;
     if (component.type === 'TypeList' && config.fields?.sort?.type === 'select') {
       const labels = listOrderLabels(locale);
       if (config.fields.statisticLabel)

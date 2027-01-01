@@ -5,7 +5,14 @@ export function previewSources(document: CompositionDocument, reads: Record<stri
   const plan = planReads(platformRegistry, document, { subject: null, account: null });
   const sources = [];
   for (const { type, props } of walkStructuralContent(platformRegistry, document.content)) {
-    if (type !== 'Members' && type !== 'TypeList' && type !== 'BookFeed' && type !== 'BookEditorial') continue;
+    if (
+      type !== 'Members' &&
+      type !== 'TypeList' &&
+      type !== 'BookFeed' &&
+      type !== 'BookEditorial' &&
+      type !== 'EventTimeline'
+    )
+      continue;
     const key = plan.nodes[props.id];
     if (!key) continue;
     const read = plan.reads[key];
@@ -13,6 +20,7 @@ export function previewSources(document: CompositionDocument, reads: Record<stri
       read?.kind !== 'members' &&
       read?.kind !== 'search' &&
       read?.kind !== 'bookFeed' &&
+      read?.kind !== 'eventTimeline' &&
       read?.kind !== 'bookEditorial'
     )
       continue;
@@ -23,11 +31,14 @@ export function previewSources(document: CompositionDocument, reads: Record<stri
       title: props.title,
       key,
       available,
-      types: Array.isArray(props.types) ? props.types.filter((value): value is string => typeof value === 'string') : [],
+      types: Array.isArray(props.types)
+        ? props.types.filter((value): value is string => typeof value === 'string')
+        : [],
       source: read.kind === 'members' ? read.source : undefined,
       filter: read.kind === 'members' ? read.filter : read.kind === 'search' ? read.body.filter : undefined,
       feed: read.kind === 'bookFeed' ? { order: read.order, source: read.source } : undefined,
       section: read.kind === 'bookEditorial' ? read.section : undefined,
+      timeline: read.kind === 'eventTimeline' ? read : undefined,
     });
   }
   return sources;

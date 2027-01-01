@@ -152,7 +152,13 @@ export function singleCreditStream(document: CompositionDocument): boolean {
 type Candidate = { cost: number; positions: Set<string> };
 
 function nativeList(read: PageRead) {
-  return read.kind === 'search' || read.kind === 'members' || read.kind === 'bookFeed' || read.kind === 'bookEditorial';
+  return (
+    read.kind === 'search' ||
+    read.kind === 'members' ||
+    read.kind === 'bookFeed' ||
+    read.kind === 'bookEditorial' ||
+    read.kind === 'eventTimeline'
+  );
 }
 
 /**
@@ -168,6 +174,7 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
   const candidates = new Map<string, Candidate>();
   const lists = new Set<string>();
   let discovery = false;
+  let timeline = false;
   for (const node of walkStructuralContent(registry, document.content)) {
     if (node.type === 'ListTabs') {
       for (const child of node.props.children as CompositionNode[]) groups.set(child.props.id, node.props.id);
@@ -178,6 +185,7 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
     const key = canonicalize(read)!;
     const position = directory ? document.content[0]!.props.id : (groups.get(node.props.id) ?? node.props.id);
     if (nativeList(read)) lists.add(position);
+    if (read.kind === 'eventTimeline') timeline = true;
     const cost = isAssetList(node) ? assetFacetCost(node.props.discovery) : 0;
     if (cost) discovery = true;
     const candidate = candidates.get(key) ?? { cost: 0, positions: new Set<string>() };
@@ -187,7 +195,7 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
   }
 
   // Sibling tab choices are exclusive. Distinct native list positions can run together.
-  if (discovery && lists.size > 1) return false;
+  if ((discovery || timeline) && lists.size > 1) return false;
   const matches = new Map<string, Candidate>();
   function place(candidate: Candidate, visited: Set<string>): boolean {
     for (const position of candidate.positions) {
@@ -222,6 +230,7 @@ export function planReads(
   const nodes = new Map<string, string>();
   let continued = false;
   let discovery = false;
+  let timeline = false;
   let lists = 0;
   let cost = 0;
   const selected =
@@ -251,11 +260,12 @@ export function planReads(
     }
     if (read === undefined || read === null) continue;
     if (nativeList(read)) lists++;
+    if (read.kind === 'eventTimeline') timeline = true;
     if (isAssetList(node)) {
       discovery = true;
       cost += assetFacetCost(node.props.discovery);
     }
-    if (discovery && lists > 1) throw new PageReadLimitError();
+    if ((discovery || timeline) && lists > 1) throw new PageReadLimitError();
     const canonical = canonicalize(read)!;
     let key = keys.get(canonical);
     if (key === undefined) {

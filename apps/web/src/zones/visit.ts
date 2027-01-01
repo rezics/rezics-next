@@ -99,9 +99,10 @@ export function readListSelection(value: unknown): ListSelection | undefined {
 }
 
 function parseSelection(value: unknown): ListSelection | undefined {
-  if (typeof value !== 'string' || value.length > 8192) return;
+  if (typeof value !== 'string' || value.length > 16384) return;
   try {
-    return readListSelection(JSON.parse(value));
+    const selected = readListSelection(JSON.parse(value));
+    return value.length <= 8192 || selected?.events ? selected : undefined;
   } catch {
     return;
   }

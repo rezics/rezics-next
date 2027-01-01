@@ -58,12 +58,12 @@ type GuestCheck = 'open' | 'missing' | 'unconfirmed';
 export type Preview =
   | (Result<ZonePageResponse> & { guest?: GuestCheck; guestLocators?: [string, boolean][] | undefined })
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
-  | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
+  | { kind: 'preparing'; retryAfter: string; route: string; cursor: string; ownerObservation?: OwnerReadObservation };
 export type Transport = {
   load(advanced?: boolean): Promise<Loaded>;
   mutate(input: Mutation): Promise<Result<ZoneOwned>>;
   lifecycle(input: LifecycleMutation): Promise<Result<LifecycleReading>>;
-  preview(route: string): Promise<Preview>;
+  preview(route: string, cursor?: string): Promise<Preview>;
   collections(cursor: string): Promise<Options['collections']>;
 };
 
@@ -76,7 +76,10 @@ export function narrowsVisibility(current: Visibility, selected: Visibility | un
 
 /** Navigation is derived from sorted configured routes; it has no second editable store. */
 export function configurationErrors(draft: ZoneConfigureInput, filters: ReadonlySet<string>): CompositionViolation[] {
-  const errors = validateZoneConfiguration(platformRegistry, draft.configuration, { filters });
+  const errors = validateZoneConfiguration(platformRegistry, draft.configuration, {
+    filters,
+    mountCount: draft.mounts.length,
+  });
   if (draft.mounts.length > 16 || new Set(draft.mounts).size !== draft.mounts.length)
     errors.push({ pointer: '/mounts', code: 'limit' });
   return errors;
@@ -485,10 +488,11 @@ export class ZoneEditorSession {
     saved: ZoneConfigurationResponse,
     route: string,
     primary = route,
+    cursor?: string,
   ): Promise<Preview | undefined> {
     const checking = this.state.checkingGuide;
     try {
-      const preview = await this.transport.preview(route);
+      const preview = await this.transport.preview(route, cursor);
       if (!this.current() || this.state.checkingGuide !== checking || !this.matchesOwner(preview)) return;
       // A different saved head cannot identify blocks or filters in this editor's basis.
       if (
@@ -510,9 +514,11 @@ export class ZoneEditorSession {
     if (!saved || !page) return;
     const guestChecks = new Map(this.state.guestChecks);
     guestChecks.delete(page.id);
+    const pending = this.state.preview;
+    const cursor = pending?.kind === 'preparing' && pending.route === route ? pending.cursor : undefined;
     this.update({ busy: true, preview: undefined, guestChecks, notice: undefined });
     if (!this.current()) return;
-    const preview = await this.readPreview(saved, route);
+    const preview = await this.readPreview(saved, route, route, cursor);
     if (!preview) return;
     const results = preview.kind === 'changed' ? new Map<string, GuestCheck>() : new Map(guestChecks);
     if (preview.kind === 'ready' && preview.guest) results.set(page.id, preview.guest);

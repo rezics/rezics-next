@@ -74,8 +74,8 @@ type SessionKeys = { ring: KeyRing; scope: string };
 type ForwardedCredentials = { authorization: string | null; session: string | null; language: string | null };
 type PageResult = { status: number; body: unknown; headers?: Record<string, string> };
 // Only the configured Zone reader can bind these descriptors to admitted sources.
-type ZoneBookRead = { kind: 'bookFeed' | 'bookEditorial' };
-type StandaloneRead = Exclude<PageRead, ZoneBookRead>;
+type ZoneOnlyRead = { kind: 'bookFeed' | 'bookEditorial' | 'eventTimeline' };
+type StandaloneRead = Exclude<PageRead, ZoneOnlyRead>;
 type PreparedRead<Descriptor extends PageRead = StandaloneRead> = {
   key: string;
   descriptor: Descriptor;
@@ -149,8 +149,8 @@ function copyJSON(value: unknown, pointer: string, ancestors = new Set<object>()
   }
 }
 
-function zoneOnlyRead(descriptor: { kind?: unknown }): descriptor is ZoneBookRead {
-  return descriptor.kind === 'bookFeed' || descriptor.kind === 'bookEditorial';
+function zoneOnlyRead(descriptor: { kind?: unknown }): descriptor is ZoneOnlyRead {
+  return descriptor.kind === 'bookFeed' || descriptor.kind === 'bookEditorial' || descriptor.kind === 'eventTimeline';
 }
 
 function validateReads(reads: unknown): PreparedRead<PageRead>[] {

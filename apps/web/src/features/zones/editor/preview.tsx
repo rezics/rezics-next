@@ -86,7 +86,12 @@ export default function SavedPreview({
   const orders = bookOrderLabels(language);
   const lists = sources.map((source) => ({
     ...source,
-    label: pageText(source.section ? bookEditorialNames[language][source.section] : source.title, locale),
+    label: pageText(
+      source.section
+        ? bookEditorialNames[language][source.section]
+        : (source.title ?? (source.timeline ? m.zone_event_title() : undefined)),
+      locale,
+    ),
   }));
   const listIds = lists.map((list) => list.id);
   const sameNames = identityPeers(
@@ -133,7 +138,7 @@ export default function SavedPreview({
             </p>
           )}
           <ul className="divide-y divide-border">
-            {lists.map(({ id, label, key, available, source, types, filter, feed }) => {
+            {lists.map(({ id, label, key, available, source, types, filter, feed, timeline }) => {
               const code = shortenIdentifier(id, listIds);
               const name = label.text ? (sameNames.has(id) ? label.text + ' · ' + code : label.text) : code;
               const collection =
@@ -149,6 +154,13 @@ export default function SavedPreview({
                       <p>
                         {m.bd_canvas_feed({}, { locale: language })} · {orders[feed.order]} ·{' '}
                         {m.bd_order_source({}, { locale: language })} · {listName(feed.source)}
+                      </p>
+                    )}
+                    {timeline && (
+                      <p>
+                        {timeline.source === 'collection' ? m.zone_event_collection() : m.zone_editor_scopes()} ·{' '}
+                        {timeline.scope.axis === 'story' ? m.zone_event_story() : m.zone_event_calendar()} ·{' '}
+                        {m.zone_event_limit()} {timeline.limit}
                       </p>
                     )}
                     {types.length > 0 && (
