@@ -162,6 +162,19 @@ Existing Save, uncertain original custody and the single Stay/Leave owner remain
 - Bound: one current 20-row DTO, eight predecessor coordinates, one staged target. Previous, Next, First and exact Retry are view operations; they never edit a layout, draft or original command.
 - Growth check: existing Shelf type-defaults recovery and type-window suites. Nested native type-index work stays with Library; Settings reports request and retained-coordinate bounds only.
 
+## Shared account preferences
+
+Reading, Notifications, Shelf, visibility defaults and editor preferences share one account version.
+A current Settings read can update clean forms with the values and advice returned together for this
+viewer. A version alone cannot supply another section's values. If the active clean form lacks the
+matching response, Reading, Notifications, Shelf and visibility defaults each request one current read
+on selection. Overlapping sections share an in-flight read until a command completes. Hidden sections wait. An unsuccessful read retains explicit retry. A delayed response
+cannot lower the shared version or reach a replacement viewer.
+
+A sibling update never submits or discards a local choice. Keep a pending command, conflict or draft
+with its editor. A visibility receipt remains final if the subsequent current read fails. Retry reads
+only, under the same account and a separate ten-second deadline.
+
 ## Reading
 
 `/settings#reading` inspects the confirmed spoiler and suitability pair, changes an allowed setting, and recovers a

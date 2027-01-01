@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -112,6 +113,7 @@ function activationSource(event: NotificationFocusActivation | HTMLElement) {
 }
 
 export function NotificationsCard({
+  active = true,
   initial,
   version,
   csrfToken,
@@ -123,6 +125,7 @@ export function NotificationsCard({
   io,
 }: {
   initial: PreferencePage;
+  active?: boolean;
   version: number;
   csrfToken: string | null;
   action: string;
@@ -243,6 +246,13 @@ export function NotificationsCard({
     }
     setHydrated(true);
   }, [editor]);
+  useLayoutEffect(() => editor.observe(initial), [editor, initial]);
+  const stale =
+    active &&
+    version > state.known.version &&
+    (state.phase === 'idle' || state.phase === 'saved') &&
+    !notificationsNeedNavigationDecision(state);
+  useVisibleRead(version, stale ? 0 : null, () => void editor.reload());
   const busy = state.phase === 'saving' || state.phase === 'reloading';
   const disabled = busy || !csrfToken || !writeCurrent();
   const uncertain = state.phase === 'uncertain' || (state.pending !== null && state.phase === 'reloading');
