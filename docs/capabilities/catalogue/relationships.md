@@ -42,6 +42,11 @@ For a disputed translation, open the exact Edition’s **Sources → By fact →
 **Why this value? → Compare candidates → Open relation editor**. Check the printing before using
 **Edit this relation**. Correcting the credited name of the same person keeps the original citations.
 
+Before proposing any relationship, attach a typed **Citation URL** with **Add citation** or clear it.
+An existing source cannot resolve a second URL. Newly attached URLs remain editable and removable in
+the draft. At sixteen groups, remove an added group before attaching another. Leave the published
+sources intact. Review the ordered groups with the proposed relationship before submitting.
+
 Searching keeps the current target. Choosing another person or clearing a populated target asks before
 discarding the draft. Compare the short identifiers when names match. Cancel to keep the edits and any
 unattached URL. **Start a new draft** keeps the Edition and property. Enter the new target’s own qualifiers
@@ -128,8 +133,8 @@ recovery. Target creation, relationship proposal, acceptance, and Context select
 
 For **Add chapter**, choose the exact chapter first. **View existing relations** compares that chapter
 on the current work without requiring a citation. This comparison is optional. Cite the checked table
-of contents with its source location when offered, or attach a URL with **Add citation**. A typed URL
-must be attached or cleared even when another source is present. **Preview proposal** checks the target
+of contents with its source location when offered, or [attach a URL](#add-an-artist-or-correct-a-credit).
+**Preview proposal** checks the target
 and permissions again. Cancel keeps the chapter, position and sources. Only **Submit proposal** sends
 the placement for review.
 

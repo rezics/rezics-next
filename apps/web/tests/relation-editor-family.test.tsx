@@ -199,7 +199,17 @@ test('A namesake translator starts a separate proposal while a correction to the
         expect(scope.ownerDocument.activeElement).toBe(target());
         expect(credit.value).toBe('Louise V.');
         expect(url().value).toBe('https://example.org/unsent-a');
-        await act(async () => user.clear(url()));
+        const propose = () => form.getByRole('button', { name: m.relation_propose() }) as HTMLButtonElement;
+        expect(propose().disabled).toBe(true);
+        await click(scope, m.relation_add_citation());
+        const attached = form.getByRole('textbox', { name: m.relation_citation() + ' 2' });
+        await act(async () => user.clear(attached));
+        expect(propose().disabled).toBe(true);
+        await act(async () => user.type(attached, 'https://example.org/printing-a'));
+        await act(async () => user.type(url(), 'https://example.org/extra'));
+        await click(scope, m.relation_add_citation());
+        await click(scope, m.correction_remove_reference() + ' 3');
+        expect(scope.ownerDocument.activeElement).toBe(url());
       }
       await confirm(scope, m.relation_propose());
       const snak = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
@@ -217,6 +227,7 @@ test('A namesake translator starts a separate proposal while a correction to the
                     snak('schema:url', changePerson ? 'https://example.org/printing-b' : 'https://example.org/credits'),
                   ],
                 },
+                ...(changePerson ? [] : [{ parts: [snak('schema:url', 'https://example.org/printing-a')] }]),
               ],
             },
           },
