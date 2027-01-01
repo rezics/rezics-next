@@ -14,6 +14,9 @@ import { gameExternalReading } from '../external';
 import { gameReleaseType } from '../../work-release-cards';
 import { GameStoreContext, SubjectPurchaseSlot } from '../../../pages/subject-slots';
 import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channels';
+import { useCalendarDay } from '../calendar';
+import { readGameAccess, accessOpen } from '../access';
+import { ReleaseStage } from './stage';
 import { GameLibraryLinks } from './acquire';
 import { GamePlayContext, GamePackagesContext } from './lead';
 import { ReleasePackages } from './packages';
@@ -26,6 +29,7 @@ export type GameExternalLinkProps = {
   subject: SubjectRead['subject'];
   locale: string;
   children?: ReactNode;
+  related?: SubjectRead['related'];
 };
 
 export function GameExternalLinks({
@@ -35,6 +39,7 @@ export function GameExternalLinks({
   current,
   children,
   packages,
+  related,
   inLead = false,
   contents,
 }: GameExternalLinkProps & {
@@ -47,6 +52,9 @@ export function GameExternalLinks({
   contents?: { spoiler: number; related: SubjectRead['related'] };
 }) {
   const access = usePanelAnchor('game-access');
+  const today = useCalendarDay();
+  const stage = readGameAccess(subject, packages?.definitions, locale);
+  const open = accessOpen(stage, today);
   const start = usePanelAnchor('game-contents-start');
   const reading = gameExternalReading(subject, fields);
   const { subjectPurchase } = useFeatureSlots();
@@ -140,7 +148,7 @@ export function GameExternalLinks({
     );
   }
   const actions =
-    links.length || reading.version ? (
+    open && (links.length || reading.version) ? (
       <GameActions
         reading={{ ...reading, links }}
         group={group}
@@ -148,24 +156,35 @@ export function GameExternalLinks({
         locale={locale}
         inLead={inLead}
         release={subject.type === gameReleaseType}
+        playtest={stage?.state === 'published' && stage.stage === 'playtest'}
       />
     ) : null;
   return (
     <>
       {children && (
-        <GameStoreContext value={{ subjectId: subject.id, stores }}>
+        <GameStoreContext value={{ subjectId: subject.id, stores, closed: !open }}>
           <GamePlayContext
             value={
               inLead ? (
                 <>
+                  <ReleaseStage
+                    access={stage}
+                    today={today}
+                    locale={locale}
+                    subject={subject}
+                    related={related}
+                    definitions={packages?.definitions}
+                    realm={packages?.realm}
+                  />
                   {actions}
-                  {!packages?.realm && <GameLibraryLinks subject={subject} locale={locale} />}
+                  {open && !packages?.realm && <GameLibraryLinks subject={subject} locale={locale} />}
                 </>
               ) : null
             }
           >
             <GamePackagesContext
               value={
+                open &&
                 packages && (
                   <ReleasePackages
                     {...packages}
@@ -195,9 +214,11 @@ function GameActions({
   locale,
   inLead,
   release,
+  playtest,
 }: {
   inLead: boolean;
   release: boolean;
+  playtest: boolean;
   reading: ReturnType<typeof gameExternalReading>;
   group: Ref<HTMLDivElement>;
   navigate: MouseEventHandler<HTMLAnchorElement>;
@@ -205,7 +226,7 @@ function GameActions({
 }) {
   const o = { locale: locale as never };
   const labels = {
-    'rezics:gamePlayUrl': m.game_reader_external_play({}, o),
+    'rezics:gamePlayUrl': playtest ? m.game_stage_play({}, o) : m.game_reader_external_play({}, o),
     'schema:downloadUrl': m.game_reader_external_download({}, o),
     'rezics:gameStoreUrl': m.game_reader_external_store({}, o),
   };

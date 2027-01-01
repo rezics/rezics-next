@@ -4,6 +4,19 @@ types:
   wd:Q20631656: '遊戲發行版'
   wd:Q209163: '追加內容'
 properties:
+  rezics:gameAccessStage: "發行階段"
+  rezics:gameEligibility: "參加條件"
+  rezics:gameApplicationsThrough: "報名截止日"
+  rezics:gameApplicationUrl: "測試報名"
+  rezics:gameFeedbackUrl: "意見回饋頁"
+  rezics:gameSaveTransfer: "將存檔轉入正式版"
+  rezics:gameDeviceTest: "裝置測試"
+  rezics:gameDeviceName: "裝置"
+  rezics:gameTestSource: "測試來源"
+  rezics:gameTestResult: "結果"
+  rezics:gameController: "輸入裝置"
+  rezics:gameTextReadability: "文字可讀性"
+  rezics:gameAccessibility: "無障礙選項"
   rezics:gameInterfaceLanguage: "介面"
   rezics:gameAudioLanguage: "配音"
   wdt:P1889: 相異物

@@ -4,6 +4,19 @@ types:
   wd:Q20631656: 'game release'
   wd:Q209163: 'add-on'
 properties:
+  rezics:gameAccessStage: "Access stage"
+  rezics:gameEligibility: "Who can join"
+  rezics:gameApplicationsThrough: "Application deadline"
+  rezics:gameApplicationUrl: "Playtest application"
+  rezics:gameFeedbackUrl: "Feedback page"
+  rezics:gameSaveTransfer: "Save transfer to the full game"
+  rezics:gameDeviceTest: "Device test"
+  rezics:gameDeviceName: "Device"
+  rezics:gameTestSource: "Test source"
+  rezics:gameTestResult: "Result"
+  rezics:gameController: "Input device"
+  rezics:gameTextReadability: "Text readability"
+  rezics:gameAccessibility: "Accessibility options"
   rezics:gameInterfaceLanguage: "Interface"
   rezics:gameAudioLanguage: "Audio"
   wdt:P1889: different from

@@ -31,7 +31,11 @@ export type SubjectPurchaseRegions = Readonly<{
   privateRegion?: ComponentType<SubjectPurchaseContext>;
 }>;
 /** Standalone game listings keep the holder's admission, source links and keyboard return. */
-export const GameStoreContext = createContext<{ subjectId: string; stores: PurchaseChannel[] } | null>(null);
+export const GameStoreContext = createContext<{
+  subjectId: string;
+  stores: PurchaseChannel[];
+  closed?: boolean;
+} | null>(null);
 const PurchaseContext = createContext<SubjectPurchaseContext | null>(null);
 export function useSubjectPurchaseContext(): SubjectPurchaseContext | null {
   return useContext(PurchaseContext);
@@ -64,7 +68,7 @@ export function SubjectPurchaseSlot({
     () => true,
     () => false,
   );
-  if (!subjectPurchase) return null;
+  if (!subjectPurchase || (game?.subjectId === context.subjectId && game.closed)) return null;
   const PublicRegion = region === 'private' ? undefined : subjectPurchase.publicRegion;
   const privateRegion = region === 'public' ? undefined : subjectPurchase.privateRegion;
   if (!PublicRegion && !privateRegion) return null;

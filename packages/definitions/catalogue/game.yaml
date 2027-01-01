@@ -137,6 +137,7 @@ classes:
       - datePublished
       - developer
       - exampleOfWork
+      - gameAccessStage
       - gamePlatform
       - gamePlayUrl
       - gameDownloadUrl
@@ -146,6 +147,7 @@ classes:
       - releaseNotes
       - hasFile
       - gameMinimumSystemRequirements
+      - gameDeviceTest
       - gameRecommendedSystemRequirements
       - gtin
       - image
@@ -358,6 +360,90 @@ slots:
     description: A spoken dialogue language included on this platform.
     pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$'
     multivalued: true
+    annotations:
+      datatype: string
+  gameAccessStage:
+    slot_uri: rezics:gameAccessStage
+    description: Cited access terms of this exact release. UTC days are inclusive. Invitations and entitlement stay with the provider.
+    pattern: '^(demo|playtest|early-access|full)$'
+    annotations:
+      datatype: string
+      qualifiers: startDate endDate gameEligibility gameApplicationsThrough gameApplicationUrl gameFeedbackUrl gameSaveTransfer
+  gameEligibility:
+    slot_uri: rezics:gameEligibility
+    description: The stated eligibility conditions or invitation rules for this release.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameApplicationsThrough:
+    slot_uri: rezics:gameApplicationsThrough
+    description: Last UTC day when this release accepts applications.
+    range: date
+    annotations:
+      datatype: time
+  gameApplicationUrl:
+    slot_uri: rezics:gameApplicationUrl
+    description: The provider's HTTPS sign-up page for this exact playtest.
+    range: uri
+    annotations:
+      datatype: url
+  gameFeedbackUrl:
+    slot_uri: rezics:gameFeedbackUrl
+    description: The provider's HTTPS page for feedback on this exact release.
+    range: uri
+    annotations:
+      datatype: url
+  gameSaveTransfer:
+    slot_uri: rezics:gameSaveTransfer
+    description: Published limits on transferring saves between this release and a named full version.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameDeviceTest:
+    slot_uri: rezics:gameDeviceTest
+    description: A cited report for one build and device on this platform, with a review deadline.
+    range: Concept
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      inverse: none
+      relation_order: name
+      qualifiers: gameDeviceName gameTestSource gameTestResult softwareVersion gameRequirementOperatingSystem gameRequirementGraphics gameController gameTextReadability gameAccessibility datePublished endDate
+  gameDeviceName:
+    slot_uri: rezics:gameDeviceName
+    description: The tested computer or handheld model.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameTestSource:
+    slot_uri: rezics:gameTestSource
+    description: The role claimed by the cited report.
+    pattern: '^(publisher|player|platform)$'
+    annotations:
+      datatype: string
+  gameTestResult:
+    slot_uri: rezics:gameTestResult
+    description: The reported result for this exact configuration.
+    pattern: '^(works|limited|fails)$'
+    annotations:
+      datatype: string
+  gameController:
+    slot_uri: rezics:gameController
+    description: The tested controller or input setup.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameTextReadability:
+    slot_uri: rezics:gameTextReadability
+    description: Observed text size or legibility at the tested screen resolution.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameAccessibility:
+    slot_uri: rezics:gameAccessibility
+    description: Accessibility options verified on this configuration.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
     annotations:
       datatype: string
   gameMinimumSystemRequirements:

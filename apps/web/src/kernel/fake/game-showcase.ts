@@ -37,6 +37,7 @@ import {
   gameReleaseCard,
   gameReleases,
   languageReleases,
+  gamePlaytests,
   gameSynopsisDocument,
   gameSynopsisId,
   trailerDocuments,
@@ -74,6 +75,7 @@ export type GameShowcaseState =
   | 'release-failure'
   | 'release-pages'
   | 'language-pages'
+  | 'playtests'
   | 'package-failure'
   | 'prerequisite-withdrawn'
   | 'release-withheld'
@@ -352,8 +354,12 @@ function collections() {
 }
 const subjectCollections = (id: string) => (collectionMembers.includes(id) ? collections() : []);
 function relationRows(id: string, property: string, inverse: boolean, locale: string) {
-  const directory = scenario === 'language-pages' && id === game.id && property === 'schema:exampleOfWork'
-    ? languageReleases : gameStorySubjects;
+  const directory =
+    scenario === 'language-pages' && id === game.id && property === 'schema:exampleOfWork'
+      ? languageReleases
+      : scenario === 'playtests'
+        ? [...gameStorySubjects, ...gamePlaytests]
+        : gameStorySubjects;
   return (inverse ? directory : [gameSubjectMap.get(id)!]).flatMap((owner) =>
     (owner.statements[property] ?? []).flatMap((assertion) => {
       if (assertion.value.type !== 'value' || typeof assertion.value.content !== 'string') return [];
