@@ -3255,7 +3255,7 @@ CREATE TABLE access.principal_assignment (
 );
 
 CREATE TABLE access.private_file (
-    native_scope text CHECK (native_scope IS NULL OR (kind='local-save' AND native_scope ~ '^[0-9a-f]{64}$')),
+    native_scope text CONSTRAINT private_file_native_scope_check CHECK (native_scope IS NULL OR (kind='local-save' AND native_scope ~ '^[0-9a-f]{64}$')),
     saved_at timestamp with time zone NOT NULL,
     source_device text NOT NULL CHECK (source_device ~ '^[0-9a-f]{12}$'),
     game_version text CHECK (length(game_version) BETWEEN 1 AND 128),
