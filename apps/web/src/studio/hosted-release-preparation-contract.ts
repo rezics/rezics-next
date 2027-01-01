@@ -13,6 +13,7 @@ export const releaseStartBody = v.strictObject({
 });
 export const releaseSelectionBatch = v.strictObject({
   batchId: hostedId,
+  expectedInputCount: count,
   occurrenceIds: v.pipe(v.array(hostedId), v.minLength(1), v.maxLength(512)),
 });
 const envelope = {
@@ -24,9 +25,15 @@ const envelope = {
 export const releaseRequest = v.variant('kind', [
   v.strictObject({ ...envelope, kind: v.literal('start'), body: releaseStartBody }),
   v.strictObject({ ...envelope, kind: v.literal('append'), body: releaseSelectionBatch }),
-  v.strictObject({ ...envelope, kind: v.literal('freeze'), body: v.strictObject({}) }),
+  v.strictObject({ ...envelope, kind: v.literal('freeze'), body: v.strictObject({ expectedInputCount: count }) }),
   v.strictObject({ ...envelope, kind: v.literal('advance'), body: v.strictObject({ stepId: hostedId }) }),
-  v.strictObject({ ...envelope, kind: v.literal('progress'), body: v.strictObject({}) }),
+  v.strictObject({
+    ...envelope,
+    kind: v.literal('progress'),
+    body: v.strictObject({
+      checkOccurrenceIds: v.exactOptional(v.pipe(v.array(hostedId), v.minLength(1), v.maxLength(20))),
+    }),
+  }),
   v.strictObject({ ...envelope, kind: v.literal('seal'), body: v.strictObject({}) }),
   v.strictObject({ ...envelope, kind: v.literal('cancel'), body: v.strictObject({}) }),
 ]);
@@ -54,6 +61,7 @@ const progressShape = v.strictObject({
     closureMissingCount: count,
     failure: v.nullable(v.string()),
   }),
+  savedOccurrenceIds: v.exactOptional(v.pipe(v.array(hostedId), v.maxLength(20))),
   batch: v.optional(
     v.strictObject({
       replayed: v.boolean(),

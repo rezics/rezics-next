@@ -30,6 +30,7 @@ export type BeginHostedPublicationStaging = HostedPublicationStagingLocator &
 export type AppendHostedPublicationSelection = HostedPublicationStagingLocator &
   Readonly<{
     batchId: string;
+    expectedInputCount?: string | undefined;
     occurrenceIds: readonly string[];
   }>;
 export type HostedPublicationStagingCheckpoint = Readonly<{

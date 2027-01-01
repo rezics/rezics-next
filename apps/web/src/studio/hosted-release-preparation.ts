@@ -8,7 +8,7 @@ import {
   type HostedOutlineWindowNative,
   type HostedOwnedBook,
 } from './hosted-contract';
-import type { StudioFailure } from './contract';
+import type { StudioFailure, StudioResult } from './contract';
 import { hostedOccurrenceId } from './hosted-structure';
 import {
   releaseReadiness,
@@ -51,6 +51,7 @@ export type ReleaseState =
       progress: ReleaseProgress | null;
       pending: ReleaseRequest | null;
       selection: ReleaseSelectionState | null;
+      changedSelection?: boolean;
       gamebook: { entryId: string | null; title?: string } | null;
       busy: boolean;
       running: boolean;
@@ -91,6 +92,7 @@ export class HostedReleasePreparationVisit {
   private request: AbortController | null = null;
   private selectionWindow: HostedReleaseSelectionWindow | null = null;
   private retired = false;
+  private afterBatch: 'prepare' | 'next' | null = null;
   private advanceRun: AbortController | null = null;
 
   constructor(private readonly options: Options) {
@@ -143,6 +145,7 @@ export class HostedReleasePreparationVisit {
     for (const listener of this.listeners) listener();
   }
   private closeSelection() {
+    this.afterBatch = null;
     this.selectionWindow?.dispose();
     this.selectionWindow = null;
   }
@@ -235,23 +238,37 @@ export class HostedReleasePreparationVisit {
   choosePlacement = (occurrenceId: string) => {
     if (this.collecting()) this.selectionWindow?.toggle(occurrenceId);
   };
+  parentTitle(id: string) {
+    return this.selectionWindow?.title(id);
+  }
   get selectionNavigation() {
     return this.selectionWindow?.navigation;
   }
   loadSelectionPage = async (direction: VersionMovement | 'retry') => {
     if (!this.idle() || this.state.kind !== 'active' || this.state.selection?.occurrenceIds.length) return;
     if (!this.collecting() && !(this.state.phase === 'review' && this.state.gamebook)) return;
-    if (direction === 'retry') await this.selectionWindow?.load();
+    if (
+      direction === 'retry' &&
+      this.collecting() &&
+      this.state.selection?.outline.kind === 'failed' &&
+      this.state.selection.outline.error.kind === 'stale'
+    ) {
+      this.closeSelection();
+      await this.readProgress();
+    } else if (direction === 'retry') await this.selectionWindow?.load();
     else await this.selectionWindow?.move(direction);
   };
-  appendSelection = async () => {
+  appendSelection = async (then: 'prepare' | 'next' | null = null) => {
     if (
       this.collecting() &&
       this.state.kind === 'active' &&
       this.state.selection?.outline.kind === 'ready' &&
       this.state.selection.occurrenceIds.length
-    )
+    ) {
+      if (then === 'prepare' && this.state.selection.missingParent) return;
+      this.afterBatch = then;
       await this.perform('append');
+    }
   };
   freezeSelection = async () => {
     if (
@@ -390,6 +407,58 @@ export class HostedReleasePreparationVisit {
     }
   }
 
+  private async savedChoices(
+    ids: string[],
+    known: ReadonlySet<string>,
+    signal: AbortSignal,
+  ): Promise<StudioResult<string[]>> {
+    const state = this.state;
+    if (state.kind !== 'active' || !this.current())
+      return { ok: false, error: { kind: 'denied', message: 'The visit ended.' } };
+    const current = state.progress;
+    if (!current || !ids.length || current.stage.inputCount === String(known.size))
+      return { ok: true, value: ids.filter((id) => known.has(id)) };
+    const read = await this.options.native.command(
+      {
+        kind: 'progress',
+        stageId: current.stageId,
+        catalogueId: current.catalogueId,
+        expectedMode: 'selection',
+        expectedViewer: state.owner.viewer,
+        idempotencyKey: crypto.randomUUID(),
+        body: { checkOccurrenceIds: ids },
+      },
+      signal,
+      this.options.csrfToken,
+    );
+    if (!read.ok) {
+      if (!signal.aborted && read.error.kind === 'denied') this.retire('denied');
+      return read;
+    }
+    const { stage, savedOccurrenceIds } = read.value;
+    if (
+      read.value.stageId !== current.stageId ||
+      read.value.catalogueId !== current.catalogueId ||
+      stage.state !== 'collecting' ||
+      stage.mode !== 'selection' ||
+      stage.inputVersion !== current.stage.inputVersion ||
+      stage.inputCount !== current.stage.inputCount ||
+      stage.sourceRevisionId !== current.stage.sourceRevisionId ||
+      stage.expectedHeadRevisionId !== current.stage.expectedHeadRevisionId ||
+      stage.expectedPublicationId !== current.stage.expectedPublicationId ||
+      stage.gamebookEntryId !== current.stage.gamebookEntryId
+    )
+      return { ok: false, error: { kind: 'stale', message: 'The saved selection changed.' } };
+    if (
+      !savedOccurrenceIds ||
+      new Set(savedOccurrenceIds).size !== savedOccurrenceIds.length ||
+      savedOccurrenceIds.some((id) => !ids.includes(id)) ||
+      BigInt(savedOccurrenceIds.length) > BigInt(stage.inputCount)
+    )
+      return { ok: false, error: { kind: 'unavailable', message: 'Saved choices could not be confirmed.' } };
+    return { ok: true, value: savedOccurrenceIds };
+  }
+
   private openWindow(native: HostedOutlineWindowNative, owner: HostedOwnedBook, revisionId: string) {
     const window: HostedReleaseSelectionWindow = new HostedReleaseSelectionWindow(
       native,
@@ -402,6 +471,7 @@ export class HostedReleasePreparationVisit {
         sourceRevisionId: null,
       },
       () => this.isCurrent() && this.selectionWindow === window,
+      (ids, known, signal) => this.savedChoices(ids, known, signal),
       (selection) => {
         if (this.state.kind === 'active' && this.selectionWindow === window) this.update({ ...this.state, selection });
       },
@@ -410,9 +480,10 @@ export class HostedReleasePreparationVisit {
     return window;
   }
 
-  private async perform(kind: ReleaseRequest['kind'] | 'retry') {
+  private async perform(kind: ReleaseRequest['kind'] | 'retry'): Promise<void> {
     if (!this.idle() || this.state.kind !== 'active') return;
     const state = this.state;
+    let follow: 'prepare' | 'next' | null = null;
     const request = new AbortController();
     this.request = request;
     this.update({ ...state, busy: true, error: null });
@@ -449,9 +520,13 @@ export class HostedReleasePreparationVisit {
               kind,
               body: {
                 batchId: await hostedOccurrenceId(catalogueId, key),
+                expectedInputCount: state.progress!.stage.inputCount,
                 occurrenceIds: [...state.selection!.occurrenceIds],
               },
             };
+            break;
+          case 'freeze':
+            command = { ...envelope, kind, body: { expectedInputCount: state.progress!.stage.inputCount } };
             break;
           case 'advance':
             command = { ...envelope, kind, body: { stepId: await hostedOccurrenceId(catalogueId, key) } };
@@ -501,6 +576,22 @@ export class HostedReleasePreparationVisit {
                 ? 'invalid'
                 : 'unavailable';
         if (phase !== 'unknown') this.closeSelection();
+        // A rejected batch or freeze did not change input. Read the same stage once,
+        // but never reuse the earlier instruction to finish it.
+        if (phase === 'stale' && active.progress && (frozen.kind === 'append' || frozen.kind === 'freeze')) {
+          this.request = null;
+          this.update({
+            ...active,
+            running: false,
+            busy: false,
+            phase: 'selecting',
+            selection: null,
+            pending: null,
+            changedSelection: true,
+          });
+          await this.perform('progress');
+          return;
+        }
         this.update({
           ...active,
           busy: false,
@@ -522,6 +613,23 @@ export class HostedReleasePreparationVisit {
           : readiness === 'advance'
             ? 'paused'
             : readiness;
+      if (phase === 'selecting' && frozen.kind === 'append' && this.afterBatch) {
+        const { batch, stage } = progress;
+        const before = state.progress?.stage;
+        // Never advance or close input on top of an intervening batch from another visit.
+        if (
+          before &&
+          batch &&
+          progress.stageId === state.stageId &&
+          batch.firstInputPosition === before.inputCount &&
+          batch.itemCount === frozen.body.occurrenceIds.length &&
+          batch.inputVersion === stage.inputVersion &&
+          BigInt(stage.inputVersion) === BigInt(before.inputVersion) + 1n &&
+          BigInt(stage.inputCount) === BigInt(before.inputCount) + BigInt(batch.itemCount)
+        )
+          follow = this.afterBatch;
+        this.afterBatch = null;
+      }
       if (phase !== 'paused') this.advanceRun = null;
       if (phase !== 'selecting') this.closeSelection();
       this.update({
@@ -531,7 +639,8 @@ export class HostedReleasePreparationVisit {
         pending: null,
         selection: phase === 'selecting' ? active.selection : null,
         busy: false,
-        running: this.advanceRun !== null,
+        running: this.advanceRun !== null || follow === 'prepare',
+        changedSelection: !!active.changedSelection && frozen.kind === 'progress' && phase === 'selecting',
         phase,
         error: null,
       });
@@ -539,7 +648,9 @@ export class HostedReleasePreparationVisit {
     } finally {
       if (this.request === request) this.request = null;
     }
-    await this.openSelection();
+    if (follow === 'prepare') await this.freezeSelection();
+    else if (follow === 'next') await this.loadSelectionPage('next');
+    else await this.openSelection();
   }
 
   /** Restart obtains fresh owner admission first; an unresolved command must be replayed before discarding it. */
@@ -575,6 +686,7 @@ export class HostedReleasePreparationVisit {
         ...state,
         owner: result.value,
         phase: 'review',
+        changedSelection: false,
         gamebook: null,
         stageId: null,
         mode: null,

@@ -665,7 +665,7 @@ test('a retained batch beyond the direct outline limit survives retry and source
   const { sent, agent } = transport(
     new Error('Disconnected'),
     json(200, { ...collecting, batch: { firstInputPosition: '0', inputVersion: '1', itemCount: 513, replayed: true } }),
-    json(200, collecting),
+    json(200, { ...collecting, savedOccurrenceIds: [batch.occurrenceIds[0]!] }),
     json(200, { ...collecting, stage: { ...collecting.stage, state: 'building' } }),
     json(200, partial),
     json(200, { ...retained, candidateReady: false, candidate: { ...retained.candidate, sealed: false } }),
@@ -680,9 +680,13 @@ test('a retained batch beyond the direct outline limit survives retry and source
   expect(await sent[0]!.json()).toEqual(await sent[1]!.json());
   expect(sent[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(batch.key));
   expect(sent[1]!.headers.get('idempotency-key')).toBe(JSON.stringify(batch.key));
+  expect(
+    await call('studio_release_progress', { ...where, checkOccurrenceIds: [duplicate], key: key() }),
+  ).toMatchObject({ savedOccurrenceIds: [duplicate] });
   expect(await call('studio_release_freeze', { ...where, inputCount: '513', key: key() })).toMatchObject({
     next: 'advance',
   });
+  expect(await sent[3]!.json()).toEqual({ expectedInputCount: '513' });
   expect(await call('studio_release_advance', { ...where, key: key() })).toMatchObject({
     selection: null,
     next: 'advance',

@@ -90,9 +90,11 @@ Review the work and edition before adding a reference in **Book opening** → **
    interrupted, keep the review open to retry the same operation.
 
 For a long book, use **Prepare the whole Book** and review the draft and release versions.
-Choose **Start whole-draft preparation** or **Choose chapters across draft pages**. For a
-selection, include every parent part and choose **Freeze stored selection**. Studio prepares
-the chosen content automatically. You can pause and resume without starting over. When ready,
+Choose **Start whole-draft preparation** or **Choose chapters across draft pages**.
+When choosing chapters, review the parent parts included with them. Add any missing parts
+from their draft pages. **Add and prepare selection** saves your last choices and starts
+preparation. Already saved everything? Choose **Prepare saved selection**.
+You can pause and resume without starting over. When ready,
 choose **Seal private candidate**. The current release stays public. Choose **Review release
 changes** to compare part names, positions and chapter versions. Each position counts parts
 and chapters from the start of the book. Match repeated titles by placement ID.

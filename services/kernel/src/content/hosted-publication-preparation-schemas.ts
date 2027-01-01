@@ -21,11 +21,31 @@ export function HostedPublicationPreparationStartSchema() {
   );
 }
 
+function reviewedCount() {
+  return t.String({ pattern: '^(0|[1-9][0-9]*)$', maxLength: 20 });
+}
+
+export function HostedPublicationPreparationFreezeSchema() {
+  return memoizedValue(HostedPublicationPreparationFreezeSchema, () =>
+    t.Object({ expectedInputCount: reviewedCount() }, closed),
+  );
+}
+
+export function HostedPublicationPreparationReadSchema() {
+  return memoizedValue(HostedPublicationPreparationReadSchema, () =>
+    t.Object(
+      { checkOccurrenceIds: t.Optional(t.Array(HostedIdSchema, { minItems: 1, maxItems: 20, uniqueItems: true })) },
+      closed,
+    ),
+  );
+}
+
 export function HostedPublicationPreparationBatchSchema() {
   return memoizedValue(HostedPublicationPreparationBatchSchema, () =>
     t.Object(
       {
         batchId: HostedIdSchema,
+        expectedInputCount: t.Optional(reviewedCount()),
         occurrenceIds: t.Array(HostedIdSchema, {
           minItems: 1,
           maxItems: HOSTED_PUBLICATION_STAGING_BATCH_LIMIT,
@@ -111,7 +131,7 @@ function candidate() {
   );
 }
 
-/** New progress adds only immutable source/publication IDs; optional binding fields keep older receipts replayable. */
+/** A collecting read can confirm a bounded subset of the caller's supplied outline page. */
 export function HostedPublicationPreparationProgressSchema() {
   return memoizedValue(HostedPublicationPreparationProgressSchema, () =>
     t.Object(
@@ -120,6 +140,7 @@ export function HostedPublicationPreparationProgressSchema() {
         stageId: HostedIdSchema,
         stage: staging(),
         batch: t.Optional(batch()),
+        savedOccurrenceIds: t.Optional(t.Array(HostedIdSchema, { maxItems: 20, uniqueItems: true })),
         candidate: t.Union([candidate(), t.Null()]),
         candidateReady: t.Boolean(),
       },

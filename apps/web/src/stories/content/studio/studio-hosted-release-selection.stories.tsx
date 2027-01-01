@@ -13,7 +13,7 @@ import { releaseSelectionCopy } from '../../../studio/hosted-release-selection-c
 import { HostedReleasePreparationView } from '../../../studio/hosted-release-preparation-view';
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
-type Scenario = 'two-pages' | 'lost-batch' | 'resume';
+type Scenario = 'two-pages' | 'lost-batch' | 'resume' | 'changed';
 const owner: HostedOwnedBook = {
   viewer: { accountId: id(10), authnEpoch: 1 },
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
@@ -47,6 +47,9 @@ async function prepare(scenario: Scenario, locale: Locale) {
       csrfReady: true,
     }),
   };
+  const chosen = new Set<string>(scenario === 'resume' ? [id(60)] : []);
+  let sealed = false;
+  let mode: 'whole' | 'selection' = 'selection';
   let inputCount = scenario === 'resume' ? 1 : 0;
   let inputVersion = scenario === 'resume' ? 1 : 0;
   let stageState: ReleaseProgress['stage']['state'] = 'collecting';
@@ -58,7 +61,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
     stageId,
     stage: {
       locator: { catalogueId: id(1), stageId },
-      mode: 'selection',
+      mode,
       ...(gamebookEntryId ? { gamebookEntryId } : {}),
       state: stageState,
       sourceRevisionId: id(4),
@@ -67,7 +70,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
       inputVersion: String(inputVersion),
       inputCount: String(inputCount),
       settledInputCount: stageState === 'sealed' ? String(inputCount) : '0',
-      candidateCount: stageState === 'sealed' ? String(inputCount) : '0',
+      candidateCount: stageState === 'sealed' ? String(chosen.size) : '0',
       sourceFrontier: '-1',
       sourceExhausted: stageState === 'sealed',
       closureFrontier: '-1',
@@ -80,15 +83,15 @@ async function prepare(scenario: Scenario, locale: Locale) {
         ? {
             candidateId: id(30),
             generationId: id(31),
-            afterSourceOrder: String(inputCount - 1),
-            placementCount: String(inputCount),
+            afterSourceOrder: String(chosen.size - 1),
+            placementCount: String(chosen.size),
             rootCount: '1',
-            chapterCount: String(inputCount - 1),
+            chapterCount: String(chosen.size - 1),
             coverageComplete: true,
-            sealed: false,
+            sealed,
           }
         : null,
-    candidateReady: false,
+    candidateReady: sealed,
   });
   const visit = new HostedReleasePreparationVisit({
     owner,
@@ -132,20 +135,47 @@ async function prepare(scenario: Scenario, locale: Locale) {
     native: {
       readOwn: async () => ({ ok: true, value: owner }),
       command: async (input) => {
+        if (scenario === 'changed' && input.kind === 'append' && !inputCount) {
+          // A second visit has just saved the visible parent.
+          inputCount = inputVersion = 1;
+          chosen.add(id(60));
+        }
         const retained = receipts.get(input.idempotencyKey);
         if (retained) return { ok: true, value: retained };
         if (input.kind === 'start') {
           gamebookEntryId = input.body.gamebookEntryId;
           inputCount = 0;
           inputVersion = 0;
-          stageState = 'collecting';
+          mode = input.body.mode;
+          stageState = mode === 'whole' ? 'building' : 'collecting';
+          sealed = false;
+          chosen.clear();
+          if (mode === 'whole') {
+            chosen.add(id(60));
+            chosen.add(id(61));
+          }
         }
+        if (input.kind === 'progress' && input.body.checkOccurrenceIds)
+          return {
+            ok: true,
+            value: {
+              ...progress(input.stageId),
+              savedOccurrenceIds: input.body.checkOccurrenceIds.filter((id) => chosen.has(id)),
+            },
+          };
+        if (
+          (input.kind === 'append' || input.kind === 'freeze') &&
+          input.body.expectedInputCount !== String(inputCount)
+        )
+          return { ok: false, error: { kind: 'stale', message: 'Changed selection.' } };
         if (input.kind === 'freeze') stageState = 'building';
         if (input.kind === 'advance') stageState = 'sealed';
+        if (input.kind === 'seal') sealed = true;
         if (input.kind === 'cancel') stageState = 'cancelled';
         let value: ReleaseProgress;
         if (input.kind === 'append') {
           const firstInputPosition = String(inputCount);
+          for (const id of input.body.occurrenceIds) chosen.add(id);
           inputCount += input.body.occurrenceIds.length;
           inputVersion += 1;
           value = {
@@ -171,7 +201,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
   if (scenario === 'lost-batch') {
     await visit.start('selection');
     visit.choosePlacement(id(60));
-    await visit.appendSelection();
+    await visit.appendSelection('next');
   }
   if (scenario === 'resume') await visit.readProgress();
   return visit;
@@ -212,7 +242,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'An admitted author selects explicit placements on two exact draft pages, acknowledges native counts and freezes input. Resume recovers the same stage and exact draft after reload; the lost-batch case retries the exact original batch. The published release stays current.',
+          'Choose a chapter and review the required parent from the previous draft page. After reload, saved choices stay checked. An interrupted batch keeps its exact retry. The published release stays current.',
       },
     },
   },
@@ -224,6 +254,11 @@ export const GamebookAcrossPages: Story = {
   args: { scenario: 'two-pages' },
   tags: ['!interaction'],
 };
+export const ConcurrentSelection: Story = {
+  name: 'Selection changed in another window',
+  args: { scenario: 'changed' },
+  tags: ['!interaction'],
+};
 export const TwoPagesThenFreeze: Story = {
   name: 'Confirm chapters across pages',
   args: { scenario: 'two-pages' },
@@ -231,8 +266,7 @@ export const TwoPagesThenFreeze: Story = {
     const canvas = within(canvasElement);
     const selection = releaseSelectionCopy[getLocale()];
     await userEvent.click(await canvas.findByRole('button', { name: selection.start }));
-    await userEvent.click(await canvas.findByRole('checkbox', { name: /Northern coast/ }));
-    await userEvent.click(canvas.getByRole('button', { name: selection.add }));
+    await expect(canvas.queryByRole('button', { name: selection.finish })).toBeNull();
     await userEvent.click(
       await canvas.findByRole('button', {
         name: (name) => name.includes(m.library_window_number({ page: 2 })) && name.includes(selection.page),
@@ -240,9 +274,12 @@ export const TwoPagesThenFreeze: Story = {
     );
     await expect(await canvas.findByText('fr', { exact: true })).toBeVisible();
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Tide pools/ }));
-    await userEvent.click(canvas.getByRole('button', { name: selection.add }));
-    await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
-    await expect(await canvas.findByText(selection.frozen)).toBeVisible();
+    await expect(canvas.getByText(selection.required)).toBeVisible();
+    await expect(
+      within(canvas.getByRole('status', { name: selection.required })).getByText('Northern coast', { exact: true }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: selection.finish }));
+    await expect(await canvas.findByRole('button', { name: releaseCopy[getLocale()].seal })).toBeVisible();
     await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
     await expect(canvas.queryByRole('checkbox')).toBeNull();
   },
@@ -255,18 +292,12 @@ export const LostBatchThenFreeze: Story = {
     const copy = releaseCopy[getLocale()];
     const selection = releaseSelectionCopy[getLocale()];
     await expect(await canvas.findByText(selection.pending)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: selection.freeze })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: selection.freeze })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: copy.retry }));
-    await userEvent.click(
-      await canvas.findByRole('button', {
-        name: (name) => name.includes(m.library_window_number({ page: 2 })) && name.includes(selection.page),
-      }),
-    );
     await expect(await canvas.findByText('fr', { exact: true })).toBeVisible();
     await userEvent.click(await canvas.findByRole('checkbox', { name: /Tide pools/ }));
-    await userEvent.click(canvas.getByRole('button', { name: selection.add }));
-    await userEvent.click(await canvas.findByRole('button', { name: selection.freeze }));
-    await expect(await canvas.findByText(selection.frozen)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: selection.finish }));
+    await expect(await canvas.findByRole('button', { name: releaseCopy[getLocale()].seal })).toBeVisible();
     await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
   },
 };
@@ -279,16 +310,19 @@ export const ResumeSameDraftAfterReload: Story = {
     const selection = releaseSelectionCopy[getLocale()];
     const section = await canvas.findByRole('region', { name: selection.heading });
     await expect(within(section).getByText('1', { exact: true, selector: 'dd' })).toBeVisible();
-    await expect(within(section).getByText(selection.choices, { exact: false })).toBeVisible();
+    const parent = within(section).getByRole('checkbox', { name: /Northern coast/ });
+    await expect(parent).toBeChecked();
+    await expect(parent).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(
       await within(section).findByRole('button', {
         name: (name) => name.includes(m.library_window_number({ page: 2 })) && name.includes(selection.page),
       }),
     );
     await userEvent.click(await within(section).findByRole('checkbox', { name: /Tide pools/ }));
+    await expect(within(section).queryByText(selection.required)).toBeNull();
     await userEvent.click(within(section).getByRole('button', { name: selection.add }));
+    await expect(await within(section).findByText('2', { exact: true, selector: 'dd' })).toBeVisible();
     await userEvent.click(await within(section).findByRole('button', { name: selection.freeze }));
-    await expect(within(section).getByText(selection.frozen)).toBeVisible();
-    await expect(within(section).getByText('2', { exact: true, selector: 'dd' })).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: releaseCopy[getLocale()].seal })).toBeVisible();
   },
 };

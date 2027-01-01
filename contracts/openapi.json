@@ -178952,6 +178952,15 @@
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
                     },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
                     "stage": {
                       "additionalProperties": false,
                       "properties": {
@@ -179360,6 +179369,11 @@
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                     "type": "string"
                   },
+                  "expectedInputCount": {
+                    "maxLength": 20,
+                    "pattern": "^(0|[1-9][0-9]*)$",
+                    "type": "string"
+                  },
                   "occurrenceIds": {
                     "items": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -179466,6 +179480,15 @@
                     "catalogueId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
+                    },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
                     },
                     "stage": {
                       "additionalProperties": false,
@@ -179791,6 +179814,15 @@
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
                     },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
                     "stage": {
                       "additionalProperties": false,
                       "properties": {
@@ -180020,8 +180052,16 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
-                "properties": {},
-                "required": [],
+                "properties": {
+                  "expectedInputCount": {
+                    "maxLength": 20,
+                    "pattern": "^(0|[1-9][0-9]*)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expectedInputCount"
+                ],
                 "type": "object"
               }
             }
@@ -180114,6 +180154,15 @@
                     "catalogueId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
+                    },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
                     },
                     "stage": {
                       "additionalProperties": false,
@@ -180344,7 +180393,18 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
-                "properties": {},
+                "properties": {
+                  "checkOccurrenceIds": {
+                    "items": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
                 "required": [],
                 "type": "object"
               }
@@ -180438,6 +180498,15 @@
                     "catalogueId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
+                    },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
                     },
                     "stage": {
                       "additionalProperties": false,
@@ -180762,6 +180831,15 @@
                     "catalogueId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
+                    },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
                     },
                     "stage": {
                       "additionalProperties": false,
@@ -181905,6 +181983,15 @@
                     "catalogueId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
+                    },
+                    "savedOccurrenceIds": {
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                      "uniqueItems": true
                     },
                     "stage": {
                       "additionalProperties": false,

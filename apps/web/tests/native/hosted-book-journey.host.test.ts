@@ -1121,7 +1121,7 @@ function selectedPlacements(page: Page) {
 function acknowledgedSelectionInputs(selection: Locator, count: 0 | 1) {
   return selection
     .locator('dt')
-    .filter({ hasText: /^Acknowledged inputs$/u })
+    .filter({ hasText: /^Saved choices$/u })
     .locator('xpath=following-sibling::dd[1]')
     .filter({ hasText: new RegExp(`^${count}$`, 'u') });
 }
@@ -1138,7 +1138,7 @@ async function acknowledgeSelectedChapter(
   await checkbox.click();
   expect(await checkbox.isChecked()).toBe(true);
   expect(await selection.getByRole('checkbox', { checked: true }).count()).toBe(1);
-  await selection.getByRole('button', { name: 'Add checked placements from this page', exact: true }).click();
+  await selection.getByRole('button', { name: /^Save and keep choosing$|^Add and go to next page$/u }).click();
   await acknowledgedSelectionInputs(selection, 1).waitFor({ state: 'visible' });
 }
 
@@ -1160,7 +1160,7 @@ async function inspectSealedBook(page: Page, preparation: BookPreparation) {
 }
 
 async function sealSelectedBookPreparation(page: Page, preparation: BookPreparation) {
-  await selectedPlacements(page).getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
+  await selectedPlacements(page).getByRole('button', { name: 'Prepare saved selection', exact: true }).click();
   await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click({ timeout: 120_000 });
   const activation = preparedActivation(page);
   await activation

@@ -23,10 +23,10 @@ Keep each command’s exact body and `Idempotency-Key` until acknowledged.
 
 | Suffix | Action |
 | --- | --- |
-| `:appendSelectionBatch` | In `selection` mode, submit `batchId` and 1–1,024 `occurrenceIds` per batch. Include every ancestor explicitly. |
-| `:freezeSelection` | Close this selection input. Changes need another stage. A deliberately frozen empty selection means withdrawal. |
+| `:appendSelectionBatch` | In `selection` mode, submit `batchId` and 1–1,024 `occurrenceIds` per batch. Include every ancestor explicitly. Supply `expectedInputCount` when adding to a reviewed selection. |
+| `:freezeSelection` | Close input at the required decimal `expectedInputCount`. A deliberately frozen empty selection means withdrawal. |
 | `:advance` | Submit a new `stepId` per step. Continue through source and candidate phases until `candidate.coverageComplete`. |
-| `:progress` | Inspect retained counts, source binding and optional candidate. It cannot allocate, advance or seal a candidate. |
+| `:progress` | Inspect counts, source binding and candidate. While collecting, pass up to 20 distinct `checkOccurrenceIds` to receive only the corresponding `savedOccurrenceIds`. |
 | `:seal` | Finish a fully covered candidate. Check `candidateReady` before review or activation. |
 | `:cancel` | End preparation without changing a publication already committed. |
 
@@ -41,6 +41,11 @@ In an isolated 40-sample interleaved comparison on fresh empty selection stages,
 reached 29.22 ms. These figures exclude settlement, candidate building and activation.
 [Staging cases](../../test/content/hosted-publication-staging.test.ts) cover input beyond
 the direct limit, rollback and source order.
+
+A visible page can recover saved choices through bounded identity-index probes under the admitted
+stage lock. Progress does not enumerate input or advance the stage. Input is append-only. A guarded
+append and every freeze compare the reviewed count under that lock before new work. If the count
+changed, read fresh progress and review the selection. Exact replay still returns its original receipt.
 
 ## Build and seal
 

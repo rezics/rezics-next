@@ -198,13 +198,21 @@ export function studioReleaseTools(context: AgentContext) {
       'studio_release_append',
       'Add one batch of distinct occurrence IDs to this selection. Include all ancestors once across batches. Order comes from the pinned outline. Keep this exact batch and key until acknowledged.',
       t.Object(
-        { ...locator, key: id, occurrenceIds: t.Array(hostedId, { minItems: 1, maxItems: 1024, uniqueItems: true }) },
+        {
+          ...locator,
+          key: id,
+          expectedInputCount: t.Optional(count),
+          occurrenceIds: t.Array(hostedId, { minItems: 1, maxItems: 1024, uniqueItems: true }),
+        },
         closed,
       ),
-      async ({ key, occurrenceIds: ids, ...where }) => {
+      async ({ key, occurrenceIds: ids, expectedInputCount, ...where }) => {
         const occurrenceIds = [...ids];
         const batchId = await hostedOccurrenceId(where.catalogueId, key);
-        const response = await stage(where).$appendSelectionBatch.post({ batchId, occurrenceIds }, command(key));
+        const response = await stage(where).$appendSelectionBatch.post(
+          { batchId, occurrenceIds, ...(expectedInputCount === undefined ? {} : { expectedInputCount }) },
+          command(key),
+        );
         const saved = preparation(response, where);
         requireReceipt(
           saved.stage.mode === 'selection' &&
@@ -221,21 +229,16 @@ export function studioReleaseTools(context: AgentContext) {
       'Close input on this nonempty selection only after reconciling all batches. Use the exact decimal inputCount. To change the selection prepare a new stage.',
       t.Object({ ...locator, key: id, inputCount: t.String({ pattern: '^[1-9][0-9]*$', maxLength: 20 }) }, closed),
       async ({ key, inputCount, ...where }) => {
-        const current = await progress(where, 'studio.freeze.' + key);
-        requireSelection(current.stage.mode === 'selection' && current.stage.inputCount === inputCount);
-        const saved = preparation(await stage(where).$freezeSelection.post({}, command(key)), where);
-        requireReceipt(saved.stage.mode === 'selection');
-        if (saved.stage.inputCount !== inputCount)
-          throw new AgentError('More input arrived before the freeze. Review the stage and start a new selection.', {
-            code: 'selection_changed',
-            effect_status: 'applied',
-            next: 'review_state',
-          });
+        const saved = preparation(
+          await stage(where).$freezeSelection.post({ expectedInputCount: inputCount }, command(key)),
+          where,
+        );
+        requireReceipt(saved.stage.mode === 'selection' && saved.stage.inputCount === inputCount);
         return saved;
       },
       {
         access: 'draft',
-        operations: ['hosted_catalogue.prepare_release_progress', 'hosted_catalogue.prepare_release_freeze_selection'],
+        operations: ['hosted_catalogue.prepare_release_freeze_selection'],
       },
     ),
     tool(
@@ -251,9 +254,27 @@ export function studioReleaseTools(context: AgentContext) {
     ),
     tool(
       'studio_release_progress',
-      'Recover one retained private stage by ID. Use a fresh key for a fresh observation. This command may record expiry and never advances or publishes.',
-      stageCommand,
-      ({ key, ...where }) => progress(where, key),
+      'Inspect private preparation. Optionally check at most 20 visible occurrence IDs before adding only unsaved choices with the observed expectedInputCount. Use a fresh key per read. Can record expiry but never advances or publishes.',
+      t.Object(
+        {
+          ...locator,
+          key: id,
+          checkOccurrenceIds: t.Optional(t.Array(hostedId, { minItems: 1, maxItems: 20, uniqueItems: true })),
+        },
+        closed,
+      ),
+      async ({ key, checkOccurrenceIds, ...where }) => {
+        if (!checkOccurrenceIds) return progress(where, key);
+        const ids = [...checkOccurrenceIds];
+        const saved = preparation(await stage(where).$progress.post({ checkOccurrenceIds: ids }, command(key)), where);
+        if (saved.stage.state === 'collecting')
+          requireReceipt(
+            Array.isArray(saved.savedOccurrenceIds) &&
+              saved.savedOccurrenceIds.length <= ids.length &&
+              saved.savedOccurrenceIds.every((id) => ids.includes(id)),
+          );
+        return saved;
+      },
       { access: 'draft', operations: ['hosted_catalogue.prepare_release_progress'] },
     ),
     tool(

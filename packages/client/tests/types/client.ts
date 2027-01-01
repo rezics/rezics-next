@@ -114,7 +114,8 @@ export async function publicationPreparations(client: KernelClient) {
     options,
   );
   await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [ID] }, options);
-  await stage.$freezeSelection.post({}, options);
+  await stage.$progress.post({ checkOccurrenceIds: [ID] }, options);
+  await stage.$freezeSelection.post({ expectedInputCount: '1' }, options);
   await stage.$advance.post({ stepId: ID }, options);
   await stage.$progress.post({}, options);
   await stage.$cancel.post({}, options);

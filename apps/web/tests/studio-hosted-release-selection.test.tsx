@@ -243,10 +243,10 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     });
     await act(async () => visit.freezeSelection());
     expect(calls).toHaveLength(1);
-    expect(getByRole(container, 'button', { name: copy.freeze }).hasAttribute('disabled')).toBe(true);
+    expect(queryByRole(container, 'button', { name: copy.freeze })).toBeNull();
     await act(async () => user.click(getByRole(container, 'checkbox', { name: /Northern coast/ })));
     await act(async () => {
-      getByRole(container, 'button', { name: copy.add }).click();
+      getByRole(container, 'button', { name: copy.next }).click();
       await waitFor(() =>
         expect(visit.snapshot()).toMatchObject({
           phase: 'unknown',
@@ -267,14 +267,13 @@ test('author adds two exact pages, replays the identical lost batch and explicit
       await waitFor(() =>
         expect(visit.snapshot()).toMatchObject({
           phase: 'selecting',
-          selection: { occurrenceIds: [] },
+          selection: { occurrenceIds: [], outline: { kind: 'ready', cursor: 'exact-page-two' } },
           progress: { stage: { inputCount: '1' } },
         }),
       );
     });
     expect(calls[2]).toEqual(calls[1]);
     expect(String(calls[1]!.body.batchId).slice(24, 28)).toBe('12ab');
-    await act(async () => getByRole(container, 'button', { name: /Next · Page 2 · Exact draft outline page/ }).click());
     expect(queryByRole(container, 'checkbox', { name: /Northern coast/ })).toBeNull();
     expect(getByText(container, copy.languageScope)).toBeDefined();
     const chapter = getByRole(container, 'checkbox', { name: /Tide pools/ });
@@ -312,7 +311,7 @@ test('author adds two exact pages, replays the identical lost batch and explicit
       await waitFor(() => expect(visit.snapshot()).toMatchObject({ phase: 'paused', running: false, selection: null }));
     });
     expect(calls.at(-2)!.url).toEndWith(':freezeSelection');
-    expect(calls.at(-2)!.body).toEqual({});
+    expect(calls.at(-2)!.body).toEqual({ expectedInputCount: '3' });
     // A repeated building checkpoint must not keep starting new steps.
     expect(calls.at(-1)!.url).toEndWith(':advance');
     expect(queryByRole(container, 'checkbox')).toBeNull();
@@ -355,8 +354,10 @@ test('locator-only resume keeps native counts, freezes retained input and explai
           '9007199254740993',
           input.kind === 'advance' ? 'failed' : input.kind === 'freeze' ? 'building' : 'collecting',
         );
+        if (input.kind === 'progress' && input.body.checkOccurrenceIds) value.savedOccurrenceIds = [];
         if (input.kind === 'advance') {
           value.stage.failure = 'missing_ancestor';
+
           value.stage.closureMissingCount = '1';
         }
         return { ok: true, value };
@@ -382,8 +383,9 @@ test('locator-only resume keeps native counts, freezes retained input and explai
     );
     await act(async () => visit.freezeSelection());
     expect(getByRole(container, 'alert').textContent).toBe(releaseSelectionCopy.en.missing);
-    expect(commands.map((input) => input.kind)).toEqual(['progress', 'freeze', 'advance']);
-    expect(commands[1]).toMatchObject({ expectedMode: 'selection' });
+    expect(commands.map((input) => input.kind)).toEqual(['progress', 'progress', 'freeze', 'advance']);
+    expect(commands[1]).toMatchObject({ expectedMode: 'selection', body: { checkOccurrenceIds: [id(60)] } });
+    expect(commands[2]).toMatchObject({ body: { expectedInputCount: '9007199254740993' } });
     expect(queryByRole(container, 'button', { name: releaseCopy.en.seal })).toBeNull();
     currentOwner = { ...owner, item: { ...owner.item, headRevisionId: id(9) } };
     await act(async () => visit.refreshReview());
@@ -427,6 +429,14 @@ test('reload resumes the same selected stage and adds another exact outline page
           },
         };
       }
+      if (input.kind === 'progress' && input.body.checkOccurrenceIds)
+        return {
+          ok: true,
+          value: {
+            ...progress(stageId, String(inputCount)),
+            savedOccurrenceIds: input.body.checkOccurrenceIds.filter((idValue) => idValue === id(60)),
+          },
+        };
       if (input.kind === 'freeze' || input.kind === 'advance')
         return { ok: true, value: progress(stageId, String(inputCount), 'building') };
       return { ok: true, value: progress(stageId, String(inputCount)) };
@@ -475,13 +485,21 @@ test('reload resumes the same selected stage and adds another exact outline page
       },
       expect.any(AbortSignal),
     );
+    resumed.choosePlacement(id(60));
+    expect(resumed.snapshot()).toMatchObject({ selection: { occurrenceIds: [], saved: [id(60)] } });
     await resumed.loadSelectionPage('next');
+    resumed.choosePlacement(id(61));
+    expect(resumed.snapshot()).toMatchObject({
+      selection: { required: [], occurrenceIds: [id(61)] },
+    });
+    resumed.choosePlacement(id(61));
+    expect(resumed.snapshot()).toMatchObject({ selection: { required: [], occurrenceIds: [] } });
     resumed.choosePlacement(id(61));
     await resumed.appendSelection();
     expect(commands.at(-1)).toMatchObject({
       kind: 'append',
       stageId: retainedStageId,
-      body: { occurrenceIds: [id(61)] },
+      body: { occurrenceIds: [id(61)], expectedInputCount: '1' },
     });
     await resumed.freezeSelection();
     expect(inputCount).toBe(2);
@@ -540,7 +558,7 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
     expectedViewer: owner.viewer,
     expectedMode: 'selection',
     idempotencyKey: crypto.randomUUID(),
-    body: { batchId: id(50), occurrenceIds: [id(61)] },
+    body: { batchId: id(50), expectedInputCount: '0', occurrenceIds: [id(61)] },
   };
   expect(v.is(releaseRequest, request)).toBe(true);
   const good = {

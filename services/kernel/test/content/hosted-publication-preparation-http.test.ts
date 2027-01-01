@@ -333,8 +333,26 @@ test('Freeze emits once for the first input version and not for exact or fresh-k
   expect(appended.status).toBe(200);
 
   const eventsBeforeFreeze = await preparationEventCount(book.catalogueId);
+  const saved = await f.native.call('POST', `${stagePath}:progress`, {
+    checkOccurrenceIds: [book.rootPart, book.publicChapter],
+  });
+  expect(saved.status).toBe(200);
+  expect(saved.value.savedOccurrenceIds).toEqual([book.publicChapter]);
+  const changed = await f.native.call('POST', `${stagePath}:appendSelectionBatch`, {
+    batchId: book.newId(),
+    occurrenceIds: [book.rootPart],
+    expectedInputCount: '0',
+  });
+  expect(changed.status).toBe(412);
+  expect((await f.native.call('POST', `${stagePath}:freezeSelection`, { expectedInputCount: '0' })).status).toBe(412);
+  expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeFreeze);
   const freezeKey = crypto.randomUUID();
-  const frozen = await f.native.call('POST', `${stagePath}:freezeSelection`, {}, { key: freezeKey });
+  const frozen = await f.native.call(
+    'POST',
+    `${stagePath}:freezeSelection`,
+    { expectedInputCount: '1' },
+    { key: freezeKey },
+  );
   expect(frozen.status).toBe(200);
   expect(frozen.value).toMatchObject({
     catalogueId: book.catalogueId,
@@ -345,11 +363,21 @@ test('Freeze emits once for the first input version and not for exact or fresh-k
   });
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeFreeze + 1);
 
-  const replayed = await f.native.call('POST', `${stagePath}:freezeSelection`, {}, { key: freezeKey });
+  const replayed = await f.native.call(
+    'POST',
+    `${stagePath}:freezeSelection`,
+    { expectedInputCount: '1' },
+    { key: freezeKey },
+  );
   expect(replayed.status).toBe(200);
   expect(replayed.value).toEqual(frozen.value);
 
-  const freshKeyRetry = await f.native.call('POST', `${stagePath}:freezeSelection`, {}, { key: crypto.randomUUID() });
+  const freshKeyRetry = await f.native.call(
+    'POST',
+    `${stagePath}:freezeSelection`,
+    { expectedInputCount: '1' },
+    { key: crypto.randomUUID() },
+  );
   expect(freshKeyRetry.status).toBe(200);
   expect(freshKeyRetry.value).toEqual(frozen.value);
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeFreeze + 1);
@@ -628,7 +656,12 @@ test('mounted whole and nested selection builds complete private candidates with
   });
   expect(secondBatch.status).toBe(200);
   const freezeKey = crypto.randomUUID();
-  const frozen = await f.native.call('POST', `${selectedStage}:freezeSelection`, {}, { key: freezeKey });
+  const frozen = await f.native.call(
+    'POST',
+    `${selectedStage}:freezeSelection`,
+    { expectedInputCount: '3' },
+    { key: freezeKey },
+  );
   expect(frozen.status).toBe(200);
   expect(frozen.value.stage).toMatchObject({ state: 'building', inputCount: '3' });
 
@@ -676,7 +709,12 @@ test('mounted whole and nested selection builds complete private candidates with
     target: book.target,
   });
   expect(revisedDraft.status).toBe(200);
-  const frozenNoOp = await f.native.call('POST', `${selectedStage}:freezeSelection`, {}, { key: crypto.randomUUID() });
+  const frozenNoOp = await f.native.call(
+    'POST',
+    `${selectedStage}:freezeSelection`,
+    { expectedInputCount: '3' },
+    { key: crypto.randomUUID() },
+  );
   expect(frozenNoOp.status).toBe(200);
   expect(frozenNoOp.value.stage.state).toBe('sealed');
 
@@ -701,7 +739,12 @@ test('mounted whole and nested selection builds complete private candidates with
   expect(replayedBatch.value).toEqual(firstBatch.value);
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeExpiryReplay + 1);
   const eventsBeforeFreezeReplay = await preparationEventCount(book.catalogueId);
-  const replayedFreeze = await f.native.call('POST', `${selectedStage}:freezeSelection`, {}, { key: freezeKey });
+  const replayedFreeze = await f.native.call(
+    'POST',
+    `${selectedStage}:freezeSelection`,
+    { expectedInputCount: '3' },
+    { key: freezeKey },
+  );
   expect(replayedFreeze.status).toBe(200);
   expect(replayedFreeze.value).toEqual(frozen.value);
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeFreezeReplay);
@@ -771,7 +814,7 @@ test('selection progress exposes only its pinned binding and rejects new batches
     occurrenceIds: [draftBook.childPart],
   });
   expect(blockedDraftBatch.status).toBe(412);
-  const blockedDraftFreeze = await f.native.call('POST', `${draftStage}:freezeSelection`, {});
+  const blockedDraftFreeze = await f.native.call('POST', `${draftStage}:freezeSelection`, { expectedInputCount: '1' });
   expect(blockedDraftFreeze.status).toBe(412);
   const draftProgress = await f.native.call('POST', `${draftStage}:progress`, {});
   expect(draftProgress.value.stage).toMatchObject({
@@ -816,7 +859,9 @@ test('selection progress exposes only its pinned binding and rejects new batches
     occurrenceIds: [releaseBook.rootPart],
   });
   expect(blockedReleaseBatch.status).toBe(412);
-  const blockedReleaseFreeze = await f.native.call('POST', `${releaseStage}:freezeSelection`, {});
+  const blockedReleaseFreeze = await f.native.call('POST', `${releaseStage}:freezeSelection`, {
+    expectedInputCount: '1',
+  });
   expect(blockedReleaseFreeze.status).toBe(412);
   const releaseProgress = await f.native.call('POST', `${releaseStage}:progress`, {});
   expect(releaseProgress.value.stage).toMatchObject({
@@ -894,7 +939,7 @@ test('first publication prepares only the selected private root and its exact la
       200,
     );
     expect(batch.stage.inputCount).toBe('1');
-    const frozen = await f.native.command(`${stagePath}:freezeSelection`, {}, 200);
+    const frozen = await f.native.command(`${stagePath}:freezeSelection`, { expectedInputCount: '1' }, 200);
     expect(frozen.stage).toMatchObject({ state: 'building', inputVersion: '1' });
     return stagePath;
   };
@@ -1134,7 +1179,7 @@ test('sealed comparison reviews an exact language removal, replacement and addit
     { batchId: newId(), occurrenceIds: [...occurrenceIds, added] },
     200,
   );
-  await f.native.command(`${stage}:freezeSelection`, {}, 200);
+  await f.native.command(`${stage}:freezeSelection`, { expectedInputCount: String(occurrenceIds.length + 1) }, 200);
   for (let page = 0; !preparation.candidate?.coverageComplete; page++) {
     expect(page).toBeLessThan(10);
     preparation = await f.native.command(`${stage}:advance`, { stepId: newId() }, 200);
@@ -1234,7 +1279,13 @@ test('selection advance replays acknowledged steps and fences stale settlement a
         })
       ).status,
     ).toBe(200);
-    expect((await f.native.call('POST', `${stagePath}:freezeSelection`, {})).status).toBe(200);
+    expect(
+      (
+        await f.native.call('POST', `${stagePath}:freezeSelection`, {
+          expectedInputCount: String(occurrenceIds.length),
+        })
+      ).status,
+    ).toBe(200);
     return { stageId, stagePath };
   };
   const stepTotals = async (book: Awaited<ReturnType<typeof newBook>>, stageId: string) =>
@@ -1465,7 +1516,9 @@ test('mounted boundary rejects malformed batches and non-authors; cancel and sta
     occurrenceIds: [book.rootPart, book.rootPart, unknown],
   });
   expect(duplicateBatch.status).toBe(200);
-  expect((await f.native.call('POST', `${duplicatePath}:freezeSelection`, {})).status).toBe(200);
+  expect((await f.native.call('POST', `${duplicatePath}:freezeSelection`, { expectedInputCount: '3' })).status).toBe(
+    200,
+  );
   const failed = await f.native.call('POST', `${duplicatePath}:advance`, { stepId: book.newId() });
   expect(failed.status).toBe(200);
   expect(failed.value.stage).toMatchObject({ state: 'failed', failure: 'selection_invalid' });

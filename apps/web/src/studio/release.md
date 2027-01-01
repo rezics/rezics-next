@@ -143,20 +143,24 @@ under current admission. Activation remains a separate outcome.
 
 ### Selected release preparation
 
-Selected release preparation uses the same lifecycle with one exact draft outline window and one pending
-page batch. Each batch keeps its routed ID, idempotency key and exact operands until acknowledged; an unknown append
-must resolve before navigation, new choices or freeze. Only native counts describe retained input, including duplicate
-settlement. Input must be nonempty and explicitly frozen before building; withdrawal remains the separate action.
-Ancestors must be selected explicitly, and native incomplete, missing-ancestor and stale-source results require fresh
-review and a new stage. Account, source, draft and visit replacement retire the window and discard late replies.
-Collecting progress returns only the stage's immutable source revision, expected draft and expected release
-IDs. After reload, Studio reads the current owned Book, compares both current pointers, then opens one bounded outline
-page at the retained source revision. A changed pointer requires fresh review; native append checks both pointers,
-while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
-progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
+Choose chapters from one exact draft outline page. Studio proposes the required parts by name
+before submitting any new choices. Clearing a chapter drops its unused suggestions. A proposed
+batch contains at most 20 current rows and 492 previously seen part addresses with their titles.
+If ancestry cannot be confirmed, save the current choices and include any missing parts from their
+pages. Native settlement enforces explicit closure and rejects duplicates or missing targets.
 
-After reload, the acknowledged count and the current draft page show what can be continued. Checkboxes only
-represent unsent choices on that page. Technical details hold input and stage identifiers, placement and parent
+**Add and prepare selection** closes the nonempty selection after the exact batch is acknowledged.
+**Add and go to next page** uses the same receipt to open the next outline window. An interrupted
+batch keeps its operands, destination and original key until resolved. With saved choices and
+no new checks, **Prepare saved selection** continues the stage. Withdrawal is a separate action.
+
+After reload, Studio checks the current owner and both pinned versions before opening the original
+draft. When the visit cannot account for every saved ID in its bounded memory, it checks only
+the available addresses on the current page against native progress. Saved rows stay checked and
+cannot be submitted again. The stage lock compares the observed input count on append and freeze.
+A changed stage stops the operation. Session, source or visit changes retire any outstanding work.
+
+Technical details hold input and stage identifiers, placement and parent
 addresses and the source document. Available chapter choices show the pinned default body revision and its
 declared language from that outline page.
 Adding an occurrence submits its default body and all associated language alternatives together.

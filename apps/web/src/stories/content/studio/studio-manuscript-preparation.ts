@@ -59,11 +59,22 @@ export function manuscriptPreparations(
     if (!retained) return missing();
     const { progress, selected } = retained;
     const { stage } = progress;
-    if (action === 'progress') return Response.json(progress);
+    if (action === 'progress') {
+      const { checkOccurrenceIds } = (await request.json()) as { checkOccurrenceIds?: string[] };
+      return Response.json(
+        checkOccurrenceIds && stage.state === 'collecting'
+          ? {
+              ...progress,
+              savedOccurrenceIds: checkOccurrenceIds.filter((id) => selected.has(id)),
+            }
+          : progress,
+      );
+    }
     if (stage.expectedHeadRevisionId !== headRevisionId || stage.expectedPublicationId !== publicationId)
       return stale();
     if (action === 'appendSelectionBatch' && stage.state === 'collecting') {
-      const { occurrenceIds } = v.parse(releaseSelectionBatch, await request.json());
+      const { occurrenceIds, expectedInputCount } = v.parse(releaseSelectionBatch, await request.json());
+      if (expectedInputCount !== stage.inputCount) return stale();
       const firstInputPosition = stage.inputCount;
       for (const id of occurrenceIds) selected.add(id);
       stage.inputVersion = String(Number(stage.inputVersion) + 1);
@@ -80,6 +91,8 @@ export function manuscriptPreparations(
     }
     const placements = items.filter((item) => selected.has(item.occurrenceId));
     if (action === 'freezeSelection' && stage.state === 'collecting' && selected.size) {
+      if (((await request.json()) as { expectedInputCount: string }).expectedInputCount !== stage.inputCount)
+        return stale();
       stage.state = 'building';
     } else if (action === 'advance' && stage.state === 'building') {
       stage.candidateCount = String(placements.length);
