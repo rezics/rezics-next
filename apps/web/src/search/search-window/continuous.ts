@@ -146,8 +146,10 @@ export function useContinuousSearch<Page>({
 
   function move(intent: Move, guard?: () => boolean, trigger?: HTMLElement) {
     if (!active || !reader || !visit?.current() || inflight.current || busy) return;
-    if (scan && intent !== scan.move) return;
-    const history = scan?.seen ?? seen;
+    const replacing = !!scan && intent !== scan.move;
+    if (replacing && (!trigger || intent.direction === scan.move.direction)) return;
+    if (replacing) setProgress(undefined);
+    const history = replacing ? seen : (scan?.seen ?? seen);
     const { direction, target } = intent;
     const backwards = direction === 'before';
     const controller = new AbortController();
@@ -172,7 +174,7 @@ export function useContinuousSearch<Page>({
         }
         if (report.kind === 'retry') {
           const retry = report.retry ?? target;
-          const prior = scan?.preparing ?? state?.preparing;
+          const prior = replacing ? undefined : (scan?.preparing ?? state?.preparing);
           const preparing = target ? rememberCursor(prior, target) : prior;
           if (retry && retry !== target && (!visit.nextAllowed(retry, last?.cursor) || seenCursor(preparing, retry))) {
             finish({ failure: { ...intent, repeated: true } });

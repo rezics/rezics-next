@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
 import { parseSearch } from '../router-search';
+import { searchPreparing } from './search-recovery';
 import { readSearchResults, searchApplication, searchQueryOptions } from './search-query-options';
 import { isFilteredBookSearch } from './search-request';
 import { searchUsesSession } from './scoped-search-lifetime';
@@ -212,11 +213,7 @@ export function useSearchQuery(
   ]);
   useEffect(() => {
     const transition = (event: PageTransitionEvent) => {
-      if (
-        !event.persisted ||
-        !enabled ||
-        client.getQueryData<typeof query.data>(queryKey)?.recovery?.status === 'collection-preparing'
-      )
+      if (!event.persisted || !enabled || searchPreparing(client.getQueryData<typeof query.data>(queryKey)?.recovery))
         return;
       const suspended = event.type === 'pagehide';
       // Remove both the old rows and their cursor before freezing the document. A restored
@@ -243,7 +240,7 @@ export function useSearchQuery(
     if (revealed !== next) setRevealed(next);
   }
   // Keep the current preparation control mounted through a check, never a previous result.
-  const preparing = query.data?.recovery?.status === 'collection-preparing';
+  const preparing = searchPreparing(query.data?.recovery);
   const waiting = !currentWindow || (query.isFetching && revealed !== current && !preparing);
   const [retrying, setRetrying] = useState<{ window: typeof current }>();
   useLoadingFeedback(enabled && matches && query.isFetching && (waiting || retrying?.window === current));

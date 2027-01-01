@@ -174,7 +174,7 @@ export function captureSearchResultReturn(
   // A check completes the return read itself. Moving to another control still cancels focus restoration.
   const checking = (event: Event) =>
     event.target instanceof Element &&
-    event.target.closest('[data-search-recovery="collection-preparing"] button') &&
+    event.target.closest('[data-search-checking] button') &&
     (!(event instanceof KeyboardEvent) || event.key === 'Enter' || event.key === ' ');
   const interacted = (event: Event) => {
     if (!checking(event)) retire();

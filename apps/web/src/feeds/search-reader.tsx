@@ -7,6 +7,7 @@ import { requestLanguages } from '../kernel/languages';
 import { useSparseFeed } from './sparse-feed';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { searchPreparing } from '../search/search-recovery';
 import { searchFeedRowIds, useSearchFeedDiscovery } from '../search/feed-discovery';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search/search-params';
 import type { SearchPageData } from '../search/search';
@@ -100,8 +101,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
 
   function move(target: Position) {
     if (busy || !origin.current(0)) return false;
-    if (position.cursor === target.cursor)
-      void query.refetch({ cancelRefetch: data.recovery?.status !== 'collection-preparing' });
+    if (position.cursor === target.cursor) void query.refetch({ cancelRefetch: !searchPreparing(data.recovery) });
     else setPosition(target);
   }
 
@@ -109,7 +109,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
     owner,
     position,
     next: current && data.recovery?.status === 'sparse' ? data.recovery.next : undefined,
-    preparing: data.recovery?.status === 'collection-preparing',
+    preparing: searchPreparing(data.recovery),
     busy: query.isFetching || query.isPaused,
     move,
   });
@@ -147,7 +147,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
   const paging = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || busy || !current || sparse.progress || data.recovery?.status === 'collection-preparing') return;
+    if (!list || busy || !current || sparse.progress || searchPreparing(data.recovery)) return;
     if (resume && returns.get(router) === resume) {
       returns.delete(router);
       restoreHistoryReturnFocus(

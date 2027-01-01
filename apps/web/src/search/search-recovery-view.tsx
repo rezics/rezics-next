@@ -4,7 +4,8 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { discoveryCollectionHref } from './discovery-public-links';
-import type { SearchRecoveryState } from './search-recovery';
+import { preparationDelay } from './search-window/progress';
+import { searchPreparing, type SearchRecoveryState } from './search-recovery';
 import { SearchProgress, type SearchWindowNavigation } from './search-window';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
@@ -81,7 +82,8 @@ export function SearchRecovery({
   onRetryFocus?: ((source: HTMLButtonElement) => void) | undefined;
 }) {
   const retryAt = state.status !== 'collection-preparing' && 'retryAt' in state ? state.retryAt : undefined;
-  const waiting = useRetryWait(retryAt);
+  const checking = searchPreparing(state) && !!onRetry;
+  const waiting = useRetryWait(checking ? undefined : retryAt);
   if (state.status === 'ready') return null;
   const options = locale === undefined ? undefined : messageOptions(locale);
   const retry = ['index-not-ready', 'source-not-ready', 'unavailable'].includes(state.status);
@@ -104,6 +106,17 @@ export function SearchRecovery({
           const pause = state.mode === 'visitor' ? (count && count % 8 === 0 ? 400 : 40) : 0;
           return Math.max(state.delay, pause);
         }}
+        read={onRetry}
+      />
+    );
+  } else if (checking && onRetry && 'receipt' in state) {
+    action = (
+      <SearchProgress
+        receipt={state.receipt}
+        locale={locale}
+        limit={12}
+        retryAt={state.retryAt}
+        delay={preparationDelay}
         read={onRetry}
       />
     );
@@ -171,7 +184,7 @@ export function SearchRecovery({
     );
   }
   return (
-    <div data-search-recovery={state.status}>
+    <div data-search-recovery={state.status} data-search-checking={checking || undefined}>
       <EmptyState
         title={
           state.status === 'closed' && closedAction

@@ -15,6 +15,7 @@ import { discoveryRequest } from '../../../search/search-request';
 import { discoverySearchHref, searchLoaderDeps } from '../../../search/search-params';
 import {
   readSearchOutcome,
+  receiveSearchRecovery,
   searchRecoveryFromResponse,
   searchUnavailablePage,
   type SearchOutcome,
@@ -147,7 +148,9 @@ function Journey({
   identity?: boolean;
   plain?: boolean;
 }) {
-  const [outcome, setOutcome] = useState<SearchOutcome>(() => ({ recovery: searchRecoveryFromResponse(response) }));
+  const [outcome, setOutcome] = useState<SearchOutcome>(() => ({
+    recovery: receiveSearchRecovery(searchRecoveryFromResponse(response), true),
+  }));
   const { conditionMetadata: _metadata, ...withoutMetadata } = base;
   const selectedState = plain
     ? searchLoaderDeps({ q: 'Mira', syntax: 'advanced', language: ['ja', 'en'] })
@@ -204,11 +207,9 @@ export const IndexNotReady: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const retry = await canvas.findByRole('button', { name: m.search_facet_retry() });
     await expect(await canvas.findByText(m.search_reader_results_not_ready())).toBeVisible();
-    await waitFor(() => expect(retry).toBeEnabled());
-    await userEvent.click(retry);
-    await waitFor(() => expect(canvas.queryByText(m.search_reader_results_not_ready())).toBeNull());
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeEnabled();
+    await waitFor(() => expect(canvas.queryByText(m.search_reader_results_not_ready())).toBeNull(), { timeout: 4000 });
     await expect(canvasElement.querySelector('[data-slot="discovery-results"]')).not.toBeNull();
   },
 };
