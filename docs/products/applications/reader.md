@@ -80,9 +80,11 @@ Choose **Use this browser’s layout** to review and copy those differences.
 - **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
   Opening a chapter or returning to a bookmark leaves that history alone.
 
-A bookmark checks access to the original text on return. If the text is withdrawn,
-you can still remove the bookmark. For eligible chapters, the installed apps also
-offer downloads.
+A bookmark checks access to the original text on return. If the entire publication
+is withdrawn, open **Account bookmarks** in Library, select the name and choose
+**Remove**. Check the publication and short reference before confirming, especially
+when two bookmarks share a name. If confirmation is missing, use **Retry** in the
+same dialog. For eligible chapters, the installed apps also offer downloads.
 
 ## Play an interactive book
 

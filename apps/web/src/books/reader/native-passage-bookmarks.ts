@@ -48,7 +48,7 @@ function privateRequest() {
   return request;
 }
 
-function currentReader(request: Request, input: Context, csrfToken: string, authorization: string) {
+function currentReader(request: Request, input: Pick<Context, 'viewer'>, csrfToken: string, authorization: string) {
   return (
     !request.signal.aborted &&
     matchesExpectedReader(request, { expectedReader: input.viewer, expectedCredential: csrfToken }) &&
@@ -113,6 +113,55 @@ export const resolveAccountPassageBookmark = createServerFn({ method: 'POST' })
     }
   });
 
+const removal = v.strictObject({
+  viewer: hostedId,
+  locale: v.picklist(locales),
+  key: v.pipe(v.string(), v.uuid()),
+  target: v.strictObject({ catalogueId: hostedId, publicationRevisionId: hostedId, id: hostedId }),
+});
+
+function removeBookmark(access: PassageAccess, target: v.InferOutput<typeof removal>['target'], key: string) {
+  return access.client.libraryPassageBookmarks.$remove.post(target, {
+    headers: { 'idempotency-key': JSON.stringify(key) },
+    fetch: access.fetch,
+  });
+}
+
+/** The directory knows only the private name and ID. Even a fully withdrawn publication can be cleared. */
+export const removeDirectoryBookmark = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(removal, input))
+  .handler(async ({ data }): Promise<'removed' | 'rejected' | 'uncertain'> => {
+    const request = privateRequest();
+    const csrfToken = request.headers.get('X-CSRF-Token');
+    if (!csrfToken) return 'rejected';
+    try {
+      const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
+        expectedReader: data.viewer,
+        expectedCredential: csrfToken,
+      });
+      if (!authorization) return 'rejected';
+      if (!hasKernelOrigin()) return 'uncertain';
+      const access = passageAccess(authorization, data.locale, request.signal);
+      const response = await removeBookmark(access, data.target, data.key);
+      if (!currentReader(request, data, csrfToken, authorization)) return 'rejected';
+      if ([400, 401, 403, 404, 410, 422].includes(response.status)) return 'rejected';
+      if (
+        response.status !== 200 ||
+        response.error ||
+        !v.is(acknowledgement, response.data) ||
+        response.data.state !== 'ready'
+      )
+        return 'uncertain';
+      const bookmarks = await editionBookmarks(data.target, access);
+      if (!currentReader(request, data, csrfToken, authorization) || bookmarks.state === 'denied') return 'rejected';
+      return bookmarks.state === 'ready' && !bookmarks.rows.some(({ id }) => id === data.target.id)
+        ? 'removed'
+        : 'uncertain';
+    } catch {
+      return 'uncertain';
+    }
+  });
+
 export const writeAccountPassageBookmark = createServerFn({ method: 'POST' })
   .validator((input: unknown) => v.parse(writeInput, input))
   .handler(async ({ data }): Promise<Write> => {
@@ -136,13 +185,14 @@ export const writeAccountPassageBookmark = createServerFn({ method: 'POST' })
               { name: command.name, address: { ...chapter, documentPosition: command.position } },
               options,
             )
-          : await resource.$remove.post(
+          : await removeBookmark(
+              access,
               {
                 catalogueId: chapter.catalogueId,
                 publicationRevisionId: chapter.publicationRevisionId,
                 id: command.id,
               },
-              options,
+              key,
             );
       if ([400, 401, 403, 404, 410, 422].includes(response.status)) return { state: 'rejected' };
       if (response.status !== 200 || response.error) return { state: 'uncertain' };
