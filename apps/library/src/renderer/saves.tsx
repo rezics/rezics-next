@@ -1,5 +1,5 @@
 import type { trashProjection } from '../shared/saves-cloud';
-import { useGameText, type GameText } from './game-text';
+import { recoveryMessage, useGameText, type GameText } from './game-text';
 import { formatSize } from './file-size';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -49,16 +49,27 @@ type BackupReference = ReturnType<typeof identifierPreview>;
 type LocalPreview = RestorePreview & { reference?: BackupReference | undefined; fromReceipt?: boolean };
 type RestoreReceipt = LocalPreview & SaveRestoreResult;
 
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const dates = new Map<string, Intl.DateTimeFormat>();
+function backupDate(value: string, t: GameText) {
+  const locale = t('en', 'zh-Hans', 'zh-Hant');
+  let date = dates.get(locale);
+  if (!date) {
+    date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+    dates.set(locale, date);
+  }
+  return date.format(new Date(value));
+}
 const integers = new Intl.NumberFormat();
 const allWorlds = ':all';
 const leaveInBackup = ':leave-in-backup';
-export const saveFolderNames: Record<VisualNovelSaveRoot, string> = {
-  game: 'Game save folder',
-  renpy: 'Ren’Py user saves',
-  kirikiri: 'KiriKiri save folder',
-  selected: 'Manually selected folder',
-};
+export function saveFolderName(id: VisualNovelSaveRoot, t: GameText) {
+  return {
+    game: t('Game save folder', '游戏存档文件夹', '遊戲存檔資料夾'),
+    renpy: t('Ren’Py user saves', 'Ren’Py 用户存档', 'Ren’Py 使用者存檔'),
+    kirikiri: t('KiriKiri save folder', 'KiriKiri 存档文件夹', 'KiriKiri 存檔資料夾'),
+    selected: t('Manually selected folder', '手动指定的文件夹', '手動指定的資料夾'),
+  }[id];
+}
 
 function VisualNovelRestoreFolders({
   plan,
@@ -72,8 +83,8 @@ function VisualNovelRestoreFolders({
   const t = useGameText();
   const fields = useId();
   const items = [
-    ...plan.destinations.map(({ id }) => ({ value: id, label: saveFolderNames[id] })),
-    { value: leaveInBackup, label: 'Leave in backup' },
+    ...plan.destinations.map(({ id }) => ({ value: id, label: saveFolderName(id, t) })),
+    { value: leaveInBackup, label: t('Leave in backup', '保留在备份中', '保留在備份中') },
   ];
   return (
     <FieldGroup>
@@ -83,18 +94,27 @@ function VisualNovelRestoreFolders({
         const field = `${fields}-${id}`;
         return (
           <Field key={id}>
-            <FieldLabel htmlFor={field}>{saveFolderNames[id]} destination</FieldLabel>
+            <FieldLabel htmlFor={field}>
+              {saveFolderName(id, t)}
+              {t(' destination', ' · 恢复位置', ' · 還原位置')}
+            </FieldLabel>
             <MetaLine
               className="muted"
               items={[formatFileCount(files, t) + t(' in backup', '（备份中）', '（備份中）'), formatSize(bytes)]}
             />
             {replacement && (
               <FieldDescription id={field + '-change'} className="wrap-anywhere">
-                The save path has changed since this backup.
+                {t(
+                  'The save path has changed since this backup.',
+                  '备份后存档路径发生了变化。',
+                  '備份後存檔路徑已變更。',
+                )}
                 {current?.targetId !== id && (
                   <>
                     {' '}
-                    Its current location is <bdi className="font-medium text-foreground">{replacement.path}</bdi>.
+                    {t('Its current location is ', '当前位置为 ', '目前位置為 ')}
+                    <bdi className="font-medium text-foreground">{replacement.path}</bdi>
+                    {t('.', '。', '。')}
                   </>
                 )}
               </FieldDescription>
@@ -111,7 +131,7 @@ function VisualNovelRestoreFolders({
               }}
             >
               <SelectTrigger id={field} aria-describedby={replacement ? field + '-change' : undefined}>
-                <SelectValue placeholder="Choose a destination" />
+                <SelectValue placeholder={t('Choose a destination', '选择恢复位置', '選取還原位置')} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -266,6 +286,11 @@ export function Saves({
     });
   }, [preview, previewMissing, action.pending]);
 
+  const previewLabel = t('Preview restore', '预览恢复', '預覽還原');
+  const exportLabel = t('Export', '导出', '匯出');
+  const deleteLabel = t('Delete…', '删除…', '刪除…');
+  const pinLabel = t('Pin', '置顶', '釘選');
+  const unpinLabel = t('Unpin', '取消置顶', '取消釘選');
   function backupAction(label: string, id: string) {
     const reference = references.get(id);
     return reference ? label + ' · ' + reference.text : undefined;
@@ -336,7 +361,7 @@ export function Saves({
       );
       setLabel('');
       history.reload();
-      setStatus('Backup created.');
+      setStatus(t('Backup created.', '已创建备份。', '已建立備份。'));
     });
   }
 
@@ -356,15 +381,21 @@ export function Saves({
                 const imported = await api.importSnapshot(instanceId);
                 if (imported) {
                   history.reload();
-                  setStatus('Backup imported. Preview it before restoring.');
+                  setStatus(
+                    t(
+                      'Backup imported. Preview it before restoring.',
+                      '已导入备份。恢复前请先预览。',
+                      '已匯入備份。還原前請先預覽。',
+                    ),
+                  );
                 }
               })
             }
           >
-            Import backup
+            {t('Import backup', '导入备份', '匯入備份')}
           </Button>
           <Button variant="ghost" disabled={history.pending || (minecraft && worlds.pending)} onClick={refresh}>
-            Refresh
+            {t('Refresh', '刷新', '重新整理')}
           </Button>
         </div>
       </div>
@@ -380,7 +411,7 @@ export function Saves({
           {minecraft && (
             <Field data-disabled={savesBusy || action.pending || undefined}>
               <FieldLabel className="sr-only" htmlFor={scopeId}>
-                Backup scope
+                {t('Backup scope', '备份范围', '備份範圍')}
               </FieldLabel>
               <Select
                 items={scopeItems}
@@ -405,12 +436,12 @@ export function Saves({
           )}
           <Field data-disabled={savesBusy || action.pending || undefined}>
             <FieldLabel className="sr-only" htmlFor={labelId}>
-              Backup label
+              {t('Backup label', '备份标签', '備份標籤')}
             </FieldLabel>
             <Input
               id={labelId}
               name="label"
-              placeholder="Backup label (optional)"
+              placeholder={t('Backup label (optional)', '备份标签（可选）', '備份標籤（選填）')}
               maxLength={120}
               value={label}
               disabled={savesBusy || action.pending}
@@ -418,7 +449,7 @@ export function Saves({
             />
           </Field>
           <Button type="submit" disabled={savesBusy || action.pending || !worldAvailable}>
-            <Archive aria-hidden="true" data-icon="inline-start" /> Back up
+            <Archive aria-hidden="true" data-icon="inline-start" /> {t('Back up', '备份', '備份')}
           </Button>
         </FieldGroup>
       </form>
@@ -436,7 +467,13 @@ export function Saves({
       )}
       {minecraft && <Failure error={worlds.error} retry={worlds.reload} />}
       {minecraft && !worldAvailable && !worlds.pending && (
-        <Failure error="The selected world is unavailable. Choose another world or back up all worlds." />
+        <Failure
+          error={t(
+            'The selected world is unavailable. Choose another world or back up all worlds.',
+            '无法使用所选世界。请选择其他世界或备份所有世界。',
+            '無法使用所選世界。請選取其他世界或備份所有世界。',
+          )}
+        />
       )}
       {instance.openSource?.saves && (
         <div className="grid gap-1 wrap-anywhere" role="status">
@@ -446,9 +483,7 @@ export function Saves({
           {backupState === 'idle' && snapshots && (
             <p>
               {snapshots[0]
-                ? t('Last local backup', '上次本地备份', '上次本機備份') +
-                  ' · ' +
-                  new Date(snapshots[0].createdAt).toLocaleString()
+                ? t('Last local backup', '上次本地备份', '上次本機備份') + ' · ' + backupDate(snapshots[0].createdAt, t)
                 : t('No local backups yet.', '尚无本地备份。', '尚無本機備份。')}
             </p>
           )}
@@ -465,10 +500,15 @@ export function Saves({
       )}
       <Failure error={history.error} retry={history.reload} />
       <Failure error={automatic.error} retry={automatic.reload} />
-      {backupState === 'running' && <Pending>Backing up saves…</Pending>}
+      {backupState === 'running' && <Pending>{t('Backing up saves…', '正在备份存档…', '正在備份存檔…')}</Pending>}
       {automatic.status?.state === 'failed' && (
         <div className="grid gap-2">
-          <Failure error={`Automatic backup failed. ${automatic.status.message}`} />
+          <Failure
+            error={
+              t('Automatic backup failed. ', '自动备份失败。', '自動備份失敗。') +
+              recoveryMessage(automatic.status.message, t)
+            }
+          />
           <Button
             className="justify-self-start"
             variant="outline"
@@ -479,11 +519,11 @@ export function Saves({
                 setStatus('');
                 await api.retryAutomaticBackup(instanceId);
                 refresh();
-                setStatus('Automatic backup complete.');
+                setStatus(t('Automatic backup complete.', '自动备份已完成。', '自動備份已完成。'));
               })
             }
           >
-            Retry automatic backup
+            {t('Retry automatic backup', '重试自动备份', '重試自動備份')}
           </Button>
         </div>
       )}
@@ -524,7 +564,7 @@ export function Saves({
                       <bdi>{status.snapshot.label}</bdi> ·{' '}
                     </strong>
                   )}
-                  {date.format(new Date(status.snapshot.createdAt))}
+                  {backupDate(status.snapshot.createdAt, t)}
                   {sourceReference && (
                     <>
                       {' '}
@@ -538,8 +578,9 @@ export function Saves({
                 </p>
                 {status.snapshot.visualNovelSession && (
                   <p>
-                    Setup at exit · <bdi>{sessionSetupName(status.snapshot.visualNovelSession)}</bdi>. Your launch setup
-                    is unchanged.
+                    {t('Setup at exit', '退出时的配置', '結束時的設定')} ·{' '}
+                    <bdi>{sessionSetupName(status.snapshot.visualNovelSession, t)}</bdi>
+                    {t('. Your launch setup is unchanged.', '。启动配置未更改。', '。啟動設定未變更。')}
                   </p>
                 )}
                 {status.minecraftVersionRisk ? (
@@ -691,51 +732,55 @@ export function Saves({
                     variant="outline"
                     disabled={action.pending}
                     id={labelId + snapshot.id}
-                    aria-label={backupAction(t('Preview restore', '预览恢复', '預覽還原'), snapshot.id)}
+                    aria-label={backupAction(previewLabel, snapshot.id)}
                     onClick={() => openPreview(snapshot)}
                   >
-                    {t('Preview restore', '预览恢复', '預覽還原')}
+                    {previewLabel}
                   </Button>
                   <Button
                     variant="ghost"
                     disabled={action.pending}
-                    aria-label={backupAction(snapshot.pinned ? 'Unpin' : 'Pin', snapshot.id)}
+                    aria-label={backupAction(snapshot.pinned ? unpinLabel : pinLabel, snapshot.id)}
                     onClick={() =>
                       void action.run(async () => {
                         setStatus('');
                         const pinned = !snapshot.pinned;
                         await api.setSnapshotPinned(instanceId, snapshot.id, pinned);
-                        setStatus(pinned ? 'Backup pinned.' : 'Backup unpinned.');
+                        setStatus(
+                          pinned
+                            ? t('Backup pinned.', '已置顶备份。', '已釘選備份。')
+                            : t('Backup unpinned.', '已取消置顶备份。', '已取消釘選備份。'),
+                        );
                         history.reload();
                       })
                     }
                   >
-                    {snapshot.pinned ? 'Unpin' : 'Pin'}
+                    {snapshot.pinned ? unpinLabel : pinLabel}
                   </Button>
                   <Button
                     variant="ghost"
                     disabled={action.pending}
-                    aria-label={backupAction('Export', snapshot.id)}
+                    aria-label={backupAction(exportLabel, snapshot.id)}
                     onClick={() =>
                       void action.run(async () => {
                         setStatus('');
                         const folder = await api.exportSnapshot(instanceId, snapshot.id);
-                        if (folder) setStatus(`Backup exported to ${folder}`);
+                        if (folder) setStatus(t('Backup exported to ', '备份已导出至 ', '備份已匯出至 ') + folder);
                       })
                     }
                   >
-                    Export
+                    {exportLabel}
                   </Button>
                   <Button
                     variant="ghost"
-                    aria-label={backupAction('Delete…', snapshot.id)}
+                    aria-label={backupAction(deleteLabel, snapshot.id)}
                     disabled={action.pending || snapshot.pinned}
                     onClick={() => {
                       setStatus('');
                       setDeleting(snapshot);
                     }}
                   >
-                    Delete…
+                    {deleteLabel}
                   </Button>
                 </div>
               </div>
@@ -751,24 +796,27 @@ export function Saves({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this backup?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleting
-                ? [
-                    backupTitle(deleting),
-                    deleting.label && date.format(new Date(deleting.createdAt)),
-                    references.get(deleting.id)?.text,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                : 'This backup'}{' '}
-              will be removed from the save history.
+            <AlertDialogTitle>{t('Delete this backup?', '删除此备份？', '刪除此備份？')}</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">
+              {t('', '将从存档历史中删除“', '將從存檔歷史中刪除「')}
+              <bdi>
+                {deleting
+                  ? [
+                      backupTitle(deleting, t),
+                      deleting.label && backupDate(deleting.createdAt, t),
+                      references.get(deleting.id)?.text,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : t('This backup', '此备份', '此備份')}
+              </bdi>
+              {t(' will be removed from the save history.', '”。', '」。')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Failure error={action.error} />
-          {action.pending && <Pending>Deleting backup…</Pending>}
+          {action.pending && <Pending>{t('Deleting backup…', '正在删除备份…', '正在刪除備份…')}</Pending>}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={action.pending}>Keep backup</AlertDialogCancel>
+            <AlertDialogCancel disabled={action.pending}>{t('Keep backup', '保留备份', '保留備份')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={action.pending}
@@ -778,12 +826,12 @@ export function Saves({
                   await api.deleteSnapshot(instanceId, deleting.id);
                   setPreview((current) => (current?.snapshot.id === deleting.id ? undefined : current));
                   setDeleting(undefined);
-                  setStatus('Backup deleted.');
+                  setStatus(t('Backup deleted.', '已删除备份。', '已刪除備份。'));
                   history.reload();
                 });
               }}
             >
-              Delete backup
+              {t('Delete backup', '删除备份', '刪除備份')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1023,10 +1071,22 @@ export function RestoreReview({
       {preview.visualNovel && !preview.review && (
         <p className="muted" role="status">
           {!preview.visualNovel.destinations.length
-            ? 'Choose a save folder in Settings, then preview this backup again.'
+            ? t(
+                'Choose a save folder in Settings, then preview this backup again.',
+                '请在设置中选择存档文件夹，再重新预览此备份。',
+                '請在設定中選取存檔資料夾，再重新預覽此備份。',
+              )
             : preview.visualNovel.choices.length < preview.visualNovel.sources.length
-              ? 'Choose a destination for each folder or leave it in the backup.'
-              : 'Choose at least one destination to restore saves.'}
+              ? t(
+                  'Choose a destination for each folder or leave it in the backup.',
+                  '请为每个文件夹选择恢复位置，或将其保留在备份中。',
+                  '請為每個資料夾選取還原位置，或將其保留在備份中。',
+                )
+              : t(
+                  'Choose at least one destination to restore saves.',
+                  '请至少选择一个恢复位置。',
+                  '請至少選取一個還原位置。',
+                )}
         </p>
       )}
       {shared && preview.review && (
@@ -1096,9 +1156,9 @@ export function RestoreReview({
   );
 }
 
-function backupTitle(snapshot: Snapshot) {
-  const name = snapshot.label || date.format(new Date(snapshot.createdAt));
-  return snapshot.visualNovelSession ? name + ' · ' + sessionSetupName(snapshot.visualNovelSession) : name;
+function backupTitle(snapshot: Snapshot, t: GameText) {
+  const name = snapshot.label || backupDate(snapshot.createdAt, t);
+  return snapshot.visualNovelSession ? name + ' · ' + sessionSetupName(snapshot.visualNovelSession, t) : name;
 }
 
 function minecraftFacts({ minecraft, selection }: Snapshot, t: GameText) {
@@ -1113,8 +1173,8 @@ function minecraftFacts({ minecraft, selection }: Snapshot, t: GameText) {
 
 function snapshotFacts(snapshot: Snapshot, t: GameText) {
   return [
-    backupTitle(snapshot),
-    date.format(new Date(snapshot.createdAt)),
+    backupTitle(snapshot, t),
+    backupDate(snapshot.createdAt, t),
     formatFileCount(snapshot.files, t),
     formatSize(snapshot.bytes),
     ...minecraftFacts(snapshot, t),
@@ -1129,12 +1189,12 @@ export function SnapshotDetails({
   reference?: BackupReference | undefined;
 }) {
   const t = useGameText();
-  const created = date.format(new Date(snapshot.createdAt));
+  const created = backupDate(snapshot.createdAt, t);
   return (
     <div className="row-text">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <strong className="wrap-anywhere">
-          <bdi>{backupTitle(snapshot)}</bdi>
+          <bdi>{backupTitle(snapshot, t)}</bdi>
         </strong>
         {reference && <Identifier value={snapshot.id} preview={reference} label={t('Backup', '备份', '備份')} />}
         {snapshot.pinned && <Badge variant="secondary">{t('Pinned', '已置顶', '已釘選')}</Badge>}

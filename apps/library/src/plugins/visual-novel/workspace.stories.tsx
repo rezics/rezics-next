@@ -343,11 +343,11 @@ export const BackupBySetup: Story = {
   beforeEach: sharedBackups('preset'),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
-    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    await userEvent.click(await canvas.findByRole('tab', { name: /^(Saves|存档|存檔)$/ }));
     await expect(
-      await canvas.findByText(/Automatic backup · Coastal edition · English · Patch Harbor 1.3/),
+      await canvas.findByText(/Automatic backup · Coastal edition · English · (Patch|补丁|修補程式) Harbor 1.3/),
     ).toBeVisible();
-    await expect(await canvas.findByText(/Automatic backup · Direct launch/)).toBeVisible();
+    await expect(await canvas.findByText(/Automatic backup · (Direct launch|直接启动|直接啟動)/)).toBeVisible();
   },
 };
 
@@ -355,10 +355,14 @@ export const MovedSaveFolder: Story = {
   beforeEach: sharedBackups('moved'),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
-    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Preview restore' }));
-    await expect(await canvas.findByRole('combobox', { name: 'Manually selected folder destination' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Restore this backup' })).toBeDisabled();
+    await userEvent.click(await canvas.findByRole('tab', { name: /^(Saves|存档|存檔)$/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Preview restore|预览恢复|預覽還原)$/ }));
+    await expect(
+      await canvas.findByRole('combobox', {
+        name: /^(Manually selected folder destination|手动指定的文件夹 · 恢复位置|手動指定的資料夾 · 還原位置)$/,
+      }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /^(Restore this backup|恢复此备份|還原此備份)$/ })).toBeDisabled();
   },
 };
 
@@ -366,9 +370,11 @@ export const SharedSaves: Story = {
   beforeEach: sharedBackups(),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
-    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Preview restore' }));
-    await expect(await canvas.findByRole('button', { name: 'Restore shared saves' })).toBeDisabled();
+    await userEvent.click(await canvas.findByRole('tab', { name: /^(Saves|存档|存檔)$/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Preview restore|预览恢复|預覽還原)$/ }));
+    await expect(
+      await canvas.findByRole('button', { name: /^(Restore shared saves|恢复共享存档|還原共用存檔)$/ }),
+    ).toBeDisabled();
   },
 };
 
@@ -385,13 +391,17 @@ export const RepeatedRestore: Story = {
   play: async (context) => {
     await SharedSaves.play!(context);
     const { canvas, userEvent } = context;
-    await userEvent.click(canvas.getByRole('checkbox', { name: /I understand/ }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Restore shared saves' }));
+    await userEvent.click(canvas.getByRole('checkbox', { name: /I understand|我明白|我瞭解/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /^(Restore shared saves|恢复共享存档|還原共用存檔)$/ }));
     const copy = await canvas.findByText('Before restore', { selector: 'bdi' });
-    await userEvent.click(within(copy.closest('li')!).getByRole('button', { name: 'Preview restore' }));
-    await userEvent.click(await canvas.findByRole('checkbox', { name: /I understand/ }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Restore shared saves' }));
-    await expect(await canvas.findByRole('button', { name: 'Preview replaced saves' })).toBeEnabled();
+    await userEvent.click(
+      within(copy.closest('li')!).getByRole('button', { name: /^(Preview restore|预览恢复|預覽還原)$/ }),
+    );
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /I understand|我明白|我瞭解/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /^(Restore shared saves|恢复共享存档|還原共用存檔)$/ }));
+    await expect(
+      await canvas.findByRole('button', { name: /^(Preview replaced saves|预览被替换的存档|預覽被取代的存檔)$/ }),
+    ).toBeEnabled();
   },
 };
 
@@ -402,9 +412,7 @@ export const FailedPreset: Story = {
     const listeners = new Set<(id: string) => void>();
     let retried = false;
     const id = 'game-night-train';
-    const initial = presets
-      .readVisualNovelPresets(id)
-      .then((value) => ({ presetId: value.active }));
+    const initial = presets.readVisualNovelPresets(id).then((value) => ({ presetId: value.active }));
     return {
       ...presets,
       async readLastLaunchFailure(instance) {
@@ -413,7 +421,14 @@ export const FailedPreset: Story = {
       async readLaunchReport(instance) {
         if (instance !== id) return null;
         const report = { signal: null, output: '', truncated: false };
-        if (!retried) return { ...report, ...attempt, outputSuppressed: 'launch-arguments' as const, visualNovelSetup: await initial, terminalSummaries: [attempt] };
+        if (!retried)
+          return {
+            ...report,
+            ...attempt,
+            outputSuppressed: 'launch-arguments' as const,
+            visualNovelSetup: await initial,
+            terminalSummaries: [attempt],
+          };
         const latest = { state: 'exited' as const, exitCode: 0, finishedAt: Date.now() };
         return {
           ...report,

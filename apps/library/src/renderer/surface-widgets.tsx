@@ -5,6 +5,7 @@ import { useCallback, useEffect } from 'react';
 import { MinecraftAccount, type MinecraftAccountApi } from '../plugins/minecraft/account';
 import type { LaunchProfileApi } from '../plugins/minecraft/launch-profiles';
 import { MinecraftPreparationPanel, type ReadPreparationApi } from '../plugins/minecraft/preparation';
+import { useGameText } from './game-text';
 import { sessionSetupName } from '../plugins/visual-novel/presets';
 import { ReadingProgress } from '../plugins/visual-novel/reading-progress';
 import { InspectionSummary } from '../plugins/visual-novel/inspection';
@@ -83,6 +84,7 @@ function ModFiles({ api, instance, sessionActive, openMods }: WidgetHost) {
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function SaveHistory({ api, instance: { id } }: WidgetHost) {
+  const t = useGameText();
   const { data, error, pending, reload } = useRemote(useCallback(() => api.readSnapshotHistory(id), [api, id]));
   useEffect(
     () =>
@@ -115,7 +117,7 @@ function SaveHistory({ api, instance: { id } }: WidgetHost) {
                       snapshot.label && date.format(new Date(snapshot.createdAt)),
                       snapshot.files === 1 ? '1 file' : snapshot.files + ' files',
                       snapshot.minecraft?.version,
-                      snapshot.visualNovelSession && sessionSetupName(snapshot.visualNovelSession),
+                      snapshot.visualNovelSession && sessionSetupName(snapshot.visualNovelSession, t),
                     ]}
                   />
                 </div>

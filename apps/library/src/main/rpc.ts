@@ -398,12 +398,18 @@ export function createDesktopRpc(
     async exportSnapshot(id, snapshot) {
       const instance = text(id);
       const snapshotId = text(snapshot);
-      const folder = await pick({ title: 'Choose where to export the backup', properties: ['openDirectory'] });
+      const folder = await pick({
+        title: t('Choose where to export the backup', '选择备份导出位置', '選取備份匯出位置'),
+        properties: ['openDirectory'],
+      });
       return folder === null ? null : core.exportSnapshot(instance, snapshotId, folder);
     },
     async importSnapshot(id) {
       const instance = text(id);
-      const folder = await pick({ title: 'Choose a REZICS backup folder', properties: ['openDirectory'] });
+      const folder = await pick({
+        title: t('Choose a REZICS backup folder', '选择 REZICS 备份文件夹', '選取 REZICS 備份資料夾'),
+        properties: ['openDirectory'],
+      });
       return folder === null ? null : core.importSnapshot(instance, folder);
     },
     previewRestore: (id, snapshot, choices) =>
@@ -579,6 +585,7 @@ export function createDesktopRpc(
         (url) => shell.openExternal(url),
         (path) => shell.openPath(path),
         packageInstalls.run,
+        t,
       ),
     },
     'launch-diagnostics': { handlers: launchDiagnosticsDesktop(core, (value) => clipboard.writeText(value)) },
