@@ -1049,7 +1049,11 @@ export function CatalogueReportsVisit({
   onSelectKind: (kind: CatalogueReportKind) => void;
 }) {
   const cache = useQueryClient();
-  const [visit, setVisit] = useState<{ initial: CatalogueReportsRead; readPage: CatalogueReportsReader } | null>(null);
+  const [visit, setVisit] = useState<{
+    initial: CatalogueReportsRead;
+    readPage: CatalogueReportsReader;
+    signal: AbortSignal;
+  } | null>(null);
   const [readError, setReadError] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
   useEffect(() => {
@@ -1057,11 +1061,21 @@ export function CatalogueReportsVisit({
     const controller = new AbortController();
     setVisit(null);
     setReadError(false);
+    const session = privateReaderSessionSource(cache);
+    const revision = session.snapshot();
+    const stop = session.subscribe(() => {
+      if (session.snapshot() !== revision) controller.abort();
+    });
     const pageReader: CatalogueReportsReader = (input, check) =>
       prepareCatalogueReportsRead(
         cache,
         input.cursor,
-        async (data) => loadCatalogueReports({ data, ...check }),
+        async (data) =>
+          loadCatalogueReports({
+            data,
+            ...check,
+            signal: check ? AbortSignal.any([controller.signal, check.signal]) : controller.signal,
+          }),
         controller.signal,
         input.reportId,
         input.targetKind,
@@ -1069,13 +1083,14 @@ export function CatalogueReportsVisit({
     const selection = reportId === undefined ? (cursor ? { cursor } : {}) : { reportId };
     void pageReader(targetKind ? { ...selection, targetKind } : selection)
       .then((initial) => {
-        if (current) setVisit({ initial, readPage: pageReader });
+        if (current) setVisit({ initial, readPage: pageReader, signal: controller.signal });
       })
       .catch(() => {
         if (current) setReadError(true);
       });
     return () => {
       current = false;
+      stop();
       controller.abort();
     };
   }, [cache, cursor, reportId, targetKind, readAttempt]);
@@ -1110,7 +1125,7 @@ export function CatalogueReportsVisit({
       />
     );
   const readSubject: CatalogueSubjectReader = (subjectId, reportId) =>
-    loadCatalogueSubject({ data: { subjectId, reportId } });
+    loadCatalogueSubject({ data: { subjectId, reportId }, signal: visit.signal });
   return (
     <CatalogueReportsCurrent
       key={visit.initial.readerBinding?.id ?? catalogueReportsReadKey(cursor, reportId, targetKind)}
