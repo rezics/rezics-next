@@ -117,13 +117,24 @@ A correction or removal appears as a conflict and the desktop leaves the online 
 
 ### Review a Launcher file in Web
 
-In **Import Launcher footprints**, choose the version 1 JSONL file and **Review items**.
+Launcher emits one or more standalone version 1 JSONL files, each bounded by 50,000 records and
+16 MiB including the header. The chosen path holds the first file. The adjoining manifest lists every
+part's filename, byte length, record count and SHA-256 checksum. Keep it and the other files together.
+
+In **Import Launcher footprints**, choose a JSONL file from the manifest and **Review items**.
+The importer remembers each fully verified file by content for this page and session. You can skip
+an already verified file or reopen it. A partial, failed or changed file never earns a receipt.
+After leaving the page, replay a file using the same optional roles. Stable session IDs prevent a
+second record for the same run.
 Review looks up titles by exact Subject ID. Session details stay local until confirmation.
 Inspect skipped lines, then **Choose sessions** beside one title. Check UTC endpoints and
 elapsed time. Select individual rows or the current page, review the selection and choose
 **Save privately**. Software and device are optional across the file. Set them before the
 first submission. Back keeps checked rows with their title. Clear the selection before
-changing the session page. Only the visible confirmation can submit a batch.
+changing the session page. For titles spanning multiple pages, you can instead review all remaining
+sessions for that title in the current file. Check the title, count, UTC range, total time and
+optional roles before confirming. Pause after the current request and review the rest again to
+resume. A changed or missing record stops this longer submission on the affected page.
 
 Keep the exact header. Ignore empty lines. Reject an unreadable file or one exceeding
 16 MiB or 50,000 lines after the header before any write. Read in 64 KiB slices and keep
@@ -135,7 +146,7 @@ Keep the first of identical runs and withhold conflicting uses of an origin. See
 
 Resolve at most six exact titles per page. For a longer list, choose a catalogue title to
 check its exact ID across the file. Leave missing titles unavailable. Each confirmed
-page of at most twelve runs sends one request at a time using the original origin as the
+page or title sends one request at a time using the original origin as the
 Web command key. Read back each acknowledgement by record ID. Count a match only for the same
 target, process interval, duration and roles. A different or removed record stays untouched.
 A refusal or uncertain response stops the batch. Retry an uncertain row with the original
@@ -149,6 +160,9 @@ things. Closing returns to your choices. Comparison leaves the import result and
 retry unchanged. A line without an acknowledged ID has no comparison.
 
 Use **Timeline** during review to inspect the exact title, up to 20 records at a time.
+An overlapping interval points to the first matching file line. Time alone never merges two runs.
+The preview also shows the first page of platform totals separately. A lifetime Steam total can
+cover the same sessions. Never add it to the recorded run durations.
 Close the preview to return to the checked rows or confirmation. For editing, open the
 full title timeline in a separate tab. Reopen the preview for current details. **Reload timeline**
 only repeats a read, including when the surrounding timeline is marked stale after a save.

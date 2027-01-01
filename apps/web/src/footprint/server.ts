@@ -80,7 +80,7 @@ export const readFootprints = createServerFn({ method: 'GET' })
               },
               fetch: { signal },
             }),
-        !data.runTimeline && data.targetId
+        data.targetId
           ? client.footprintProviderTotals.get({
               query: { targetId: data.targetId, ...(data.providerCursor ? { cursor: data.providerCursor } : {}) },
               fetch: { signal },

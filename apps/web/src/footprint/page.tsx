@@ -50,6 +50,7 @@ import {
   footprintAddress,
   footprintDays,
   footprintScope,
+  providerLabels,
   subjectRoles,
   updatedFilters,
   type FootprintAddress,
@@ -344,8 +345,6 @@ function RecordForm({
     </form>
   );
 }
-
-const providerLabels = { steam: 'Steam', xbox: 'Xbox', playstation: 'PlayStation', epic: 'Epic Games' };
 
 function ProviderForm({
   targetId,
@@ -1244,7 +1243,7 @@ export function FootprintPage({
             {m.footprint_provider_totals()}
           </h2>
           {superseded && superseded.targetId === address.targetId && (
-            <p role="alert" tabIndex={-1} ref={providerNotice} className="scroll-mt-24 text-sm wrap-anywhere">
+            <p role="alert" tabIndex={-1} ref={providerNotice} className="scroll-mt-24 text-sm wrap-anywhere outline-offset-4">
               {m.footprint_stale_provider({
                 previous: [
                   providerLabels[superseded.provider],

@@ -18,6 +18,14 @@ export function LauncherImport(props: ImportProps) {
   const [file, setFile] = useState<File>();
   const [result, setResult] = useState<Review | 'header' | 'limit' | 'error'>();
   const [pending, setPending] = useState(false);
+  const [digest, setDigest] = useState('');
+  const [received, setReceived] = useState(false);
+  // Remember only verified files while this private importer stays mounted.
+  const receipts = useRef(new Set<string>());
+  useEffect(() => {
+    receipts.current.clear();
+    setReceived(false);
+  }, [props.viewer, props.csrfToken]);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   async function review() {
@@ -27,7 +35,18 @@ export function LauncherImport(props: ImportProps) {
     setPending(true);
     try {
       const value = await readLauncherFile(file, request.signal);
-      if (!request.signal.aborted) setResult(value);
+      if (request.signal.aborted) return;
+      if (typeof value === 'object') {
+        const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        if (request.signal.aborted) return;
+        const key = Array.from(new Uint8Array(bytes)).join('.');
+        setDigest(key);
+        if (receipts.current.has(key) && !received) {
+          setReceived(true);
+          return;
+        }
+      }
+      setResult(value);
     } catch {
       if (!request.signal.aborted) setResult('error');
     } finally {
@@ -69,9 +88,11 @@ export function LauncherImport(props: ImportProps) {
             {...props}
             review={result}
             name={file.name}
+            onVerified={() => receipts.current.add(digest)}
             close={() => {
               setResult(undefined);
               setFile(undefined);
+              setReceived(false);
               requestAnimationFrame(() => input.current?.querySelector('input')?.focus());
             }}
           />
@@ -83,10 +104,13 @@ export function LauncherImport(props: ImportProps) {
               guidance={m.footprint_run_guide()}
               disabled={pending || props.disabled}
               onChange={(event) => {
+                setReceived(false);
                 setFile(event.target.files?.[0]);
                 setResult(undefined);
               }}
             />
+            <p className="text-sm text-muted-foreground">{m.footprint_volume_files()}</p>
+            {received && <p role="status">{m.footprint_volume_received()}</p>}
             {file && (
               <Button
                 type="button"

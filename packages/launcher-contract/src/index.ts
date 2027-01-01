@@ -660,11 +660,13 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
+export type FootprintExport = { manifest: string; volumes: number; records: number };
+
 export interface LauncherApi
   extends GameAtlasApi, LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
-  exportFootprints(destination: string, replace?: boolean): Promise<void>;
+  exportFootprints(destination: string, replace?: boolean): Promise<FootprintExport>;
   listInstances(): Promise<Instance[]>;
   listArchivedInstances(): Promise<ArchivedInstance[]>;
   setLocalGameArchived(instanceId: string, archived: boolean): Promise<LocalGameArchiveChange>;

@@ -137,8 +137,10 @@ to games started after the change. Capture is off by default and records complet
 to a REZICS Subject.
 
 Pass a JSON file with `file` set to a new absolute `.jsonl` path to `export-footprints`. The host exports
-the same local format as the desktop, keeps existing destination files and returns the exported path.
-The user can import it from Footprints on the REZICS website.
+the same local format as the desktop, keeps existing destination files and returns `file`, `records`,
+`volumes` and the sibling `manifest` filename. Each JSONL file holds up to 50,000 sessions or 16 MiB,
+including its header. Keep the files together. The manifest lists filenames, record counts, byte counts
+and SHA-256 digests in order. Review each JSONL file in Footprints on the REZICS website.
 
 ## Visual novel settings
 

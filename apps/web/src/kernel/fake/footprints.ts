@@ -362,6 +362,22 @@ export const routes: FakeRoute[] = [
       const fixture = storyFixture(request);
       if (!fixture) return;
       const query = new URL(request.url).searchParams;
+      if (fixture.scenario === 'launcher' && query.get('targetId') === gameId(1)) {
+        return {
+          status: 200,
+          steamLookup: false,
+          next: null,
+          headers,
+          observations: [
+            {
+              ...providerWindow(false).observations[0]!,
+              targetId: gameId(1),
+              externalTitle: playTitles[gameId(1)]!,
+              durationSeconds: 360000,
+            },
+          ],
+        };
+      }
       if (fixture.scenario === 'stale-total') {
         const page = providerWindow(false);
         const total = page.observations[0]!;

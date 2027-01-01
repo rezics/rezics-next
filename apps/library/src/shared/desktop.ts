@@ -5,6 +5,7 @@ import type { CataloguePage } from './library-cloud';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
+  FootprintExport,
   CreativeToolsApi,
   GameServerApi,
   DestinationId,
@@ -188,7 +189,7 @@ export type DesktopApi = GameServerApi &
     listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
     reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
     repairOverlayExtension(packageId: string, revision: string): Promise<void>;
-    exportFootprints(): Promise<boolean>;
+    exportFootprints(): Promise<FootprintExport | null>;
     importInstance(input: LocalInstanceInput): Promise<Awaited<ReturnType<LauncherApi['importInstance']>>>;
     reviewLocalGameLocations(id: string, patch: LocalGameSettingsPatch, revision: string): Promise<LocationReview>;
     updateLocalGameSettings(
