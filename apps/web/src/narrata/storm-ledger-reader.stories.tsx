@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { storyAccountCopy } from './account-copy';
 import { visitSearchCopy } from './visit-search-copy';
 import { narrataReaderCopy } from './reader-copy';
 import { narrataPlayLabel } from './book';
@@ -169,6 +170,8 @@ export const ProgressChanged: Story = {
   },
 };
 
+export const LostBookmark: Story = { args: { interruption: 'uncertain' } };
+
 export const LostConfirmation: Story = {
   args: { interruption: 'uncertain' },
   play: async ({ canvasElement }) => {
@@ -176,6 +179,7 @@ export const LostConfirmation: Story = {
     const copy = narrataReaderCopy(getLocale());
     await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.uncertain);
+    await expect(await canvas.findByText(storyAccountCopy(getLocale()).changed)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: copy.verify }));
     await expect(await canvas.findByRole('heading', { name: /The storm ledger|风暴日志/ })).toBeVisible();
     await expect(canvas.getByText(copy.visit + ' 02')).toBeVisible();

@@ -152,8 +152,11 @@ the attempted options from the current passage even after the reader changes the
 destination leaves the current visit intact. If a return from a detour has been saved, a delayed reply leaves the destination
 readable. Reloading checks the previous choice again without resending the decision. A withdrawn
 detour supplies neither its label nor its reply. Loss of the reader's session retires its private
-view. A lost save response retains its operation ID and exact payload for retry. If the request
-could still advance the save, the reader rechecks access to its destination before retrying.
+view. A lost save response retains its operation ID and exact payload for retry. The signed-in
+reader checks the private progress counters once. Another device can advance the same save,
+so this comparison never confirms the operation. The bookmark dialog keeps the draft and
+offers recovery beside it. If the request could still advance the save, the reader rechecks
+access to its destination before retrying.
 The Website uses
 the same Kernel client to read the saved page after acknowledgment, including on retry. It returns
 the page only if it still matches that receipt. A conflicting update shows both positions when

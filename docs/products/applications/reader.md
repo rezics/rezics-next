@@ -124,8 +124,10 @@ visits when the first group has no match. **Stop searching** keeps completed gro
 **Earlier visits** continues from the first unchecked choice.
 
 If a step fails to open, **Retry last choice** uses the options named beside the alert.
-To try different items, change your selection and choose **Confirm choices**. If the save
-itself is still unconfirmed, use **Retry and verify save** to check the same decision.
+To try different items, change your selection and choose **Confirm choices**. After a lost
+response, the reader checks whether your account progress has changed. This can also happen
+on another device. **Retry and verify save** sends the original request again. For a bookmark,
+you can do this with the name still in the dialog.
 
 ### Browse without choosing
 

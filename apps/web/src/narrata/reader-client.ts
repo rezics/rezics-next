@@ -58,7 +58,8 @@ function transport(
       if (response.status === 410 || response.status === 422) throw new ReaderFailure('conflict');
       if (response.status === 413) throw new ReaderFailure('limit');
       if ([401, 403, 404].includes(response.status)) {
-        if (response.status !== 404 || action === 'progress' || action === 'hints') onDenied?.();
+        if (response.status !== 404 || action === 'progress' || action === 'progress-state' || action === 'hints')
+          onDenied?.();
         throw new ReaderFailure('denied');
       }
       if (response.status === 400) throw new ReaderFailure('unavailable');
@@ -156,6 +157,11 @@ export function narrataReaderClient(
       if (!isSavePage(data, step)) throw new ReaderFailure('unavailable');
       return data;
     },
+    ...(viewer && {
+      async status(reading: AbortSignal) {
+        return v.parse(saveStatus, await request('progress-state', {}, undefined, reading));
+      },
+    }),
     async hints(keys, generation, revision, reading) {
       const response = await request(
         'hints',

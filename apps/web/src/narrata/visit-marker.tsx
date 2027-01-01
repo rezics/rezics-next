@@ -6,6 +6,8 @@ import { cn } from '@rezics/ui/utils';
 import { Bookmark, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { useReading } from './browser-session';
+import { Recovery } from './feedback';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession, Reading } from './session';
 
@@ -30,23 +32,26 @@ export function VisitMarker({
   const copy = narrataReaderCopy(locale);
   const marker = reading.timeline.page.markers?.find((item) => item.step === step);
   const [draft, setDraft] = useState<string>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'remove' | 'rename'>();
+  const { refresh, busy, problem } = useReading(session);
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const open = draft !== undefined;
   const [saved, setSaved] = useState(false);
   const close = () => {
     setDraft(undefined);
-    setFailed(false);
+    setFailed(undefined);
   };
+  function finish(removed: boolean) {
+    if (removed && onRemoved) requestAnimationFrame(onRemoved);
+    setSaved(!removed);
+    close();
+  }
   async function save(name: string | null) {
     if (disabled) return;
-    setFailed(false);
-    if (await session.rename(step, name)) {
-      if (name === null && onRemoved) requestAnimationFrame(onRemoved);
-      setSaved(name !== null);
-      close();
-    } else setFailed(true);
+    setFailed(undefined);
+    if (await session.rename(step, name)) finish(name === null);
+    else setFailed(name === null ? 'remove' : 'rename');
   }
   if (!reading.timeline.page.writable) return null;
   const label = marker ? copy.editMark : ending ? copy.nameEnding : copy.bookmark;
@@ -108,15 +113,22 @@ export function VisitMarker({
                 onChange={(event) => setDraft(event.currentTarget.value)}
               />
             </label>
-            {failed && <p role="alert">{copy.markFailed}</p>}
+            {failed &&
+              (refresh || busy ? (
+                <Recovery session={session} onMarkerVerified={() => finish(failed === 'remove')} />
+              ) : problem ? (
+                <p role="alert">{copy.markFailed}</p>
+              ) : null)}
             <div className="flex flex-wrap items-center gap-1">
-              <Button type="submit" className="ui-control" disabled={disabled}>
-                {m.favorites_save({}, { locale })}
-              </Button>
+              {!refresh && (
+                <Button type="submit" className="ui-control h-auto whitespace-normal" disabled={disabled}>
+                  {copy.saveMark}
+                </Button>
+              )}
               <Button type="button" variant="ghost" className="ui-control" onClick={close}>
                 {m.action_cancel({}, { locale })}
               </Button>
-              {marker && (
+              {marker && !refresh && (
                 <Button
                   type="button"
                   variant="link"

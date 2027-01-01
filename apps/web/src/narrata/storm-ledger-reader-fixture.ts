@@ -291,6 +291,9 @@ export async function openIllustratedStory(
     async languages() {
       return { items: ['en', 'zh-Hans'], nextCursor: null };
     },
+    async status() {
+      return { generation: 0, revision, writable: true };
+    },
     async read(step = head.cursor) {
       const first = firstOnPage(step);
       return {

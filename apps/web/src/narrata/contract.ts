@@ -13,6 +13,7 @@ import * as v from 'valibot';
 import type { HostedBookSearch } from '../books/reader/address';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { hostedId } from '../books/reader/native-api';
+import type { saveStatus } from './saved-editions';
 import type { Locale } from '../paraglide/runtime';
 
 export const narrataApiPrefix = '/api/narrata/';
@@ -63,6 +64,7 @@ export type GamebookSource = {
   program(id: string, preference?: BookLanguagePreference, signal?: AbortSignal): Promise<ChapterProgram>;
   languages(id: string, cursor?: string): Promise<LanguagePage>;
   read(step?: number, signal?: AbortSignal): Promise<SavePage>;
+  status?(signal: AbortSignal): Promise<v.InferOutput<typeof saveStatus>>;
   hints?(keys: string[], generation: number, revision: number, signal: AbortSignal): Promise<readonly string[]>;
   save(request: SaveRequest): Promise<SavePage>;
 };
