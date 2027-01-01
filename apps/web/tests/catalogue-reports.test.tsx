@@ -245,7 +245,11 @@ test('catalogue and current Subject reads use native response shapes, exact cont
   const { client, requests } = nativeClient(async (request) => {
     const url = new URL(request.url);
     if (url.pathname === '/v1/catalogue/reports')
-      return Response.json({ reports: [report], next: 'next-native-cursor' });
+      return Response.json(
+        url.searchParams.get('cursor') === cursor
+          ? { reports: [], next: 'sparse/+ page' }
+          : { reports: [report], next: 'next-native-cursor' },
+      );
     if (url.pathname === `/v1/subjects/${subjectId}/reports`) return Response.json({ reports: [report], next: null });
     if (url.pathname === `/v1/subjects/${subjectId}`)
       return Response.json({
@@ -279,7 +283,13 @@ test('catalogue and current Subject reads use native response shapes, exact cont
   });
   expect(JSON.stringify(page)).not.toContain(reporterId);
   expect(requests[0]!.url.searchParams.get('limit')).toBe('50');
-  expect(requests[0]!.url.searchParams.get('cursor')).toBe(cursor);
+  expect(
+    requests.slice(0, 2).map(({ url }) => [url.searchParams.get('targetKind'), url.searchParams.get('cursor')]),
+  ).toEqual([
+    ['subject', cursor],
+    ['subject', 'sparse/+ page'],
+  ]);
+  expect(page.cursor).toBe(cursor);
   expect(current.result).toMatchObject({
     state: 'loaded',
     subject: {

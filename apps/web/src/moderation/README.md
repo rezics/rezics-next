@@ -105,6 +105,13 @@ queue filters. Each can revisit up to eight earlier cursor addresses, the first 
 A direct cursor has no page number until the reader restarts. Each destination requires a fresh private read.
 No report, evidence or signal body is retained by the page controls.
 
+Request the selected catalogue kind explicitly, including Subject. A list can pass up to three empty native
+windows under the original authorization, kind, anchor and ten-second deadline. Stop on any native rows,
+a missing continuation, cycle, refusal, expiry or failure. Offer the final continuation when the cap is reached.
+Only the displayed window selects a first report for inspection. Previous rereads the earlier displayed anchor.
+Switching kinds starts at the beginning of the new queue, cancels the old visit and clears the prior selection.
+Exact receipt and current Subject reads never follow list continuations.
+
 An exact Catalogue visit reads one report and omits the list and filters. A same-locale visit from the local
 Catalogue workbench reconstructs the queue link from validated queue, order and cursor values. Direct entry
 links to the local Catalogue queue. No return URL is accepted from search and no queue coordinates reach the

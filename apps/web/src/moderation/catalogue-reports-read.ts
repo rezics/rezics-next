@@ -1,3 +1,5 @@
+import { readWithin } from '../kernel/read-deadline';
+import { readQueueWindow } from './queue-window';
 import { triageCase, type TriageCase } from './triage-model';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
@@ -233,24 +235,41 @@ export async function readCatalogueReports(
   input: CatalogueReportInput,
   authorization: string | null,
   readerOrigin: PrivateReaderOrigin | null,
+  caller?: AbortSignal,
 ): Promise<CatalogueReportsRead> {
   const { cursor, reportId, targetKind } = input;
   if (Object.hasOwn(input, 'reportId'))
-    return readExactCatalogueReport(client, reportId, authorization, readerOrigin, targetKind);
+    return readExactCatalogueReport(client, reportId, authorization, readerOrigin, targetKind, caller);
   if (!authorization || !readerOrigin) return emptyRead(cursor, null, 'denied', targetKind);
   try {
-    const result = await client.catalogue.reports.get({
-      query: {
-        limit: CATALOGUE_REPORTS_LIMIT,
-        ...(cursor === undefined ? {} : { cursor }),
-        ...(targetKind ? { targetKind } : {}),
-      },
-      headers: { authorization },
-    });
+    const kind = targetKind ?? 'subject';
+    const result = await readWithin(
+      (signal) =>
+        readQueueWindow(
+          cursor,
+          signal,
+          (after) =>
+            client.catalogue.reports.get({
+              query: {
+                limit: CATALOGUE_REPORTS_LIMIT,
+                targetKind: kind,
+                ...(after === undefined ? {} : { cursor: after }),
+              },
+              headers: { authorization },
+              fetch: { cache: 'no-store', redirect: 'manual', signal },
+            }),
+          (page) =>
+            page.error || page.status !== 200 || !page.data
+              ? null
+              : { empty: page.data.reports.length === 0, next: page.data.next },
+        ),
+      caller,
+      10_000,
+    );
     if (result.error)
       return emptyRead(cursor, readerOrigin, pageFailure(result.status, result.error.value), targetKind);
-    if (!result.data) return emptyRead(cursor, readerOrigin, 'error', targetKind);
-    const kind = targetKind ?? 'subject';
+    if (result.status !== 200 || !result.data || result.data.reports.length > CATALOGUE_REPORTS_LIMIT)
+      return emptyRead(cursor, readerOrigin, 'error', targetKind);
     const reports = result.data.reports.flatMap((report) =>
       report.target.kind === kind && (kind !== 'manuscript' || validManuscriptReport(report))
         ? [projectCatalogueReport(report, kind)]
@@ -289,6 +308,7 @@ export async function readCatalogueSubject(
   reportId: string,
   authorization: string | null,
   readerOrigin: PrivateReaderOrigin | null,
+  signal?: AbortSignal,
 ): Promise<CatalogueSubjectRead> {
   if (!uuid.test(subjectId) || !uuid.test(reportId) || !authorization || !readerOrigin)
     return { subjectId, readerOrigin: null, result: { state: 'unavailable' } };
@@ -296,10 +316,11 @@ export async function readCatalogueSubject(
     const [subjectResult, reportsResult] = await Promise.all([
       client.subjects({ id: subjectId }).get({
         headers: { authorization },
-        fetch: { redirect: 'manual' },
+        fetch: { redirect: 'manual', ...(signal ? { signal } : {}) },
       }),
       client.subjects({ id: subjectId }).reports.get({
         query: { limit: CATALOGUE_REPORTS_LIMIT, order: 'newest', status: 'all', targetKind: 'subject' },
+        fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
         headers: { authorization },
       }),
     ]);
@@ -382,7 +403,7 @@ async function catalogueReportsForRequest(data: CatalogueReportInput): Promise<C
     );
   }
   if (data.cursor === invalidInput) return emptyRead(undefined, readerOrigin, 'stale', data.targetKind);
-  return readCatalogueReports(kernelClient(), data, authorization, readerOrigin);
+  return readCatalogueReports(kernelClient(), data, authorization, readerOrigin, request.signal);
 }
 
 export const loadCatalogueReports = createServerFn({ method: 'GET' })
@@ -408,7 +429,14 @@ export const loadCatalogueSubject = createServerFn({ method: 'GET' })
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
     const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
-    return readCatalogueSubject(kernelClient(), data.subjectId, data.reportId, authorization, readerOrigin);
+    return readCatalogueSubject(
+      kernelClient(),
+      data.subjectId,
+      data.reportId,
+      authorization,
+      readerOrigin,
+      request.signal,
+    );
   });
 
 export async function prepareCatalogueReportsRead(
