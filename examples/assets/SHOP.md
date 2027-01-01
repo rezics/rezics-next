@@ -28,7 +28,10 @@ Choose up to eight distinct root offers by repeating `--id`. In the sample inven
 kit also requires `quay-locale` and `quay-chime`. Read `review` for every resolved line, including
 prerequisites. Match the exact release, usage terms, seat count, files and prices to the request.
 Review any dependency cycles. Each distinct offer already owned costs zero. If the entire total
-is zero, use `orders` to find the existing purchases. Otherwise confirm the total in the given
+is zero, look up each `offers[].delivery` in `browse`, independent of the loaded order page.
+Use the source's `orderId` for an order, or `subscriptionId` and the exact offer ID for a retained
+claim or temporary period. Inspect `transactionId` for the payment. Period-only access ends at
+`endsAt` and does not cover the price of a permanent licence. Otherwise confirm the total in the given
 `assetId` and obtain approval of all terms before passing `--accept`.
 
 At the sample prices a new buyer sees 400 units in total (200 + 120 + 80). The studio offer

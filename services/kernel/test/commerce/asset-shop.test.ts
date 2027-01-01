@@ -80,7 +80,7 @@ test('a cancelled membership keeps its paid time and permanent claim while later
   const receipt = await shop.commit(buyer(), 'buy', enroll);
   expect(await shop.commit(buyer(), 'buy', enroll)).toEqual(receipt);
   await expect(shop.commit(buyer(), 'buy-again', enroll)).rejects.toMatchObject({ code: 'conflict' });
-  const { subscriptionId, revision, contents } = (await shop.subscriptions(buyer())).subscriptions[0]!;
+  const { subscriptionId, revision, contents, transactionId } = (await shop.subscriptions(buyer())).subscriptions[0]!;
   const file = (offerId: string) => ({
     subscriptionId,
     offerId,
@@ -110,9 +110,19 @@ test('a cancelled membership keeps its paid time and permanent claim while later
     renewing: false,
     remainingClaims: 0,
   });
+  const access = async (id: string) => (await shop.page(buyer(), false)).offers.find((offer) => offer.id === id);
+  expect(await access('quay-locale')).toMatchObject({
+    owned: false,
+    delivery: { kind: 'period', subscriptionId, transactionId },
+  });
   const locale = file('quay-locale');
   expect((await shop.benefit(buyer(), locale)).sha256).toBe(locale.sha256);
   await makeDue(bookId, subscriptionId);
+  expect(await access('quay-chime')).toMatchObject({
+    owned: true,
+    delivery: { kind: 'claim', subscriptionId, transactionId },
+  });
+  expect((await access('quay-locale'))?.delivery).toBeUndefined();
   await expect(shop.benefit(buyer(), locale)).rejects.toMatchObject({ code: 'not_found' });
   expect((await shop.benefit(buyer(), file('quay-chime'))).size).toBeGreaterThan(0);
   expect((await shop.quote(buyer(), ['festival-kit'])).total).toBe('320');
@@ -292,6 +302,32 @@ test('partner consent requires the same proposal and upload retries cannot mutat
   ).toEqual([{ body: bytes }]);
   await expect(shop.publish(seller(), command)).rejects.toMatchObject({ code: 'not_found' });
   await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
+});
+
+test('a buyer can recover an older delivery even with a page full of refunds', async () => {
+  const { shop, buyer, seller, other } = await fixture();
+  const buy = async (key: string, id: string) => {
+    const ids = [id];
+    const { quote } = await shop.quote(buyer(), ids);
+    return (await shop.commit(buyer(), key, { ids, quote, acceptTerms: true })).orders[0]!;
+  };
+  const orderId = await buy('original', 'quay-chime');
+  const charge = (await shop.page(buyer(), false)).orders[0]!.transactions[0];
+  for (let index = 0; index < 12; index++) {
+    const returned = await buy('repeat-' + index, 'quay-locale');
+    await shop.commit(buyer(), 'return-' + index, { kind: 'refund', orderId: returned, revision: 1 });
+  }
+  const page = await shop.page(buyer(), false);
+  expect(page.orders.some((row) => row.orderId === orderId)).toBe(false);
+  expect(page.offers.find((row) => row.id === 'quay-chime')!.delivery).toEqual({
+    kind: 'order',
+    status: 'held',
+    orderId,
+    transactionId: charge,
+  });
+  expect(page.offers.find((row) => row.id === 'quay-locale')!.delivery).toBeUndefined();
+  expect((await shop.page(seller(), true)).offers.some((row) => row.delivery)).toBe(false);
+  expect((await shop.page(other(), false)).offers.some((row) => row.delivery)).toBe(false);
 });
 
 test('delisting preserves delivery, a partial credit preserves the original terms and a full return stops the next chunk', async () => {

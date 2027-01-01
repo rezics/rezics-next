@@ -20,7 +20,7 @@ import {
 import { assetAmount } from './amount';
 import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ShopOffers } from './asset-shop-offers';
-import { MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
+import { DeliverySource, MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
 import { ShopSubscriptions } from './asset-shop-subscriptions';
 import { EconomyLink, EconomyNotice, EconomySection } from './frame';
@@ -479,7 +479,16 @@ export function AssetShop({
                   key={view + ':' + page.offers.map((offer) => offer.stamp + offer.owned).join(',')}
                   page={page}
                   orderHistory={(offer) => (
-                    <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                    <>
+                      <DeliverySource
+                        page={page}
+                        offer={offer}
+                        locale={locale}
+                        admission={admission}
+                        download={download}
+                      />
+                      <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                    </>
                   )}
                   shopSubject={selling ? undefined : shopSubject}
                   shopOffer={selling ? undefined : shopOffer}

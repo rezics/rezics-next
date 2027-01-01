@@ -105,6 +105,70 @@ function ReceiptLinks({
   );
 }
 
+export function DeliverySource({
+  offer,
+  page,
+  locale,
+  admission,
+  download,
+}: {
+  offer: ShopPage['offers'][number];
+  page: ShopPage;
+  locale: string;
+  admission: ShopAdmission;
+  download: (source: string, file: ShopFile, open?: (file: File) => void, offerId?: string) => void;
+}) {
+  const source = offer.delivery;
+  if (!source) return null;
+  const order = source.kind === 'order';
+  const reference = order ? source.orderId : source.subscriptionId;
+  const admitted = order ? admission.file : admission.benefit;
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span>
+          {order ? (
+            statuses[source.status]()
+          ) : source.kind === 'claim' ? (
+            m.economy_membership_claimed()
+          ) : (
+            <>
+              {m.economy_membership_period_only()} · {m.economy_shop_ends()}{' '}
+              <EconomyTime time={source.endsAt} locale={locale} />
+            </>
+          )}
+        </span>
+        <ResourceIdentifier value={reference} label={offer.title} locale={locale} />
+        <WalletReceiptLink
+          locale={locale}
+          asset={page.assetId}
+          transaction={source.transactionId}
+          label={m.economy_shop_payment_receipt()}
+        />
+      </div>
+      {admitted && (
+        <div className="flex max-w-full flex-wrap gap-2">
+          {offer.files.map((file) =>
+            file.size > shopWebFileLimit ? (
+              <p key={file.sha256}>{m.economy_shop_large_file({ file: file.name })}</p>
+            ) : (
+              <Button
+                key={file.sha256}
+                className="ui-control-sm h-auto max-w-full whitespace-normal"
+                size="sm"
+                variant="outline"
+                onClick={() => download(reference, file, undefined, order ? undefined : offer.id)}
+              >
+                {m.economy_shop_download({ file: file.name })}
+              </Button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MatchingOrders({
   offer,
   page,

@@ -99,6 +99,15 @@ const offers: ShopPage['offers'] = [offer, studio].map((item, index) => ({
   owned: true,
   active: true,
   stamp: String(index).repeat(64),
+  delivery:
+    index === 0
+      ? {
+          kind: 'order' as const,
+          orderId: '01a1a000-0000-7000-8100-000000000203',
+          status: 'settled' as const,
+          transactionId: '80000000-0000-4000-8c00-000000000002',
+        }
+      : { kind: 'claim' as const, subscriptionId, transactionId: expired.transactionId },
   sale: null,
 }));
 const earlierRefund: ShopOrder = {
@@ -142,7 +151,7 @@ const club = {
   downloadable: [studio.id],
 };
 
-function ShopRecords({ compare = false }: { compare?: boolean }) {
+function ShopRecords({ compare = false, pinned = false }: { compare?: boolean; pinned?: boolean }) {
   const locale = getLocale();
   return (
     <PatternStory visitor="Signed In" path="/economy/wallet">
@@ -151,7 +160,9 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
           <AssetShop
             AccountPicker={AccountPicker}
             subject={storyViewerId}
-            shopSubject={undefined}
+            shopSubject={pinned ? studio.targetId : undefined}
+            shopOffer={pinned ? studio.id : undefined}
+            shopStamp={pinned ? offers[1]!.stamp : undefined}
             locale={locale}
             admission={{
               browse: true,
@@ -238,6 +249,10 @@ export const ReleaseLicences: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.economy_open_listings() }));
   },
+};
+
+export const SelectedStudioLicence: Story = {
+  args: { compare: true, pinned: true },
 };
 
 export const ClaimAfterExpiry: Story = {

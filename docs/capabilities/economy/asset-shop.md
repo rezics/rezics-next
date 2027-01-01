@@ -262,7 +262,14 @@ In **Subscriptions**, read the start and end with the period status. A release m
 **Kept after expiry** has its own claim. **Paid period only** describes that plan's
 coverage of the release. Neither label determines whether a file can be delivered now.
 
-**Open listings** shows matching orders from the loaded page. Compare each order's
+**Open listings** resolves current delivery separately from order and subscription history.
+Each buyer offer can identify the current held or settled order, a retained claim with its original
+period payment, or temporary access and its end time, in that order of preference. A temporary
+benefit permits delivery until expiry. A permanent licence is still separately priced. A source
+reference only locates the payment and file request. Each chunk still requires current admission,
+an exact licence match and an active right. No seller response includes buyer delivery references.
+
+The listing also shows matching orders from the loaded page. Compare each order's
 status, date, reference and captured terms with the current offer. Closing the disclosure
 keeps the listing search and selections in place. **My purchases** also finds orders
 by title, version, licence, file, offer code, catalogue reference, order or transaction ID.
