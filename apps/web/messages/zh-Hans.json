@@ -9094,7 +9094,7 @@
   "library_anilist_result_failed": "失败；请重试原始请求",
   "library_anilist_result_skipped": "已跳过",
   "library_anilist_result_stale": "已过期；请刷新此审阅",
-  "library_anilist_result_unattempted": "未尝试",
+  "library_anilist_result_unattempted": "此项尚无已确认的结果。",
   "library_anilist_result_unsupported": "不支持导入",
   "library_anilist_retained_fields": "已保留：{fields}",
   "library_anilist_retained_id": "保留的导入 ID",

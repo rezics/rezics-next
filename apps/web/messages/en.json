@@ -9094,7 +9094,7 @@
   "library_anilist_result_failed": "Failed; retry the original request",
   "library_anilist_result_skipped": "Skipped",
   "library_anilist_result_stale": "Out of date; refresh this review",
-  "library_anilist_result_unattempted": "Not attempted",
+  "library_anilist_result_unattempted": "No confirmed result for this item.",
   "library_anilist_result_unsupported": "Not supported for import",
   "library_anilist_retained_fields": "Kept: {fields}",
   "library_anilist_retained_id": "Kept import ID",

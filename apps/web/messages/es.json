@@ -9094,7 +9094,7 @@
   "library_anilist_result_failed": "Falló; reintenta la solicitud original",
   "library_anilist_result_skipped": "Omitido",
   "library_anilist_result_stale": "Desactualizado; actualiza esta revisión",
-  "library_anilist_result_unattempted": "No intentado",
+  "library_anilist_result_unattempted": "No se ha confirmado el resultado de este elemento.",
   "library_anilist_result_unsupported": "No admitido para la importación",
   "library_anilist_retained_fields": "Conservado: {fields}",
   "library_anilist_retained_id": "ID de la importación conservada",

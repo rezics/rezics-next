@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { m } from '../../paraglide/messages.js';
 import { ImportPageCoordinates, type ImportPagePosition } from '../personal-list-import/page-navigation';
 import {
@@ -50,6 +51,8 @@ export type AniListNotice =
 export type AniListJourneySnapshot = {
   stage: AniListStage;
   busy: boolean;
+  stopping?: boolean;
+  canRetry?: boolean;
   notice: AniListNotice;
   cleanupPending: boolean;
   replacementPending: boolean;
@@ -237,7 +240,11 @@ function pageForRetain(page: AniListPage | null): AniListPage | null {
   return { ...page, header: boundedHeader(page.header) };
 }
 
-export function createAniListJourney(input: { port: AniListImportPort; visit: AniListVisit }) {
+export function createAniListJourney(input: {
+  port: AniListImportPort;
+  visit: AniListVisit;
+  onProgress?: (state: AniListJourneySnapshot) => void;
+}) {
   const { port, visit } = input;
   const sender = { subject: visit.subject, csrfToken: visit.csrfToken };
   const cost = new AniListCostLedger();
@@ -270,6 +277,8 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
   let applyQueue: AniListConfirmation[][] = [];
   let admitQueue: Extract<AniListCommand, { kind: 'admit-source' }>[] = [];
   let stopApply = false;
+  let continuation: AbortController | undefined;
+  const settledRows = new Set<number>();
   let confirmPrivacy = false;
   let confirmTimestamps = false;
   const coordinates = new ImportPageCoordinates(-1);
@@ -331,7 +340,11 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     retain();
     return {
       stage,
-      busy,
+      busy: busy || stage === 'applying',
+      stopping: stopApply && (stage === 'applying' || busy),
+      canRetry:
+        !cancelled &&
+        !!applyCommand?.body.confirmations.some(({ ordinal }) => meta.get(ordinal)?.outcome?.status === 'failed'),
       notice,
       cleanupPending: cleanupCommand !== null,
       replacementPending: replacement !== null,
@@ -363,6 +376,8 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
   }
 
   function clearPrivate(resetStage: AniListStage = 'upload'): void {
+    continuation?.abort();
+    settledRows.clear();
     generation += 1;
     coordinates.retire();
     pageRequest = null;
@@ -788,7 +803,7 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
 
   async function applyBatch(batch: AniListConfirmation[], retry = false): Promise<boolean> {
     const id = importId;
-    if (!id || !live() || stopApply) return false;
+    if (!id || !live() || (stopApply && !retry)) return false;
     const command: Extract<AniListCommand, { kind: 'apply' }> = {
       kind: 'apply',
       importId: id,
@@ -796,13 +811,28 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     };
     applyCommand = command;
     applying = batch.length;
-    const response = await run(command, () => port.apply(command), retry);
+    const pending = run(command, () => port.apply(command), retry);
+    input.onProgress?.(snapshot());
+    const response = await pending;
+    applying = 0;
     if (!response || response.kind !== 'applied' || !live()) return false;
+    const receipts = response.result.outcomes;
+    // Kernel returns rows in confirmation order. A gap can follow an effect
+    // inside one row. No subsequent write may infer how that row ended.
+    if (
+      receipts.some((value, index) => batch[index]?.ordinal !== value.ordinal) ||
+      (response.result.complete && receipts.length !== batch.length)
+    ) {
+      unknown = command;
+      notice = { kind: 'unknown', command };
+      return false;
+    }
     cost.recordApply(batch.length);
     applied += response.result.outcomes.length;
     const acknowledged = new Set<number>();
     for (const outcome of response.result.outcomes) {
       acknowledged.add(outcome.ordinal);
+      if (outcome.status === 'applied') settledRows.add(outcome.ordinal);
       const current = meta.get(outcome.ordinal);
       if (current) current.outcome = outcome;
       const row = page.find((item) => item.ordinal === outcome.ordinal);
@@ -811,16 +841,22 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
       if (existing >= 0) outcomes[existing] = outcome;
       else outcomes.push(outcome);
     }
-    remaining = batch.filter((item) => !acknowledged.has(item.ordinal)).map((item) => item.ordinal);
-    applying = 0;
+    remaining = remaining.filter((ordinal) => !acknowledged.has(ordinal));
     retain();
-    return response.result.complete && remaining.length === 0;
+    const settled = (status: unknown) => status === 'applied' || status === 'skipped' || status === 'unsupported';
+    return (
+      response.result.complete &&
+      receipts.every(
+        (row) => settled(row.status) && (!row.score || settled(row.score.status)) && row.progress?.complete !== false,
+      )
+    );
   }
 
   function queueSourceAdmissions(): void {
     if (!confirmPrivacy || !confirmTimestamps) return;
     for (const row of meta.values()) {
-      if (row.skip || row.outcome?.status !== 'applied' || row.sourceAdmission) continue;
+      if (!settledRows.has(row.ordinal) || row.skip || row.outcome?.status !== 'applied' || row.sourceAdmission)
+        continue;
       const preview = row.sourcePreview;
       const body = preview ? sourceAdmissionBody(preview) : null;
       const blocked = preview ? sourceAdmissionBlock(preview) : m.library_import_source_record_unidentified();
@@ -843,9 +879,23 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     }
   }
 
-  async function admitQueued(): Promise<boolean> {
+  async function nextCommand(): Promise<boolean> {
+    const controller = new AbortController();
+    continuation = controller;
+    try {
+      await nextVisibleRead(AbortSignal.any([controller.signal, visit.controller.signal]));
+      return !controller.signal.aborted && live() && !sourceRetired && !stopApply && !cancelled && !heldUnknown();
+    } catch {
+      return false;
+    } finally {
+      if (continuation === controller) continuation = undefined;
+    }
+  }
+
+  async function admitQueued(retry = false): Promise<boolean> {
     while (admitQueue.length) {
-      if (!live() || stopApply) return false;
+      if (!live() || (!retry && !(await nextCommand()))) return false;
+      retry = false;
       const command = admitQueue[0]!;
       if (busy) return false;
       busy = true;
@@ -877,36 +927,49 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     return true;
   }
 
-  async function confirm(): Promise<AniListJourneySnapshot> {
-    if (!importId || cancelled || !live() || heldUnknown()) return snapshot();
-    const rows = reviewedConfirmations();
-    if (!rows.length) return snapshot();
-    stage = 'applying';
-    stopApply = false;
-    applyQueue = chunkConfirmations(rows);
-    const token = generation;
-    while (applyQueue.length) {
-      if (token !== generation || !live() || stopApply) break;
-      const batch = applyQueue[0]!;
-      const done = await applyBatch(batch);
-      if (heldUnknown()) return snapshot();
-      applyQueue.shift();
-      if (!done && remaining.length) break;
-    }
-    if (!live() || heldUnknown()) return snapshot();
-    queueSourceAdmissions();
-    await admitQueued();
-    if (!live() || heldUnknown()) return snapshot();
-    stage = cancelled ? 'cancelled' : 'results';
-    retain();
-    if (importId && stage === 'results') {
-      const id = importId;
-      await loadPage(id, after, false, 'results');
-      if (!live()) return snapshot();
-      stage = cancelled ? 'cancelled' : 'results';
-      retain();
+  async function finishApply(token: number): Promise<AniListJourneySnapshot> {
+    if (token !== generation || !live()) return snapshot();
+    stage = 'results';
+    if (heldUnknown()) return snapshot();
+    if (stopApply) return sendCancellation();
+    if (importId && !notice && !cancelled) {
+      const pageRead = loadPage(importId, after, false, 'results');
+      input.onProgress?.(snapshot());
+      await pageRead;
     }
     return snapshot();
+  }
+
+  async function continueApply(retry = false): Promise<AniListJourneySnapshot> {
+    const token = generation;
+    stage = 'applying';
+    while (applyQueue.length) {
+      const done = await applyBatch(applyQueue[0]!, retry);
+      retry = false;
+      if (token !== generation || !live() || !done) break;
+      applyQueue.shift();
+      if (!applyQueue.length) {
+        if (!stopApply) {
+          queueSourceAdmissions();
+          await admitQueued();
+        }
+        break;
+      }
+      if (stopApply || !(await nextCommand())) break;
+    }
+    return finishApply(token);
+  }
+
+  async function confirm(): Promise<AniListJourneySnapshot> {
+    if (!importId || cancelled || !live() || busy || stage === 'applying' || heldUnknown()) return snapshot();
+    const rows = reviewedConfirmations();
+    if (!rows.length) return snapshot();
+    stopApply = false;
+    admitQueue = [];
+    settledRows.clear();
+    remaining = rows.map((item) => item.ordinal);
+    applyQueue = chunkConfirmations(rows);
+    return continueApply();
   }
 
   async function retryUnknown(): Promise<AniListJourneySnapshot> {
@@ -929,28 +992,8 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
       return snapshot();
     }
     if (command.kind === 'apply') {
-      const done = await applyBatch(command.body.confirmations, true);
-      if (heldUnknown()) return snapshot();
-      applyQueue.shift();
-      const token = generation;
-      while (applyQueue.length && token === generation && live() && !stopApply) {
-        const batch = applyQueue[0]!;
-        const nextDone = await applyBatch(batch);
-        if (heldUnknown()) return snapshot();
-        applyQueue.shift();
-        if (!nextDone && remaining.length) break;
-      }
-      if (!heldUnknown()) {
-        queueSourceAdmissions();
-        await admitQueued();
-      }
-      if (!heldUnknown() && importId && !cancelled) {
-        const id = importId;
-        await loadPage(id, after, false, 'results');
-      }
-      if (done || outcomes.length) stage = 'results';
-      retain();
-      return snapshot();
+      applyQueue[0] = command.body.confirmations;
+      return continueApply(true);
     }
     if (command.kind === 'review-labels') {
       const response = await run(command, () => port.reviewLabels(command), true);
@@ -960,9 +1003,10 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     if (command.kind === 'apply-labels') return applyLabelCommand(command, true);
     if (command.kind === 'read-labels') return readLabels(command.ordinal);
     if (command.kind === 'admit-source') {
-      await admitQueued();
-      if (!heldUnknown()) stage = 'results';
-      return snapshot();
+      const token = generation;
+      stage = 'applying';
+      await admitQueued(true);
+      return finishApply(token);
     }
     await run(command, () => port.cancel(command), true);
     if (!notice) {
@@ -982,28 +1026,36 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     if (!command || !live() || heldUnknown()) return snapshot();
     const failed = command.body.confirmations.filter((row) => meta.get(row.ordinal)?.outcome?.status === 'failed');
     if (!failed.length) return snapshot();
-    await applyBatch(failed, true);
-    if (!heldUnknown()) {
-      queueSourceAdmissions();
-      await admitQueued();
-    }
-    stage = 'results';
-    if (importId && !heldUnknown()) await loadPage(importId, after, false, 'results');
-    stage = cancelled ? 'cancelled' : 'results';
-    return snapshot();
+    if (cancelled || busy || stage === 'applying') return snapshot();
+    stopApply = false;
+    admitQueue = [];
+    settledRows.clear();
+    applyQueue = [failed];
+    return continueApply(true);
   }
 
   async function cancelAdmission(): Promise<AniListJourneySnapshot> {
-    const id = importId;
-    if (!id || !live() || sourceRetired || heldUnknown()) return snapshot();
+    if (!importId || !live() || sourceRetired || heldUnknown()) return snapshot();
     stopApply = true;
+    continuation?.abort();
+    // Wait for the active receipt. An uncertain write keeps custody of
+    // its own command until the owner explicitly resolves it.
+    if (stage === 'applying') return snapshot();
+    return sendCancellation();
+  }
+
+  async function sendCancellation(): Promise<AniListJourneySnapshot> {
+    const id = importId;
+    if (!id || !live() || busy || sourceRetired || heldUnknown()) return snapshot();
     const command: Extract<AniListCommand, { kind: 'cancel' }> = {
       kind: 'cancel',
       importId: id,
       key: newCommandKey(),
       remove: false,
     };
-    const response = await run(command, () => port.cancel(command));
+    const pending = run(command, () => port.cancel(command));
+    input.onProgress?.(snapshot());
+    const response = await pending;
     if (!response || response.kind !== 'cancelled' || !live()) return snapshot();
     questionGeneration += 1;
     questionPending = false;

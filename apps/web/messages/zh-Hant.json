@@ -9094,7 +9094,7 @@
   "library_anilist_result_failed": "失敗；請重試原本的請求",
   "library_anilist_result_skipped": "已略過",
   "library_anilist_result_stale": "已過期；請重新整理此審閱",
-  "library_anilist_result_unattempted": "未嘗試",
+  "library_anilist_result_unattempted": "此項尚無已確認的結果。",
   "library_anilist_result_unsupported": "不支援匯入",
   "library_anilist_retained_fields": "已保留：{fields}",
   "library_anilist_retained_id": "保留的匯入 ID",

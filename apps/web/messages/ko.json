@@ -9094,7 +9094,7 @@
   "library_anilist_result_failed": "실패. 원래 요청을 다시 시도",
   "library_anilist_result_skipped": "건너뜀",
   "library_anilist_result_stale": "오래됨. 이 검토 새로고침",
-  "library_anilist_result_unattempted": "시도하지 않음",
+  "library_anilist_result_unattempted": "이 항목의 결과가 확인되지 않았습니다.",
   "library_anilist_result_unsupported": "가져오기에 지원되지 않음",
   "library_anilist_retained_fields": "유지: {fields}",
   "library_anilist_retained_id": "유지된 가져오기 ID",

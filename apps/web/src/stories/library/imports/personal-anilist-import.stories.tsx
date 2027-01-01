@@ -292,7 +292,11 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
         }
         return {
           ordinal,
-          status: ordinal === 1 ? ('failed' as const) : ('applied' as const),
+          status: reviewed?.input.skip
+            ? ('skipped' as const)
+            : ordinal === 1
+              ? ('failed' as const)
+              : ('applied' as const),
           retained: ['score', 'progress'],
           ...(hasScore
             ? { score: { status: scoreStatus, ...(ordinal === 2 ? { reason: 'atomic_guard_unavailable' } : {}) } }
