@@ -1,6 +1,7 @@
 import { useGameText } from './game-text';
 import { formatSize } from './file-size';
 import { artifactSources } from '@rezics/distribution/artifacts';
+import { sameNativeBuild } from '@rezics/launcher-contract';
 import type {
   Instance,
   OpenSourceArtifact,
@@ -57,12 +58,7 @@ export function OpenSourceReleaseReview({
       review.package.id !== packageId ||
       release.packageId !== packageId ||
       release.id !== releaseId ||
-      (download &&
-        (release.version !== download.version ||
-          artifact.sha256 !== download.artifact.sha256 ||
-          artifact.size !== download.artifact.size ||
-          artifact.platform !== download.artifact.platform ||
-          artifact.arch !== download.artifact.arch))
+      (download && (release.version !== download.version || !sameNativeBuild(artifact, download.artifact)))
     ) {
       throw new Error('This release has changed. Choose a build from Open-source games or discard the saved download.');
     }

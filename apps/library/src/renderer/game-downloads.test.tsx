@@ -9,20 +9,24 @@ function unexpected(): never {
   throw new Error('Unexpected game download operation.');
 }
 
-test('a sparse page reaches a paused release, rejects changed bytes and still allows confirmed local discard', () =>
+test('a sparse page reaches a paused ZIP, rejects a changed index and still allows confirmed local discard', () =>
   withDesktop(async ({ root, click, text, network, button, window }) => {
     const { GameDownloads, useGameDownloads } = await import('./game-downloads');
     const discardOpenSourceDownload = mock(async (_key: string, _revision: string) => {});
+    const saved = {
+      ...voyage,
+      artifact: { ...voyage.artifact, payload: { size: 100, sha256: 'a'.repeat(64) } },
+    };
     const reviewOpenSourceRelease = mock(async (_ref: ReleaseRef) => {
-      const review = voyageReview(voyage.bytes);
-      review.artifact.sha256 = '0'.repeat(64);
+      const review = voyageReview(saved.bytes, saved);
+      review.artifact.payload!.sha256 = '0'.repeat(64);
       return review;
     });
     const api: GameDownloadApi = {
       async listOpenSourceDownloads(cursor) {
         if (!cursor) return { items: [], nextCursor: 'remaining' };
         expect(cursor).toBe('remaining');
-        return { items: discardOpenSourceDownload.mock.calls.length ? [] : [voyage], nextCursor: null };
+        return { items: discardOpenSourceDownload.mock.calls.length ? [] : [saved], nextCursor: null };
       },
       discardOpenSourceDownload,
       reviewOpenSourceRelease,
