@@ -119,9 +119,15 @@ You can bookmark a turning point, name an ending or find a path you left behind.
 to the same chapter may offer different choices. Use **Show on story route** to inspect
 a visit without moving your save. Choose the visit itself to continue from there.
 
+Use **Find choices** for words in an answer, reply or chapter title. Search follows earlier
+visits when the first group has no match. **Stop searching** keeps completed groups.
+**Earlier visits** continues from the first unchecked choice.
+
 If a step fails to open, **Retry last choice** uses the options named beside the alert.
-To try different items, change your selection and choose **Confirm choices**. If the save
-itself is still unconfirmed, use **Retry and verify save** to check the same decision.
+To try different items, change your selection and choose **Confirm choices**. After a lost
+response, the reader checks whether your account progress has changed. This can also happen
+on another device. **Retry and verify save** sends the original request again. For a bookmark,
+you can do this with the name still in the dialog.
 
 ### Browse without choosing
 

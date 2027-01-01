@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { storyAccountCopy } from './account-copy';
+import { visitSearchCopy } from './visit-search-copy';
 import { narrataReaderCopy } from './reader-copy';
 import { narrataPlayLabel } from './book';
 import { m } from '../paraglide/messages.js';
@@ -16,6 +18,21 @@ type Story = StoryObj<typeof meta>;
 
 export const StormLedger: Story = {};
 
+export const EarlierDetour: Story = {
+  args: { interruption: 'long-history' },
+  play: async ({ canvasElement }) => {
+    const locale = getLocale();
+    const copy = narrataReaderCopy(locale);
+    await userEvent.click(await within(canvasElement).findByText(copy.history));
+    const visits = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: copy.history }));
+    await userEvent.click(await visits.findByRole('button', { name: visitSearchCopy(locale).find }));
+    await userEvent.type(
+      await visits.findByRole('searchbox'),
+      (locale.startsWith('zh-') ? '风暴日志' : 'ledger') + '{Enter}',
+    );
+    await expect(await visits.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ })).toBeVisible();
+  },
+};
 export const StoryContents: Story = { args: { fromContents: true } };
 
 export const ChangingPreview: Story = {
@@ -153,6 +170,8 @@ export const ProgressChanged: Story = {
   },
 };
 
+export const LostBookmark: Story = { args: { interruption: 'uncertain' } };
+
 export const LostConfirmation: Story = {
   args: { interruption: 'uncertain' },
   play: async ({ canvasElement }) => {
@@ -160,6 +179,7 @@ export const LostConfirmation: Story = {
     const copy = narrataReaderCopy(getLocale());
     await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.uncertain);
+    await expect(await canvas.findByText(storyAccountCopy(getLocale()).changed)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: copy.verify }));
     await expect(await canvas.findByRole('heading', { name: /The storm ledger|风暴日志/ })).toBeVisible();
     await expect(canvas.getByText(copy.visit + ' 02')).toBeVisible();

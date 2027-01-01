@@ -14,6 +14,16 @@ export function visitSearchCopy(locale: Locale) {
       'Trouver un choix',
       'Buscar decisiones',
     ),
+    stop: t(
+      'Stop searching',
+      '停止查找',
+      '停止搜尋',
+      '検索を停止',
+      '검색 중지',
+      'Suche stoppen',
+      'Arrêter la recherche',
+      'Detener búsqueda',
+    ),
     words: t(
       'Choice, reply or chapter title',
       '选项、回应或章节标题',

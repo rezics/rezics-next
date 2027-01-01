@@ -58,7 +58,8 @@ function transport(
       if (response.status === 410 || response.status === 422) throw new ReaderFailure('conflict');
       if (response.status === 413) throw new ReaderFailure('limit');
       if ([401, 403, 404].includes(response.status)) {
-        if (response.status !== 404 || action === 'progress' || action === 'hints') onDenied?.();
+        if (response.status !== 404 || action === 'progress' || action === 'progress-state' || action === 'hints')
+          onDenied?.();
         throw new ReaderFailure('denied');
       }
       if (response.status === 400) throw new ReaderFailure('unavailable');
@@ -115,12 +116,22 @@ export function narrataReaderClient(
   const { catalogueId, release, locale } = scope;
   const base = narrataApiPrefix + catalogueId + '/' + release + '/';
   const request = transport(base, locale, viewer, signal, onDenied);
-  function load(action: 'chapter' | 'program', occurrence: string, preference?: BookLanguagePreference) {
-    return request(action, {
-      occurrence,
-      ...(preference?.language && { language: preference.language }),
-      ...(preference?.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),
-    });
+  function load(
+    action: 'chapter' | 'program',
+    occurrence: string,
+    preference?: BookLanguagePreference,
+    reading?: AbortSignal,
+  ) {
+    return request(
+      action,
+      {
+        occurrence,
+        ...(preference?.language && { language: preference.language }),
+        ...(preference?.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),
+      },
+      undefined,
+      reading,
+    );
   }
   function admitted<T extends { occurrenceId: string; href: string }>(occurrence: string, resource: T) {
     if (
@@ -135,17 +146,22 @@ export function narrataReaderClient(
     async chapter(occurrence, preference) {
       return admitted(occurrence, v.parse(chapterData, await load('chapter', occurrence, preference)));
     },
-    async program(occurrence, preference) {
-      return admitted(occurrence, v.parse(chapterProgram, await load('program', occurrence, preference)));
+    async program(occurrence, preference, reading) {
+      return admitted(occurrence, v.parse(chapterProgram, await load('program', occurrence, preference, reading)));
     },
     async languages(occurrence, cursor) {
       return v.parse(languagePage, await request('languages', { occurrence, ...(cursor && { cursor }) }));
     },
-    async read(step) {
-      const data = await request('progress', step === undefined ? {} : { step: String(step) });
+    async read(step, reading) {
+      const data = await request('progress', step === undefined ? {} : { step: String(step) }, undefined, reading);
       if (!isSavePage(data, step)) throw new ReaderFailure('unavailable');
       return data;
     },
+    ...(viewer && {
+      async status(reading: AbortSignal) {
+        return v.parse(saveStatus, await request('progress-state', {}, undefined, reading));
+      },
+    }),
     async hints(keys, generation, revision, reading) {
       const response = await request(
         'hints',

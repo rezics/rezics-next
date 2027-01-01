@@ -19,6 +19,7 @@ import {
   type SavePage,
   type Visit,
 } from '@rezics/narrata';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { ReaderFailure, type ChapterData, type GamebookSource, type ReaderScope, type SaveRequest } from './contract';
 
@@ -45,6 +46,7 @@ export type ReaderState = {
   busy?: 'loading' | 'saving';
   problem?: ReaderFailure['kind'];
   refresh?: boolean;
+  progress?: 'checking' | 'unchanged' | 'changed' | 'unavailable' | 'readOnly';
   retrySelection?: readonly string[];
   conflict?: { server: SavePage; local: number };
 };
@@ -149,7 +151,11 @@ export class Timeline {
 }
 
 /** Share chapter reads only within a single presentation, never across account, language or release changes. */
-export function chapterReader(source: GamebookSource, preference: Preference, initial?: ChapterRead) {
+export function chapterReader(
+  source: Pick<GamebookSource, 'chapter' | 'program'>,
+  preference: Preference,
+  initial?: ChapterRead,
+) {
   const cache = new Map<string, Promise<ChapterRead>>();
   if (initial) cache.set((initial.document ? 'text/' : '') + initial.occurrenceId, Promise.resolve(initial));
   return (id: string, withText = false) => {
@@ -245,6 +251,7 @@ export class GamebookSession {
   private listeners = new Set<() => void>();
   // Restoring this device's step uses the latest account head while the older visit stays on screen.
   private pending: { origin: Reading | UnavailableStep; request: SaveRequest } | undefined;
+  private observation: AbortController | undefined;
   private disposed = false;
   private opening = 0;
   constructor(
@@ -267,13 +274,51 @@ export class GamebookSession {
   };
   dispose() {
     this.disposed = true;
+    this.observation?.abort();
     this.opening++;
     this.listeners.clear();
   }
   private show(state: ReaderState) {
     if (this.disposed) return;
+    this.observation?.abort();
+    this.observation = undefined;
     this.state = state;
     for (const listener of this.listeners) listener();
+  }
+  private async interrupted(prior: ReaderState, error: unknown) {
+    const state: ReaderState = { ...prior, problem: 'uncertain', refresh: true };
+    const pending = this.pending;
+    if (this.disposed || this.source.trial || !pending || !this.source.status) {
+      this.show(state);
+      return;
+    }
+    const { generation, expectedRevision } = pending.request.input;
+    const controller = new AbortController();
+    const { signal } = controller;
+    this.show({ ...state, progress: 'checking' });
+    this.observation = controller;
+    try {
+      const delay = error instanceof ReaderFailure && error.retryAfter ? Math.max(0, error.retryAfter - Date.now()) : 0;
+      await nextVisibleRead(signal, delay);
+      signal.throwIfAborted();
+      const save = await this.source.status(signal);
+      if (signal.aborted) return;
+      // The head can change for unrelated reasons. Only the original operation can verify a save.
+      const progress = !save.writable
+        ? 'readOnly'
+        : save.generation === generation && save.revision === expectedRevision
+          ? 'unchanged'
+          : save.generation > generation || (save.generation === generation && save.revision > expectedRevision)
+            ? 'changed'
+            : 'unavailable';
+      this.show({ ...state, progress });
+    } catch (cause) {
+      if (signal.aborted) return;
+      if (problem(cause) === 'denied') {
+        this.pending = undefined;
+        this.show({ problem: 'denied', refresh: true });
+      } else this.show({ ...state, progress: 'unavailable' });
+    }
   }
   async open(
     preference: Preference = this.state.reading?.preference ??
@@ -472,7 +517,7 @@ export class GamebookSession {
       const kind = problem(error);
       if (retry && verifyingTarget && kind === 'unavailable') {
         this.pending = { origin, request: retry };
-        this.show({ ...prior, problem: 'uncertain', refresh: true });
+        void this.interrupted(prior, error);
         return false;
       }
       // No write was attempted. Replay the option IDs only while this visit is still current.
@@ -494,7 +539,11 @@ export class GamebookSession {
         this.show({ problem: kind, refresh: true });
         return false;
       }
-      if (kind !== 'uncertain') this.pending = undefined;
+      if (kind === 'uncertain') {
+        void this.interrupted(prior, error);
+        return false;
+      }
+      this.pending = undefined;
       if (kind === 'conflict' && !this.disposed) {
         try {
           const server = await this.source.read();
@@ -516,7 +565,7 @@ export class GamebookSession {
           }
         }
       }
-      this.show({ ...prior, problem: kind, refresh: acknowledged || kind === 'conflict' || kind === 'uncertain' });
+      this.show({ ...prior, problem: kind, refresh: acknowledged || kind === 'conflict' });
       return false;
     }
   }

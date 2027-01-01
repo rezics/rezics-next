@@ -109,10 +109,13 @@ confirmed answers and replies leading to that arrival, including up to three ear
 
 [findDecisions](visit-search.ts) takes the current session, its reading, a phrase, the last
 child step to include (initially the save count) and an abort signal. Each request examines
-up to 32 visits in windows of eight and stops at eight hits. Pass a positive `next` to
-continue even after an empty window. Zero means the beginning. A decision can require a
-separate parent page and two admitted programs. Each action shares repeated reads in the
-bounded timeline and chapter caches. A complete scan is linear in recorded visits for fixed
+up to 32 visits in windows of eight and stops at eight hits. With no match or withheld
+choice, search can inspect another 32 visits within the same caches. That continuation
+stops at the first hit or unresolved choice and can fetch at most four more progress pages
+and two programs. Reads wait for visibility and connectivity. **Stop searching** keeps
+the last complete window. A positive `next` starts at the first unchecked child, even
+after a partial failure. Zero means the beginning. A decision can require a separate
+parent page and two admitted programs. A complete scan is linear in recorded visits for fixed
 program and page limits.
 
 `reviewDecision` takes the same session, reading, a result step and a signal. Both operations
@@ -149,8 +152,11 @@ the attempted options from the current passage even after the reader changes the
 destination leaves the current visit intact. If a return from a detour has been saved, a delayed reply leaves the destination
 readable. Reloading checks the previous choice again without resending the decision. A withdrawn
 detour supplies neither its label nor its reply. Loss of the reader's session retires its private
-view. A lost save response retains its operation ID and exact payload for retry. If the request
-could still advance the save, the reader rechecks access to its destination before retrying.
+view. A lost save response retains its operation ID and exact payload for retry. The signed-in
+reader checks the private progress counters once. Another device can advance the same save,
+so this comparison never confirms the operation. The bookmark dialog keeps the draft and
+offers recovery beside it. If the request could still advance the save, the reader rechecks
+access to its destination before retrying.
 The Website uses
 the same Kernel client to read the saved page after acknowledgment, including on retry. It returns
 the page only if it still matches that receipt. A conflicting update shows both positions when

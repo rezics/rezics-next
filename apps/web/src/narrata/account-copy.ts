@@ -4,6 +4,26 @@ export function storyAccountCopy(locale: Locale) {
   const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
     ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
   return {
+    unchanged: t(
+      'Account progress is unchanged.',
+      '账户进度尚未改变。',
+      '帳戶進度尚未變更。',
+      'アカウントの記録に変更はありません。',
+      '계정의 진행 기록은 그대로입니다.',
+      'Dein Fortschritt im Konto ist unverändert.',
+      'La progression du compte est inchangée.',
+      'El progreso de la cuenta no ha cambiado.',
+    ),
+    changed: t(
+      'Account progress has changed.',
+      '账户进度已改变。',
+      '帳戶進度已變更。',
+      'アカウントの記録が変わりました。',
+      '계정의 진행 기록이 변경되었습니다.',
+      'Dein Fortschritt im Konto hat sich geändert.',
+      'La progression du compte a changé.',
+      'El progreso de la cuenta ha cambiado.',
+    ),
     confirmDiscard: t(
       'Discard the trial in this tab? Your account will stay as it is.',
       '丢弃这个标签页的试玩记录？账户里的进度不会改变。',
