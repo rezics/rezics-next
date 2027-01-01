@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import type { CollectionWindowReading } from '../../../features/pages/account-profile-port';
 import { useOperation } from '../../../kernel/exposure';
+import { useSparseNavigation } from '../../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { m } from '../../../paraglide/messages.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -20,6 +21,7 @@ type Navigation = {
   search: string;
   hash: string;
   cursor: Coordinate;
+  replace: (target: string) => void;
   move: (trigger: HTMLElement, movement: Movement, cursor: Coordinate) => void;
 };
 export const CollectionWindowsContext = createContext<Navigation | null>(null);
@@ -35,7 +37,7 @@ export function useCollectionWindows(input: {
   cursor: Coordinate;
   search: string;
   hash: string;
-  navigate: (href: string) => void;
+  navigate: (href: string, replace?: boolean) => void;
   retry: () => void;
 }) {
   const router = useRouter();
@@ -83,6 +85,13 @@ export function useCollectionWindows(input: {
     search: input.search,
     hash: input.hash,
     cursor: input.cursor,
+    replace(target: string) {
+      if (currentCollectionVisit(router) !== transfer || visit.current !== input.cursor || !visit.replace(target))
+        return;
+      const href = collectionWindowHref(input.search, input.hash, target);
+      transfer.arm(href, router.history.location.href);
+      input.navigate(href, true);
+    },
     move(trigger: HTMLElement, movement: Movement, cursor: Coordinate) {
       if (!visit.begin(movement, cursor, trigger)) return;
       render((revision) => revision + 1);
@@ -97,15 +106,24 @@ export function useCollectionWindows(input: {
 export function CollectionWindowControls({
   next,
   locale,
+  empty,
   failed = false,
   invalid = false,
 }: {
   next?: string | null;
   locale: string;
+  empty?: boolean;
   failed?: boolean;
   invalid?: boolean;
 }) {
   const navigation = useContext(CollectionWindowsContext);
+  const sparse = useSparseNavigation({
+    turn: navigation?.visit.sparse,
+    cursor: navigation?.cursor ?? null,
+    next: !failed && empty && navigation?.visit.live && next && next.length <= 4096 ? next : null,
+    prior: navigation?.visit.trail.prior,
+    replace: (target) => navigation?.replace(target),
+  });
   if (!navigation || !navigation.visit.live) return null;
   const { visit, search, hash, move } = navigation;
   const options = { locale: locale as never };
@@ -125,18 +143,26 @@ export function CollectionWindowControls({
       {label}
     </a>
   );
+  if (sparse.pending) return <p role="status">{m.public_account_preparing({}, options)}</p>;
   if (!failed)
     return (
-      <VisitedPageNavigation
-        current={visit.current ?? undefined}
-        trail={visit.trail}
-        offered={next && next.length <= 4096 ? next : null}
-        section={m.subject_collections({}, options)}
-        locale={locale}
-        busy={visit.pending}
-        href={(target) => collectionWindowHref(search, hash, target ?? null)}
-        onMove={({ trigger }, target, movement) => move(trigger, movement, target ?? null)}
-      />
+      <>
+        {empty && next && (
+          <p role="status">
+            {sparse.cycle ? m.public_account_cursor_expired({}, options) : m.home_feed_sparse({}, options)}
+          </p>
+        )}
+        <VisitedPageNavigation
+          current={visit.current ?? undefined}
+          trail={visit.trail}
+          offered={!sparse.cycle && next && next.length <= 4096 ? next : null}
+          section={m.subject_collections({}, options)}
+          locale={locale}
+          busy={visit.pending}
+          href={(target) => collectionWindowHref(search, hash, target ?? null)}
+          onMove={({ trigger }, target, movement) => move(trigger, movement, target ?? null)}
+        />
+      </>
     );
   return (
     <nav aria-label={m.subject_collections({}, options)} className="flex flex-wrap gap-x-4 gap-y-2">

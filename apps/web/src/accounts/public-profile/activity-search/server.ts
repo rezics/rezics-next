@@ -2,6 +2,7 @@ import { isPlatformClosedError } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
+import { parseRetryAfterDeadline } from '../../../kernel/retry-after';
 import { readWithin } from '../../../kernel/read-deadline';
 import { searchReadTimeout } from '../../../search/search-read-timeout';
 import {
@@ -47,10 +48,19 @@ export const readProfileActivitySearch = createServerFn({ method: 'POST' })
               },
               { fetch: { signal, cache: 'no-store' } },
             );
-          if (result.status === 409) return { state: 'restart' };
+          const retryAt = parseRetryAfterDeadline(new Headers(result.headers).get('retry-after'), Date.now());
+          const deadline = retryAt === undefined ? {} : { retryAt };
+          if (result.status === 409) return { state: 'restart', ...deadline };
           if (result.status === 400) return { state: 'invalid' };
-          if (result.status === 403 || result.status === 404) return { state: 'denied' };
-          if (result.error || result.status !== 200) return { state: 'unavailable' };
+          if (result.status === 401 || result.status === 403 || result.status === 404) return { state: 'denied' };
+          if (result.error || result.status !== 200) return { state: 'unavailable', ...deadline };
+          const next = result.data.next;
+          if (
+            !Array.isArray(result.data.hits) ||
+            result.data.hits.length > profileActivityPageSize ||
+            (next !== null && (typeof next !== 'string' || !next || next.length > 4096 || next === data.cursor))
+          )
+            return { state: 'invalid' };
           return { state: 'ready', hits: result.data.hits, next: result.data.next };
         },
         request.signal,

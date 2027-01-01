@@ -5,6 +5,9 @@ It retains the current cursor and up to eight admitted predecessors. Choosing a 
 returning to a retained cursor makes one fresh BASIC read. Page one uses the composition. A jump
 to an earlier page discards later positions only after admission. Each cursor has a 4096-character
 limit and each page contains at most 24 rows. Keep no earlier response bodies.
+A displayed public list can skip up to three empty pages by replacing the current URL with the supplied
+cursor. Retry the actual attempted address if a replacement fails. Previous returns to the last visible address.
+A pending public page shares one bounded check with any other waiting lists in the same document.
 
 The [page binding](../README.md#page-application) supplies the admitted profile and list to the
 Collections reader. The host does no additional composition planning or profile lookup.

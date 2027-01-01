@@ -71,6 +71,7 @@ export function PublicRealmsPage({
   title,
   locale,
   result,
+  check,
   retry,
   search = '',
   hash = '',
@@ -81,6 +82,7 @@ export function PublicRealmsPage({
   title: string;
   locale: string;
   result: PublicRealms;
+  check?: { owner: string; receipt: unknown; read: () => void } | undefined;
   retry?: (() => void) | undefined;
   search?: string;
   hash?: string;
@@ -116,7 +118,7 @@ export function PublicRealmsPage({
       </header>
       {result.state !== 'ready' ? (
         <>
-          <PublicAccountState state={result.state} retry={retry} />
+          <PublicAccountState state={result.state} retryAt={result.retryAt} check={check} retry={retry} />
           {result.state === 'invalid-cursor' && (
             <a className={actionClass} href={continuationHref()} onClick={navigate('first')}>
               {m.public_account_start_again()}

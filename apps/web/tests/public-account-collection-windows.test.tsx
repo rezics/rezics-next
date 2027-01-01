@@ -94,7 +94,7 @@ const native = createKernelClient('https://kernel.test', {
     expect(url.pathname).toEndWith('/collections');
     expect(url.searchParams.get('view')).toBe('BASIC');
     expect(url.searchParams.get('limit')).toBe('24');
-    if (fail) {
+    if (fail && url.searchParams.get('cursor') === 'final') {
       fail = false;
       return Response.json({}, { status: 503 });
     }
@@ -176,16 +176,13 @@ test('served named Collections route replaces sparse/empty windows, survives cur
       link(slot)!.click();
       await settle();
     });
+    if (slot === 'continuation') await act(settle);
   };
   try {
     expect(link('previous')).toBeNull();
-    await click('continuation');
-    expect(requests.at(-1)!.searchParams.get('cursor')).toBe('second+/=');
-    expect(link('previous')).not.toBeNull();
-    expect(window.document.activeElement?.tagName).toBe('H2');
-    expect(requests).toHaveLength(1);
     fail = true;
     await click('continuation');
+    expect(requests.map((url) => url.searchParams.get('cursor'))).toEqual(['second+/=', 'final']);
     const retry =
       link('retry') ??
       [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === m.public_account_retry());
@@ -206,8 +203,7 @@ test('served named Collections route replaces sparse/empty windows, survives cur
     expect(link('continuation')).toBeNull();
     expect(link('previous')).not.toBeNull();
     await click('previous');
-    expect(requests.at(-1)!.searchParams.get('cursor')).toBe('second+/=');
-    await click('first');
+    expect(requests).toHaveLength(3);
     expect(router.history.location.search).toBe('?keep=a%2fb&keep=2');
     expect(router.state.location.hash).toBe('anchor');
     expect(link('previous')).toBeNull();

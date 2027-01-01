@@ -191,7 +191,12 @@ async function move(page: Page, action: 'next' | 'previous' | 'first', cursor: s
     : page.url().includes('/discussion')
       ? 'discussion'
       : 'posts';
-  await page.locator(`[data-slot="${listSlot(pathView)}-items"]`).waitFor();
+  await page
+    .locator(
+      `[data-slot="${listSlot(pathView)}-items"], [data-slot="contribution-window-navigation"] [data-slot="retry"]`,
+    )
+    .first()
+    .waitFor();
 }
 
 test('served Posts, Reviews and Discussion replace and reread native windows through Next, Previous and First', async () => {
@@ -214,14 +219,12 @@ test('served Posts, Reviews and Discussion replace and reread native windows thr
         failOnce.add(`posts:${cursor2}`);
       }
 
-      await move(page, 'next', cursor1);
-      if (view === 'discussion') {
-        expect(await page.locator('[data-slot="account-threads-items"] li').count()).toBe(0);
-        expect(await page.locator('[data-slot="contribution-window-navigation"] a[rel="next"]').count()).toBe(1);
-      } else {
+      if (view === 'discussion') await move(page, 'next', cursor2);
+      else {
+        await move(page, 'next', cursor1);
         await page.getByText(`${view === 'posts' ? 'Posts' : 'Reviews'} window 1`).waitFor();
+        await move(page, 'next', cursor2);
       }
-      await move(page, 'next', cursor2);
       if (view === 'posts') {
         await page.getByText('This page could not be loaded. Please try again.').waitFor();
         expect(await page.getByText('Posts window 1').count()).toBe(0);
@@ -230,15 +233,16 @@ test('served Posts, Reviews and Discussion replace and reread native windows thr
       await page
         .getByText(`${view === 'posts' ? 'Posts' : view === 'reviews' ? 'Reviews' : 'Discussion'} window 2`)
         .waitFor();
-      await move(page, 'previous', cursor1);
-      if (view === 'discussion') expect(await page.locator('[data-slot="account-threads-items"] li').count()).toBe(0);
-      else await page.getByText(`${view === 'posts' ? 'Posts' : 'Reviews'} window 1 reread 2`).waitFor();
-
-      const firstHref = await page
-        .locator('[data-slot="contribution-window-navigation"] a:not([href*="cursor="])')
-        .getAttribute('href');
-      expect(firstHref).toBe(`${routePath}?${query}${fragment}`);
-      await move(page, 'first', null);
+      if (view === 'discussion') await move(page, 'previous', null);
+      else {
+        await move(page, 'previous', cursor1);
+        await page.getByText(`${view === 'posts' ? 'Posts' : 'Reviews'} window 1 reread 2`).waitFor();
+        const firstHref = await page
+          .locator('[data-slot="contribution-window-navigation"] a:not([href*="cursor="])')
+          .getAttribute('href');
+        expect(firstHref).toBe(`${routePath}?${query}${fragment}`);
+        await move(page, 'first', null);
+      }
       await page
         .getByText(`${view === 'posts' ? 'Posts' : view === 'reviews' ? 'Reviews' : 'Discussion'} window 0`)
         .waitFor();
@@ -246,7 +250,12 @@ test('served Posts, Reviews and Discussion replace and reread native windows thr
         'same-route-runtime',
       );
 
-      const expected = view === 'posts' ? [cursor1, cursor2, cursor2, cursor1] : [cursor1, cursor2, cursor1];
+      const expected =
+        view === 'discussion'
+          ? [cursor1, cursor2]
+          : view === 'posts'
+            ? [cursor1, cursor2, cursor2, cursor1]
+            : [cursor1, cursor2, cursor1];
       expect(listReads.map((read) => read.cursor)).toEqual(expected);
       expect(listReads.every((read) => read.limit === '20')).toBe(true);
       expect(listReads.every((read) => read.view === view)).toBe(true);
@@ -255,8 +264,8 @@ test('served Posts, Reviews and Discussion replace and reread native windows thr
           (read) => read.kind === (view === 'posts' ? null : view === 'reviews' ? 'review' : 'discussion'),
         ),
       ).toBe(true);
-      expect(pageReads.filter((read) => read.view === view)).toHaveLength(view === 'posts' ? 6 : 5);
-      expect(pageReads.filter((read) => read.view === undefined)).toHaveLength(view === 'posts' ? 6 : 5);
+      expect(pageReads.filter((read) => read.view === view)).toHaveLength(expected.length + 2);
+      expect(pageReads.filter((read) => read.view === undefined)).toHaveLength(expected.length + 2);
       expect(page.url()).toBe(initialUrl);
       sparseCursor = null;
       sparse.clear();

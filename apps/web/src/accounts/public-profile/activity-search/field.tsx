@@ -118,7 +118,7 @@ export function ProfileSearchField({
           {label}
         </label>
         <Input
-          key={choices ? handle : JSON.stringify(selection)}
+          key={choices ? handle : JSON.stringify([handle, view, text])}
           id={id}
           type="search"
           name="q"

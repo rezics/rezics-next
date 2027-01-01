@@ -56,6 +56,7 @@ export type ContributionListInput = {
 };
 
 export type ContributionControlsInput = {
+  empty?: boolean;
   owner: ContributionWindowOwner;
   cursor: ContributionCoordinate;
   next: string | null;
@@ -74,6 +75,7 @@ export type ContributionSearchInput = {
 };
 
 export type CollectionControlsInput = {
+  empty?: boolean;
   next?: string | null;
   locale: string;
   failed?: boolean;

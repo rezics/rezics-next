@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { AccountListProgress, AccountListWait, useListCheck, type ProfileCheck } from './account-list-progress';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { viewIsPublic, accountPublicationSource } from './account-profile-reading';
@@ -35,8 +36,20 @@ export function useContributionIdentity() {
   return useContext(AccountProfileContext).useContributionRoute();
 }
 
-export function AccountPageApplication({ profile, children }: { profile: AccountProfilePort; children: ReactNode }) {
-  return <AccountProfileContext.Provider value={profile}>{children}</AccountProfileContext.Provider>;
+export function AccountPageApplication({
+  profile,
+  children,
+  check,
+}: {
+  profile: AccountProfilePort;
+  children: ReactNode;
+  check?: ProfileCheck | undefined;
+}) {
+  return (
+    <AccountProfileContext.Provider value={profile}>
+      {check ? <AccountListProgress check={check}>{children}</AccountListProgress> : children}
+    </AccountProfileContext.Provider>
+  );
 }
 
 export function accountListFailure(status: number): AccountListFailure {
@@ -110,6 +123,7 @@ function AccountListContent({
   const collectionWindows = profilePort.useCollectionWindow();
   const { CollectionControls, ContributionControls, ContributionList } = profilePort;
   const windowed = spec.kind === 'accountCollections' && props.paged === true && collectionWindows;
+  const listCheck = useListCheck();
   const sectionRef = useRef<HTMLElement | null>(null);
   if (!state) return null;
   const { value, section } = state;
@@ -138,6 +152,7 @@ function AccountListContent({
     outcome: ContributionWindowOutcome,
     next: string | null,
     failure?: 'denied' | 'preparing' | 'unavailable' | 'invalid-cursor',
+    empty = false,
   ) =>
     windowRoute && windowOwner && actionView ? (
       <ContributionControls
@@ -145,6 +160,7 @@ function AccountListContent({
         cursor={windowCursor}
         next={next}
         outcome={outcome}
+        empty={empty}
         {...(failure ? { failure } : {})}
         title={title}
         region={sectionRef}
@@ -186,7 +202,9 @@ function AccountListContent({
         </h2>
         {failure !== 'denied' && order}
         {spec.failure(failure)}
-        {windowRoute && actionView ? (
+        {failure === 'preparing' && listCheck && canOpenView ? (
+          <AccountListWait check={listCheck} retryAt={section.retryAt} retryAfter={section.retryAfter} />
+        ) : windowRoute && actionView ? (
           windowControls('failed', null, failure)
         ) : windowed && failure !== 'denied' ? (
           <CollectionControls locale={value.locale} failed invalid={failure === 'invalid-cursor'} />
@@ -265,9 +283,13 @@ function AccountListContent({
         : undefined;
     const navigation =
       windowRoute && actionView && windowOwner ? (
-        windowControls('admitted', next)
+        windowControls('admitted', next, undefined, listed.length === 0)
       ) : windowed ? (
-        <CollectionControls {...(items.length || next ? { next } : {})} locale={value.locale} />
+        <CollectionControls
+          {...(items.length || next ? { next } : {})}
+          empty={listed.length === 0}
+          locale={value.locale}
+        />
       ) : (!windowRoute || !actionView) && canOpenView ? (
         <VisitedPageNavigation
           current={coordinate ?? undefined}
@@ -314,7 +336,7 @@ function AccountListContent({
         </h2>
         {order}
         {actionView ? spec.recovery?.(items, value.locale) : null}
-        {actionList}
+        {windowRoute && windowOwner && !listed.length ? null : actionList}
         {navigation}
       </section>
     );

@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { holderItems } from '../../features/pages/overview-holder-items';
 import { SUBJECT_VIEW_CURSOR_LIMIT } from '../../features/pages/view-cursor';
-import { readFailure } from './read';
+import { profileReadFailure } from './read';
 import { publicAccountRead } from './request';
 import type { ProfileAuthor } from './book-credits';
 
@@ -21,7 +21,7 @@ type Book = {
   description?: { value: string; language: string };
 };
 export type BookCredits =
-  | { state: 'unavailable' | 'invalid-cursor' | 'denied' | 'preparing' }
+  | { state: 'unavailable' | 'invalid-cursor' | 'denied' | 'preparing'; retryAt?: number }
   | { state: 'ready'; books: Book[]; next: string | null; partial: boolean };
 
 /** Only the resolved Person supplies a target. A query can select a page, never bind an account. */
@@ -48,7 +48,7 @@ export async function readBookCredits(
     if (result.status !== 200 || result.error || !result.data) {
       if (result.status === 404) return { state: 'denied' };
       if (cursor && [409, 410, 422].includes(result.status)) return { state: 'invalid-cursor' };
-      return { state: readFailure(result.status) };
+      return profileReadFailure(result.status, result.headers);
     }
     const body = result.data;
     if (

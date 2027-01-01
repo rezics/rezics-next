@@ -1,3 +1,4 @@
+import type { SparseTurn } from '../../../search/use-sparse-navigation';
 import { startTrail, advanceTrail } from '../../../search/visited-pages';
 import type { AnyRouter } from '@tanstack/react-router';
 
@@ -8,6 +9,7 @@ type Pending = {
   movement: Movement;
   href: string;
   loading: boolean;
+  replace: boolean;
   focus?: { eligible: () => boolean; release: () => void };
 };
 
@@ -16,6 +18,7 @@ export class RealmsVisit {
   binding: string | undefined;
   source: WeakRef<object> | undefined;
   coordinates: Coordinate[] = [];
+  sparse: SparseTurn = {};
   private page: number | null = null;
   get trail() {
     return { page: this.page, prior: this.coordinates.slice(0, -1) };
@@ -47,6 +50,7 @@ export class RealmsVisit {
 
   retire() {
     this.active = false;
+    this.sparse = {};
     this.coordinates = [];
     this.pending?.focus?.release();
     this.pending = undefined;
@@ -60,6 +64,7 @@ export class RealmsVisit {
     const pending = this.pending;
     if (this.binding !== undefined && this.binding !== binding) {
       this.coordinates = [];
+      this.sparse = {};
       pending?.focus?.release();
       this.pending = undefined;
     }
@@ -75,9 +80,11 @@ export class RealmsVisit {
     }
     if (this.pending && this.pending.target === coordinate) {
       const { movement } = this.pending;
-      const trail = this.coordinates.length
-        ? advanceTrail(this.trail, this.coordinates.at(-1), coordinate, movement)
-        : startTrail(coordinate);
+      const trail = this.pending.replace
+        ? this.trail
+        : this.coordinates.length
+          ? advanceTrail(this.trail, this.coordinates.at(-1), coordinate, movement)
+          : startTrail(coordinate);
       this.coordinates = [...trail.prior, coordinate];
       this.page = trail.page;
       const focus = this.pending.focus;
@@ -94,7 +101,8 @@ export class RealmsVisit {
     return false;
   }
 
-  start(target: Coordinate, movement: Movement, href: string, action?: HTMLElement) {
+  start(target: Coordinate, movement: Movement, href: string, action?: HTMLElement, replace = false) {
+    if (!replace) this.sparse = {};
     this.pending?.focus?.release();
     let eligible = action !== undefined && document.activeElement === action;
     const moved = (event: FocusEvent) => {
@@ -106,6 +114,7 @@ export class RealmsVisit {
       movement,
       href,
       loading: false,
+      replace,
       focus: {
         eligible: () =>
           eligible &&
