@@ -3,7 +3,9 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { applySearchFacetState, createSearchApplication, searchFacetRetry } from '../src/search/search-application';
-import { searchLoaderDeps } from '../src/search/search-params';
+import { discoverySearchParams, searchLoaderDeps } from '../src/search/search-params';
+import { gameSessionCondition, readGamePlan } from '../src/search/game-session';
+import { discoveryRequest } from '../src/search/search-request';
 import { validateSearchInput } from '../src/search/search-query-input';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
@@ -539,4 +541,37 @@ test('the public visual novel release condition advances past an empty checked w
   const mixed = await app.read(validateSearchInput({ ...input, cursor: 'later' }), { ...context, reader: guest });
   expect(mixed.recovery?.status).toBe('session');
   expect(bodies).toHaveLength(2);
+});
+
+test('a session on a later page retains all restrictions on one mode of one release', () => {
+  const plan = { mode: 'local-coop', players: '2', minutes: '30', platform: '018f0000-0000-7000-8000-00a000000009' };
+  const type = 'wd:Q20631656';
+  const cursor = 'after-zero+matches';
+  const address = discoverySearchParams({
+    ...searchLoaderDeps({ type }),
+    condition: gameSessionCondition(plan),
+    cursor,
+  });
+  const restored = searchLoaderDeps(Object.fromEntries(address));
+  expect(readGamePlan(restored)).toEqual(plan);
+  expect(discoveryRequest(restored, ['en'])).toMatchObject({
+    cursor,
+    filter: {
+      and: [
+        {
+          statement: {
+            property: 'rezics:gamePlayMode',
+            in: ['local-coop'],
+            qualifiers: [
+              { property: 'schema:minValue', range: { lte: '2' } },
+              { property: 'schema:numberOfPlayers', range: { gte: '2' } },
+              { property: 'rezics:gameSessionMinutes', range: { lte: '30' } },
+              { property: 'schema:gamePlatform', in: [plan.platform] },
+            ],
+          },
+        },
+        { type: { in: [type] } },
+      ],
+    },
+  });
 });

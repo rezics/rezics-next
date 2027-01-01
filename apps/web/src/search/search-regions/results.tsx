@@ -402,6 +402,8 @@ export function SearchResultsRegion({
   const plan = standalone && !fixedSearch && !invalid && visibleState ? readGamePlan(visibleState) : undefined;
   const gameOwner = windowNavigation?.request ?? currentSearchHref ?? '';
   const hide = Boolean(plan && librarySignedIn && hiddenFor === gameOwner);
+  // Played results can leave a page with no visible rows, even when the native batch is full.
+  const navigationReading = hide ? { ...reading, reveal: true } : reading;
   const sortLabel = searchSortLabel(sort, options, retryState);
   return (
     <>
@@ -590,7 +592,7 @@ export function SearchResultsRegion({
         {allowed && windowNavigation && (
           <SearchReadingEdge
             visit={windowNavigation}
-            reading={reading}
+            reading={navigationReading}
             locale={locale}
             before
             restartInResults={searchRecoveryRestarts(recovery)}
@@ -701,7 +703,7 @@ export function SearchResultsRegion({
         {allowed && windowNavigation && (
           <SearchReadingEdge
             visit={windowNavigation}
-            reading={reading}
+            reading={navigationReading}
             locale={locale}
             restartInResults={searchRecoveryRestarts(recovery)}
           />

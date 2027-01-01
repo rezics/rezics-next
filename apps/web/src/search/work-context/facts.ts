@@ -63,7 +63,7 @@ export function resultPreview(
   const dateFact = resultDateFact(hit.facts, dateProperties);
   const keys = game
     ? ['wdt:P178', 'schema:gamePlatform', 'schema:genre', 'schema:exampleOfWork']
-    : releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+    : (releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types));
   const cue =
     hit.type === 'schema:Book' ? 'schema:genre' : hit.type === 'bf:Instance' ? 'schema:inLanguage' : undefined;
   const factProperties =

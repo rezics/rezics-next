@@ -1,3 +1,4 @@
+import { openPrivateLabels } from '../../support/book-shelf';
 import { visitedPageName } from '../../support/visited-page-name';
 import { storyVisitor, useStoryMember } from '../../support/visitor';
 import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
@@ -1452,5 +1453,33 @@ export const ReviewsSectionFailure: Story = {
           'Only reviews are unavailable. Game facts and exact releases remain usable. The installed section retry reads the same review address.',
       },
     },
+  },
+};
+
+export const GameAlerts: Story = {
+  name: 'Harbour Lights · Preview a demo alert',
+  async play({ canvasElement, globals }) {
+    if (storyVisitor(globals) !== 'Signed In') return;
+    await waitFor(() => expect(canvasElement.querySelector('[data-subject-label-access]')).toBeTruthy(), {
+      timeout: 15_000,
+    });
+    const { menu } = await openPrivateLabels({ canvasElement });
+    await userEvent.click(await menu.findByText(m.library_alert_title()));
+    await userEvent.click(await menu.findByRole('combobox', { name: m.inbox_kind_unknown() }));
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('option', { name: m.work_role_demo() }));
+    await waitFor(() => expect(menu.getByRole('button', { name: m.feeds_author_updates_subscribe() })).toBeEnabled());
+  },
+  parameters: {
+    admitted: [
+      ...defaultStoryAdmissions,
+      'library_label.assignment_list',
+      'library_label.list',
+      'library_label.create',
+      'library_label.assign',
+      'library_label.unassign',
+      'search',
+      'search_advanced',
+    ],
   },
 };

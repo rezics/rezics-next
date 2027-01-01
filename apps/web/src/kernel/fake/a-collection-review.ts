@@ -912,7 +912,8 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     !discovery &&
     (input.representation !== undefined ||
       !exactType ||
-      !['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(exactType))
+      (!['schema:Book', 'schema:BookSeries', 'bf:Instance'].includes(exactType) &&
+        !(selectedCatalogue() && ['schema:VideoGame', 'schema:SoftwareApplication'].includes(exactType))))
   )
     return;
   if (activeBookList === 'unavailable' && firstFailure(`search:${JSON.stringify(input)}`))

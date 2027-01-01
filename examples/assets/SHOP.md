@@ -280,6 +280,7 @@ bun --no-env-file examples/assets/wishes.ts --watch 60
 The first observation lists matching unowned offers and their current base or scheduled sale price.
 The watch command polls every 60 to 86,400 seconds in the foreground. It prints one JSON line per
 decrease for the same offer, release, license, files, dependencies and unit. Changing the wish list
-resets the comparison. The process keeps its previous observation in memory and stops on errors,
-including wishes exceeding 20 pages of 100 assignments. Restarting takes a fresh observation.
+resets the comparison. The process follows each private continuation, including sparse pages, until
+the label ends or every offered target has matched. It retains only offered IDs, rechecks the shop
+and label, and stops on failed reads or cursor loops. Restarting takes a fresh observation.
 Use a checkout quote to compare the complete basket with member benefits, codes and prerequisites.

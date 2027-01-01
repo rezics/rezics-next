@@ -52,6 +52,6 @@ async function main() {
 try {
   await main();
 } catch {
-  console.error('Cannot observe wishlist prices. Check the origin, access, interval and 20-page limit.');
+  console.error('Cannot observe wishlist prices. Check the origin, access and polling interval.');
   process.exitCode = 1;
 }

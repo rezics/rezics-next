@@ -180,7 +180,8 @@ export function prepareAssetSearch({
     if (origin !== storyKernelOrigin || !['/v1/subjects:search', '/v1/subjects:facets'].includes(pathname))
       return previous(input, init);
     const request = new Request(input instanceof Request ? input.clone() : input, init);
-    if (request.method !== 'POST' || request.headers.has('authorization')) return previous(input, init);
+    // Public result facts are identical under either Search admission. Only inspection is anonymous.
+    if (request.method !== 'POST') return previous(input, init);
     const body = (await request.json()) as DiscoveryRequest | FacetRequest;
     if (!body.filter || (!('facets' in body) && (body.representation !== 'discovery-v1' || body.prepareShare)))
       return previous(input, init);
