@@ -555,8 +555,8 @@ export const StaleVisibility: Story = {
     const select = within(row).getByRole('combobox');
     await chooseVisibility(select, m.settings_privacy_private());
     await userEvent.click(within(row).getByRole('button', { name: m.settings_privacy_save_choice() }));
-    await view.findByText(m.settings_privacy_conflict_text());
-    await view.findByRole('button', { name: m.settings_privacy_reload_row() });
+    await within(row).findByText(m.settings_privacy_review_title());
+    await expect(within(row).queryByRole('button', { name: m.settings_privacy_reload_row() })).toBeNull();
     await expect(select).toHaveAccessibleDescription(
       [
         link.textContent,

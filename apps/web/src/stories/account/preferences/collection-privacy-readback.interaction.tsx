@@ -143,14 +143,7 @@ export const conflictReadRefusalRecovery: Story = {
 
     await chooseSelectOptionByName(select, m.settings_privacy_private());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
-    await view.findByText(m.settings_privacy_conflict_title());
-    await view.findByText(m.settings_privacy_conflict_text());
-    await expect(view.getByRole('link', { name: initial.title })).toBeInTheDocument();
-    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
-    await view.findByText(draft);
-    await view.findByText(currentPublic);
-    await expect(journal).toHaveAttribute('data-page-reads', '1');
-    await expect(journal).toHaveAttribute('data-current-reads', '0');
+    await view.findByText(m.settings_privacy_read_failed_title());
     await expect(journal).toHaveAttribute('data-writes', '1');
     await expect(journal).toHaveAttribute('data-write-collection-id', initial.id);
     await expect(journal).toHaveAttribute('data-write-revision', String(initial.revision));
@@ -158,8 +151,6 @@ export const conflictReadRefusalRecovery: Story = {
     await expect(journal).toHaveAttribute('data-write-idempotency-key', 'yes');
     await expect(journal).toHaveAttribute('data-conflict-current-visibility', 'unlisted');
 
-    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_reload_row() }));
-    await view.findByText(m.settings_privacy_read_failed_title());
     await view.findByText(m.settings_privacy_forbidden());
     await view.findByText(m.settings_privacy_reload_after_refusal());
     await expect(journal).toHaveAttribute('data-current-reads', '1');

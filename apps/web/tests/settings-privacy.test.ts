@@ -376,7 +376,7 @@ test('native row read refusal withholds presentation without resolving or replac
           save: async (attempt) => {
             commands.push(attempt);
             return commands.length === 1
-              ? { ok: false, reason: 'unavailable' }
+              ? { ok: false, reason: 'unavailable', failure: { status: 503 } }
               : { ok: true, collection: { ...original, visibility: 'public', revision: 8 } };
           },
           read: (id) =>
@@ -453,23 +453,27 @@ test('native row read refusal withholds presentation without resolving or replac
   }
 });
 
-test('actor teardown rejects late pages and row reads, and a successful explicit reload preserves edits made in flight', async () => {
+test('actor teardown rejects late pages and row reads, and a conflict check preserves edits made in flight', async () => {
   const original = collection('private-row', 'Private reading plans', 'private');
   const page = Promise.withResolvers<CollectionPrivacyRead<OwnedCollectionsPage>>();
   const row = Promise.withResolvers<CollectionPrivacyRead<OwnedCollection>>();
   const previousPager = new CollectionPrivacyPager(() => page.promise, settingsAmbient);
+  const checking = Promise.withResolvers<void>();
   const previousEditor = new CollectionPrivacyEditor(
     original,
     {
       save: async () => ({ ok: false, reason: 'unavailable' }),
-      read: () => row.promise,
+      read: () => {
+        checking.resolve();
+        return row.promise;
+      },
     },
     settingsAmbient,
   );
   const loading = previousPager.load();
   previousEditor.edit('public');
-  await previousEditor.submit();
-  const reloading = previousEditor.reload();
+  const reloading = previousEditor.submit();
+  await checking.promise;
   const before = previousEditor.snapshot();
   previousPager.dispose();
   previousEditor.dispose();
@@ -506,20 +510,24 @@ test('actor teardown rejects late pages and row reads, and a successful explicit
   departing.dispose();
   replay.resolve({ ok: true, collection: { ...original, visibility: 'public', revision: 8 } });
   await retry;
-  expect(readbacks).toBe(0); // A late old-viewer receipt must not trigger a read under new credentials.
+  expect(readbacks).toBe(1); // Only the initial loss can trigger a read. The old viewer has since left.
 
   const fresh = Promise.withResolvers<CollectionPrivacyRead<OwnedCollection>>();
+  const conflict = Promise.withResolvers<void>();
   const editor = new CollectionPrivacyEditor(
     original,
     {
       save: async () => ({ ok: false, reason: 'conflict' }),
-      read: () => fresh.promise,
+      read: () => {
+        conflict.resolve();
+        return fresh.promise;
+      },
     },
     settingsAmbient,
   );
   editor.edit('public');
-  await editor.submit();
-  const refresh = editor.reload();
+  const refresh = editor.submit();
+  await conflict.promise;
   editor.edit('unlisted');
   fresh.resolve({ ok: true, value: { ...original, visibility: 'public', revision: 9 } });
   await refresh;

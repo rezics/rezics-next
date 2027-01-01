@@ -259,7 +259,7 @@ test('Collection row decisions retain unknown originals through denied reads and
   const editor = new CollectionPrivacyEditor(
     collection,
     {
-      save: async () => ({ ok: false, reason: 'unavailable' }),
+      save: async () => ({ ok: false, reason: 'unavailable', failure: { status: 503 } }),
       read: async () => ({ ok: false, reason: 'forbidden' }),
     },
     settingsAmbient,

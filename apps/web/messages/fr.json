@@ -19966,7 +19966,7 @@
   "settings_privacy_stop_tracking": "Arrêter le suivi local",
   "settings_privacy_text": "Choisissez qui peut voir vos collections.",
   "settings_privacy_unavailable": "Les collections sont indisponibles. Vos choix et les collections chargées sont conservés.",
-  "settings_privacy_uncertain_text": "On ne sait pas si l’enregistrement initial a été appliqué. Le rechargement affiche la visibilité la plus récente, mais ne résout pas cette incertitude. Réessayez l’enregistrement initial, ou arrêtez de le suivre sur cette page.",
+  "settings_privacy_uncertain_text": "La visibilité actuelle ne permet pas de confirmer l’enregistrement initial. Vous pouvez réessayer ou arrêter le suivi ici.",
   "settings_privacy_uncertain_title": "Le résultat de l’enregistrement est inconnu",
   "settings_privacy_unlisted": "Non répertoriée",
   "settings_privacy_unlisted_text": "Toute personne ayant le lien peut voir cette collection.",

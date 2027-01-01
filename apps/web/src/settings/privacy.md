@@ -32,7 +32,9 @@ Collection privacy uses the existing private owner inventory and native `collect
 built-ins remain inspectable and read-only without a command revision.
 Selecting visibility starts a local choice. Show the confirmed audience, the proposed audience and who can
 see curator notes before the owner saves that row. Returning to the confirmed choice cancels an unsent draft.
-An uncertain request keeps its original input and key. During recovery, show the last confirmed value
+On a conflict or lost response, check that Collection once when the owner still has read access.
+Keep the proposed choice for review. A service refusal, failed read or active retry delay keeps
+manual recovery. An uncertain request keeps its original input and key. During recovery, show the last confirmed value
 alongside the request and any newer draft. The title opens the collection, and Back can focus the same
 admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
 

@@ -19966,7 +19966,7 @@
   "settings_privacy_stop_tracking": "Dejar de seguir localmente",
   "settings_privacy_text": "Elige quién puede ver tus colecciones.",
   "settings_privacy_unavailable": "Las colecciones no están disponibles. Se conservan tus elecciones y las colecciones cargadas.",
-  "settings_privacy_uncertain_text": "No se sabe si el guardado original se aplicó. Recargar muestra la visibilidad más reciente, pero no lo resuelve. Reintenta el guardado original o deja de seguirlo en esta página.",
+  "settings_privacy_uncertain_text": "La visibilidad actual no confirma si se guardó el cambio original. Puedes volver a intentarlo o dejar de seguirlo aquí.",
   "settings_privacy_uncertain_title": "Se desconoce el resultado del guardado",
   "settings_privacy_unlisted": "No listada",
   "settings_privacy_unlisted_text": "Cualquiera que tenga el enlace puede ver esta colección.",

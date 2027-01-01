@@ -19966,7 +19966,7 @@
   "settings_privacy_stop_tracking": "在本機停止追蹤",
   "settings_privacy_text": "選擇誰可以瀏覽你的收藏集。",
   "settings_privacy_unavailable": "收藏集目前無法使用。你的選擇和已載入的收藏集會保留。",
-  "settings_privacy_uncertain_text": "原本的儲存是否已套用仍不清楚。重新載入會顯示最新的可見性，但無法確定這一點。請重試原本的儲存，或在此頁面停止追蹤。",
+  "settings_privacy_uncertain_text": "僅憑目前的可見範圍無法確認最初的儲存是否成功。你可以重試原來的儲存操作，也可以在此停止追蹤。",
   "settings_privacy_uncertain_title": "儲存結果不明",
   "settings_privacy_unlisted": "不公開列出",
   "settings_privacy_unlisted_text": "任何持有連結的人都可以瀏覽此收藏集。",
