@@ -165,8 +165,12 @@ embedded references before sending text to the picker. Skip projected prose
 above 65,536 UTF-16 units and tell the reader. A citation comes from the
 opening revision alone. [Selection decision](../../../../../docs/research/product-visits/reviewcopy.md)
 
-One turn reads up to 20 answers or 8 openings. A search continuation scans
-at most four windows, stopping on the first match. Keep one current window,
+One turn reads up to 20 answers or 8 openings. When the visible window has
+no match, wait 350 visible online milliseconds after typing, then search
+up to four windows in sequence. Start at the first window of this scope
+when a changed term could match earlier records. Stop at a match, the end,
+a repeated cursor or an error. Pause and retry keep the exact address.
+A new term or closing the picker retires outstanding reads. Keep one current window,
 eight return cursors and twelve choices. Each transfer reopens the contributing
 windows once in sequence, at most twelve page reads plus one
 Subject batch per review page. Compare the exact key, revision and full output

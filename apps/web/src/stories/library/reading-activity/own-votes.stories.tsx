@@ -1,5 +1,6 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { copyFixture } from './review-copy';
+import { reviewCopyLabels } from '../../../ratings/own-votes/review-copy-labels';
 import { QUESTION } from '../../../ratings/question-ids';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
@@ -540,6 +541,25 @@ export const RecoverOriginalAfterMerge: StoryType = {
 };
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
 export const ExportSelected: StoryType = { render: () => <Story mode="copy" /> };
+export const ExportSearch: StoryType = {
+  render: () => <Story mode="copy" />,
+  play: async ({ canvasElement }) => {
+    const labels = reviewCopyLabels(getLocale());
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: labels.start }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const search = dialog.getByRole('searchbox', { name: labels.search });
+    await waitFor(() => expect(search).toBeEnabled());
+    await userEvent.type(search, 'conversations');
+    await expect(await dialog.findByText(/conversations on the pier/)).toBeVisible();
+    await expect(search).toHaveFocus();
+    await userEvent.click(dialog.getByRole('checkbox'));
+    await userEvent.clear(search);
+    await userEvent.type(search, 'letters from');
+    await waitFor(() => expect(dialog.getAllByRole('checkbox')).toHaveLength(2));
+    await expect(dialog.getByRole('button', { name: labels.preview })).toBeEnabled();
+  },
+};
 export const ExportChanged: StoryType = { render: () => <Story mode="copy-changed" /> };
 export const ReconsiderTranslation: StoryType = { render: () => <Story mode="translation" /> };
 export const EditionsAndRealms: StoryType = { render: () => <Story mode="release" /> };
