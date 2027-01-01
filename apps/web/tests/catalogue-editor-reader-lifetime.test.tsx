@@ -384,9 +384,6 @@ test('catalogue editors retain only their original live reader, exact address an
     await ui.click(m.candidate_accept());
     await ui.click(m.candidate_accept());
     await ui.until(() => ui.host.textContent!.includes(m.candidate_accepted()));
-    await ui.click(m.candidate_reload());
-    await ui.until(() => ui.buttons(m.candidate_review()).length > 0);
-    await ui.click(m.candidate_review());
     await ui.until(() => ui.buttons(m.candidate_adopt()).length > 0);
     await ui.click(m.candidate_adopt());
   };
@@ -766,15 +763,14 @@ test('catalogue editors retain only their original live reader, exact address an
     await ui.until(() => !!ui.host.querySelector('[role="alert"]'));
     expect(ui.window.document.activeElement).toBe(ui.host.querySelector('[role="alert"]'));
     await ui.click(m.statement_consent_retry_page());
-    await ui.until(() => ui.host.querySelector('[role="status"]')?.textContent === m.candidate_empty());
-    expect(pageReads.slice(-2)).toEqual([
-      { slot: continued.slot, cursor: 'sparse', session: 'relation-session' },
-      { slot: continued.slot, cursor: 'sparse', session: 'relation-session' },
-    ]);
-    expect(ui.window.document.activeElement).toBe(ui.host.querySelector('[role="status"]'));
-    expect(ui.buttons(m.candidate_more())).toHaveLength(1);
-    await ui.click(m.candidate_more());
     await pageStarted.promise;
+    expect(pageReads.slice(-3)).toEqual([
+      { slot: continued.slot, cursor: 'sparse', session: 'relation-session' },
+      { slot: continued.slot, cursor: 'sparse', session: 'relation-session' },
+      { slot: continued.slot, cursor: 'retired', session: 'relation-session' },
+    ]);
+    expect(ui.buttons(m.candidate_more())).toHaveLength(0);
+    expect(ui.host.textContent).not.toContain(m.candidate_empty());
     await ui.update(signedIn(replacement));
     ui.outside.focus();
     pendingPage.resolve(await continued.transport.read(continued.slot, 'retired', 'relation-session'));
@@ -960,10 +956,6 @@ test('catalogue editors retain only their original live reader, exact address an
       await ui.click(m.candidate_accept());
       await ui.click(m.candidate_accept());
       await ui.until(() => ui.host.textContent!.includes(m.candidate_accepted()));
-      // The accepted result is reread explicitly, preserving separate decision/adoption heads.
-      await ui.click(m.candidate_reload());
-      await ui.until(() => ui.buttons(m.candidate_review()).length > 0);
-      await ui.click(m.candidate_review());
       await ui.until(() => ui.buttons(m.candidate_adopt()).length > 0);
       await ui.click(m.candidate_adopt());
       const selectedLate = delay((data) => data.operation === 'adopt');

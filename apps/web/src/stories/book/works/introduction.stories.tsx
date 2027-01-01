@@ -88,7 +88,6 @@ export const ReplaceRevision: Story = {
     await confirm(m.candidate_accept());
     await review.findByText(m.candidate_accepted());
     await expect(current()).toHaveTextContent(atlasIntroduction.revisionId.slice(-8));
-    await userEvent.click(review.getByRole('button', { name: m.candidate_reload() }));
     await waitFor(() => expect(review.getByRole('checkbox', { checked: false })).toBeEnabled());
     const previous = review.getByRole('checkbox', { checked: true });
     await userEvent.click(review.getByRole('checkbox', { checked: false }));

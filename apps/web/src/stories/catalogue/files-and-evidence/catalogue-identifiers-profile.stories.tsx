@@ -299,11 +299,7 @@ export const ExactCandidateContinuation: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, field } = await propose(canvasElement);
     await userEvent.click(await field.findByRole('link', { name: m.correction_review() }));
-    await expect(canvas.findByText(m.correction_exact_missing())).resolves.toBeVisible();
-    expect(canvas.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_more() }));
     await confirmAcceptance(canvas);
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await expect(canvas.findByRole('checkbox', { name: /978-4-00-000001-7/ })).resolves.toBeVisible();
   },
 };
@@ -326,7 +322,6 @@ export const AcceptedAwaitingSelection: Story = {
 };
 async function adopt(canvasElement: HTMLElement, pending: boolean) {
   const canvas = await accept(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
   const old = await canvas.findByRole('checkbox', { name: /978-4-00-000000-0/ });
   await userEvent.click(old);
   await userEvent.click(canvas.getByRole('checkbox', { name: /978-4-00-000001-7/ }));

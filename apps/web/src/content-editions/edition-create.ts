@@ -433,24 +433,41 @@ export class EditionPublicationController {
       receipt &&
       result.edition &&
       result.edition.editionId === receipt.editionId &&
-      result.edition.editionRevision === receipt.editionRevision &&
       result.edition.targetSubjectId === this.state.targetSubjectId &&
-      (this.state.intent?.kind !== 'publish' || result.edition.state === 'published') &&
       (result.source
         ? editionMatchesSource(result.edition, result.source, this.state.targetSubjectId)
         : this.state.edition && editionBindingMatches(result.edition, this.state.edition))
     ) {
-      this.set({
-        edition: result.edition,
-        source: result.source,
-        knownEditionId: receipt.editionId,
-        intent: null,
-        review: null,
-        failure: null,
-        uncertain: false,
-        busy: false,
-      });
-      return;
+      const current = result.edition;
+      if (
+        current.editionRevision === receipt.editionRevision &&
+        current.state === (this.state.intent?.kind === 'publish' ? 'published' : 'draft')
+      ) {
+        this.set({
+          edition: current,
+          source: result.source,
+          knownEditionId: receipt.editionId,
+          intent: null,
+          review: null,
+          failure: null,
+          uncertain: false,
+          busy: false,
+        });
+        return;
+      }
+      // A command receipt and a later version of the same immutable source are independent facts.
+      if (BigInt(current.editionRevision) > BigInt(receipt.editionRevision)) {
+        this.set({
+          source: result.source,
+          knownEditionId: receipt.editionId,
+          intent: null,
+          review: result,
+          failure: { kind: 'conflict', status: 412, receipt },
+          uncertain: false,
+          busy: false,
+        });
+        return;
+      }
     }
     // Uncertain commands must settle with their original key, even after an explicit current read.
     const uncertain = this.state.intent && this.state.uncertain;

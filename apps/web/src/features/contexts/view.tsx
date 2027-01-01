@@ -1,3 +1,4 @@
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ChevronRight, Globe2, Plus, RefreshCw, Users } from 'lucide-react';
@@ -270,17 +271,10 @@ function MutationFeedback({ intent, locale }: { intent: ReturnType<typeof useCon
           {m.ctxw_retry_same({}, o)}
         </Button>
       ) : null}
-      {intent.pending ? (
-        <div className="flex flex-wrap gap-2">
-          <Button className={actionClassName} variant="outline" onClick={() => void intent.refresh()}>
-            {m.ctxw_reread({}, o)}
-          </Button>
-          {result.kind !== 'unknown' ? (
-            <Button className={actionClassName} variant="outline" onClick={() => void intent.refresh(true)}>
-              {m.ctxw_review_request({}, o)}
-            </Button>
-          ) : null}
-        </div>
+      {intent.pending && intent.pending.operation !== 'create' ? (
+        <Button className={actionClassName} variant="outline" onClick={() => void intent.refresh()}>
+          {m.ctxw_reread({}, o)}
+        </Button>
       ) : null}
     </div>
   );
@@ -305,15 +299,32 @@ export function ContextDirectoryView({
   const router = useRouter({ warn: false });
   const heading = useRef<HTMLHeadingElement>(null);
   const directory = directoryHref(locale, input);
+  const page = data?.page;
+  const trail = navigation?.target ? undefined : navigation?.trail;
+  const href = (cursor: string | undefined) => directoryHref(locale, { ...input, cursor });
+  const { pending, cycle } = useSparseNavigation({
+    turn: navigation?.sparse,
+    cursor: input.cursor ?? null,
+    prior: trail?.prior,
+    next:
+      router && navigation && !navigation.target && page?.kind === 'ready' && !page.value.contexts.length
+        ? page.value.next
+        : null,
+    replace(cursor) {
+      if (!live() || !router || !navigation || navigation.target) return;
+      navigation.follow(cursor);
+      void router.navigate({ href: href(cursor), replace: true });
+    },
+  });
   useLayoutEffect(() => {
-    if (!live() || !data || !heading.current) return;
+    if (pending || !live() || !data || !heading.current) return;
     if (data.page.kind !== 'ready') {
       navigation?.failed();
       return;
     }
     navigation?.handoff(heading.current);
     if (router && directoryScope) restoreDirectoryRow(router, directoryScope, directory, heading.current);
-  }, [data, live, navigation, router, directoryScope, directory]);
+  }, [pending, data, live, navigation, router, directoryScope, directory]);
   const move = (
     { href, trigger, keyboard }: PageActivation,
     cursor: string | undefined,
@@ -325,7 +336,6 @@ export function ContextDirectoryView({
     void router.navigate({ href });
   };
   const searchId = useId();
-  const page = data?.page;
   const inHeader = useRegisterHeaderSearchPreset(
     useMemo(() => {
       if (!router || (page?.kind !== 'ready' && page?.kind !== 'stale' && page?.kind !== 'unavailable')) return null;
@@ -343,15 +353,14 @@ export function ContextDirectoryView({
       };
     }, [router, page?.kind, live, locale, input.query, input.deleted]),
   );
-  const trail = navigation?.target ? undefined : navigation?.trail;
-  const href = (cursor: string | undefined) => directoryHref(locale, { ...input, cursor });
   const pages = (footer = false) =>
+    !pending &&
     page?.kind === 'ready' && (
       <VisitedPageNavigation
         locale={locale}
         section={m.ctxw_title({}, o)}
         current={input.cursor}
-        offered={page.value.next}
+        offered={cycle ? null : page.value.next}
         trail={trail}
         footer={footer}
         href={href}
@@ -368,7 +377,7 @@ export function ContextDirectoryView({
           ? m.ctxw_no_matches({}, o)
           : m.ctxw_empty({}, o);
   return (
-    <article className={width} aria-busy={!data}>
+    <article className={width} aria-busy={!data || pending}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-56">
           <PageHeading ref={heading} tabIndex={-1}>
@@ -456,7 +465,7 @@ export function ContextDirectoryView({
           </form>
         )}
       </div>
-      {!page ? (
+      {!page || pending ? (
         <div role="status" className="space-y-4">
           <span className="sr-only">{m.ctxw_loading({}, o)}</span>
           <Skeleton className="h-16 w-full" />
@@ -484,13 +493,32 @@ export function ContextDirectoryView({
               <a
                 className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
                 href={href(undefined)}
-                onClick={(event) => move(event, undefined, 'first')}
+                onClick={(event) => {
+                  if (
+                    !router ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  move(
+                    { href: href(undefined), trigger: event.currentTarget, keyboard: event.detail === 0 },
+                    undefined,
+                    'first',
+                  );
+                }}
               >
                 {m.library_collections_first_page({}, o)}
               </a>
             )}
           </div>
         </>
+      ) : cycle ? (
+        <ContextFeedback locale={locale} failure={{ kind: 'stale' }} />
       ) : page.value.contexts.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -584,6 +612,7 @@ export function ContextCreateView({
   const preview = useRef<SettingsPreview | null>(null);
   const intent = useContextIntent(submit, reload);
   const locked = intent.busy || !!intent.pending || preparing;
+  const creationReady = (!intent.result || intent.reviewed) && !!actions && admits(actions, 'create');
   const created = intent.result?.kind === 'confirmed' ? intent.result : null;
   const createdContext = created?.created ?? (created?.current.kind === 'ready' ? created.current.value.context : null);
   const createdName = createdContext && pickText(createdContext.labels, locale);
@@ -642,7 +671,7 @@ export function ContextCreateView({
     };
   }, [capturedDigest, current, loadSettings, snapshot]);
   async function confirm() {
-    if (!current() || !actions || !admits(actions, 'create') || locked || preparingRef.current) return;
+    if (!current() || !actions || !creationReady || locked || preparingRef.current) return;
     const labels = labelsFromDraft(rows);
     if (!labels) return;
     preparingRef.current = true;
@@ -709,7 +738,7 @@ export function ContextCreateView({
           {!created &&
             actions &&
             !intent.pending &&
-            (admits(actions, 'create') ? (
+            (creationReady ? (
               <RefreshContext locale={locale} disabled={locked} onRefresh={() => void intent.refresh()} />
             ) : (
               <Button
@@ -813,7 +842,7 @@ export function ContextCreateView({
                 className="ui-control-lg"
                 size="lg"
                 type="submit"
-                disabled={locked || !actions || !admits(actions, 'create') || !settingsReady || !draftLabels}
+                disabled={locked || !creationReady || !settingsReady || !draftLabels}
               >
                 {m.ctxw_create({}, o)}
               </Button>
@@ -1023,9 +1052,10 @@ export function ContextDetailView({
   const intent = useContextIntent(submit, reload);
   const [confirm, setConfirm] = useState(false);
   const [captured, setCaptured] = useState<SettingsRead | null | undefined>(settings);
-  const visible = !intent.busy && (!intent.pending || intent.reviewed);
+  const visible = !intent.busy && (!intent.result || intent.result.kind === 'confirmed' || intent.reviewed);
   const current = visible && data?.kind === 'ready' ? data.value : null;
-  const canChoose = !!search && current?.context?.id === id && current.lifecycle?.state !== 'deleted';
+  const canChoose =
+    !intent.pending && !!search && current?.context?.id === id && current.lifecycle?.state !== 'deleted';
   useLayoutEffect(() => {
     if (data && live() && router && directoryScope && !canChoose)
       restoreSubjectChooser(router, directoryScope, detailHref(locale, id), null);

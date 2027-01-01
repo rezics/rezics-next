@@ -104,6 +104,18 @@ beforeAll(async () => {
   );
   await json(source, 'POST', path, { target, note: 'first', after: null }, 201);
   await json(source, 'POST', path + `/${first.member.id}:move`, { after: middle.member.id });
+  const batched = await json(source, 'POST', '/v1/collections', { title: 'Batched notes', visibility: 'private' }, 201);
+  for (let n = 0; n < 17; n++)
+    await json(
+      source,
+      'POST',
+      `/v1/collections/${batched.collection.id}/members`,
+      {
+        target: { family: 'subject', id: subject },
+        note: 'Note ' + n,
+      },
+      201,
+    );
   const capture = await json(source, 'POST', '/v1/libraryExports');
   const records = [];
   let cursor = capture.first,
@@ -265,4 +277,44 @@ test('Collection archive recovery journals each duplicate occurrence with withhe
     additions.every((change: { subjectContext: { state: string } }) => change.subjectContext.state === 'withheld'),
   ).toBe(true);
   await json(owner, 'DELETE', `/v1/collections/${recovered.collectionId}`);
+}, 120000);
+
+test('only a completed batch can advance the same private destination at its current revision and progress', async () => {
+  const owner = await f.identity(scopes);
+  const batched = artifact.records.find(
+    (row) => row.section === 'collections' && row.title === 'Batched notes',
+  )!.collection_id;
+  const root = path + '/' + (await upload(owner)).uploadId;
+  const preview = await json(owner, 'GET', root + `/collections/${batched}/occurrences`);
+  const { confirmation } = await json(owner, 'POST', root + '/review', {
+    collectionId: batched,
+    selectedOccurrenceIds: preview.occurrences.map((row: any) => row.sourceOccurrenceId),
+    mappings: [{ sourceSubjectId: subject, targetSubjectId: subject }],
+  });
+  const start = await json(owner, 'POST', root + '/apply', confirmation);
+  expect(start).toMatchObject({ state: 'applying', checkpoint: { collectionId: start.collectionId, remaining: 27 } });
+  expect((await json(owner, 'GET', root)).checkpoint).toBeUndefined();
+  const advance = (checkpoint: unknown) =>
+    f.send(owner.bearer, 'POST', root + '/apply', { ...confirmation, checkpoint });
+  async function expectStatusOnly(checkpoint: unknown) {
+    const response = await advance(checkpoint);
+    expect(response.status).toBe(200);
+    const current = await response.json();
+    expect(current).toMatchObject({ state: 'applying', confirmation });
+    expect(current.checkpoint).toBeUndefined();
+  }
+  await expectStatusOnly({ ...start.checkpoint, revision: start.checkpoint.revision + 1 });
+  await expectStatusOnly({ ...start.checkpoint, remaining: 26 });
+  const replies = await Promise.all([advance(start.checkpoint), advance(start.checkpoint)]);
+  const checkpoints = (await Promise.all(replies.map((reply) => reply.json()))).flatMap((reply) =>
+    reply.checkpoint ? [reply.checkpoint] : [],
+  );
+  expect(checkpoints).toHaveLength(1);
+  expect(checkpoints[0]).toMatchObject({ collectionId: start.collectionId, remaining: 2 });
+  await expectStatusOnly(start.checkpoint);
+  const complete = await json(owner, 'POST', root + '/apply', { ...confirmation, checkpoint: checkpoints[0] });
+  expect(complete.state).toBe('complete');
+  expect(complete.checkpoint).toBeUndefined();
+  const current = await json(owner, 'GET', `/v1/collections/${complete.collectionId}`);
+  expect(current.collection).toMatchObject({ visibility: 'private', memberCount: 17 });
 }, 120000);

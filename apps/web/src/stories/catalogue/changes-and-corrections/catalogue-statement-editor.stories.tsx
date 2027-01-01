@@ -496,9 +496,10 @@ export const Unavailable: Story = {
     };
     await confirm(m.candidate_accept());
     await comparison.findByText(m.candidate_accepted());
-    await expect(current).toHaveTextContent('1943');
+    await expect(comparison.getByRole('heading', { name: m.candidate_current() }).parentElement!).toHaveTextContent(
+      '1943',
+    );
     await phoneControls();
-    await userEvent.click(comparison.getByRole('button', { name: m.candidate_reload() }));
     await waitFor(() => expect(comparison.getByRole('button', { name: m.candidate_reject() })).toBeEnabled());
     const choices = comparison.getAllByRole('checkbox');
     for (const choice of choices) if (choice.getAttribute('aria-checked') === 'true') await userEvent.click(choice);
@@ -511,12 +512,7 @@ export const Unavailable: Story = {
       '1946',
     );
     await phoneControls();
-    await userEvent.click(comparison.getByRole('button', { name: m.candidate_reload() }));
     await waitFor(() => expect(comparison.getByRole('button', { name: m.candidate_close() })).toBeEnabled());
-    await expect(comparison.getByRole('heading', { name: m.candidate_current() }).parentElement!).toHaveTextContent(
-      '1946',
-    );
-    await phoneControls();
   },
 };
 export const Proposed: Story = {

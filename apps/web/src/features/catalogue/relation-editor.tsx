@@ -1,3 +1,6 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { seenCursor, type CursorHistory } from '../../search/visited-pages';
 import { PressingPlan } from './pressing-plan/view';
 import { trackField, type TrackLookup } from './pressing-plan/model';
 import { AddArtist, targetChoices, TargetDistinction, type ScopedTargetSearch } from './credit-fields';
@@ -284,7 +287,9 @@ function RelationEditorLive({
   };
   const [busy, setBusy] = useState(false);
   useLoadingFeedback(visible && busy);
-  const [failure, setFailure] = useState<CandidateFailure | undefined>(initial && !initial.ok ? initial : undefined);
+  const [failure, setFailure] = useState<(CandidateFailure & { refreshed?: true }) | undefined>(
+    initial && !initial.ok ? initial : undefined,
+  );
   const [confirmation, setConfirmation] = useState<'propose' | 'accept' | 'reject' | 'adopt'>();
   const [closeConfirmation, setCloseConfirmation] = useState<CompositionCloseDecision>();
   const closeDecision = useRef<CompositionCloseDecision | undefined>(undefined);
@@ -331,6 +336,7 @@ function RelationEditorLive({
   const consentOpener = useRef<HTMLButtonElement>(null);
   const consentReview = useRef<HTMLParagraphElement>(null);
   const consentReceipt = useRef<HTMLParagraphElement>(null);
+  const decisionReceipt = useRef<HTMLParagraphElement>(null);
   const creditOffer = useRef<HTMLButtonElement>(null);
   const creditSearch = useRef<HTMLDivElement>(null);
   const roleSearch = useRef<HTMLDivElement>(null);
@@ -350,6 +356,15 @@ function RelationEditorLive({
     { slot: RelationSlot | undefined; cursor: string | undefined; session: string | undefined } | undefined
   >(undefined);
   const readGeneration = useRef(0);
+  const windowRead = useRef<AbortController | null>(null);
+  const history = useRef<CursorHistory | undefined>(undefined);
+  useEffect(
+    () => () =>
+      queueMicrotask(() => {
+        if (!mount.active()) windowRead.current?.abort();
+      }),
+    [mount],
+  );
   const running = useRef(false);
   const proposedCandidate = useRef<string | undefined>(composition?.reviewCandidate);
   const picked = useRef<Record<string, EntityPickerSubject>>({});
@@ -683,8 +698,8 @@ function RelationEditorLive({
   admittedDraft.current = draft;
   const visibleNow = useRef(visible);
   visibleNow.current = visible;
-  // The post-command competition refresh reads the complete public credit slot after the receipt preview.
-  const publicRead = field?.group === 'credit' ? current?.public : result?.public ?? current?.public;
+  // The competition refresh is newer than the receipt preview and includes the complete public credit slot.
+  const publicRead = current?.public;
   const hasOperation = (operation: 'propose' | 'accept' | 'reject' | 'adopt') =>
     current?.viewer === 'signed-in' &&
     current.authority?.actions.state === 'available' &&
@@ -778,7 +793,8 @@ function RelationEditorLive({
     );
   }
   const uncertain = failure?.reason === 'unavailable' && !!request.current;
-  const nativeFrozen = busy || targetChecking || !!confirmation || uncertain || failure?.reason === 'stale';
+  const nativeFrozen =
+    busy || targetChecking || !!confirmation || uncertain || (failure?.reason === 'stale' && !failure.refreshed);
   const nativeFrozenNow = useRef(nativeFrozen);
   nativeFrozenNow.current = nativeFrozen;
   const frozen = nativeFrozen || !!draftDecision;
@@ -869,7 +885,7 @@ function RelationEditorLive({
       (!!candidate &&
         (candidate.rank === 'normal' || candidate.rank === 'preferred') &&
         !currentSlot?.some((item) => item.id === candidate.id && item.rank === candidate.rank)));
-  const selected = !creditUnconfirmed && selectedByReader;
+  const selected = !creditUnconfirmed && selectedByReader && result?.kind !== 'pending';
   const dirty = !proposed && JSON.stringify([draft, citation]) !== initialProposal.current;
 
   function retireCompositionClose() {
@@ -887,7 +903,7 @@ function RelationEditorLive({
       !!draftDecisionRef.current ||
       proposed ||
       !!result ||
-      failure?.reason === 'stale'
+      (failure?.reason === 'stale' && !failure.refreshed)
     );
   }
   function requestCompositionClose() {
@@ -1436,11 +1452,8 @@ function RelationEditorLive({
     setFailure(next);
     if (next.reason !== 'denied') return;
     setConfirmation(undefined);
-    if (request.current) {
-      request.current = undefined;
-      proposalReplay.current = false;
-      return;
-    }
+    request.current = undefined;
+    proposalReplay.current = false;
     setRead(undefined);
     setCandidate(undefined);
     setResult(undefined);
@@ -1454,8 +1467,12 @@ function RelationEditorLive({
     session?: string,
     proposedId?: string,
     event?: MouseEvent<HTMLButtonElement>,
+    afterCommand = false,
   ) {
     retireCompositionClose();
+    windowRead.current?.abort();
+    const controller = new AbortController();
+    windowRead.current = controller;
     const generation = ++readGeneration.current;
     const intent =
       event?.detail === 0 && event.currentTarget === document.activeElement
@@ -1483,19 +1500,48 @@ function RelationEditorLive({
     pageCursor.current = undefined;
     const active = () => mount.active() && readGeneration.current === generation;
     try {
-      const next = await transport.read(destination.slot, destination.cursor, destination.session);
+      if (afterCommand) await nextVisibleRead(controller.signal);
+      const turn = await readSparseWindows<RelationRead>({
+        cursor: cursor ?? null,
+        current: active,
+        history: cursor && !afterCommand ? history.current : undefined,
+        signal: controller.signal,
+        read: async (address) => {
+          destination.cursor = address ?? undefined;
+          destination.session = session;
+          const value = await transport.read(destination.slot, destination.cursor, destination.session);
+          if (active() && value.ok) session = value.session ?? session;
+          return value;
+        },
+        next: (value) =>
+          value.ok &&
+          value.authority?.disclosure === 'available' &&
+          value.page &&
+          (!value.page.candidates.length ||
+            (proposedId && !value.page.candidates.some((item) => item.id === proposedId)))
+            ? value.page.next
+            : null,
+      });
       if (!active()) return;
+      history.current = turn.history;
+      const next =
+        turn.value.ok && turn.value.page?.next && seenCursor(turn.history, turn.value.page.next)
+          ? { ...turn.value, page: { ...turn.value.page, next: null } }
+          : turn.value;
       if (!next.ok) {
         orient('failure');
         failed(next);
         return;
       }
       orient('boundary');
-      nativeSession.current = next.session ?? nativeSession.current;
+      nativeSession.current = session ?? nativeSession.current;
+      destination.session = nativeSession.current;
       setRead(next);
-      pageCursor.current = cursor;
+      pageCursor.current = destination.cursor;
       setSlot(destination.slot);
-      if (proposedId) setCandidate(next.page?.candidates.find((item) => item.id === proposedId));
+      if (proposedId)
+        setCandidate(next.page?.candidates.find((item) => item.id === proposedId && item.retracted === null));
+      return next;
     } catch {
       if (active()) {
         orient('failure');
@@ -1645,6 +1691,14 @@ function RelationEditorLive({
         () => !running.current,
       );
     }
+    if (confirmation !== 'propose') {
+      consentFocus.begin(
+        event,
+        mount.active,
+        () => candidateReadFailure.current ?? decisionReceipt.current ?? candidatePageBoundary.current,
+        () => !running.current,
+      );
+    }
     const reused = !!request.current;
     request.current ??=
       confirmation === 'propose'
@@ -1667,13 +1721,33 @@ function RelationEditorLive({
     setFailure(undefined);
     try {
       const pending = request.current;
+      async function refused(next: CandidateFailure) {
+        if (next.reason !== 'stale' && next.reason !== 'invalid') {
+          failed(next);
+          return;
+        }
+        // A definitive refusal releases the frozen command. The same draft can be reviewed again.
+        request.current = undefined;
+        proposalReplay.current = false;
+        setConfirmation(undefined);
+        const proposal = 'statement' in pending;
+        const fresh = await readPage(
+          address,
+          proposal ? undefined : pending.cursor,
+          nativeSession.current,
+          proposal ? undefined : pending.candidate,
+          undefined,
+          true,
+        );
+        if (fresh && mount.active()) setFailure({ ...next, refreshed: true });
+      }
       if ('statement' in pending) {
         setRelationshipAttempted(true);
         const next = await transport.propose(proposalReplay.current ? { ...pending, retry: true } : pending);
         if (!lifetime.active()) return;
         if (!next.ok) {
           if (next.retry) proposalReplay.current = true;
-          failed(next);
+          await refused(next);
           return;
         }
         setProposed(true);
@@ -1684,22 +1758,38 @@ function RelationEditorLive({
         setConfirmation(undefined);
         request.current = undefined;
         proposalReplay.current = false;
-        await readPage(address, undefined, nativeSession.current, next.candidate);
+        await readPage(address, undefined, nativeSession.current, next.candidate, undefined, true);
       } else {
         const next = await transport.confirm(pending);
         if (!lifetime.active()) return;
         if (!next.ok) {
-          failed(next);
+          await refused(next);
           return;
         }
         if ('session' in next) nativeSession.current = next.session ?? nativeSession.current;
         setConfirmation(undefined);
         request.current = undefined;
         // Acknowledgement is an effect, not a current decision or selection read.
-        await readPage(address, pageCursor.current, nativeSession.current, pending.candidate);
-        if (!mount.active()) return;
-        setResult(next);
-        if (next.kind === 'selected') await onSelected?.();
+        const observed = await readPage(
+          address,
+          pageCursor.current,
+          nativeSession.current,
+          pending.candidate,
+          undefined,
+          true,
+        );
+        if (!mount.active() || !visibleNow.current) return;
+        const selectedNow =
+          pending.operation === 'adopt' &&
+          observed &&
+          !observed.creditUnconfirmed &&
+          observed.public.subject.statements[address.property]?.some(
+            (item) => item.id === pending.candidate && item.rank === (pending.rank ?? 'normal'),
+          );
+        if (observed && pending.operation === 'adopt')
+          setResult({ ok: true, kind: selectedNow ? 'selected' : 'pending', public: observed.public });
+        else setResult(next);
+        if (next.kind === 'selected' || selectedNow) await onSelected?.();
         if (!lifetime.active()) return;
       }
     } catch {
@@ -1718,7 +1808,10 @@ function RelationEditorLive({
       denied: m.candidate_denied({}, options),
       stale: m.relation_stale({}, options),
       invalid: m.candidate_invalid({}, options),
-      unavailable: m.candidate_unavailable({}, options),
+      unavailable:
+        !request.current && (result || proposed)
+          ? m.candidate_current_unavailable({}, options)
+          : m.candidate_unavailable({}, options),
     }[failure.reason];
   const targetFailureText =
     targetFailure &&
@@ -1876,6 +1969,29 @@ function RelationEditorLive({
         }}
       />
     );
+  const decisionFailure = failureText && (
+    <div
+      ref={candidateReadFailure}
+      role="alert"
+      tabIndex={-1}
+      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <ContentItemFrame as="div" className="min-w-0 rounded-xl bg-muted/30 p-4">
+        {result && !request.current && !candidate && failure?.reason === 'unavailable' && (
+          <p>
+            {result.kind === 'accepted'
+              ? m.candidate_accepted({}, options)
+              : result.kind === 'rejected'
+                ? m.relation_rejected({}, options)
+                : result.kind === 'selected'
+                  ? m.candidate_selection_confirmed({}, options)
+                  : m.candidate_pending({}, options)}
+          </p>
+        )}
+        <p>{failureText}</p>
+      </ContentItemFrame>
+    </div>
+  );
   const content = visible ? (
     <section aria-label={m.relation_title({}, options)} className={relationSurface} aria-busy={busy}>
       {composition ? (
@@ -2055,18 +2171,7 @@ function RelationEditorLive({
         </div>
       )}
       {busy && <p role="status">{m.candidate_loading({}, options)}</p>}
-      {failureText && (
-        <div
-          ref={candidateReadFailure}
-          role="alert"
-          tabIndex={-1}
-          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <ContentItemFrame as="div" className="min-w-0 rounded-xl bg-muted/30 p-4">
-            <p>{failureText}</p>
-          </ContentItemFrame>
-        </div>
-      )}
+      {(!candidate || !failure?.refreshed) && decisionFailure}
       {!current && !reading.current && !busy && (
         <Button className="ui-control" onClick={open}>
           {m.relation_open({}, options)}
@@ -3122,7 +3227,13 @@ function RelationEditorLive({
                             </ContentItemFrame>
                           </section>
                         </div>
-                        <p role="status">
+                        {failure?.refreshed && decisionFailure}
+                        <p
+                          role="status"
+                          ref={decisionReceipt}
+                          tabIndex={-1}
+                          className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-ring"
+                        >
                           {selected
                             ? m.candidate_selected({}, options)
                             : result?.kind === 'pending'
@@ -3133,65 +3244,69 @@ function RelationEditorLive({
                                   ? m.relation_rejected({}, options)
                                   : m.relation_unreviewed({}, options)}
                         </p>
-                        {!selected && !creditUnconfirmed && !confirmation && (allows('accept') || allows('reject') || allows('adopt')) && (
-                          <>
-                            {candidate.decision === 'accepted' && allows('adopt') && (
-                              <Field>
-                                <FieldLabel htmlFor={`${formId}-rank`}>{m.relation_rank({}, options)}</FieldLabel>
-                                <Select
-                                  value={rank}
-                                  disabled={frozen}
-                                  onValueChange={(next) => {
-                                    if (editable() && (next === 'normal' || next === 'preferred')) setRank(next);
-                                  }}
-                                >
-                                  <SelectTrigger id={`${formId}-rank`}>
-                                    <SelectValue>
-                                      {rank === 'preferred'
-                                        ? m.relation_preferred({}, options)
-                                        : m.relation_normal({}, options)}
-                                    </SelectValue>
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectGroup>
-                                      <SelectItem value="normal">{m.relation_normal({}, options)}</SelectItem>
-                                      <SelectItem value="preferred">{m.relation_preferred({}, options)}</SelectItem>
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                              </Field>
-                            )}
-                            <div className="flex flex-wrap gap-2">
-                              <Button
-                                className="ui-control"
-                                disabled={
-                                  frozen ||
-                                  candidate.retracted !== null ||
-                                  !allows(candidate.decision === 'accepted' ? 'adopt' : 'accept')
-                                }
-                                onClick={() =>
-                                  editable() &&
-                                  allows(candidate.decision === 'accepted' ? 'adopt' : 'accept') &&
-                                  setConfirmation(candidate.decision === 'accepted' ? 'adopt' : 'accept')
-                                }
-                              >
-                                {candidate.decision === 'accepted'
-                                  ? m.candidate_adopt({}, options)
-                                  : m.candidate_accept({}, options)}
-                              </Button>
-                              {candidate.decision !== 'rejected' && (
+                        {!selected &&
+                          !creditUnconfirmed &&
+                          result?.kind !== 'pending' &&
+                          !confirmation &&
+                          (allows('accept') || allows('reject') || allows('adopt')) && (
+                            <>
+                              {candidate.decision === 'accepted' && allows('adopt') && (
+                                <Field>
+                                  <FieldLabel htmlFor={`${formId}-rank`}>{m.relation_rank({}, options)}</FieldLabel>
+                                  <Select
+                                    value={rank}
+                                    disabled={frozen}
+                                    onValueChange={(next) => {
+                                      if (editable() && (next === 'normal' || next === 'preferred')) setRank(next);
+                                    }}
+                                  >
+                                    <SelectTrigger id={`${formId}-rank`}>
+                                      <SelectValue>
+                                        {rank === 'preferred'
+                                          ? m.relation_preferred({}, options)
+                                          : m.relation_normal({}, options)}
+                                      </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectGroup>
+                                        <SelectItem value="normal">{m.relation_normal({}, options)}</SelectItem>
+                                        <SelectItem value="preferred">{m.relation_preferred({}, options)}</SelectItem>
+                                      </SelectGroup>
+                                    </SelectContent>
+                                  </Select>
+                                </Field>
+                              )}
+                              <div className="flex flex-wrap gap-2">
                                 <Button
                                   className="ui-control"
-                                  variant="outline"
-                                  disabled={frozen || !allows('reject')}
-                                  onClick={() => editable() && allows('reject') && setConfirmation('reject')}
+                                  disabled={
+                                    frozen ||
+                                    candidate.retracted !== null ||
+                                    !allows(candidate.decision === 'accepted' ? 'adopt' : 'accept')
+                                  }
+                                  onClick={() =>
+                                    editable() &&
+                                    allows(candidate.decision === 'accepted' ? 'adopt' : 'accept') &&
+                                    setConfirmation(candidate.decision === 'accepted' ? 'adopt' : 'accept')
+                                  }
                                 >
-                                  {m.relation_reject({}, options)}
+                                  {candidate.decision === 'accepted'
+                                    ? m.candidate_adopt({}, options)
+                                    : m.candidate_accept({}, options)}
                                 </Button>
-                              )}
-                            </div>
-                          </>
-                        )}
+                                {candidate.decision !== 'rejected' && (
+                                  <Button
+                                    className="ui-control"
+                                    variant="outline"
+                                    disabled={frozen || !allows('reject')}
+                                    onClick={() => editable() && allows('reject') && setConfirmation('reject')}
+                                  >
+                                    {m.relation_reject({}, options)}
+                                  </Button>
+                                )}
+                              </div>
+                            </>
+                          )}
                         {selected && publicRead && (
                           <a
                             className="text-primary underline"
@@ -3305,7 +3420,7 @@ function RelationEditorLive({
           <div className="flex flex-wrap gap-2">
             <Button
               className="ui-control"
-              disabled={busy || targetChecking || (!!failure && failure.reason !== 'unavailable')}
+              disabled={busy || targetChecking || (!!failure && !failure.refreshed && failure.reason !== 'unavailable')}
               onClick={confirm}
             >
               {action}
@@ -3328,9 +3443,11 @@ function RelationEditorLive({
       {(current || reading.current) && !confirmation && !uncertain && (!actionsUnavailable || failure) && (
         <div className="flex flex-wrap gap-2">
           <Button className="ui-control" variant="outline" disabled={busy || targetChecking} onClick={reload}>
-            {failure && reading.current ? m.statement_consent_retry_page({}, options) : m.candidate_reload({}, options)}
+            {failure && !failure.refreshed && reading.current
+              ? m.statement_consent_retry_page({}, options)
+              : m.candidate_reload({}, options)}
           </Button>
-          {reading.current?.slot && (
+          {reading.current?.slot && reading.current.cursor && (
             <Button
               className="ui-control"
               variant="outline"

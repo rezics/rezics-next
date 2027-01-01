@@ -1,8 +1,9 @@
+import type { SparseTurn } from '../../search/use-sparse-navigation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
 
 /** Coordinates only; page payloads and private authority belong to ContextVisit. */
 type Cursor = string | undefined;
-type Movement = { cursor: Cursor; direction: PageMove };
+type Movement = { cursor: Cursor; direction: PageMove | 'continuation' };
 export class DirectoryWindowNavigation {
   private position: PageTrail;
   private current: Cursor;
@@ -12,6 +13,7 @@ export class DirectoryWindowNavigation {
   private stopFocus: (() => void) | undefined;
   private committedFocus = false;
   private armed = false;
+  sparse: SparseTurn = {};
 
   constructor(cursor?: string, returning?: PageTrail) {
     this.current = cursor;
@@ -24,6 +26,7 @@ export class DirectoryWindowNavigation {
 
   stage(direction: Movement['direction'], cursor: Cursor, keyboardOrigin?: HTMLElement) {
     this.cancelFocus();
+    this.sparse = {};
     this.target = { direction, cursor };
     this.armed = true;
     if (keyboardOrigin) {
@@ -34,6 +37,12 @@ export class DirectoryWindowNavigation {
       document.addEventListener('focusin', moved);
       this.stopFocus = () => document.removeEventListener('focusin', moved);
     }
+  }
+
+  /** The next native address replaces the empty position without consuming its keyboard handoff. */
+  follow(cursor: string) {
+    this.target = { direction: 'continuation', cursor };
+    this.armed = true;
   }
 
   request(cursor: Cursor, addressChanged = false) {
@@ -53,9 +62,10 @@ export class DirectoryWindowNavigation {
   accept(cursor: Cursor, movement: Movement | undefined) {
     if (movement !== this.target || (movement && cursor !== movement.cursor)) return;
     if (movement) {
-      this.position = this.admitted
-        ? advanceTrail(this.position, this.current, cursor, movement.direction)
-        : startTrail(cursor);
+      if (movement.direction !== 'continuation')
+        this.position = this.admitted
+          ? advanceTrail(this.position, this.current, cursor, movement.direction)
+          : startTrail(cursor);
       this.committedFocus = !!this.focus;
       this.target = undefined;
       this.armed = false;
@@ -87,6 +97,7 @@ export class DirectoryWindowNavigation {
   dispose() {
     this.cancelFocus();
     this.position = startTrail(undefined);
+    this.sparse = {};
     this.current = undefined;
     this.admitted = false;
     this.target = undefined;

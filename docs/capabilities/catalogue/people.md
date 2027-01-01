@@ -227,8 +227,10 @@ and predecessor/successor `wdt:P1365`/`wdt:P1366` bind only when the active rele
 inverse; unreleased requested fields stay named unsupported. Display predecessor, successor, parent, subsidiary and
 credited role as distinct meanings. Do not infer mergers, chronology or identity equivalence from a name, a date or a
 symmetric edge. Repeated credited names do not create organizations. The page is one native bounded relations/links
-window with current qualifiers, references and independently readable related subjects; continuation is explicit and
-incomplete history is not a complete genealogy. Date precision and unknown status are preserved. Editing opens the
+window with current qualifiers, references and independently readable related subjects.
+Follow an empty page within the [private relation read budget](relationships.md#work-parts).
+Keep continuation explicit after readable rows or at the limit. Incomplete history cannot establish
+a complete genealogy. Date precision and unknown status are preserved. Editing opens the
 existing admitted relation/fact workflow with exact subject, statement and return context; returned proposals remain
 awaiting review. A stale selected assertion requires explicit reselection. Concealed endpoints stay concealed. There is
 no inferred global company tree and no per-card fetch loop. Keep native publication and authorization with their owners. Mark missing operations unavailable. This release

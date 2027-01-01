@@ -1102,22 +1102,9 @@ async function restoreCollection(
   await page.getByRole('option', { name: prepared.title }).waitFor({ state: 'visible', timeout: 30_000 });
   await page.getByRole('option', { name: prepared.title }).click();
   await page.getByRole('button', { name: 'Review this exact selection', exact: true }).click();
-  await page
-    .getByText('I reviewed the selected occurrences and understand that this creates a new private Collection.')
-    .waitFor({ state: 'visible' });
-  await page
-    .getByRole('checkbox', {
-      name: 'I reviewed the selected occurrences and understand that this creates a new private Collection.',
-    })
-    .check();
-  await page.getByRole('button', { name: 'Apply this review', exact: true }).click();
-  await page.getByRole('button', { name: 'Read the current Collection', exact: true }).waitFor({
-    state: 'visible',
-    timeout: 60_000,
-  });
+  await page.getByRole('button', { name: 'Recover in a new private Collection (2 selected)', exact: true }).click();
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: 'Read the current Collection', exact: true }).click();
   const receiving = page.locator('[data-receiving-collection]');
   const restored = receiving.and(page.locator('[aria-busy="false"]:not([data-receiving-collection=""])'));
   try {

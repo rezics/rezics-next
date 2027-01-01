@@ -127,9 +127,25 @@ function validateApply(value: unknown): { uploadId: string; body: RecoveryApplyB
   if (!object(value) || typeof value.digest !== 'string' || !/^[0-9a-f]{64}$/.test(value.digest)) {
     throw new Error('Invalid Collection recovery request');
   }
+  let checkpoint: RecoveryApplyBody['checkpoint'];
+  const next = value.checkpoint;
+  if (next !== undefined) {
+    if (
+      !object(next) ||
+      typeof next.revision !== 'number' ||
+      !Number.isSafeInteger(next.revision) ||
+      next.revision < 1 ||
+      typeof next.remaining !== 'number' ||
+      !Number.isSafeInteger(next.remaining) ||
+      next.remaining < 0 ||
+      next.remaining > 3001
+    )
+      throw new Error('Invalid Collection recovery checkpoint');
+    checkpoint = { collectionId: requireId(next.collectionId), revision: next.revision, remaining: next.remaining };
+  }
   return {
     uploadId: requireId(value.uploadId),
-    body: { reviewId: requireId(value.reviewId), digest: value.digest },
+    body: { reviewId: requireId(value.reviewId), digest: value.digest, ...(checkpoint && { checkpoint }) },
   };
 }
 

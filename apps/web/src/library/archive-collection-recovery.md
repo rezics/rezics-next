@@ -48,16 +48,24 @@ Unknown commands lock edits and retain their exact body, command key, visit cred
 cannot rename or replace a sealed choice. A stale unaccepted create is read back before a fresh review; an accepted
 create replays its original confirmation. Cancellation and source/account/locale retirement keep the existing visit
 boundaries. Presentation results show mixed, adopted, unsupported-or-stale and unattempted independently of member,
-note and order results, with `fullRestoration: false`. Explicit native Collection readback includes its current
+note and order results, with `fullRestoration: false`. The native Collection readback includes its current
 presentation kind and owner/mixed source, including the native fallback after Type retirement.
 
 Review names the new private destination and source title and description, lists the exact selected occurrence notes,
 shows native membership/order completeness and any admitted pin result, then requires a deliberate confirmation.
 A preview without a sealed review offers a fresh review and no Apply control. Approval belongs to the exact
 returned review and is consumed on Apply. Replacing it requires another deliberate confirmation.
-Apply proceeds only from the native review ID and digest. Each click admits the native maximum of 25 steps; the visit
-shows continuation and never polls or refills in the background. Current outcomes are read one page at a time and
-link only to the actual receiving-account Collection ID returned by Native.
+The primary action names the count and the new private Collection. It confirms the entire frozen review once.
+For selections that can exceed 25 steps a separate action can submit one batch. The full review follows only
+[acknowledged checkpoints](../../../../docs/capabilities/library/archive-collection-recovery.md#advancing-a-confirmed-review)
+under the exact original account, upload, selected Collection, count, review ID, digest and destination.
+Stop on a refusal, missing progress, cancellation, lost reply, expiry or retired authority. Wait at least
+one second after each accepted batch. Hide or go offline to pause the wait. Pause recovery prevents a new
+batch and leaves the currently admitted one alone.
+
+Read the first outcome page and the current receiving Collection when recovery reaches a terminal result.
+A later outcome page that reveals a new phase restarts at the first page for that phase. A rejected review
+gets one current read before the reader makes a new choice. The read cannot approve another recovery.
 
 Version 1 sections outside the selected curated Collection remain retained evidence or explicit omissions. Entries,
 labels, assignments, sessions, holdings, provider import evidence, dynamic rules, publication, public follow state,
@@ -93,8 +101,7 @@ address without moving recovery outcomes or replaying restore.
 
 Sparse pages can still offer a destination. No member ordinal is inferred across pages. Collection
 members retain the native order within the displayed page, and only Native supplies the Collection member count.
-Each explicit movement makes one existing receiving-Collection read: its metadata read and one bounded 100-member
-read. There is no refill, member hydration, scan or prefetch. Opaque tokens stay unchanged, including an empty token.
+First display and each explicit movement use one metadata read and one bounded 100-member read. There is no refill, member hydration, scan or prefetch. Opaque tokens stay unchanged, including an empty token.
 An unsuccessful read leaves the displayed position and history intact and labels the failed request separately.
 Unavailable, rejected address, missing Collection, denied access, sparse page and empty terminal page have distinct
 messages. Denied or missing Collection responses hide the former page while preserving recovery results.
@@ -107,6 +114,11 @@ subsequent focus, pointer or keyboard movement cancels the deferred focus. Contr
 and use all eight locales.
 
 ## Bounds and checks
+
+For `R` selected occurrences a review can issue at most `floor((3R + 2) / 25) + 1` successful apply calls.
+The larger count includes a final request when exactly 25 steps consumed the last pending work. At most 121
+calls for 1,000 selected occurrences. A checkpoint must decrease the pending bound by at least 25.
+Intermediate calls retain only the current checkpoint. They do not page the outcomes or reread all members.
 
 The delivered bounds are `U = 34 MiB` raw upload, `P = 50` native preview/result rows, `R = 1,000` selected
 occurrences, 25 native steps per apply call, 24-hour evidence retention, and 4,096-character cursors. The canonical

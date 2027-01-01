@@ -1,3 +1,4 @@
+import { emptyRelationNext, readRelationWindows } from '../../catalogue/relation-windows';
 import { useEffect, useRef, useState } from 'react';
 import { useEditorLifetime } from '../../catalogue/editor-lifetime';
 import type { ProducerHistoryRead, ProducerHistoryStream } from '../../catalogue/producer-history';
@@ -53,18 +54,22 @@ export function useProducerHistorySlice({
     session: undefined,
     movement: 'replace',
   };
+  const supplied = emptyRelationNext(initial) ? undefined : initial;
   const [slice, setSlice] = useState<HistorySlice>(() =>
-    initial?.ok
-      ? { phase: 'ready', revision: 0, intent: first, read: initial }
-      : initial
-        ? { phase: 'failed', revision: 0, intent: first, failure: initial }
+    supplied?.ok
+      ? { phase: 'ready', revision: 0, intent: first, read: supplied }
+      : supplied
+        ? { phase: 'failed', revision: 0, intent: first, failure: supplied }
         : { phase: 'loading', revision: 0, intent: first, streams: [] },
   );
   const path = useRef<HistoryPath>({
     previous: [],
-    ...(initial?.ok ? { current: { stream: initial.stream?.key, cursor: undefined, session: initial.session } } : {}),
+    ...(supplied?.ok
+      ? { current: { stream: supplied.stream?.key, cursor: undefined, session: supplied.session } }
+      : {}),
   });
   const sequence = useRef(0);
+  const pending = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const current = useRef(slice);
   current.current = slice;
@@ -74,8 +79,11 @@ export function useProducerHistorySlice({
   function owned(revision: number) {
     return mounted.current && lifetime.active() && sequence.current === revision;
   }
-  async function request(intent: HistoryIntent) {
+  async function request(intent: HistoryIntent, seed?: ProducerHistoryRead) {
     if (!lifetime.active()) return;
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     const revision = ++sequence.current;
     const before = current.current;
     const next: HistorySlice = {
@@ -88,30 +96,40 @@ export function useProducerHistorySlice({
     current.current = next;
     setSlice(next);
     try {
-      const value = await transportRef.current.read(intent.stream, intent.cursor, intent.session);
+      const history = path.current;
+      const { value, address } = await readRelationWindows(transportRef.current.read, intent, {
+        signal: controller.signal,
+        current: () => owned(revision),
+        seed,
+        exact: !!intent.selection,
+        prior:
+          intent.movement === 'more' || intent.movement === 'previous'
+            ? [...history.previous.map((entry) => entry.cursor), history.current?.cursor]
+            : [],
+      });
       if (!owned(revision)) return;
+      const resolved = { ...intent, ...address };
       if (value.ok) {
-        const history = path.current;
         const coordinate = {
           stream: value.stream?.key,
-          cursor: intent.cursor,
+          cursor: address.cursor,
           page: intent.movement === 'more' ? (history.current?.page ?? 1) + 1 : (intent.page ?? 1),
           // A cursor keeps the context which admitted it. The returned token belongs to next.
-          session: intent.session ?? value.session,
+          session: address.session ?? value.session,
         };
         if (history.current?.stream !== coordinate.stream || ['replace', 'first', 'restart'].includes(intent.movement))
           history.previous = [];
         else if (intent.movement === 'more' && history.current)
           history.previous = [...history.previous, history.current].slice(-8);
         else if (intent.movement === 'previous') {
-          const index = history.previous.findIndex((entry) => entry.cursor === intent.cursor);
+          const index = history.previous.findIndex((entry) => entry.page === intent.page);
           history.previous = history.previous.slice(0, Math.max(0, index));
         }
         history.current = coordinate;
       } else if (value.reason !== 'unavailable') path.current = { previous: [] };
       const result: HistorySlice = value.ok
-        ? { phase: 'ready', revision, intent, read: value }
-        : { phase: 'failed', revision, intent, failure: value };
+        ? { phase: 'ready', revision, intent: resolved, read: value }
+        : { phase: 'failed', revision, intent: resolved, failure: value };
       current.current = result;
       setSlice(result);
     } catch (error) {
@@ -122,10 +140,11 @@ export function useProducerHistorySlice({
 
   useEffect(() => {
     mounted.current = true;
-    if (!initial) void request(first);
+    if (!supplied) void request(first, initial);
     return () => {
       mounted.current = false;
       sequence.current++;
+      pending.current?.abort();
     };
     // The catalogue host remounts this hook on producer, locale or account retirement.
   }, []);

@@ -1,6 +1,9 @@
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import type { CursorHistory } from '../../search/visited-pages';
 import { SubjectEditHeading } from './subject-edit-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
-import { useCallback, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -24,6 +27,7 @@ import {
   type ConsentTransport,
 } from './statement-consent';
 
+const removalChecks = [700, 1800, 4200] as const;
 const consentAction = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const consentDestination =
   'inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8';
@@ -92,11 +96,13 @@ function PublicResult({
   value,
   locale,
   disclosed,
+  checking,
   children,
 }: {
   value: ConsentPublic;
   locale: string;
   disclosed: boolean | undefined;
+  checking: boolean;
   children: ReactNode;
 }) {
   const options = { locale: locale as never };
@@ -120,7 +126,9 @@ function PublicResult({
               : value.state === 'absent'
                 ? m.statement_consent_absent({}, options)
                 : value.state === 'pending'
-                  ? m.statement_consent_pending({}, options)
+                  ? checking
+                    ? m.statement_consent_checking({}, options)
+                    : m.statement_consent_pending({}, options)
                   : m.candidate_public_unconfirmed({}, options)}
           </p>
         </div>
@@ -183,6 +191,11 @@ function StatementConsentPageLive({
   const [own, setOwn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(false);
+  const [refused, setRefused] = useState<ConsentFailure>();
+  const [checks, setChecks] = useState(0);
+  const history = useRef<CursorHistory | undefined>(undefined);
+  const pendingRead = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingRead.current?.abort(), []);
   const request = useRef<ConsentCommand | null>(null);
   const running = useRef(false);
   const observation = useRef(0);
@@ -297,6 +310,7 @@ function StatementConsentPageLive({
       !assertion?.identified
     )
       return;
+    setRefused(undefined);
     const action = { operation, observation: expectedObservation, epoch: ++actionEpoch.current };
     confirmationRef.current = action;
     ownRef.current = false;
@@ -342,6 +356,47 @@ function StatementConsentPageLive({
     revokeConfirmation();
   }
 
+  async function readAssertion(afterConflict = false) {
+    const controller = new AbortController();
+    pendingRead.current = controller;
+    const destination = page.current;
+    const active = () => lifetime.active() && page.current === destination;
+    setRead(undefined);
+    setResult(undefined);
+    setChecks(0);
+    try {
+      if (afterConflict) await nextVisibleRead(controller.signal);
+      const turn = await readSparseWindows<ConsentRead>({
+        cursor: destination.cursor ?? null,
+        signal: controller.signal,
+        current: active,
+        history: destination.cursor && !afterConflict ? history.current : undefined,
+        read: async (cursor) => {
+          if (cursor) destination.cursor = cursor;
+          else delete destination.cursor;
+          const value = await transport.read(destination.cursor, destination.session);
+          if (active() && value.ok) {
+            session.current = value.session ?? session.current;
+            destination.session = session.current;
+          }
+          return value;
+        },
+        next: (value) => (value.ok && !value.terminal && !value.candidate ? value.next : null),
+      });
+      if (!active()) return;
+      history.current = turn.history;
+      if (!turn.value.ok && (turn.value.reason === 'missing' || turn.value.reason === 'denied')) {
+        history.current = undefined;
+        session.current = undefined;
+        page.current = { session: undefined };
+      }
+      setRead(turn.reason === 'cycle' ? { ok: false, reason: 'unavailable' } : turn.value);
+      setReload(false);
+    } catch {
+      if (active()) setFailure({ ok: false, reason: 'unavailable' });
+    }
+  }
+
   async function load(
     input: { cursor?: string; session: string | undefined } = { session: session.current },
     event?: MouseEvent<HTMLButtonElement>,
@@ -362,26 +417,17 @@ function StatementConsentPageLive({
     running.current = true;
     setBusy(true);
     setFailure(undefined);
-    page.current = input;
+    const destination = { ...input };
+    page.current = destination;
     orient(
       event,
       () => recoveryFocusTarget.current ?? readFocusTarget.current,
-      () => page.current === input,
+      () => page.current === destination,
     );
     confirmationOrigin.current = null;
-    setRead(undefined);
-    setResult(undefined);
-    setConfirmation(undefined);
-    setOwn(false);
+    setRefused(undefined);
     try {
-      const next = await transport.read(input.cursor, input.session);
-      if (!lifetime.active()) return;
-      setRead(next);
-      setReload(false);
-      if (next.ok) session.current = next.session ?? session.current;
-    } catch {
-      if (!lifetime.active()) return;
-      setFailure({ ok: false, reason: 'unavailable' });
+      await readAssertion();
     } finally {
       if (!lifetime.active()) return;
       running.current = false;
@@ -435,19 +481,31 @@ function StatementConsentPageLive({
         if (next.reason !== 'unavailable') {
           request.current = null;
           revokeConfirmation();
-          setReload(true);
-          // A current denial/concealment clears all previously prepared private values.
+          observation.current += 1;
           if (next.reason === 'denied' || next.reason === 'missing') {
-            observation.current += 1;
+            setReload(true);
             setRead(undefined);
             setResult(undefined);
+            session.current = undefined;
+            history.current = undefined;
+            page.current = { session: undefined };
+          } else {
+            setFailure(undefined);
+            setRefused(next);
+            page.current.session = session.current;
+            await readAssertion(true);
           }
         }
         return;
       }
       session.current = next.session ?? session.current;
-      setRead(consentAfterChange(current, next));
-      setResult(next);
+      const receipt =
+        next.kind === 'retracted' && next.public.state === 'present'
+          ? { ...next, public: { state: 'pending' as const } }
+          : next;
+      setRead(consentAfterChange(current, receipt));
+      setResult(receipt);
+      setChecks(0);
       observation.current += 1;
       request.current = null;
       revokeConfirmation();
@@ -460,7 +518,12 @@ function StatementConsentPageLive({
       setBusy(false);
     }
   }
-  async function refreshPublic(expectedObservation: number, expectedEpoch: number) {
+  // A disclosure need not be publicly selected. Only a lagging terminal removal expects absence.
+  const removalDelay = terminal && publicRead?.state === 'pending' ? (removalChecks[checks] ?? null) : null;
+  useVisibleRead(current, busy || uncertain || reload ? null : removalDelay, () => {
+    void refreshPublic(observation.current, actionEpoch.current, true);
+  });
+  async function refreshPublic(expectedObservation: number, expectedEpoch: number, automatic = false) {
     if (!lifetime.active()) return;
     if (
       expectedObservation !== observation.current ||
@@ -471,12 +534,15 @@ function StatementConsentPageLive({
     )
       return;
     renewAction();
-    focus.cancel();
+    if (!automatic) {
+      focus.cancel();
+      setBusy(true);
+    }
     running.current = true;
-    setBusy(true);
     try {
-      const next = await transport.public(session.current, !!terminal);
+      const observed = await transport.public(session.current, !!terminal);
       if (!lifetime.active()) return;
+      const next = terminal && observed.state === 'present' ? { state: 'pending' as const } : observed;
       setResult((previous) => (previous ? { ...previous, public: next } : previous));
       setRead((previous) => (previous?.ok ? { ...previous, public: next } : previous));
     } catch {
@@ -487,7 +553,8 @@ function StatementConsentPageLive({
       if (!lifetime.active()) return;
       renewAction();
       running.current = false;
-      setBusy(false);
+      if (automatic) setChecks((value) => value + 1);
+      else setBusy(false);
     }
   }
   const leaveUnchanged = attempt && canDisclose && assertion?.identified && !confirmation && !reload;
@@ -500,6 +567,7 @@ function StatementConsentPageLive({
   const publicResult = publicRead && !uncertain && !reload && (
     <PublicResult
       value={publicRead}
+      checking={removalDelay !== null}
       locale={locale}
       disclosed={attempt && actions?.state === 'available' ? actions.disclosed : undefined}
     >
@@ -507,14 +575,16 @@ function StatementConsentPageLive({
         aria-label={m.statement_consent_title({}, options)}
         className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
       >
-        <Button
-          variant="outline"
-          className={consentAction}
-          disabled={busy}
-          onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
-        >
-          {m.statement_consent_refresh_public({}, options)}
-        </Button>
+        {removalDelay === null && (
+          <Button
+            variant="outline"
+            className={consentAction}
+            disabled={busy}
+            onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
+          >
+            {m.statement_consent_refresh_public({}, options)}
+          </Button>
+        )}
         {explanation && (
           <a className={consentDestination} href={explanation} referrerPolicy="no-referrer">
             {m.value_why({}, options)}
@@ -620,6 +690,7 @@ function StatementConsentPageLive({
                 <ContentItemHeading lang={assertion?.relationship.lang ?? undefined} className="sr-only">
                   {pickText(current.field, locale).text || m.subject_value_unlabelled({}, options)}
                 </ContentItemHeading>
+                {refused && <ConsentError reason={refused.reason} locale={locale} />}
                 {!confirmation && assertionView}
                 {!confirmation && publicResult}
                 {!current.disclosure ? (

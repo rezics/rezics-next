@@ -95,26 +95,21 @@ function VisitSession({
     visit.assertCurrent();
     await client.cancelQueries({ queryKey: visit.key, exact: true });
     visit.assertCurrent();
-    try {
-      const result = await changeContextWorkspace({ data: command, headers: visit.headers, signal: visit.signal });
-      visit.assertCurrent();
-      if (props.mode === 'detail') {
-        visit.session = result.session ?? visit.session;
-        if (result.kind === 'confirmed') {
-          visit.session = result.current.session ?? visit.session;
-          client.setQueryData(visit.key, result.current);
-        } else {
-          // Current denial/conflict and unknown outcomes drop the previous private payload.
-          client.setQueryData(visit.key, unavailable);
-          await reload();
-        }
-      } else await reload();
-      visit.assertCurrent();
-      return result;
-    } catch (error) {
-      visit.assertCurrent();
-      throw error;
-    }
+    const result = await changeContextWorkspace({ data: command, headers: visit.headers, signal: visit.signal }).catch(
+      (): MutationResult => ({ kind: 'unknown' }),
+    );
+    visit.assertCurrent();
+    if (props.mode === 'detail') {
+      visit.session = result.session ?? visit.session;
+      if (result.kind === 'confirmed') {
+        visit.session = result.current.session ?? visit.session;
+        client.setQueryData(visit.key, result.current);
+      } else {
+        // Hide the previous payload before the intent reads the current workspace.
+        client.setQueryData(visit.key, unavailable);
+      }
+    } else if (result.kind !== 'confirmed' && result.kind !== 'unknown') client.setQueryData(visit.key, unavailable);
+    return result;
   }
   const loadSettings = useMemo(
     () => async (digest?: string) => {

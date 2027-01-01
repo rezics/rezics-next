@@ -86,7 +86,9 @@ Use [native Collection recovery](../../capabilities/library/archive-collection-r
 [the Web review](../../../apps/web/src/library/archive-collection-recovery.md).
 Exercise owner-only upload, status, indexed Collection and occurrence pages, review, apply,
 outcomes and cancel. Retain at most two uploads per owner for 24 hours. Select one curated
-Collection of up to 1,000 occurrences. Each apply admits at most 25 native steps.
+Collection of up to 1,000 occurrences. Each apply admits at most 25 native steps. Follow a whole
+confirmed review from one accepted checkpoint to the next. A one-batch choice stops there. Exercise
+a pause between batches, a duplicate checkpoint, an edited destination and a lost response.
 
 - Confirm canonical targets explicitly. Preserve duplicates, valid archived ordinal order
   and distinct empty, cleared and missing notes. Create private native identities. Verify

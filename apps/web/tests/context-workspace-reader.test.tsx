@@ -457,15 +457,14 @@ test('unknown and expired lifecycle results preserve exact retry commands, refus
       );
       expect(panel.host.querySelector('details')).toBeNull();
       if (scenario === 'unknown') {
+        expect(reloads).toEqual([[]]);
         const retry = button(panel.host, m.ctxw_retry_same({}, o));
         retry.focus();
         await act(async () => userEvent.keyboard('{Enter}'));
         expect(commands).toHaveLength(2);
         expect(commands[1]).toEqual(commands[0]);
       } else {
-        const reread = button(panel.host, m.ctxw_reread({}, o));
-        reread.focus();
-        await act(async () => userEvent.keyboard('{Enter}'));
+        expect(button(panel.host, m.ctxw_restore({}, o)).disabled).toBe(false);
         expect(reloads).toEqual([[]]);
         expect(commands).toHaveLength(1);
       }
@@ -689,7 +688,10 @@ test('directory admits three exact windows, retains predecessors on failed Previ
   };
   try {
     navigation.accept(undefined, undefined);
-    admit('next', 'second+/=');
+    admit('next', 'skipped');
+    navigation.follow('second+/=');
+    navigation.accept('second+/=', navigation.request('second+/=', true));
+    expect(navigation.trail).toEqual({ page: 2, prior: [undefined] });
     await show('second+/=', 'terminal');
     expect(visibleText(panel.host)).toContain(m.ctxw_empty_page({}, o));
     admit('next', 'terminal');

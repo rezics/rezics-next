@@ -201,7 +201,6 @@ nativeTest(
       ),
     ).toEqual([]);
 
-    await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
     await bobPage
       .locator('[data-candidate-item]')
       .filter({ hasText: 'Korean' })
@@ -223,7 +222,6 @@ nativeTest(
       value: { content: 'ko' },
     });
 
-    await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
     const japanese = bobPage.locator('[data-candidate-choice]').filter({ hasText: 'Japanese' });
     const japaneseBox = japanese.getByRole('checkbox');
     await japaneseBox.waitFor({ state: 'visible' });

@@ -274,25 +274,28 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
       ...recovery.transport,
       read: async (key, cursor, session): Promise<WorkPartsRead> => {
         attempted.push([key, cursor, session]);
-        if (failMore && cursor === seed.next) {
+        if (cursor === seed.next) return { ...seed, rows: [], next: 'after-empty', session: 'continued' };
+        if (failMore && cursor === 'after-empty') {
           failMore = false;
           return { ok: false, reason: 'unavailable' };
         }
-        return recovery.transport.read(key, cursor, session);
+        return recovery.transport.read(key, cursor === 'after-empty' ? seed.next! : cursor, session);
       },
     });
     pageButton(host, 'next')!.focus();
     await click(pageButton(host, 'next')!);
     await until(() => !!host.querySelector('[role="alert"]'));
     expect(host.ownerDocument.activeElement).toBe(host.querySelector('[role="alert"]'));
-    button(m.candidate_reload()).focus();
-    await click(m.candidate_reload());
+    button(m.subject_section_retry()).focus();
+    await click(m.subject_section_retry());
     await until(() => host.querySelector('article')!.getAttribute('aria-busy') === 'false');
     expect(host.ownerDocument.activeElement).toBe(button(m.candidate_reload()));
     expect(attempted).toEqual([
       [seed.stream!.key, seed.next, seed.session],
-      [seed.stream!.key, undefined, seed.session],
+      [seed.stream!.key, 'after-empty', 'continued'],
+      [seed.stream!.key, 'after-empty', 'continued'],
     ]);
+    expect(host.textContent).toContain('Volume Ten');
 
     for (const interaction of [
       'pointer activation',
@@ -523,9 +526,6 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     expect(accept.authorization).toBe('Bearer contributor');
     expect(action.holder.subject.statements[action.property]![0]).toEqual(original);
     const editor = host.querySelector(`section[aria-label="${m.relation_title()}"]`)!;
-    await click(m.candidate_reload(), editor);
-    await until(() => !!button(m.candidate_review(), editor));
-    await click(m.candidate_review(), editor);
     await click(m.candidate_adopt(), editor);
     expect(action.calls.filter((call) => call.path.endsWith(':adopt'))).toHaveLength(0);
     await click(m.candidate_adopt(), editor);

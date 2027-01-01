@@ -14,6 +14,7 @@ import { EvidenceDetails } from '../archive-progress-recovery/review';
 import { sectionLabel } from '../archive-entry-recovery/presentation';
 import {
   RECOVERY_SELECTED_OCCURRENCES,
+  RECOVERY_APPLY_COMMANDS,
   type RecoveryCollection,
   type RecoveryCollectionsPage,
   type RecoveryOccurrence,
@@ -380,13 +381,11 @@ export function ArchiveRecoveryReview({
   onTarget: (sourceSubjectId: string, target: EntityPickerSubject | null) => void;
   onPresentationKind: (kind: string | null) => void;
   onSubmit: () => void;
-  onApply: () => void;
+  onApply: (scope: 'all' | 'batch') => void;
 }) {
   const { ordered, groups } = reviewOccurrences(selected);
-  const [approval, setApproval] = useState<RecoveryReview['review']>(null);
   const seal = review?.review ?? null;
   const unavailable = new Set(seal?.unavailableOccurrenceIds);
-  const confirmed = seal !== null && approval === seal;
   const mappings = new Map(
     (seal?.mappings ?? review?.mappings ?? []).map((mapping) => [mapping.sourceSubjectId, mapping]),
   );
@@ -563,7 +562,6 @@ export function ArchiveRecoveryReview({
                           aria-describedby={`recovery-note-${number} recovery-match-${number}`}
                           onClick={() => {
                             setEditing({ source, number });
-                            setApproval(null);
                             onEdit(source);
                           }}
                         >
@@ -606,29 +604,29 @@ export function ArchiveRecoveryReview({
           <p>{m.library_archive_recovery_note_choice_help()}</p>
           <EvidenceDetails value={review} title={m.library_archive_progress_exact()} />
           {seal && (
-            <>
-              <label className="flex min-h-11 items-start gap-3 py-2">
-                <NativeCheckbox
-                  className="mt-1 shrink-0"
-                  checked={confirmed}
-                  disabled={busy}
-                  onChange={(event) => setApproval(event.currentTarget.checked ? seal : null)}
-                />
-                <span>{m.library_archive_recovery_confirm_private()}</span>
-              </label>
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                className={actionClass + ' justify-self-start'}
-                disabled={busy || !confirmed}
-                onClick={() => {
-                  if (!confirmed || busy) return;
-                  setApproval(null);
-                  onApply();
-                }}
+                className={actionClass + ' max-w-full whitespace-normal'}
+                disabled={busy}
+                onClick={() => onApply('all')}
               >
-                {busy ? m.library_archive_recovery_applying() : m.library_archive_recovery_apply_action()}
+                {busy
+                  ? m.library_archive_recovery_applying()
+                  : m.library_archive_recovery_apply_action({ count: selected.size })}
               </Button>
-            </>
+              {selected.size * 3 + 2 > RECOVERY_APPLY_COMMANDS && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={actionClass}
+                  disabled={busy}
+                  onClick={() => onApply('batch')}
+                >
+                  {m.library_archive_recovery_apply_next({ commands: RECOVERY_APPLY_COMMANDS })}
+                </Button>
+              )}
+            </div>
           )}
         </div>
       ) : null}
