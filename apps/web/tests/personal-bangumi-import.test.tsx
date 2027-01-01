@@ -187,7 +187,7 @@ function pageOf(rows: BangumiRow[], extra: Partial<BangumiPage> = {}): BangumiPa
 
 function recordingPort(
   total: number,
-  options: { failApplyOnce?: boolean; replace?: boolean } = {},
+  options: { failApplyOnce?: boolean; replace?: boolean; failLast?: boolean } = {},
 ): {
   port: BangumiImportPort;
   previews: string[];
@@ -244,7 +244,7 @@ function recordingPort(
           remaining: [],
           outcomes: command.body.rows.map((item, index) => ({
             ordinal: item.ordinal,
-            status: index === command.body.rows.length - 1 && command.body.rows.length > 1 ? 'failed' : 'applied',
+            status: options.failLast && index === command.body.rows.length - 1 ? 'failed' : 'applied',
             applied: item.skip ? [] : ['type'],
             retained: ['rate', 'ep_status', 'extra_unknown', 'comment'],
             score:
@@ -480,7 +480,7 @@ test('replacing one Bangumi entry does not authorize replacing a different match
 });
 
 test('score set and clear require row consent, retry exact choices, and keep point reads separate', async () => {
-  const { port, applies, reviews, inspections } = recordingPort(2, { failApplyOnce: true });
+  const { port, applies, reviews, inspections } = recordingPort(2, { failApplyOnce: true, failLast: true });
   const journey = createBangumiJourney({ port, visit: visit() });
   await journey.preview(envelope(2));
   let snap = await journey.review(0, subject, { action: 'set', units: 8 });
@@ -728,6 +728,35 @@ test('a changed account retires the upload and former-account callbacks', async 
   expect(host.textContent).not.toContain('Show 1');
   expect(host.textContent).toContain(m.library_bangumi_upload());
   expect(pages).toBe(seen);
+});
+
+test('Bangumi stops on mixed results and mismatched receipt suffixes without sending later groups', async () => {
+  const count = BANGUMI_APPLY + 1;
+  for (const mismatch of [false, true]) {
+    const fixture = recordingPort(count, { failLast: !mismatch });
+    const journey = createBangumiJourney({
+      visit: visit(),
+      port: {
+        ...fixture.port,
+        async apply(command) {
+          const result = await fixture.port.apply(command);
+          if (mismatch && result.kind === 'applied') {
+            result.result.outcomes.pop();
+            result.result.remaining = [command.body.rows[0]!.ordinal];
+          }
+          return result;
+        },
+      },
+    });
+    await journey.preview(envelope(count));
+    for (let i = 0; i < count; i++) await journey.review(i, subject);
+    journey.openConfirm();
+    const observed = await journey.confirm();
+    expect(fixture.applies).toHaveLength(1);
+    expect(observed.remaining).toContain(BANGUMI_APPLY);
+    if (mismatch) expect(observed.notice?.kind).toBe('unknown');
+    else expect(observed.outcomes.at(-1)?.status).toBe('failed');
+  }
 });
 
 test('growth at 10, 50 and 100 rows stays within native page, apply and retained bounds', async () => {

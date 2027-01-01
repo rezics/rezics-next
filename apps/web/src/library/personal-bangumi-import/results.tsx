@@ -120,7 +120,7 @@ export function BangumiResultPage({
             data-bangumi-row={ordinal}
             title={rowsByOrdinal.get(ordinal)?.title ?? `#${ordinal + 1}`}
           >
-            <p>{m.library_bangumi_result_unattempted()}</p>
+            <p>{m.library_import_unconfirmed_result()}</p>
           </ImportBatchItem>
         ))}
       </ImportBatchList>

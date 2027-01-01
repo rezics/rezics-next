@@ -1,4 +1,4 @@
-import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { confirmedSequence, settledImportReceipt } from '../personal-list-import/confirmed-sequence';
 import { m } from '../../paraglide/messages.js';
 import { ImportPageCoordinates, type ImportPagePosition } from '../personal-list-import/page-navigation';
 import {
@@ -277,7 +277,10 @@ export function createAniListJourney(input: {
   let applyQueue: AniListConfirmation[][] = [];
   let admitQueue: Extract<AniListCommand, { kind: 'admit-source' }>[] = [];
   let stopApply = false;
-  let continuation: AbortController | undefined;
+  const sequence = confirmedSequence(
+    visit.controller.signal,
+    () => live() && !sourceRetired && !stopApply && !cancelled && !heldUnknown(),
+  );
   const settledRows = new Set<number>();
   let confirmPrivacy = false;
   let confirmTimestamps = false;
@@ -376,7 +379,7 @@ export function createAniListJourney(input: {
   }
 
   function clearPrivate(resetStage: AniListStage = 'upload'): void {
-    continuation?.abort();
+    sequence.stop();
     settledRows.clear();
     generation += 1;
     coordinates.retire();
@@ -843,13 +846,7 @@ export function createAniListJourney(input: {
     }
     remaining = remaining.filter((ordinal) => !acknowledged.has(ordinal));
     retain();
-    const settled = (status: unknown) => status === 'applied' || status === 'skipped' || status === 'unsupported';
-    return (
-      response.result.complete &&
-      receipts.every(
-        (row) => settled(row.status) && (!row.score || settled(row.score.status)) && row.progress?.complete !== false,
-      )
-    );
+    return response.result.complete && receipts.every(settledImportReceipt);
   }
 
   function queueSourceAdmissions(): void {
@@ -879,22 +876,9 @@ export function createAniListJourney(input: {
     }
   }
 
-  async function nextCommand(): Promise<boolean> {
-    const controller = new AbortController();
-    continuation = controller;
-    try {
-      await nextVisibleRead(AbortSignal.any([controller.signal, visit.controller.signal]));
-      return !controller.signal.aborted && live() && !sourceRetired && !stopApply && !cancelled && !heldUnknown();
-    } catch {
-      return false;
-    } finally {
-      if (continuation === controller) continuation = undefined;
-    }
-  }
-
   async function admitQueued(retry = false): Promise<boolean> {
     while (admitQueue.length) {
-      if (!live() || (!retry && !(await nextCommand()))) return false;
+      if (!live() || (!retry && !(await sequence.next()))) return false;
       retry = false;
       const command = admitQueue[0]!;
       if (busy) return false;
@@ -943,19 +927,9 @@ export function createAniListJourney(input: {
   async function continueApply(retry = false): Promise<AniListJourneySnapshot> {
     const token = generation;
     stage = 'applying';
-    while (applyQueue.length) {
-      const done = await applyBatch(applyQueue[0]!, retry);
-      retry = false;
-      if (token !== generation || !live() || !done) break;
-      applyQueue.shift();
-      if (!applyQueue.length) {
-        if (!stopApply) {
-          queueSourceAdmissions();
-          await admitQueued();
-        }
-        break;
-      }
-      if (stopApply || !(await nextCommand())) break;
+    if (await sequence.apply(applyQueue, applyBatch, retry)) {
+      queueSourceAdmissions();
+      await admitQueued();
     }
     return finishApply(token);
   }
@@ -1037,7 +1011,7 @@ export function createAniListJourney(input: {
   async function cancelAdmission(): Promise<AniListJourneySnapshot> {
     if (!importId || !live() || sourceRetired || heldUnknown()) return snapshot();
     stopApply = true;
-    continuation?.abort();
+    sequence.stop();
     // Wait for the active receipt. An uncertain write keeps custody of
     // its own command until the owner explicitly resolves it.
     if (stage === 'applying') return snapshot();
