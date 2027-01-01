@@ -425,7 +425,8 @@ This private JSON file contains the current chapter title and structured prose,
 including concealed writing. The file is unencrypted. Store it somewhere private
 that will survive losing this device. Check the browser's downloads. This is a
 [manual handoff](../../../../docs/research/product-visits/chapterrescue.md)
-of one working copy. Studio creates no automatic recovery record.
+of one working copy. [Automatic recovery in the same tab](manuscript-workspace.md#recovery-and-private-access)
+can protect recent text between visits to this editor. A file can travel to a different device.
 
 Sign in again as the same author. Open the same Book, chapter placement and
 language, or return to the same draft through **Chapter drafts** if that was

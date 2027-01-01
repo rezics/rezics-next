@@ -92,7 +92,8 @@ import { ManuscriptReference } from './manuscript-reference';
 import { sceneCopy } from './chapter-scene-copy';
 import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
-import { ChapterCheckpoint } from './chapter-checkpoint-view';
+import { useChapterRecovery } from './use-chapter-recovery';
+import { ChapterCheckpoint, ChapterRecoveryIssue } from './chapter-checkpoint-view';
 import { intakeCopy } from './manuscript-intake-copy';
 import { ManuscriptIntake } from './manuscript-intake-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
@@ -274,16 +275,17 @@ function Editor({
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
   const writing = useRef<HTMLDivElement>(null);
+  const targeted = Boolean(hit || revisionPass || (selection.kind === 'chapter' && selection.placement?.sourceJump));
+  const recovery = useChapterRecovery(visit, binding, owner, state, targeted);
   const progress = useManuscriptProgress(
     visit,
     binding,
     state,
     () =>
-      !hit &&
-      !revisionPass &&
-      !(selection.kind === 'chapter' && selection.placement?.sourceJump) &&
+      !targeted &&
+      !recovery.problem &&
       !state.acknowledged &&
-      !dirty &&
+      (!dirty || recovery.canResume()) &&
       !error &&
       phase === 'editing' &&
       visibleWorkbenchTarget(writing.current),
@@ -555,6 +557,7 @@ function Editor({
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
+    recovery.discard();
     if (afterDiscard.current === 'leave') leave();
     else if (visit.isCurrent()) reopen();
   };
@@ -563,7 +566,10 @@ function Editor({
     unresolved,
     id,
     discard,
-    visit.dispose,
+    () => {
+      recovery.discard();
+      visit.dispose();
+    },
     undefined,
     workbenchCopy[locale].departure,
     (location) => JSON.stringify([location.pathname, location.search]),
@@ -612,6 +618,7 @@ function Editor({
     if (snapshot === 'invalid') return m.studio_workspace_snapshot_error({}, options);
     if (!working.title.trim() || !hasBody) return copy.required;
     if (!working.licence.trim()) return controls.licenceRequired;
+    if (dirty && recovery.problem === 'unavailable') return m.studio_tab_missing({}, options);
     if (dirty) return m.studio_workspace_unsaved({}, options);
     if (stale) return null;
     if (openingReceipt) return openingReceipt;
@@ -1326,6 +1333,14 @@ function Editor({
                 {citation && !previewing && <MarkerContext locale={locale} citation={citation} compact />}
                 {!saved && !previewing && (
                   <ManuscriptIntake dialog={dialog('intake')} state={state} visit={visit} locale={locale} />
+                )}
+                {canBackup && !previewing && recovery.problem && (
+                  <ChapterRecoveryIssue
+                    problem={recovery.problem}
+                    state={state}
+                    locale={locale}
+                    focus={() => contextHeading.current?.focus()}
+                  />
                 )}
                 {canBackup && !previewing && (
                   <ChapterCheckpoint

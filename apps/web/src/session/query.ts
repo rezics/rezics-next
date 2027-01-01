@@ -14,6 +14,7 @@ import {
   type BrowserSession,
 } from './browser-state';
 import { readSessionIdentity } from './state';
+import { clearTabChapters } from '../editor/browser-writing-preference';
 import { deviceViewerObservationTime, observeDeviceDraftSession } from './device-draft-viewer';
 
 export { sessionCsrfToken } from './browser-state';
@@ -31,7 +32,10 @@ async function readObservedSession(signal?: AbortSignal) {
   const result = await readSession(signal ? { signal } : undefined);
   if (browser && !signal?.aborted) {
     if (result.state === 'signed-in' && result.subject) observeDeviceDraftSession(result.subject, observedAt);
-    else if (result.state === 'signed-out') observeDeviceDraftSession(null, observedAt);
+    else if (result.state === 'signed-out') {
+      clearTabChapters();
+      observeDeviceDraftSession(null, observedAt);
+    }
   }
   return result;
 }
@@ -57,7 +61,10 @@ export function watchDocumentSession(client: QueryClient): () => void {
     // start orders that observation behind any fresher session read in another browser tab.
     if (installed.state === 'signed-in' && installed.subject)
       observeDeviceDraftSession(installed.subject, performance.timeOrigin);
-    else if (installed.state === 'signed-out') observeDeviceDraftSession(null, performance.timeOrigin);
+    else if (installed.state === 'signed-out') {
+      clearTabChapters();
+      observeDeviceDraftSession(null, performance.timeOrigin);
+    }
   }
   let pending: AbortController | undefined;
   async function check() {
