@@ -5,6 +5,9 @@ export type PriceRule = {
   kind: 'price';
   identity: string;
   offerId: string;
+  productId: string;
+  targetId: string;
+  version: string;
   license: string;
   assetId: string;
   scale: number;
@@ -42,6 +45,11 @@ export function checkOffer(
       row.subject === target.id &&
       !row.owned &&
       row.id === rule.offerId &&
+      row.productId === rule.productId &&
+      row.targetId === rule.targetId &&
+      row.version === rule.version &&
+      row.license === rule.license &&
+      (target.id === rule.targetId || target.id === rule.productId) &&
       row.identity === rule.identity &&
       row.assetId === rule.assetId &&
       row.region === rule.region &&
@@ -49,13 +57,26 @@ export function checkOffer(
   );
   if (!offer) return { status: 'unavailable' };
   return BigInt(offer.effective) <= BigInt(rule.limit)
-    ? { status: 'matched', subjectId: target.id, amount: offer.effective }
+    ? { status: 'matched', subjectId: offer.targetId, amount: offer.effective }
     : { status: 'waiting' };
 }
 
-/** A rule delivers once. Only the original pending version may commit the observation. */
-export function settle(rule: Rule, result: Observation, now: number): Rule {
-  if (rule.delivered) return rule;
+/** Called inside the same write transaction as the read. A canceled or superseded rule cannot fire. */
+export function applyObservation(
+  rule: Rule | undefined,
+  started: Rule,
+  result: Observation | number,
+  now: number,
+): Rule | undefined {
+  if (
+    !rule ||
+    rule.delivered ||
+    rule.owner !== started.owner ||
+    rule.id !== started.id ||
+    rule.version !== started.version
+  )
+    return;
+  if (typeof result === 'number') return { ...rule, hours: result, next: now, version: rule.version + 1 };
   const cursor = result.status === 'waiting' ? result.cursor : undefined;
   return {
     ...rule,

@@ -1,4 +1,4 @@
-import { settle, type AlertCondition, type AlertTarget, type Observation, type Rule } from './rules';
+import { applyObservation, type AlertCondition, type AlertTarget, type Observation, type Rule } from './rules';
 
 export const noticesChanged = 'rezics-wish-alerts';
 const database = 'rezics-wish-alerts';
@@ -46,8 +46,37 @@ async function run<T>(mode: IDBTransactionMode, start: (store: IDBObjectStore) =
   }
 }
 
+// Wake other open Inboxes without sending an account, target or condition across tabs.
+function channel() {
+  try {
+    return new BroadcastChannel(noticesChanged);
+  } catch {
+    return undefined;
+  }
+}
+
+export function watchAlerts(refresh: () => void) {
+  const updates = channel();
+  if (updates) updates.onmessage = refresh;
+  window.addEventListener(noticesChanged, refresh);
+  window.addEventListener('focus', refresh);
+  return () => {
+    updates?.close();
+    window.removeEventListener(noticesChanged, refresh);
+    window.removeEventListener('focus', refresh);
+  };
+}
+
 function changed() {
   window.dispatchEvent(new Event(noticesChanged));
+  const updates = channel();
+  try {
+    updates?.postMessage(null);
+  } catch {
+    // Another tab will refresh on focus. The transaction already committed.
+  } finally {
+    updates?.close();
+  }
 }
 
 /** The index picks due rules, regardless of how many unrelated wishes the account has. */
@@ -69,7 +98,13 @@ export function alertPage(owner: string, after?: string) {
   });
 }
 
-export async function subscribe(owner: string, target: AlertTarget, condition: AlertCondition, hours: number) {
+export async function subscribe(
+  owner: string,
+  target: AlertTarget,
+  condition: AlertCondition,
+  hours: number,
+  current: () => boolean,
+) {
   const rule: Rule = {
     owner,
     id: crypto.randomUUID(),
@@ -80,6 +115,7 @@ export async function subscribe(owner: string, target: AlertTarget, condition: A
     version: 1,
   };
   await run('readwrite', (store) => {
+    if (!current()) throw new Error('Alert owner changed');
     store.add(rule);
     return () => undefined;
   });
@@ -95,7 +131,7 @@ export async function cancel(rule: Rule) {
 }
 
 /** Compare and write in one IndexedDB transaction across all tabs. Never recreate a canceled alert. */
-export async function commit(rule: Rule, answer: Observation | number, signal?: AbortSignal) {
+export async function commit(rule: Rule, answer: Observation | number, signal?: AbortSignal, admitted?: () => boolean) {
   const updated = await run(
     'readwrite',
     (store) => {
@@ -103,12 +139,10 @@ export async function commit(rule: Rule, answer: Observation | number, signal?: 
       const request = store.get([rule.owner, rule.id]);
       request.onsuccess = () => {
         const current: Rule | undefined = request.result;
-        if (!current || current.delivered || current.version !== rule.version) return;
-        store.put(
-          typeof answer === 'number'
-            ? { ...current, hours: answer, next: Date.now(), version: current.version + 1 }
-            : settle(current, answer, Date.now()),
-        );
+        if (signal?.aborted || (admitted && !admitted())) return;
+        const next = applyObservation(current, rule, answer, Date.now());
+        if (!next) return;
+        store.put(next);
         written = true;
       };
       return () => written;

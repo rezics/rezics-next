@@ -85,8 +85,8 @@ export function wishRows(page: ShopPage, subjects: readonly string[], now: strin
   return libraryOffers(page.offers, subjects, now)
     .filter((row) => !row.owned)
     .map((row) => {
-      const { id, productId, targetId, version, license, files, requires } = offers.get(row.id)!;
-      const identity = JSON.stringify([page.assetId, id, productId, targetId, version, license, files, requires]);
+      const { id, kind, productId, targetId, version, license, files, requires } = offers.get(row.id)!;
+      const identity = JSON.stringify([page.assetId, id, kind, productId, targetId, version, license, files, requires]);
       return { ...row, identity, assetId: page.assetId, effective: row.reduced ?? row.price };
     });
 }

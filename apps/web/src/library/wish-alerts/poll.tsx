@@ -1,37 +1,36 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
-import { useOperation } from '../../kernel/exposure';
-import { browserObservation } from '../../reader/lifetime/index';
-import { useSession } from '../../session/query';
+import { useEffect } from 'react';
+import { useWorkspaceAdmission } from '../../session/reader';
 import { noticesChanged } from './device';
 
+const operations = ['library_label.list', 'subject.search', 'subject.facets'] as const;
+
 export function WishPolling({ locale }: { locale: string }) {
-  const session = useSession();
-  const store = browserObservation(useQueryClient());
-  const current = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
-  const observation = current.state === 'signed-in' ? current.observation : undefined;
-  const enabled = useOperation('library_label.list');
-  const viewer = session.state === 'signed-in' ? session.subject : undefined;
-  const csrf = session.csrfToken;
+  const { store, value } = useWorkspaceAdmission(operations);
+  const viewer = value.subject;
+  const csrf = store.headers(viewer)?.['x-csrf-token'];
   useEffect(() => {
-    if (!enabled || !viewer || !csrf || observation?.subject !== viewer || !globalThis.indexedDB) return;
-    const controller = new AbortController();
-    const signal = controller.signal;
-    const retire = store.subscribe(() => {
-      const now = store.getSnapshot();
-      if (now.state !== 'signed-in' || now.observation !== observation) controller.abort();
+    if (!value.allowed[0] || !viewer || !csrf || !value.observation || !globalThis.indexedDB) return;
+    const advanced = value.allowed[1] === true && value.allowed[2] === true;
+    const current = () => store.read() === value && store.headers(viewer)?.['x-csrf-token'] === csrf;
+    let active: AbortController | undefined;
+    const retire = store.watch(() => {
+      if (!current()) active?.abort();
     });
-    let busy = false;
     async function poll() {
-      if (!viewer || !csrf || busy || signal.aborted || document.hidden) return;
-      busy = true;
+      if (document.hidden || !current()) {
+        active?.abort();
+        return;
+      }
+      if (!viewer || !csrf || (active && !active.signal.aborted)) return;
+      const controller = new AbortController();
+      active = controller;
       try {
         const { checkDue } = await import('./observe');
-        await checkDue({ viewer, csrf, locale }, signal);
+        await checkDue({ viewer, csrf, locale }, controller.signal, advanced, current);
       } catch {
         // IndexedDB can be disabled. The alert manager reports storage failures on direct use.
       } finally {
-        busy = false;
+        if (active === controller) active = undefined;
       }
     }
     void poll();
@@ -39,12 +38,12 @@ export function WishPolling({ locale }: { locale: string }) {
     document.addEventListener('visibilitychange', poll);
     window.addEventListener(noticesChanged, poll);
     return () => {
-      controller.abort();
+      active?.abort();
       retire();
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', poll);
       window.removeEventListener(noticesChanged, poll);
     };
-  }, [viewer, csrf, enabled, observation, locale, store]);
+  }, [viewer, csrf, value, locale, store]);
   return null;
 }
