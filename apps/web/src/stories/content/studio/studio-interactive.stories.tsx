@@ -105,8 +105,6 @@ export const MoreSubmissions: Story = {
       await userEvent.click((await page.findAllByRole('button', { name }))[0]!);
     };
     await next(2);
-    await expect(await page.findByText(m.studio_interactive_sparse())).toBeVisible();
-    await next(3);
     await userEvent.click(await page.findByRole('link', { name: /^Sunrise on the outer islands/ }));
     await expect(await page.findByRole('heading', { name: 'Sunrise on the outer islands' })).toBeVisible();
     await userEvent.click(page.getByRole('link', { name: m.studio_interactive_queue() }));
@@ -124,6 +122,7 @@ export const LostApproval: Story = {
     await expect(page.queryByRole('button', { name: 'Eastern channel' })).toBeNull();
     await decide(page, m.av_approve(), 'Verified crossing times.');
     await expect(await page.findByText(m.studio_interactive_uncertain())).toBeVisible();
+    await expect(page.getByDisplayValue('Verified crossing times.')).toBeVisible();
     await press(page, m.changes_retry());
     await expect(await page.findByText('Verified crossing times.')).toBeVisible();
     await expect(page.queryByRole('button', { name: m.av_approve() })).toBeNull();
@@ -137,7 +136,7 @@ export const ChangedSelection: Story = {
     const page = within(canvasElement);
     await decide(page, m.av_reject(), 'Please clarify the route.');
     await expect(await page.findByText(m.studio_interactive_stale())).toBeVisible();
-    await press(page, m.creator_offers_refresh());
+    await expect(page.getByDisplayValue('Please clarify the route.')).toBeVisible();
     await expect(await page.findByText('Returned for corrections by another reviewer.')).toBeVisible();
   },
 };

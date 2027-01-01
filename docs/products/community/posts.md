@@ -76,6 +76,11 @@ even when the author removes the interactive version or the Realm becomes public
    review**. In **Studio**, open **My submissions** to check a decision or withdraw before publication.
    Approval leaves the final publication to you. Return to the editor and publish the approved pair.
 
+If the submission changes during a decision, Studio reads the current version and keeps
+the written reason. Review the new state before choosing again. An interrupted response
+leaves the original decision unconfirmed. Retry uses the same version, reason and key.
+Opening private source files or running a preview always requires a separate choice.
+
 When editing, choose **Keep**, **Replace** or **Use text only**. Keeping a package saves another
 upload. Changes to a published pair need a new review. An earlier publication in Studio can prepare
 a new revision. Loading it replaces unsaved input, so save any other work first.
