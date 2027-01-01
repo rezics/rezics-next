@@ -4,6 +4,13 @@ types:
   wd:Q20631656: 'Spielveröffentlichung'
   wd:Q209163: 'Add-on'
 properties:
+  rezics:gameDeviceTest: "Gerätetest"
+  rezics:gameDeviceName: "Gerät"
+  rezics:gameTestSource: "Testquelle"
+  rezics:gameTestResult: "Ergebnis"
+  rezics:gameController: "Eingabegerät"
+  rezics:gameTextReadability: "Lesbarkeit"
+  rezics:gameAccessibility: "Barrierefreiheit"
   rezics:gameInterfaceLanguage: "Oberfläche"
   rezics:gameAudioLanguage: "Sprachausgabe"
   wdt:P1889: verschieden von

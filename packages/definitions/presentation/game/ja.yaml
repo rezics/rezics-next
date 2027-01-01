@@ -4,6 +4,13 @@ types:
   wd:Q20631656: 'ゲームのリリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  rezics:gameDeviceTest: "動作テスト"
+  rezics:gameDeviceName: "デバイス"
+  rezics:gameTestSource: "検証元"
+  rezics:gameTestResult: "結果"
+  rezics:gameController: "入力機器"
+  rezics:gameTextReadability: "文字の読みやすさ"
+  rezics:gameAccessibility: "アクセシビリティ"
   rezics:gameInterfaceLanguage: "画面表示"
   rezics:gameAudioLanguage: "音声"
   wdt:P1889: 以下と異なる

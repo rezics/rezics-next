@@ -623,6 +623,26 @@ gameAddon.labels['zh-Hans'] = '末班渡轮';
 gameAddon.descriptions['zh-Hant'] = '跟著塔里克登上冬季航線的末班渡輪。遊玩此篇章需要《港灣燈火》本篇。';
 gameAddOns[1]!.descriptions['zh-Hant'] = '沿著棧橋重走巡燈路線，對照守塔人的手繪草圖與潮位筆記。';
 gameReleases[0]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.0')];
+gameReleases[0]!.statements['rezics:gameDeviceTest'] = [
+  ['1.0', 'USB gamepad', 'player', 'works', '2028-06-01'],
+  ['1.0', 'Touch', 'platform', 'limited', '2028-06-01'],
+  ['1.0', 'Touch', 'player', 'works', '2026-06-01'],
+  ['1.1', 'USB gamepad', 'publisher', 'limited', '2028-06-01'],
+].map(([version, input, role, result, expires]) =>
+  gameStatement('rezics:gameDeviceTest', gameId(20), [
+    gameSnak('rezics:gameDeviceName', 'Quay 7 handheld'),
+    gameSnak('schema:softwareVersion', version),
+    gameSnak('rezics:gameRequirementOperatingSystem', gameId(33)),
+    gameSnak('rezics:gameRequirementGraphics', gameId(37)),
+    gameSnak('rezics:gameController', input),
+    gameSnak('rezics:gameTextReadability', result === 'works' ? '16 px at 1280 × 800' : 'Small text in the inventory'),
+    gameSnak('rezics:gameAccessibility', 'Captions and adjustable text size'),
+    gameSnak('rezics:gameTestSource', role),
+    gameSnak('rezics:gameTestResult', result),
+    gameSnak('schema:datePublished', gameDate('2025-12-01')),
+    gameSnak('schema:endDate', gameDate(expires!)),
+  ]),
+);
 gameReleases[0]!.statements['schema:downloadUrl'] = [
   gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/pc/1.0'),
   gameStatement(

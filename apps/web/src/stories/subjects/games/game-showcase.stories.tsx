@@ -1264,6 +1264,10 @@ export const ReturnToTrailer: Story = {
 };
 
 export const Requirements: Story = { args: { view: 'requirements' } };
+export const HandheldRequirements: Story = {
+  name: 'Compare handheld tests by build and input',
+  args: { entry: 'download', view: 'requirements' },
+};
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
 export const GameRelease: Story = {
   name: 'Game release with downloads',

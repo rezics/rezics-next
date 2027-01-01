@@ -1,6 +1,7 @@
 import type { Violation } from './validate.ts';
 
-const tiers = new Set(['rezics:gameMinimumSystemRequirements', 'rezics:gameRecommendedSystemRequirements']);
+const device = 'rezics:gameDeviceTest';
+const tiers = new Set([device, 'rezics:gameMinimumSystemRequirements', 'rezics:gameRecommendedSystemRequirements']);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -33,6 +34,21 @@ export function checkGameRequirement(
     seen.add(id);
     if (!concrete(part)) add(`${pointer}/qualifiers/${index}/value`, 'required');
   });
+  if (
+    property === device &&
+    [
+      'rezics:gameDeviceName',
+      'rezics:gameTestSource',
+      'rezics:gameTestResult',
+      'schema:softwareVersion',
+      'rezics:gameRequirementOperatingSystem',
+      'rezics:gameRequirementGraphics',
+      'rezics:gameController',
+      'schema:datePublished',
+      'schema:endDate',
+    ].some((id) => !seen.has(id))
+  )
+    add(`${pointer}/qualifiers`, 'required');
   if (
     !Array.isArray(statement.references) ||
     !statement.references.some((reference) => {

@@ -4,6 +4,13 @@ types:
   wd:Q20631656: '게임 출시판'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gameDeviceTest: "기기 테스트"
+  rezics:gameDeviceName: "기기"
+  rezics:gameTestSource: "테스트 출처"
+  rezics:gameTestResult: "결과"
+  rezics:gameController: "입력 기기"
+  rezics:gameTextReadability: "텍스트 가독성"
+  rezics:gameAccessibility: "접근성 옵션"
   rezics:gameInterfaceLanguage: "인터페이스"
   rezics:gameAudioLanguage: "음성"
   wdt:P1889: 다음과 다름

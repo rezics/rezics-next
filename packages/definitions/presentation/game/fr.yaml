@@ -4,6 +4,13 @@ types:
   wd:Q20631656: 'version de jeu'
   wd:Q209163: 'extension'
 properties:
+  rezics:gameDeviceTest: "Test sur appareil"
+  rezics:gameDeviceName: "Appareil"
+  rezics:gameTestSource: "Source du test"
+  rezics:gameTestResult: "Résultat"
+  rezics:gameController: "Périphérique de saisie"
+  rezics:gameTextReadability: "Lisibilité"
+  rezics:gameAccessibility: "Accessibilité"
   rezics:gameInterfaceLanguage: "Interface"
   rezics:gameAudioLanguage: "Voix"
   wdt:P1889: à ne pas confondre avec

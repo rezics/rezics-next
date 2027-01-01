@@ -146,6 +146,7 @@ classes:
       - releaseNotes
       - hasFile
       - gameMinimumSystemRequirements
+      - gameDeviceTest
       - gameRecommendedSystemRequirements
       - gtin
       - image
@@ -357,6 +358,53 @@ slots:
     description: A spoken dialogue language included on this platform.
     pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$'
     multivalued: true
+    annotations:
+      datatype: string
+  gameDeviceTest:
+    slot_uri: rezics:gameDeviceTest
+    description: A cited report for one build and device on this platform, with a review deadline.
+    range: Concept
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      inverse: none
+      relation_order: name
+      qualifiers: gameDeviceName gameTestSource gameTestResult softwareVersion gameRequirementOperatingSystem gameRequirementGraphics gameController gameTextReadability gameAccessibility datePublished endDate
+  gameDeviceName:
+    slot_uri: rezics:gameDeviceName
+    description: The tested computer or handheld model.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameTestSource:
+    slot_uri: rezics:gameTestSource
+    description: The role claimed by the cited report.
+    pattern: '^(publisher|player|platform)$'
+    annotations:
+      datatype: string
+  gameTestResult:
+    slot_uri: rezics:gameTestResult
+    description: The reported result for this exact configuration.
+    pattern: '^(works|limited|fails)$'
+    annotations:
+      datatype: string
+  gameController:
+    slot_uri: rezics:gameController
+    description: The tested controller or input setup.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameTextReadability:
+    slot_uri: rezics:gameTextReadability
+    description: Observed text size or legibility at the tested screen resolution.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  gameAccessibility:
+    slot_uri: rezics:gameAccessibility
+    description: Accessibility options verified on this configuration.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
     annotations:
       datatype: string
   gameMinimumSystemRequirements:

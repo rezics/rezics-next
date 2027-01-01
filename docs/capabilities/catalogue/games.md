@@ -514,3 +514,16 @@ Cost: one bounded descriptor adds no endpoint or native read. Deliberate Global 
 use their existing current read. Native fact, base-Work, relation and candidate page/byte bounds and document hydration
 stay unchanged; no history scan, per-row request or extra retained response is introduced. Base-Work identity and
 classification, sealed classification handoffs and original creation/readback return operands remain independent.
+
+## Check a device against a build
+
+On the release's **Requirements** page choose **Compare a device**. Selecting a device fills
+in one reported configuration. Check the build, system, graphics and input before relying on it.
+The choices stay on this page. No device scanning or installation data is involved.
+
+A device report is a separate cited statement for a single platform. Record who reported it,
+the device model, system, graphics, input, build, report date and the last day it applies.
+Include text legibility and accessibility options when tested. An author statement, player report
+and platform review remain separate. A source label describes the linked report and confers no
+platform endorsement. Conflicting reports remain visible. The supplied review deadline uses a UTC
+calendar day. A changed configuration, missing report or expired result gives no positive assurance.
