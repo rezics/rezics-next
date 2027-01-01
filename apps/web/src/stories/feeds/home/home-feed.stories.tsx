@@ -544,7 +544,7 @@ export const PreparingToReady: Story = {
 };
 
 // Interrupt the guest catalogue once. Opening a named retry still reads its own normal list.
-function waitingCatalogue(keepBooks: boolean) {
+function waitingCatalogue(keepBooks: boolean, preparing = false) {
   const requests = prepareStoryServerRequests();
   const previous = globalThis.fetch;
   let first = true;
@@ -556,7 +556,9 @@ function waitingCatalogue(keepBooks: boolean) {
     const page = (await response.clone().json()) as RoutePageData;
     if (page.template?.key !== '/') return response;
     first = false;
-    const failure = { status: 503, body: { code: 'dependency_unavailable' } };
+    const failure = preparing
+      ? { status: 202, body: { code: 'presentation_not_ready' } }
+      : { status: 503, body: { code: 'dependency_unavailable' } };
     for (const key of Object.keys(page.reads)) {
       if (key === 'r0' && keepBooks) continue;
       page.reads[key] = key === 'r0' ? { ...failure, headers: { 'retry-after': '7' } } : failure;
@@ -581,6 +583,31 @@ export const WaitingCatalogue: Story = {
     />
   ),
   play: pageReady,
+};
+
+export const CataloguePreparation: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="unavailable"
+      prepareFixture={() => waitingCatalogue(true, true)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const region = await context.canvas.findByRole('region', { name: m.home_catalogue() });
+    const catalogue = within(region);
+    await expect(await catalogue.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    const books = region.querySelector('[data-slot="type-list"]');
+    await expect(books).toBeVisible();
+    await waitFor(() => expect(region.querySelectorAll('[data-slot="type-list"]').length).toBeGreaterThan(1), {
+      timeout: 5000,
+    });
+    await expect(region.querySelector('[data-slot="type-list"]')).toBe(books);
+    await expect(catalogue.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull();
+  },
 };
 
 export const MixedCatalogue: Story = {
