@@ -25,6 +25,9 @@ Use **Add to library → Find a game** to search private sources or the public C
 Save the exact game to your account or this device. Use **New resource** for a Roblox
 experience, a custom Minecraft instance or a world. They appear on the same shelf.
 
+To show a game to one guest, use [Watch a game on the local network](remote-play.md).
+Window sharing is silent and view only.
+
 ## Find the relevant guide
 
 | Task                                    | Desktop behavior                                                                                                 | Terminal operations                              |

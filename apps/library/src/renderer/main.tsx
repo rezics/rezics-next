@@ -93,6 +93,7 @@ import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifeti
 import { ProtectedPlay } from './protected-play';
 import { StopGame } from './stop-game';
 import { GameSections } from './game-sections';
+import { RemotePlaySettings } from './remote-play/settings';
 import { GameSupport } from './game-support';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
@@ -894,6 +895,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
               {hasGames && (
                 <>
                   <OverlayPreferencePanel api={api} />
+                  {!offline && <RemotePlaySettings key={accountId} />}
                   <div className="installed-options">
                     {bundledLibraryPanels.map(({ key, Component }) => (
                       <Component key={key} api={api} />
