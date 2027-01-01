@@ -28,10 +28,16 @@ Keep focus on the initiating control until admission. New input, focus movement,
 cancels the focus transfer.
 
 On persisted pagehide, both the Profile overview and named Collections route synchronously withdraw their
-display before the browser freezes it. Persisted pageshow cancels any earlier read for that exact query and
-reruns the route loader. Keep the page withdrawn until a new publication arrives, including when its contents
-are identical. A withdrawn named view follows the existing overview redirect. A failed refresh offers Retry
-without restoring old rows. Independently public Collection links keep their own admission.
+display before the browser freezes it and cancel the exact transport. Persisted pageshow cancels any
+intervening read for that query and reruns the route loader. Keep the page withdrawn until the mounted
+observer sees the new publication or a later one, including when its contents are identical. A withdrawn
+named view follows the existing overview redirect. A failed refresh offers Retry without restoring old rows.
+Independently public Collection links keep their own admission.
+
+When focus left on a Collection, keep only the account and the focused, following and preceding
+Collection paths in this document. After admission, match those paths in order against the current
+list. Fall back to its heading or the profile heading. Another account, view, explicit focus change,
+pointer input or key press cancels the transfer. See [Back after withdrawal](../../../../../../docs/development/tasks/profile-return.md).
 
 Remaining gaps: integrated native/publication, browser and root acceptance belong to the controller. Other account
 lists and Realms have independent backward-navigation owners. Collection commands and detail return remain out of scope.

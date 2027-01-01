@@ -8,7 +8,8 @@ import { m } from '../paraglide/messages.js';
 import { ClosedErrorPage } from '../shell/closed';
 import { RouteState, routeStateControl } from '../shell/route-state';
 import { disclosedZoneListReturn, zoneLocationSearch } from './visit';
-import { useZoneReaderCurrent, useZoneWithdrawal } from './use-zone-withdrawal';
+import { useZoneReaderCurrent } from './use-zone-withdrawal';
+import { useDocumentWithdrawal } from '../shell/use-document-withdrawal';
 import { zoneRouteHeading } from './route-heading';
 
 // An empty query keeps the requested path without identifying a missing Zone or guessing a route.
@@ -53,7 +54,7 @@ export function ZoneRouteNotFound() {
 
 // An initial 404 renders outside ZoneSubjectRoute. Continuations already share its withdrawal boundary.
 export function InitialZoneSubjectMissing({ id, data }: { id: string; data?: unknown }) {
-  const withdrawn = useZoneWithdrawal(data && typeof data === 'object' ? data : undefined);
+  const withdrawn = useDocumentWithdrawal(data && typeof data === 'object' ? data : undefined);
   return withdrawn ? <RouteState kind="missing" /> : <ZoneSubjectMissing id={id} data={data} />;
 }
 

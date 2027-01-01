@@ -53,7 +53,7 @@ const { loadPublicAccountJourney } = await import('../src/accounts/public-profil
 const requests: URL[] = [];
 let fail = false;
 let publication = 0;
-let listing: 'original' | 'withdrawn' | 'replacement' = 'original';
+let listing: 'original' | 'withdrawn' | 'replacement' | 'sparse' = 'original';
 let holdRead: Promise<'unavailable' | 'ready'> | undefined;
 let testLocale: 'en' | 'fr' = 'en';
 const native = createKernelClient('https://kernel.test', {
@@ -78,7 +78,10 @@ const native = createKernelClient('https://kernel.test', {
         }
         // The profile also has an unpaginated summary without a continuation field.
         if (body.collections && 'next' in body) {
-          if (listing === 'replacement') {
+          if (listing === 'sparse') {
+            body.collections = body.collections.slice(1);
+            body.next = null;
+          } else if (listing === 'replacement') {
             body.collections[0]!.title = 'New public shelf';
             body.next = null;
           } else body.next = 'second+/=';
@@ -267,6 +270,38 @@ function transition(type: 'pagehide' | 'pageshow', persisted = true, isTrusted =
 }
 
 for (const surface of ['overview', 'named'] as const) {
+  test(`Profile ${surface} returns to a surviving sibling only after a new publication`, async () => {
+    const overview = surface === 'overview';
+    const { host, settle, close } = await mountCollections(overview ? '/@mira' : '/@mira/collections', overview);
+    const links = () => [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="account-collections"] a[href]')];
+    const row = (name: string) => links().find((link) => link.textContent?.includes(name));
+    const refresh = Promise.withResolvers<'ready'>();
+    try {
+      row('Shelf 1')!.focus();
+      holdRead = refresh.promise;
+      act(() => transition('pagehide'));
+      listing = 'sparse';
+      await act(async () => {
+        transition('pageshow');
+        await settle();
+      });
+      expect(links()).toHaveLength(0);
+      await act(async () => {
+        refresh.resolve('ready');
+        await settle();
+      });
+      expect(row('Shelf 1')).toBeUndefined();
+      expect(row('Shelf 2')).toBeDefined();
+      expect(window.document.activeElement).toBe(row('Shelf 2'));
+      expect(links().some((link) => link.href.includes('cursor='))).toBe(false);
+    } finally {
+      refresh.resolve('ready');
+      listing = 'original';
+      holdRead = undefined;
+      await close();
+    }
+  });
+
   test(`Profile ${surface} withholds the departing listing through a late response, failed refresh and retry`, async () => {
     const overview = surface === 'overview';
     const { client, host, settle, close } = await mountCollections(

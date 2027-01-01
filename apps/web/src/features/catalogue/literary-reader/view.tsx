@@ -1,5 +1,6 @@
 import { NativeDisclosureSummary, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useDocumentWithdrawal } from '../../../shell/use-document-withdrawal';
 import { m } from '../../../paraglide/messages.js';
 import type { LiteraryWorkIdentity } from './model';
 import type { LiteraryView } from './presentation';
@@ -109,32 +110,29 @@ export function LiteraryReader({
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const [departed, setDeparted] = useState(false);
-  const retired = sourceRetired || departed;
+  const withdrawn = useDocumentWithdrawal(section);
+  const retired = sourceRetired || withdrawn;
   const heldFocus = typeof document !== 'undefined' && !!section.current?.contains(document.activeElement);
   useEffect(() => {
     if (retired && heldFocus) heading.current?.focus();
   }, [heldFocus, retired]);
   useEffect(() => {
-    const leave = () => setDeparted(true);
     const restore = () => {
       if (document.activeElement !== document.body) return;
       const target = opener.current;
-      if (target) (target.isConnected && !sourceRetired && !departed ? target : heading.current)?.focus();
+      if (target) (target.isConnected && !retired ? target : heading.current)?.focus();
     };
     const moved = (event: FocusEvent) => {
       // Choosing any other control cancels the saved opener, including a control inside this reader.
       if (event.target !== opener.current) opener.current = null;
     };
     document.addEventListener('focusin', moved);
-    window.addEventListener('pagehide', leave);
     window.addEventListener('focus', restore);
     return () => {
       document.removeEventListener('focusin', moved);
-      window.removeEventListener('pagehide', leave);
       window.removeEventListener('focus', restore);
     };
-  }, [sourceRetired, departed]);
+  }, [retired]);
   const o = { locale: locale as never };
   const title = identity.title.text || m.subject_value_unlabelled({}, o);
   const viewLabel =
