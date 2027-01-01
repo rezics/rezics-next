@@ -26,6 +26,8 @@ import {
   gameSynopsisDocument,
   gameSynopsisId,
 } from '../src/kernel/fixtures/game-showcase';
+import { readGameProduct } from '../src/features/catalogue/game-reader/product';
+import { compareListings, pricedReleases } from '../src/features/catalogue/game-reader/product-pricing';
 import { readGameContent } from '../src/features/catalogue/game-reader/contents';
 import { readPackageChoice } from '../src/features/catalogue/game-reader/package-choice';
 import { gameEntryState, gameShowcasePage, selectGameShowcase } from '../src/kernel/fake/game-showcase';
@@ -180,6 +182,68 @@ test('game add-ons come from their own parent statements, while bundle inclusion
     gameAddOns[0]!.id,
     gameAddOns[1]!.id,
   ]);
+});
+
+test('only a licensed exact Windows release overlaps the deluxe package and the standalone DLC base', async () => {
+  const client = kernel();
+  const { id, context } = gameSubjectRead(game.id).subject;
+  const select = async (group: 'edition' | 'addon' | 'bundle', index: number, releaseStatement?: string) => {
+    const page = await readGameContent(client, { id, context, group }, 'en');
+    const entry = page.ok && page.rows[index];
+    if (!entry || !entry.summary) throw new Error('Missing game content');
+    const row = await readGameProduct(
+      client,
+      {
+        id,
+        context,
+        group,
+        holder: entry.summary.id,
+        statement: entry.statement,
+        ...(releaseStatement && { releaseStatement }),
+      },
+      'en',
+    );
+    if (!row) throw new Error('Missing comparison');
+    return row;
+  };
+  const base = await select('edition', 0);
+  const deluxe = await select('edition', 1);
+  const bundle = await select('bundle', 0);
+  const choices = await select('addon', 0);
+  expect(choices.release).toBeNull();
+  const standalone = choices.choices.find(({ id }) => id === gameId(8050));
+  if (!standalone) throw new Error('No standalone DLC release');
+  const dlc = await select('addon', 0, standalone.statement);
+  const day = '2027-01-01';
+  const products = pricedReleases([base, deluxe, bundle, dlc], day);
+  const listing = {
+    targetId: gameId(100),
+    version: '1.0',
+    owned: true,
+    license: 'Personal use',
+    price: '1000',
+    reduced: null,
+  };
+  const rows = compareListings(products, [
+    listing,
+    { ...listing, targetId: gameId(103), version: '2.0', owned: false, price: '2500', reduced: '2000' },
+    { ...listing, targetId: standalone.id, owned: false },
+  ]);
+  expect(rows[1]!.overlap.map(({ id }) => id)).toEqual([listing.targetId]);
+  expect(rows[1]!.gap.map(({ id }) => id)).toEqual([standalone.id]);
+  expect(rows[3]!.difference?.amount).toBe(-1000n);
+  expect(rows[3]!.overlap.map(({ id }) => id)).toEqual([listing.targetId]);
+  const other = compareListings(products, [
+    { ...listing, targetId: gameId(101), version: '1.2' },
+    { ...listing, version: '1.1' },
+  ]);
+  expect(other[3]!.overlap).toEqual([]);
+  expect(other[3]!.unknown.map(({ id }) => id)).toEqual([listing.targetId]);
+  const trial = {
+    ...base,
+    release: { ...base.release!, access: { ...base.release!.access!, stage: 'demo' as const } },
+  };
+  expect(pricedReleases([trial], day).size).toBe(0);
 });
 
 test('the rich catalogue publishes the Gallery and work/exact Requirements views with genuine fixture media', async () => {

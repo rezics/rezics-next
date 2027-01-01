@@ -26,7 +26,7 @@ references and accepting digest. Explicit unknown, no-value, TBA and partial dat
 date is named absent. Missing platform, engine, language or status configuration is unsupported, with existing Details
 and Edit facts links; a source code never supplies a new concept or an inferred status.
 
-A game release is a separate Subject reached only through a disclosed inverse `schema:exampleOfWork`
+The Releases directory reaches each game release through a disclosed inverse `schema:exampleOfWork`
 assertion whose holder, statement, target and summary identities agree. Only the released Game Release type and its subtypes get
 release navigation. Add-ons remain separate; platform/language combinations create no release, version or copy.
 The explicit inverse `schema:exampleOfWork` window includes the current disclosed assertion even when it has no
@@ -81,7 +81,7 @@ An exact release keeps its own version and download choices together. Correction
 release companion and its curated installation review. Each release reads only its own statements.
 Show the destination host and any distinct HTTPS source hosts in the chooser. When an action has multiple choices on one host,
 show their paths. Number identical paths in reading order, keeping queries and fragments out of the label.
-No edition hydration, network probe, in-page execution, account grant or copy change occurs.
+Reading a public URL does not hydrate another edition, probe a network destination, execute software or change access.
 
 Select the preferred rank before checking eligibility. Only unspoiled concrete statements accepted under
 the holder’s own definition release can supply these actions. Independently require the reading’s catalogue
@@ -355,15 +355,29 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 The [Storybook image table](../../../../.storybook/images.ts) identifies the original CC0 cover variants on R2.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
+## Release decisions
+
+Use the [comparison and access contracts](../../../../../../docs/capabilities/catalogue/games.md#compare-editions-and-add-ons).
+The directory filters keep a block of up to four more native windows, projected to compact facets
+after a deliberate action. A further block replaces the previous one. Opening a match restores
+the native cursor and rereads the current row before navigation. Check compatible languages on
+one platform statement, preserving the distinction between interface, audio and subtitles.
+
+In Contents, the comparison keeps at most four selected addresses. For each selected product
+read its disclosed membership page, the active definition pointer and Release, one distribution
+page and, where applicable, one included-work page and one selected distribution Subject. Use
+the existing bounded page and Subject readers. A private Wallet disclosure has its own current
+viewer and admission. Results and selections expire with the enclosing Contents reading.
+
 ## Browse and contribute game contents
 
-Start with ordered `rezics:gamePart` Subjects. A route, ending, level, quest or chapter can be read,
+Keep ordered `rezics:gamePart` Subjects independently readable. A route, ending, level, quest or chapter can be read,
 discussed and linked before there is playable material. Apply spoiler preferences to each relationship.
 The overview previews three rows from each available list. Open Contents to read the individual pages,
 including add-ons after the first twenty. Show the page size alongside the total only when the native
 response is caught up and the count is exact.
 
-On Contents, keep the ordinary Subject lists between game parts and editions. Name quests and levels
+On Contents, present editions, bundles and add-ons under the product comparison, then game parts and other Subject lists. Name quests and levels
 from disclosed part types. Use **Story arcs** only for an inverse `wdt:P361` page of disclosed
 `wd:Q2620972` items. Keep the relation heading for mixed or gated lists. An arc visit keeps its stream
 address and identifies the exact holder and statement on return, with the independent add-on cursor.

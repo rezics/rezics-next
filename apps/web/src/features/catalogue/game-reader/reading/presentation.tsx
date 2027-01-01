@@ -116,6 +116,7 @@ export function GameDirectoryLinks() {
     <>
       <WorkLinks
         editions={release}
+        compare={release && contents ? contents.split('#')[0] + '#game-compare' : undefined}
         characters={characters}
         locale={locale}
         grain={page.grain}
@@ -128,6 +129,7 @@ export function GameDirectoryLinks() {
 
 function WorkLinks({
   access,
+  compare,
   editions,
   characters,
   locale,
@@ -138,6 +140,7 @@ function WorkLinks({
   locale: string;
   grain: GameReaderReady['grain'];
   access?: string | undefined;
+  compare?: string | undefined;
 }) {
   const router = useRouter({ warn: false });
   const group = useRef<HTMLDivElement>(null);
@@ -180,6 +183,11 @@ function WorkLinks({
       {access && (
         <GameDestination href={access} data-history-return-key={access} onClick={open} className="gap-1">
           {m.game_access_title({}, o)}
+        </GameDestination>
+      )}
+      {compare && (
+        <GameDestination href={compare} data-history-return-key={compare} onClick={open} className="gap-1">
+          {m.game_product_compare({}, o)}
         </GameDestination>
       )}
       {characters && (

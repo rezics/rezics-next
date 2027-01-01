@@ -138,6 +138,10 @@ classes:
       - developer
       - exampleOfWork
       - gameAccessStage
+      - gameDistributionOf
+      - gameIncludedRelease
+      - gameRequiredRelease
+      - gameMarket
       - gamePlatform
       - gamePlayUrl
       - gameDownloadUrl
@@ -360,6 +364,49 @@ slots:
     description: A spoken dialogue language included on this platform.
     pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$'
     multivalued: true
+    annotations:
+      datatype: string
+  gameDistributionOf:
+    slot_uri: rezics:gameDistributionOf
+    description: The named content edition or bundle distributed by this precise release.
+    any_of:
+      - range: GameEdition
+      - range: GameBundle
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: rezics:editionDistributions
+      relation_order: name
+  gameIncludedRelease:
+    slot_uri: rezics:gameIncludedRelease
+    description: A separately identifiable release included in this distribution. State its exact version when known.
+    range: VideoGameRelease
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      inverse: none
+      relation_order: name
+      qualifiers: softwareVersion
+      acyclic: true
+  gameRequiredRelease:
+    slot_uri: rezics:gameRequiredRelease
+    description: The exact base distribution needed by this add-on release. State the supported version when known.
+    range: VideoGameRelease
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: none
+      relation_order: name
+      qualifiers: softwareVersion
+      acyclic: true
+  gameMarket:
+    slot_uri: rezics:gameMarket
+    description: A market specified by the distributor for this release, independent of language and platform.
+    multivalued: true
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
     annotations:
       datatype: string
   gameAccessStage:

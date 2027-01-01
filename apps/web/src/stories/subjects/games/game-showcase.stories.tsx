@@ -1268,6 +1268,10 @@ export const ReturnToTrailer: Story = {
 };
 
 export const Requirements: Story = { args: { view: 'requirements' } };
+export const ProductComparison: Story = {
+  name: 'Compare the base game, deluxe edition, Switch bundle and Windows DLC',
+  args: { view: 'contents', entry: 'visitor' },
+};
 export const LimitedPlaytest: Story = {
   name: 'Apply for a playtest and review save transfer',
   args: { state: 'playtests', entry: 'playtest' },
