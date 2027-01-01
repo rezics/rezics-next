@@ -48,7 +48,10 @@ export const UnknownOutcome = {
   render: () => page('unknown'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_account_operation_unknown()));
+    await waitFor(() => canvasElement.querySelector('[data-account-deletion-recovery="unknown"]'));
+    const input = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#account-delete-input'));
+    if (input.value || !button(canvasElement, m.auth_account_delete_recovery_repeat())?.disabled)
+      throw new Error('A fresh deletion review must require a new confirmation.');
   },
 };
 export const UnknownThenRefused = {
@@ -56,7 +59,6 @@ export const UnknownThenRefused = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
     await waitFor(() => canvasElement.querySelector('[data-account-deletion-recovery="unknown"]'));
-    button(canvasElement, m.auth_account_delete_recovery_refresh())?.click();
     const input = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#account-delete-input'));
     fill(input, m.auth_account_delete_confirmation_phrase());
     const retry = await waitFor(() => {

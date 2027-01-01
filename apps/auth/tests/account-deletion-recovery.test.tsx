@@ -44,11 +44,10 @@ async function unknownPage(source: (signal: AbortSignal) => Promise<AccountDelet
 async function renewAndRepeat(page: Awaited<ReturnType<typeof unknownPage>>) {
   const original = page.calls[0]!.body;
   expect(page.host.textContent).toContain(m.auth_account_delete_recovery_title());
-  expect(page.host.querySelector('#account-delete-input')).toBeNull();
+  expect(button(page.host, m.auth_account_delete_recovery_refresh())).toBeUndefined();
   const unload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(true);
-  await flush(() => button(page.host, m.auth_account_delete_recovery_refresh())!.click());
   expect(page.calls).toHaveLength(2);
   const input = page.host.querySelector<HTMLInputElement>('#account-delete-input')!;
   expect(input.value).toBe('');
@@ -120,7 +119,7 @@ test('same-turn submits share one approval and keep advice refresh closed while 
     send(page.host);
   });
   expect(page.calls).toHaveLength(1);
-  expect(button(page.host, m.auth_account_delete_recovery_refresh())?.disabled).toBe(true);
+  expect(button(page.host, m.auth_account_delete_recovery_refresh())).toBeUndefined();
 });
 
 for (const [name, nextAdvice] of [
@@ -130,7 +129,6 @@ for (const [name, nextAdvice] of [
 ] as const)
   test(`${name} keeps mounted deletion uncertainty and retires private controls`, async () => {
     const page = await unknownPage(async () => nextAdvice);
-    await flush(() => button(page.host, m.auth_account_delete_recovery_refresh())!.click());
     expect(page.host.textContent).toContain(m.auth_account_delete_recovery_title());
     expect(page.host.querySelector('#account-delete-input')).toBeNull();
     expect(page.host.textContent).not.toContain('person@example.test');
@@ -170,7 +168,6 @@ test('refused generic key storage preserves the exact unresolved delete descript
   const descriptor = readPendingAccountOperationStepUp();
   const refusedBytes = '{';
   window.sessionStorage.setItem('rezics.account-operation.pending', refusedBytes);
-  await flush(() => button(page.host, m.auth_account_delete_recovery_refresh())!.click());
   const input = page.host.querySelector<HTMLInputElement>('#account-delete-input')!;
   await flush(() => {
     fill(input, m.auth_account_delete_confirmation_phrase());

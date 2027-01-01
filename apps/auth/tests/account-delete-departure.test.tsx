@@ -153,9 +153,8 @@ test('intended step-up and accepted deletion leave freely; unknown outcomes warn
     expect(page.calls[1]!.body.operationKey).toBe(original.operationKey);
     await flush(() => page.calls[1]!.resolve(approval()));
     await flush(() => page.calls[2]!.resolve(Response.json({})));
-    expect(page.host.querySelector('input')).toBeNull();
     expect(page.unload()).toBe(true);
-    await flush(() => button(page.host, m.auth_account_delete_recovery_refresh())!.click());
+    expect(button(page.host, m.auth_account_delete_recovery_refresh())).toBeUndefined();
     expect(page.host.querySelector<HTMLInputElement>('input')!.value).toBe('');
     await page.type();
     await flush(() => send(page.host));

@@ -438,7 +438,10 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         );
         await confirmation.fill(copy.auth_account_delete_confirmation_phrase);
         await deletion.click();
-        await page.getByRole('alert').filter({ hasText: copy.auth_account_operation_unknown }).waitFor();
+        await page.getByRole('heading', { name: copy.auth_account_delete_recovery_title }).waitFor();
+        await confirmation.waitFor();
+        expect(await confirmation.inputValue()).toBe('');
+        expect(await refresh.count()).toBe(0);
         expect(writes.filter(({ path }) => path.endsWith('/execute'))).toHaveLength(2);
         expect(writes.every(({ body }) => body.operationKey === writes[0]!.body.operationKey)).toBe(true);
         const deletionKey = await page.evaluate(() => sessionStorage.getItem('rezics.account-operation.pending'));

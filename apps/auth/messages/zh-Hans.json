@@ -28,7 +28,7 @@
   "auth_account_delete_prerequisites_description": "删除前请完成这些要求。此列表不能说明你能否删除该账户。",
   "auth_account_delete_prerequisites_heading": "删除账户前需要满足的条件",
   "auth_account_delete_privacy_contact": "如需在删除之前或之后获取你的数据副本，请联系 {contact}。",
-  "auth_account_delete_recovery_description": "之前的删除请求可能已经完成。刷新会再次检查审核，不会发送删除。如果审核允许，请输入确认语句，再次确认同一请求。",
+  "auth_account_delete_recovery_description": "检查当前要求不会再次发送删除请求。如要重新提交同一请求，必须再次输入确认短语。",
   "auth_account_delete_recovery_precision": "返回后，只能看到一条已保存的提示，说明请求已提交。此页面无法判断删除进行到了哪一步。",
   "auth_account_delete_recovery_refresh": "刷新删除审核",
   "auth_account_delete_recovery_refreshing": "正在刷新删除审核…",

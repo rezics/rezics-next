@@ -28,7 +28,7 @@
   "auth_account_delete_prerequisites_description": "Terminez ces exigences avant la suppression. Cette liste n’indique pas si vous pouvez supprimer le compte.",
   "auth_account_delete_prerequisites_heading": "Avant de pouvoir supprimer ce compte",
   "auth_account_delete_privacy_contact": "Pour obtenir une copie de vos données, avant ou après la suppression, contactez {contact}.",
-  "auth_account_delete_recovery_description": "La demande de suppression précédente a peut-être abouti. L’actualisation contrôle à nouveau la vérification et n’envoie pas de suppression. Si elle l’autorise, confirmez à nouveau la même demande en saisissant la phrase.",
+  "auth_account_delete_recovery_description": "La vérification des conditions actuelles n’envoie aucune nouvelle demande de suppression. Pour répéter la même demande, saisissez à nouveau la phrase de confirmation.",
   "auth_account_delete_recovery_precision": "Après votre retour, seule une indication enregistrée signalant l’envoi est disponible. Cette page ne peut pas dire jusqu’où la suppression est allée.",
   "auth_account_delete_recovery_refresh": "Actualiser la vérification de suppression",
   "auth_account_delete_recovery_refreshing": "Actualisation de la vérification de suppression…",
