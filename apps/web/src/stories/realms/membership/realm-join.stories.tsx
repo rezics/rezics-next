@@ -61,12 +61,11 @@ async function sendJoin(context: { canvasElement: HTMLElement }) {
 async function pending(context: { canvasElement: HTMLElement }) {
   const view = await sendJoin(context);
   await expect(await view.findByText(m.realm_membership_join_accepted())).toBeVisible();
-  const check = view.getByRole('button', { name: m.realm_membership_retry() });
-  await expect(check).toBeEnabled();
+  await expect(view.queryByRole('button', { name: m.realm_membership_retry() })).toBeNull();
   await expect(view.queryByText(m.realm_membership_command_retry())).toBeNull();
   await expect(view.queryByText(m.realm_membership_command_discard())).toBeNull();
   await expect(view.queryByText(m.gapwelcome_title())).toBeNull();
-  return { check, view };
+  return view;
 }
 
 export const AwaitingMembership: Story = {
@@ -80,10 +79,8 @@ export const CheckAndReply: Story = {
   tags: ['interaction'],
   render: () => <Home />,
   play: async (context) => {
-    const { check, view } = await pending(context);
-    check.focus();
-    await userEvent.keyboard('{Enter}');
-    const guide = (await view.findByText(m.gapwelcome_title())).closest('details')!;
+    const view = await pending(context);
+    const guide = (await view.findByText(m.gapwelcome_title(), {}, { timeout: 10_000 })).closest('details')!;
     await expect(guide).toHaveAttribute('open');
     await waitFor(() => expect(view.getByRole('region', { name: m.realm_membership_label() })).toHaveFocus());
     await userEvent.click(within(guide).getByText(interfaceThreadTitle));
