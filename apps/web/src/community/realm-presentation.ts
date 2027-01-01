@@ -110,6 +110,7 @@ export type RealmAppearanceState = Readonly<{
   phase: 'idle' | 'saving' | 'uploading' | 'conflict' | 'uncertain' | 'saved';
   notice: 'none' | 'unavailable' | 'denied' | 'invalid';
   reviewed: boolean;
+  followUp?: boolean;
   busy: boolean;
   uploadSlot: RealmImageSlot | null;
   /** A null media id is an uncertain reservation: a retry repeats the caller's retained key and file. */
@@ -255,7 +256,10 @@ export function createRealmAppearance(
   function observe(incoming: RealmAppearanceRead, refreshed = false) {
     if (!active()) return;
     const read = incoming.kind === 'ready' && !admitted(incoming) ? { kind: 'hidden' as const } : incoming;
-    const reviewed = state.phase === 'conflict' && admitted(read) && read.snapshot.canManage;
+    const reviewed =
+      (state.phase === 'conflict' || state.phase === 'uncertain' || state.phase === 'saving') &&
+      admitted(read) &&
+      read.snapshot.canManage;
     if (read === state.read) {
       if (refreshed) update({ busy: false, reviewed });
       return;
@@ -270,7 +274,9 @@ export function createRealmAppearance(
     update({
       read,
       draft: state.draft ?? (admitted(read) ? read.snapshot : null),
-      ...(refreshed ? { busy: false, reviewed } : {}),
+      followUp: false,
+      reviewed,
+      ...(refreshed ? { busy: false } : {}),
       ...(uploading ? { busy: false, phase: 'idle' as const, pendingUpload: null } : {}),
       ...(saving ? { busy: false, phase: 'uncertain' as const } : {}),
       ...(changed && !state.attempt && (!state.busy || uploading || refreshed)
@@ -357,7 +363,7 @@ export function createRealmAppearance(
     if (state.busy) return;
     const ticket = operation();
     if (!ticket) return;
-    update({ busy: true });
+    update({ busy: true, followUp: false });
     if (!owns(ticket)) return;
     let read: RealmAppearanceRead;
     try {
@@ -388,7 +394,7 @@ export function createRealmAppearance(
         key: newKey(),
         presentation: structuredClone(state.draft.presentation),
       });
-    update({ attempt, busy: true, phase: 'saving', notice: 'none', reviewed: false });
+    update({ attempt, busy: true, phase: 'saving', notice: 'none', reviewed: false, followUp: false });
     if (!owns(ticket)) return;
     let result: RealmAppearanceResult;
     try {
@@ -410,7 +416,7 @@ export function createRealmAppearance(
         snapshot.contextId !== contextId ||
         !sameRealmPresentation(snapshot.presentation, attempt.presentation)
       ) {
-        update({ busy: false, phase: 'uncertain' });
+        update({ busy: false, phase: 'uncertain', followUp: true });
         return;
       }
       // A replay can settle the original intent without replacing the current source disclosure.
@@ -426,9 +432,14 @@ export function createRealmAppearance(
       update({ read: { kind: 'ready', snapshot }, draft: snapshot, attempt: null, phase: 'saved', busy: false });
     } else if (result.kind === 'unavailable') {
       if (result.read) observe(result.read);
-      update({ phase: 'uncertain', busy: false });
+      update({
+        phase: 'uncertain',
+        busy: false,
+        followUp: !result.read,
+        reviewed: !!result.read && admitted(result.read) && result.read.snapshot.canManage,
+      });
     } else if (result.kind === 'conflict') {
-      update({ phase: 'conflict', busy: false });
+      update({ phase: 'conflict', busy: false, followUp: true });
     } else {
       update({
         notice: result.kind,

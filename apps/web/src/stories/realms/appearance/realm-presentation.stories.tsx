@@ -126,9 +126,6 @@ async function clearBanner(canvasElement: HTMLElement) {
 async function attemptSave(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   await userEvent.click(view.getByRole('button', { name: m.realm_appearance_save() }));
-  await view.findByText(m.realm_appearance_conflict());
-  await expect(view.queryByRole('button', { name: m.realm_appearance_review() })).toBeNull();
-  await userEvent.click(view.getByRole('button', { name: m.realm_appearance_refresh() }));
   await view.findByRole('button', { name: m.realm_appearance_review() });
   await expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
   await expect(view.getByText(m.realm_appearance_remove_on_save())).toBeVisible();
@@ -205,7 +202,9 @@ export const UncertainRetry: Story = {
     await userEvent.click(await view.findByRole('button', { name: m.realm_appearance_use_selection() }));
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_save() }));
     await view.findByText(m.realm_appearance_uncertain());
-    await userEvent.click(view.getByRole('button', { name: m.realm_appearance_retry() }));
+    const retry = await view.findByRole('button', { name: m.realm_appearance_retry() });
+    await expect(view.queryByRole('button', { name: m.realm_appearance_review() })).toBeNull();
+    await userEvent.click(retry);
     await view.findByText(m.realm_appearance_saved());
     await expect(view.getByText('A thoughtful reading room')).toBeVisible();
   },

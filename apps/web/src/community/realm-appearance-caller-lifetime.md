@@ -14,8 +14,10 @@ the original session generation changes, preventing later transport legs from us
 
 Selection previews carry the opening visit, source ticket, exact slot and input and the current Realm head. Editing,
 closing, reopening, changing the head or retiring the caller invalidates an older preview response. A current
-uncertain save retains its original command, key and head for explicit retry. A conflict review remains an explicit
-action that creates a new attempt from the current head. Ordinary rerenders preserve the active controller and
+uncertain save retains its original command, key and head for explicit retry. Use an admitted confirming read
+when present. Otherwise the visible editor checks the exact settings once after conflict or an interrupted save.
+Show current and draft together. A matching read alone cannot confirm the command. A conflict still needs a
+choice to discard the draft or continue editing against the latest head before any new attempt. Ordinary rerenders preserve the active controller and
 selection, while Strict Mode effect replay reconnects the same visit with a new connection ticket so old promises do
 not become current again.
 

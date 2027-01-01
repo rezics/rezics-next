@@ -207,7 +207,7 @@ export async function changeRealmAppearance(
       read.snapshot.contextId !== saved.contextId ||
       !sameRealmPresentation(read.snapshot.presentation, command.presentation)
     )
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', read };
     return { kind: 'confirmed', snapshot: read.snapshot };
   } catch {
     return { kind: 'unavailable' };

@@ -619,7 +619,11 @@ export function RealmManagement({
         )}
         {manage && (
           <RetainedPanel active={selected === 'appearance'}>
-            <RealmAppearancePanel realmId={realm.id} renderWorkspaceTitle={realmTitle} />
+            <RealmAppearancePanel
+              active={selected === 'appearance'}
+              realmId={realm.id}
+              renderWorkspaceTitle={realmTitle}
+            />
           </RetainedPanel>
         )}
         {(manage || recovering) && (
