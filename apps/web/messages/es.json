@@ -22625,7 +22625,6 @@
   "thread_media_state_unavailable": "No se pudo comprobar el estado de esta imagen. Se conserva tu borrador.",
   "thread_media_status": "Estado de la imagen",
   "thread_media_unavailable": "Aún no se puede usar una imagen de este borrador.",
-  "thread_media_unusable": "Ya no se puede usar esta imagen.",
   "thread_media_upload_again": "Volver a subir",
   "thread_media_used": "Esta imagen ya se usó en otra publicación.",
   "thread_mute_check": "Comprobar si está silenciada",

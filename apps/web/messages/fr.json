@@ -22625,7 +22625,6 @@
   "thread_media_state_unavailable": "L’état de cette image n’a pas pu être vérifié. Votre brouillon est conservé.",
   "thread_media_status": "État de l’image",
   "thread_media_unavailable": "Une image de ce brouillon ne peut pas encore être utilisée.",
-  "thread_media_unusable": "Cette image ne peut plus être utilisée.",
   "thread_media_upload_again": "Téléverser à nouveau",
   "thread_media_used": "Cette image a déjà été utilisée dans une autre publication.",
   "thread_mute_check": "Vérifier l’état de la mise en sourdine",

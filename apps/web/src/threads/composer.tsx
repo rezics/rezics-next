@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { ClockPlus } from 'lucide-react';
 import { CommentTimeLink } from './comment-time-link';
@@ -487,53 +488,111 @@ function useComposerUpload(
     copy,
     removeCopy,
     copySources: () => copies.current.keys(),
-    hasCopy: (source: string) => copies.current.has(source),
   };
 }
 
+function processingImage(item: DraftMediaState) {
+  return item.state === 'reserved' || item.state === 'uploaded';
+}
+
+/** A claim refusal can authorize status reads. Only the author may resume a copy or submit the draft. */
 function useDraftMediaCheck(
   body: RefObject<DocumentSnapshot>,
   target: ReplyUploadTarget | undefined,
   failure: EditFailure | null,
   owned: RefObject<Set<string>>,
+  copies: Iterable<string>,
   update: (media: DraftMediaState[]) => void,
   lifetime: ComposerLifetime,
+  admitted: () => boolean,
 ) {
   const client = useContext(QueryClientContext);
+  const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
   const active = useRef<AbortController | null>(null);
   const [checking, setChecking] = useState(false);
-  const latest = useRef({ target, failure });
-  latest.current = { target, failure };
-  useEffect(() => () => active.current?.abort(), []);
-  const check = async () => {
-    if (!lifetime.current() || failure?.reason !== 'media-unavailable') return;
-    const snapshot = body.current;
-    const ids = mediaIdsFromSources(imageSources(snapshot));
-    if (ids.length > replyImageLimit) return;
-    active.current?.abort();
+  const [checks, setChecks] = useState(0);
+  const media = failure?.reason === 'media-unavailable' ? failure.media : undefined;
+  const copyIds = new Set(media ? mediaIdsFromSources([...copies]) : []);
+  const ids = media ? mediaIdsFromSources(imageSources(body.current)) : [];
+  const allowed =
+    !!media &&
+    !!target &&
+    admitted() &&
+    session?.state === 'signed-in' &&
+    !!session.csrfToken &&
+    ids.length > 0 &&
+    ids.length <= replyImageLimit;
+  const scope = allowed ? JSON.stringify([target, ids]) : null;
+  const latest = useRef({ scope, media, admitted });
+  latest.current = { scope, media, admitted };
+  const processing = media?.filter((item) => processingImage(item) && ids.includes(item.id) && !copyIds.has(item.id));
+  const following = allowed && !!processing?.length && (checking || checks < 8);
+  useLayoutEffect(() => {
+    if (media?.some((entry) => !ids.includes(entry.id))) update(media.filter((entry) => ids.includes(entry.id)));
+  }, [media, scope]);
+  useLayoutEffect(() => {
+    setChecking(false);
+    if (!scope) setChecks(0);
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [scope]);
+
+  async function read(selected: string[], automatic: boolean) {
+    if (!scope || active.current || !media || !selected.length || !lifetime.current() || !admitted()) return;
+    const unchanged = () => scope === JSON.stringify([target, mediaIdsFromSources(imageSources(body.current))]);
+    if (!unchanged()) return;
     const controller = new AbortController();
     const owner = lifetime.controller.signal;
     active.current = controller;
-    const context = JSON.stringify(target);
-    const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
+    setChecks(automatic ? checks + 1 : 0);
     setChecking(true);
-    let media: DraftMediaState[];
+    let result: DraftMediaState[];
     try {
-      media = await checkDraftMediaStates({ data: ids, signal: AbortSignal.any([controller.signal, owner]) });
+      result = await checkDraftMediaStates({ data: selected, signal: AbortSignal.any([controller.signal, owner]) });
     } catch {
-      media = ids.map((id) => ({ id, state: 'unavailable' }));
+      result = [];
     }
     if (controller.signal.aborted || !lifetime.current(owner)) return;
-    if (
-      body.current === snapshot &&
-      latest.current.failure === failure &&
-      JSON.stringify(latest.current.target) === context &&
-      client?.getQueryData<BrowserSession>(sessionQueryKey) === session
-    )
-      update(mediaAfterRefusal(media, snapshot, owned.current));
+    active.current = null;
     setChecking(false);
+    if (
+      !unchanged() ||
+      !latest.current.admitted() ||
+      scope !== latest.current.scope ||
+      latest.current.media !== media ||
+      client?.getQueryData<BrowserSession>(sessionQueryKey) !== session
+    )
+      return;
+    const observed = new Map(result.map((entry) => [entry.id, entry]));
+    const merged = media.map((entry): DraftMediaState =>
+      selected.includes(entry.id) ? (observed.get(entry.id) ?? { id: entry.id, state: 'unavailable' }) : entry,
+    );
+    update(mediaAfterRefusal(merged, body.current, owned.current));
+  }
+
+  useVisibleRead(media, following && !checking ? Math.min(1_500 * 2 ** checks, 8_000) : null, () => {
+    if (processing)
+      void read(
+        processing.map((entry) => entry.id),
+        true,
+      );
+  });
+  return {
+    check: (id: string) => {
+      if (ids.includes(id) && !copyIds.has(id)) void read([id], false);
+    },
+    checking,
+    following,
+    copyIds,
+    allowed,
   };
-  return { check, checking };
+}
+
+function currentMediaFailure<Failure extends EditFailure>(failure: Failure | null, media: DraftMediaState[]) {
+  if (failure?.reason !== 'media-unavailable') return failure;
+  return media.every((entry) => entry.state === 'available') ? null : { ...failure, media };
 }
 
 export function draftFetch(body: DocumentSnapshot): typeof fetch {
@@ -666,10 +725,10 @@ export function draftHasMediaIssues(failure: EditFailure | null, snapshot: Docum
 export function mediaIssueList(
   media: DraftMediaState[] | undefined,
   snapshot: DocumentSnapshot,
-  retry: () => void,
+  check: (id: string) => void,
   uploadAgain: (id: string) => void,
   remove: (id: string) => void,
-  checking = false,
+  status?: ReturnType<typeof useDraftMediaCheck>,
 ) {
   if (!media?.length) return null;
   const issues = media.filter(
@@ -686,49 +745,49 @@ export function mediaIssueList(
   return (
     <ul role="list" className="min-w-0 divide-y divide-border wrap-anywhere" aria-label={m.thread_media_status()}>
       {issues.map((item) => {
-        const processing = item.state === 'reserved' || item.state === 'uploaded';
+        const processing = processingImage(item);
         const alt = imageAlt(snapshot, item.id);
         const used = item.state === 'used';
         const unknown = item.state === 'unavailable';
-        const status = processing
+        const copyFailed = unknown && status?.copyIds.has(item.id);
+        const message = processing
           ? m.thread_media_processing()
-          : used
-            ? m.thread_media_used()
-            : unknown
-              ? m.thread_media_state_unavailable()
-              : item.state === 'rejected'
-                ? m.thread_media_rejected()
-                : item.state === 'erased'
-                  ? m.thread_media_erased()
-                  : m.thread_media_missing();
+          : copyFailed
+            ? m.editor_upload_unavailable()
+            : used
+              ? m.thread_media_used()
+              : unknown
+                ? m.thread_media_state_unavailable()
+                : item.state === 'rejected'
+                  ? m.thread_media_rejected()
+                  : item.state === 'erased'
+                    ? m.thread_media_erased()
+                    : m.thread_media_missing();
         return (
           <li
             key={item.id}
             className="flex min-w-0 max-w-full flex-wrap items-center gap-2 py-3 [overflow-wrap:anywhere]"
           >
             <span className="min-w-0 max-w-full font-medium [overflow-wrap:anywhere]">{alt || m.editor_image()}</span>
-            {!processing && !used && !unknown ? (
-              <span className="min-w-0 max-w-full">{m.thread_media_unusable()}</span>
-            ) : null}
-            <span className="min-w-0 max-w-full">{status}</span>
-            {processing || unknown ? (
+            <span className="min-w-0 max-w-full">{message}</span>
+            {((processing && !status?.following) || (unknown && !copyFailed)) && status?.allowed !== false ? (
               <Button
                 type="button"
                 variant="outline"
                 className={authoringActionClassName}
-                disabled={checking}
-                onClick={retry}
+                disabled={status?.checking}
+                onClick={() => check(item.id)}
               >
                 {m.thread_media_check_again()}
               </Button>
-            ) : used ? (
+            ) : used || copyFailed ? (
               <Button
                 type="button"
                 variant="outline"
                 className={authoringActionClassName}
                 onClick={() => uploadAgain(item.id)}
               >
-                {m.thread_media_upload_again()}
+                {copyFailed ? m.editor_retry_upload() : m.thread_media_upload_again()}
               </Button>
             ) : null}
             <Button
@@ -1089,13 +1148,15 @@ function PostComposerContent<T, Context = undefined>({
     (openingImages && openingDestination ? { newThread: { ...openingDestination, idempotencyKey } } : undefined);
   const mediaUpload = useComposerUpload(uploadTarget, ownedMediaIds, lifetime);
   const upload = uploadTarget && !publishing.author.publishingAs ? mediaUpload.upload : undefined;
-  const { check: checkMedia, checking } = useDraftMediaCheck(
+  const mediaCheck = useDraftMediaCheck(
     bodyRef,
     uploadTarget,
     failure,
     ownedMediaIds,
-    (media) => setFailure((current) => (current?.reason === 'media-unavailable' ? { ...current, media } : current)),
+    mediaUpload.copySources(),
+    (media) => setFailure((current) => (current === failure ? currentMediaFailure(current, media) : current)),
     lifetime,
+    () => writingAdmitted && !suspendedReply && pendingUploads === 0,
   );
 
   const inspection = useWritingInspection({
@@ -1455,6 +1516,7 @@ function PostComposerContent<T, Context = undefined>({
     if (sources.length > replyImageLimit) setUploadNotice(m.thread_image_limit());
     for (const source of sources.slice(0, replyImageLimit)) {
       const id = siteMediaId(source);
+      if (explicitId && id !== explicitId) continue;
       if (id !== explicitId && failure?.media?.some((item) => item.id === id || item.id === source)) continue;
       if (!id || ownedMediaIds.current.has(source) || ownedMediaIds.current.has(id) || reuploading.current.has(source))
         continue;
@@ -1495,7 +1557,7 @@ function PostComposerContent<T, Context = undefined>({
               ? (failure.media ?? []).filter((item) => item.id !== source && item.id !== id)
               : []),
             {
-              id: source,
+              id,
               state: error instanceof UploadRefusal && error.reason === 'rejected' ? 'rejected' : 'unavailable',
             },
           ],
@@ -1520,16 +1582,10 @@ function PostComposerContent<T, Context = undefined>({
     updatePending();
   }
 
-  function retryMedia() {
-    const sources = imageSources(bodyRef.current).filter((source) => mediaUpload.hasCopy(source));
-    if (sources.length) for (const source of sources) queueForeignImages(bodyRef.current, siteMediaId(source));
-    else void checkMedia();
-  }
-
   function uploadAgain(id: string) {
     if (!lifetime.current()) return;
     const source = imageSources(bodyRef.current).find((item) => item === id || siteMediaId(item) === id);
-    if (source) queueForeignImages(bodyRef.current, id);
+    if (source) queueForeignImages(bodyRef.current, siteMediaId(source));
   }
 
   function removeIssueImage(id: string) {
@@ -1541,7 +1597,9 @@ function PostComposerContent<T, Context = undefined>({
     setBody(next);
     setBodyCanSend(hasDocumentContent(next) || imageSources(next).length > 0);
     setFailure((current) =>
-      current && 'media' in current ? { ...current, media: current.media?.filter((item) => item.id !== id) } : current,
+      current?.reason === 'media-unavailable'
+        ? currentMediaFailure(current, current.media?.filter((item) => item.id !== id) ?? [])
+        : current,
     );
   }
 
@@ -2182,15 +2240,17 @@ function PostComposerContent<T, Context = undefined>({
             <ExistingReviewNotice reviewId={failure.existingReviewId} />
           ) : (
             <>
-              <p>
-                {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId)
-                  ? m.thread_write_wait()
-                  : publishing.author.publishingAs && ['forbidden', 'not-found', 'invalid'].includes(failure.reason)
-                    ? m.publishing_unavailable()
-                    : lastAccountDraft.current && failure.reason === 'forbidden'
-                      ? m.thread_new_private_denied()
-                      : refusalText(failure)}
-              </p>
+              {!failure.media?.some((image) => image.state !== 'available') && (
+                <p>
+                  {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId)
+                    ? m.thread_write_wait()
+                    : publishing.author.publishingAs && ['forbidden', 'not-found', 'invalid'].includes(failure.reason)
+                      ? m.publishing_unavailable()
+                      : lastAccountDraft.current && failure.reason === 'forbidden'
+                        ? m.thread_new_private_denied()
+                        : refusalText(failure)}
+                </p>
+              )}
               {!retryPosting &&
               !failure.recheckClassification &&
               !failure.idempotencyConflict &&
@@ -2208,7 +2268,14 @@ function PostComposerContent<T, Context = undefined>({
                   {m.thread_write_retry()}
                 </Button>
               ) : null}
-              {mediaIssueList(failure.media, bodyRef.current, retryMedia, uploadAgain, removeIssueImage, checking)}
+              {mediaIssueList(
+                failure.media,
+                bodyRef.current,
+                mediaCheck.check,
+                uploadAgain,
+                removeIssueImage,
+                mediaCheck,
+              )}
             </>
           )}
         </section>
@@ -2631,13 +2698,15 @@ function InlinePostEditorContent({
   );
   const mediaUpload = useComposerUpload(containerId, ownedMediaIds, lifetime);
   const upload = mediaUpload.upload;
-  const { check: checkMedia, checking } = useDraftMediaCheck(
+  const mediaCheck = useDraftMediaCheck(
     bodyRef,
     containerId,
     failure,
     ownedMediaIds,
-    (media) => setFailure((current) => (current?.reason === 'media-unavailable' ? { ...current, media } : current)),
+    mediaUpload.copySources(),
+    (media) => setFailure((current) => (current === failure ? currentMediaFailure(current, media) : current)),
     lifetime,
+    () => openingLinks !== 'retired' && (inspectionAdmission?.current() ?? true) && pendingUploads === 0,
   );
 
   const inspection = useWritingInspection({
@@ -2714,6 +2783,7 @@ function InlinePostEditorContent({
     if (sources.length > replyImageLimit) setUploadNotice(m.editor_image_limit());
     for (const source of sources.slice(0, replyImageLimit)) {
       const id = siteMediaId(source);
+      if (explicitId && id !== explicitId) continue;
       if (
         id !== explicitId &&
         failure &&
@@ -2759,7 +2829,7 @@ function InlinePostEditorContent({
               ? (failure.media ?? []).filter((item) => item.id !== source && item.id !== id)
               : []),
             {
-              id: source,
+              id,
               state: error instanceof UploadRefusal && error.reason === 'rejected' ? 'rejected' : 'unavailable',
             },
           ],
@@ -2784,16 +2854,10 @@ function InlinePostEditorContent({
     updatePending();
   }
 
-  function retryMedia() {
-    const sources = imageSources(bodyRef.current).filter((source) => mediaUpload.hasCopy(source));
-    if (sources.length) for (const source of sources) queueForeignImages(bodyRef.current, siteMediaId(source));
-    else void checkMedia();
-  }
-
   function uploadAgain(id: string) {
     if (!lifetime.current()) return;
     const source = imageSources(bodyRef.current).find((item) => item === id || siteMediaId(item) === id);
-    if (source) queueForeignImages(bodyRef.current, id);
+    if (source) queueForeignImages(bodyRef.current, siteMediaId(source));
   }
 
   function removeIssueImage(id: string) {
@@ -2804,7 +2868,9 @@ function InlinePostEditorContent({
     bodyRef.current = next;
     setBody(next);
     setFailure((current) =>
-      current && 'media' in current ? { ...current, media: current.media?.filter((item) => item.id !== id) } : current,
+      current?.reason === 'media-unavailable'
+        ? currentMediaFailure(current, current.media?.filter((item) => item.id !== id) ?? [])
+        : current,
     );
   }
 
@@ -3035,19 +3101,19 @@ function InlinePostEditorContent({
       className={
         ownDraftContext
           ? 'grid w-full grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:justify-end'
-          : interactive.visible
-            ? 'w-full justify-end gap-2 wrap-anywhere'
-            : 'gap-2 wrap-anywhere'
+          : 'w-full justify-end gap-2 wrap-anywhere'
       }
     >
       {mediaUpload.review}
-      {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+      {inspection ? (
+        <WritingInspectionToolbar inspection={inspection} compact={ownDraftContext ? false : 'narrow'} />
+      ) : null}
       <Button
         type="submit"
         name="own-draft-action"
         value="save"
         variant={ownDraftContext && allowPublish ? 'outline' : 'default'}
-        className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+        className={cn(authoringActionClassName, 'flex-1 sm:flex-none')}
         disabled={!ready || (!!ownDraftContext && !interactive.canSave) || submitting || pendingUploads > 0}
       >
         {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
@@ -3058,7 +3124,7 @@ function InlinePostEditorContent({
           type="submit"
           name="own-draft-action"
           value="publish"
-          className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+          className={cn(authoringActionClassName, 'flex-1 sm:flex-none')}
           disabled={
             !ready ||
             !interactive.canPublish ||
@@ -3073,7 +3139,7 @@ function InlinePostEditorContent({
       <Button
         type="button"
         variant={ownDraftContext ? 'ghost' : 'outline'}
-        className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+        className={cn(authoringActionClassName, 'flex-1 sm:flex-none')}
         disabled={submitting}
         onClick={() => {
           discardAction.current = onCancel;
@@ -3207,14 +3273,16 @@ function InlinePostEditorContent({
         {interactive.visible && revisionActions}
         {failure ? (
           <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
-            <p>{postEditFailureText(failure)}</p>
+            {(!('media' in failure) || !failure.media?.some((image) => image.state !== 'available')) && (
+              <p>{postEditFailureText(failure)}</p>
+            )}
             {mediaIssueList(
               'media' in failure ? failure.media : undefined,
               bodyRef.current,
-              retryMedia,
+              mediaCheck.check,
               uploadAgain,
               removeIssueImage,
-              checking,
+              mediaCheck,
             )}
           </div>
         ) : null}

@@ -22625,7 +22625,6 @@
   "thread_media_state_unavailable": "この画像の状態を確認できませんでした。下書きは保持されています。",
   "thread_media_status": "画像の状態",
   "thread_media_unavailable": "下書きの画像をまだ使用できません。",
-  "thread_media_unusable": "この画像はもう使用できません。",
   "thread_media_upload_again": "もう一度アップロード",
   "thread_media_used": "この画像は別の投稿ですでに使用されています。",
   "thread_mute_check": "ミュート状態を確認",

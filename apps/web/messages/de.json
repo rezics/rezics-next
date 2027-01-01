@@ -22625,7 +22625,6 @@
   "thread_media_state_unavailable": "Der Status dieses Bildes konnte nicht geprüft werden. Dein Entwurf bleibt erhalten.",
   "thread_media_status": "Bildstatus",
   "thread_media_unavailable": "Ein Bild in diesem Entwurf kann noch nicht verwendet werden.",
-  "thread_media_unusable": "Dieses Bild kann nicht mehr verwendet werden.",
   "thread_media_upload_again": "Erneut hochladen",
   "thread_media_used": "Dieses Bild wurde bereits in einem anderen Beitrag verwendet.",
   "thread_mute_check": "Stummschaltung prüfen",

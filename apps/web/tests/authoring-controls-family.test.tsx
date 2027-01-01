@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { Window } from 'happy-dom';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
@@ -265,6 +266,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
   const originalResponse = () =>
     new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } });
 
+  let timers: ReturnType<typeof controlledReadTimers> | undefined;
   try {
     // Two real independent instances: keep the frozen title oracle and each useId form association.
     const opening: Configuration = { name: 'opening', kind: 'opening', body, context };
@@ -478,7 +480,15 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       idempotencyKey: id(10),
       mediaIds,
     });
+    timers = controlledReadTimers(1_500, 3_000, 6_000, 8_000);
     await finish(0, { ok: false, reason: 'media-unavailable', media: states });
+    await timers.fireNext();
+    expect(checks).toHaveLength(1);
+    expect(checks[0]!.data).toEqual(mediaIds.slice(3, 5));
+    expect(uploads).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+    await act(async () => checks[0]!.result.resolve(states.slice(3, 5)));
+    expect(timers.timers.size).toBe(1);
     const list = region('inline').querySelector('ul[aria-label]')!;
     expect(list.querySelectorAll('li')).toHaveLength(6);
     for (const text of [de.thread_media_missing, de.thread_media_rejected, longText, de.thread_media_used])
@@ -488,10 +498,10 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       for (const control of row.querySelectorAll<HTMLElement>('button')) focusControl(control);
     }
     await click('inline', m.thread_media_check_again());
-    expect(checks).toHaveLength(1);
-    expect(checks[0]!.data).toEqual(mediaIds);
+    expect(checks).toHaveLength(2);
+    expect(checks[1]!.data).toEqual([mediaIds[2]!]);
     expect(button('inline', m.thread_media_check_again()).disabled).toBe(true);
-    await act(async () => checks[0]!.result.resolve(states));
+    await act(async () => checks[1]!.result.resolve(states.slice(2, 3)));
     await click('inline', m.thread_media_upload_again());
     expect(reads).toHaveLength(1);
     expect(reads[0]!.path).toBe(`/media/${mediaIds[5]}/original`);
@@ -533,7 +543,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     expect(calls[2]!.snapshot).toEqual(calls[1]!.snapshot);
     await finish(2, success);
     expect(successes[0]!.args[0]).toBe(revised);
-    expect(checks).toHaveLength(1);
+    expect(checks).toHaveLength(2);
     expect(reads).toHaveLength(1);
     expect(uploads).toHaveLength(1);
 
@@ -573,7 +583,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     await submitTwice('inline');
     await finish(0, { ok: false, reason: 'media-unavailable', media: states });
     await click('inline', m.thread_media_check_again());
-    const lateCheck = checks[1]!;
+    const lateCheck = checks[2]!;
     await mount([inline]);
     expect(lateCheck.signal.aborted).toBe(true);
     await act(async () => lateCheck.result.resolve(states));
@@ -582,8 +592,10 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     expect(successes).toHaveLength(0);
     expect(reads).toHaveLength(2);
     expect(uploads).toHaveLength(1);
-    expect(checks).toHaveLength(2);
+    expect(checks).toHaveLength(3);
+    expect(timers.timers.size).toBe(0);
   } finally {
+    timers?.restore();
     await act(async () => root.unmount());
     client?.clear();
     checkSpy.mockRestore();

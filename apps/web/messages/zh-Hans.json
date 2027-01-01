@@ -22625,7 +22625,6 @@
   "thread_media_state_unavailable": "无法检查此图片的状态。已保留你的草稿。",
   "thread_media_status": "图片状态",
   "thread_media_unavailable": "草稿中的一张图片暂时无法使用。",
-  "thread_media_unusable": "这张图片已无法使用。",
   "thread_media_upload_again": "重新上传",
   "thread_media_used": "这张图片已在另一篇帖子中使用。",
   "thread_mute_check": "检查静音状态",

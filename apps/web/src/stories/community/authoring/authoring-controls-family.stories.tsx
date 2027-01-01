@@ -1,14 +1,11 @@
+import { AuthoringStory } from './authoring-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { InlinePostEditor, PostComposer } from '../../../threads/composer';
 import type { CurrentPost, EditFailure, WriteFailure } from '../../../threads/actions';
 import type { DraftMediaState } from '../../../threads/media-state';
 import { m } from '../../../paraglide/messages.js';
-import { PatternStory } from '../../page';
-import { sessionQuery } from '../../../session/query';
 import recorded from '../../../kernel/recorded/thread-owned.json';
 
 const meta = {
@@ -34,23 +31,6 @@ const keepDraft = () => undefined;
 const shell = 'mx-auto grid w-full min-w-0 max-w-5xl gap-8 p-4 sm:p-8';
 const section = 'min-w-0 space-y-3 [overflow-wrap:anywhere]';
 const heading = 'text-xl font-semibold';
-
-function AuthoringStory({ children }: { children: ReactNode }) {
-  const [client] = useState(() => {
-    const fixture = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-    fixture.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      subject: post.authorId,
-      csrfToken: 'prepared-authoring-session',
-    });
-    return fixture;
-  });
-  return (
-    <PatternStory visitor="Signed In">
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    </PatternStory>
-  );
-}
 
 // These are bounded document DTO examples, following the existing composer/media fixtures.
 const mediaIds = Array.from(
