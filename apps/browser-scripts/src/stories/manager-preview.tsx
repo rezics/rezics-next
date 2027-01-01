@@ -3,7 +3,7 @@ import { proposal, type Request, type ReviewAction } from '@rezics/browser-sdk';
 import mark from '@rezics/ui/brand/rezics.svg?url';
 import classics from '../../../../fixtures/literature/classics.json';
 import { useRecord } from '../../../browser-extension/src/stories/record';
-import { editCatalogue, type Catalogue } from '../catalogue';
+import { catalogueChanged, editCatalogue, type Catalogue } from '../catalogue';
 import { examples } from '../examples';
 import { fileDigest, readRelease, sameRelease, starter, type Release } from '../release';
 import { href } from '../review';
@@ -170,12 +170,12 @@ function preview(visit: Visit, record: (message: string) => void): ManagerServic
             releases: book.releases.map((row) => (row === archive ? changed : row)),
           };
         }
-        if (command.revision !== book.revision) throw new Error('Refresh and review this release again.');
+        if (command.revision !== book.revision) throw new Error(catalogueChanged);
         book = editCatalogue(book, command.edit);
         inbox = inbox.filter((item) => book.installed.some((entry) => entry.channel === item.installation));
       }
       if (command.type === 'dismiss') inbox = inbox.filter((item) => item.id !== command.id);
-      if (command.type !== 'load') events?.inbox(inbox);
+      if (command.type === 'edit' || command.type === 'dismiss') events?.inbox(inbox);
       const failed: string[] = [];
       function fail(release: Release) {
         if (book.installed.some((entry) => entry.enabled && sameRelease(entry, release)))
@@ -185,7 +185,7 @@ function preview(visit: Visit, record: (message: string) => void): ManagerServic
         if (attempts < 2) fail(reading);
         if (attempts < 3) fail(books);
         // Duplicate mount reads share the first attempt, even in Strict Mode.
-        const next = attempts + 1;
+        const next = command.type === 'status' ? attempts : attempts + 1;
         queueMicrotask(() => {
           attempts = next;
         });

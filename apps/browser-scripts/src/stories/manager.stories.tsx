@@ -182,7 +182,7 @@ export const ChangedOriginal: Story = {
     docs: {
       description: {
         story:
-          'Edit the final comment. On the first save the preview replaces the original in memory. Reload the catalogue and compare the descriptions before deciding whether to save a new version or discard the draft.',
+          'Edit the final comment. On the first save the preview replaces the original in memory. Compare the updated descriptions before deciding whether to save a new version or discard the draft.',
       },
     },
   },
