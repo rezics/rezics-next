@@ -15,6 +15,7 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import type { DesktopApi } from '../shared/desktop';
 import type { RezicsDeviceApi } from '../shared/rezics-device';
 import { DeviceDialog } from './device-dialog';
+import { deviceMessage } from './device-messages';
 import { Failure, useRemote } from './actions';
 
 type Mode = 'offline' | 'mock' | 'web' | 'device';
@@ -156,7 +157,11 @@ export function LibraryMode({
           </div>
           <p className="muted">
             {development
-              ? 'Development build. Sign-in uses a mock account.'
+              ? t(
+                  'Development build. Sign-in uses a mock account.',
+                  '开发版本。登录时会使用模拟账号。',
+                  '開發版本。登入時會使用模擬帳號。',
+                )
               : unavailable
                 ? t(
                     'No connection. You can still use your local library.',
@@ -169,7 +174,7 @@ export function LibraryMode({
                     '選擇權限後，在瀏覽器中授權此裝置。',
                   )}
           </p>
-          <Failure error={read.error} />
+          <Failure error={deviceMessage(read.error, t)} />
         </section>
         {management}
       </main>
@@ -183,7 +188,7 @@ export function LibraryMode({
         {mode === 'offline'
           ? t('Offline mode', '离线模式', '離線模式')
           : mode === 'mock'
-            ? 'Mock account'
+            ? t('Mock account', '模拟账号', '模擬帳號')
             : mode === 'web'
               ? t('REZICS web', 'REZICS 网页版', 'REZICS 網頁版')
               : accountId
@@ -194,7 +199,7 @@ export function LibraryMode({
       </div>
       {mode === 'device' && !dialog && (
         <>
-          <Failure error={read.error ?? read.data?.warning} />
+          <Failure error={deviceMessage(read.error ?? read.data?.warning, t)} />
           {online && !read.pending && !read.data?.account && (
             <p className="muted">
               {t('Sign in again to use online features.', '重新登录后可使用在线功能。', '重新登入後可使用線上功能。')}
@@ -202,7 +207,7 @@ export function LibraryMode({
           )}
         </>
       )}
-      {expired && <p className="muted">Mock session expired.</p>}
+      {expired && <p className="muted">{t('Mock session expired.', '模拟会话已过期。', '模擬工作階段已過期。')}</p>}
       {!online && mode !== 'offline' && (
         <p className="muted">
           {t(
@@ -228,7 +233,7 @@ export function LibraryMode({
             {t('Sign in to REZICS', '登录 REZICS', '登入 REZICS')}
             {!development && <ExternalLink aria-hidden="true" />}
           </Button>
-          {development && <p className="muted">Uses a mock account.</p>}
+          {development && <p className="muted">{t('Uses a mock account.', '使用模拟账号。', '使用模擬帳號。')}</p>}
           {unavailable && <p className="muted">{t('Connect to sign in.', '联网后可登录。', '連線後可登入。')}</p>}
         </>
       ) : (
@@ -240,7 +245,7 @@ export function LibraryMode({
           </Button>
           {mode === 'mock' && (
             <Button className="ui-control-sm" size="sm" variant="ghost" onClick={() => select('offline', true)}>
-              Expire session
+              {t('Expire session', '使会话过期', '讓工作階段過期')}
             </Button>
           )}
         </>

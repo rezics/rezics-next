@@ -38,8 +38,15 @@ instance to play it again. Resuming a ZIP requires both the archive and its matc
 
 In Library, sign in and open **Settings → Game diagnostics**. Sharing starts off. The choice
 is private to this account and this device's Library profile. It stays local when you sync
-preferences. The switch requires an online session and the existing `launcher:report` device
-permission to turn on. It cannot grant access. Permission alone never turns diagnostics on.
+preferences. Sharing requires both an online session with the separate `launcher:observe`
+device permission and the enabled switch. **Report extension releases** (`launcher:report`)
+only covers extensions.
+
+At sign-in, expand **Collections, saves and more** and select **Allow game diagnostics when
+enabled in Settings** if you want to permit this device. The option starts unchecked. To
+change permissions later, **Manage device → Switch account or permissions** revokes the
+current device grant before you sign in again. Review all permissions you still need.
+After sign-in, review the separate sharing switch in Settings. The switch cannot grant access.
 
 Turn off sharing to cancel pending reports without interrupting a game or download. You can
 also turn it off while the account is available offline. Switching accounts, going offline or

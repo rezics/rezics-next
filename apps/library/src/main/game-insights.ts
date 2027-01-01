@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { GameDiagnostics } from '../shared/desktop';
+import { gameObservationScope } from '../shared/rezics-device';
 import { serviceRoot } from './activity-native';
 import type { createRezicsDevice, DeviceOptions } from './rezics-device';
 
@@ -48,10 +49,10 @@ export function gameInsights(
     if (!current || current.accountId !== accountId || current.signal.aborted)
       throw new Error('Choose diagnostics for the current REZICS account.');
     const state = preference(current);
-    const permitted = device.hasScope('launcher:report');
+    const permitted = device.hasScope(gameObservationScope);
     const online = !!device.currentAccount(true);
     if (enabled !== undefined && enabled !== state.enabled) {
-      if (enabled && (!online || !permitted)) throw new Error('Game reporting is unavailable on this device.');
+      if (enabled && (!online || !permitted)) throw new Error('Game diagnostics are unavailable on this device.');
       // Cancel in-flight operations before touching disk, including on a failed attempt to revoke.
       state.consent.abort();
       attempted.clear();
@@ -72,7 +73,7 @@ export function gameInsights(
 
   function viewer(): Viewer | undefined {
     const current = device.currentAccount(true);
-    if (!current || current.signal.aborted || !device.hasScope('launcher:report')) return;
+    if (!current || current.signal.aborted || !device.hasScope(gameObservationScope)) return;
     try {
       const state = preference(current);
       if (!state.enabled || state.consent.signal.aborted) return;
@@ -87,7 +88,7 @@ export function gameInsights(
     const { platform, arch } = process;
     if (user.signal.aborted || (platform !== 'linux' && platform !== 'win32') || (arch !== 'x64' && arch !== 'arm64'))
       return;
-    const grant = await device.authorize(['launcher:report']);
+    const grant = await device.authorize([gameObservationScope]);
     if (user.signal.aborted || grant.signal.aborted || grant.accountId !== user.accountId) return;
     const client = createKernelClient(serviceRoot(options.catalogUrl), {
       fetch: grant.signedFetch(options.fetcher ?? fetch),
