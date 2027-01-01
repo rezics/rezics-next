@@ -138,6 +138,10 @@ function fixture(uncertain: boolean, matchingEditions: boolean, dates: boolean, 
   let added: Choice | undefined;
   return {
     ...(dates && { history: dateHistory() }),
+    status: async ({ targetId }) => ({
+      kind: 'ok',
+      value: { targetId, state: added?.targetId === targetId ? added.state : null },
+    }),
     preview: async ({ csv }) =>
       csv !== (dates ? datedSample : sample)
         ? { kind: 'refused', status: 422 }
@@ -439,6 +443,7 @@ export const RetryOriginal: Story = {
     await expect(canvas.queryByRole('button', { name: m.library_goodreads_discard() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_retry_command() }));
     await expect(await canvas.findByText(m.rw_portability_results({ applied: 1, total: 1 }))).toBeVisible();
+    await expect(await canvas.findByText('Read', { selector: 'bdi' })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.library_anilist_return_library() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/library$/),

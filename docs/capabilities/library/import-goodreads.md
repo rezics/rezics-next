@@ -254,8 +254,11 @@ A listed Edition with no Entry and an available status can supply a draft. Check
 candidates before reviewing it. Keep and skip require explicit decisions. A changed status or
 missing Edition leaves the ordinary review open. Downloading again covers this CSV's decisions
 and uniquely located prior suggestions, with current choices taking precedence. Keep the old
-file for unmatched evidence. From an applied result, **Check current status** rereads that row
-and displays current Library evidence separately from the original receipt.
+file for unmatched evidence. Results retain the original receipt. The page checks the current
+Library status once for each distinct applied Edition, up to eight serial private Entry reads.
+The check sends only the target identity and expected reader credentials. It waits while
+hidden or offline, stops on refusal or an unreadable reply and never resubmits the CSV.
+**Open source row** returns to the current preview for that row.
 
 ### Custom shelves
 
