@@ -22,15 +22,12 @@ import { shelfMutationLease, type ShelfMutationLease } from './shelf-rows';
 import {
   personalLibraryAddress,
   samePersonalLibraryAddress,
-  preparePersonalLibraryTitle,
-  preparePersonalLibraryScore,
+  preparePersonalLibraryOrder,
   readPersonalLibraryCurrent,
   readShelfAfterBulk,
   readPersonalLibraryContinue,
   type PersonalLibraryCurrentRead,
   type PersonalLibraryAddress,
-  type ShelfTitlePreparationReceipt,
-  type ShelfScorePreparationReceipt,
 } from './personal-library-server';
 import { shelfTitleFilter, type ShelfDisplay, type ShelfSearch } from './shelf-params';
 import type { ShelfPresentationResolution } from './shelf-preferences';
@@ -374,7 +371,7 @@ function PersonalLibraryRead({
       : undefined;
   const readLifetime = useMemo(() => {
     let generation = 0;
-    let token = {};
+    let token = { sequence: 0 };
     let previousValue: unknown;
     let invalid = false;
     let seen = false;
@@ -383,7 +380,7 @@ function PersonalLibraryRead({
       const actual = client.getQueryState<ReturnType<typeof envelope>>(queryKey);
       const valid = actual?.status === 'success' && matches(actual.data?.value, subject, address);
       const next = actual?.status === 'error' || (seen && !valid) || (actual?.status === 'success' && !valid);
-      if (seen && actual?.data !== previousValue) token = {};
+      if (seen && actual?.data !== previousValue) token = { sequence: token.sequence + 1 };
       previousValue = actual?.data;
       seen ||= valid;
       if (next && !invalid) generation++;
@@ -546,27 +543,35 @@ function PersonalLibraryRead({
       {m.library_window_retry()}
     </Button>
   );
-  const prepareTitle = useCallback(
-    async (key: string): Promise<ShelfTitlePreparationReceipt> => {
-      if (!isCurrent()) throw new CancelledError({ silent: true, revert: true });
-      const result = await preparePersonalLibraryTitle({ data: { search: input, key } });
-      if (!isCurrent() || result.sessionSubject !== subject || !samePersonalLibraryAddress(result.requested, address))
+  const preparationEpoch = origin.epoch?.('library_entry.list', 'progress_session.list');
+  const prepareOrder = useCallback(
+    async (key: string) => {
+      const current = origin.capture('library_entry.list', 'progress_session.list');
+      const headers = origin.headers();
+      if (
+        !subject ||
+        !current() ||
+        !isCurrent() ||
+        origin.epoch?.('library_entry.list', 'progress_session.list') !== preparationEpoch ||
+        !headers.has('x-csrf-token')
+      )
+        throw new CancelledError({ silent: true, revert: true });
+      const result = await preparePersonalLibraryOrder({
+        data: { search: input, key, viewer: subject, locale: address.locale },
+        headers,
+      });
+      if (
+        !current() ||
+        !isCurrent() ||
+        result.sessionSubject !== subject ||
+        !samePersonalLibraryAddress(result.requested, address)
+      )
         throw new CancelledError({ silent: true, revert: true });
       return result.preparation;
     },
-    [address, input, isCurrent, subject],
+    [address, input, isCurrent, subject, origin, preparationEpoch],
   );
-  const prepareScore = useCallback(
-    async (key: string): Promise<ShelfScorePreparationReceipt> => {
-      if (!isCurrent()) throw new CancelledError({ silent: true, revert: true });
-      const result = await preparePersonalLibraryScore({ data: { search: input, key } });
-      if (!isCurrent() || result.sessionSubject !== subject || !samePersonalLibraryAddress(result.requested, address))
-        throw new CancelledError({ silent: true, revert: true });
-      return result.preparation;
-    },
-    [address, input, isCurrent, subject],
-  );
-  const refreshTitle = useCallback(async () => {
+  const refreshOrder = useCallback(async () => {
     if (isCurrent()) await query.refetch();
   }, [isCurrent, query.refetch]);
   if (!accepted)
@@ -632,8 +637,11 @@ function PersonalLibraryRead({
           continueCurrent={continueCurrent}
           continueScope={JSON.stringify([address, continueEpoch, readGeneration])}
           isCurrent={isCurrent}
-          titlePreparation={{ prepare: prepareTitle, refresh: refreshTitle }}
-          scorePreparation={{ prepare: prepareScore, refresh: refreshTitle }}
+          orderPreparation={{
+            identity: JSON.stringify([readToken.sequence, preparationEpoch]),
+            prepare: prepareOrder,
+            refresh: refreshOrder,
+          }}
           originatingLease={mutationLease}
         />
       </PersonalShelfOrigin.Provider>
