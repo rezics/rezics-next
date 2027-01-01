@@ -694,9 +694,7 @@ export function SearchResultsRegion({
             state={reading.failure.page?.recovery ?? { status: 'unavailable' }}
             retryHref={windowNavigation.href(reading.failure.target)}
             restartHref={windowNavigation.firstHref}
-            onRetry={() =>
-              reading.retry(document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
-            }
+            onRetry={reading.retry}
             locale={locale}
           />
         )}

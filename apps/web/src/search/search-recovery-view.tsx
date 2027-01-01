@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
@@ -6,6 +6,7 @@ import { getLocale, locales } from '../paraglide/runtime.js';
 import { discoveryCollectionHref } from './discovery-public-links';
 import type { SearchRecoveryState } from './search-recovery';
 import type { SearchWindowNavigation } from './search-window';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 type MessageOptions = { locale: (typeof locales)[number] };
@@ -56,89 +57,34 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
 
 const checkLimit = 128;
 
-/** One opt-in per mounted reader, preparation mode and exact window. */
+// A committed preparation receipt permits one further read of this exact window.
 function CollectionChecks({
   state,
-  waiting,
   onRetry,
   options,
 }: {
   state: Extract<SearchRecoveryState, { status: 'collection-preparing' }>;
-  waiting: boolean;
   onRetry: () => void;
   options?: MessageOptions | undefined;
 }) {
-  const { retryAt, mode, receipt = retryAt } = state;
-  const [checks, setChecks] = useState<number | 'stopped'>();
-  const [sent, setSent] = useState<number>();
-  const claimed = useRef<number | undefined>(undefined);
-  const pending = sent === receipt;
-  const watching = typeof checks === 'number' && (checks < checkLimit || pending);
-  const check = () => {
-    if (waiting || Date.now() < retryAt || claimed.current === receipt) return;
-    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-    claimed.current = receipt;
-    setSent(receipt);
-    if (watching) setChecks(checks + 1);
+  const { mode, receipt = state.retryAt } = state;
+  const [checks, setChecks] = useState({ mode, count: 0, sent: undefined as number | undefined, stopped: false });
+  const pending = checks.sent === receipt;
+  const watching = !checks.stopped && checks.mode === mode && (checks.count < checkLimit || pending);
+  const pause = mode === 'visitor' ? (checks.count && checks.count % 8 === 0 ? 400 : 40) : 0;
+  useVisibleRead(receipt, watching && !pending ? Math.max(state.delay, pause) : null, () => {
+    setChecks({ ...checks, count: checks.count + 1, sent: receipt });
     onRetry();
-  };
-  const automatic = useEffectEvent((expected: number) => {
-    if (watching && receipt === expected) check();
   });
-  useEffect(() => {
-    if (!watching || waiting || pending) return;
-    // One cancellable turn per receipt. Yield even on zero advice, with a longer break every eight turns.
-    const pause = mode === 'visitor' ? (checks && checks % 8 === 0 ? 400 : 40) : 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      clearTimeout(timer);
-      if (document.visibilityState === 'visible' && navigator.onLine) timer = setTimeout(() => automatic(receipt), pause);
-    };
-    document.addEventListener('visibilitychange', schedule);
-    window.addEventListener('online', schedule);
-    window.addEventListener('offline', schedule);
-    window.addEventListener('pageshow', schedule);
-    schedule();
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', schedule);
-      window.removeEventListener('online', schedule);
-      window.removeEventListener('offline', schedule);
-      window.removeEventListener('pageshow', schedule);
-    };
-  }, [watching, waiting, pending, receipt, mode, checks]);
-  const limit = { count: String(checkLimit) };
   return (
-    <div className="grid min-w-0 justify-items-center gap-3">
-      <p className="max-w-prose text-sm text-muted-foreground">
-        {watching
-          ? m.search_collection_check_active({}, options)
-          : checks === undefined
-            ? m.search_collection_check_help(limit, options)
-            : m.search_collection_check_paused(limit, options)}
-      </p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button
-          type="button"
-          variant={watching ? 'outline' : 'default'}
-          className="ui-control"
-          onClick={() => setChecks(watching ? 'stopped' : 0)}
-        >
-          {watching ? m.search_collection_check_stop({}, options) : m.search_collection_check_start({}, options)}
-        </Button>
-        {!watching && (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={waiting || pending}
-            onClick={check}
-          >
-            {m.search_collection_check_once({}, options)}
-          </Button>
-        )}
-      </div>
-    </div>
+    <Button
+      type="button"
+      variant="outline"
+      className="ui-control"
+      onClick={() => setChecks({ ...checks, mode, count: 0, stopped: watching })}
+    >
+      {watching ? m.search_collection_check_stop({}, options) : m.search_collection_check_start({}, options)}
+    </Button>
   );
 }
 
@@ -162,13 +108,13 @@ export function SearchRecovery({
   retryHref: string;
   restartHref: string;
   windowNavigation?: SearchWindowNavigation | undefined;
-  onRetry?: (() => void) | undefined;
+  onRetry?: ((source?: HTMLButtonElement) => void) | undefined;
   onRestart?: () => void;
   locale?: string;
   retryRef?: Ref<HTMLButtonElement | null> | undefined;
   onRetryFocus?: ((source: HTMLButtonElement) => void) | undefined;
 }) {
-  const retryAt = 'retryAt' in state ? state.retryAt : undefined;
+  const retryAt = state.status !== 'collection-preparing' && 'retryAt' in state ? state.retryAt : undefined;
   const waiting = useRetryWait(retryAt);
   if (state.status === 'ready') return null;
   const options = locale === undefined ? undefined : messageOptions(locale);
@@ -182,9 +128,7 @@ export function SearchRecovery({
         : undefined;
   let action = state.status === 'closed' ? closedAction : undefined;
   if (state.status === 'collection-preparing' && onRetry) {
-    action = (
-      <CollectionChecks key={state.mode} state={state} waiting={waiting} onRetry={onRetry} options={options} />
-    );
+    action = <CollectionChecks state={state} onRetry={onRetry} options={options} />;
   } else if (state.status === 'collection-order-unsupported') {
     description = m.search_population_collection_details({}, options);
     action = (
@@ -204,7 +148,7 @@ export function SearchRecovery({
         disabled={waiting}
         onClick={(event) => {
           onRetryFocus?.(event.currentTarget);
-          onRetry();
+          onRetry(event.currentTarget);
         }}
       >
         {m.search_facet_retry({}, options)}
