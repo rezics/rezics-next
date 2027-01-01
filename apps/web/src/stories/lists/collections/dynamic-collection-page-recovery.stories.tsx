@@ -83,6 +83,26 @@ function localEmpty(hasNext: boolean) {
   };
 }
 
+export const OwnerItemList: Story = {
+  render: () => {
+    const current = {
+      ...page({ curatorAccountId: 'viewer', revision: 1, visibility: 'private' }),
+      provenance: {
+        mode: 'session' as const,
+        viewerId: 'viewer',
+        request: JSON.stringify(['page', id, null, false, [], null]),
+      },
+    };
+    return (
+      <PatternStory path={`/collections/${encodeURIComponent(id)}`}>
+        <main className="mx-auto w-full min-w-0 max-w-4xl p-4">
+          <DynamicCollectionPage page={current} viewerId="viewer" />
+        </main>
+      </PatternStory>
+    );
+  },
+};
+
 export const FirstEverythingEmpty: Story = {
   name: 'Everything, first page empty',
   render: () => render(),

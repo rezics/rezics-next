@@ -62,7 +62,10 @@ states. A changed, withheld or incomplete population produces no file.
   terminal label as `name` next to its `url`. Names can repeat or change. Only the occurrence
   ID identifies that entry in the list. A session export adds no name.
   [Public search metadata](../search/seo.md#metadata) describes the public occurrences.
-- Dynamic ItemList emits unique Subject URLs in native order without occurrence IDs or notes.
+- The signed-in owner can download or copy ItemList from Everything, Liked and state
+  Collections. Dynamic ItemList emits unique Subject URLs in native order without titles,
+  occurrence IDs or notes. Later pages and incomplete windows explain the one-page limit.
+  This action does not change publication, search metadata or Markdown eligibility.
   Revision zero requires native read provenance for the current owner’s matching logical built-in.
 - **Download Markdown** and **Copy Markdown checklist** use the complete anonymous public
   projection at both reads, including for signed-in visitors. If clipboard access fails,
