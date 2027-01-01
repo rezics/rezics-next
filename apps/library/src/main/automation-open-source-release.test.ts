@@ -337,6 +337,14 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       providersAvailable = false;
       const readsBeforeOfflineRepair = catalogueReads;
       host = await openHost();
+      expect(await cli(['verify-game-files', instance.id])).toMatchObject({
+        instanceId: instance.id,
+        checked: 1,
+        changed: 1,
+        recovery: 'verified',
+        next: 'repair-local',
+      });
+      expect(await readFile(binary)).toEqual(damaged);
       await rejects(['start-game', instance.id], /repair|damaged/i);
       expect(await cli(repair)).toEqual(instance);
       expect(await cli(['list-installed'])).toEqual([instance]);

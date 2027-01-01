@@ -530,6 +530,32 @@ export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | '
   payload?: Pick<PublishedArtifact, 'size' | 'sha256'>;
 };
 
+export type GameFileCheck = 'verified' | 'missing' | 'changed' | 'blocked';
+export type GameVerificationProgress = {
+  phase: 'index' | 'files' | 'recovery';
+  checked: number;
+  total: number;
+  problems: number;
+};
+export type GameVerificationControl = {
+  signal?: AbortSignal | undefined;
+  report?: (progress: GameVerificationProgress) => void;
+};
+export type GameVerification = ReleaseRef & {
+  instanceId: string;
+  version: string;
+  artifact: OpenSourceArtifactIdentity;
+  /** Installed file counts exclude the recovery artifact and its optional index. */
+  checked: number;
+  missing: number;
+  changed: number;
+  blocked: number;
+  examples: { path: string; status: Exclude<GameFileCheck, 'verified'> }[];
+  index?: GameFileCheck;
+  recovery: GameFileCheck;
+  next: 'none' | 'repair-local' | 'repair-online' | 'check-access';
+};
+
 export function nativeBuildIdentity({
   platform,
   arch,
@@ -975,6 +1001,7 @@ export interface LauncherApi
     review: ReleaseRef & { revision: string },
     control?: PackageInstallControl,
   ): Promise<Instance>;
+  verifyOpenSourceGame(instanceId: string, control?: GameVerificationControl): Promise<GameVerification>;
   repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;

@@ -12,8 +12,18 @@ Discover games with `search-rezics-packages` and JSON `{"kind":"native-game"}`. 
 Pass `packageId` and `releaseId` to `review-open-source-release`. Check the source declaration,
 compatible artifact, retained bytes and disk space. If confirmed, add the review's `revision` to
 the original input and submit it to `install-open-source-release`. Start the returned instance
-with `start-game` on the running host. If `launch-report` calls for repair, run
-`repair-open-source-game <instance-id>` to restore that installation's pinned build.
+with `start-game` on the running host.
+
+Close the game and run `verify-game-files <instance-id>` to check the installed build offline.
+Ctrl+C cancels the check. The command reads the pinned file list, publisher files and recovery
+copy without launching, downloading or changing game files. It returns the release and build
+identity, `checked`, `missing`, `changed` and `blocked` counts, up to five relative path examples,
+and separate `recovery` and optional `index` results. A failed index leaves `checked` at zero.
+Read `next` before taking action. For `check-access`, reconnect the drive or resolve linked or
+conflicting paths and verify again. For `repair-local` or `repair-online`, back up any edits to
+publisher files and get approval before running `repair-open-source-game <instance-id>`.
+Repair checks the local copy again and may download the exact build if the copy is unusable.
+Verify again after repair.
 
 Run `installed-game-releases` with the installed `instanceId` to browse other builds.
 Follow `replacements.nextCursor` in `cursor`. The receipt status and compatible replacements are independent.

@@ -3,7 +3,10 @@ import type { DesktopApi } from '../../shared/desktop';
 import { libraryFor } from './library';
 import { voyage, voyageReview } from './game-downloads';
 
-export function installedVoyage(): Partial<DesktopApi> {
+export function installedVoyage(outcome: 'changed' | 'index' | 'running' | 'blocked' = 'changed'): Partial<DesktopApi> {
+  let listener: Parameters<DesktopApi['onGameVerificationProgress']>[0] | undefined;
+  let cancel: (() => void) | undefined;
+  let repaired = false;
   const library = structuredClone(libraryFor('returning'));
   const installation = library.instances.find((entry) => entry.id === 'game-orchard')!;
   const { packageId, releaseId, version, artifact } = voyage;
@@ -38,6 +41,61 @@ export function installedVoyage(): Partial<DesktopApi> {
   }
   return {
     readGameLibrary: async () => structuredClone(library),
+    onGameVerificationProgress(listenerFn) {
+      listener = listenerFn;
+      return () => {
+        listener = undefined;
+      };
+    },
+    async cancelGameVerification() {
+      cancel?.();
+    },
+    async verifyOpenSourceGame(instanceId, attempt) {
+      listener?.(attempt, { phase: 'files', checked: 1835, total: 2600, problems: 2 });
+      if (outcome === 'running')
+        return new Promise<null>((resolve) => {
+          cancel = () => resolve(null);
+        });
+      const base = {
+        instanceId,
+        version,
+        releaseId,
+        packageId,
+        artifact,
+        checked: 2600,
+        missing: 0,
+        changed: 0,
+        blocked: 0,
+        examples: [],
+        index: 'verified' as const,
+        recovery: 'verified' as const,
+      };
+      if (repaired) return { ...base, next: 'none' };
+      if (outcome === 'index')
+        return { ...base, checked: 0, index: 'changed', recovery: 'missing', next: 'repair-online' };
+      if (outcome === 'blocked')
+        return {
+          ...base,
+          blocked: 1,
+          next: 'check-access',
+          examples: [{ path: 'music/harbor.ogg', status: 'blocked' }],
+        };
+      return {
+        ...base,
+        missing: 1,
+        changed: 2,
+        next: 'repair-local',
+        examples: [
+          { path: 'maps/outer-islands/western-reef.dat', status: 'missing' },
+          { path: 'textures/harbor.dds', status: 'changed' },
+          { path: 'locale/zh-Hant/messages.json', status: 'changed' },
+        ],
+      };
+    },
+    async repairOpenSourceGame() {
+      repaired = true;
+      return installation;
+    },
     async reviewGameStorage(instanceId, action) {
       const game = originals.find((item) => item.id === instanceId)!;
       return (reviewed = {

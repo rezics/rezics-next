@@ -72,6 +72,7 @@ import { hasUnmanagedMinecraftMods, parseMinecraftUpgradeSelection } from './min
 import type { MinecraftModTarget } from './modrinth.ts';
 import { ModrinthRequests } from './modrinth-requests.ts';
 import { storageReview } from './open-source-release/storage.ts';
+import { verifyInstalledFiles } from './open-source-release/verify-files.ts';
 import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
 import { atlasDestinations, gameAtlases } from './game-atlas.ts';
@@ -1428,7 +1429,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
               );
               return trackHandoff(observation, snapshot, recording, completeSession, novelSession);
             }
-            recording.directLaunch(instance.kind === 'visual-novel' ? preset?.session.id ?? null : undefined, args.length > 0);
+            recording.directLaunch(
+              instance.kind === 'visual-novel' ? (preset?.session.id ?? null) : undefined,
+              args.length > 0,
+            );
             child = spawn(executable, args, {
               shell: false,
               cwd,
@@ -2355,6 +2359,16 @@ export function createLauncher(options: LauncherOptions): Launcher {
       await options.openExternal(`${repository}/commit/${commit}`);
     },
     installOpenSourceRelease: (review, control) => openSource.install(review, control),
+    verifyOpenSourceGame(id, control) {
+      return locks.run(
+        instanceLock(id),
+        async () => {
+          closed(id);
+          return verifyInstalledFiles(await instances.find(id), instances.directory(id), control);
+        },
+        control?.signal,
+      );
+    },
     repairOpenSourceGame(id, control?: PackageInstallControl) {
       return locks.run(
         instanceLock(id),

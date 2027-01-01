@@ -148,3 +148,17 @@ export const ReconnectGameDrive: StoryObj<typeof meta> = {
     await userEvent.click(await canvas.findByRole('button', { name: /(Resume|继续下载|繼續下載) Voyage.*voyage-may/ }));
   },
 };
+
+function verification(issue: Parameters<typeof installedVoyage>[0]): StoryObj<typeof meta> {
+  return {
+    beforeEach: withDesktop('returning', () => installedVoyage(issue)),
+    play: async ({ canvas, userEvent }) => {
+      await userEvent.click(await canvas.findByText('Voyage to the Outer Islands'));
+      await userEvent.click(await canvas.findByRole('button', { name: /Verify game files|验证游戏文件|驗證遊戲檔案/ }));
+    },
+  };
+}
+export const VerifyChangedFiles = verification('changed');
+export const VerifyMissingIndex = verification('index');
+export const VerifyInProgress = verification('running');
+export const VerifyBlockedFile = verification('blocked');

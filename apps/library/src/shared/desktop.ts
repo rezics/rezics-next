@@ -9,6 +9,8 @@ import type {
   FootprintExport,
   CreativeToolsApi,
   GameServerApi,
+  GameVerification,
+  GameVerificationProgress,
   DestinationId,
   CatalogInstallPreview,
   Instance,
@@ -140,6 +142,7 @@ export type DesktopApi = GameServerApi &
   VisualNovelCatalogDesktopApi &
   Omit<
     LauncherApi,
+    | 'verifyOpenSourceGame'
     | 'reviewGameStorage'
     | 'applyGameStorage'
     | 'searchVisualNovelCatalog'
@@ -293,6 +296,9 @@ export type DesktopApi = GameServerApi &
     onMinecraftSignInChanged(listener: () => void): () => void;
     onMinecraftDownloadSourceChanged(listener: () => void): () => void;
     onMinecraftPreparation(listener: (preparation: MinecraftPreparation) => void): () => void;
+    verifyOpenSourceGame(instanceId: string, attemptId: string): Promise<GameVerification | null>;
+    cancelGameVerification(attemptId: string): Promise<void>;
+    onGameVerificationProgress(listener: (attemptId: string, progress: GameVerificationProgress) => void): () => void;
     onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
     onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
     onLaunchReportChanged(listener: (instanceId: string) => void): () => void;
@@ -314,6 +320,7 @@ export type DesktopRpc = Omit<
   | 'onMinecraftSignInChanged'
   | 'onMinecraftDownloadSourceChanged'
   | 'onMinecraftPreparation'
+  | 'onGameVerificationProgress'
   | 'onPackageInstallProgress'
   | 'onAutomaticBackup'
   | 'onLaunchReportChanged'
@@ -334,6 +341,7 @@ export const overlayPreferencesChannel = 'rezics-library:overlay-preferences';
 export const minecraftSignInChannel = 'rezics-library:minecraft-sign-in';
 export const minecraftDownloadSourceChannel = 'rezics-library:minecraft-download-source';
 export const minecraftPreparationChannel = 'rezics-library:minecraft-preparation';
+export const gameVerificationProgressChannel = 'rezics-library:game-verification-progress';
 export const packageInstallProgressChannel = 'rezics-library:package-install-progress';
 export const automaticBackupChannel = 'rezics-library:automatic-backup';
 export const launchReportChangedChannel = 'rezics-library:launch-report-changed';
