@@ -16,6 +16,7 @@ const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')
 const accountId = id(10);
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 type Scenario =
+  | 'sparse-outline'
   | 'anchor-version-review'
   | 'stale-recovery'
   | 'acknowledged-read-failure'
@@ -137,6 +138,8 @@ async function prepare(scenario: Scenario, locale: Locale): Promise<HostedDraftP
         availability: 'available' as const,
         target: null,
       };
+      if (!cursor && scenario === 'sparse-outline')
+        return ok({ ...revision, items: [], nextCursor: 'illustrative-parent-page' });
       if (cursor === 'illustrative-before-page')
         return ok({
           ...revision,
@@ -212,6 +215,7 @@ async function prepare(scenario: Scenario, locale: Locale): Promise<HostedDraftP
   });
   const state = visit.snapshot();
   if (state.kind === 'active') await state.outline.load();
+  if (scenario === 'sparse-outline') return visit;
   if (scenario.startsWith('move-')) {
     visit.observe(id(23), 'move');
     if (state.kind === 'active') await state.outline.move('next');
@@ -281,6 +285,7 @@ export const AnchorVersionReview: Story = {
   name: 'Review a chapter and its position',
   args: { scenario: 'anchor-version-review' },
 };
+export const SparseOutline: Story = { args: { scenario: 'sparse-outline' } };
 export const StaleRecovery: Story = { args: { scenario: 'stale-recovery' } };
 export const AcknowledgedReadFailure: Story = { args: { scenario: 'acknowledged-read-failure' } };
 export const NextEditReady: Story = { args: { scenario: 'next-edit-ready' } };

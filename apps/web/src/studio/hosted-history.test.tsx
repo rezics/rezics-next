@@ -221,7 +221,6 @@ test('paging retries the failed cursor, removes prior rows, and never converts e
 test('empty, sparse, denied and stale directories have different recovery and no retained outline', async () => {
   for (const [result, expected, absent] of [
     [ok(page([])), 'No saved book versions yet.', 'Retry this page'],
-    [ok(page([], 'sparse')), 'data-page-direction="next"', 'No saved book versions yet.'],
     [
       hostedFailure('denied', 'Author access denied'),
       'Your current session cannot browse this book history.',
@@ -244,10 +243,9 @@ test('empty, sparse, denied and stale directories have different recovery and no
     readOutlineWindow: noDetail,
   });
   await screen.visit.load();
-  await screen.visit.navigate('next');
   expect(screen.visit.snapshot()).toMatchObject({ kind: 'failed', error: { kind: 'stale' } });
   await screen.visit.restart();
-  expect(cursors).toEqual([null, 'repeat', null]);
+  expect(cursors).toEqual([null, 'repeat', null, 'repeat']);
   screen.dispose();
 });
 
@@ -464,11 +462,6 @@ test('exact pages preserve orphan preorder, withheld addresses and sparse contin
     expect(screen.html()).not.toContain('First chapter');
     expect(screen.html()).not.toContain('withdrawn');
     await screen.visit.retryOutline();
-    expect(calls).toHaveLength(4);
-    expect(screen.html()).toContain('No entries on this outline page.');
-    expect(screen.html()).toContain('Next outline page');
-    expect(screen.html()).not.toContain('withdrawn');
-    await screen.visit.navigateOutline('next');
     expect(calls).toHaveLength(5);
     expect(screen.html()).toContain('End of outline.');
     expect(screen.html()).not.toContain('Next outline page');
@@ -588,13 +581,9 @@ test.each(locales)(
       await screen.visit.load();
       await act(async () => root.render(<HostedHistoryPanel visit={screen.visit} />));
       expect(getByRole(host, 'region', { name: m.studio_book_history_heading({}, options) })).toBeTruthy();
-      expect(host.textContent).toContain(m.studio_book_history_page_empty({}, options));
+      expect(host.textContent).not.toContain(m.studio_book_history_page_empty({}, options));
       expect(host.textContent).not.toContain(m.studio_book_history_empty({}, options));
-      await click(visitedPageName('next', options));
       expect(historyCursors).toEqual([null, 'history+/=']);
-      expect(document.activeElement).toBe(
-        getByRole(host, 'heading', { name: m.studio_book_history_heading({}, options) }),
-      );
       expect(getByRole(host, 'list', { name: m.studio_book_history_list({}, options) })).toBeTruthy();
       expect(host.textContent).toContain(m.studio_book_history_current_draft({}, options));
       expect(host.textContent).toContain(m.studio_book_history_current_release({}, options));
@@ -649,9 +638,6 @@ test.each(locales)(
       expect(document.activeElement).toBe(inspector);
       await click(m.studio_book_history_outline_retry({}, options));
       expect(document.activeElement).toBe(inspector);
-      expect(host.textContent).toContain(m.studio_book_history_outline_empty({}, options));
-      expect(host.textContent).not.toContain(m.studio_book_history_release_empty({}, options));
-      await click(visitedPageName('next', options));
       expect(host.textContent).toContain(m.studio_book_history_outline_complete({}, options));
       expect(host.textContent).not.toContain(m.studio_book_history_release_empty({}, options));
       expect(outlineCursors).toEqual([null, 'outline+/=', 'outline+/=', 'last']);

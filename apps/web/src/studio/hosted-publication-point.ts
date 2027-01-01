@@ -424,7 +424,10 @@ export class HostedPublicationPointVisit {
       state.phase === 'review'
     )
       throw new Changed();
-    await Promise.all([state.draft.load(row.draft.cursor), state.publication.load(row.release?.cursor ?? null)]);
+    await Promise.all([
+      state.draft.loadExact(row.draft.cursor),
+      state.publication.loadExact(row.release?.cursor ?? null),
+    ]);
     signal.throwIfAborted();
     if (this.state !== state || !this.current()) throw new Changed();
     const match = (outline: HostedOutlineWindow, expected: ReturnType<typeof chapter>) => {

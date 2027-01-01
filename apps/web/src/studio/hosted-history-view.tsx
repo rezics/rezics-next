@@ -261,7 +261,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             </ol>
           ) : (
             <p>
-              {state.cursor === null && state.page.nextCursor === null
+              {state.navigation.trail.page === 1 && state.page.nextCursor === null
                 ? m.studio_book_history_empty({}, options)
                 : m.studio_book_history_page_empty({}, options)}
             </p>
@@ -273,7 +273,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               next={state.page.nextCursor}
               onMove={(movement, event) => move(event, () => visit.navigate(movement), 'page')}
             />
-            {state.cursor === null && (
+            {state.navigation.trail.page === 1 && (
               <Button
                 type="button"
                 variant="ghost"

@@ -1,3 +1,4 @@
+import { readVersionWindow } from './read-version-window';
 import { startTrail } from '../search/visited-pages';
 import {
   admitVersionAddress,
@@ -95,6 +96,9 @@ export class HostedOutlineWindow {
     return this.read(cursor, address);
   };
 
+  /** Comparison must reopen the exact supplied position, even if it has become empty. */
+  loadExact = (cursor: string | null) => this.read(cursor, null);
+
   private async read(cursor: string | null, address: VersionAddress | null) {
     if (!this.isCurrent()) {
       this.retire();
@@ -105,7 +109,17 @@ export class HostedOutlineWindow {
     this.request = request;
     this.update({ kind: 'loading', cursor });
     try {
-      const result = await this.native.readOutlineWindow({ revision: this.revision, cursor }, request.signal);
+      const group = await readVersionWindow(
+        this.paging,
+        address,
+        cursor,
+        request.signal,
+        this.isCurrent,
+        (position, signal) => this.native.readOutlineWindow({ revision: this.revision, cursor: position }, signal),
+      );
+      const { result } = group;
+      cursor = group.cursor;
+      if (address) address = { ...address, cursor };
       if (!this.isCurrent() || request.signal.aborted) {
         this.retire();
         return;
@@ -119,6 +133,10 @@ export class HostedOutlineWindow {
       this.update(
         result.ok ? { kind: 'ready', cursor, page: result.value } : { kind: 'failed', cursor, error: result.error },
       );
+    } catch {
+      if (!this.isCurrent() || request.signal.aborted) return this.retire();
+      this.paging = { ...this.paging, staged: address };
+      this.update({ kind: 'failed', cursor, error: { kind: 'unavailable', message: '' } });
     } finally {
       if (this.request === request) this.request = null;
     }

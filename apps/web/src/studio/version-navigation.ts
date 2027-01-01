@@ -46,7 +46,7 @@ export function admitVersionAddress(navigation: VersionNavigation, address: Vers
   const trail = advanceTrail(
     navigation.trail,
     navigation.cursor ?? undefined,
-    address.cursor ?? undefined,
+    address.movement === 'first' ? undefined : (address.cursor ?? undefined),
     address.movement,
   );
   return { admitted: true, cursor: address.cursor, trail, staged: null };

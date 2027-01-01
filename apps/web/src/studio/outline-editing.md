@@ -42,7 +42,9 @@ generated outline route. Its request carries the admitted catalogue/kind/revisio
 the acting private viewer comes from the prepared session. Both boundaries keep no-store and request cancellation.
 The closed response admits at most 20 slots with nonnegative safe-integer sibling positions, including positions
 beyond 511. Withheld slots retain only native addresses, kind and availability. Missing parents, labels and targets
-are never synthesized, empty sparse pages keep their continuation, and each call makes exactly one native request.
+are never synthesized. Browsing history or an exact outline follows empty pages within four serial requests.
+The first useful page keeps the requested rank. Withheld slots count as rows. Stop at a failure, cycle, session
+change or limit. Retry the failed position. Back and exact comparison lookups never jump forward.
 
 `HostedOutlineWindow` is the page owner for the mounted history inspector. It keeps only the current page, retries
 the failed cursor exactly, and permanently retires on session replacement (including the same account), aborting requests and discarding late
@@ -99,7 +101,7 @@ under that parent can become the before anchor, or the author chooses parent end
 supplied human titles, stable IDs and exact draft revision across page replacement. Reobserving the same parent
 preserves a retained before choice, which still requires its own current observation. Changing parent clears it.
 The view shows the supplied parent ID, kind and zero-based sibling position without rounding, clamping or inferring
-hidden ancestors or depth. It never scans descendants, enumerates destinations or refills a sparse page.
+hidden ancestors or depth. It never scans descendants, enumerates destinations or fills a partial page from another response.
 
 Move review freezes the catalogue, expected head, source occurrence, parent/before IDs, original sender,
 idempotency key, CSRF and session/locale intent. A move preserves the occurrence identity and saved chapter versions;

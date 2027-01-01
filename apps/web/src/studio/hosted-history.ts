@@ -1,3 +1,4 @@
+import { readVersionWindow } from './read-version-window';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure } from './contract';
 import {
@@ -133,7 +134,8 @@ export class HostedHistoryVisit {
       return;
     }
     if (this.pageRequest) return;
-    const { cursor, movement } = address;
+    let { cursor } = address;
+    const { movement } = address;
     this.navigation = { ...this.navigation, staged: address };
     const request = new AbortController();
     this.pageRequest = request;
@@ -141,7 +143,18 @@ export class HostedHistoryVisit {
     // Previous rows and exact outlines disappear as soon as their page is replaced or fails.
     this.update({ kind: 'loading', cursor });
     try {
-      const result = await this.binding.native.listHistory(this.binding.catalogueId, cursor, request.signal);
+      const group = await readVersionWindow(
+        this.navigation,
+        address,
+        cursor,
+        request.signal,
+        () => this.isCurrent(),
+        (position, signal) => this.binding.native.listHistory(this.binding.catalogueId, position, signal),
+      );
+      const { result } = group;
+      cursor = group.cursor;
+      address = { cursor, movement };
+      this.navigation = { ...this.navigation, staged: address };
       if (!this.isCurrent() || request.signal.aborted) {
         this.retire();
         return;
