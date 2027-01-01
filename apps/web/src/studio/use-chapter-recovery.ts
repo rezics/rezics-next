@@ -31,6 +31,7 @@ export function protectChapter(
   const saved = first.saved;
   let retired = false;
   let timer: number | undefined;
+  const release = tab?.mount();
   let pending = tab?.copy;
   let restored: ManuscriptInput | undefined;
   let last: ManuscriptInput | undefined;
@@ -117,7 +118,9 @@ export function protectChapter(
     else timer = window.setTimeout(flush, 750);
   };
   if (pending && tab) {
-    if (equalText(first.working, pending.writing)) {
+    if (!tab.owns()) {
+      report('unavailable');
+    } else if (equalText(first.working, pending.writing)) {
       pending = undefined;
       if (!first.dirty) clear();
     } else if (
@@ -131,7 +134,6 @@ export function protectChapter(
       first.snapshot === 'ready' &&
       first.phase === 'editing' &&
       (saved || visit.canStartFromFile()) &&
-      tab.owns() &&
       current()
     ) {
       visit.edit(pending.writing, 'ready');
@@ -162,9 +164,11 @@ export function protectChapter(
     discard() {
       if (current() && !pending) clear();
       retired = true;
+      release?.();
     },
     dispose() {
       retired = true;
+      release?.();
       cancel();
       unsubscribe();
       window.removeEventListener('pagehide', flush);

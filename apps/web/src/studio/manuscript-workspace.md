@@ -743,8 +743,8 @@ Hidden passages and eligible links are included. Attachments, interactive choice
 unfinished snapshots, version copies and changes to subjects or licences cannot be recovered
 this way. Outline edits stay separate. If a later edit falls outside these limits, the last eligible
 text can still be compared without replacing the open version. It keeps its original expiry.
-If both spaces are full, the next checkpoint can use a space that has since cleared or expired.
-A different live copy stays intact. If a copy fails, protect the text before leaving.
+If both spaces are full, the next checkpoint can use a space that has since cleared or an
+expired copy whose editor has closed. An open Studio editor keeps its space while idle. If a copy fails, protect the text before leaving.
 An acknowledged save or deliberate discard clears only that editor's working copy.
 
 This convenience cannot protect closing the tab, switching accounts or losing the device.

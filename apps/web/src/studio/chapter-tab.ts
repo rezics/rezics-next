@@ -50,6 +50,9 @@ type Slot = { readonly raw: string; readonly target: string } | null;
 
 type Claim = { readonly index: 0 | 1; readonly raw: string };
 
+// Expiry makes a detached copy replaceable. A live editor can still hold the exact bytes.
+const mounted = new WeakMap<Storage, Set<() => Claim | null>>();
+
 // Before the first checkpoint, space can become available at either slot.
 // An existing writer must still own its exact bytes at their original slot.
 function chooseSlot(
@@ -88,12 +91,31 @@ export function chapterTab(
   let claim: Claim | null = null;
   let lost = chapterPermission() !== permission;
   let copy: TabText | undefined;
+  const reservation = () => (lost ? null : claim);
+  function held(index: 0 | 1, raw: string) {
+    for (const writer of mounted.get(storage) ?? []) {
+      if (writer === reservation) continue;
+      const active = writer();
+      if (active?.index === index && active.raw === raw) return true;
+    }
+    return false;
+  }
+  function mount() {
+    const writers = mounted.get(storage) ?? new Set<() => Claim | null>();
+    if (claim && held(claim.index, claim.raw)) lost = true;
+    writers.add(reservation);
+    mounted.set(storage, writers);
+    return () => {
+      writers.delete(reservation);
+    };
+  }
   for (const index of [0, 1] as const) {
     if (lost) break;
     const key = chapterSlots[index];
     const raw = storage.getItem(key);
     if (raw === null) continue;
     const item = parse(raw);
+    if (!item && held(index, raw)) continue;
     if (!item || item.permission !== permission || item.owner !== owner) {
       storage.removeItem(key);
     } else if (item.target === target) {
@@ -128,12 +150,18 @@ export function chapterTab(
     if (claim?.index === index && claim.raw === raw) return { raw, target };
     // A long-lived editor can outlast the other copy. Replace it only on a successful write.
     const item = decode(raw);
-    if (item?.owner === owner && item.permission === permission && Date.now() - item.created >= lifetime) return null;
+    if (
+      item?.owner === owner &&
+      item.permission === permission &&
+      Date.now() - item.created >= lifetime &&
+      !held(index, raw)
+    )
+      return null;
     return { raw, target: item?.target ?? '' };
   }
   function locate() {
     if (lost) return;
-    if (chapterPermission() !== permission) {
+    if (chapterPermission() !== permission || (claim && held(claim.index, claim.raw))) {
       lost = true;
       return;
     }
@@ -175,5 +203,5 @@ export function chapterTab(
     claim = { index, raw };
     return true;
   }
-  return { copy, owns, keep, markIncomplete, clear };
+  return { copy, owns, keep, markIncomplete, clear, mount };
 }

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { atlasDefinition } from '@rezics/document/atlas';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -1003,6 +1003,39 @@ test('a chapter can use a released or expired slot without competing for another
     expect(second.keep(chapter, false)).toBe(false);
     expect(storage.getItem(chapterSlots[1])).toBe(earlier);
   } finally {
+    await dom.restore();
+  }
+});
+
+test('elapsed time alone cannot reclaim a checkpoint while its editor still holds it', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const storage = window.sessionStorage;
+  const open = (n: number) =>
+    chapterTab(viewer, { ...placed, placement: { ...placed.placement, occurrenceId: id(n) } }, chapter, 'tab', storage);
+  const first = open(30);
+  const idle = open(31);
+  const releaseFirst = first.mount();
+  const releaseIdle = idle.mount();
+  const now = Date.now();
+  const clock = spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    expect(first.keep(chapter, false)).toBe(true);
+    expect(idle.keep(chapter, false)).toBe(true);
+    const waiting = open(32);
+    clock.mockReturnValue(now + 8 * 60 * 60 * 1000);
+    expect(waiting.keep(chapter, false)).toBe(false);
+    expect(open(33).keep(chapter, false)).toBe(false);
+    expect(first.keep({ ...chapter, title: 'Still open' }, false)).toBe(true);
+    releaseIdle();
+    expect(waiting.keep(chapter, false)).toBe(true);
+    expect(first.owns()).toBe(true);
+    expect(idle.owns()).toBe(false);
+  } finally {
+    clock.mockRestore();
+    releaseIdle();
+    releaseFirst();
     await dom.restore();
   }
 });
