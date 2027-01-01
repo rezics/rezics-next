@@ -4,7 +4,7 @@ import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { usePageResultFocus } from './use-page-result-focus';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';

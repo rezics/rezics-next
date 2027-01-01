@@ -143,16 +143,7 @@ export const QuestionPreview = {
     await waitFor(() => expect(view.getByRole('textbox', { name: m.thread_new_body_label() })).toHaveFocus());
     await expect(title).toHaveValue(question);
     await expect(send).toBeEnabled();
-    await userEvent.click(view.getByRole('checkbox', { name: m.thread_new_private_option() }));
     await expect(view.getByRole('button', { name: m.thread_new_private_save() })).toBeEnabled();
-    await userEvent.click(view.getByRole('button', { name: m.thread_inspection_open() }));
-    const preview = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-      name: m.thread_inspection_open(),
-    });
-    await expect(preview).toHaveTextContent(m.thread_new_private_save());
-    await expect(preview).toHaveTextContent(communitySubject.label);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(editor).toHaveFocus());
   },
 };
 
@@ -164,14 +155,10 @@ export const UnfinishedPoll = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await newThreadReady({ canvasElement });
     const view = within(canvasElement);
-    const draft = view.getByRole('checkbox', { name: m.thread_new_private_option() });
-    await userEvent.click(draft);
     await expect(view.getByRole('button', { name: m.thread_new_private_save() })).toBeDisabled();
-    await expect(view.queryByRole('button', { name: m.own_drafts_publish() })).toBeNull();
-    await expect(view.queryByRole('button', { name: m.thread_poll_add() })).toBeNull();
-    await userEvent.click(draft);
+    await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
     await userEvent.click(view.getByRole('button', { name: m.thread_poll_add() }));
-    await expect(view.queryByRole('checkbox', { name: m.thread_new_private_option() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.thread_new_private_save() })).toBeNull();
     const question = view.getByLabelText(m.thread_poll_question());
     await userEvent.type(question, 'Which translation should we read together in January?');
     await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
@@ -268,14 +255,9 @@ export const EditFilteredRealm = {
     await expect(option).not.toBeChecked();
     await expect(writer.getByRole('checkbox', { name: /Group reading/ })).not.toHaveAttribute('aria-disabled', 'true');
     await expect(summary).toHaveTextContent('Book club');
-    await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
-    await expect(summary).not.toBeInTheDocument();
-    await expect(writer.queryByRole('checkbox', { name: /Comparing editions/ })).toBeNull();
-    await expect(writer.getByRole('checkbox', { name: m.thread_new_private_option() })).toHaveAccessibleDescription(
-      m.thread_new_private_help() + ' ' + m.thread_new_private_classification(),
+    await expect(writer.getByRole('button', { name: m.thread_new_private_save() })).toHaveAccessibleDescription(
+      m.thread_new_private_classification(),
     );
-    await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
-    await expect(await writer.findByText('Book club', { selector: 'summary bdi' })).toBeVisible();
   },
 };
 
@@ -356,14 +338,10 @@ export const LinkedModelReference = {
     await expect(link).not.toBeChecked();
     await userEvent.click(link);
     await waitFor(() => expect(link).toBeChecked());
-    const draft = view.getByRole('checkbox', { name: m.thread_new_private_option() });
-    await userEvent.click(draft);
-    await expect(view.queryByRole('checkbox', { name: linkName })).toBeNull();
+    await expect(view.getByRole('button', { name: m.thread_new_private_save() })).toBeVisible();
     await expect(view.getByRole('region', { name: m.thread_discussion_subjects() })).toHaveTextContent(
       linkedModel.name,
     );
-    await userEvent.click(draft);
-    await expect(await view.findByRole('checkbox', { name: linkName })).toBeChecked();
     const summary = view.getByText(m.rfm_title(), { selector: 'summary span' }).closest('summary')!;
     await expect(summary).toHaveTextContent(m.rfc_missing());
   },

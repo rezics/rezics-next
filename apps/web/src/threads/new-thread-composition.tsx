@@ -6,8 +6,6 @@ import { browserPublicOrigin } from '../shell/origin';
 import { normalizeDocument, withDocumentIds, documentVersion, serializeDocument } from '@rezics/document';
 import { Cover } from '@rezics/ui/cover';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { coverSrc } from '../media/cover-src';
 import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
 import { SlowModePortProvider } from './slow-mode';
@@ -212,14 +210,10 @@ function NewThreadEditor({
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
   const [checkingSubject, setCheckingSubject] = useState(false);
   const subjectsInputId = useId();
-  const draftOptionId = useId();
-  // Even an incomplete poll and a private save are mutually exclusive.
-  const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(() =>
+  const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(() =>
     bookChoices ? nextBookPoll(bookChoices) : null,
   );
   const [interactive, setInteractive] = useState(false);
-  const accountDraft = mode === 'draft';
-  const pollDraft = accountDraft ? null : mode;
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
   const [ratingPending, setRatingPending] = useState(false);
   const [choosingPlace, setChoosingPlace] = useState<{ saved: string | null } | null>(null);
@@ -275,11 +269,7 @@ function NewThreadEditor({
       : {
           ...publicationScope,
           subjectIds: discussionSubjectIds,
-          ...(accountDraft
-            ? { visibility: 'draft' as const }
-            : form.classification
-              ? { classification: form.classification }
-              : {}),
+          ...(form.classification ? { classification: form.classification } : {}),
           ...(question ? { question: true as const } : {}),
           ...(poll === null ? {} : { poll }),
         }
@@ -377,17 +367,12 @@ function NewThreadEditor({
     />
   ) : null;
   const realmReturn = realm && origin.returnTo === `/${getLocale()}/realms/${realm.realmId}` ? realm : null;
-  const delivery = accountDraft
-    ? m.thread_new_private_save()
-    : review
-      ? m.thread_review_publish()
-      : m.own_drafts_publish();
+  const delivery = review ? m.thread_review_publish() : m.own_drafts_publish();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
   const subjectFilter =
     bound &&
     admitted &&
     editable &&
-    !accountDraft &&
     !review &&
     !question &&
     !subjectId &&
@@ -417,35 +402,20 @@ function NewThreadEditor({
         }}
       />
     ) : null;
-  const draftChoice =
-    bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
-      <>
-        <p id={`${draftOptionId}-help`} className="min-w-0 basis-full text-xs text-muted-foreground">
-          {interactive ? m.interactive_author_draft_hint() : m.thread_new_private_help()}
-          {accountDraft && form.observation?.choices.length ? (
-            <span className="mt-1 block text-foreground">{m.thread_new_private_classification()}</span>
-          ) : null}
-        </p>
-        <Field orientation="horizontal" className="min-h-10 min-w-0 grow basis-40 gap-2" inert={!editable}>
-          <Checkbox
-            id={draftOptionId}
-            aria-describedby={`${draftOptionId}-help`}
-            checked={accountDraft}
-            disabled={!editable}
-            onCheckedChange={(checked) => {
-              if (!lifetime.isEditable(ticket)) return;
-              setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
-            }}
-          />
-          <FieldLabel
-            htmlFor={draftOptionId}
-            className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal"
-          >
-            {m.thread_new_private_option()}
-          </FieldLabel>
-        </Field>
-      </>
-    ) : null;
+  // Only the explicit private action may prepare a draft. Polls, classification
+  // and delegated publication never enter this account's private command.
+  const privateDraft =
+    bound && admitted && origin.publication.kind === 'discussion' && pollDraft === null
+      ? {
+          submissionContext: {
+            ...publicationScope,
+            subjectIds: discussionSubjectIds,
+            ...(question ? { question: true as const } : {}),
+            visibility: 'draft' as const,
+          },
+          omitsClassification: !!form.observation?.choices.length,
+        }
+      : undefined;
   const reviewOptions = review && admitted && bound && subjectId && lifetime.accountId && (
     <ReviewRatingSelection
       key={searchScope}
@@ -498,12 +468,12 @@ function NewThreadEditor({
       {bookChoices?.length && pollDraft ? (
         <p className="text-sm text-muted-foreground">{realmClubLabels().choices}</p>
       ) : null}
-      {!accountDraft && !interactive ? (
+      {!interactive ? (
         <CommunityPollFields
           key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
           value={pollDraft}
           onChange={(next) => {
-            if (lifetime.isEditable(ticket)) setMode((previous) => (previous === 'draft' ? previous : next));
+            if (lifetime.isEditable(ticket)) setPollDraft(next);
           }}
           disabled={!editable}
           isEditable={() => lifetime.isEditable(ticket)}
@@ -698,9 +668,7 @@ function NewThreadEditor({
                 </div>
               ) : (
                 <SlowModePortProvider port={slowModePort}>
-                  {bound && !review && !accountDraft && !(board.visibility === 'protected' && !editable)
-                    ? form.control
-                    : null}
+                  {bound && !review && !(board.visibility === 'protected' && !editable) ? form.control : null}
                   <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                     initialKey={origin.idempotencyKey}
                     interactive={
@@ -738,7 +706,7 @@ function NewThreadEditor({
                       admitted &&
                       (placeId === PAGE_GLOBAL_CONTEXT || board.visibility === 'public')
                     }
-                    publishingRestricted={!!discussionSubjectIds.length || mode !== null}
+                    publishingRestricted={!!discussionSubjectIds.length || pollDraft !== null}
                     renderTitleSuggestions={
                       !review && editable && admitted
                         ? (title, focusTitle) => (
@@ -786,13 +754,14 @@ function NewThreadEditor({
                           : undefined,
                       options: review ? reviewOptions : discussionOptions,
                       subjectSuggestion,
-                      draftChoice,
+                      privateDraft,
+                      publicationReady: review || form.ready || lockedSubmissionContext.current.active,
                       delivery,
                       retainedDraft: !bound,
                       context: !bound
                         ? heading
                         : [
-                            delivery,
+                            ...(privateDraft ? [] : [delivery]),
                             heading,
                             place,
                             reference,
@@ -805,11 +774,8 @@ function NewThreadEditor({
                       recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                       admitted,
                       hasPollDraft: pollDraft !== null,
-                      classificationChanged: !accountDraft && form.changed,
-                      ...(!accountDraft && !review && placeId !== PAGE_GLOBAL_CONTEXT
-                        ? { recheckClassification: form.recheck }
-                        : {}),
-                      accountDraft,
+                      classificationChanged: form.changed,
+                      ...(!review && placeId !== PAGE_GLOBAL_CONTEXT ? { recheckClassification: form.recheck } : {}),
                     }}
                     allowEmptyBody={!review && poll !== null}
                     canSubmit={
@@ -817,7 +783,6 @@ function NewThreadEditor({
                       !choosingPlace &&
                       !ratingPending &&
                       !checkingSubject &&
-                      (review || accountDraft || form.ready || lockedSubmissionContext.current.active) &&
                       (pollDraft === null || poll !== null)
                     }
                     openingScope={publicationScope}
@@ -854,7 +819,7 @@ function NewThreadEditor({
                         'visibility' in originalContext && originalContext.visibility === 'draft'
                           ? originalContext
                           : null;
-                      if (Boolean(draft) !== accountDraft || (draft && (review || pollDraft !== null || draft.poll)))
+                      if (draft && (!privateDraft || publishingAs || draft.poll || draft.classification))
                         return { ok: false as const, reason: 'unavailable' as const };
                       const result = await startThread({
                         data: {
@@ -913,7 +878,7 @@ function NewThreadEditor({
                     }}
                     onSuccess={(thread) => {
                       if (!lifetime.isCurrent(ticket)) return;
-                      if (accountDraft) {
+                      if (thread.visibility === 'draft') {
                         window.location.assign(`/${getLocale()}/drafts`);
                         return;
                       }

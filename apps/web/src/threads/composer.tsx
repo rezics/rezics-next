@@ -1,3 +1,4 @@
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { ClockPlus } from 'lucide-react';
 import { CommentTimeLink } from './comment-time-link';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -138,6 +139,7 @@ function writingActionLabel(action: WritingAction): string {
 function WritingRequestRecovery({
   command,
   request,
+  outcomeRef,
   changed,
   submitting,
   acknowledged,
@@ -151,6 +153,7 @@ function WritingRequestRecovery({
     WritingRequest<unknown, unknown>,
     'action' | 'target' | 'destination' | 'revisionId' | 'publisher' | 'recheckClassification'
   >;
+  outcomeRef?: RefObject<HTMLElement | null>;
   changed: boolean;
   submitting: boolean;
   acknowledged: boolean;
@@ -170,6 +173,8 @@ function WritingRequestRecovery({
   }, [acknowledged]);
   return (
     <section
+      ref={outcomeRef}
+      tabIndex={-1}
       aria-labelledby={heading}
       className="mt-5 min-w-0 space-y-3 rounded-xl bg-muted/30 p-4 [overflow-wrap:anywhere]"
     >
@@ -781,12 +786,12 @@ type PostComposerProps<T, Context> = {
     subjectSuggestion?: ReactNode;
     classificationChanged?: boolean;
     recheckClassification?: () => Promise<boolean>;
-    draftChoice?: ReactNode;
+    privateDraft?: { submissionContext: Context; omitsClassification: boolean } | undefined;
+    publicationReady?: boolean;
     delivery: string;
     context: string;
     recovery: WritingScope | null;
     hasPollDraft: boolean;
-    accountDraft?: boolean;
     retainedDraft?: boolean;
     admitted: boolean;
   };
@@ -868,6 +873,7 @@ function PostComposerContent<T, Context = undefined>({
   const insertLink = useRef<((reviewed: DocumentSnapshot, label: string, href: string) => boolean) | null>(null);
   const formId = useId();
   const deliveryId = useId();
+  const draftNoteId = useId();
   const flushOnUnmount = useRef<(() => void) | null>(null);
   useLayoutEffect(() => () => flushOnUnmount.current?.(), []);
   const lifetime = useComposerLifetime();
@@ -890,8 +896,18 @@ function PostComposerContent<T, Context = undefined>({
   const initialSubmissionContext = useRef(workingContext);
   const initialReplyTarget = useRef(replyTargetId ?? null);
   const bodyRef = useRef(body);
-  const latestWorking = useRef({ title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft });
-  latestWorking.current = { title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft };
+  const latestWorking = useRef({
+    title,
+    submissionContext,
+    replyTargetId,
+    privateContext: opening?.privateDraft?.submissionContext,
+  });
+  latestWorking.current = {
+    title,
+    submissionContext,
+    replyTargetId,
+    privateContext: opening?.privateDraft?.submissionContext,
+  };
   const [snapshotPhase, setSnapshotPhase] = useState<'ready' | 'pending' | 'failed'>('ready');
   const snapshotPhaseRef = useRef(snapshotPhase);
   const publishingSnapshot = useRef(false);
@@ -933,6 +949,11 @@ function PostComposerContent<T, Context = undefined>({
   const initialUploadsStarted = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const outcomeFocus = usePageResultFocus(initialKey);
+  const outcome = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!submitting) outcomeFocus.settle(outcome.current);
+  }, [submitting, failure, acknowledged]);
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
   const [interactiveActive, setInteractiveActive] = useState(false);
@@ -1003,6 +1024,9 @@ function PostComposerContent<T, Context = undefined>({
     ? { presentation: interactive.presentation, ...(interactive.licence ? { licence: interactive.licence } : {}) }
     : {};
   const commandContext = JSON.stringify([containerId, boardId, session?.subject, session?.csrfToken]);
+  const privateDraft = publishing.author.publishingAs ? undefined : opening?.privateDraft;
+  const workingSubmission =
+    request.current?.action === 'create-draft' ? privateDraft?.submissionContext : submissionContext;
   const uncertainChanged = !replyIntent.current.canPrepare(
     {
       title,
@@ -1010,7 +1034,7 @@ function PostComposerContent<T, Context = undefined>({
       mediaIds: mediaIdsFromSources(imageSources(body)),
       ...attachment,
       ...publishing.author,
-      ...(submissionContext === undefined ? {} : { submissionContext }),
+      ...(workingSubmission === undefined ? {} : { submissionContext: workingSubmission }),
     },
     replyTargetId ?? null,
     commandContext,
@@ -1033,9 +1057,8 @@ function PostComposerContent<T, Context = undefined>({
       ? { kind: 'thread.replying', threadId: containerId, ...(replyTargetId ? { parentId: replyTargetId } : {}) }
       : null,
   );
-  const ready =
+  const writingReady =
     editorReady &&
-    (opening?.accountDraft ? interactive.canSave : interactive.canPublish) &&
     !publishing.blocked &&
     canStart &&
     canSubmit &&
@@ -1045,6 +1068,8 @@ function PostComposerContent<T, Context = undefined>({
     !draftHasMediaIssues(failure, body) &&
     !replyIntent.current.unresolved &&
     !acknowledged;
+  const ready = writingReady && interactive.canPublish && opening?.publicationReady !== false;
+  const privateReady = !!privateDraft && writingReady && interactive.canSave;
   const departureSignature = JSON.stringify([
     title,
     bodyRef.current,
@@ -1529,7 +1554,9 @@ function PostComposerContent<T, Context = undefined>({
     updatePending();
   }
 
-  async function submit(event?: FormEvent, retryOriginal = false) {
+  async function submit(event?: FormEvent, action: 'send' | 'save' | 'retry' = 'send') {
+    const retryOriginal = action === 'retry';
+    const save = action === 'save';
     if (event && event.target !== event.currentTarget) return;
     event?.preventDefault();
     if (!lifetime.current() || !canSubmit || existingReview || submittingRef.current || request.current?.acknowledged)
@@ -1541,12 +1568,12 @@ function PostComposerContent<T, Context = undefined>({
     } else {
       if (
         (interactive.active && (bodyRef.current !== body || latestWorking.current.title !== title)) ||
-        opening?.accountDraft !== latestWorking.current.accountDraft ||
+        (save && privateDraft?.submissionContext !== latestWorking.current.privateContext) ||
         replyIntent.current.unresolved ||
         pendingRef.current > 0 ||
         snapshotPhaseRef.current !== 'ready' ||
         (!hasDocumentContent(bodyRef.current) && !allowEmptyBody) ||
-        !ready
+        !(save ? privateReady : ready)
       )
         return;
       const sources = imageSources(bodyRef.current);
@@ -1554,13 +1581,15 @@ function PostComposerContent<T, Context = undefined>({
         setUploadNotice(m.thread_image_limit());
         return;
       }
+      const context = save ? privateDraft?.submissionContext : submissionContext;
+      if (save && !context) return;
       const draft = {
         title,
         body: bodyRef.current,
         mediaIds: mediaIdsFromSources(sources),
         ...attachment,
         ...publishing.author,
-        ...(submissionContext === undefined ? {} : { submissionContext }),
+        ...(context === undefined ? {} : { submissionContext: context }),
       };
       if (!replyIntent.current.canPrepare(draft, replyTargetId ?? null, commandContext)) return;
       localWriting.flush();
@@ -1570,18 +1599,18 @@ function PostComposerContent<T, Context = undefined>({
       const command = replyIntent.current.prepare(draft, replyTargetId ?? null, commandContext);
       delivery = {
         send: () => onSubmit(command),
-        recheckClassification: opening?.recheckClassification ?? recheckClassification,
+        recheckClassification: save ? undefined : (opening?.recheckClassification ?? recheckClassification),
         finish: onSuccess,
         settleWriting: (outcome) => localWriting.draft?.settle(outcome),
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
         locale,
-        action: opening?.accountDraft ? 'create-draft' : titleRequired ? 'create' : 'reply',
+        action: save ? 'create-draft' : titleRequired ? 'create' : 'reply',
         ...(publishing.name ? { publisher: publishing.name } : {}),
         target: command.parentId ?? containerId ?? boardId ?? openingScope?.placeId ?? '',
         destination: opening?.context ?? destination,
       };
-      lastAccountDraft.current = !!opening?.accountDraft;
+      lastAccountDraft.current = save;
       request.current = delivery;
       setIdempotencyKey(command.idempotencyKey);
     }
@@ -1591,7 +1620,7 @@ function PostComposerContent<T, Context = undefined>({
     submittingRef.current = true;
     replying.stop();
     replyIntent.current.settle(false);
-    writing?.cancel();
+    writing?.endPreview();
     setSubmitting(true);
     const owner = lifetime.controller.signal;
     const current = () =>
@@ -1632,6 +1661,10 @@ function PostComposerContent<T, Context = undefined>({
         });
         return;
       }
+      const workingContext =
+        original.action === 'create-draft'
+          ? latestWorking.current.privateContext
+          : latestWorking.current.submissionContext;
       const workingChanged = !replyIntent.current.canPrepare(
         {
           title: latestWorking.current.title,
@@ -1639,9 +1672,7 @@ function PostComposerContent<T, Context = undefined>({
           mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
           ...attachment,
           ...publishing.author,
-          ...(latestWorking.current.submissionContext === undefined
-            ? {}
-            : { submissionContext: latestWorking.current.submissionContext }),
+          ...(workingContext === undefined ? {} : { submissionContext: workingContext }),
         },
         latestWorking.current.replyTargetId ?? null,
         commandContext,
@@ -1766,7 +1797,16 @@ function PostComposerContent<T, Context = undefined>({
         }}
       />
     ) : null;
-  const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
+  const retryPosting = failure?.reason === 'rate-limited';
+  const saving = request.current?.action === 'create-draft';
+  const draftNote = privateDraft
+    ? [
+        interactive.active && !interactive.canSave && m.interactive_author_draft_hint(),
+        privateDraft.omitsClassification && m.thread_new_private_classification(),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
   const showWait = retryPosting && !!(openingScope?.placeId || boardId);
   const hasReplyDraft = interactive.dirty || bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
   const deliveryContext = replyDelivery && (
@@ -1793,14 +1833,13 @@ function PostComposerContent<T, Context = undefined>({
       type="submit"
       form={formId}
       aria-describedby={deliveryContext ? deliveryId : undefined}
-      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : opening?.draftChoice ? 'min-w-24 max-w-[46%] shrink-0' : 'min-w-24 flex-1 sm:flex-none'}`}
+      onClick={opening ? (event) => outcomeFocus.capture(event.currentTarget) : undefined}
+      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : privateDraft ? 'min-w-0 max-w-[45%]' : 'min-w-24 flex-1 sm:flex-none'}`}
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
-      {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-      {retryPosting
-        ? opening?.accountDraft
-          ? m.own_drafts_retry_save()
-          : m.thread_write_retry()
+      {submitting && !saving ? <Spinner aria-hidden="true" role="presentation" /> : null}
+      {retryPosting && !lastAccountDraft.current
+        ? m.thread_write_retry()
         : (opening?.delivery ?? submitLabel ?? m.thread_write_send())}
     </Button>
   );
@@ -1902,6 +1941,11 @@ function PostComposerContent<T, Context = undefined>({
                   localWriting.draft?.touch();
                   latestWorking.current.title = event.currentTarget.value;
                   setTitle(event.currentTarget.value);
+                }}
+                onKeyDown={(event) => {
+                  if (!opening || opening.review || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  editorHost.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
                 }}
                 autoComplete="off"
               />
@@ -2094,10 +2138,31 @@ function PostComposerContent<T, Context = undefined>({
             >
               {opening.reviewReminder}
               {publishing.control && <div className="min-w-0 basis-full">{publishing.control}</div>}
-              {(!publishing.author.publishingAs || publishingRestricted) && opening.draftChoice}
+              {draftNote && (
+                <p id={draftNoteId} className="min-w-0 basis-full text-xs text-muted-foreground">
+                  {draftNote}
+                </p>
+              )}
               {inspection ? (
-                <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
+                <WritingInspectionToolbar inspection={inspection} compact={privateDraft ? 'narrow' : false} />
               ) : null}
+              {privateDraft && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn(authoringActionClassName, 'min-w-0 max-w-[56%]')}
+                  aria-describedby={draftNote ? draftNoteId : undefined}
+                  title={m.thread_new_private_help()}
+                  disabled={!privateReady || submitting || pendingUploads > 0 || storageChanged}
+                  onClick={(event) => {
+                    outcomeFocus.capture(event.currentTarget);
+                    void submit(undefined, 'save');
+                  }}
+                >
+                  {submitting && saving ? <Spinner aria-hidden="true" role="presentation" /> : null}
+                  {retryPosting && lastAccountDraft.current ? m.own_drafts_retry_save() : m.thread_new_private_save()}
+                </Button>
+              )}
             </ActionBar>
           )}
         </div>
@@ -2111,8 +2176,8 @@ function PostComposerContent<T, Context = undefined>({
           {m.editor_uploading()}
         </p>
       ) : null}
-      {failure && !existingReview && !showWait ? (
-        <div className="mt-5 min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
+      {failure && !existingReview && !showWait && !(opening && replyIntent.current.unresolved) ? (
+        <section ref={outcome} tabIndex={-1} className="mt-5 min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
           {failure.existingReviewId ? (
             <ExistingReviewNotice reviewId={failure.existingReviewId} />
           ) : (
@@ -2132,21 +2197,21 @@ function PostComposerContent<T, Context = undefined>({
               failure.reason !== 'media-unavailable' &&
               failure.reason !== 'thread-locked' &&
               !replyIntent.current.unresolved &&
-              lastAccountDraft.current === !!opening?.accountDraft ? (
+              !lastAccountDraft.current ? (
                 <Button
                   type="button"
                   variant="outline"
                   className={authoringActionClassName}
-                  disabled={submitting}
-                  onClick={() => void submit(undefined, replyIntent.current.unresolved)}
+                  disabled={submitting || !ready || storageChanged}
+                  onClick={() => void submit()}
                 >
-                  {opening?.accountDraft ? m.own_drafts_retry_save() : m.thread_write_retry()}
+                  {m.thread_write_retry()}
                 </Button>
               ) : null}
               {mediaIssueList(failure.media, bodyRef.current, retryMedia, uploadAgain, removeIssueImage, checking)}
             </>
           )}
-        </div>
+        </section>
       ) : null}
       {uploadNotice ? (
         <p className="mt-5 min-w-0 [overflow-wrap:anywhere]" role="alert">
@@ -2181,12 +2246,13 @@ function PostComposerContent<T, Context = undefined>({
       )}
       {request.current && replyIntent.current.original() && (replyIntent.current.unresolved || acknowledged) ? (
         <WritingRequestRecovery
+          outcomeRef={outcome}
           command={replyIntent.current.original()!}
           request={request.current}
           changed={uncertainChanged || writingRevision.current !== request.current.workingRevision}
           submitting={submitting}
           acknowledged={Boolean(acknowledged)}
-          onRetry={() => void submit(undefined, true)}
+          onRetry={() => void submit(undefined, 'retry')}
           retryAllowed={canSubmit}
           onComplete={() => departure.requestDiscard()}
           onKeepEditing={() => {

@@ -6,7 +6,7 @@ import { loadRecordChanges } from '../../../features/catalogue/recent-subject-ch
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
-import { usePageResultFocus } from '../../use-page-result-focus';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { PersonalShelfOrigin, type ShelfOrigin } from '../personal-shelf-origin';
 import type { ShelfRow } from '../shelf-rows';
 import { revisionAfter, revisionWindow, type RevisionWindow } from './revision-window';

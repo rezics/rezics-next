@@ -351,11 +351,15 @@ export class PortableWriting {
     this.emit(initialState());
     this.source.focus();
   };
-  cancel = () => {
+  endPreview = () => {
     if (!this.current()) return;
     this.generation++;
-    this.emit({ reading: false, preview: null, error: null });
-    this.source.focus();
+    if (this.state.reading || this.state.preview || this.state.error)
+      this.emit({ reading: false, preview: null, error: null });
+  };
+  cancel = () => {
+    this.endPreview();
+    if (this.current()) this.source.focus();
   };
   /** A synchronous editor transaction invalidates a preview even before its debounced snapshot arrives. */
   changed = () => {

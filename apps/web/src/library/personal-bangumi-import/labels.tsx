@@ -5,7 +5,7 @@ import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier'
 import { ImportLabelReferences, ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { usePageResultFocus } from '../use-page-result-focus';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { m } from '../../paraglide/messages.js';
 import type {
   BangumiCommand,
