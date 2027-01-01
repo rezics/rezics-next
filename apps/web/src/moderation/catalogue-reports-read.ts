@@ -1,5 +1,5 @@
 import { readWithin } from '../kernel/read-deadline';
-import { readQueueWindow } from './queue-window';
+import { readNativeWindow } from '../search/read-native-window';
 import { triageCase, type TriageCase } from './triage-model';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
@@ -245,7 +245,7 @@ export async function readCatalogueReports(
     const kind = targetKind ?? 'subject';
     const result = await readWithin(
       (signal) =>
-        readQueueWindow(
+        readNativeWindow(
           cursor,
           signal,
           (after) =>

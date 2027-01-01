@@ -1,5 +1,5 @@
-/** The requested cursor anchors one displayed window. Never refill a page containing any rows. */
-export async function readQueueWindow<T>(
+/** One server read, deadline and authority. Keep the requested cursor as the displayed page's address. */
+export async function readNativeWindow<T>(
   anchor: string | undefined,
   signal: AbortSignal,
   read: (cursor: string | undefined) => Promise<T>,
@@ -15,7 +15,7 @@ export async function readQueueWindow<T>(
     const step = position(page);
     if (!step || step.next === null) return page;
     if (typeof step.next !== 'string' || !step.next || step.next.length > 4096 || visited.has(step.next))
-      throw new Error('Invalid moderation queue continuation');
+      throw new Error('Invalid page continuation');
     if (!step.empty || followed === 3) return page;
     cursor = step.next;
   }

@@ -1,4 +1,4 @@
-import { readQueueWindow } from '../../moderation/queue-window';
+import { readNativeWindow } from '../../search/read-native-window';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -77,7 +77,7 @@ async function assigned(
   const read = (cursor?: string) =>
     taskWindow(client, authorization, signal, { ...input, ...(cursor ? { cursor } : {}) }, viewer);
   if (input.reportId || !input.expanded) return read(input.cursor);
-  return readQueueWindow(input.cursor, signal, read, (page) =>
+  return readNativeWindow(input.cursor, signal, read, (page) =>
     page ? { empty: !page.entries.length, next: page.next } : null,
   );
 }

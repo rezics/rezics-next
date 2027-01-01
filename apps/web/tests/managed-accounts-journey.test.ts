@@ -91,6 +91,81 @@ test('management adapters use generated native paths and the current caller cred
   }
 });
 
+test('membership reads stop at current rows, a wait, a changed viewer or the fourth window without moving responsibilities', async () => {
+  const { loadManagedAccountDetail } = await import('../src/settings/adapters/accounts');
+  const requests: URLSearchParams[] = [];
+  let mode: 'current' | 'limit' | 'changed' | 'wait' | 'denied' | 'cycle' = 'current';
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: (async (input, init) => {
+      const url = new URL(new Request(input, init).url);
+      requests.push(url.searchParams);
+      if (url.pathname.endsWith('/management')) {
+        const value = detailExample(organization.id);
+        if (!url.searchParams.has('membersCursor'))
+          value.members = { state: 'ready', items: [], next: 'current holders' };
+        else if (mode === 'denied') {
+          value.members = { state: 'denied', items: [], next: null };
+          value.responsibilities = null;
+        }
+        return Response.json(value);
+      }
+      const value = inventoryExample();
+      if (mode === 'changed' && requests.length === 2) value.viewer = { state: 'current', account: automation };
+      if (mode !== 'current' || requests.length === 1)
+        value.organizations = {
+          state: 'ready',
+          items: [],
+          next: mode === 'cycle' ? 'repeated' : String(requests.length),
+        };
+      return Response.json(value, { headers: mode === 'wait' ? { 'Retry-After': '30' } : {} });
+    }) as typeof fetch,
+  });
+  for (const [scenario, count, expected] of [
+    ['current', 2, 'ready'],
+    ['limit', 4, 'ready'],
+    ['changed', 2, 'unavailable'],
+    ['wait', 1, 'ready'],
+    ['cycle', 2, 'unavailable'],
+  ] as const) {
+    mode = scenario;
+    requests.length = 0;
+    const result = await loadInventory(
+      client,
+      'Bearer viewer',
+      { operatorsCursor: 'operator page' },
+      undefined,
+      human.id,
+    );
+    expect(result.state).toBe(expected);
+    expect(requests).toHaveLength(count);
+    expect(requests.every((query) => query.get('operatorsCursor') === 'operator page')).toBe(true);
+    if (result.state === 'ready')
+      expect(result.value.organizations.next).toBe(mode === 'current' ? null : String(count));
+  }
+  mode = 'current';
+  requests.length = 0;
+  expect(await loadDetail(client, 'Bearer viewer', organization.id, {})).toMatchObject({
+    state: 'ready',
+    value: { members: detailExample(organization.id).members },
+  });
+  expect(requests.map((query) => query.get('membersCursor'))).toEqual([null, 'current holders']);
+  mode = 'denied';
+  requests.length = 0;
+  const input = { viewerId: human.id, accountId: organization.id };
+  expect(await loadManagedAccountDetail(client, 'Bearer viewer', input)).toMatchObject({
+    ok: true,
+    value: { members: { state: 'denied', items: [] }, responsibilities: null },
+  });
+  expect(requests.map((query) => query.get('membersCursor'))).toEqual([null, 'current holders']);
+  requests.length = 0;
+  await loadManagedAccountDetail(client, 'Bearer viewer', {
+    ...input,
+    section: 'responsibilities',
+    cursor: 'operator page',
+  });
+  expect(requests.map((query) => Object.fromEntries(query))).toEqual([{ operatorsCursor: 'operator page' }]);
+});
+
 test('returning from detail restores only directory coordinates and keeps them out of the target read', async () => {
   const requests: Request[] = [];
   const client = createKernelClient('https://kernel.example.test', {
@@ -321,5 +396,6 @@ test('an organization owner needs the exact native management action on that org
     [{ ...entry, operationId: 'auth.operator.transfer' }],
     [{ ...entry, resource: { id: human.id, route: 0 } }],
     [{ ...entry, resource: { id: organization.id, route: 1 } }],
-  ]) expect(project(operations).state).not.toBe('available');
+  ])
+    expect(project(operations).state).not.toBe('available');
 });

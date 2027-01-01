@@ -1,5 +1,5 @@
 import { withVerificationDeadline } from '../../account-verification/deadline';
-import { readQueueWindow } from '../queue-window';
+import { readNativeWindow } from '../../search/read-native-window';
 import { triageCase, type Triage, type TriageFilter } from '../triage-model';
 import { reportRuleFields, type ReportRule } from '../report-rule';
 import type { QueryClient } from '@tanstack/react-query';
@@ -459,15 +459,15 @@ function displayedQueue(source: InstalledQueueSource, signal: AbortSignal): Inst
   return {
     ...source,
     boardReports: (board, cursor, selection) =>
-      readQueueWindow(cursor, signal, (next) => source.boardReports(board, next, selection), reportPosition),
+      readNativeWindow(cursor, signal, (next) => source.boardReports(board, next, selection), reportPosition),
     containerReports: (target, cursor, selection) =>
-      readQueueWindow(cursor, signal, (next) => source.containerReports(target, next, selection), reportPosition),
+      readNativeWindow(cursor, signal, (next) => source.containerReports(target, next, selection), reportPosition),
     catalogueReports: (cursor, selection) =>
-      readQueueWindow(cursor, signal, (next) => source.catalogueReports(next, selection), reportPosition),
+      readNativeWindow(cursor, signal, (next) => source.catalogueReports(next, selection), reportPosition),
     boardAppeals: (board, cursor, inspect, kind) =>
       inspect
         ? source.boardAppeals(board, cursor, inspect, kind)
-        : readQueueWindow(
+        : readNativeWindow(
             cursor,
             signal,
             (next) => source.boardAppeals(board, next, undefined, kind),
