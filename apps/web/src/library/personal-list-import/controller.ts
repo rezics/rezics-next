@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import {
   freezeVndbCommand,
   newVndbKey,
@@ -37,6 +38,7 @@ export type VndbEffect = {
 export type VndbJourneySnapshot = {
   stage: VndbStage;
   busy: boolean;
+  stopping?: boolean;
   notice: VndbNotice;
   cleanupPending: boolean;
   replacementPending: boolean;
@@ -234,7 +236,11 @@ function isScoreDecision(value: VndbReviewResult): value is VndbScoreDecision {
   return 'action' in value && (value.action === 'vote' || value.action === 'clear');
 }
 
-export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
+export function createVndbJourney(input: {
+  port: VndbPort;
+  visit: VndbVisit;
+  onProgress?: (state: VndbJourneySnapshot) => void;
+}) {
   const { port, visit } = input;
   const sender = { subject: visit.subject, csrfToken: visit.csrfToken };
   let stage: VndbStage = 'upload';
@@ -265,6 +271,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   let cancelled = false;
   let stopped: 'cancelled' | 'deadline' | null = null;
   let stopApply = false;
+  let continuation: AbortController | undefined;
   let applying = 0;
   let sourceXML: string | null = null;
   let sourceVisible = false;
@@ -358,7 +365,8 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     const selectedEffects = unappliedEffects(selection(), outcomes).length;
     return {
       stage,
-      busy: live() && pending > 0,
+      busy: live() && (pending > 0 || stage === 'applying'),
+      stopping: stopApply && pending > 0,
       notice,
       cleanupPending: cleanupCommand !== null,
       replacementPending: pendingPreview !== null,
@@ -392,6 +400,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   }
 
   function clearForReplacement(nextUploadId?: string): void {
+    continuation?.abort();
     if (nextUploadId !== uploadId) {
       withdrawnStates.clear();
       withdrawnScores.clear();
@@ -765,17 +774,16 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
       if (live()) stage = 'results';
       return false;
     }
-    const expected = new Set(
-      command.body.rows.flatMap((row) => [
-        ...(row.reviewId ? [effectKey(row.ordinal, row.reviewId, 'entry-state')] : []),
-        ...(row.scoreReviewId ? [effectKey(row.ordinal, row.scoreReviewId, 'score')] : []),
-      ]),
-    );
+    const expected = command.body.rows.flatMap((row) => [
+      ...(row.reviewId ? [effectKey(row.ordinal, row.reviewId, 'entry-state')] : []),
+      ...(row.scoreReviewId ? [effectKey(row.ordinal, row.scoreReviewId, 'score')] : []),
+    ]);
     const received = response.value.outcomes.map(outcomeKey);
     if (
       response.value.uploadId !== command.uploadId ||
       new Set(received).size !== received.length ||
-      received.some((key) => !expected.has(key))
+      received.some((key, index) => expected[index] !== key) ||
+      (!response.value.stopped && received.length !== expected.length)
     ) {
       unknown = command;
       notice = { kind: 'unknown', command };
@@ -791,40 +799,75 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
       outcomes.set(outcomeKey(receipt), receipt);
     }
     stopped = response.value.stopped;
-    if (stopped) {
-      cancelled = stopped === 'cancelled';
+    if (stopped === 'cancelled') {
+      cancelled = true;
+      stopApply = true;
+      retirePrivateReview();
       stage = 'results';
-      if (cancelled) {
-        stopApply = true;
-        retirePrivateReview();
-      }
       return false;
     }
-    const complete = response.value.outcomes.length === expected.size;
-    if (!complete) {
-      const held = { kind: 'unknown' as const, command };
-      unknown = command;
-      notice = held;
-      stage = 'results';
-      return false;
+    const settled = response.value.outcomes.every(
+      ({ status }) => status === 'applied' || status === 'skipped' || status === 'unsupported',
+    );
+    if (stopped === 'deadline') {
+      // Kernel stops between effects. Only a positive, ordered prefix can advance
+      // the frozen review. A deadline with no progress stays a deliberate Resume.
+      if (!settled || !received.length || stopApply || unknown || sourceRetired) {
+        stage = 'results';
+        return false;
+      }
+      advanceDeadline();
+      return true;
     }
     applyQueue.shift();
     currentApply = applyQueue[0] ?? null;
-    return true;
+    return settled;
+  }
+
+  function advanceDeadline() {
+    const remaining = pendingBatch().map(effectRow);
+    if (remaining.length && currentApply)
+      applyQueue[0] = freezeVndbCommand({ ...currentApply, body: { rows: remaining } });
+    else applyQueue.shift();
+    currentApply = applyQueue[0] ?? null;
+    stopped = null;
   }
 
   async function continueApply(retryCommand?: Extract<VndbCommand, { kind: 'apply' }>): Promise<VndbJourneySnapshot> {
     if (!live() || (stopApply && !retryCommand)) return snapshot();
-    if (retryCommand) {
-      const done = await applyBatch(retryCommand, true);
-      if (!done) return snapshot();
+    const ticket = generation;
+    let retry = retryCommand;
+    while ((retry || applyQueue.length) && live() && (!stopApply || retry)) {
+      const command = retry ?? applyQueue[0]!;
+      stage = 'applying';
+      const pendingBatchResponse = applyBatch(command, !!retry);
+      input.onProgress?.(snapshot());
+      const done = await pendingBatchResponse;
+      retry = undefined;
+      if (!done || !applyQueue.length || ticket !== generation || !live() || stopApply || unknown || sourceRetired)
+        break;
+      const wait = new AbortController();
+      continuation = wait;
+      input.onProgress?.(snapshot());
+      try {
+        await nextVisibleRead(AbortSignal.any([wait.signal, visit.controller.signal]));
+      } catch {
+        break;
+      } finally {
+        if (continuation === wait) continuation = undefined;
+      }
+      if (
+        wait.signal.aborted ||
+        ticket !== generation ||
+        !live() ||
+        visit.controller.signal.aborted ||
+        unknown ||
+        sourceRetired ||
+        cancelled
+      )
+        break;
     }
-    while (applyQueue.length && live() && !stopApply) {
-      const command = applyQueue[0]!;
-      const done = await applyBatch(command);
-      if (!done) break;
-    }
-    if (live() && !unknown) stage = 'results';
+    if (ticket === generation && live() && stage === 'applying') stage = 'results';
     return snapshot();
   }
 
@@ -872,7 +915,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     if (command.kind === 'cancel') {
       const response = await run(command, () => port.cancel(command), { retry: true, concurrent: true });
       if (response?.kind === 'cancelled') {
-        const inFlight = stage === 'applying' ? currentApply : null;
+        const inFlight = applying > 0 ? currentApply : null;
         generation += 1;
         cancelled = true;
         stopped = 'cancelled';
@@ -905,13 +948,8 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
       pending > 0
     )
       return snapshot();
-    // A deadline acknowledges a prefix. Keep the remaining confirmed IDs and all later batches in order.
-    const remaining = pendingBatch().map(effectRow);
-    if (remaining.length) applyQueue[0] = freezeVndbCommand({ ...currentApply, body: { rows: remaining } });
-    else applyQueue.shift();
-    currentApply = applyQueue[0] ?? null;
+    advanceDeadline();
     stopApply = false;
-    stopped = null;
     stage = 'applying';
     return continueApply();
   }
@@ -919,10 +957,11 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   async function cancelAdmission(): Promise<VndbJourneySnapshot> {
     if (!uploadId || !live() || sourceRetired || unknown || (pending > 0 && stage !== 'applying')) return snapshot();
     stopApply = true;
+    continuation?.abort();
     const command: Extract<VndbCommand, { kind: 'cancel' }> = { kind: 'cancel', uploadId, key: newVndbKey() };
     const response = await run(command, () => port.cancel(command), { concurrent: true });
     if (response?.kind === 'cancelled' && live()) {
-      const inFlight = stage === 'applying' ? currentApply : null;
+      const inFlight = applying > 0 ? currentApply : null;
       generation += 1;
       cancelled = true;
       stopped = 'cancelled';

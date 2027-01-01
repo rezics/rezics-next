@@ -5,10 +5,10 @@ import { storyAccountId } from './identities';
 export const retainedVndbId = '00000000-0000-4000-8000-000000000249';
 const path = `/v1/libraryImports/vndb/${retainedVndbId}`;
 const missing = { status: 404, code: 'not_found' };
-let retained: { owner: string; page: VndbPage; batches: VndbApplyRow[][] } | undefined;
+let retained: { owner: string; page: VndbPage; pause: boolean; batches: VndbApplyRow[][] } | undefined;
 
-export function prepareRetainedVndb(owner: string, page: VndbPage) {
-  const visit = { owner, page: structuredClone(page), batches: [] };
+export function prepareRetainedVndb(owner: string, page: VndbPage, pause = false) {
+  const visit = { owner, pause, page: structuredClone(page), batches: [] };
   retained = visit;
   return () => {
     if (retained === visit) retained = undefined;
@@ -39,7 +39,9 @@ export const routes: FakeRoute[] = [
       if (storyAccountId() !== visit.owner) return missing;
       const { rows } = (await request.json()) as { rows: VndbApplyRow[] };
       const deadline = visit.batches.length === 0 && rows.length > 1;
+      const pause = visit.pause && visit.batches.length === 1;
       visit.batches.push(rows);
+      if (pause) return { status: 200, uploadId: retainedVndbId, outcomes: [], stopped: 'deadline' };
       const outcomes: VndbApplyResult['outcomes'] = [];
       for (const { ordinal, reviewId, scoreReviewId } of rows) {
         const row = visit.page.rows[ordinal];
