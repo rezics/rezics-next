@@ -34,6 +34,16 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
         return { ok: false, reason: 'unavailable' };
       if (scenario === 'current-refresh' && recovery.generation === 0 && address.stream === 'in:schema:location')
         return { ok: false, reason: 'stale' };
+      if (scenario === 'returned-occurrence') {
+        // A return must open the exact occurrence. Forward navigation later crosses an empty page.
+        const sparse = 'opaque:music-location/events/sparse';
+        const page = await fixture.read(address.cursor === sparse ? { ...address, cursor: undefined } : address);
+        if (page.ok && page.next)
+          return address.cursor === sparse ? { ...page, rows: [], session: 'after-empty' } : { ...page, next: sparse };
+        if (address.cursor && address.session && address.session !== 'after-empty')
+          return { ok: false, reason: 'invalid' };
+        return page;
+      }
       return fixture.read(address);
     },
     [fixture, scenario, recovery.generation],
@@ -147,6 +157,8 @@ export const RevisitWithPreviousPage: Story = {
     await expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
     await expect(canvas.queryByText(m.music_location_restored())).toBeNull();
     await expect(canvas.queryByRole('link', { name: 'Winter recital' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('previous') }));
+    await expect(await canvas.findByRole('link', { name: 'Harbour concert' })).toBeVisible();
   },
 };
 export const AdmittedEvent: Story = { args: { scenario: 'admitted-event' } };

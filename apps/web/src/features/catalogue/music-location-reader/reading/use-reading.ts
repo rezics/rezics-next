@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readSparseWindows } from '../../../../search/read-sparse-windows';
 import type { MusicLocationAddress, MusicLocationRead, MusicLocationTransport } from '../model';
 import { accept, previousAddress, streamStart, type Navigation, type Request } from './navigation';
 
@@ -13,6 +14,8 @@ type State = {
   refreshFailed: boolean;
   restoredUnavailable: boolean;
 };
+const emptyNext = (page: MusicLocationRead) =>
+  page.ok && page.stream && page.caughtUp && !page.rows.length ? page.next : null;
 const emptyNavigation = (): Navigation => ({ trail: [], evicted: false });
 
 export function useMusicLocationReading(input: {
@@ -20,6 +23,7 @@ export function useMusicLocationReading(input: {
   initial?: MusicLocationRead | undefined;
   restoreStream?: string | undefined;
   restoreCursor?: string | undefined;
+  exactReturn?: boolean;
   transport: MusicLocationTransport;
   current: () => boolean;
   refresh?: ((stream?: string) => Promise<void>) | undefined;
@@ -49,12 +53,13 @@ export function useMusicLocationReading(input: {
   const mounted = useRef(false);
   const dispatching = useRef(false);
   const sequence = useRef(0);
+  const active = useRef<AbortController | null>(null);
   const update = (value: State) => {
     live.current = value;
     setState(value);
   };
 
-  const read = async (request: Request) => {
+  const read = async (request: Request, seed?: MusicLocationRead) => {
     if (!mounted.current || !input.current() || dispatching.current || live.current.refreshing) return;
     dispatching.current = true;
     const turn = ++sequence.current;
@@ -69,13 +74,41 @@ export function useMusicLocationReading(input: {
       busy: true,
       refreshFailed: false,
     });
+    const controller = new AbortController();
+    active.current = controller;
+    const current = () => mounted.current && input.current() && sequence.current === turn;
+    const first = request.first ?? !request.address.cursor;
+    const exact = request.intent === 'previous' || (request.intent === 'open' && input.exactReturn);
+    let address = request.address;
+    let stream = address.stream;
+    let session = address.session;
     let result: MusicLocationRead;
     try {
-      result = await input.transport(request.address);
+      const batch = await readSparseWindows<MusicLocationRead>({
+        signal: controller.signal,
+        current,
+        cursor: address.cursor ?? null,
+        prior: request.intent === 'more' ? before.navigation.trail.map((entry) => entry.cursor) : [],
+        read: async (cursor) => {
+          address = { ...request.address, stream, session, cursor: cursor ?? undefined };
+          const page = seed ?? (await input.transport(address));
+          seed = undefined;
+          if (page.ok) {
+            if (stream && page.stream?.key !== stream) return { ok: false, reason: 'stale' };
+            stream = page.stream?.key;
+            session = page.session ?? session;
+          }
+          return page;
+        },
+        next: (page) => (exact ? null : emptyNext(page)),
+      });
+      result = batch.reason === 'cycle' ? { ok: false, reason: 'stale' } : batch.value;
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
-    if (!mounted.current || !input.current() || sequence.current !== turn) return;
+    if (!current()) return;
+    active.current = null;
+    request = { ...request, address, first };
     dispatching.current = false;
     const pending = live.current;
     if (result.ok) {
@@ -94,6 +127,7 @@ export function useMusicLocationReading(input: {
         // Only an unavailable dependency permits the last admitted page to remain readable.
         navigation: result.reason === 'unavailable' ? pending.navigation : emptyNavigation(),
         failure: result,
+        requested: request,
         busy: false,
         restoredUnavailable: pending.restoredUnavailable || (result.reason === 'invalid' && !!input.restoreStream),
       });
@@ -102,9 +136,13 @@ export function useMusicLocationReading(input: {
 
   useEffect(() => {
     mounted.current = true;
-    if (!input.initial && live.current.requested) void read(live.current.requested);
+    if (!input.initial && state.requested) void read(state.requested);
+    if (input.initial && !input.exactReturn && emptyNext(input.initial) && state.navigation.accepted) {
+      void read({ address: state.navigation.accepted.address, intent: 'open' }, input.initial);
+    }
     return () => {
       mounted.current = false;
+      active.current?.abort();
       dispatching.current = false;
       sequence.current++;
       // Drop native sessions and addresses together. No visit cache can revive A after A/B/A.

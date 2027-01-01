@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { mapPicker } from '../../search/picker-suggestions';
 import { CatalogueNameFields } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
@@ -657,17 +658,17 @@ function RecipeEditorLive({
       return false;
     }
   }
-  async function retryRead() {
+  async function retryRead(automatic = false) {
     if (!lifetime.active() || !isReadEpochCurrent(readEpoch) || running.current) return;
     // Only this deliberate recovery owns focus; internal reviews and readbacks do not.
-    readFocus.current = { epoch: readEpochRef.current + 1, active: lifetime.active };
+    if (!automatic) readFocus.current = { epoch: readEpochRef.current + 1, active: lifetime.active };
     running.current = true;
     setBusy(true);
     try {
       const refreshed = await refreshCurrentDefinitions(readEpoch);
       if (!lifetime.active()) return;
       if (refreshed) {
-        if (failure?.refreshDefinitions) setFailure(undefined);
+        if (failure?.refreshDefinitions) setFailure({ ...failure, refreshDefinitions: false });
         setRows((previous) =>
           previous.map((row) =>
             !row.uncertain &&
@@ -685,21 +686,25 @@ function RecipeEditorLive({
       running.current = false;
     }
   }
-  async function reviewCurrentDefinitions() {
-    if (!lifetime.active() || !isReadEpochCurrent(readEpoch) || running.current) return;
-    running.current = true;
-    setBusy(true);
-    try {
-      if (await refreshCurrentDefinitions(readEpoch)) {
-        if (!lifetime.active()) return;
-        setFailure(undefined);
-      }
-    } finally {
-      if (!lifetime.active()) return;
-      setBusy(false);
-      running.current = false;
-    }
-  }
+  // One shared read covers every rejected row. Never retire an uncertain or still-running command.
+  const outdated = failure?.refreshDefinitions
+    ? failure
+    : rows.find(
+        ({ result, uncertain }) =>
+          !uncertain && result && !result.ok && (result.reason === 'stale' || result.refreshDefinitions),
+      )?.result;
+  useVisibleRead(
+    outdated,
+    outdated &&
+      read &&
+      session === 'signed-in' &&
+      !pending.current &&
+      !busy &&
+      !rows.some((row) => row.command && !row.result)
+      ? 0
+      : null,
+    () => void retryRead(true),
+  );
   function preparedCreateDraft() {
     if (!read) return;
     const draft = recipeDraft(
@@ -1583,16 +1588,6 @@ function RecipeEditorLive({
                         {m.catalogue_create_review_new({}, o)}
                       </Button>
                     )}
-                    {failure.refreshDefinitions && (
-                      <Button
-                        className={recipeActionClassName}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void reviewCurrentDefinitions()}
-                      >
-                        {m.catalogue_create_review_new({}, o)}
-                      </Button>
-                    )}
                   </div>
                 )}
                 {createReview && draftRead && (
@@ -2319,11 +2314,9 @@ function RecipeFieldLive({
           <div data-content-item-slot="actions" className="flex min-w-0 flex-wrap gap-3">
             {result &&
               !result.ok &&
-              (!row.uncertain || result.refreshDefinitions === true) &&
-              (result.refreshDefinitions === true ||
-                result.reason === 'stale' ||
-                result.reason === 'invalid' ||
-                result.reason === 'denied') && (
+              (row.uncertain
+                ? result.refreshDefinitions === true
+                : !result.refreshDefinitions && (result.reason === 'invalid' || result.reason === 'denied')) && (
                 <Button
                   className={recipeActionClassName}
                   type="button"

@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { platformRegistry, validateProfile, type CompositionDocument, type View } from '@rezics/composition';
@@ -624,6 +625,8 @@ function AdmittedPresentationViewEditor({
   localeRef.current = locale;
   const transportRef = useRef(transport);
   transportRef.current = transport;
+  const reviewedHead = useRef<CurationRead | null>(null);
+  const checkedResult = useRef(publication.getSnapshot().result);
   const adviceContext = useRef({ reader, locale, epoch, source: transport });
   useLayoutEffect(() => {
     const previous = adviceContext.current;
@@ -640,6 +643,8 @@ function AdmittedPresentationViewEditor({
         setLoadingProfile(false);
       }
       adviceSequence.current += 1;
+      reviewedHead.current = null;
+      checkedResult.current = publication.getSnapshot().result;
       setAdviceLease(null);
       setAdviceFailure(null);
       setAdviceRefreshing(false);
@@ -679,7 +684,20 @@ function AdmittedPresentationViewEditor({
     current.ok &&
     publicationState.active !== null &&
     (publicationState.active.digest !== current.digest || publicationState.active.head !== current.head);
+  // The reviewed active head and a confirmed publication both retire the old advice.
+  // Retried commands can lose their acknowledgement or authority, just like the first send.
+  const result = publicationState.result;
+  const adviceReceipt =
+    current === reviewedHead.current
+      ? current
+      : result &&
+          result !== checkedResult.current &&
+          !result.ok &&
+          (result.reason === 'forbidden' || (result.reason === 'unavailable' && result.outcome === 'unknown'))
+        ? result
+        : null;
   const adviceMatchesCurrent =
+    !adviceReceipt &&
     current.ok &&
     !observedHeadConflict &&
     adviceLease?.reader === reader &&
@@ -937,6 +955,9 @@ function AdmittedPresentationViewEditor({
       !canDispatchCurationRead(waitRef.current, waitOwner)
     )
       return;
+    reviewedHead.current = null;
+    checkedResult.current = result;
+    if (adviceReceipt) setOwned(setAdviceLease, null);
     const request = ++adviceSequence.current;
     const expected = { reader, locale: localeRef.current, digest: current.digest, head: current.head };
     const invocationTransport = transport;
@@ -1001,6 +1022,12 @@ function AdmittedPresentationViewEditor({
         setOwned(setAdviceRefreshing, false);
     }
   }
+
+  useVisibleRead(
+    adviceReceipt,
+    adviceReceipt && current.ok && !busy && !waiting && !adviceRefreshing && visit ? 0 : null,
+    () => void refreshAdvice(),
+  );
 
   function change(data: PageEditorData) {
     if (!isCurrent() || !draft || inFlight.current) return;
@@ -1101,7 +1128,10 @@ function AdmittedPresentationViewEditor({
   function published(confirmation: PublicationConfirmation) {
     if (!isCurrent() || confirmation.intent.reader !== reader) return;
     const saved = { reader, profile: confirmation.intent.profile, ...confirmation.result };
+    reviewedHead.current = saved;
     setOwned(setCurrent, saved);
+    setOwned(setAdviceLease, null);
+    setOwned(setAdviceFailure, null);
     setOwned(setDraft, (value) => value && confirmPresentationDraft(value, confirmation));
     setOwned(setCorrection, null);
     setOwned(setMessage, '');
@@ -1134,22 +1164,7 @@ function AdmittedPresentationViewEditor({
     const confirmation = invalidPublication
       ? await currentVisit.replaceInvalid(profile, draft.saved.head, commandAdvice)
       : await currentVisit.start(profile, draft.saved.head, commandAdvice);
-    if (isCurrent() && currentVisit.isCurrent()) {
-      if (confirmation) {
-        published(confirmation);
-        setOwned(setAdviceLease, null);
-        setOwned(setAdviceFailure, null);
-      } else {
-        const result = publication.getSnapshot().result;
-        if (
-          result?.ok === false &&
-          (result.reason === 'forbidden' ||
-            result.reason === 'stale' ||
-            (result.reason === 'unavailable' && result.outcome === 'unknown'))
-        )
-          void refreshAdvice();
-      }
-    }
+    if (confirmation && isCurrent() && currentVisit.isCurrent()) published(confirmation);
   }
 
   const activeRemoval =
@@ -1309,7 +1324,9 @@ function AdmittedPresentationViewEditor({
             const active = publicationState.active;
             if (!active) return;
             const reviewed = { ...active };
+            reviewedHead.current = reviewed;
             setOwned(setCurrent, reviewed);
+            setOwned(setAdviceLease, null);
             setOwned(setAdviceFailure, (value) => (value?.reason === 'stale' ? null : value));
             setOwned(setDraft, (value) => value && reviewPresentationDraft(value, reviewed, choice));
             if (choice === 'discard') setOwned(setGeneration, (value) => value + 1);

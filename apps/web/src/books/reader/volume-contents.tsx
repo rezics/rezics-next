@@ -74,7 +74,12 @@ export function VolumeContents({
               <bdi>{title}</bdi>
             </a>
           </ContentItemHeading>
-          <ListRowControl className="w-full">
+          <ListRowControl className="flex w-full items-center gap-2">
+            {position && (
+              <span id={panel + '-position'} className="me-auto min-w-0 text-sm text-muted-foreground tabular-nums">
+                {position}
+              </span>
+            )}
             <Button
               variant="ghost"
               ref={buttonRef}
@@ -83,15 +88,10 @@ export function VolumeContents({
               aria-label={chapters + ' · ' + title}
               aria-controls={panel}
               aria-describedby={position ? panel + '-position' : undefined}
-              className="ui-control-sm w-full justify-start gap-2 px-0 text-start whitespace-normal"
+              className="ui-control-sm static justify-start gap-2 px-0 text-start whitespace-normal after:absolute after:inset-0"
               onClick={toggle}
               onKeyDown={(event) => contentsBranchKeyDown(event, open, toggle)}
             >
-              {position && (
-                <span id={panel + '-position'} className="me-auto min-w-0 text-muted-foreground tabular-nums">
-                  {position}
-                </span>
-              )}
               {chapters}
               <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
             </Button>

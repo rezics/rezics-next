@@ -202,6 +202,8 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await deleteZone(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.zones_owner_conflict());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.zones_owner_trash_action() })).toBeEnabled());
+    expect(canvas.queryByRole('button', { name: m.zones_owner_retry() })).toBeNull();
     expect(canvas.getByRole('link', { name: m.zones_owner_open() })).toBeVisible();
   },
 };

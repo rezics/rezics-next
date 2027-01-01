@@ -1,11 +1,15 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useId, useState } from 'react';
+import { createContext, useContext, useId, useState, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { browserSessionOwner } from '../../session/browser-state';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import { subjectPageRealm } from '../../features/pages/subject-page-summary';
 import { profileRelationWindows, type ProfileRelationWindow } from '../../features/pages/profile-relation-windows';
 import { m } from '../../paraglide/messages.js';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 
+export const NativeContentsActive = createContext(true);
 export const NativeContentsContext = createContext<SubjectPageData | undefined>(undefined);
 
 async function nextWindow(
@@ -14,9 +18,11 @@ async function nextWindow(
   locale: string,
   current: ProfileRelationWindow,
   cursor: string,
+  signal: AbortSignal,
 ) {
   if (!source.subject) return;
   const { subjectViewPagesQuery } = await import('../../features/pages/subject-queries');
+  signal.throwIfAborted();
   const result = await client.fetchQuery({
     ...subjectViewPagesQuery(
       source.subject,
@@ -65,6 +71,10 @@ type Expansion = {
   source: SubjectPageData['reads'] | undefined;
   scope: string;
   extra: ProfileRelationWindow[];
+  requestedLimit?: number | undefined;
+  skipped?: string | null | undefined;
+  history?: CursorHistory | undefined;
+  remaining: number;
   limit: number;
   status: 'idle' | 'pending' | 'failed';
 };
@@ -86,7 +96,33 @@ export function useNativeContents<Row>({
   const listId = useId();
   const source = useContext(NativeContentsContext);
   const client = useContext(QueryClientContext);
-  const scope = JSON.stringify([locale, native?.node, native?.property, native?.direction, native?.cursor]);
+  const visible = useContext(NativeContentsActive);
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  const scope = JSON.stringify([
+    owner.revision,
+    source?.subject,
+    source?.context?.id,
+    source?.catalogue?.digest,
+    source?.requestedReader,
+    source?.requestedBoard,
+    locale,
+    native?.node,
+    native?.property,
+    native?.direction,
+    native?.cursor,
+  ]);
+  const active = useRef<AbortController | null>(null);
+  useLayoutEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+    },
+    [scope, source?.reads, client],
+  );
   const [expanded, setExpanded] = useState<Expansion>();
   const state: Expansion =
     expanded && expanded.source === source?.reads && expanded.scope === scope
@@ -95,6 +131,7 @@ export function useNativeContents<Row>({
           source: source?.reads,
           scope,
           extra: [],
+          remaining: !native?.cursor && native?.caughtUp !== false ? 3 : 0,
           limit: Math.max(contentsPreviewSize, revealIndex + 1),
           status: 'idle',
         };
@@ -107,31 +144,66 @@ export function useNativeContents<Row>({
     entries.push(...batch.map((row) => ({ row, cursor: window.cursor })));
     last = window;
   }
-  const cursor = inline && last?.status === 200 && last.valid ? last.next : undefined;
-  const more = async () => {
-    const limit = Math.min(state.limit, entries.length) + contentsPreviewSize;
+  const offered = state.skipped === undefined ? last?.next : state.skipped;
+  const cursor =
+    inline &&
+    last?.status === 200 &&
+    last.valid &&
+    offered &&
+    offered !== native?.cursor &&
+    !seenCursor(state.history, offered)
+      ? offered
+      : undefined;
+  async function more(automatic = false) {
+    if (active.current || !visible || owner !== browserSessionOwner.getSnapshot()) return;
+    const limit = state.requestedLimit ?? Math.min(state.limit, entries.length) + contentsPreviewSize;
     if (limit <= entries.length || !source || !client || !last || !cursor) {
-      setExpanded({ ...state, limit });
+      setExpanded({ ...state, limit, remaining: 0, requestedLimit: undefined });
       return;
     }
-    const pending = { ...state, status: 'pending' as const };
+    const controller = new AbortController();
+    active.current = controller;
+    const pending = {
+      ...state,
+      requestedLimit: limit,
+      status: 'pending' as const,
+    };
     setExpanded(pending);
-    const next = await nextWindow(client, source, locale, last, cursor).catch(() => undefined);
-    const visited = [native, ...state.extra];
-    if (
-      !next ||
-      (next.next && (next.next === cursor || visited.some((page) => page?.cursor === next.next))) ||
-      !project(next)
-    ) {
-      setExpanded((current) => (current === pending ? { ...state, status: 'failed' } : current));
+    const next = await nextWindow(client, source, locale, last, cursor, controller.signal).catch(() => undefined);
+    if (controller.signal.aborted || owner !== browserSessionOwner.getSnapshot()) return;
+    active.current = null;
+    const batch = next && project(next);
+    if (!next || !batch) {
+      setExpanded((current) => (current === pending ? { ...pending, status: 'failed', remaining: 0 } : current));
       return;
     }
+    // Keep no empty response bodies. A failed read can retry the exact cursor,
+    // and collapsing must not send a reader back to a skipped empty first page.
     setExpanded((current) =>
-      current === pending ? { ...state, limit, extra: [...state.extra, next], status: 'idle' } : current,
+      current !== pending
+        ? current
+        : {
+            ...state,
+            limit: batch.length ? limit : Math.min(limit, entries.length),
+            requestedLimit: batch.length ? undefined : limit,
+            extra: batch.length ? [...state.extra, next] : state.extra,
+            skipped: batch.length ? undefined : (next.next ?? null),
+            history: rememberCursor(state.history, cursor),
+            remaining: batch.length || next.caughtUp === false ? 0 : (automatic ? state.remaining : 4) - 1,
+            status: 'idle',
+          },
     );
-  };
+  }
+  const follow =
+    visible &&
+    cursor &&
+    state.status === 'idle' &&
+    state.remaining > 0 &&
+    (state.skipped !== undefined || !entries.length);
+  useVisibleRead(cursor, follow ? 0 : null, () => void more(true));
   return {
     inline,
+    exhausted: inline && !entries.length && !cursor && state.skipped === null,
     listId,
     rows: native ? entries.slice(0, state.limit) : entries,
     footer: native && (
@@ -145,11 +217,22 @@ export function useNativeContents<Row>({
           slot="native-contents-disclosure"
           locale={locale}
           controls={entries.length ? listId : undefined}
-          pending={state.status === 'pending'}
-          onMore={state.limit < entries.length || cursor ? more : undefined}
+          pending={!visible || state.status === 'pending'}
+          onMore={state.limit < entries.length || cursor ? () => void more() : undefined}
           onLess={
-            state.limit > contentsPreviewSize || state.extra.length
-              ? () => setExpanded({ ...state, limit: contentsPreviewSize, extra: [], status: 'idle' })
+            (state.limit > contentsPreviewSize && entries.length > contentsPreviewSize) ||
+            state.extra.length > (rows.length ? 0 : 1)
+              ? () =>
+                  setExpanded({
+                    ...state,
+                    limit: contentsPreviewSize,
+                    requestedLimit: undefined,
+                    extra: rows.length ? [] : state.extra.slice(0, 1),
+                    status: 'idle',
+                    remaining: 0,
+                    history: undefined,
+                    skipped: undefined,
+                  })
               : undefined
           }
         />

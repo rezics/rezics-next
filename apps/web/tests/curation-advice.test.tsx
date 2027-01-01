@@ -267,8 +267,7 @@ test('mounted advice controls stay independent; failed refresh keeps the draft a
     await settle(() => host.textContent?.includes(m.curation_unknown()) === true);
     const originalKey = publishKeys.at(-1);
     expect(originalKey).toBeTruthy();
-    await act(async () => button(m.curation_advice_refresh()).click());
-    await settle(() => host.textContent?.includes(m.curation_advice_heading()) === true);
+    await settle(() => !button(m.curation_retry_original()).disabled);
     expect(host.textContent).toContain(m.curation_unknown());
     expect(host.textContent).not.toContain(m.presentation_editor_published());
     await act(async () => button(m.curation_retry_original()).click());

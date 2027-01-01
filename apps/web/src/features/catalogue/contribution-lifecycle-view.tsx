@@ -2,6 +2,7 @@ import { fallbackFieldName } from './field-name';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -90,6 +91,7 @@ function ContributionLifecycleLive({
   const [confirmation, setConfirmation] = useState<{ operation: ContributionCommand['operation'] } | null>(null);
   const [failure, setFailure] = useState<ContributionFailure['reason']>();
   const [current, setCurrent] = useState<ContributionAvailability>();
+  const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef<ContributionCommand | null>(null);
   const running = useRef(false);
@@ -217,6 +219,7 @@ function ContributionLifecycleLive({
         if (result.reason === 'expired' || result.reason === 'denied') terminal.current = result.reason;
         if (result.reason === 'expired') setState('expired');
         if (result.reason === 'conflict') {
+          setConflict(true);
           observe({ subject: 'unavailable', candidate: 'unconfirmed', selected: null });
         }
         if (result.reason === 'denied') {
@@ -245,10 +248,11 @@ function ContributionLifecycleLive({
     }
   }
 
-  async function refresh() {
+  async function refresh(afterConflict = false) {
     if (!lifetime.active()) return;
     if (running.current || pending.current) return;
-    resultFocus.cancel();
+    setConflict(false);
+    if (!afterConflict) resultFocus.cancel();
     running.current = true;
     onVisibilityChange?.(false);
     setBusy(true);
@@ -258,6 +262,8 @@ function ContributionLifecycleLive({
       const next = await transport.read({ ...address, ...(session.current ? { session: session.current } : {}) });
       if (!lifetime.active()) return;
       observe(next);
+      // A new observation can offer another confirmation, never settle a rejected change.
+      if (afterConflict) setFailure('conflict');
     } catch {
       if (!lifetime.active()) return;
       observe({ subject: 'unavailable', candidate: 'unconfirmed', selected: null });
@@ -268,6 +274,7 @@ function ContributionLifecycleLive({
     }
   }
 
+  useVisibleRead(current, conflict && !busy ? 0 : null, () => void refresh(true));
   useEffect(() => {
     void refresh();
   }, []);

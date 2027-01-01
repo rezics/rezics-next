@@ -142,7 +142,7 @@ function NativeWindow({
     return page.rows.map((row) => ({ ...row, gap: gaps?.get(row.key) }));
   };
   const canRead = state === 'ready' || state === 'preparing' || state === 'sparse' || state === 'withheld';
-  const { rows, footer, inline, listId } = useNativeContents({
+  const { rows, footer, inline, listId, exhausted } = useNativeContents({
     native: compact && canRead && native.status === 200 ? native : undefined,
     rows: rowsFor(window, continued),
     locale,
@@ -302,7 +302,9 @@ function NativeWindow({
       {((state !== 'ready' && (!rows.length || state === 'preparing')) ||
         (!inline && (showContinuation || showNextNotice))) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
-          {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
+          {state !== 'ready' && (
+            <LiteraryStatus state={exhausted && state === 'sparse' ? 'empty' : state} locale={locale} />
+          )}
           {!inline && showContinuation && (
             <p role="status" className="text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {m.literary_grain_stream_continued({}, o)}

@@ -257,6 +257,8 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
     const navigation = within(await canvas.findByRole('navigation', { name: returnLabel }));
     const readerReturn = navigation.getByRole('link', { name: returnLabel });
     await expect(readerReturn).toHaveAttribute('href', returnAddress);
+    // Keyboard navigation reveals the phone reader's hidden controls.
+    await userEvent.tab();
     await userEvent.click(readerReturn);
 
     await atView(context, 'contents');

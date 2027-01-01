@@ -416,3 +416,11 @@ identify a character, place or other entry. It never sets the Book’s Library i
 
 The reader requests public labels independently and omits inaccessible links. A chapter without references
 is still readable. A reused Post keeps its own source, and downloaded copies retain their existing format.
+
+## Published volumes
+
+The [inline contents list](native-contents.tsx) keeps its eight-row reveal and each row’s source cursor.
+If the first page has no visible rows, check up to three advancing addresses for the same relation.
+After **Show more**, allow the requested page and up to three further empty pages. Pause in a hidden
+format. A failed read can retry its exact address. Retain no empty bodies and do not follow a repeated
+cursor or change the reader, publication, release or language to find a row.
