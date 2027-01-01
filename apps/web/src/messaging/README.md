@@ -42,6 +42,10 @@ permission from the browser. The workspace suppresses alerts for replayed messag
 account preference across devices. After an interrupted save, discard any alert observation started
 before the response settled. A fresh delivery read can confirm the requested setting without another write.
 
+Play together inspects the current invitation on open and once more if an invitation change
+loses its reply or conflicts. Inspection cannot join, disclose the server or send a message.
+Retain matching build and mod details only with the same invitation. A rate limit stops recovery.
+
 The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README.md) owns API, membership and
 message retention behavior. [Page stories](../../.storybook/coverage/community.md#messages) exercise
 illustrative contract responses through the routed workspace. The previous REZICS conversation flow is recorded

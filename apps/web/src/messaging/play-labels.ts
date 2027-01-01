@@ -16,6 +16,7 @@ const english = {
   copy: 'Paste this address into the game. Closing this window removes it.',
   until: 'Expires',
   different: 'Check your version and mods.',
+  checked: 'The change wasn’t confirmed. The current invitation status is shown here.',
   invalid: 'Check the details or refresh the invitation.',
 };
 const labels: Record<Locale, typeof english> = {
@@ -36,6 +37,7 @@ const labels: Record<Locale, typeof english> = {
     copy: '将地址粘贴到游戏内。关闭此窗口后地址将消失。',
     until: '到期时间',
     different: '请检查版本和模组。',
+    checked: '无法确认是否已更改。此处显示的是当前邀请状态。',
     invalid: '请检查填写内容或刷新邀请。',
   },
   'zh-Hant': {
@@ -54,6 +56,7 @@ const labels: Record<Locale, typeof english> = {
     copy: '將位址貼到遊戲內。關閉此視窗後位址將消失。',
     until: '到期時間',
     different: '請檢查版本與模組。',
+    checked: '無法確認是否已變更。此處顯示的是目前的邀請狀態。',
     invalid: '請檢查填寫內容或重新整理邀請。',
   },
   ja: {
@@ -72,6 +75,7 @@ const labels: Record<Locale, typeof english> = {
     copy: 'ゲーム内に貼り付けてください。閉じるとアドレスは消えます。',
     until: '期限',
     different: 'バージョンとMODを確認してください。',
+    checked: '変更を確認できませんでした。現在の招待状況を表示しています。',
     invalid: '内容を確認するか招待を更新してください。',
   },
   ko: {
@@ -90,6 +94,7 @@ const labels: Record<Locale, typeof english> = {
     copy: '게임에 주소를 붙여 넣으세요. 창을 닫으면 주소가 사라집니다.',
     until: '만료',
     different: '버전과 모드를 확인하세요.',
+    checked: '변경 사항을 확인하지 못했습니다. 현재 초대 상태가 표시됩니다.',
     invalid: '내용을 확인하거나 초대를 새로 고치세요.',
   },
   de: {
@@ -108,6 +113,7 @@ const labels: Record<Locale, typeof english> = {
     copy: 'Adresse im Spiel einfügen. Beim Schließen verschwindet sie.',
     until: 'Gültig bis',
     different: 'Version und Mods prüfen.',
+    checked: 'Die Änderung wurde nicht bestätigt. Hier siehst du den aktuellen Einladungsstatus.',
     invalid: 'Eingaben prüfen oder Einladung aktualisieren.',
   },
   es: {
@@ -126,6 +132,7 @@ const labels: Record<Locale, typeof english> = {
     copy: 'Pega la dirección en el juego. Se borrará al cerrar esta ventana.',
     until: 'Caduca',
     different: 'Comprueba tu versión y tus mods.',
+    checked: 'No se pudo confirmar el cambio. Aquí ves el estado actual de la invitación.',
     invalid: 'Revisa los datos o actualiza la invitación.',
   },
   fr: {
@@ -144,6 +151,7 @@ const labels: Record<Locale, typeof english> = {
     copy: 'Collez cette adresse dans le jeu. Elle disparaîtra à la fermeture de cette fenêtre.',
     until: 'Expire à',
     different: 'Vérifiez la version et les mods.',
+    checked: 'La modification n’a pas été confirmée. Voici l’état actuel de l’invitation.',
     invalid: 'Vérifiez les données ou actualisez l’invitation.',
   },
 };

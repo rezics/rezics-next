@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import {
   Dialog,
   DialogContent,
@@ -30,7 +31,7 @@ export function PlayTogether(props: Props) {
       <DialogTrigger render={<Button variant="outline" size="sm" type="button" className="ui-control" />}>
         {playLabels(props.locale).title}
       </DialogTrigger>
-      {open && <Invitation {...props} />}
+      {open && <Invitation key={JSON.stringify([props.conversationId, props.membershipId])} {...props} />}
     </Dialog>
   );
 }
@@ -45,19 +46,46 @@ function Invitation({ locale, conversationId, membershipId, request, notify }: P
   const [view, setView] = useState<PlayInvitationView>();
   const [failure, setFailure] = useState('');
   const [expires, setExpires] = useState(0);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<string>();
+  const [checking, setChecking] = useState(true);
+  const [checked, setChecked] = useState(false);
+  const [wait, setWait] = useState<{ delay: number }>();
+  useVisibleRead(wait, wait?.delay ?? null, () => setWait(undefined));
   const [entry, set] = useState(blank);
   const [copied, setCopied] = useState(false);
 
-  async function run(input: PlayInvitation) {
+  async function run(input: PlayInvitation, recovering = false): Promise<void> {
+    if (wait) return;
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
+    setChecking(input.kind === 'inspect');
     setFailure('');
+    setChecked(false);
     const started = Date.now();
-    const response = await request(input, controller.signal).catch(() => ({ kind: 'unavailable' as const }));
+    const response: Awaited<ReturnType<Props['request']>> = await request(input, controller.signal).catch(() => ({
+      kind: 'unavailable' as const,
+    }));
     if (controller.signal.aborted) return;
+    // An inspection never joins or discloses the server. Only offer, close,
+    // join or full may start this one recovery after a conflict or a lost reply.
+    if (response.kind !== 'ready') {
+      const { status, retryAt } = response;
+      const lost = response.kind === 'unavailable' && (!status || status === 408 || status >= 500);
+      if (input.kind !== 'inspect' && (lost || status === 409)) {
+        setChecking(true);
+        try {
+          await nextVisibleRead(controller.signal, Math.max(0, (retryAt ?? 0) - Date.now()));
+        } catch {
+          return;
+        }
+        if (!controller.signal.aborted && active.current === controller)
+          return run({ kind: 'inspect', ...scope }, true);
+        return;
+      }
+      if (retryAt && retryAt > Date.now()) setWait({ delay: retryAt - Date.now() });
+    }
     setPending(false);
     if (response.kind !== 'ready') {
       setView(undefined);
@@ -71,13 +99,19 @@ function Invitation({ locale, conversationId, membershipId, request, notify }: P
       return;
     }
     const result = response.data;
+    setChecked(recovering);
     if (result.state === 'open') {
       setExpires(started + result.remainingMs);
-      setSent(false);
     }
     if (result.state === 'different') setFailure(copy.different);
+    // Keep a player's matching details through a refresh of this invitation.
+    // An unrelated offer must start with fresh details.
+    const same =
+      result.state === 'open' && view?.state === 'open'
+        ? view.invitationId === result.invitationId
+        : result.state !== 'open' && view?.state !== 'open';
+    if (input.kind !== 'inspect' || !same) set(blank);
     setView(result);
-    set(blank);
   }
   useEffect(() => {
     void run({ kind: 'inspect', ...scope });
@@ -121,8 +155,10 @@ function Invitation({ locale, conversationId, membershipId, request, notify }: P
         <DialogDescription>{view?.state === 'joined' ? copy.copy : copy.help}</DialogDescription>
       </DialogHeader>
       <div className="min-w-0 space-y-3 text-sm wrap-anywhere" aria-busy={pending}>
-        {pending && <p role="status">{m.messaging_request_working()}</p>}
+        {pending && <p role="status">{checking ? m.candidate_loading() : m.messaging_request_working()}</p>}
+        {wait && <p role="status">{m.settings_retry_wait()}</p>}
         {failure && <p role="alert">{failure}</p>}
+        {checked && <p role="status">{copy.checked}</p>}
         {view?.state === 'full' && <p role="status">{copy.full}</p>}
         {view?.state === 'ended' && <p role="status">{copy.end}</p>}
         {view?.state === 'joined' && (
@@ -191,7 +227,7 @@ function Invitation({ locale, conversationId, membershipId, request, notify }: P
             )}
           </div>
         )}
-        {invite?.host && !sent && (
+        {invite?.host && sent !== invite.invitationId && (
           <div className="space-y-2">
             <p>{copy.note}</p>
             <Button
@@ -199,7 +235,7 @@ function Invitation({ locale, conversationId, membershipId, request, notify }: P
               disabled={pending}
               onClick={() => {
                 notify(copy.note);
-                setSent(true);
+                setSent(invite.invitationId);
               }}
             >
               {m.messaging_chat_send()}
@@ -253,7 +289,7 @@ function Invitation({ locale, conversationId, membershipId, request, notify }: P
             <Button
               type="button"
               variant="ghost"
-              disabled={pending}
+              disabled={pending || !!wait}
               onClick={() => void run({ ...scope, kind: 'inspect' })}
             >
               {m.managed_refresh()}

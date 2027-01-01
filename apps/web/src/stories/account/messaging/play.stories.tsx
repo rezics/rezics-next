@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PlayTogether } from '../../../messaging/play-together';
@@ -56,6 +56,55 @@ export const PrivateInvitation: Story = {
     await userEvent.type(dialog.getByLabelText(labels.mods), 'North Docks 2, Valley');
     await expect(dialog.getByRole('button', { name: labels.join })).toBeDisabled();
     await expect(dialog.queryByText('harbour.invalid:1234')).toBeNull();
+  },
+};
+
+const invitationCalls: string[] = [];
+export const InterruptedInvitation: Story = {
+  beforeEach() {
+    invitationCalls.length = 0;
+  },
+  render: () => (
+    <main className="p-5">
+      <PlayTogether
+        locale={getLocale()}
+        conversationId={id}
+        membershipId={id}
+        notify={() => {}}
+        request={async (input) => {
+          invitationCalls.push(input.kind);
+          if (input.kind === 'join') return { kind: 'unavailable' };
+          return {
+            kind: 'ready',
+            data: {
+              state: 'open',
+              host: false,
+              invitationId: id,
+              build: '1.6.2',
+              game: 'Harbour line',
+              mods: [],
+              slots: 2,
+              remainingMs: 295000,
+            },
+          };
+        }}
+      />
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const labels = playLabels(getLocale());
+    const open = await within(canvasElement).findByRole('button', { name: labels.title });
+    await userEvent.click(open);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const build = await dialog.findByLabelText(m.game_reader_external_version());
+    await userEvent.type(build, '1.6.2');
+    const join = dialog.getByRole('button', { name: labels.join });
+    await userEvent.click(join);
+    await waitFor(() => expect(invitationCalls).toEqual(['inspect', 'join', 'inspect']));
+    await expect(await dialog.findByText(labels.checked)).toBeVisible();
+    await expect(join).toBeEnabled();
+    await expect(build).toHaveValue('1.6.2');
+    await expect(dialog.queryByLabelText(labels.server)).toBeNull();
   },
 };
 
