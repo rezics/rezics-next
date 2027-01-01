@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Invited writers use the discussion editor. Files are packaged locally. The supplied transport keeps uploads in this visit and approves submissions on refresh. Launch requires the separate renderer. Ordinary sessions see no interactive controls.',
+          'Invited writers use the discussion editor. Files are packaged locally. The supplied transport keeps uploads in this visit and approves the current submission during the next status check. Launch requires the separate renderer. Ordinary sessions see no interactive controls.',
       },
     },
   },
@@ -141,15 +141,13 @@ export const ResumeAndReview: Story = {
     await expect(publish).toBeDisabled();
     const html = await page.findByRole('textbox', { name: 'HTML' }, { timeout: 10_000 });
     await userEvent.type(html, 'Twelve minutes by ferry');
-    await press(m.interactive_author_check());
     await press(m.interactive_author_upload());
     await page.findByText(m.interactive_author_error());
     await press(m.interactive_author_resume());
     await userEvent.click(await page.findByRole('checkbox', { name: m.interactive_author_confirm() }));
     await press(m.interactive_author_submit());
     await expect(publish).toBeDisabled();
-    await press(m.interactive_author_refresh());
-    await waitFor(() => expect(publish).toBeEnabled());
+    await waitFor(() => expect(publish).toBeEnabled(), { timeout: 10000 });
     await userEvent.type(title, ' in January');
     await expect(publish).toBeDisabled();
     await expect(page.getByText(m.interactive_author_changed())).toBeVisible();

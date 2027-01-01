@@ -68,9 +68,12 @@ bookmarks and reached endings for that edition on every device. Other editions a
 chapter bookmarks stay in place. To replay without deleting anything, choose **Start again**
 at an ending.
 
-An unconfirmed deletion offers **Retry and verify save** with the same operation key and
-revision. A conflict requires a fresh read before another decision. A confirmed deletion
-returns to the newest saves.
+After an interrupted deletion, Continue checks the selected edition’s generation, revision
+and write access once. This private check also works after publication withdrawal. Only
+matching writable progress offers **Retry deletion**, which repeats the original key and
+preconditions on request. **Reload saved progress** repeats a failed check without deleting
+anything. Changed or absent progress, a conflict or a confirmed deletion returns to the newest
+saves. Only a command receipt confirms deletion.
 
 ## Account bookmarks
 

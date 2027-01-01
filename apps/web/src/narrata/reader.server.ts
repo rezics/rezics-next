@@ -47,7 +47,7 @@ async function read(request: Request, env: Partial<SessionEnv>) {
       (parts.length !== 3 ||
         !v.is(hostedId, catalogueId) ||
         !v.is(hostedId, release) ||
-        !['chapter', 'program', 'languages', 'progress', 'hints', 'trash'].includes(action)))
+        !['chapter', 'program', 'languages', 'progress', 'hints', 'trash', 'progress-state'].includes(action)))
   )
     return refused(404);
   const write = (action === 'progress' || action === 'trash') && request.method === 'PUT';
@@ -64,7 +64,8 @@ async function read(request: Request, env: Partial<SessionEnv>) {
   const authorization = viewerCredential(request);
   if (
     (accountId ?? null) !== request.headers.get('x-rezics-reader') ||
-    ((listing || action === 'progress' || action === 'hints' || action === 'trash') && (!accountId || !authorization))
+    ((listing || action === 'progress' || action === 'hints' || action === 'trash' || action === 'progress-state') &&
+      (!accountId || !authorization))
   )
     return refused(401);
   if (!hasKernelOrigin()) return refused(503);
@@ -82,6 +83,19 @@ async function read(request: Request, env: Partial<SessionEnv>) {
     return json(await describeSaves(api, result.data, preview));
   }
   // Even after withdrawal the reader can move their own private edition to Trash. This path discloses no publication.
+  if (action === 'progress-state') {
+    if (!accountId) return refused(401);
+    const result = await client
+      .accounts({ accountId })
+      .gamebooks({ catalogueId })
+      .saves({ releaseId: release })
+      .get({ query: { step: 0 }, fetch });
+    if (result.status !== 200) return failure(result.status);
+    if (!isSavePage(result.data, 0)) return refused(502);
+    // A deletion check needs no story text, path, bookmarks or publication metadata.
+    const { generation, revision, writable } = result.data;
+    return json({ generation, revision, writable });
+  }
   if (action === 'trash') {
     if (!accountId) return refused(401);
     let raw: unknown;

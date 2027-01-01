@@ -20,11 +20,11 @@ import { stateTitle } from './state';
 import { CodePages, SourceFiles, type Preview } from './source';
 
 export function Detail({ approvalId }: { approvalId: string }) {
-  const { call, role, accountId } = useReview();
+  const { call, role, accountId, current } = useReview();
   const run = useOperationAdmission('interactive_post.admission', undefined, true);
   const [saved, receipt] = useState<InteractiveSummary>();
   const notice = useRef<HTMLParagraphElement>(null);
-  const record = useReviewRead(approvalId, async (signal) => {
+  async function read(signal: AbortSignal) {
     const submission = await call('inspect', { approvalId, role }, { signal });
     if (submission.approvalId !== approvalId || !inspectable(role, accountId, submission))
       throw new Error('Unexpected interactive submission');
@@ -33,7 +33,8 @@ export function Detail({ approvalId }: { approvalId: string }) {
       submission.coverImageId &&
       attachedDocumentPhotoAlts(body.doc, submission.mediaIds ?? [], false).get(submission.coverImageId);
     return { submission, text: documentTextWithoutSpoilers(body), full: documentText(body), alt };
-  });
+  }
+  const record = useReviewRead(approvalId, read);
   useLayoutEffect(() => {
     if (saved) notice.current?.focus();
   }, [saved]);
@@ -55,7 +56,7 @@ export function Detail({ approvalId }: { approvalId: string }) {
       {data && launch && (
         <>
           <Summary submission={data.submission} announced={saved?.version === data.submission.version} />
-          <section className="grid min-w-0 gap-2 border-t pt-4">
+          <section key={'text-' + data.submission.version} className="grid min-w-0 gap-2 border-t pt-4">
             <h2 className="text-lg font-semibold">{m.studio_interactive_text()}</h2>
             <p dir="auto" className="whitespace-pre-wrap">
               {data.text}
@@ -68,7 +69,7 @@ export function Detail({ approvalId }: { approvalId: string }) {
               </NativeDisclosure>
             )}
           </section>
-          <div className="min-w-0 divide-y border-y">
+          <div key={data.submission.version} className="min-w-0 divide-y border-y">
             {run === 'available' && ['pending', 'approved', 'published'].includes(data.submission.state) && (
               <div className="grid min-w-0">
                 <InteractivePlayer
@@ -90,9 +91,26 @@ export function Detail({ approvalId }: { approvalId: string }) {
           </div>
           <Decision
             submission={data.submission}
-            refresh={(result) => {
+            refresh={record.refresh}
+            saved={(result) => {
               receipt(result);
               record.refresh();
+            }}
+            refuse={record.refuse}
+            inspect={async (signal) => {
+              const next = await read(signal);
+              const fresh = next.submission;
+              if (
+                fresh.packageVersionId !== data.submission.packageVersionId ||
+                fresh.authorId !== data.submission.authorId ||
+                fresh.version < data.submission.version
+              )
+                throw new Error('Unexpected submission version');
+              if (!signal.aborted && current()) {
+                receipt(undefined);
+                record.replace(next);
+              }
+              return fresh;
             }}
           />
         </>

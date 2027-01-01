@@ -177,8 +177,11 @@ or discard a later offer. Try discarding the first of [two queued trials](storm-
 a copy of the account history. Closing the tab can lose untransferred visits.
 
 [Continue](../library/activity/README.md#interactive-reading) lists the last language saved with each edition.
-The reader can manage space there even after a source is withdrawn. Deleting progress removes the
-selected edition's paths, names and reached endings. Starting again keeps them.
+The reader can manage space there even after a source is withdrawn. Deleting progress moves the
+selected edition's paths, names and reached endings to Trash. Starting again keeps them.
+After an interrupted deletion the reader checks the account's saved generation, revision and
+write access. This read exposes no publication, visit, bookmark or chapter content. Only
+**Retry deletion** resends the exact request when those counters still match.
 
 ## Atlas blocks in a passage
 

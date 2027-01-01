@@ -62,5 +62,12 @@ export function useReviewRead<T>(scope: string, read: (signal: AbortSignal) => P
       </Button>
     </div>
   ) : null;
-  return { value: shown?.value, busy: !shown, refresh, notice };
+  return {
+    value: shown?.value,
+    busy: !shown,
+    refresh,
+    notice,
+    replace: (value: T) => set({ scope, attempt, value }),
+    refuse: (error: unknown) => set({ scope, attempt, error }),
+  };
 }

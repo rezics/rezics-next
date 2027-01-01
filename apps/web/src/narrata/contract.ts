@@ -70,6 +70,7 @@ export class ReaderFailure extends Error {
   constructor(
     readonly kind: 'conflict' | 'limit' | 'denied' | 'unavailable' | 'uncertain',
     readonly applied = false,
+    readonly retryAfter?: number,
   ) {
     super('Gamebook read or save failed: ' + kind);
   }

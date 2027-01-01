@@ -148,5 +148,10 @@ If another device has moved your save, compare **This device** and **Account**.
 makes this device’s visit current again and keeps the other path in **My visits**.
 
 To erase an edition’s story history, open **Manage story saves**, choose **Delete progress**
-and check the edition before confirming. This permanently deletes its paths, story bookmarks
-and endings on every device. Other editions and ordinary chapter bookmarks stay in place.
+and check the edition before confirming. Its paths, story bookmarks and endings move to Trash
+on every device. You have 30 days to restore them unless you empty Trash first. Other editions
+and ordinary chapter bookmarks stay in place.
+
+If the connection drops, Continue checks that edition automatically. Only **Progress deleted**
+confirms deletion. If the same progress is still saved, **Retry deletion** sends the same request.
+If the check fails, **Reload saved progress** checks again without moving anything to Trash.

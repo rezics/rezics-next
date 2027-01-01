@@ -70,11 +70,19 @@ even when the author removes the interactive version or the Realm becomes public
    or ZIP needs `index.html` at its root. Use local images, sounds and fonts. The authoring tool
    [checks the files](../../../packages/interactive-web/README.md) and shows the final size.
    To choose a cover, add an image with alternative text to the Post.
-3. Choose **Check and package** and upload the result. If interrupted, select the same source and
-   resume. Save a private draft to keep a version with the Post. Preview requires separate run access.
+3. The editor prepares files locally after typing settles. Edits cancel an older build. Check
+   the size and choose **Upload for preview**. If interrupted, select the same source and resume.
+   Save a private draft to keep a version with the Post. Preview requires separate run access.
 4. Check the text and preview together. Confirm they describe the same work and choose **Submit for
-   review**. In **Studio**, open **My submissions** to check a decision or withdraw before publication.
-   Approval leaves the final publication to you. Return to the editor and publish the approved pair.
+   review**. While this pair stays open, the editor checks the submission up to six times.
+   **Check review** remains available after a pause or failed check. In **Studio**, open **My
+   submissions** to resume a later review or withdraw before publication. Approval leaves the final
+   publication to you. Publish the approved pair when ready.
+
+If the submission changes during a decision, Studio reads the current version and keeps
+the written reason. Review the new state before choosing again. An interrupted response
+leaves the original decision unconfirmed. Retry uses the same version, reason and key.
+Opening private source files or running a preview always requires a separate choice.
 
 When editing, choose **Keep**, **Replace** or **Use text only**. Keeping a package saves another
 upload. Changes to a published pair need a new review. An earlier publication in Studio can prepare

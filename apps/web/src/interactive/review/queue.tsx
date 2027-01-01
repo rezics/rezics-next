@@ -9,6 +9,7 @@ import { datedChoices } from '../../dated-choices';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../../reader/lifetime';
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { PageHeading } from '../../shell/page-heading';
@@ -81,7 +82,7 @@ function Submissions({
   move: (value: Position) => void;
   returning: RefObject<string | undefined>;
 }) {
-  const { role, accountId, call } = useReview();
+  const { role, accountId, call, current } = useReview();
   const locale = getLocale();
   const title = queueTitle(role);
   const section = useRef<HTMLElement>(null);
@@ -97,21 +98,30 @@ function Submissions({
     };
   });
 
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    next: page.value && !page.value.items.length ? page.value.next : null,
+    prior: trail.prior,
+    replace: (target) => {
+      if (current()) move({ filter, cursor: target, trail });
+    },
+  });
+  const busy = page.busy || sparse.pending;
   useLayoutEffect(() => {
-    if (!returning.current || !page.value || !section.current) return;
+    if (!returning.current || !page.value || !section.current || busy) return;
     const link = section.current.querySelector<HTMLAnchorElement>('[data-approval="' + returning.current + '"]');
     (link ?? section.current).focus();
     returning.current = undefined;
-  }, [page.value, returning]);
+  }, [page.value, returning, busy]);
 
   function pager(footer = false) {
     return (
       <VisitedPageNavigation
         current={cursor}
-        offered={page.value?.next}
+        offered={sparse.pending || sparse.cycle ? null : page.value?.next}
         trail={trail}
         section={title}
-        busy={page.busy}
+        busy={busy}
         footer={footer}
         locale={locale}
         onSelect={(target, action) => {
@@ -130,7 +140,7 @@ function Submissions({
   }));
 
   return (
-    <section ref={section} tabIndex={-1} aria-label={title} aria-busy={page.busy} className="grid min-w-0 gap-2">
+    <section ref={section} tabIndex={-1} aria-label={title} aria-busy={busy} className="grid min-w-0 gap-2">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         {roles.length > 1 ? (
           <nav aria-label={m.studio_interactive_title()} className="flex flex-wrap items-center gap-1">
@@ -169,7 +179,7 @@ function Submissions({
             variant="ghost"
             size="icon-sm"
             className="ui-touch-target"
-            disabled={page.busy}
+            disabled={busy}
             aria-label={m.creator_offers_refresh()}
             title={m.creator_offers_refresh()}
             onClick={page.refresh}
@@ -182,7 +192,13 @@ function Submissions({
       {page.notice}
       {page.value && !choices.length && (
         <p role="status" className="border-t py-4 text-sm text-muted-foreground">
-          {page.value.next ? m.studio_interactive_sparse() : m.studio_interactive_empty()}
+          {sparse.pending
+            ? m.candidate_loading()
+            : sparse.cycle
+              ? m.studio_interactive_read_error()
+              : page.value.next
+                ? m.studio_interactive_sparse()
+                : m.studio_interactive_empty()}
         </p>
       )}
       {!!choices.length && (
