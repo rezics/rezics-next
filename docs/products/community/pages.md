@@ -55,8 +55,8 @@ For a travel journal, make **Region** required with one choice, then add **Japan
 - Select **Japan** in the archive and include descendants to see articles filed directly under **Kyoto**.
   Combine filters with **All** or **Any**. Direct matches remain available.
 - Rename or move an option within its field to keep the assignment. Removing it drops the label
-  from current listings. Recreating the name starts a new option. Reopen the article before
-  publishing a correction if the classification has changed.
+  from current listings. Recreating the name starts a new option. If the rules change while
+  you edit, review any removed or restricted assignments in **Details**. Compatible choices carry forward.
 
 [Page classification](../../../packages/blog/README.md#page-classification) applies even when the
 Blog is off. A [Realm’s fields](../../capabilities/community/realm-classification.md) stay with its discussions.
