@@ -55,6 +55,8 @@ export function useCopiesWindows({
   const visible = current.current;
   return {
     current: visible.current,
+    sparse: visible.sparse,
+    replacing: visible.pending?.move === 'skip' && visible.pending.destinationReader === undefined,
     trail: { page: visible.page, prior: visible.predecessors.map((cursor) => cursor ?? undefined) },
     pending: visible.pending !== null,
     move,
@@ -65,6 +67,8 @@ export function useCopiesWindows({
 export type CopiesWindowsControls = {
   current: string | null | undefined;
   trail: PageTrail;
+  sparse: ReturnType<typeof useCopiesWindows>['sparse'];
+  replacing: boolean;
   pending?: boolean;
   move: ReturnType<typeof useCopiesWindows>['move'];
 };

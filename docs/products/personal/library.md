@@ -97,9 +97,9 @@ Which copy is due back before the meeting?
 To find one release again, open **Copies → Filters → Work or edition**. Search the
 catalogue by title or paste a REZICS catalogue link or ID. Use **Search all matches**
 to compare full IDs across pages. The ID stays visible after you choose a release.
-Select **Apply copy filters**. A shelf or platform can have an empty page with **More**
-still available. Check the location and note on each copy before replacing a
-missing map or manual.
+Select **Apply copy filters**. If a shelf or platform page has no matches, the list keeps looking
+through up to four pages. Choose **Next** to look further. Check the location and note on each
+copy before replacing a missing map or manual.
 
 To switch releases, use **Clear selection** under **Work or edition**, choose
 another release and apply. If a title is unavailable, its ID keeps your place.
@@ -116,8 +116,9 @@ on loan and this is a second copy, choose **Add another copy** and save its loca
 **Next book** skips without saving. Choose a recent number to check it again.
 
 If a complete lookup finds no edition, **Add edition or release** opens a new tab
-with the ISBN. Choose the book by title and **Check existing publications** first.
-An edition may already exist without that ISBN. Opening the tab saves nothing.
+with the ISBN. Choose the book by title. An edition may already exist without that ISBN.
+**Check existing publications** opens a separate catalogue search to compare them. Opening
+the tab saves nothing.
 [Adding an edition](../../capabilities/catalogue/releases.md#independently-identified-publications)
 requires separate permission. Return to the scanner tab to continue.
 
