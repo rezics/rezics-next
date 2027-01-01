@@ -1,10 +1,9 @@
 import { useId, useSyncExternalStore, type ReactNode } from 'react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { createReportsBulkAction, type ReportsBulkAction, type BulkItem } from '../reports-bulk-action';
+import { createReportsBulkAction, type ReportsBulkAction } from '../reports-bulk-action';
 import {
   ReportsBulkControls,
-  ReportsBulkRefreshFailure,
   reportReviewDepartureMessages,
   reportReviewNavigationContext,
 } from '../reports-bulk-controls';
@@ -33,7 +32,7 @@ export function WorkbenchSelection({
   controller: ReportsBulkAction;
   boardId: string;
   onAction: ReportQueueAction;
-  onRefresh?: () => Promise<void>;
+  onRefresh?: (keyboard?: boolean) => Promise<void>;
 }) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   useAuthoringDeparture(
@@ -60,10 +59,6 @@ export function WorkbenchSelection({
       {...(onRefresh ? { onRefresh } : {})}
     />
   );
-}
-
-export function WorkbenchSelectionRefreshFailure({ items }: { items: readonly BulkItem[] }) {
-  return <ReportsBulkRefreshFailure items={items} />;
 }
 
 export function WorkbenchReportSelect({

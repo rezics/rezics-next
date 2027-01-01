@@ -4,6 +4,7 @@ import type { ReportActionFailure } from './report-actions';
 
 export type BulkItemState = 'unattempted' | 'pending' | 'dismissed' | 'uncertain' | ReportActionFailure;
 export type BulkItem = { reportId: string; position: number; state: BulkItemState };
+export type BulkOutcome = Pick<BulkItem, 'position' | 'state'>;
 export type BulkSnapshot = {
   selected: readonly string[];
   items: readonly BulkItem[];
@@ -89,6 +90,13 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
       if (current()) update({ refreshing: false });
     }
   }
+  async function finish(read?: () => Promise<void>) {
+    update({ phase: 'complete' });
+    // A missing or changed report also invalidates this list, even if the first command stopped.
+    // refresh keeps every uncertain intent in place for an explicit exact retry.
+    if (snapshot.items.some(({ state }) => state === 'dismissed' || state === 'conflict' || state === 'unavailable'))
+      await refresh(read);
+  }
   return {
     isCurrent: () => current() && active,
     generation: () => connection,
@@ -158,13 +166,7 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
         busy = false;
       }
       if (!active || !current() || operation !== expected) return;
-      update({ phase: 'complete' });
-      // Preserve a lost command for explicit exact retry before refreshing its generation away.
-      if (
-        snapshot.items.some((item) => item.state === 'dismissed') &&
-        !snapshot.items.some((item) => item.state === 'uncertain')
-      )
-        await refresh(read);
+      await finish(read);
     },
     async retry(reportId: string, action: ReportQueueAction, read?: () => Promise<void>) {
       if (
@@ -184,13 +186,7 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
         busy = false;
       }
       if (!active || !current() || operation !== expected) return;
-      update({ phase: 'complete' });
-      // Retrying never schedules unattempted items, even after a confirmed success.
-      if (
-        snapshot.items.some((item) => item.state === 'dismissed') &&
-        !snapshot.items.some((item) => item.state === 'uncertain')
-      )
-        await refresh(read);
+      await finish(read);
     },
     refresh,
     // A failed individual read keeps commands locked. Only its original row can repeat the read.

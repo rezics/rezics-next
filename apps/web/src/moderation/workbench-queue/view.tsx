@@ -13,7 +13,7 @@ import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { realmHomePath } from '../../community/realm-destination';
 import { PageHeading } from '../../shell/page-heading';
-import type { ReportsBulkAction } from '../reports-bulk-action';
+import type { BulkOutcome, ReportsBulkAction } from '../reports-bulk-action';
 import type { ReportQueueAction } from '../reports-view-action';
 import { WorkbenchAppeal } from '../workbench-appeal';
 import { returnFromWorkbenchHistory, WorkbenchHistory } from '../workbench-history';
@@ -40,7 +40,11 @@ import { workbenchQueueScope, type WorkbenchCase, type WorkbenchCaseReference, t
 import { relatedReportAnchors } from './related-reports';
 import { RelatedReports } from './related-reports-view';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
-import { reportReviewDepartureMessages, reportReviewNavigationContext } from '../reports-bulk-controls';
+import {
+  ReportsBulkReceipt,
+  reportReviewDepartureMessages,
+  reportReviewNavigationContext,
+} from '../reports-bulk-controls';
 import {
   workbenchReaderFence,
   type WorkbenchWindowMove,
@@ -76,8 +80,9 @@ export type WorkbenchViewProps = {
   onRetry?: (event?: MouseEvent<HTMLButtonElement>) => void;
   onRestart?: () => void;
   selection?: ReportsBulkAction;
+  dismissals?: readonly BulkOutcome[];
   onAction?: ReportQueueAction;
-  onRefresh?: () => Promise<void>;
+  onRefresh?: (keyboard?: boolean) => Promise<void>;
   isCurrent?: () => boolean;
   onUnresolvedAppealChange?: (unresolved: boolean) => void;
   refreshBlocked?: boolean;
@@ -193,6 +198,7 @@ export function WorkbenchView({
   onRetry,
   onRestart,
   selection,
+  dismissals,
   onAction,
   onRefresh,
   isCurrent,
@@ -400,6 +406,7 @@ export function WorkbenchView({
           )}
         </div>
       </header>
+      {dismissals ? <ReportsBulkReceipt items={dismissals} stale={page.state === 'unavailable'} /> : null}
       {queueScope && admitted ? <WorkbenchNavigation scope={queueScope} search={search} navigate={navigate} /> : null}
       {status && !search.history && !unsupported ? (
         <p

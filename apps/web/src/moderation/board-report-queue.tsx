@@ -6,10 +6,10 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { createReportsBulkAction, type ReportsBulkAction, type BulkItem } from './reports-bulk-action';
+import { createReportsBulkAction, type ReportsBulkAction, type BulkOutcome } from './reports-bulk-action';
 import {
   ReportsBulkControls,
-  ReportsBulkRefreshFailure,
+  ReportsBulkReceipt,
   reportReviewDepartureMessages,
   reportReviewNavigationContext,
 } from './reports-bulk-controls';
@@ -54,7 +54,7 @@ function ReportQueue(props: ReportQueueProps) {
   const generation = useRef<{
     props: ReportQueueProps;
     controller: ReportsBulkAction;
-    receipt: readonly BulkItem[] | undefined;
+    receipt: readonly BulkOutcome[] | undefined;
   } | null>(null);
   const previous = generation.current;
   if (
@@ -72,8 +72,8 @@ function ReportQueue(props: ReportQueueProps) {
     const old = previous?.controller.getSnapshot();
     const receipt =
       previous?.props.queueIdentity === props.queueIdentity && (props.state === 'error' || props.state === 'loading')
-        ? old?.hideCards && old.items.some((item) => item.state === 'dismissed')
-          ? old.items
+        ? old?.hideCards && old.items.length
+          ? old.items.map(({ position, state }) => ({ position, state }))
           : previous?.receipt
         : undefined;
     previous?.controller.retire();
@@ -90,7 +90,7 @@ function ReportQueue(props: ReportQueueProps) {
   }, [current]);
   return (
     <>
-      {props.state === 'error' && current.receipt ? <ReportsBulkRefreshFailure items={current.receipt} /> : null}
+      {props.state === 'error' && current.receipt ? <ReportsBulkReceipt stale items={current.receipt} /> : null}
       <QueueGeneration key={props.queueIdentity} {...props} controller={current.controller} />
     </>
   );

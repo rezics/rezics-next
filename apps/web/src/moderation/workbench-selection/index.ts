@@ -3,5 +3,4 @@ export {
   WorkbenchReportSelect,
   WorkbenchSelection,
   WorkbenchSelectionBoundary,
-  WorkbenchSelectionRefreshFailure,
 } from './view';
