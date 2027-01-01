@@ -725,7 +725,10 @@ function SecurityPageView({
     const { target, outcome } = held;
     const generation = authorityGeneration.current;
     const result = await privateAuthRead(
-      (signal) => (securitySource?.read ?? readSecurityTarget)(target, signal),
+      (signal) =>
+        securitySource
+          ? securitySource.read(target, signal)
+          : readSecurityTarget(target, signal, page?.viewer.session_id),
       lifetime.current.signal,
     ).catch(() => ({ kind: 'unavailable' as const }));
     if (authorityGeneration.current !== generation || activeOperation.current !== attempt) return;
@@ -740,6 +743,14 @@ function SecurityPageView({
       return;
     }
     setSessionError('');
+    if (
+      result.page &&
+      (result.page.viewer.account_id !== target.accountId ||
+        (page && result.page.viewer.session_id !== page.viewer.session_id))
+    ) {
+      clearPrivateData('failure', m.auth_security_action_unverified(), outcome);
+      return;
+    }
     if (result.page) replaceInventory(result.page);
     else {
       setSessions(result.sessions);
@@ -794,7 +805,8 @@ function SecurityPageView({
       }
       rememberTargetReturn(outcome);
       updateOperation({ kind: 'recovery', target, outcome, phase: result.kind, reading: false });
-      if (result.kind === 'accepted') void recoverTarget();
+      if (!result.wait && (result.kind === 'accepted' || page?.viewer.account_id === target.accountId))
+        void recoverTarget();
       return;
     }
     returnTargetFocus.current = target.kind;
@@ -949,11 +961,11 @@ function SecurityPageView({
     );
   }
 
-  function readSessions(caller: AbortSignal) {
+  function readSessions(caller: AbortSignal, viewer?: OtherSessionsTarget) {
     return (
       securitySource?.readOtherSessions
         ? privateAuthRead(securitySource.readOtherSessions, caller)
-        : loadSecurityPage(caller)
+        : loadSecurityPage(caller, viewer)
     ).catch(() => ({ kind: 'unavailable' as const }));
   }
 
@@ -979,7 +991,7 @@ function SecurityPageView({
     if (held?.kind !== 'other-sessions' || held.phase !== 'readback' || held.reading) return;
     const attempt: OtherSessionsOperation = { ...held, reading: true, unavailable: false };
     updateOperation(attempt);
-    const result = await readSessions(lifetime.current.signal);
+    const result = await readSessions(lifetime.current.signal, held.target);
     if (!sameOtherSessionsAuthority(attempt)) return;
     const current = result.kind === 'ready' ? parseSecurityPage(result.page) : null;
     if (
@@ -1078,8 +1090,8 @@ function SecurityPageView({
           ? m.auth_security_other_sessions_none()
           : m.auth_security_other_sessions_complete({ count: result.revokedCount }),
       );
-      void checkOtherSessions();
     }
+    if ((result.kind === 'accepted' || result.kind === 'unknown') && !result.wait) void checkOtherSessions();
   }
 
   function requestPasswordReview(): PasswordReviewBinding | null {

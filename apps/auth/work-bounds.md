@@ -54,8 +54,8 @@ Recovery and step-up each make one Auth request per submit. Passkey sign-up send
 
 ## Removing a passkey
 
-- **Touches:** current `GET /session`, then the existing exact-key `POST /passkeys/remove`; explicit recovery reads one current `GET /security-page` with its native viewer, inventories and advice
-- **Bound:** 2 Auth requests for dispatch and 0 kernel reads; an explicit recovery check makes 1 native Security page read and 0 kernel reads
+- **Touches:** current `GET /session`, then the existing exact-key `POST /passkeys/remove`; an interrupted reply can add one current `GET /security-page` with its native viewer, inventories and advice
+- **Bound:** 2 Auth requests for dispatch and 0 kernel reads; one automatic recovery or each explicit read retry adds 1 native Security page read and 0 kernel reads
 - [Dispatch counts](tests/passkeys-cost.test.ts) and [readback](test/security-reconciliation.test.ts) cover current identity, exact retry and lost replies.
 
 ## Operated session opening and return

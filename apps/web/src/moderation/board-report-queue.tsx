@@ -198,7 +198,17 @@ function QueueGeneration({
           {reports.map((report, index) => {
             const key = `${report.target.kind}:${report.target.id}`;
             return (
-              <li key={report.id} className="flex flex-col gap-2">
+              <li
+                key={JSON.stringify([
+                  cursor,
+                  report.id,
+                  report.target.kind,
+                  report.target.id,
+                  report.revisionId,
+                  report.createdAt,
+                ])}
+                className="flex flex-col gap-2"
+              >
                 {bulkEnabled && !report.outcome && index < 20 ? (
                   <Field orientation="horizontal" data-disabled={!controller.selectable(report.id)}>
                     <Checkbox
@@ -218,6 +228,7 @@ function QueueGeneration({
                   revision={takenDown.has(key) ? null : (revisionByReport.get(report.id) ?? null)}
                   takenDown={takenDown.has(key)}
                   onAction={onAction}
+                  refreshScope={reports.length === 1 ? 'report' : 'queue'}
                   intentOwner={controller}
                   bulkBlocked={controller.individualBlocked(report.id)}
                   {...(onRefresh ? { onRefresh: () => controller.read(onRefresh, report.id) } : {})}

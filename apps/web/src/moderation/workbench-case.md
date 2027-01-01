@@ -86,8 +86,9 @@ Keep the confirmed action, submitted reason and independent team draft in place.
 queue return, follow that decision directly. Otherwise check the same exact report once, including after
 a revision restriction. Only a matching pending projection permits up to three further visible checks after
 1.5, 3 and 6 seconds. A failed or still pending observation offers a read-only retry. A conflict or unavailable
-command checks the same case once, retains the draft and clears the prior restriction choice. No read repeats
-a command or opens a restricted original or a separate rule revision.
+command checks the same case once, retains the draft and clears the prior restriction choice. If the server
+requests a wait, keep recovery explicit. No read repeats a command or opens a restricted original or a
+separate rule revision.
 
 Match the reader, visit, report, target, reported revision and submission time. A changed identity or refusal of
 the exact read hides the case. Keep unavailable current or reported content visibly unavailable. When delivery
@@ -201,10 +202,16 @@ appeal-ID-bound final source anchor for each returned pending row and exact sele
 ## Manuscript appeals from a catalogue report
 
 An exact manuscript report on the catalogue page can open the pending appeals for its document. The reviewer
-stays on that report. Each open, page, inspection, refresh or return makes one independently authorized Global
-read of `GET /v1/manuscript-documents/{documentId}/appeals`. The queue covers the document across decisions.
-There is no platform-wide list, discussion alias or manuscript body read. A sparse page retains its continuation.
-An expired cursor offers a restart from the first page.
+stays on that report. Each read of `GET /v1/manuscript-documents/{documentId}/appeals` requires its own Global
+authorization and a matching browser visit for the exact address. The queue covers the document across decisions.
+There is no platform-wide list, discussion alias or manuscript body read.
+
+Opening, paging, refreshing or returning to the list follows empty authorized pages, up to four reads in ten
+seconds. The first visible result ends that turn. A later invalid or expired list cursor can return to the
+same document’s first page once within that limit. Explain the return and retain previous visible positions
+only within the current traversal. A remaining continuation stays available. Pause follow-ups when hidden or
+offline. A server wait, failed read, cycle or second expiry requires explicit recovery. An exact inspection
+uses one request and never changes page or selects another appeal.
 
 The list exposes appeal and decision IDs and submission time. Inspection sends the selected appeal ID as
 `inspect` alongside the captured cursor. The selected result must match that appeal, decision and document,

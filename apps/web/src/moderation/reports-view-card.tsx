@@ -58,6 +58,7 @@ export function ReportReviewCard({
   onConfirmed,
   observe,
   onRefresh,
+  refreshScope = 'report',
   intentOwner,
   bulkBlocked = false,
   actionAdvice,
@@ -82,6 +83,7 @@ export function ReportReviewCard({
   onConfirmed?: () => boolean;
   observe?: () => Promise<Report['outcome']>;
   onRefresh?: () => Promise<void>;
+  refreshScope?: 'report' | 'queue';
 }) {
   const id = useId();
   const targetType = report.target.kind;
@@ -250,7 +252,13 @@ export function ReportReviewCard({
     if (!result.ok) {
       focus?.cancel();
       setFailure(result.state);
-      if (observe && (result.state === 'conflict' || result.state === 'unavailable')) await refresh(result.state);
+      // An injected multi-report read could retire another draft, selection or unresolved command.
+      if (
+        !result.wait &&
+        (observe || (onRefresh && refreshScope === 'report')) &&
+        (result.state === 'conflict' || result.state === 'unavailable')
+      )
+        await refresh(result.state);
       return;
     }
     setFailure(null);
@@ -318,11 +326,17 @@ export function ReportReviewCard({
           await observe();
         }
       : onRefresh;
-    if (pending || !read) return;
+    if (readBlocked() || !read) return;
     setPending(true);
     setMessage('');
     try {
-      await reviewAction.refresh(read);
+      // A successful injected read can replace the queue controller before its promise resolves.
+      // Only a card still mounted for the same immutable report and visit keeps this review.
+      const renewed = await reviewAction.refresh(read, {
+        canRetryRead,
+        replacedPage: () => !!intentOwner && !!currentOwner.current && currentOwner.current !== intentOwner,
+      });
+      if (!renewed) return;
       if (observe) setSelection(null);
       setFailure(null);
       currentOwner.current?.releaseIndividual(report.id);
@@ -717,7 +731,7 @@ export function ReportReviewCard({
                     type="button"
                     variant="outline"
                     className={moderationControl}
-                    disabled={pending}
+                    disabled={readBlocked()}
                     onClick={() => void refresh()}
                   >
                     {m.moderation_queue_refresh()}

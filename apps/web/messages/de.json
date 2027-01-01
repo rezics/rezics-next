@@ -14303,6 +14303,7 @@
   "moderation_appeals_read_post_thread_scope": "Die Einsprüche gelten für den gesamten Thread, einschließlich anderer Beiträge. Kehre zu Meldungen zurück, um den ausgewählten Beitrag zu sehen.",
   "moderation_appeals_read_restart": "Erste Seite",
   "moderation_appeals_read_retry": "Diese Seite erneut laden",
+  "moderation_appeals_read_restarted": "Die Seite ist abgelaufen. Die erste Seite der offenen Einsprüche wird angezeigt.",
   "moderation_appeals_read_sparse": "Auf dieser Seite sind keine Einsprüche sichtbar. Auf der nächsten Seite können weitere folgen.",
   "moderation_appeals_read_stale": "Diese Einspruchsseite ist abgelaufen. Beginne erneut auf der ersten Seite.",
   "moderation_appeals_read_thread_scope": "Offene Einsprüche in diesem Thread.",

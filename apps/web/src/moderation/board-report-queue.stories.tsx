@@ -84,6 +84,14 @@ export const PendingSubmission: Story = {
   },
 };
 
+async function refreshedConflict(view: Awaited<ReturnType<typeof submit>>, args: ReportQueueProps, reads: number) {
+  await waitFor(() => expect(args.onRefresh).toHaveBeenCalledTimes(reads));
+  await waitFor(() => expect(view.getByRole('button', { name: m.moderation_take_down() })).toBeEnabled());
+  await expect(view.getByRole('alert')).toHaveTextContent(m.moderation_queue_conflict());
+  await expect(view.queryByRole('button', { name: m.moderation_queue_refresh() })).toBeNull();
+  await expect(view.queryByRole('button', { name: m.moderation_queue_retry_action() })).toBeNull();
+}
+
 export const UncertainRetry: Story = {
   tags: ['interaction'],
   args: {
@@ -100,19 +108,20 @@ export const UncertainRetry: Story = {
     const takeDown = view.getByRole('button', { name: m.moderation_take_down() });
     await expect(takeDown).toBeDisabled();
     await expect(view.getByRole('textbox')).toBeDisabled();
+    await expect(args.onRefresh).not.toHaveBeenCalled();
     await userEvent.click(view.getByRole('button', { name: m.moderation_queue_retry_action() }));
     await waitFor(() => expect(args.onAction).toHaveBeenCalledTimes(2));
     const calls = mocked(args.onAction).mock.calls;
     await expect(calls[1]![0]).toEqual(calls[0]![0]);
     await expect(calls[0]![0]).toMatchObject({ action: 'take-down', reason });
-    await expect(view.getByRole('alert')).toHaveTextContent(m.moderation_queue_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.moderation_queue_refresh() }));
+    await refreshedConflict(view, args, 1);
+    await expect(view.getByRole('textbox')).toHaveValue(reason);
     await userEvent.type(view.getByRole('textbox'), ' Additional context.');
     await userEvent.click(takeDown);
     await waitFor(() => expect(args.onAction).toHaveBeenCalledTimes(3));
     await expect(calls[2]![0].idempotencyKey).not.toBe(calls[0]![0].idempotencyKey);
-    await expect(view.getByRole('alert')).toHaveTextContent(m.moderation_queue_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.moderation_queue_refresh() }));
+    await refreshedConflict(view, args, 2);
+    await expect(view.getByRole('textbox')).toHaveValue(reason + ' Additional context.');
     const dismiss = view.getByRole('button', { name: m.moderation_dismiss() });
     await userEvent.click(dismiss);
     await waitFor(() => expect(args.onAction).toHaveBeenCalledTimes(4));
@@ -177,6 +186,7 @@ async function refused(canvasElement: HTMLElement, args: ReportQueueProps, messa
   await expect(view.queryByRole('button', { name: m.moderation_queue_retry_action() })).toBeNull();
   await expect(view.queryByText('Private native denial detail')).toBeNull();
   await expect(view.queryByRole('status')).toBeNull();
+  await expect(args.onRefresh).not.toHaveBeenCalled();
   await userEvent.click(view.getByRole('button', { name: m.moderation_queue_refresh() }));
   await expect(args.onRefresh).toHaveBeenCalledTimes(1);
   await expect(args.onAction).toHaveBeenCalledTimes(1);
@@ -195,13 +205,24 @@ export const StaleConflict: Story = {
   },
   render: (args) => <RefreshedQueue {...args} />,
   play: async ({ canvasElement, args }) => {
-    const view = await refused(canvasElement, args, m.moderation_queue_conflict());
+    const view = await submit(canvasElement);
+    await refreshedConflict(view, args, 1);
+    await expect(await view.findByText(refreshedText)).toBeVisible();
+    await expect(view.getByRole('textbox')).toHaveValue(reason);
+    await expect(view.queryByText('Private native denial detail')).toBeNull();
+    await expect(args.onAction).toHaveBeenCalledTimes(1);
     await userEvent.click(view.getByRole('button', { name: m.moderation_take_down() }));
-    await expect(await view.findByRole('alert')).toHaveTextContent(m.moderation_queue_conflict());
+    await refreshedConflict(view, args, 2);
     const calls = mocked(args.onAction).mock.calls;
     await expect(calls).toHaveLength(2);
     await expect(calls[1]![0].idempotencyKey).not.toBe(calls[0]![0].idempotencyKey);
-    await expect(calls[1]![0]).toMatchObject({ action: 'take-down', reason });
+    await expect(calls[1]![0]).toMatchObject({
+      action: 'take-down',
+      reason,
+      reportId: postReport.id,
+      targetId: postReport.target.id,
+      expectedRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000054',
+    });
   },
 };
 
@@ -269,8 +290,7 @@ export const ReasonValidation: Story = {
     await userEvent.click(takeDown);
     await waitFor(() => expect(args.onAction).toHaveBeenCalledTimes(1));
     await expect(mocked(args.onAction).mock.calls[0]![0]).toMatchObject({ reason: 'R'.repeat(1024) });
-    await expect(await view.findByRole('alert')).toHaveTextContent(m.moderation_queue_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.moderation_queue_refresh() }));
+    await refreshedConflict(view, args, 1);
     await userEvent.clear(input);
     await userEvent.type(input, `  ${reason}  `);
     await userEvent.click(takeDown);

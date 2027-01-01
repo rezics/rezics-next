@@ -107,12 +107,10 @@ test('readback validates the closed current page and cannot invent absence from 
   const read = spyOn(transport, 'read').mockResolvedValue({
     kind: 'ready',
     page,
-    sessions: [],
-    passkeys: [],
-    presence: 'absent',
   });
   try {
     expect((await readSecurityTarget(target)).kind).toBe('ready');
+    expect(await readSecurityTarget(target, undefined, 'new-session')).toEqual({ kind: 'denied' });
     expect(await readSecurityTarget({ ...target, id: 'missing' })).toMatchObject({ presence: 'absent' });
     if (page.sessions.kind === 'ready') page.sessions.truncated = true;
     expect(await readSecurityTarget({ ...target, id: 'missing' })).toMatchObject({

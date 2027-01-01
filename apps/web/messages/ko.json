@@ -14303,6 +14303,7 @@
   "moderation_appeals_read_post_thread_scope": "이의 제기는 다른 게시물을 포함한 스레드 전체에 해당합니다. 선택한 게시물을 보려면 신고로 돌아가세요.",
   "moderation_appeals_read_restart": "첫 페이지",
   "moderation_appeals_read_retry": "이 페이지 다시 시도",
+  "moderation_appeals_read_restarted": "페이지가 만료되어 대기 중인 이의 신청의 첫 페이지를 표시합니다.",
   "moderation_appeals_read_sparse": "이 페이지에 표시할 수 있는 이의 신청이 없습니다. 다음 페이지에 더 있을 수 있습니다.",
   "moderation_appeals_read_stale": "이 이의 신청 페이지가 만료되었습니다. 첫 페이지부터 다시 시작하세요.",
   "moderation_appeals_read_thread_scope": "이 스레드의 대기 중인 이의 신청입니다.",

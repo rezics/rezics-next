@@ -8,14 +8,14 @@ import {
 } from '@rezics/auth-contract';
 import { readJsonBounded } from './private-auth-json';
 import { readNativeAccountSessionAuthority } from './account-session';
-import { parseSecurityPage, readNativeSecurityPage } from './security-inventory';
+import { parseSecurityPage, loadSecurityPage } from './security-inventory';
 import { readSecurityIssuerResponse } from './security-response-config';
 import type { SecurityLoadResult, SecurityPasskey, SecuritySession } from './security';
 
 // Only this exact target is retained, in page memory. No cookie, proof, nonce or row metadata.
 export type SecurityTarget = { accountId: string; kind: 'session' | 'passkey'; id: string };
 export type SecurityActionResult =
-  | { kind: 'accepted' | 'unknown'; sessionEnded?: boolean }
+  | { kind: 'accepted' | 'unknown'; sessionEnded?: boolean; wait?: true }
   | { kind: 'signed-out' | 'denied' | 'step-up' | 'last-credential' }
   | { kind: 'failure' };
 export type SecurityReadback =
@@ -126,32 +126,6 @@ export async function receiveSecurityActionResponse(
   }
 }
 
-const readback = createServerFn({ method: 'POST' })
-  .validator(target)
-  .handler(async ({ data }): Promise<SecurityReadback> => {
-    try {
-      const result = await readNativeSecurityPage();
-      if (result.kind !== 'ready') return result;
-      const { page } = result;
-      if (page.viewer.account_id !== data.accountId) return { kind: 'denied' };
-      const inventory = data.kind === 'session' ? page.sessions : page.passkeys;
-      if (inventory.kind !== 'ready' || page.sessions.kind !== 'ready') return { kind: 'unavailable' };
-      return {
-        kind: 'ready',
-        page,
-        sessions: page.sessions.rows,
-        passkeys: page.passkeys.kind === 'ready' ? page.passkeys.rows : null,
-        presence: inventory.rows.some((row) => row.id === data.id)
-          ? 'present'
-          : inventory.truncated
-            ? 'unknown'
-            : 'absent',
-      };
-    } catch {
-      return { kind: 'unavailable' };
-    }
-  });
-
 // The cookie is fixed by this one BFF request. The expected account is checked
 // against native current authority before dispatch, never used as native proof.
 // These are the existing exact-key commands, with no replay key or automatic retry.
@@ -180,7 +154,13 @@ const act = createServerFn({ method: 'POST' })
           sessionEnded = cookies.length > 0;
           if (sessionEnded) setResponseHeader('Set-Cookie', cookies);
           const result = await receiveSecurityActionResponse(data.kind, response, signal);
-          return sessionEnded ? { ...result, sessionEnded: true } : result;
+          if (sessionEnded) return { ...result, sessionEnded: true };
+          if (
+            (result.kind === 'accepted' || result.kind === 'unknown') &&
+            ([401, 403, 429].includes(response.status) || response.headers.has('retry-after'))
+          )
+            return { ...result, wait: true as const };
+          return result;
         },
         () => {
           commandStarted = true;
@@ -197,20 +177,29 @@ const act = createServerFn({ method: 'POST' })
 // The browser boundary is kept separate from source injection: both callers
 // still use the same finite wait, cancellation and acknowledgement handling.
 export const securityTargetBrowserTransport = {
-  read: (value: SecurityTarget, signal: AbortSignal) => readback({ data: value, signal }),
+  read: (value: SecurityTarget, signal: AbortSignal, sessionId?: string) =>
+    loadSecurityPage(signal, { accountId: target(value).accountId, ...(sessionId && { sessionId }) }),
   act: (value: SecurityTarget, signal: AbortSignal, headers: Record<string, string> = {}) =>
     act({ data: value, signal, headers }),
 };
 
-export async function readSecurityTarget(value: SecurityTarget, signal?: AbortSignal): Promise<SecurityReadback> {
+export async function readSecurityTarget(
+  value: SecurityTarget,
+  signal?: AbortSignal,
+  sessionId?: string,
+): Promise<SecurityReadback> {
   try {
-    const result = await privateAuthRead((signal) => securityTargetBrowserTransport.read(value, signal), signal);
+    const result = await privateAuthRead(
+      (signal) => securityTargetBrowserTransport.read(value, signal, sessionId),
+      signal,
+    );
     if (!result || typeof result !== 'object') return { kind: 'unavailable' };
     if (result.kind !== 'ready')
       return ['signed-out', 'denied', 'unavailable'].includes(result.kind) ? result : { kind: 'unavailable' };
     const page = parseSecurityPage(result.page);
     if (!page) return { kind: 'unavailable' };
-    if (page.viewer.account_id !== value.accountId) return { kind: 'denied' };
+    if (page.viewer.account_id !== value.accountId || (sessionId && page.viewer.session_id !== sessionId))
+      return { kind: 'denied' };
     const inventory = value.kind === 'session' ? page.sessions : page.passkeys;
     if (inventory.kind !== 'ready' || page.sessions.kind !== 'ready') return { kind: 'unavailable' };
     return {

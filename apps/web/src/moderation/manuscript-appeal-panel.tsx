@@ -35,7 +35,7 @@ export default function ManuscriptAppealPanel({
       ),
     [cache, reportId, documentId, readerOrigin, onUnresolvedChange],
   );
-  const { page, generation, address, pages, locked, conflict } = useSyncExternalStore(
+  const { page, generation, address, pages, locked, conflict, restarted } = useSyncExternalStore(
     visit.subscribe,
     visit.snapshot,
     visit.snapshot,
@@ -122,6 +122,7 @@ export default function ManuscriptAppealPanel({
       ) : page.state === 'ready' ? (
         <>
           <h4 className="text-sm font-medium">{m.moderation_workbench_queue_appeals()}</h4>
+          {restarted ? <p role="status">{m.moderation_appeals_read_restarted()}</p> : null}
           {page.appeals.length ? (
             <ol className="divide-y">
               {page.appeals.map((row) => (

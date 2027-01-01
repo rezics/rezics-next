@@ -13,9 +13,11 @@ target under separate labels and withholds content when the source is unavailabl
 Open **Review report** to enter one takedown reason, or dismiss without a reason. The shared controls keep the draft
 when the panel closes. A request disables the form and announces submission. An unchanged retry retains its command
 key; edits and action changes create a new intent. Native denial, conflict and uncertain transport errors preserve
-the draft and never confirm success. Native conflict explains that the report or target changed; native denial
-explains the current permission failure without exposing private details. Both require an explicit current-state
-refresh and review before a new decision, which receives a new command key. A lost response alone offers an exact
+the draft and never confirm success. A changed or unavailable report triggers one current read in the exact case
+and in an injected queue with one report and a read callback. The reason stays attached to that report, target
+and visit. A new decision uses the reviewed current revision and a fresh key. If that read fails, retry reads
+only. Updating a whole multi-report page could retire other drafts, so that check stays explicit.
+An access refusal or server wait also keeps recovery explicit. A lost response alone offers an exact
 command retry to confirm its outcome. Its draft and decision controls stay locked until that outcome is known;
 editing cannot turn an uncertain submission into a second command. Unknown failures remain errors and offer a fresh
 read rather than a blind replay.
