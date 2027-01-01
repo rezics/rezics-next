@@ -487,6 +487,20 @@ export const ReviewConcurrentFiling: Story = {
   },
 };
 export const LostSave: Story = { render: render('thread', 'lost') };
+export const ObservedFiling: Story = {
+  ...LostSave,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.rcm_edit() }));
+    await userEvent.click(await view.findByRole('checkbox', { name: /Open for suggestions/ }));
+    await userEvent.click(view.getByRole('button', { name: m.rcm_save() }));
+    await expect(await view.findByText(m.rcm_already_current())).toBeVisible();
+    await expect(view.queryByText(m.rcm_saved())).toBeNull();
+    await expect(view.queryByText(m.rfm_unknown())).toBeNull();
+  },
+};
 export const ManagerToAuthor: Story = { render: render('thread', 'manager-to-author', first.authorId) };
 export const RefileAsAuthor: Story = {
   ...ManagerToAuthor,

@@ -241,8 +241,9 @@ removals to the proposed selection, preserving intervening changes to other choi
 Check the current rules and capacity before showing it. A changed proposal needs a
 new Save. If the two selections cannot coexist, show the current choices for correction.
 A definitive refusal discards the command and requires a new read.
-An uncertain response retains the exact original command for retry under the same
-capacity. If that capacity changes, discard the draft and any retry. A former manager
+On an uncertain response, check once for a later admitted assignment with exactly
+the requested choices. A match establishes the current state. Otherwise retain the
+exact original command for retry under the same capacity. If that capacity changes, discard the draft and any retry. A former manager
 who can still file as author or delegate can start a new decision.
 The [field editor](realm-management/discussion-fields/README.md)
 manages the policy separately. Posting uses the destination's own form even when the private

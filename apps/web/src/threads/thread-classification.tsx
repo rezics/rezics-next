@@ -113,6 +113,20 @@ export function ThreadClassification({ realmId, publicRealm, threadId, openingRe
       csrfToken={allowed ? session.csrfToken : null}
       active={!loaded.isFetching && visit.resultCurrent()}
       recovery={recovery}
+      observe={async (command) => {
+        const fresh = await visit.observePrivate();
+        if (fresh?.kind !== 'ready' || fresh.page.coverage !== 'current') return false;
+        const current = fresh.page.thread;
+        return (
+          !!current &&
+          current.id === command.threadId &&
+          current.openingRevisionId === command.openingRevisionId &&
+          current.filingAs === command.filingAs &&
+          current.revision > command.revision &&
+          current.choices.length === command.choices.length &&
+          command.choices.every((id) => current.choices.includes(id))
+        );
+      }}
       readVersion={visit.readVersion}
       current={visit.resultCurrent}
       sameReader={visit.current}
@@ -173,6 +187,7 @@ function ClassificationEditor({
   csrfToken,
   active,
   readVersion,
+  observe,
   recovery,
   current,
   sameReader,
@@ -184,6 +199,7 @@ function ClassificationEditor({
   csrfToken: string | null;
   active: boolean;
   readVersion: () => number;
+  observe: (command: DiscussionDecision) => Promise<boolean>;
   recovery: { proposal?: Edit };
   current: () => boolean;
   sameReader: () => boolean;
@@ -328,8 +344,16 @@ function ClassificationEditor({
     const outcome = await setDiscussionClassification({ data: command, headers: { 'X-CSRF-Token': csrfToken } }).catch(
       () => ({ kind: 'unknown' as const }),
     );
+    const matched = outcome.kind === 'unknown' && mounted.current && sameReader() && (await observe(command));
     running.current = false;
     if (!mounted.current || !sameReader()) return;
+    if (matched) {
+      pending.current = null;
+      change(undefined);
+      report('matched');
+      focus.current = 'notice';
+      return;
+    }
     if (outcome.kind !== 'unknown') pending.current = null;
     if (outcome.kind === 'conflict') {
       recovery.proposal = edit;

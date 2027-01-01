@@ -22977,6 +22977,7 @@
   "tlink_choose": "How are these discussions connected?",
   "tlink_denied": "This change is unavailable. Check your access to both discussions.",
   "tlink_duplicate": "Duplicate report",
+  "tlink_exists": "These discussions are already linked.",
   "tlink_failed": "The discussions or their links changed. Review them again before confirming.",
   "tlink_help": "Both histories stay in place. Reply locks, status and watches stay separate.",
   "tlink_leave": "Leave discussion links?",

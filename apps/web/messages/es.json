@@ -22977,6 +22977,7 @@
   "tlink_choose": "¿Qué relación hay entre estos debates?",
   "tlink_denied": "No se puede realizar este cambio. Comprueba si tienes acceso a ambos debates.",
   "tlink_duplicate": "Informe duplicado",
+  "tlink_exists": "Estas conversaciones ya están vinculadas.",
   "tlink_failed": "Los debates o sus vínculos han cambiado. Revísalos de nuevo antes de confirmar.",
   "tlink_help": "Cada debate conserva su historial. El bloqueo de respuestas, el estado y el seguimiento se gestionan por separado.",
   "tlink_leave": "¿Salir de la edición de vínculos entre debates?",
