@@ -835,3 +835,49 @@ test('a historical scene cannot land in a gap after the working draft changes du
   expect(unexpected).toEqual([]);
   visit.dispose();
 });
+
+test('a changed outline can be left behind to combine two edits in the same private chapter', async () => {
+  const body = (text: string) => {
+    let block = 90;
+    return fromPlainText(text, 'blocks', () => id(++block));
+  };
+  const start = { ...chapter, body: body('Fog.\nDawn.') };
+  const local = body('Mist.\nDawn.');
+  let head = start;
+  let revision = structure;
+  const saves: Parameters<ManuscriptNative['reviseDocument']>[0][] = [];
+  const { visit, unexpected } = setup(
+    placed,
+    {
+      readDocument: async () => ok(head),
+      reviseDocument: async (input) => {
+        saves.push(input);
+        head = { ...head, ...input.body, revisionId: id(12), headRevisionId: id(12) };
+        return ok(exactTarget(head));
+      },
+    },
+    { readOwn: async () => ok({ ...owner, item: { ...owner.item, headRevisionId: revision } }) },
+  );
+  await visit.open();
+  visit.edit({ body: local });
+  head = { ...updated, body: body('Fog.\nNoon.') };
+  visit.observeHistoryHead(start, head.revisionId);
+  const compare = () => visit.compareLatest(visit.snapshot(), visit.signal);
+  const first = await compare();
+  revision = id(13);
+  await first?.apply(new Map());
+  expect(visit.snapshot()).toMatchObject({ outlineConflict: 'changed', working: { body: local }, dirty: true });
+  expect(visit.returnPlacement()).toBeNull();
+  expect(await compare()).toBeNull();
+  visit.continuePrivately(visit.snapshot());
+  const reviewed = await compare();
+  await reviewed?.apply(new Map());
+  expect(saves).toHaveLength(0);
+  await visit.save();
+  expect(saves).toMatchObject([
+    { documentId: chapter.documentId, expectedRevisionId: updated.revisionId, body: { body: body('Mist.\nNoon.') } },
+  ]);
+  await visit.review('Chapter one');
+  expect(visit.snapshot()).toMatchObject({ dirty: false, review: null, outlineConflict: 'detached' });
+  expect(unexpected).toEqual([]);
+});

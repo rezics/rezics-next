@@ -63,7 +63,10 @@ review available. See [the two crossings](../../../../docs/research/product-visi
 
 Before staging, check the same active editor state, Book owner, observed outline
 revision for a placement, and the reviewed head, digest, title, licence and Subjects.
-One local change updates both fields against that head. Immediate Undo returns to
+If the outline changed before or during comparison, retire the placement and its links.
+Only the author's explicit choice to continue privately permits another comparison
+without the old outline. Recheck owner and head at staging and keep placement writes
+disabled for that visit. One local change updates both fields against that head. Immediate Undo returns to
 the unsaved conflict. A subsequent explicit conditional save can conflict again.
 
 ### Find a cut passage

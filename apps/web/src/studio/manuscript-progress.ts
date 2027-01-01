@@ -59,7 +59,7 @@ export function useManuscriptProgress(
   useLayoutEffect(() => {
     if (!catalogueId || !documentId || !visit.isCurrent()) return;
     manuscriptReturn(viewer).remember({ catalogueId, documentId, placement: visit.returnPlacement() });
-  }, [viewer, visit, catalogueId, documentId, state.saved, state.placed]);
+  }, [viewer, visit, catalogueId, documentId, state.saved, state.placed, state.outlineConflict]);
 
   // A new chapter has no durable identity until the creation command is acknowledged.
   useEffect(() => {

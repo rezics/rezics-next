@@ -99,6 +99,7 @@ import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { returnCopy } from './manuscript-return-copy';
+import { chapterEditsCopy } from './chapter-edits-copy';
 import { ManuscriptRecovery, type ChapterDecision } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
@@ -176,7 +177,12 @@ export function ManuscriptEditor(props: Props) {
     if (!target || selection.kind === 'create') return;
     setRestart({
       origin: props.selection,
-      draft: selection.kind === 'chapter' ? { ...selection, documentId: target.documentId } : { ...selection },
+      draft:
+        selection.kind === 'chapter'
+          ? visit.snapshot().outlineConflict
+            ? { kind: 'chapter', catalogueId: target.catalogueId, documentId: target.documentId }
+            : { ...selection, documentId: target.documentId }
+          : { ...selection },
     });
   };
   return <Editor {...props} selection={selection} visit={visit} reopen={reopen} />;
@@ -395,9 +401,9 @@ function Editor({
     [locale, controls.tools],
   );
   const opening = selection.kind !== 'chapter';
-  const placement = selection.kind === 'chapter' ? selection.placement : undefined;
+  const placement = !state.outlineConflict && selection.kind === 'chapter' ? selection.placement : undefined;
   const language = placement?.language ?? locale;
-  const outlineRevision = placement?.revisionId ?? owner?.item.headRevisionId;
+  const outlineRevision = state.outlineConflict ? undefined : (placement?.revisionId ?? owner?.item.headRevisionId);
   const extensions = useMemo(() => {
     if (selection.kind !== 'chapter' || !outlineRevision) return studioBlocksEditor;
     return chapterEditor({
@@ -510,7 +516,11 @@ function Editor({
   const copyNotice = useRef<HTMLDivElement>(null);
   const imageSource = state.copiedFrom ?? saved;
   const renderImage = useManuscriptImages(binding, state.placed ? null : imageSource, visit.isCurrent);
-  const placementDirty = placementTitle !== undefined && !state.placed && title !== (placement?.title ?? saved?.title);
+  const placementDirty =
+    !state.outlineConflict &&
+    placementTitle !== undefined &&
+    !state.placed &&
+    title !== (placement?.title ?? saved?.title);
   const imageUploads = useMemo(
     () => (selection.kind === 'create' ? {} : manuscriptUploader(visit, binding, selection.catalogueId)),
     [visit, binding, selection],
@@ -683,7 +693,15 @@ function Editor({
       </Button>
     ) : null;
   const canReview =
-    !placement?.translation && saved && !dirty && !uploading && !stale && !alreadyPinned && !done && !review;
+    !state.outlineConflict &&
+    !placement?.translation &&
+    saved &&
+    !dirty &&
+    !uploading &&
+    !stale &&
+    !alreadyPinned &&
+    !done &&
+    !review;
   const destination = state.created ?? owner;
   const confirmedPlacement = state.placed && visit.returnPlacement();
   const decision = opening ? openingDecision(openingReview?.action ?? 'publish', Boolean(update), locale) : null;
@@ -1140,11 +1158,16 @@ function Editor({
           ) : null}
         </div>
       ) : null}
+      {state.outlineConflict && (
+        <p role="status" className="max-w-prose px-5 pt-4">
+          {chapterEditsCopy(locale).detached}
+        </p>
+      )}
       {recover || interrupted ? (
         <div
           ref={recover ? failure : undefined}
           tabIndex={-1}
-          className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4"
+          className="studio-stack scroll-mt-20 rounded-md px-5 py-3 focus-visible:outline-offset-4"
         >
           <ManuscriptRecovery
             visit={visit}
@@ -1810,8 +1833,15 @@ function Editor({
       !review &&
       phase !== 'failed-read' &&
       owner &&
-      ((opening && state.acknowledged && state.openingResult && state.openingResult !== 'discard') || stale) ? (
-        <BookLinks owner={owner} locale={locale} bookHref={bookHref} routed={Boolean(directOpening || placement)} />
+      ((opening && state.acknowledged && state.openingResult && state.openingResult !== 'discard') ||
+        stale ||
+        state.outlineConflict) ? (
+        <BookLinks
+          owner={owner}
+          locale={locale}
+          bookHref={bookHref}
+          routed={Boolean(directOpening || placement || state.outlineConflict)}
+        />
       ) : null}
       {review ? (
         <section

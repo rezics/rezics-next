@@ -94,6 +94,7 @@ type Scenario =
   | 'returning-author'
   | 'pasted-citations'
   | 'parallel'
+  | 'parallel-move'
   | 'descriptions'
   | 'conflict'
   | 'first-save-changed'
@@ -308,10 +309,11 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
-  if (scenario === 'parallel' || scenario === 'descriptions') {
+  const parallel = scenario === 'parallel' || scenario === 'parallel-move';
+  if (parallel || scenario === 'descriptions') {
     await save(id(73), {
       title: chapter.title,
-      body: scenario === 'parallel' ? crossingDraft(id) : illustratedDraft(id),
+      body: parallel ? crossingDraft(id) : illustratedDraft(id),
       licence: 'LicenseRef-rezics-terms',
       subjectIds: [],
     });
@@ -341,7 +343,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     manyPlaced ||
     ordering ||
     returningScene ||
-    scenario === 'parallel' ||
+    parallel ||
     scenario === 'descriptions' ||
     released ||
     correction ||
@@ -1671,7 +1673,12 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         );
       }
       if (method === 'PUT') {
-        if (scenario === 'parallel' && documentId === id(73) && phoneSaves < 2) {
+        if (parallel && documentId === id(73) && phoneSaves < (scenario === 'parallel' ? 2 : 1)) {
+          if (scenario === 'parallel-move') {
+            headRevisionId = id(++sequence);
+            items.push({ ...items[0]!, occurrenceId: id(910), position: 1, title: 'Back across the water' });
+            rememberStructure();
+          }
           await save(documentId, phoneRevision(head, ++phoneSaves));
           return stale();
         }

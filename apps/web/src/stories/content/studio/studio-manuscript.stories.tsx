@@ -406,6 +406,12 @@ export const ParallelChapter: Story = {
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={parallelChapter} />,
 };
 
+const parallelMove = prepareManuscript('parallel-move');
+export const ChangedOutlineConflict: Story = {
+  name: 'Recover a chapter after a concurrent outline change',
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={parallelMove} />,
+};
+
 const descriptions = prepareManuscript('descriptions');
 export const ReviewDescriptions: Story = {
   name: 'Review two descriptions of the same drawing',
