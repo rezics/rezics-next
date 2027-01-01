@@ -80,7 +80,6 @@ function controlledPreferences() {
         return {
           ok: false,
           reason: 'conflict',
-          page: settingsPreferencePage(notifications, preferences.version),
         };
       notifications = mergeStoryNotifications(notifications, input.notifications);
       preferences = { ...preferences, version: preferences.version + 1 };
@@ -185,12 +184,14 @@ export const sharedVersionRecovery: Story = {
           ],
         }),
       );
-      if (reading.queryByText(m.settings_conflict_title())) {
-        const beforeRead = fixture.reads.length;
-        await userEvent.click(reading.getByRole('button', { name: m.settings_reload() }));
-        const saveDraft = await reading.findByRole('button', { name: m.settings_reading_save_draft() });
-        await expect(fixture.reads).toHaveLength(beforeRead + 1);
-        await userEvent.click(saveDraft);
+      await waitFor(() =>
+        expect(
+          reading.queryByText(m.settings_reading_review_title()) ?? reading.queryByText(m.settings_saved()),
+        ).not.toBeNull(),
+      );
+      if (reading.queryByText(m.settings_reading_review_title())) {
+        await expect(reading.queryByRole('button', { name: m.settings_reload() })).toBeNull();
+        await userEvent.click(reading.getByRole('button', { name: m.settings_reading_save_draft() }));
       }
       await reading.findByText(m.settings_saved());
       await expect(
@@ -207,7 +208,8 @@ export const sharedVersionRecovery: Story = {
     // Only choices made after dispatch can survive acknowledgement and rebase.
     await waitFor(() => expect(reply()).toHaveAttribute('data-slot', 'switch'));
     await userEvent.click(reply());
-    await notices.findByText(m.settings_notifications_uncertain_title());
+    await notices.findByText(m.settings_notifications_review_title());
+    await notices.findByText(m.settings_notifications_uncertain_text());
     const original = fixture.commands[0]!;
     await userEvent.click(mention());
     await reaffirm(reply());
@@ -221,18 +223,20 @@ export const sharedVersionRecovery: Story = {
 
     fixture.concurrent({ reply: true, thread_watch: false });
     await advanceReading(1);
-    const writesBefore = fixture.commands.length;
-    await userEvent.click(save());
-    await notices.findByText(m.settings_conflict_title());
-    await expect(fixture.commands).toHaveLength(writesBefore);
+    const rebasedVersion = fixture.current().preferences.version;
+    await expect(fixture.commands).toHaveLength(2);
+    await expect(notices.queryByRole('button', { name: m.settings_reload() })).toBeNull();
     await expect(reply()).not.toBeChecked();
     await expect(mention()).not.toBeChecked();
     await expect(digest()).toBeChecked();
-    await versionFields(baseline);
+    await versionFields(rebasedVersion);
 
-    // A read captured before another actual Reading write cannot establish current values on completion.
+    // A server conflict without a catalogue starts a read. A subsequent Reading edit can make it stale.
+    fixture.concurrent({ thread_watch: false });
     const releaseRead = fixture.holdRead();
-    await userEvent.click(reload());
+    await userEvent.click(save());
+    const writesBefore = fixture.commands.length;
+    await expect(writesBefore).toBe(3);
     try {
       await notices.findByText(m.settings_notifications_reading());
       await advanceReading(2);
@@ -242,7 +246,7 @@ export const sharedVersionRecovery: Story = {
     await notices.findByText(m.settings_notifications_read_failed());
     await noCurrentClaim();
     await expect(fixture.commands).toHaveLength(writesBefore);
-    await versionFields(baseline);
+    await versionFields(rebasedVersion);
     await userEvent.click(reload());
     await notices.findByText(m.settings_notifications_review_title());
     const reviewedVersion = fixture.current().preferences.version;
@@ -263,7 +267,7 @@ export const sharedVersionRecovery: Story = {
       idempotencyKey: deliberate.key,
     });
     await expect(deliberate.key).not.toBe(original.key);
-    const receiptVersion = fixture.current().preferences.version;
+    const writesAfterReceipt = fixture.commands.length;
     try {
       await notices.findByText(m.settings_saving());
       fixture.concurrent({ thread_watch: false });
@@ -271,24 +275,18 @@ export const sharedVersionRecovery: Story = {
     } finally {
       releaseWrite();
     }
-    await notices.findByText(m.settings_conflict_title());
-    await noCurrentClaim();
+    await waitFor(() => versionFields(fixture.current().preferences.version));
     await expect(notices.queryByRole('button', { name: m.settings_notifications_retry_original() })).toBeNull();
-    await versionFields(receiptVersion);
-    const writesAfterReceipt = fixture.commands.length;
-    await reaffirm(digest());
-    await userEvent.click(reload());
-    await notices.findByText(m.settings_notifications_review_title());
-    await expect(digest()).toBeChecked();
-    await userEvent.click(notices.getByRole('button', { name: m.settings_notifications_use_current() }));
+    await expect(notices.queryByRole('button', { name: m.settings_reload() })).toBeNull();
     await expect(fixture.commands).toHaveLength(writesAfterReceipt);
     await expect(digest()).not.toBeChecked();
 
     // Retry sends the exact uncertain command. A stale read after acknowledgement can only be reloaded.
     fixture.loseNext();
-    const uncertainBaseline = fixture.current().preferences.version;
     await userEvent.click(reply());
-    await notices.findByText(m.settings_notifications_uncertain_title());
+    await notices.findByText(m.settings_notifications_review_title());
+    await notices.findByText(m.settings_notifications_uncertain_text());
+    const uncertainBaseline = fixture.current().preferences.version;
     const uncertain = fixture.commands.at(-1)!;
     const beforeRetry = fixture.commands.length;
     await expect(Object.isFrozen(uncertain.input)).toBe(true);

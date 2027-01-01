@@ -457,7 +457,7 @@ test('dirty review keep then Save uses the current version and only intended ope
   expect(draft.snapshot().known.version).toBe(4);
   expect(draft.snapshot().draft.layout).toBe('table');
   expect(draft.snapshot().draft.gridSize).toBe('small');
-  expect(draft.canSubmit()).toBe(false);
+  expect(draft.canSubmit()).toBe(true);
   draft.keepLocal();
   expect(commands).toHaveLength(0);
   expect(draft.snapshot().phase).toBe('idle');

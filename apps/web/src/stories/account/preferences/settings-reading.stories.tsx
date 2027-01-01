@@ -106,10 +106,8 @@ export const ConflictAndReload: Story = {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     await userEvent.click(await view.findByRole('radio', { name: m.settings_spoiler_1_title() }));
-    await view.findByText(m.settings_conflict_title());
-    await expect(view.getByRole('radio', { name: m.settings_spoiler_1_title() })).toBeChecked();
-    await userEvent.click(view.getByRole('button', { name: m.settings_reload() }));
     await view.findByText(m.settings_reading_review_title());
+    await expect(view.queryByRole('button', { name: m.settings_reload() })).toBeNull();
     await expect(view.getByRole('radio', { name: m.settings_spoiler_1_title() })).toBeChecked();
     await userEvent.click(view.getByRole('button', { name: m.settings_reading_use_current() }));
     await expect(view.getByRole('radio', { name: m.settings_spoiler_2_title() })).toBeChecked();
@@ -247,18 +245,15 @@ export const DefaultCurrentRecovery: Story = {
 
     // A definitely rejected draft still offers review and explicit discard as separate choices.
     fixture.concurrent({ spoilerLevel: 0 });
-    await userEvent.click(saveDraft());
-    await view.findByText(m.settings_conflict_title());
-    await view.findByText(m.settings_conflict_text());
-    const rejected = fixture.calls.map((input) => ({ ...input }));
     const denied = fixture.holdNextRead({
       signedIn: true,
       state: 'unavailable',
       failure: { status: 403, code: 'forbidden' },
       securityHref: null,
     });
-    await userEvent.click(reload());
+    await userEvent.click(saveDraft());
     await view.findByText(m.settings_reading_loading());
+    const rejected = fixture.calls.map((input) => ({ ...input }));
     await noFalseFeedback();
     denied();
     await view.findByText(m.settings_reading_read_denied_title());
@@ -281,17 +276,15 @@ export const DefaultCurrentRecovery: Story = {
     await expect(fixture.calls.at(-1)!.idempotencyKey).not.toBe(original.idempotencyKey);
 
     fixture.concurrent({ spoilerLevel: 0, suitability: 'blur' });
-    await userEvent.click(radio(1));
-    await view.findByText(m.settings_conflict_title());
-    const beforeDiscard = fixture.calls.map((input) => ({ ...input }));
     const closed = fixture.holdNextRead({
       signedIn: true,
       state: 'closed',
       failure: { status: 403, code: 'platform_closed' },
       securityHref: null,
     });
-    await userEvent.click(reload());
+    await userEvent.click(radio(1));
     await view.findByText(m.settings_reading_loading());
+    const beforeDiscard = fixture.calls.map((input) => ({ ...input }));
     closed();
     await view.findByText(m.settings_reading_read_closed_title());
     await view.findByText(m.settings_reading_read_closed_text());

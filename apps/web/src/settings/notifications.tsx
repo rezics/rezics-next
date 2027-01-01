@@ -250,9 +250,17 @@ export function NotificationsCard({
   const stale =
     active &&
     version > state.known.version &&
-    (state.phase === 'idle' || state.phase === 'saved') &&
-    !notificationsNeedNavigationDecision(state);
-  useVisibleRead(version, stale ? 0 : null, () => void editor.reload());
+    !state.pending &&
+    !state.confirmedReceipt &&
+    (state.phase === 'review' ||
+      ((state.phase === 'idle' || state.phase === 'saved') && !notificationsNeedNavigationDecision(state)));
+  const checkOutcome =
+    active &&
+    !state.commandFailure?.retryAfter &&
+    !state.readOrigin &&
+    (state.phase === 'conflict' ||
+      (state.phase === 'uncertain' && state.commandReason === 'unavailable' && state.commandFailure?.status == null));
+  useVisibleRead(version, stale || checkOutcome ? 0 : null, () => void editor.reload());
   const busy = state.phase === 'saving' || state.phase === 'reloading';
   const disabled = busy || !csrfToken || !writeCurrent();
   const uncertain = state.phase === 'uncertain' || (state.pending !== null && state.phase === 'reloading');
@@ -764,7 +772,11 @@ export function NotificationsCard({
             </Alert>
           ) : null}
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-t pt-2">
-            {!state.pending && !needsReload && !readFailed ? (
+            {!busy &&
+            !state.pending &&
+            !needsReload &&
+            !readFailed &&
+            (!canEdit || (state.phase === 'review' && state.intent !== undefined && !canSubmitReview)) ? (
               <Button
                 className={preferenceActionClassName}
                 type="button"

@@ -517,8 +517,7 @@ export class ShelfPreferenceDraftRecovery {
   canSubmit = () =>
     this.writable() &&
     !this.state.pending &&
-    !this.state.comparison &&
-    this.state.phase !== 'review' &&
+    (!this.state.comparison || this.state.phase === 'review') &&
     this.state.phase !== 'conflict' &&
     !this.state.readBusy &&
     !this.state.writeBusy &&
@@ -537,11 +536,11 @@ export class ShelfPreferenceDraftRecovery {
     if (
       !this.active() ||
       !this.owner.canRead() ||
-      (phase !== 'idle' && phase !== 'saved') ||
-      dirty.size ||
+      (phase !== 'idle' && phase !== 'saved' && phase !== 'review') ||
       readBusy ||
       writeBusy ||
-      this.needsNavigationDecision() ||
+      !this.state.current ||
+      this.state.pending ||
       current.version <= known.version ||
       current.version < this.owner.version() ||
       !current.advice?.shelfAdvice
@@ -550,10 +549,10 @@ export class ShelfPreferenceDraftRecovery {
     const shelf = current.shelf ?? {};
     this.update({
       known: { shelf, version: current.version },
-      draft: draftFrom(shelf),
+      draft: rebaseDraft(shelf, this.state.draft, dirty),
       current: true,
       advice: current.advice,
-      phase: 'idle',
+      phase: phase === 'review' || (dirty.size && !same(known.shelf, shelf)) ? 'review' : 'idle',
     });
   }
 
@@ -1054,12 +1053,22 @@ export function ShelfPreferencesCard({
   const stale =
     active &&
     version > state.known.version &&
-    (state.phase === 'idle' || state.phase === 'saved') &&
+    (state.phase === 'idle' || state.phase === 'saved' || state.phase === 'review') &&
     !state.readBusy &&
     !state.writeBusy &&
-    !state.dirty.size &&
-    !controller.needsNavigationDecision();
-  useVisibleRead(version, stale ? 0 : null, () => void controller.reload());
+    state.current &&
+    !state.pending;
+  const checkOutcome =
+    active &&
+    !state.readBusy &&
+    !state.current &&
+    !state.readResponse.reason &&
+    !state.writeResponse.failure?.retryAfter &&
+    (state.phase === 'conflict' ||
+      (state.phase === 'uncertain' &&
+        (state.writeResponse.reason === 'write:unknown_outcome' ||
+          (state.writeResponse.reason === 'write:unavailable' && state.writeResponse.failure?.status == null))));
+  useVisibleRead(version, stale || checkOutcome ? 0 : null, () => void controller.reload());
   const needsNavigationDecision = readCurrent() && controller.needsNavigationDecision();
   useSettingsNavigationDraft(
     'shelf',
@@ -1412,7 +1421,7 @@ export function ShelfPreferencesCard({
             <AlertDescription className="space-y-2">
               {!shelfAdvice ? <p>{m.settings_shelf_choices_unavailable_text()}</p> : null}
               {state.phase === 'uncertain' && state.pending ? <p>{m.settings_shelf_uncertain()}</p> : null}
-              {state.confirmedWrite ? (
+              {state.confirmedWrite && !state.current ? (
                 <p>
                   {m.settings_shelf_write_confirmed({
                     version: String(state.writeReceipt?.version ?? state.known.version),
@@ -1472,18 +1481,20 @@ export function ShelfPreferencesCard({
                   {m.settings_shelf_retry()}
                 </Button>
               ) : null}
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={!canRead || waiting || readRetryWaiting}
-                onClick={() => void controller.reload()}
-              >
-                {m.settings_shelf_reload()}
-              </Button>
+              {!state.current || !shelfAdvice || !ownerMayChange ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={!canRead || waiting || readRetryWaiting}
+                  onClick={() => void controller.reload()}
+                >
+                  {m.settings_shelf_reload()}
+                </Button>
+              ) : null}
               {state.current && !state.pending && (state.phase === 'review' || state.comparison) ? (
                 <>
-                  <Button className="ui-control" type="button" onClick={() => controller.keepLocal()}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => controller.keepLocal()}>
                     {m.settings_shelf_keep_local()}
                   </Button>
                   <Button className="ui-control" type="button" variant="ghost" onClick={() => controller.useCurrent()}>

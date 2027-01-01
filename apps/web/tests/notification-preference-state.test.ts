@@ -409,6 +409,49 @@ test('a definite notification refusal guards row autosave, Restore and Reload un
   }
 });
 
+test('a newer comparison cannot turn an acknowledged original back into an uncertain command', async () => {
+  const original = { ...optional, reply: false };
+  const commands: NotificationChange[] = [];
+  let reads = 0;
+  const editor = new NotificationEditor(
+    page,
+    {
+      save: async (input) => {
+        commands.push(input);
+        return commands.length === 1
+          ? { ok: false, reason: 'unavailable', failure: { status: null } }
+          : { ok: true, version: 8, notifications: original, page: settingsPreferencePage(original, 8) };
+      },
+      read: async () => {
+        reads++;
+        return {
+          signedIn: true,
+          preferences: { version: 9, spoilerLevel: 1, suitability: 'blur' },
+          page: settingsPreferencePage(optional, 9),
+          notifications: optional,
+          securityHref: null,
+        };
+      },
+    },
+    settingsAmbient,
+  );
+  await editor.edit('reply', false, 7);
+  await editor.reload();
+  expect(editor.snapshot().pending?.input).toBe(commands[0]);
+  await editor.edit('mention', false, 9);
+  await editor.retry();
+  expect(reads).toBe(2);
+  expect(commands[1]).toBe(commands[0]);
+  expect(editor.snapshot()).toMatchObject({
+    pending: null,
+    known: { version: 9 },
+    phase: 'review',
+    draft: { reply: true, mention: false },
+  });
+  await editor.retry();
+  expect(commands).toHaveLength(2);
+});
+
 test('delayed original and recovery reads preserve local drafts, exact replay and deliberate review actions', async () => {
   let now = Date.parse('2026-10-31T00:00:00Z');
   const clock = spyOn(Date, 'now').mockImplementation(() => now);
