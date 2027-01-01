@@ -23116,6 +23116,7 @@
   "work_audience_following": "Public statuses from people you follow",
   "work_audience_other": "Other statuses from people you follow",
   "work_audience_playing_scope": "This count uses public Library statuses. Players may be offline.",
+  "game_release_row_changed": "This release is no longer in the list. Choose another release.",
   "work_audience_playing": "{count} people marked this as playing",
   "work_audience_playing_one": "{count} person marked this as playing",
   "work_audience_public": "Public statuses",

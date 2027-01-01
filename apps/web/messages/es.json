@@ -23116,6 +23116,7 @@
   "work_audience_following": "Estados públicos de personas que sigues",
   "work_audience_other": "Otros estados de personas que sigues",
   "work_audience_playing_scope": "Se cuentan los estados públicos de la biblioteca, incluso de personas desconectadas.",
+  "game_release_row_changed": "Esta edición ya no figura en la lista. Elige otra.",
   "work_audience_playing": "{count} personas lo marcaron como «Jugando»",
   "work_audience_playing_one": "{count} persona lo marcó como «Jugando»",
   "work_audience_public": "Estados públicos",

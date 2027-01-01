@@ -103,7 +103,7 @@ function ReleaseRows({
   rows: ReturnType<typeof useReleaseFilters>['visible'];
   history: EditionWindow['history'];
   selection: FilterSelection | undefined;
-  target: ReturnType<typeof useReleaseRowFocus>;
+  target: ReturnType<typeof useReleaseRowFocus<HTMLAnchorElement>>;
 }) {
   const o = { locale: locale as never };
   const { subject } = page.public;

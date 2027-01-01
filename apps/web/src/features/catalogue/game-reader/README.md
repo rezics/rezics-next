@@ -290,7 +290,10 @@ An empty native page with a following token still offers **Next page**. Its coun
 
 The finder reads five fields per admitted row, sorts their distinct choices and uses the current
 namesake group to shorten ambiguous IDs. Work is bounded by the current page and the field limits above.
-A title has at most 256 input characters. The router can hold one same-document return with its history
+A title has at most 256 input characters. The return URL identifies the exact release and membership on the original cursor. A copied
+return reopens that public window. If the release disappears, offer the list again and focus the
+notice. A cached list can remount when the current projection arrives. Keep the handoff through that
+refresh until another input or navigation. The router can hold one same-document return with its history
 keys, scalar scope, membership IDs, the reader's bounded cursor history and chosen criteria.
 A full-list Previous uses the same slot for its single route replacement. The new route must settle
 under the original reader before it can apply those criteria. It retains no former labels, rows,

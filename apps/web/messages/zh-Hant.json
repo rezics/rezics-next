@@ -23116,6 +23116,7 @@
   "work_audience_following": "追蹤對象的公開紀錄",
   "work_audience_other": "追蹤對象的其他紀錄",
   "work_audience_playing_scope": "僅統計個人庫中公開標記為遊玩中的人數，玩家可能已離線。",
+  "game_release_row_changed": "清單中已無此發行版本，請選擇其他版本。",
   "work_audience_playing": "{count} 人標記為遊玩中",
   "work_audience_playing_one": "{count} 人標記為遊玩中",
   "work_audience_public": "公開紀錄",

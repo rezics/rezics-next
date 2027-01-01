@@ -23116,6 +23116,7 @@
   "work_audience_following": "Öffentliche Einträge von Personen, denen du folgst",
   "work_audience_other": "Weitere Einträge von Personen, denen du folgst",
   "work_audience_playing_scope": "Gezählt werden öffentliche Bibliotheksangaben, auch von Personen, die offline sind.",
+  "game_release_row_changed": "Diese Ausgabe steht nicht mehr auf der Liste. Wähle eine andere.",
   "work_audience_playing": "{count} Personen haben „Spiele ich“ markiert",
   "work_audience_playing_one": "{count} Person hat „Spiele ich“ markiert",
   "work_audience_public": "Öffentliche Einträge",

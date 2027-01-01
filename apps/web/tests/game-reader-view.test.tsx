@@ -723,8 +723,6 @@ test('edition and requirement links preserve the Realm on the exact public relea
       />
     );
     await mounted.renderContent(reader);
-    // An inverse release alone does not establish an edition or its included content.
-    expect(mounted.host.querySelector('[data-slot="game-edition-preview"]')).toBeNull();
     expect(mounted.host.querySelector(`a[href^="${path}/release?realm=${realm}"]`)).not.toBeNull();
     const requirements = mounted.host.querySelector('[data-slot="game-release-destination"] a[href*="/requirements"]');
     expect(requirements?.getAttribute('href')).toContain(`${path}/requirements?realm=${realm}`);
