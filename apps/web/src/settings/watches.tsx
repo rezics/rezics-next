@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { FilterOption, FilterPanel } from '@rezics/ui/filter-panel';
 import { ListToolbar } from '@rezics/ui/toolbar';
@@ -77,6 +78,7 @@ const nativeWatchManagement: WatchManagementIO = {
 };
 
 type WatchesSectionProps = {
+  active?: boolean;
   io?: WatchManagementIO | undefined;
   initialReturn?: WatchReturnReceipt | null;
   onVisitTarget?: (receipt: WatchReturnReceipt, href: string) => boolean;
@@ -102,6 +104,7 @@ function createController(
 
 /** Visited Settings panels keep this controller and its unresolved command alive across category changes. */
 export function WatchesSection({
+  active = true,
   io = nativeWatchManagement,
   initialReturn = null,
   onVisitTarget,
@@ -121,6 +124,7 @@ export function WatchesSection({
   if (!entry.controller) return null;
   return (
     <OwnedWatches
+      active={active}
       accountId={owner.subject ?? ''}
       current={owner.readCurrent}
       controller={entry.controller}
@@ -131,12 +135,14 @@ export function WatchesSection({
 }
 
 function OwnedWatches({
+  active,
   accountId,
   current,
   controller,
   initialReturn,
   onVisitTarget,
 }: {
+  active: boolean;
   accountId: string;
   current: () => boolean;
   controller: WatchController;
@@ -145,6 +151,7 @@ function OwnedWatches({
 }) {
   useWatchChoiceAdmission(accountId, controller.observeChoices);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+  useVisibleRead(controller, active && state.checkCurrent ? 0 : null, () => void controller.refresh());
 
   useClassificationRefresh(
     state.rows.some((row) => !!row.target?.scope),
@@ -264,7 +271,7 @@ function OwnedWatches({
   useLayoutEffect(() => {
     const pending = continuation.current;
     if (!pending) return;
-    if (state.retired || pending.movement !== focusMovement.current) {
+    if (!active || state.retired || pending.movement !== focusMovement.current) {
       continuation.current = null;
       return;
     }
@@ -284,7 +291,7 @@ function OwnedWatches({
       else focusHeading();
       return;
     }
-    if (state.write === 'sending') {
+    if (state.write === 'sending' || state.checkCurrent || state.read === 'loading') {
       focusPendingStatus();
       return;
     }
@@ -294,20 +301,20 @@ function OwnedWatches({
       else focusHeading();
     } else if (state.write === 'removed_current') {
       focusRow(pending.index, pending.subscriptionId);
-    } else if (state.write === 'removed_original') {
+    } else if (state.write === 'removed_original' || state.write === 'conflict') {
       focusHeading();
     } else if (state.write === 'removed') {
       focusRow(pending.index);
     } else if (state.rows.some((row) => row.subscriptionId === pending.subscriptionId)) {
       focusRow(pending.index, pending.subscriptionId);
     } else focusHeading();
-  }, [controller, focusHeading, focusPendingStatus, focusRow, state]);
+  }, [active, controller, focusHeading, focusPendingStatus, focusRow, state]);
   const readWaiting = usePreferenceRetry(undefined, state.readRetryAt);
   const writeWaiting = usePreferenceRetry(undefined, state.writeRetryAt);
   if (state.retired) return null;
-  const reading = state.read === 'idle' || state.read === 'loading';
+  const reading = state.checkCurrent || state.read === 'idle' || state.read === 'loading';
   const failed =
-    state.read === 'failed' ||
+    (state.read === 'failed' && !state.checkCurrent) ||
     state.read === 'unavailable' ||
     state.read === 'denied' ||
     state.read === 'invalid_cursor';
@@ -327,14 +334,15 @@ function OwnedWatches({
         ? m.settings_watches_conflict()
         : m.settings_watches_rejected();
   const pending = state.command;
-  const pendingRow = pending
-    ? state.rows.find(
-        (row) =>
-          row.subscriptionId === pending.watchId &&
-          row.kind === pending.kind &&
-          row.revision === pending.expectedRevision,
-      )
-    : undefined;
+  const pendingRow =
+    pending && !reading
+      ? state.rows.find(
+          (row) =>
+            row.subscriptionId === pending.watchId &&
+            row.kind === pending.kind &&
+            row.revision === pending.expectedRevision,
+        )
+      : undefined;
   const confirmedBoard =
     state.read === 'ready' &&
     state.kind === 'publication' &&
@@ -476,13 +484,13 @@ function OwnedWatches({
                 {!state.batch && pendingRow?.target ? (
                   <bdi className="block wrap-anywhere">{pendingRow.target.title}</bdi>
                 ) : null}
-                {!pendingRow && state.read === 'ready' ? <p>{m.settings_watches_retry_scope()}</p> : null}
+                {!pendingRow && !reading && state.read === 'ready' ? <p>{m.settings_watches_retry_scope()}</p> : null}
                 {writeWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
                 <Button
                   ref={retryOriginal}
                   className={controlClass}
                   variant="outline"
-                  disabled={!controller.canRetryOriginal()}
+                  disabled={state.checkCurrent || !controller.canRetryOriginal()}
                   onClick={(event) => {
                     if (!controller.ownsPage(state) || !controller.canRetryOriginal()) return;
                     const command = state.command;
@@ -580,7 +588,7 @@ function OwnedWatches({
               <AlertDescription>{m.settings_watches_remove_denied()}</AlertDescription>
             </Alert>
           ) : null}
-          {state.read === 'ready' ? (
+          {!reading && state.read === 'ready' ? (
             <>
               {state.rows.length > 0 || filtered ? (
                 <ListToolbar

@@ -224,7 +224,7 @@ function story(view: View): Story {
         await userEvent.click((await canvas.findAllByRole('button', { name: m.settings_watches_stop() }))[0]!);
         await canvas.findByText(m.settings_watches_uncertain_text());
         const retry = canvas.getByRole('button', { name: m.settings_watches_retry_original() });
-        await expect(retry).toBeEnabled();
+        await waitFor(() => expect(retry).toBeEnabled());
         await userEvent.click(retry);
         await canvas.findByText(m.settings_watches_uncertain_text());
         await expect(attempts).toHaveLength(2);
