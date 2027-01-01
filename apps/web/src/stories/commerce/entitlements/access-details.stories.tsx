@@ -117,13 +117,15 @@ export const Unavailable: Story = {
   },
 };
 export const Preparing: Story = {
-  render: () => <EntitlementStory mode="preparing" />,
+  render: () => <EntitlementStory mode="preparing-once" />,
   async play(context) {
     await ready(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.entitlements_preparing());
+    await expect(canvas.queryByRole('button', { name: m.buyer_history_retry() })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
     await expect(context.canvasElement.querySelector('[data-slot="resource-details"]')).toBeNull();
+    await expect(await canvas.findByRole('link', { name: m.benefit_open_reader() }, { timeout: 6000 })).toBeVisible();
   },
 };
 export const Retry: Story = {

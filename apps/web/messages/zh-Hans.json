@@ -6315,7 +6315,7 @@
   "entitlements_orders": "付款记录",
   "entitlements_page_empty": "此页没有记录",
   "entitlements_pagination": "访问权记录分页",
-  "entitlements_preparing": "正在准备访问权记录，请稍后重试。",
+  "entitlements_preparing": "正在准备访问权记录。",
   "entitlements_refund": "退款",
   "entitlements_refund_consequence": "这笔购买提供的访问权限已因退款而撤销。",
   "entitlements_revoke_code": "撤销代码",

@@ -1,3 +1,4 @@
+import { usePreparationRead } from './use-preparation-read';
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { memo, useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -94,7 +95,11 @@ function useSubjectOffersReadBoundary() {
 export function subjectOffersQuery(
   input: SubjectOffersInput,
   viewer: SubjectOffersViewer,
-  read: (input: { data: SubjectOffersInput; signal: AbortSignal }) => Promise<SubjectOffersData> = readSubjectOffers,
+  read: (input: {
+    data: SubjectOffersInput;
+    signal: AbortSignal;
+    headers?: HeadersInit;
+  }) => Promise<SubjectOffersData> = readSubjectOffers,
 ) {
   return queryOptions({
     queryKey: [
@@ -111,7 +116,11 @@ export function subjectOffersQuery(
     queryFn: async ({ signal }) => {
       signal.throwIfAborted();
       if (viewer.current && !viewer.current()) throw new Error('Subject offers read retired');
-      const page = await read({ data: input, signal });
+      const page = await read({
+        data: input,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        headers: { 'X-Offers-Viewer': viewer.subject ?? 'anonymous' },
+      });
       signal.throwIfAborted();
       if (viewer.current && !viewer.current()) throw new Error('Subject offers read retired');
       return page;
@@ -134,6 +143,7 @@ export function SubjectOffersView({
   compact = false,
   checked = false,
   busy = false,
+  following = false,
   onNext,
   onRestart,
   onRetry,
@@ -148,6 +158,7 @@ export function SubjectOffersView({
   compact?: boolean;
   checked?: boolean;
   busy?: boolean;
+  following?: boolean;
   onNext?: (cursor: string) => void;
   onRestart?: () => void;
   onRetry?: () => void;
@@ -162,7 +173,7 @@ export function SubjectOffersView({
   const state =
     page.kind === 'pending' || preparing ? (
       <p role="status" className="text-sm text-muted-foreground">
-        {page.kind === 'pending'
+        {page.kind === 'pending' || following
           ? m.subject_purchase_pending({}, { locale: language })
           : m.subject_purchase_preparing({}, { locale: language })}
       </p>
@@ -178,7 +189,7 @@ export function SubjectOffersView({
       </Alert>
     ) : null;
   const next = page.kind === 'ready' && page.projectionState === 'ready' ? page.next : null;
-  const retry = page.kind === 'unavailable' || preparing ? onRetry : undefined;
+  const retry = page.kind === 'unavailable' || (preparing && !following) ? onRetry : undefined;
   // An automatic first read can be inconclusive even on a book that has never been sold.
   const initialCheck = compact && preparing && !checked && !onRestart && !!retry;
   const controls =
@@ -355,6 +366,16 @@ function PreparedSubjectOffersRegion({
     },
     [client, options],
   );
+  const [presented, setPresented] = useState(false);
+  if (!presented && query.data?.kind === 'ready' && query.data.projectionState === 'ready') setPresented(true);
+  // Projection rows are provisional until the directory marks them ready.
+  // Never refresh an offer that a buyer could already have reviewed.
+  const first = !presented && !cursor && !previous && !checked && !query.isPlaceholderData && !query.isError;
+  const preparing =
+    query.data?.kind === 'preparing' || (query.data?.kind === 'ready' && query.data.projectionState === 'preparing');
+  const following = usePreparationRead(first && preparing, busy, () => {
+    if (pageCurrent()) void query.refetch({ cancelRefetch: false });
+  });
   function retry() {
     if (busy || !viewer.current?.()) return;
     // Keep the last answer and its focused action in place during another check.
@@ -376,6 +397,7 @@ function PreparedSubjectOffersRegion({
       compact
       checked={!displayedCursor && (checked || !!previous)}
       busy={busy}
+      following={following}
       pageVersion={pageVersion}
       current={pageCurrent}
       origin={origin}

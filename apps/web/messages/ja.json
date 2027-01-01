@@ -6315,7 +6315,7 @@
   "entitlements_orders": "支払い履歴",
   "entitlements_page_empty": "このページに記録はありません",
   "entitlements_pagination": "アクセス権の記録のページ",
-  "entitlements_preparing": "アクセス権の記録を準備中です。しばらくしてから再試行してください。",
+  "entitlements_preparing": "アクセス権の記録を準備中です。",
   "entitlements_refund": "返金",
   "entitlements_refund_consequence": "返金に伴い、この購入によるアクセス権は取り消されました。",
   "entitlements_revoke_code": "取り消しコード",

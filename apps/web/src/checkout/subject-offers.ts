@@ -8,7 +8,7 @@ import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, viewerCredential } from '../session/request';
+import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { carriesSession } from '../session/csrf';
 import { capturedBenefit } from './benefit';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
@@ -171,6 +171,14 @@ export async function loadSubjectOffers(
   try {
     const staleSession = await prepareSession(request, sessionEnv);
     const authorization = viewerCredential(request);
+    const expected = request.headers.get('X-Offers-Viewer');
+    if (
+      expected !== null &&
+      (data.credentialMode === 'anonymous'
+        ? expected !== 'anonymous' || !!authorization
+        : request.headers.has('authorization') || !expected || expected !== sessionSubject(request))
+    )
+      return { kind: 'denied', status: 401, code: null };
     if (staleSession || (data.credentialMode === 'session' && !authorization))
       return { kind: 'denied', status: 401, code: null };
     if (!authorization && carriesSession(request)) return { kind: 'unavailable' };

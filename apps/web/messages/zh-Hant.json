@@ -6315,7 +6315,7 @@
   "entitlements_orders": "付款紀錄",
   "entitlements_page_empty": "此頁沒有紀錄",
   "entitlements_pagination": "存取權紀錄分頁",
-  "entitlements_preparing": "正在準備存取權紀錄，請稍後再試。",
+  "entitlements_preparing": "正在準備存取權紀錄。",
   "entitlements_refund": "退款",
   "entitlements_refund_consequence": "這筆購買提供的存取權已因退款而撤銷。",
   "entitlements_revoke_code": "撤銷代碼",

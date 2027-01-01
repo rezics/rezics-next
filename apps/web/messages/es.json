@@ -6315,7 +6315,7 @@
   "entitlements_orders": "Historial de pagos",
   "entitlements_page_empty": "No hay registros en esta página",
   "entitlements_pagination": "Páginas de registros de acceso",
-  "entitlements_preparing": "Los registros de acceso se están preparando. Vuelve a intentarlo en un momento.",
+  "entitlements_preparing": "Los registros de acceso se están preparando.",
   "entitlements_refund": "Reembolso",
   "entitlements_refund_consequence": "El acceso de esta compra se revocó tras un reembolso.",
   "entitlements_revoke_code": "Código de revocación",

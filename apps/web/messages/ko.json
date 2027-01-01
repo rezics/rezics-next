@@ -6315,7 +6315,7 @@
   "entitlements_orders": "결제 내역",
   "entitlements_page_empty": "이 페이지에는 기록이 없습니다",
   "entitlements_pagination": "접근 권한 기록 페이지",
-  "entitlements_preparing": "접근 권한 기록을 준비 중입니다. 잠시 후 다시 시도하세요.",
+  "entitlements_preparing": "접근 권한 기록을 준비 중입니다.",
   "entitlements_refund": "환불",
   "entitlements_refund_consequence": "환불로 인해 이 구매에 따른 접근 권한이 취소되었습니다.",
   "entitlements_revoke_code": "철회 코드",

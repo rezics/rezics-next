@@ -30,6 +30,8 @@ async function prepareBuyer(request: Request, sessionEnv: Partial<SessionEnv>) {
   // Snapshot the association consumed by this native call, before IO or optional enrichment.
   // Explicit bearer authority is still supported, but does not identify a browser session.
   const subject = request.headers.has('authorization') ? null : sessionSubject(request) || null;
+  const expected = request.headers.get('X-Receipt-Buyer');
+  if (expected !== null && (!subject || subject !== expected)) return null;
   return { authorization, subject };
 }
 

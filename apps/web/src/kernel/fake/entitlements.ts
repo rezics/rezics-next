@@ -15,6 +15,7 @@ export type EntitlementStoryMode =
   | 'denied'
   | 'long'
   | 'preparing'
+  | 'preparing-once'
   | 'cursor-error';
 export type MappedEntitlementStoryMode = 'mapped' | 'mapped-refunded' | 'mapped-disputed';
 let mode: EntitlementStoryMode | MappedEntitlementStoryMode = 'active';
@@ -94,10 +95,10 @@ export const routes: FakeRoute[] = [
       if (mode === 'denied') return { status: 404, code: 'not_found' };
       if (mode === 'unavailable' || (mode === 'retry' && reads === 1))
         return { status: 503, code: 'dependency_unavailable' };
-      if (mode === 'preparing') return { status: 202 };
+      if (mode === 'preparing' || (mode === 'preparing-once' && reads === 1)) return { status: 202 };
       if (mode === 'cursor-error') return { status: 409, code: 'stale_cursor' };
       const record =
-        mode === 'mapped'
+        mode === 'mapped' || mode === 'preparing-once'
           ? mappedEntitlement
           : mode === 'mapped-refunded' || mode === 'mapped-disputed'
             ? {

@@ -6315,7 +6315,7 @@
   "entitlements_orders": "Payment history",
   "entitlements_page_empty": "No records on this page",
   "entitlements_pagination": "Access record pages",
-  "entitlements_preparing": "Access records are being prepared. Try again shortly.",
+  "entitlements_preparing": "Access records are being prepared.",
   "entitlements_refund": "Refund",
   "entitlements_refund_consequence": "Access from this purchase was revoked following a refund.",
   "entitlements_revoke_code": "Revocation code",

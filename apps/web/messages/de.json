@@ -6315,7 +6315,7 @@
   "entitlements_orders": "Zahlungsverlauf",
   "entitlements_page_empty": "Keine Datensätze auf dieser Seite",
   "entitlements_pagination": "Seiten der Zugangsdatensätze",
-  "entitlements_preparing": "Die Zugangsdatensätze werden vorbereitet. Versuche es in Kürze erneut.",
+  "entitlements_preparing": "Die Zugangsdatensätze werden vorbereitet.",
   "entitlements_refund": "Rückerstattung",
   "entitlements_refund_consequence": "Der Zugang aus diesem Kauf wurde nach einer Rückerstattung widerrufen.",
   "entitlements_revoke_code": "Widerrufscode",
