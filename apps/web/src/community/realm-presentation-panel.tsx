@@ -19,9 +19,11 @@ import { useRealmAppearanceCaller } from './realm-appearance-caller-lifetime';
 const unavailable: RealmAppearanceRead = { kind: 'unavailable' };
 
 export function RealmAppearancePanel({
+  active = true,
   realmId,
   renderWorkspaceTitle,
 }: {
+  active?: boolean;
   realmId: string;
   renderWorkspaceTitle?: (title: string) => ReactNode;
 }) {
@@ -90,6 +92,7 @@ export function RealmAppearancePanel({
   if (!initial) return renderWorkspaceTitle ? <p role="status">{m.rw_realm_checking()}</p> : null;
   return (
     <RealmAppearanceSettings
+      active={active}
       key={`${realmId}:${viewer}:${caller.lifetime.id}`}
       renderWorkspaceTitle={renderWorkspaceTitle}
       realmId={realmId}

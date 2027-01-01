@@ -1,3 +1,6 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
 import type { SetupChoice, SetupFailure } from './realm-setup';
 
 /** Presentation data only. Native setup commands still check current authority and disclosure. */
@@ -45,12 +48,12 @@ export type ContextPickerState = {
   query: string;
   reference: string;
   edited: boolean;
-  page: { phase: Phase; contexts: readonly SetupChoice[]; next: string | null; cursor?: string };
+  page: { phase: Phase; first?: boolean; contexts: readonly SetupChoice[]; next: string | null; cursor?: string };
   current: ContextResolution | null;
   selected: ContextResolution | null;
 };
 
-/** One page per request; stale searches and exact resolutions cannot replace newer intent. */
+/** Keep the visible window only. Stale searches and exact resolutions cannot replace newer intent. */
 export function createSetupContextPicker(source: ContextChoiceSource, reference = '') {
   let state: ContextPickerState = {
     query: '',
@@ -84,7 +87,7 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
     searchRequest = undefined;
     searchGeneration++;
   }
-  function search(query: string, cursor?: string, delay = 0) {
+  function search(query: string, cursor?: string, delay = 0, first = cursor === undefined) {
     if (!active()) return;
     cancelSearch();
     const interrupted = state.selected?.phase === 'loading';
@@ -100,17 +103,41 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
       if (!active() || generation !== searchGeneration) return;
       const request = new AbortController();
       searchRequest = request;
+      let position = cursor;
+      const current = () => active() && generation === searchGeneration && !request.signal.aborted;
+      const address = () => ({ ...page, ...(position !== undefined ? { cursor: position } : {}), first });
       try {
-        const result = await source.search({
-          query: query.trim(),
-          ...(cursor !== undefined ? { cursor } : {}),
+        if (
+          typeof document !== 'undefined' &&
+          (document.visibilityState === 'hidden' || globalThis.navigator?.onLine === false)
+        )
+          await nextVisibleRead(request.signal);
+        const result = await readSparseWindows({
+          cursor: cursor ?? null,
           signal: request.signal,
+          current,
+          allowEmptyCursor: true,
+          read: (after, signal) => {
+            position = after ?? undefined;
+            return source.search({ query: query.trim(), ...(after !== null ? { cursor: after } : {}), signal });
+          },
+          next: (value) => (value.contexts.length ? null : value.next),
         });
-        if (!active() || generation !== searchGeneration || request.signal.aborted) return;
-        update({ ...state, page: { ...page, phase: 'ready', contexts: result.contexts, next: result.next } });
+        if (!current()) return;
+        const { contexts, next } = result.value;
+        if (result.reason === 'cycle') throw new ContextChoiceError('unavailable');
+        update({
+          ...state,
+          page: {
+            ...address(),
+            phase: 'ready',
+            contexts,
+            next: next !== null && seenCursor(result.history, next) ? null : next,
+          },
+        });
       } catch (error) {
-        if (!active() || generation !== searchGeneration || request.signal.aborted) return;
-        update({ ...state, page: { ...page, phase: failurePhase(error) } });
+        if (!current()) return;
+        update({ ...state, page: { ...address(), phase: failurePhase(error) } });
       }
     }, delay);
   }
@@ -218,6 +245,11 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
       if (expectedVersion !== undefined && expectedVersion !== searchGeneration) return;
       search(query, undefined, 250);
     },
+    pauseSearch(version: number) {
+      if (!active() || version !== searchGeneration || state.page.phase !== 'loading') return;
+      cancelSearch();
+      update({ ...state, page: { phase: 'idle', contexts: [], next: null } });
+    },
     searchVersion() {
       return searchGeneration;
     },
@@ -246,7 +278,7 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
             state.page.cursor === expected.cursor &&
             (expected.version === undefined || expected.version === searchGeneration)))
       )
-        search(state.query, state.page.cursor);
+        search(state.query, state.page.cursor, 0, state.page.first);
     },
     /** Restart belongs to this rendered continuation, including an empty cursor. */
     restartSearch(expected: { query: string; cursor: string; version: number }) {

@@ -44,8 +44,10 @@ reviewed save uses a new key. A delayed comparison cannot consume or replace an 
 
 Open **Manage Realm → Community** and choose **Off**, **Questions only** or **All discussions**.
 Only a Realm manager can save this [setting](../realm-community/answer-settings.tsx). **Cancel**
-restores the current choice. A stale or uncertain save requires reloading that place's policy.
-Check the fresh value before another change. Changing the policy preserves earlier selections.
+restores the current choice. A stale or uncertain save checks that place's policy once. Keep the
+manager's selection alongside the current mode until they choose what to save. A second deliberate
+save of the same choice at the same revision after a lost response reuses the original key.
+Changing the policy preserves earlier selections.
 
 A Global moderator uses **Discussions → Accepted answers** in Global. The same editor requests
 the explicit Global Context. The [server function](../realm-community/publication-controls-server.ts)

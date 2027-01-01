@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -127,6 +128,8 @@ function RealmSetupFormVisit({
   const [problem, setProblem] = useState<SetupFailure | null>(initial.kind === 'failure' ? initial : null);
   const [busy, setBusy] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [followUp, setFollowUp] = useState<SetupCommand | null>(null);
+  const [compared, setCompared] = useState(false);
   const [pending, setPending] = useState<SetupCommand | null>(null);
   const [created, setCreated] = useState(false);
   const [saved, setSaved] = useState<'address' | 'settings' | 'catalogue' | null>(null);
@@ -194,10 +197,10 @@ function RealmSetupFormVisit({
     };
   }, [caller, departure.release]);
   useCallerLayoutEffect(() => {
-    if (!pending || busy || !caller.current()) return;
+    if (!pending || busy || followUp || !caller.current()) return;
     const focus = document.activeElement;
     if (focus === document.body || focus?.matches(':disabled')) retryButton.current?.focus();
-  }, [pending, busy, caller]);
+  }, [pending, busy, caller, followUp]);
   useCallerLayoutEffect(() => {
     if (created) resultHeading.current?.focus();
   }, [created]);
@@ -205,7 +208,13 @@ function RealmSetupFormVisit({
     if (saved === 'catalogue' && caller.current()) catalogueLink.current?.focus();
   }, [saved, caller]);
 
-  async function refresh() {
+  useVisibleRead(followUp, followUp && !busy && active && readReady ? 0 : null, () => {
+    if (!followUp || !caller.current() || inFlight.current) return;
+    setFollowUp(null);
+    void refresh(followUp);
+  });
+
+  async function refresh(attempt?: SetupCommand) {
     if (inFlight.current || !readReady || !caller.current()) return;
     const ticket = caller.ticket();
     inFlight.current = true;
@@ -217,8 +226,13 @@ function RealmSetupFormVisit({
         setProblem(current);
         if (current.reason === 'denied') {
           setCatalogueOpen(false);
+          setPending(null);
           setLoaded(false);
         }
+        return;
+      }
+      if (realm && current.realm?.id !== realm.id) {
+        setProblem(unavailable);
         return;
       }
       setTitle(metadata.title ?? current.realm?.title ?? '');
@@ -232,7 +246,19 @@ function RealmSetupFormVisit({
       if (!current.permitted.settings && current.realm) setCatalogueOpen(false);
       setSnapshot(current);
       setLoaded(true);
-      setProblem(null);
+      if (
+        attempt &&
+        (current.realm?.governanceReadOnly ||
+          (attempt.step === 'address' ? !current.permitted.address : !current.permitted.settings))
+      ) {
+        setPending(null);
+        setProblem({ kind: 'failure', reason: 'denied', status: 403 });
+        setNeedsRefresh(true);
+        return;
+      }
+      // The read establishes the next editable baseline, never a receipt for the prior write.
+      if (!attempt) setProblem(null);
+      setCompared(!!attempt);
       setNeedsRefresh(false);
     } catch {
       if (caller.owns(ticket)) setProblem(unavailable);
@@ -254,6 +280,7 @@ function RealmSetupFormVisit({
     const ticket = caller.ticket();
     inFlight.current = true;
     setPending(command);
+    setCompared(false);
     setBusy(true);
     setProblem(null);
     setSaved(null);
@@ -263,7 +290,13 @@ function RealmSetupFormVisit({
       if (!retainSetupAttempt(result)) setPending(null);
       if (result.kind === 'failure') {
         setProblem(result);
-        setNeedsRefresh(result.reason === 'conflict' || result.reason === 'denied');
+        if (result.reason === 'denied') {
+          setCatalogueOpen(false);
+          setLoaded(false);
+        }
+        if (realm && command.step !== 'realm' && (result.reason === 'conflict' || retainSetupAttempt(result)))
+          setFollowUp(command);
+        setNeedsRefresh(!!realm && result.reason === 'conflict');
         return;
       }
       setSnapshot((current) => applySetupResult(current, result));
@@ -286,7 +319,10 @@ function RealmSetupFormVisit({
         setSaved('catalogue');
       else setSaved(command.step);
     } catch {
-      if (caller.owns(ticket)) setProblem(unavailable);
+      if (caller.owns(ticket)) {
+        setProblem(unavailable);
+        if (realm && command.step !== 'realm') setFollowUp(command);
+      }
     } finally {
       inFlight.current = false;
       if (caller.owns(ticket)) setBusy(false);
@@ -352,7 +388,34 @@ function RealmSetupFormVisit({
       ) : null}
       {problem ? <p role="alert">{pending ? m.realm_setup_unconfirmed() : problemText(problem)}</p> : null}
       {saved ? <p role="status">{m.realm_setup_saved_hint()}</p> : null}
-      {pending && !busy ? (
+      {followUp || (busy && problem) ? <p role="status">{m.rw_realm_checking()}</p> : null}
+      {compared && realm && loaded && (!context.edited || addressChanged || Object.keys(metadata).length > 0) && (
+        <div role="status" className="space-y-2 border-s-2 ps-3 text-sm">
+          <p className="font-semibold">{changed ? m.realm_appearance_current() : m.realm_appearance_matches()}</p>
+          {showSettings && metadata.title !== undefined && (
+            <p>
+              {m.realm_setup_title()} · <bdi>{realm.title}</bdi>
+            </p>
+          )}
+          {showSettings && metadata.summary !== undefined && (
+            <p>
+              {m.realm_setup_summary()} · <bdi>{realm.summary || '—'}</bdi>
+            </p>
+          )}
+          {showSettings && metadata.publicDescription !== undefined && (
+            <p>
+              {m.realm_policy_description()} · <bdi>{realm.publicDescription || '—'}</bdi>
+            </p>
+          )}
+          {showSettings && metadata.visibility !== undefined && <p>{realmPolicySummary(realm)}</p>}
+          {permitted.address && addressChanged && (
+            <p>
+              {m.realm_setup_address()} · <bdi>{realm.address || '—'}</bdi>
+            </p>
+          )}
+        </div>
+      )}
+      {pending && !busy && !followUp ? (
         <Button
           className="ui-control"
           type="button"
@@ -364,7 +427,7 @@ function RealmSetupFormVisit({
         </Button>
       ) : null}
       {loaded && readOnly ? <p role="status">{m.realm_claim_orphaned()}</p> : null}
-      {(!loaded || needsRefresh || readOnly) && !pending ? (
+      {(!loaded || needsRefresh || readOnly) && !pending && !busy && !followUp ? (
         <Button
           className="ui-control"
           type="button"
