@@ -736,6 +736,7 @@ export function ThreadReading({
   ]);
   const replyLock = useReplyLock(
     lockOwner,
+    writeVisit,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
     () => refreshPage(),
   );
@@ -981,6 +982,8 @@ export function ThreadReading({
     revision: pageCallbackRevision,
     activity: page.conversationActivity,
     replyAccess: replyProblem,
+    locked: replyLock.locked,
+    interrupted: cursorPending && authorErasureSessionIsReady(answerSession, signedInViewer) ? writeVisit : undefined,
     publication: page,
     queryKey: activityQueryKey,
     current: pageCurrent && observationMatches,

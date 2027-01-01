@@ -7289,7 +7289,7 @@
   "gaplabels_term_unseen": "Aucune valeur affichée dans cette vue",
   "gaplabels_title": "Vérifier les noms dans votre langue",
   "gaplock_apply": "Verrouiller les réponses pour ce motif",
-  "gaplock_changed": "Modification appliquée. Actualisez la page pour mettre à jour les options de réponse.",
+  "gaplock_changed": "Les paramètres de réponse ont été mis à jour.",
   "gaplock_concluded": "La discussion est terminée.",
   "gaplock_denied": "Vous n’avez pas accès aux paramètres de réponse de cette discussion pour le moment.",
   "gaplock_failed": "La modification n’a pas été appliquée. Vérifiez les paramètres de réponse avant de les modifier à nouveau.",

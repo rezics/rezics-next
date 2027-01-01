@@ -145,10 +145,9 @@ export const CardSeededRefresh: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_watch() }));
-    await canvas.findByText(m.thread_watch_confirm_started());
-    await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_refresh_advice() }));
+    await expect(canvas.queryByRole('button', { name: m.thread_watch_refresh_advice() })).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_stop() }));
-    await canvas.findByText(m.thread_watch_confirm_stopped());
+    await canvas.findByRole('button', { name: m.thread_watch_watch() });
   },
 };
 export const InitialFailure: Story = {
@@ -166,7 +165,8 @@ export const Pending: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_watch() }));
-    await expect(await canvas.findByRole('button', { name: m.thread_watch_retry_exact() })).toBeDisabled();
+    await canvas.findByText(m.board_watch_sending());
+    await expect(canvas.queryByRole('button', { name: m.thread_watch_retry_exact() })).toBeNull();
   },
 };
 export const Refusal: Story = {

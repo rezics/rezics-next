@@ -101,7 +101,7 @@ test('unknown command outcome offers the identical retry and confirms native 204
   await click(m.thread_watch_retry_exact());
   expect(commands).toHaveLength(2);
   expect(commands[0]).toBe(commands[1]);
-  expect(reads).toHaveLength(1);
+  expect(reads).toHaveLength(2);
   expect(button(m.thread_watch_stop())).toBeDefined();
   expect(host.textContent).toContain(m.thread_watch_confirm_started());
 });
@@ -195,13 +195,12 @@ test('a point status read never settles an unknown command or grants its inverse
   await settle();
   await click(m.thread_watch_watch());
   expect(button(m.thread_watch_check_again())).toBeDefined();
-  await click(m.thread_watch_check_again());
+  expect(reads).toBe(2);
   expect(host.textContent).toContain(m.thread_watch_outcome_unknown());
   expect(button(m.thread_watch_retry_exact())).toBeDefined();
   expect(button(m.thread_watch_stop())).toBeUndefined();
   await click(m.thread_watch_retry_exact());
   expect(commands[1]).toBe(commands[0]);
-  await click(m.thread_watch_check_again());
   expect(reads).toBe(3);
   expect(button(m.thread_watch_retry_exact())).toBeDefined();
   expect(button(m.thread_watch_stop())).toBeUndefined();

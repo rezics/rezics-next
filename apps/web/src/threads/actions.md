@@ -81,15 +81,16 @@ A failed status read alone says nothing about whether a change was requested.
 
 A signed-in reader can watch one currently readable thread for replies. Watching grants no
 read access and sends no email. Open the bell beside the title to see the current state and the
-admitted action. Closing the panel preserves an unresolved command within that visit. Checking watch
-options keeps the panel open but replaces the private admission before offering a different action.
+admitted action. Closing the panel preserves an unresolved command within that visit. After a confirmed change, a page
+that supplies watch advice refreshes it once before offering the opposite action. Keep the panel open
+and preserve the keyboard destination. Offer **Check watch options** on unavailable or failed advice.
 The mounted control reads private state only for the current thread and viewer session.
 It uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
 The generated native GET returns exactly `{watching}`; PUT and DELETE return 204. Each command freezes the thread,
 viewer/session stamp, original credential owner and requested state. There is no revision, command-key receipt or
-version lock. A 204 confirms the requested operation at its response. An unknown response offers explicit retry of the
-same naturally idempotent request or a fresh current-status read; a successful read does not establish a receipt for
-the earlier request. A failed recovery read retains the uncertain request for retry. There is no automatic write retry.
+version lock. A 204 confirms the requested operation at its response. After an unknown response, check the current status once while visible.
+A point read cannot confirm the earlier request or authorize its inverse. The original action remains an
+explicit retry. A failed recovery read retains the uncertain request for retry. There is no automatic write retry.
 Known refusals offer honest access/unavailable feedback; a fresh status read precedes another toggle.
 The existing in-memory browser session observation retires state synchronously on account, credentials or readiness
 replacement, including away/back. Target, admitted source, access loss and unmount also irreversibly retire the visit.

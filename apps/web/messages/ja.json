@@ -7289,7 +7289,7 @@
   "gaplabels_term_unseen": "今回の読み込みでは値が表示されていません",
   "gaplabels_title": "表示言語の名称を確認する",
   "gaplock_apply": "この理由で返信をロック",
-  "gaplock_changed": "変更を適用しました。ページを再読み込みすると返信欄に反映されます。",
+  "gaplock_changed": "返信設定を更新しました。",
   "gaplock_concluded": "議論は終了しました。",
   "gaplock_denied": "現在、このスレッドの返信設定にはアクセスできません。",
   "gaplock_failed": "変更は反映されませんでした。返信の設定を確認してから、もう一度変更してください。",

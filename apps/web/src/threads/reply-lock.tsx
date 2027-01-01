@@ -3,7 +3,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { LockKeyholeIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { ReplyLock, ReplyLockCommand, ReplyLockRead, ReplyLockResult } from './reply-lock-actions';
@@ -17,6 +19,7 @@ type Visit = {
   pending: boolean;
   refused: boolean;
   observed?: ReplyLock;
+  checked?: ReplyLock;
   attempt?: ReplyLockCommand;
 };
 type View = {
@@ -38,7 +41,13 @@ function explain(reason: Reason) {
 
 const actionClass = 'ui-control-sm text-start';
 
-function ManageReplies({ lock, send }: { lock: ReplyLock; send: (next: ReplyLock['reason']) => void }) {
+function ManageReplies({
+  lock,
+  send,
+}: {
+  lock: ReplyLock;
+  send: (next: ReplyLock['reason'], source?: HTMLButtonElement) => void;
+}) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Reason | 'reopen'>();
@@ -99,10 +108,10 @@ function ManageReplies({ lock, send }: { lock: ReplyLock; send: (next: ReplyLock
             size="sm"
             className={actionClass}
             disabled={!choice}
-            onClick={() => {
+            onClick={(event) => {
               if (!choice) return;
               if (!review) setReview(true);
-              else send(choice === 'reopen' ? null : choice);
+              else send(choice === 'reopen' ? null : choice, event.detail === 0 ? event.currentTarget : undefined);
             }}
           >
             {!review ? m.gaplock_review() : choice === 'reopen' ? m.gaplock_reopen() : m.gaplock_apply()}
@@ -117,8 +126,15 @@ function ManageReplies({ lock, send }: { lock: ReplyLock; send: (next: ReplyLock
 }
 
 /** One private observation per admitted reading visit. A recheck never grants permission to reply. */
-export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean, refreshPage: () => Promise<unknown>) {
+export function useReplyLock(
+  owner: Owner | undefined,
+  scope: object,
+  isCurrent: () => boolean,
+  refreshPage: () => Promise<unknown>,
+) {
   const active = useRef<Visit | undefined>(undefined);
+  const focus = usePageResultFocus(scope);
+  const panelRef = useRef<HTMLDivElement>(null);
   const source = useRef({ owner, isCurrent });
   source.current = { owner, isCurrent };
   const [view, setView] = useState<View>();
@@ -192,6 +208,26 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
   const result = selected?.result;
   const lock = result?.state === 'current' ? result.lock : undefined;
   const blocked = !!owner && (selected?.blocked ?? true);
+  const recheckPage = !!(lock && !lock.reason && lock.version && owner?.pageDenied);
+  // Only a completed change and its current lock observation can prompt one
+  // automatic page read. An unrelated denial does not start a retry loop.
+  const reopening =
+    recheckPage &&
+    selected &&
+    selected.visit.checked !== lock &&
+    !selected.changing &&
+    (selected.notice === 'changed' || selected.notice === 'stale');
+  useVisibleRead(selected, reopening ? 0 : null, () => {
+    if (!reopening || !lock || !selected || !owns(selected.visit)) return;
+    selected.visit.checked = lock;
+    void refresh();
+  });
+  useLayoutEffect(() => {
+    if (result && !reopening && !selected?.changing && selected?.refreshing !== 'pending') {
+      const panel = panelRef.current;
+      focus.settle(panel?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? panel);
+    }
+  }, [result, reopening, selected?.changing, selected?.refreshing]);
   if (!selected) return { blocked, refused, panel: null, recovery: null, locked: false };
   const { visit, changing, notice, refreshing } = selected;
   const feedback =
@@ -281,13 +317,13 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
   }
 
   const manageable = lock?.canManage && visit.owner.viewerId && visit.owner.csrfToken;
-  // An earlier reading page can still deny replies after a moderator reopened this version.
-  const recheckPage = !!(lock && !lock.reason && lock.version && visit.owner.pageDenied);
-  const showRefresh = !lock || !!lock.reason || !!notice || recheckPage;
+  const showRefresh = !lock || recheckPage || refreshing === 'failed';
   const readerLock = !!lock?.reason && !manageable && !notice && !changing;
   const panel =
-    !showRefresh && !manageable ? null : (
+    !showRefresh && !manageable && !lock?.reason && !notice ? null : (
       <div
+        ref={panelRef}
+        tabIndex={-1}
         data-slot="discussion-reply-lock"
         className={
           readerLock
@@ -309,7 +345,7 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
             </p>
           </div>
         ) : null}
-        {refreshing === 'pending' ? (
+        {reopening || refreshing === 'pending' ? (
           <p role="status">{m.thread_activity_refreshing()}</p>
         ) : changing ? (
           changing === 'pending' ? (
@@ -345,9 +381,10 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
               <ManageReplies
                 key={lock.version ?? 'initial'}
                 lock={lock}
-                send={(reason) => {
+                send={(reason, source) => {
                   const { threadId, viewerId } = visit.owner;
                   if (!viewerId || !lock.canManage || lock.reason === reason || visit.attempt) return;
+                  if (source) focus.capture(source);
                   void send({
                     threadId,
                     viewerId,

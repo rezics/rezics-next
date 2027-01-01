@@ -1,5 +1,6 @@
 import { RefreshCwIcon } from 'lucide-react';
-import { useMemo, useState, type RefObject } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentActionMenu } from '@rezics/ui/content-actions';
@@ -15,6 +16,8 @@ import { useThreadActivityCurrent } from './current';
 export function useThreadActivity({
   activity,
   replyAccess,
+  interrupted,
+  locked,
   revision,
   current,
   onRetry,
@@ -25,6 +28,8 @@ export function useThreadActivity({
   revision: string;
   activity: ConversationActivityDisplay | undefined;
   replyAccess?: 'denied' | 'unavailable' | undefined;
+  interrupted?: object | undefined;
+  locked?: boolean;
   current: boolean;
   onRetry: () => Promise<unknown>;
   isCurrent: () => boolean;
@@ -33,7 +38,7 @@ export function useThreadActivity({
 }) {
   // Keep the observation and retry slot outside post menus and action-bar remounts.
   const visit = useMemo(() => ({ inFlight: false }), [revision]);
-  const [retryState, setRetryState] = useState<{ visit: typeof visit; failed: boolean }>();
+  const [retryState, setRetryState] = useState<{ visit: typeof visit; failed: boolean; automatic?: boolean }>();
   const pending = retryState?.visit === visit && !retryState.failed;
   const failed = retryState?.visit === visit && retryState.failed;
   const locale = getLocale();
@@ -50,14 +55,14 @@ export function useThreadActivity({
     activity?.state === 'current' &&
     openingId !== undefined &&
     page !== undefined &&
-    (!page.next || !page.posts.some((post) => post.id !== openingId && post.availability === 'available'));
+    (locked || !page.next || !page.posts.some((post) => post.id !== openingId && post.availability === 'available'));
 
   // Only a current page can request this recovery. Its activity may belong to a different viewer.
   const canRetry = current || !!replyAccess;
-  async function retry() {
+  async function retry(automatic = false) {
     if (visit.inFlight || !canRetry || !isCurrent()) return;
     visit.inFlight = true;
-    setRetryState({ visit, failed: false });
+    setRetryState({ visit, failed: false, automatic });
     try {
       await onRetry();
       if (isCurrent()) setRetryState(undefined);
@@ -67,6 +72,16 @@ export function useThreadActivity({
       visit.inFlight = false;
     }
   }
+
+  // A public fallback can finish before the member response arrives. Limit
+  // recovery across reader replacements, not just one response revision.
+  const checked = useRef<object>(null);
+  const restoring = !!interrupted && checked.current !== interrupted && replyAccess === 'unavailable';
+  useVisibleRead(visit, restoring ? 0 : null, () => {
+    if (!interrupted || !restoring || !isCurrent()) return;
+    checked.current = interrupted;
+    void retry(true);
+  });
 
   const count = visible?.state === 'current' ? visible.count : undefined;
   const lastActivityAt = visible?.state === 'current' ? visible.lastActivityAt : null;
@@ -111,14 +126,14 @@ export function useThreadActivity({
         : !count && (current || !replyAccess)
           ? m.board_thread_activity_unavailable({}, options)
           : null}
-      {!pending && replyAccess ? (
+      {!pending && !restoring && replyAccess ? (
         <span>
           {replyAccess === 'denied'
             ? m.thread_reading_reply_denied({}, options)
             : m.thread_reading_participation_unavailable({}, options)}
         </span>
       ) : null}
-      {visible?.state !== 'current' || replyAccess ? (
+      {!restoring && !(pending && retryState?.automatic) && (visible?.state !== 'current' || replyAccess) ? (
         <Button
           type="button"
           variant={replyAccess ? 'outline' : 'ghost'}

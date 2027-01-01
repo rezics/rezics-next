@@ -212,11 +212,10 @@ export const CheckWatchOptions: Story = {
     const bell = await canvas.findByRole('button', { name: m.thread_reply_notifications() });
     bell.focus();
     await userEvent.keyboard('{Enter}');
-    await userEvent.click(await portal.findByRole('button', { name: m.thread_watch_watch() }));
-    await portal.findByText(m.thread_watch_confirm_started());
-    const check = await portal.findByRole('button', { name: m.thread_watch_refresh_advice() });
-    check.focus();
+    const watch = await portal.findByRole('button', { name: m.thread_watch_watch() });
+    watch.focus();
     await userEvent.keyboard('{Enter}');
+    await expect(portal.queryByRole('button', { name: m.thread_watch_refresh_advice() })).toBeNull();
     const stop = await portal.findByRole('button', { name: m.thread_watch_stop() });
     await waitFor(() => expect(stop).toHaveFocus());
     await userEvent.keyboard('{Escape}');
@@ -240,6 +239,16 @@ export const CheckReplyAccess: Story = {
   beforeEach: () => prepareReplyAccess('interrupted'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
+  },
+};
+
+export const InterruptedTwice: Story = {
+  args: participant,
+  beforeEach: () => prepareReplyAccess('interrupted-again'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.thread_reading_participation_unavailable())).toBeVisible();
     const refresh = canvas.getByRole('button', { name: m.thread_answer_refresh() });
     refresh.focus();
@@ -248,6 +257,26 @@ export const CheckReplyAccess: Story = {
     await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
   },
 };
+
+export const ReopenReplies: Story = {
+  args: participant,
+  beforeEach: () => prepareReplyAccess('managed'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.gaplock_manage() }));
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.gaplock_manage() }),
+    );
+    await userEvent.click(dialog.getByText(m.gaplock_reopen()));
+    await userEvent.click(dialog.getByRole('button', { name: m.gaplock_review() }));
+    dialog.getByRole('button', { name: m.gaplock_reopen() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.gaplock_lock() })).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_refresh() })).toBeNull();
+  },
+};
+
 export const ReadingSpoilers: Story = {
   args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: threadHref(conversationSpoilers) },
 };

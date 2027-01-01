@@ -7289,7 +7289,7 @@
   "gaplabels_term_unseen": "No se muestra ningún valor en esta consulta",
   "gaplabels_title": "Revisa los nombres en tu idioma",
   "gaplock_apply": "Bloquear respuestas por este motivo",
-  "gaplock_changed": "Cambio aplicado. Actualiza la página para ver las opciones de respuesta actuales.",
+  "gaplock_changed": "Se actualizó la configuración de las respuestas.",
   "gaplock_concluded": "La conversación ha terminado.",
   "gaplock_denied": "En este momento no puedes acceder a los ajustes de las respuestas de esta discusión.",
   "gaplock_failed": "El cambio no se aplicó. Vuelve a consultar los ajustes de las respuestas antes de hacer otro cambio.",

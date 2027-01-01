@@ -7289,7 +7289,7 @@
   "gaplabels_term_unseen": "이번에 불러온 내용에는 값이 표시되지 않습니다",
   "gaplabels_title": "현재 언어의 이름 확인",
   "gaplock_apply": "이 사유로 답글 잠그기",
-  "gaplock_changed": "변경 사항을 적용했습니다. 페이지를 새로고침하면 답글 옵션이 업데이트됩니다.",
+  "gaplock_changed": "답글 설정을 변경했어요.",
   "gaplock_concluded": "토론이 끝났습니다.",
   "gaplock_denied": "현재 이 토론의 답글 설정에 접근할 수 없습니다.",
   "gaplock_failed": "변경 사항이 적용되지 않았습니다. 답글 설정을 다시 확인한 후 변경하세요.",

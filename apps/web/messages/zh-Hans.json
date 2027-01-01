@@ -7289,7 +7289,7 @@
   "gaplabels_term_unseen": "本次读取未显示内容",
   "gaplabels_title": "核对当前语言的名称",
   "gaplock_apply": "以此原因锁定回复",
-  "gaplock_changed": "更改已生效。请刷新页面以更新回复选项。",
+  "gaplock_changed": "回复设置已更新。",
   "gaplock_concluded": "讨论已结束。",
   "gaplock_denied": "你暂时无法查看此讨论的回复设置。",
   "gaplock_failed": "更改未生效。请重新确认回复设置后再更改。",

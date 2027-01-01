@@ -213,8 +213,8 @@ test('unknown write retries original target/method/owner; failed status recovery
     throw new TypeError('connection lost');
   };
   await click(m.thread_watch_watch());
+  await settle();
   expect(host.textContent).toContain(m.thread_watch_outcome_unknown());
-  await click(m.thread_watch_check_again());
   expect(host.textContent).toContain(m.thread_watch_read_failed());
   const retry = button(m.thread_watch_retry_exact())!;
   act(() => {
@@ -222,7 +222,8 @@ test('unknown write retries original target/method/owner; failed status recovery
     retry.click();
   });
   await settle();
-  expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT', 'GET', 'PUT']);
+  await settle();
+  expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET']);
   expect(
     calls.every(
       (call) => call.path === '/v1/threads/thread-a/watch' && call.authorization === 'Bearer original-access',
@@ -237,7 +238,7 @@ test('unknown write retries original target/method/owner; failed status recovery
   expect(button(m.thread_watch_stop())).toBeUndefined();
   response = () => new Response(null, { status: 204 });
   await click(m.thread_watch_retry_exact());
-  expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET', 'PUT']);
+  expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET', 'GET', 'PUT']);
   expect(host.textContent).toContain(m.thread_watch_confirm_started());
   expect(button(m.thread_watch_retry_exact())).toBeUndefined();
   expect(button(m.thread_watch_stop())).toBeDefined();

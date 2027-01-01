@@ -1,7 +1,8 @@
 # Discussion reply locks
 
 A reader who can open a published discussion can see why replies are locked. The reason sits below the
-heading with the refresh action. If the lock check fails, show the retry beside the reply controls so the
+heading. To check for a later change, use **Refresh discussion** in the opening menu. If the lock check
+fails, show the retry beside the reply controls so the
 title, author and opening remain together. Keep moderation outcomes with their original controls.
 Existing posts, reply ancestry, public links, editing, polls and accepted answers keep their
 own rules. A lock leaves question status unchanged. Reviews and drafts do not mount the lock controls.
@@ -26,9 +27,10 @@ visit, including when a later retry fails before reaching Kernel. A confirmed re
 uncertain attempt requires a new observation and review. A delayed module load cannot dispatch a
 timed-out change.
 
-After reopening, the page may still carry an earlier denial. Refreshing the discussion obtains current
-participation advice. A failed setting check preserves the refresh prompt after the next successful
-check. A failed page refresh offers another refresh without repeating the command.
+After reopening, the page may still carry an earlier denial. Once the current setting confirms an
+open version, check that discussion page once for fresh participation advice. The setting never
+grants reply access on its own. An unavailable setting or failed page read leaves a deliberate
+check without repeating the command.
 
 ## Writing during a change
 

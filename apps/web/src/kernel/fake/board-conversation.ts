@@ -681,9 +681,11 @@ export function interruptReplyCount() {
   return resetConversationExamples;
 }
 
-let replyAccess: 'interrupted' | 'denied' | undefined;
+type ReplyAccessExample = 'interrupted' | 'interrupted-again' | 'denied' | 'managed' | 'reopened';
+let replyAccess: ReplyAccessExample | undefined;
 
-export function prepareReplyAccess(state: 'interrupted' | 'denied') {
+export function prepareReplyAccess(state: ReplyAccessExample) {
+  concluded = state === 'managed';
   replyAccess = state;
   return resetConversationExamples;
 }
@@ -801,10 +803,13 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     : request.headers.has('authorization')
       ? storyAccountId()
       : undefined;
-  // Return one public response instead of the requested member page. A deliberate reload
-  // must acquire current advice from the ordinary participant fixture.
-  if (viewerId === discussionReaderId && value.id === conversationDiscussion.id && replyAccess === 'interrupted') {
-    replyAccess = undefined;
+  // Return a public fallback until the requested member page becomes available.
+  if (
+    viewerId === discussionReaderId &&
+    value.id === conversationDiscussion.id &&
+    (replyAccess === 'interrupted' || replyAccess === 'interrupted-again')
+  ) {
+    replyAccess = replyAccess === 'interrupted-again' ? 'interrupted' : undefined;
     const anonymous = new Request(request);
     anonymous.headers.delete('authorization');
     return readingPage(value, anonymous);
@@ -1145,11 +1150,29 @@ export const routes: FakeRoute[] = [
     story: ({ match }) => {
       const value = suppliedThread(match?.[1]);
       if (value?.kind !== 'discussion') return;
-      const locked = value.id === conversationDiscussion.id && concluded;
+      const discussion = value.id === conversationDiscussion.id;
+      const locked = discussion && concluded;
+      const reopened = discussion && replyAccess === 'reopened';
       return {
         status: 200,
-        __responseBody: { version: locked ? id(91) : null, reason: locked ? 'concluded' : null, canManage: false },
+        __responseBody: {
+          version: locked ? id(91) : reopened ? id(92) : null,
+          reason: locked ? 'concluded' : null,
+          canManage: discussion && (replyAccess === 'managed' || reopened),
+        },
       };
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: async ({ match, request }) => {
+      if (match?.[1] !== conversationDiscussion.id || replyAccess !== 'managed') return;
+      const body = (await request.json()) as { expectedVersion?: string; reason?: string | null };
+      if (body.reason !== null || body.expectedVersion !== id(91)) return { status: 409 };
+      concluded = false;
+      replyAccess = 'reopened';
+      return { status: 204 };
     },
   },
   {

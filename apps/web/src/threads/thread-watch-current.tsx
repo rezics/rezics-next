@@ -309,7 +309,8 @@ export class ThreadWatchVisit {
     if (!refreshAdvice) return false;
     return (
       (phase === 'confirmed' &&
-        (typeof confirmation === 'boolean' || (typeof initialWatching === 'boolean' && watching !== initialWatching))) ||
+        ((typeof confirmation === 'boolean' && !!this.binding.props.observation) ||
+          (typeof initialWatching === 'boolean' && watching !== initialWatching))) ||
       phase === 'advice-empty' ||
       phase === 'advice-denied' ||
       phase === 'advice-unavailable' ||

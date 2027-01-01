@@ -7289,7 +7289,7 @@
   "gaplabels_term_unseen": "No visible value",
   "gaplabels_title": "Check names in your language",
   "gaplock_apply": "Lock replies with this reason",
-  "gaplock_changed": "Change applied. Refresh this page to update the reply controls.",
+  "gaplock_changed": "Reply settings updated.",
   "gaplock_concluded": "The discussion has concluded.",
   "gaplock_denied": "You can’t access the reply settings for this discussion right now.",
   "gaplock_failed": "The change wasn’t applied. Check the reply settings again before making another change.",
