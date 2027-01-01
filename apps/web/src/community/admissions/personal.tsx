@@ -100,13 +100,25 @@ export function MyAdmissionPanel({
   const { observed, refresh } = useAdmissionRead(owner, null, (signal) => source.mine(realmId, signal));
   const [draft, setDraft] = useState('');
   const [requestOpen, setRequestOpen] = useState(false);
-  const action = useAdmissionCommand(owner, (decision) => {
-    if (decision.kind === 'saved') {
-      setDraft('');
-      setRequestOpen(false);
-    }
-    refresh();
-  });
+  const action = useAdmissionCommand(
+    owner,
+    (decision) => {
+      if (decision.kind === 'saved') {
+        setDraft('');
+        setRequestOpen(false);
+      }
+      refresh();
+    },
+    (intent) => {
+      if (!observed) return 'waiting';
+      if (observed.kind === 'denied') return 'changed';
+      if (observed.kind !== 'ready') return 'unknown';
+      const { entry, member, settlement, joinPolicy } = observed.value;
+      if (member || settlement === 'processing') return 'changed';
+      if ('id' in intent) return entry?.id === intent.id && entry.state === 'pending' ? 'unknown' : 'changed';
+      return entry?.state === 'pending' || joinPolicy !== 'approval_required' ? 'changed' : 'unknown';
+    },
+  );
   const focus = useRef<HTMLDivElement>(null);
   const result = action.state?.result.kind;
   useEffect(() => {
@@ -242,7 +254,12 @@ export function MyAdmissionPanel({
           )}
         </div>
       )}
-      <DecisionFeedback command={action} onRefresh={refresh} />
+      <DecisionFeedback
+        command={action}
+        onRefresh={() => {
+          if (!current) refresh();
+        }}
+      />
     </div>
   );
 }

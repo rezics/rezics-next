@@ -330,6 +330,11 @@ after creating the invitation and share it privately with that person. A hidden 
 requires this link even when it has a custom address. Revoke a pending invitation if
 you chose the wrong person.
 
+An interrupted decision checks the same queue once. A complete queue can show that
+a request is no longer pending without confirming who acted. On a partial page,
+absence leaves the outcome open. Retrying sends the original request. An applicant's
+own entry is checked separately after an interrupted submission.
+
 To admit someone directly without waiting for their response, choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
 Enter the person's profile link on this site, handle or exact account ID. Compare the
 handle when names match. Cancel a wrong selection or confirm once for the right account.
@@ -343,6 +348,14 @@ but you can't turn the encyclopedia off. Adding Subjects to the shelves requires
 publishing permission. Withdrawing a book leaves its [Catalogue entry](../knowledge/catalogue.md)
 and the Realm's discussions about it in place.
 
+## Choose Realms for a subject
+
+Under **Discussion → Realm settings**, choose up to four sources and the official
+Realm. If the settings change during your edit, the open panel checks them once.
+Continuing with your draft keeps the fields you edited and uses the current values
+for the others. You still choose whether to save. If a saved Realm is withheld,
+choose **Edit with available Realms** to start from the visible selection.
+
 ## Write rules readers can report
 
 In **Manage Realm**, choose **Write a rules post** or edit the attached Post. Give each rule
@@ -353,6 +366,11 @@ Review the list of choices readers will see when they [report a Post or discussi
 Publish the Post, then choose **Attach this exact revision**. Publishing an edit leaves
 the current rules in place until you attach the new version. Earlier reports keep the
 version each reader cited.
+
+If the settings changed, the editor checks the Realm once. Compare the attached
+revision with the one you published. Keep the current settings or attach your revision
+to them. That choice preserves the latest Realm images. An interrupted save keeps
+the original request for retry even if the current revision matches.
 
 The first public release targets Realm participation, management and
 [moderation](moderation.md). A [Zone](../knowledge/zones.md) can direct visitors to a

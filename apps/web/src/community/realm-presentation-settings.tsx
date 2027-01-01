@@ -630,7 +630,7 @@ export function RealmAppearanceSettings({
       read.snapshot.state === 'active' &&
       read.snapshot.canManage,
   );
-  const checking = state.followUp && !state.busy && active && visible && !rulesAuthoringActive && state.read === read;
+  const checking = state.followUp && !state.busy && active && visible && state.read === read;
   useVisibleRead(state, checking ? 0 : null, () => {
     if (control.getSnapshot() === state && (!lifetime || lifetime.current())) void control.refresh();
   });
@@ -1339,7 +1339,8 @@ export function RealmAppearanceSettings({
   }
   const hasDraftWork = realmAppearanceHasUnsavedChanges(state, departureBaseline);
   const conflict = snapshot.canManage && !rulesAuthoringActive && state.phase === 'conflict';
-  const reviewing = (conflict || (snapshot.canManage && state.phase === 'uncertain')) && state.reviewed;
+  const uncertain = snapshot.canManage && !rulesAuthoringActive && state.phase === 'uncertain';
+  const reviewing = (conflict || uncertain) && state.reviewed;
   return withDeparture(
     <section aria-labelledby={ids + '-heading'} className="space-y-6" data-appearance-workspace>
       {heading}
@@ -1378,7 +1379,7 @@ export function RealmAppearanceSettings({
         </>
       )}
       <div className="min-w-0 space-y-4 empty:hidden" data-appearance-save data-dirty={hasDraftWork}>
-        {snapshot.canManage && state.phase === 'uncertain' ? (
+        {uncertain ? (
           <div role="alert" className="min-w-0 space-y-2">
             <p>{m.realm_appearance_uncertain()}</p>
             {checking || state.busy ? (
@@ -1436,6 +1437,7 @@ export function RealmAppearanceSettings({
       {snapshot.canManage && adapter.prepareRules && (
         <div className="min-w-0" hidden={reviewing} data-rules-authoring-owner>
           <RealmRulesAuthoringPanel
+            active={active}
             selectionChanged={rulesChanged && !compareDraft}
             comparedRules={compareLink ?? compareDraft}
             settingsPending={hasDraftWork || !control.editable() || Boolean(selection || clear)}

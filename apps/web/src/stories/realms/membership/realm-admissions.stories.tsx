@@ -120,6 +120,57 @@ export const ApproveRequest: Story = {
     await expect(queue.queryByRole('button', { name: m.realm_members_check_status() })).toBeNull();
   },
 };
+function interruptedAdmission(outcome: 'withdrawn' | 'unknown' | 'applied'): Story {
+  const personal = outcome === 'applied';
+  return {
+    loaders: [
+      async () => {
+        const interruption = { outcome, checks: 0, keys: [] as string[] };
+        return { interruption, prepare: prepareAdmissions(personal ? 'unlisted' : 'manager', interruption) };
+      },
+    ],
+    render: (_args, { loaded }) => (
+      <PageStory
+        path={personal ? byId : byId + '/manage?section=community'}
+        visitor="Signed In"
+        accountId={personal ? applicant : realmSettingsOwnerId}
+        credentialMode="session"
+        prepareFixture={loaded.prepare}
+      />
+    ),
+    play: async ({ canvasElement, loaded: { interruption } }) => {
+      const view = within(canvasElement);
+      if (personal) {
+        await userEvent.click(await view.findByRole('button', { name: m.realm_entry_apply() }));
+        await expect(await view.findByRole('button', { name: m.realm_claim_withdraw() })).toBeVisible();
+      } else {
+        await userEvent.click(await view.findByRole('link', { name: m.realm_members_heading() }));
+        await userEvent.click(await view.findByText(m.realm_entry_queue()));
+        const queue = within(await view.findByRole('region', { name: m.realm_entry_queue() }));
+        await userEvent.click(await queue.findByRole('button', { name: m.realm_entry_approve() }));
+        await userEvent.click(await queue.findByRole('button', { name: m.container_lifecycle_confirm() }));
+        if (outcome === 'withdrawn') {
+          await expect(await queue.findByText(m.realm_entry_empty())).toBeVisible();
+          await expect(queue.queryByText(m.realm_entry_approved())).toBeNull();
+        } else {
+          await userEvent.click(await queue.findByRole('button', { name: m.realm_membership_command_retry() }));
+          await expect(await queue.findByText(m.realm_entry_approved())).toBeVisible();
+          await expect(interruption.keys).toHaveLength(2);
+          await expect(interruption.keys[1]).toBe(interruption.keys[0]);
+          return;
+        }
+      }
+      await expect(await view.findByText(m.realm_book_label_uncertain())).toBeVisible();
+      await expect(view.queryByRole('button', { name: m.realm_membership_command_retry() })).toBeNull();
+      await expect(interruption.checks).toBe(1);
+      await expect(interruption.keys).toHaveLength(1);
+    },
+  };
+}
+export const WithdrawnDuringApproval = interruptedAdmission('withdrawn');
+export const RetryPendingApproval = interruptedAdmission('unknown');
+export const UnconfirmedApplication = interruptedAdmission('applied');
+
 export const InviteAccount: Story = {
   render: managers,
   play: async ({ canvasElement }) => {

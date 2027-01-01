@@ -12,7 +12,7 @@ import {
   type PublishedRulesRevision,
   type RulesAuthoringRead,
 } from '../../../community/realm-rules-authoring/contract';
-import { available, fixtureAdapter, imageId, revisionId } from '../appearance/presentation/fixtures';
+import { available, bannerImage, fixtureAdapter, imageId, revisionId } from '../appearance/presentation/fixtures';
 import { PatternStory } from '../../page';
 import realm from '../../../kernel/recorded/realm.json';
 
@@ -135,14 +135,19 @@ export const ManagerWithoutPostPermission: Story = {
 };
 
 // Keep publication separate from the visit's adopted reference, including when both titles match.
-function publicationVisit() {
+const otherBanner = { ...bannerImage, id: '0192f3a0-6c1e-7b2a-9d4e-9a2b3c4d0005' };
+function publicationVisit(first?: 'conflict' | 'interrupted') {
+  const calls = { reads: 0, banners: [] as (string | null | undefined)[] };
   const base = adapter(exactReady);
   let candidate: PublishedRulesRevision | undefined;
   let saved: RealmAppearanceSnapshot = snapshot;
   let prepared: RulesAuthoringRead = exactReady;
   const visit: RealmAppearanceAdapter = {
     ...base,
-    read: async () => ({ kind: 'ready', snapshot: saved }),
+    read: async () => {
+      calls.reads++;
+      return { kind: 'ready', snapshot: saved };
+    },
     prepareRules: async () => prepared,
     publishRules: async (command, token) => {
       const result = await base.publishRules!(command, token);
@@ -165,6 +170,20 @@ function publicationVisit() {
       };
     },
     change: async (command) => {
+      calls.banners.push(command.presentation.bannerMediaId);
+      if (first === 'conflict' && calls.banners.length === 1) {
+        saved = {
+          ...saved,
+          head: crypto.randomUUID(),
+          banner: { state: 'available', value: otherBanner },
+          presentation: { ...saved.presentation, bannerMediaId: otherBanner.id },
+        };
+        prepared = {
+          kind: 'ready',
+          value: { ...exactReady.value, realm: { realmId: saved.realmId, head: saved.head } },
+        };
+        return { kind: 'conflict' };
+      }
       const reference = command.presentation.rules;
       if (command.head !== saved.head) return { kind: 'conflict' };
       if (!candidate || !reference) return base.change(command);
@@ -196,6 +215,7 @@ function publicationVisit() {
           },
         },
       };
+      if (first === 'interrupted' && calls.banners.length === 1) return { kind: 'unavailable' };
       return { kind: 'confirmed', snapshot: saved };
     },
   };
@@ -213,7 +233,7 @@ function publicationVisit() {
     adapter: visit,
     valid: () => true,
   });
-  return { adapter: visit, lifetime };
+  return { adapter: visit, lifetime, calls };
 }
 
 export const PublicationPreview: Story = {
@@ -244,6 +264,42 @@ export const PublicationPreview: Story = {
     await expect(view.getByRole('button', { name: m.realm_rules_authoring_publish() })).toBeDisabled();
   },
 };
+
+function attachmentReview(first: 'conflict' | 'interrupted'): Story {
+  return {
+    args: settingsArgs,
+    loaders: [async () => ({ visit: publicationVisit(first) })],
+    render: (args, context) => render({ ...args, ...context.loaded.visit }, context),
+    play: async ({ canvasElement, loaded }) => {
+      const view = within(canvasElement);
+      const { calls } = loaded.visit as ReturnType<typeof publicationVisit>;
+      await userEvent.click(await view.findByRole('button', { name: m.realm_rules_authoring_create() }));
+      await userEvent.type(view.getByLabelText(m.thread_title_label()), 'Rules for today');
+      await userEvent.type(
+        await view.findByRole('textbox', { name: m.realm_appearance_rules() }),
+        'Keep the ending out of titles.',
+      );
+      await userEvent.click(view.getByRole('checkbox', { name: m.realm_rules_authoring_attribution() }));
+      await userEvent.click(view.getByRole('button', { name: m.realm_rules_authoring_publish() }));
+      const attach = () => view.findByRole('button', { name: m.realm_rules_authoring_attach() });
+      await userEvent.click(await attach());
+      await view.findByRole('button', {
+        name: first === 'conflict' ? m.realm_appearance_use_current() : m.realm_appearance_retry(),
+      });
+      await expect(calls.reads).toBe(1);
+      await expect(calls.banners).toHaveLength(1);
+      await expect(view.queryByRole('button', { name: m.realm_appearance_refresh() })).toBeNull();
+      if (first === 'conflict') {
+        await userEvent.click(await attach());
+        await waitFor(() => expect(calls.banners[1]).toBe(otherBanner.id));
+      } else {
+        await expect(view.getByText(m.realm_appearance_uncertain())).toBeVisible();
+      }
+    },
+  };
+}
+export const AttachmentConflict = attachmentReview('conflict');
+export const AttachmentInterrupted = attachmentReview('interrupted');
 
 export const VisitLocalDraftExit: Story = {
   args: settingsArgs,
