@@ -1,3 +1,4 @@
+import { creditPositionFragment } from './forward-credit-return';
 import { pageRepresentation, usePanelAnchor, type Item, type OverviewValue, type Section } from './overview-context';
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
@@ -815,6 +816,44 @@ function StreamState({
             : undefined;
         }
       : undefined;
+  const creditEntry =
+    view === 'credits' && visiblePage?.ok && visiblePage.read.kind === 'relations' && value.subject && base
+      ? (item: Item) => {
+          const evidence = evidenceVisit?.(item);
+          if (item.gated || !item.statement || !value.subject) return evidence;
+          const source = new URL(returnTo ?? base, 'https://rezics.invalid');
+          source.searchParams.set('node', node);
+          if (realm) source.searchParams.set('realm', realm);
+          if (pageCursor) source.searchParams.set('cursor', pageCursor);
+          else source.searchParams.delete('cursor');
+          const context = value.context?.id ?? PAGE_GLOBAL_CONTEXT;
+          source.hash = creditPositionFragment({ statement: item.statement, target: item.id, context, order });
+          const via = subjectVisitReturn(source.pathname + source.search + source.hash, value.locale);
+          if (!via) return evidence;
+          const slot = item.evidenceSlot;
+          if (!slot || !value.cacheReader || realm || context !== PAGE_GLOBAL_CONTEXT)
+            return { ...evidence, returnTo: via };
+          const editor = subjectViewHref(
+            { id: value.subject, label: value.subjectLabel ?? '' }, value.locale, 'relation-edit',
+          );
+          const address = new URLSearchParams({ ...slot, via });
+          return {
+            returnTo: via,
+            details: (
+              <div className="flex flex-wrap gap-x-4">
+                {evidence?.details}
+                <a
+                  className={cn(buttonVariants({ variant: 'link' }), actionClass)}
+                  aria-label={[m.relation_edit_existing({}, options), title, item.label.text].join(' · ')}
+                  href={editor + '?' + address}
+                >
+                  {m.relation_edit_existing({}, options)}
+                </a>
+              </div>
+            ),
+          };
+        }
+      : evidenceVisit;
   // Back returns to the original browser entry, including after an in-place page turn.
   // Re-read just that address under this stream's current admission and request lifetime.
   useLayoutEffect(() => {
@@ -1116,7 +1155,7 @@ function StreamState({
           label={title}
           creditVisit={currentCreditVisit}
           returnTo={returnTo}
-          {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+          {...(creditEntry ? { itemVisit: creditEntry } : {})}
         />
       ) : editionPage && value.subject ? (
         <EditionList

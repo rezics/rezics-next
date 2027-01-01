@@ -38,6 +38,12 @@ and key. Missing identities require their own confirmed creation before use.
 
 ### Add an artist or correct a credit
 
+From a work’s **Credits** directory, open **Edit this relation** beside the exact role.
+The editor checks that public statement in its own slot, including credits past the preview.
+If the public read cannot confirm the selection, reload before adopting. The private review
+rank alone cannot establish public selection. Return to Credits keeps the directory window,
+sort and statement. If the statement disappeared, check the current role before continuing.
+
 For a disputed translation, open the exact Edition’s **Sources → By fact → Translator**. Choose
 **Why this value? → Compare candidates → Open relation editor**. Check the printing before using
 **Edit this relation**. Correcting the credited name of the same person keeps the original citations.

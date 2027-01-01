@@ -1,3 +1,4 @@
+import { forwardCreditReturn } from './forward-credit-return';
 import {
   bookContentsChaptersFragment,
   bookContentsFragment,
@@ -1090,6 +1091,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       return;
     if (
       !(subject?.[2] === 'works' && parseCreditReturn(fragment)) &&
+      !(subject?.[2] === 'credits' && node && forwardCreditReturn(fragment)) &&
       fragment !== '#literary-reader' &&
       !bookChaptersReturn &&
       !(subject && !subject[2] && (fragment === editionReadingFragment || fragment === chapterRecordFragment)) &&

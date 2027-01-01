@@ -191,7 +191,23 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       session: request.headers.get('rezics-session-token'),
       key,
     });
-    if (url.pathname === `/v1/subjects/${id}` && request.method === 'GET') return json(publicRead);
+    if (url.pathname === `/v1/subjects/${id}` && request.method === 'GET') {
+      const preview = structuredClone(publicRead);
+      for (const [property, rows] of Object.entries(preview.subject.statements))
+        preview.subject.statements[property] = rows.slice(0, 12);
+      return json(preview);
+    }
+    if (url.pathname === `/v1/subjects/${id}/relations` && request.method === 'GET') {
+      const address = Object.fromEntries(url.searchParams);
+      const rows = publicRead.subject.statements[address.property!] ?? [];
+      return json({
+        relations: rows.filter((row) => matches(row, address)).map((statement) => ({
+          statement, target: address.target, external: null, summary: null,
+        })),
+        next: null,
+        freshness: { consistency: 'eventual', target_seconds: 10, caught_up: scenario !== 'pending' },
+      });
+    }
     if (scenario === 'denied') return json({ code: 'forbidden' }, 403);
     if (url.pathname === '/v1/viewerActions' && body) {
       if (!actionsAvailable) return json({ code: 'dependency_unavailable' }, 503);

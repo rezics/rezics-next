@@ -36,7 +36,7 @@ import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionGuideLink } from './definition-guide-view';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { candidateContext, type Candidate, type CandidateFailure } from '../../subject/candidates';
 import {
   createCreditTargetHandoff,
@@ -157,6 +157,7 @@ function RelationEditorLive({
   initialProperty,
   initialLocator,
   initialSlot,
+  initialStatement,
   initialTarget,
   resolveTarget,
   trackLookup,
@@ -190,6 +191,7 @@ function RelationEditorLive({
   initialProperty?: string | undefined;
   initialLocator?: string | undefined;
   initialSlot?: RelationSlot | undefined;
+  initialStatement?: string | undefined;
   /** Selects an already created target once the admitted field is current; proposing stays explicit. */
   initialTarget?: { id: string; title: string; types: readonly string[] } | undefined;
   resolveTarget?: (
@@ -402,6 +404,15 @@ function RelationEditorLive({
       (propertyIds === undefined || propertyIds.includes(item.id)) && !(excludedProperties ?? []).includes(item.id),
   );
   const field = fields?.find((item) => item.id === draft.property.id);
+  const creditSource = initialStatement && field?.group === 'credit' && initialSlot?.property === field.id
+    ? initialSlot
+    : undefined;
+  const existing = current && field ? current.public.subject.statements[field.id] ?? [] : [];
+  const editableStatements = creditSource && field
+    ? existing.filter((item) =>
+        item.id === initialStatement && item.rank !== 'deprecated' && relationSlotMatches(item, creditSource, field),
+      )
+    : existing;
   const artist = field?.group === 'credit' && field.id === 'schema:contributor';
   const partHeading = !composition && field && partAction(field.id, locale);
   const chapterFact =
@@ -848,8 +859,12 @@ function RelationEditorLive({
           .filter((item) => item.rank === 'normal' || item.rank === 'preferred')
           .map((item) => item.statement)
       : publishedSlot;
+  const creditUnconfirmed = field?.group === 'credit' &&
+    (current?.creditUnconfirmed || result?.kind === 'pending' ||
+      (!!candidate && (candidate.rank === 'normal' || candidate.rank === 'preferred') &&
+        !currentSlot?.some((item) => item.id === candidate.id && item.rank === candidate.rank)));
   const selected =
-    !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
+    !creditUnconfirmed && !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
   const dirty = !proposed && JSON.stringify([draft, citation]) !== initialProposal.current;
 
   function retireCompositionClose() {
@@ -1634,6 +1649,7 @@ function RelationEditorLive({
             slot: address,
             candidate: candidate!.id,
             operation: confirmation,
+            ...(field?.group === 'credit' ? { credit: true as const } : {}),
             head: confirmation !== 'adopt' ? candidate!.head : (current?.page?.adoption?.head ?? null),
             rank,
             ...(pageCursor.current ? { cursor: pageCursor.current } : {}),
@@ -2149,14 +2165,34 @@ function RelationEditorLive({
                       <>
                         {!composition && (
                           <>
-                            {!!current.public.subject.statements[field.id]?.length && (
+                            {field.group === 'credit' && !proposed && (
+                              <div className="space-y-1">
+                                {current.creditUnconfirmed ? (
+                                  <p role="status">{m.relation_credit_unconfirmed({}, options)}</p>
+                                ) : creditSource && !editableStatements.length ? (
+                                  <p role="status">{m.relation_credit_changed({}, options)}</p>
+                                ) : null}
+                                {!creditSource && (
+                                  <a
+                                    className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+                                    href={subjectViewHref(
+                                      { id, label: pickText(current.public.subject.labels, locale).text },
+                                      locale, 'credits',
+                                    )}
+                                  >
+                                    {m.subject_credits({}, options)}
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                            {!!editableStatements.length && (
                               <DisclosureSection
                                 label={m.relation_existing({}, options)}
-                                hint={current.public.subject.statements[field.id]!.length}
-                                open={!chapterFact && !focusedPart && (!artist || !opened.current)}
+                                hint={editableStatements.length}
+                                open={!!creditSource || (!chapterFact && !focusedPart && (!artist || !opened.current))}
                               >
                                 <div className="space-y-2">
-                                  {current.public.subject.statements[field.id]!.map((statement) => (
+                                  {editableStatements.map((statement) => (
                                     <ContentItemFrame
                                       key={statement.id}
                                       as="div"
@@ -3017,7 +3053,9 @@ function RelationEditorLive({
                               <ContentItemHeading level={3} className="font-semibold">
                                 {m.candidate_current({}, options)}
                               </ContentItemHeading>
-                              {publicRead && currentSlot?.length ? (
+                              {creditUnconfirmed ? (
+                                <p role="status">{m.relation_credit_unconfirmed({}, options)}</p>
+                              ) : publicRead && currentSlot?.length ? (
                                 currentSlot.map((item) => (
                                   <Statement
                                     key={item.id}
@@ -3057,7 +3095,7 @@ function RelationEditorLive({
                                   ? m.relation_rejected({}, options)
                                   : m.relation_unreviewed({}, options)}
                         </p>
-                        {!selected && !confirmation && (allows('accept') || allows('reject') || allows('adopt')) && (
+                        {!selected && !creditUnconfirmed && !confirmation && (allows('accept') || allows('reject') || allows('adopt')) && (
                           <>
                             {candidate.decision === 'accepted' && allows('adopt') && (
                               <Field>
@@ -3184,7 +3222,10 @@ function RelationEditorLive({
                       : m.relation_confirm_propose({}, options)}
             </p>
           )}
-          {confirmation === 'propose' && !reviewingConsent && publicRead && !!currentSlot?.length && (
+          {confirmation === 'propose' && creditUnconfirmed && (
+            <p role="status">{m.relation_credit_unconfirmed({}, options)}</p>
+          )}
+          {confirmation === 'propose' && !creditUnconfirmed && !reviewingConsent && publicRead && !!currentSlot?.length && (
             <div className="space-y-3">
               <h3 className="font-medium">{m.candidate_current({}, options)}</h3>
               {currentSlot.map((item) => (

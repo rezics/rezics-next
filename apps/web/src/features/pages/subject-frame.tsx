@@ -1,3 +1,5 @@
+import { forwardCreditReturn } from './forward-credit-return';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { CollectionVisitLink } from './collection-visit-link';
 import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
@@ -47,7 +49,7 @@ import { conceptPublicReturnHref, mangaObservedOrigin } from './subject-page-com
 import type { AuthoredPublicOrigin } from './semantic-render-port';
 import { VIEWS, type View } from '@rezics/composition';
 import { SubjectListFrame, SubjectListHeading } from './subject-list-heading';
-import { useContext, useState, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, ChevronDown, Ellipsis, MessagesSquare } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -714,6 +716,8 @@ export function SubjectViewPage({
               locale={page.locale}
               actions={actions}
               showOrder={showOrder}
+              context={page.page.context?.id ?? PAGE_GLOBAL_CONTEXT}
+              href={page.currentHref}
             >
               <CreditRoleDirectory
                 streams={directory}
@@ -767,12 +771,16 @@ export function SubjectViewPage({
 }
 
 function CreditsPage({
+  context,
+  href,
   label,
   actions,
   showOrder,
   locale,
   children,
 }: {
+  context: string;
+  href: string | undefined;
   label: string;
   locale: string;
   actions?: ReactNode;
@@ -780,14 +788,43 @@ function CreditsPage({
   children: ReactNode;
 }) {
   const [order, change] = useState<PageOrder>('original');
+  const boundary = useRef<HTMLDivElement>(null);
+  const [changed, setChanged] = useState(false);
+  useLayoutEffect(() => {
+    const restore = () => {
+      const position = forwardCreditReturn(window.location.hash);
+      const node = new URLSearchParams(window.location.search).get('node');
+      if (!position || !node || !/^[A-Za-z0-9_-]{1,64}$/.test(node)) {
+        setChanged(false);
+        return;
+      }
+      change(position.order);
+      const stream = boundary.current?.querySelector<HTMLElement>(`[data-credit-stream][data-node="${node}"]`);
+      const link = position.context === context && stream?.querySelector<HTMLAnchorElement>(
+        `[data-statement="${position.statement}"][data-credit-target="${position.target}"] a[href]`,
+      );
+      setChanged(!link);
+      const destination = link || stream || boundary.current;
+      if (!destination) return;
+      if (!link) destination.tabIndex = -1;
+      destination.focus({ preventScroll: true });
+      destination.scrollIntoView?.({ block: 'center' });
+    };
+    restore();
+    window.addEventListener('hashchange', restore);
+    return () => window.removeEventListener('hashchange', restore);
+  }, [context, href]);
   return (
     <CreditOrder value={order}>
+      <div ref={boundary} className="min-w-0 space-y-4">
+      {changed && <p role="status">{m.relation_credit_changed({}, { locale: locale as never })}</p>}
       <ViewHeadingActions
         label={label}
         order={showOrder && <CreditOrderSelect locale={locale} order={order} change={change} />}
         actions={actions}
       />
       {children}
+      </div>
     </CreditOrder>
   );
 }
