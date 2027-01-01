@@ -261,7 +261,9 @@ Compact and expanded values share the effective adoption, source-fence and state
 rules. A Context can replace, inherit, reject or suppress. A parent slot with a concealed selection
 cannot become an undated occurrence. Deprecated alternatives remain available through editorial
 reads. Foreign targets, item qualifiers and cited Subjects need their own current Summary decisions.
-Access to a related Event still requires Search to check that Event’s own disclosure progress.
+Concealing an item qualifier suppresses the assertion. Concealing an item source suppresses
+its entire citation group, including a URL that could disclose that source. Access to a
+related Event still requires Search to check that Event’s own disclosure progress.
 
 One field admits 128 active values plus an extra locator to detect overflow. Each native chunk
 admits at most 1,024 relation candidates, 512 related identities and 2 MiB of selected values.

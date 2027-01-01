@@ -31,7 +31,14 @@ test('Event selection retains statement roles, scoped dates and local predicates
           {
             ...citedValue('wdt:P710', person),
             qualifiers: [citedValue('wdt:P3831', role, false)],
-            references: [{ parts: [citedValue('schema:citation', work, false)] }],
+            references: [
+              {
+                parts: [
+                  citedValue('schema:citation', work, false),
+                  citedValue('schema:url', 'https://example.org/hidden-work', false),
+                ],
+              },
+            ],
           },
         ],
       },
@@ -128,6 +135,9 @@ test('Event selection retains statement roles, scoped dates and local predicates
     const disclosed = hidden.events.get(historical)!;
     expect(disclosed.related[work]).toBeUndefined();
     expect(disclosed.statements['wdt:P710']![0]!.references).toEqual([]);
+    await f.hide(role);
+    await f.drain();
+    expect((await read()).events.get(historical)!.statements['wdt:P710']).toBeUndefined();
   } finally {
     await f.close();
   }

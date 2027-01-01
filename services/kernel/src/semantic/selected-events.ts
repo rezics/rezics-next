@@ -11,7 +11,6 @@ import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { activeExtension, effectiveRelease, propertyContext } from './definition-release-read.ts';
 import { isRelationProperty, type Snak, type Statement } from './item.ts';
 import { waitForSubjectBatchLinks } from './link-freshness.ts';
-import { disclosedRelationStatement } from './links.ts';
 import { withReadTransaction, withRequestDeadline } from './read.ts';
 import { readSelectedCardFields } from './selected-card-fields.ts';
 import { withPublicStatementReader } from './statement-reader.ts';
@@ -152,13 +151,18 @@ function disclosedEvent(
   related: ReadonlyMap<string, SubjectSummary | null>,
 ): SelectedEvent | null {
   const statements: SelectedEvent['statements'] = {};
+  const visible = (part: Snak) =>
+    part.property.data_type !== 'wikibase-item' ||
+    part.value.type !== 'value' ||
+    (typeof part.value.content === 'string' && !!related.get(part.value.content)?.label?.value);
   for (const [property, rows] of Object.entries(event.statements)) {
     for (const row of rows) {
-      const statement = disclosedRelationStatement(row, related);
-      if (!statement) {
+      // A URL can name a concealed citation target. A missing role can change an assertion's meaning.
+      if (!visible(row) || !row.qualifiers.every(visible)) {
         if (property === story) return null;
         continue;
       }
+      const statement = { ...row, references: row.references.filter((reference) => reference.parts.every(visible)) };
       (statements[property] ??= []).push(statement);
       for (const id of itemTargets(statement)) {
         const summary = related.get(id);
