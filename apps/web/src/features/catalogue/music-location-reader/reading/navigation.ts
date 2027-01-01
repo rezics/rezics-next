@@ -34,7 +34,7 @@ export function musicLocationReturn(
 
 type Ready = Extract<MusicLocationRead, { ok: true }>;
 export type NavigationIntent = 'open' | 'stream' | 'more' | 'previous' | 'start';
-export type Request = { address: MusicLocationAddress; intent: NavigationIntent };
+export type Request = { address: MusicLocationAddress; intent: NavigationIntent; first?: boolean };
 export type Accepted = { page: Ready; address: MusicLocationAddress };
 export type Navigation = {
   accepted?: Accepted | undefined;
@@ -54,7 +54,7 @@ export function accept(navigation: Navigation, request: Request, page: Ready): N
   const address = acceptedAddress(request.address, page);
   let trail: MusicLocationAddress[];
   let evicted = navigation.evicted;
-  let rank = address.cursor ? undefined : 1;
+  let rank = address.cursor && !request.first ? undefined : 1;
   switch (request.intent) {
     case 'previous': {
       const index = navigation.trail.findIndex((entry) => entry.cursor === address.cursor);

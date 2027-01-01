@@ -135,6 +135,7 @@ export function MusicLocationWindow({
     refresh,
     restoreStream: restoreStream ?? restore?.stream,
     restoreCursor: restore?.cursor,
+    exactReturn: !!restore,
   });
   const { navigation, selected, requested, failure, busy, refreshing } = reading;
   const accepted = navigation.accepted;
@@ -167,7 +168,11 @@ export function MusicLocationWindow({
   const continuationRequest = !!requested && !streamRequest;
   const disabled = busy || refreshing;
   const boundaryId = useId();
-  const showStart = !!accepted?.address.cursor && selected === page?.stream?.key && requested?.intent !== 'start';
+  const showStart =
+    navigation.rank !== 1 &&
+    !!accepted?.address.cursor &&
+    selected === page?.stream?.key &&
+    requested?.intent !== 'start';
   const boundary = showStart && !reading.previous && !disabled;
   const streamHeading = useRef<HTMLHeadingElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
