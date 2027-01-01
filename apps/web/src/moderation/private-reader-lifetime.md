@@ -4,7 +4,10 @@ Reports, Appeals, Decision and Reporter Status capture the original QueryClient 
 before calling their existing server reader. Each server boundary prepares its Request once. The authorization used
 for its bounded native reads also supplies the prepared subject and a SHA-256 fingerprint of the prepared CSRF token.
 The fingerprint has distinct null and token domains. No bearer, raw CSRF, decoded token or expected browser identity
-is transported as provenance. Low-level injected read and presenter APIs remain separate from production admission.
+is transported as provenance. A follow-up carrying `X-Moderation-Visit` compares the previous prepared origin and
+the exact read scope by digest before accessing native data. A mismatch conceals the resource. That comparison
+can only narrow access. The native service still authorizes each read, and the browser still checks the original
+visit after it finishes. Low-level injected read and presenter APIs remain separate from production admission.
 
 Decision selects one exact composed native read and never hydrates a post or thread or rereads the decision to compose
 the page. The installed generated client exposes closed `viewer.appeal` and `targetContext` variants. The producer's

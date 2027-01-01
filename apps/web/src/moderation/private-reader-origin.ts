@@ -9,14 +9,32 @@ export async function privateReaderFingerprint(token: string | null): Promise<st
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** Narrow a follow-up to its previous server origin. This grants no authority to read. */
+export async function privateReaderHeaders(origin: PrivateReaderOrigin, scope: string) {
+  const visit = await privateReaderFingerprint(
+    JSON.stringify(['moderation-read', scope, origin.subject, origin.csrfFingerprint]),
+  );
+  return { 'X-Moderation-Visit': visit };
+}
+
 /** Call after the single preparation, with the exact authorization used for the native read. */
 export async function preparedPrivateReaderOrigin(
   request: Request,
   authorization: string | null,
+  scope?: string,
 ): Promise<PrivateReaderOrigin | null> {
   const subject = sessionSubject(request);
   if (!authorization || authorization !== viewerCredential(request) || !subject) return null;
-  return { subject, csrfFingerprint: await privateReaderFingerprint(requestCsrfToken(request)) };
+  const origin = { subject, csrfFingerprint: await privateReaderFingerprint(requestCsrfToken(request)) };
+  const expected = request.headers.get('X-Moderation-Visit');
+  if (
+    expected !== null &&
+    (!scope ||
+      request.headers.has('authorization') ||
+      expected !== (await privateReaderHeaders(origin, scope))['X-Moderation-Visit'])
+  )
+    return null;
+  return origin;
 }
 
 export function samePrivateReader(
