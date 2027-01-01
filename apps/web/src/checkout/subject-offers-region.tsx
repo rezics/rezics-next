@@ -7,10 +7,13 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
 import { operationIsAdmitted, type ExposureResult } from '../kernel/exposure';
+import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { ViewerExposure } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, locales } from '../paraglide/runtime.js';
 import { browserObservation, cachedBrowserSession, type BrowserSession } from '../session/index';
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { seenCursor, type CursorHistory } from '../search/visited-pages';
 import { SubjectBuyButton } from './subject-buy-button';
 import { SubjectOfferChoice } from './subject-offer-review';
 import { readSubjectOffers, type SubjectOffersData, type SubjectOffersInput } from './subject-offers';
@@ -91,6 +94,14 @@ function useSubjectOffersReadBoundary() {
   const current = useCallback(() => boundary.current(epoch), [boundary, epoch]);
   return { scope, epoch, current };
 }
+type SubjectOffersWindow = SubjectOffersData & {
+  position: { cursor: string | null; history: CursorHistory | undefined };
+};
+
+function preparingOffers(page: SubjectOffersData | undefined) {
+  return page?.kind === 'preparing' || (page?.kind === 'ready' && page.projectionState === 'preparing');
+}
+
 /** Browser-only and bound to the prepared actor/session, including cancellation of late personal responses. */
 export function subjectOffersQuery(
   input: SubjectOffersInput,
@@ -100,6 +111,7 @@ export function subjectOffersQuery(
     signal: AbortSignal;
     headers?: HeadersInit;
   }) => Promise<SubjectOffersData> = readSubjectOffers,
+  history?: CursorHistory,
 ) {
   return queryOptions({
     queryKey: [
@@ -113,17 +125,37 @@ export function subjectOffersQuery(
       viewer.sessionKey,
       input.cursor ?? '',
     ],
-    queryFn: async ({ signal }) => {
-      signal.throwIfAborted();
-      if (viewer.current && !viewer.current()) throw new Error('Subject offers read retired');
-      const page = await read({
-        data: input,
+    queryFn: async ({ signal, client, queryKey }): Promise<SubjectOffersWindow> => {
+      // A retry continues at the interrupted native window. Restart still begins at the first page.
+      const last = client.getQueryData<SubjectOffersWindow>(queryKey);
+      const resume = last?.kind === 'unavailable' || preparingOffers(last) ? last?.position : undefined;
+      const { cursor, ...scope } = input;
+      const result = await readSparseWindows({
+        cursor: resume?.cursor ?? cursor ?? null,
+        history: resume?.history ?? history,
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-        headers: { 'X-Offers-Viewer': viewer.subject ?? 'anonymous' },
+        current: viewer.current ?? (() => true),
+        read: async (at, signal): Promise<SubjectOffersData> => {
+          try {
+            return await read({
+              data: at ? { ...scope, cursor: at } : scope,
+              signal,
+              headers: { 'X-Offers-Viewer': viewer.subject ?? 'anonymous' },
+            });
+          } catch (error) {
+            if (signal.aborted || isPlatformClosedError(error)) throw error;
+            return { kind: 'unavailable' };
+          }
+        },
+        next: (page) =>
+          page.kind === 'ready' && page.projectionState === 'ready' && !page.offers.length ? page.next : null,
       });
-      signal.throwIfAborted();
-      if (viewer.current && !viewer.current()) throw new Error('Subject offers read retired');
-      return page;
+      const position = { cursor: result.cursor, history: result.history };
+      if (result.reason === 'cycle') return { kind: 'cursor-error', position };
+      const page = result.value;
+      if (page.kind === 'ready' && page.next && seenCursor(result.history, page.next))
+        return { ...page, next: null, position };
+      return { ...page, position };
     },
     enabled: typeof window !== 'undefined',
     staleTime: Infinity,
@@ -187,6 +219,12 @@ export function SubjectOffersView({
               : m.subject_purchase_unavailable({}, { locale: language })}
         </AlertDescription>
       </Alert>
+    ) : page.kind === 'ready' && !admitted && (page.next || onRestart) ? (
+      <p role="status" className="text-sm text-muted-foreground">
+        {page.next
+          ? m.subject_purchase_partial({}, { locale: language })
+          : m.subject_purchase_end({}, { locale: language })}
+      </p>
     ) : null;
   const next = page.kind === 'ready' && page.projectionState === 'ready' ? page.next : null;
   const retry = page.kind === 'unavailable' || (preparing && !following) ? onRetry : undefined;
@@ -309,7 +347,11 @@ function PreparedSubjectOffersRegion({
   viewer: SubjectOffersViewer;
   credentialMode: SubjectOffersInput['credentialMode'];
 }) {
-  const [{ cursor, previous }, setPage] = useState({ cursor: '', previous: '' });
+  const [{ cursor, previous, history }, setPage] = useState<{
+    cursor: string;
+    previous: string;
+    history?: CursorHistory | undefined;
+  }>({ cursor: '', previous: '' });
   const [{ checking, checked }, setCheck] = useState({ checking: false, checked: false });
   const client = useQueryClient();
   const options = useMemo(
@@ -322,8 +364,10 @@ function PreparedSubjectOffersRegion({
           ...(cursor ? { cursor } : {}),
         },
         viewer,
+        readSubjectOffers,
+        history,
       ),
-    [context.subjectId, context.locale, credentialMode, viewer, cursor],
+    [context.subjectId, context.locale, credentialMode, viewer, cursor, history],
   );
   // This component is keyed by the complete read scope. Only the cursor can change in place.
   const query = useQuery({ ...options, placeholderData: keepPreviousData });
@@ -371,8 +415,7 @@ function PreparedSubjectOffersRegion({
   // Projection rows are provisional until the directory marks them ready.
   // Never refresh an offer that a buyer could already have reviewed.
   const first = !presented && !cursor && !previous && !checked && !query.isPlaceholderData && !query.isError;
-  const preparing =
-    query.data?.kind === 'preparing' || (query.data?.kind === 'ready' && query.data.projectionState === 'preparing');
+  const preparing = preparingOffers(query.data);
   const following = usePreparationRead(first && preparing, busy, () => {
     if (pageCurrent()) void query.refetch({ cancelRefetch: false });
   });
@@ -402,7 +445,7 @@ function PreparedSubjectOffersRegion({
       current={pageCurrent}
       origin={origin}
       onNext={(next) => {
-        if (!busy && pageCurrent()) setPage({ cursor: next, previous: cursor });
+        if (!busy && pageCurrent()) setPage({ cursor: next, previous: cursor, history: query.data?.position?.history });
       }}
       {...(displayedCursor || query.data?.kind === 'cursor-error'
         ? {

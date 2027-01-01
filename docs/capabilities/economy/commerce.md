@@ -196,10 +196,13 @@ an entitlement or add a private [Copy](../library/README.md) on REZICS. When nat
 closed, the page can still offer disclosed external links without querying the native directory.
 
 A healthy signed-in session reads the embedded Subject offer directory without a CSRF token; commands retain their
-separate mutation credential and explicit terms acceptance. Anonymous visitors use public discovery. Each page,
-retry and restart performs one bounded directory read, preserving native offer order and exact target identities.
-Missing or denied read authority remains distinct from an empty directory; there is no anonymous fallback or
-per-offer entitlement read.
+separate mutation credential and explicit terms acceptance. Anonymous visitors use public discovery. A native
+directory page can be empty after filtering unavailable references. When a ready page has no offers and an
+advancing cursor, follow it while visible and online within the same read scope. Stop after four native pages
+or 15 seconds, at the first offer, on a failed or preparing read, or when the viewer or purchase access changes.
+Keep the continuation at the limit. Restart a cyclic path only on request. Retry an interrupted page from its
+own cursor. Preserve native offer order and exact target identities. Missing or denied read authority remains
+distinct from an empty directory. Never fall back to anonymous reads or request entitlements per offer.
 
 Before a first offer can be displayed, a visible directory may repeat the same initial read after 1.5, 3
 and 6 seconds. Keep provisional rows hidden. Stop at the first ready projection, denial, failed read or

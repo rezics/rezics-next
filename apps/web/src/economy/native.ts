@@ -10,6 +10,7 @@ import {
   type WalletSearch,
 } from './address';
 import { auctionStatusOf, type AuctionStatus } from './auction-terms';
+import { listingReleaseDigest, type ListingRelease } from './listing-release';
 import { tradeTermsDigest, type TradeStatus } from './trade-terms';
 import type { ShopAdmission } from './asset-shop';
 import type { CommandOutcome, EconomyCommand } from './commands';
@@ -307,6 +308,28 @@ async function spot(client: KernelClient, search: MarketSearch) {
     search.order ? orderFills(client, instrumentId, search.order, search.fills) : null,
   ]);
   return { directory, selected: { instrument, quote, orders, trades, order, fills } };
+}
+
+export async function readListingRelease(
+  client: KernelClient,
+  itemId: string,
+  signal: AbortSignal,
+): Promise<ListingRelease> {
+  try {
+    const item = resultData(await client.economy.market.items({ itemId }).get({ fetch: { ...fetch, signal } }));
+    if (
+      item.itemId !== itemId ||
+      (item.reserved === true
+        ? item.listing?.status !== 'cancelled' ||
+          item.listing.itemId !== itemId ||
+          item.listing.generation !== item.generation
+        : item.reserved !== false || item.listing !== null)
+    )
+      return { kind: 'changed' };
+    return { kind: 'current', reserved: item.reserved, terms: await listingReleaseDigest(item) };
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
 }
 
 export async function readTradeStatus(client: KernelClient, tradeId: string): Promise<TradeStatus> {

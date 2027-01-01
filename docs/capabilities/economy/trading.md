@@ -60,6 +60,12 @@ falling back to its item code for a standalone copy. Holder and eligibility evid
 The seller submits the current generation, payment asset ID and exact integer price under `market:list`. To cancel
 an open listing, the seller submits its exact listing ID and revision under `market:cancel`. The market checks
 the current custody and listing state on each command. A retry retains the original command key and operands.
+While the seller's exact cancellation receipt still shows the original copy reserved, Web follows that copy
+through up to five visible, online ownership reads at intervals of 3, 5, 10, 20 and 30 seconds. These reads
+require the same session. The response carries reservation state and a digest for comparing the copy,
+generation and any remaining listing terms. A failed read, changed reservation or changed copy stops the
+checks. Loss of ownership or access retires the private view. Release leaves the canceled terms on screen.
+Choosing a new price starts a separate payment asset lookup and review.
 The seller's trade receipt remains available through the private trade views after ownership transfers.
 
 Under `market:read`, `GET /v1/economy/market/listings` lists open, unexpired published offers in the configured book
