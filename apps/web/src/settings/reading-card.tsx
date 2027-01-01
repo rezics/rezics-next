@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -45,6 +46,7 @@ import {
   readReading,
   rebaseReading,
   sameReading,
+  validReading,
   sendReading,
   type ReadingIO,
   type ReadingValues,
@@ -136,6 +138,27 @@ export class ReadingDraftRecovery {
   private update(patch: Partial<ReadingState>) {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((listener) => listener());
+  }
+  observe(current: ReadingPreferences) {
+    const { known, draft, pending, phase } = this.state;
+    if (
+      !this.owner.canRead() ||
+      pending ||
+      (phase !== 'idle' && phase !== 'saved') ||
+      !sameReading(known, draft) ||
+      current.version <= known.version ||
+      !validReading(current, this.owner.version())
+    )
+      return;
+    this.laterEdits = {};
+    this.update({
+      known: current,
+      draft: current,
+      knownCurrent: true,
+      advice: current.advice,
+      confirmedReceipt: null,
+      phase: 'idle',
+    });
   }
   private canWrite() {
     return readingAdviceReady(this.state.advice) && ownerMayChangeReading(this.state.advice) && this.owner.canWrite();
@@ -317,6 +340,7 @@ export class ReadingDraftRecovery {
       this.state.confirmedReceipt !== null && !this.state.knownCurrent && this.state.pending === null;
     this.update({
       phase: 'reloading',
+      ...(this.state.phase === 'saved' ? { confirmedReceipt: null } : {}),
       knownCurrent: false,
       reason: undefined,
       failure: undefined,
@@ -470,6 +494,7 @@ function ReadingPreview({ ids, draft, confirmed }: { ids: string; draft: Reading
 }
 
 export function ReadingCard({
+  active = true,
   initial,
   version,
   csrfToken,
@@ -477,6 +502,7 @@ export function ReadingCard({
   io,
 }: {
   initial: ReadingPreferences;
+  active?: boolean;
   version: number;
   csrfToken: string | null;
   onVersionChange: (version: number) => void;
@@ -513,9 +539,9 @@ export function ReadingCard({
       if (!isCurrent()) throw new Error('Settings viewer changed');
       return result;
     },
-    read: async () => {
+    read: async (signal) => {
       if (!readCurrent()) throw new Error('Settings viewer unavailable');
-      const result = await source.read();
+      const result = await source.read(signal);
       if (!readCurrent()) throw new Error('Settings viewer changed');
       return result;
     },
@@ -541,7 +567,7 @@ export function ReadingCard({
         initial,
         {
           save: (input) => latest.current.transport.save(input),
-          read: () => latest.current.transport.read(),
+          read: (signal) => latest.current.transport.read(signal),
         },
         {
           canWrite: () => mounted() && latest.current.credentialed && latest.current.isCurrent(),
@@ -553,6 +579,14 @@ export function ReadingCard({
       ),
   );
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
+  useLayoutEffect(() => editor.observe(initial), [editor, initial]);
+  const stale =
+    active &&
+    version > state.known.version &&
+    (state.phase === 'idle' || state.phase === 'saved') &&
+    !state.pending &&
+    sameReading(state.draft, state.known);
+  useVisibleRead(version, stale ? 0 : null, () => void editor.reload());
   const adviceReady = readingAdviceReady(state.advice);
   const defaults = readingDefaults(state.advice);
   const reset = state.knownCurrent ? readingReset(state.known, ambient.id) : null;
@@ -582,6 +616,7 @@ export function ReadingCard({
   const busy = state.phase === 'saving' || state.phase === 'reloading';
   const uncertain = state.pending !== null && state.phase !== 'saving';
   const readLoading = state.phase === 'reloading';
+  const refreshing = readLoading && !uncertain && !state.confirmedReceipt && sameReading(state.known, state.draft);
   const readFailed = state.failureOrigin === 'read';
   const writeDenied = state.failureOrigin === 'write' && state.reason === 'forbidden';
   const recovery = uncertain || ['conflict', 'review', 'failed', 'reloading'].includes(state.phase);
@@ -668,10 +703,7 @@ export function ReadingCard({
                         >
                           <Field orientation="horizontal" className="min-w-0 items-start gap-3">
                             <FieldContent className="min-w-0">
-                              <FieldTitle
-                                id={`${ids}-level-${level.value}-title`}
-                                className="max-w-full wrap-anywhere"
-                              >
+                              <FieldTitle id={`${ids}-level-${level.value}-title`} className="max-w-full wrap-anywhere">
                                 {level.title()}
                               </FieldTitle>
                               <FieldDescription
@@ -795,6 +827,7 @@ export function ReadingCard({
               state.phase === 'saving' || state.phase === 'saved' ? 'rounded-md bg-muted/40 px-3 py-2' : ''
             }`}
           >
+            {refreshing ? m.settings_reading_loading() : null}
             {state.phase === 'saving' ? m.settings_saving() : null}
             {state.phase === 'saved' ? m.settings_saved() : null}
           </div>
@@ -803,7 +836,7 @@ export function ReadingCard({
               {m.settings_retry_wait()}
             </p>
           ) : null}
-          {recovery ? (
+          {recovery && !refreshing ? (
             <Alert
               className="min-w-0 max-w-full"
               role={readLoading ? 'status' : 'alert'}

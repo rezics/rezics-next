@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { withManagedReadDeadline } from './managed-read-deadline';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { recordHref } from '../library/record-links';
 import { getLocale } from '../paraglide/runtime.js';
@@ -19,7 +21,12 @@ import {
   type RecordAction,
 } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
-import type { PreferenceChange, ReadingPreferences } from './preferences';
+import {
+  preferenceRetryDeadline,
+  usePreferenceRetry,
+  type PreferenceChange,
+  type ReadingPreferences,
+} from './preferences';
 import type { ReadingIO } from './reading-preferences';
 import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
@@ -28,11 +35,15 @@ import { RecordReviewNavigation } from './privacy-navigation';
 /** Save only edited defaults. Publishing previous records always takes a separate action. */
 export function RecordDefaults({
   initial,
+  active = true,
+  version = initial.version,
   io,
   onVersionChange,
   enabled,
 }: {
   initial: ReadingPreferences;
+  active?: boolean;
+  version?: number;
   io: ReadingIO;
   onVersionChange: (version: number) => void;
   enabled: boolean;
@@ -49,8 +60,22 @@ export function RecordDefaults({
   const [baseline, setBaseline] = useState(initial);
   const [edits, setEdits] = useState<AudienceDefaults>({});
   const [retry, setRetry] = useState<PreferenceChange | null>(null);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'conflict' | 'reload'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'reading' | 'saved' | 'failed' | 'conflict' | 'reload'>(
+    'idle',
+  );
+  const [retryAt, setRetryAt] = useState(0);
+  const waiting = usePreferenceRetry(undefined, retryAt);
   const flight = useRef(false);
+  const floor = useRef(version);
+  floor.current = Math.max(floor.current, version, baseline.version);
+  const live = useRef(false);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const current = () => live.current && (!owner || owner.readCurrent());
   const feedback = useRef<HTMLParagraphElement>(null);
   const followHelp = followAudienceHelp(getLocale());
   const options: [RecordAction, string, string?][] = [
@@ -64,50 +89,79 @@ export function RecordDefaults({
     ],
     ['collection', m.library_collection_new(), m.library_record_collection_default_help()],
   ];
-  const locked = !enabled || status === 'saving' || !!retry || status === 'reload';
   const dirty = Object.keys(edits).length > 0;
-  useSettingsNavigationDraft('record-defaults', dirty, () => dirty || flight.current);
-  async function save() {
-    if (flight.current || !enabled) return;
+  const clean = !dirty && !retry && (status === 'idle' || status === 'saved');
+  const stale = version > baseline.version;
+  const busy = status === 'saving' || status === 'reading';
+  const locked = !enabled || busy || !!retry || status === 'reload';
+  useLayoutEffect(() => {
+    if (clean && initial.version > baseline.version && initial.version >= floor.current && current()) {
+      setBaseline(initial);
+      setStatus('idle');
+    }
+  }, [clean, initial, baseline.version, owner]);
+  useVisibleRead(version, active && clean && stale && !waiting ? 0 : null, () => void synchronize('read'));
+  useSettingsNavigationDraft('record-defaults', dirty, () => dirty);
+  async function synchronize(action: 'read' | 'save') {
+    if (flight.current || !current() || retryAt > ambient.now()) return;
+    const write = action === 'save' && status !== 'reload' && (!stale || !!retry);
+    if (write && !enabled) return;
     flight.current = true;
-    setStatus('saving');
-    const input = retry ?? {
-      expectedVersion: baseline.version,
-      shelf: { recordAudiences: edits },
-      idempotencyKey: ambient.id(),
-    };
+    setStatus(write ? 'saving' : 'reading');
+    let receiptVersion: number | undefined;
     try {
-      const result = status === 'reload' ? null : await io.save(input);
-      if (result && !result.ok && result.reason !== 'conflict') {
-        if (result.reason === 'unavailable') setRetry(input);
-        setStatus('failed');
-        return;
+      if (write) {
+        const input = retry ?? {
+          expectedVersion: baseline.version,
+          shelf: { recordAudiences: edits },
+          idempotencyKey: ambient.id(),
+        };
+        const result = await withManagedReadDeadline(() => io.save(input), undefined, ambient.timer).catch(() => null);
+        if (!current()) return;
+        if (result && !result.ok) setRetryAt(preferenceRetryDeadline(result.failure?.retryAfter, ambient.now()));
+        if (!result || (!result.ok && result.reason !== 'conflict')) {
+          if (!result || result.reason === 'unavailable') setRetry(input);
+          setStatus('failed');
+          return;
+        }
+        setRetry(null);
+        if (!result.ok && result.failure?.retryAfter) {
+          setStatus('reload');
+          return;
+        }
+        if (result.ok) {
+          receiptVersion = result.preferences.version;
+          floor.current = Math.max(floor.current, receiptVersion);
+          onVersionChange(receiptVersion);
+          if (receiptVersion >= floor.current) setBaseline(result.preferences);
+          await client.cancelQueries({ queryKey: defaultAudienceQuery });
+          void client.invalidateQueries({ queryKey: defaultAudienceQuery });
+          if (!current()) return;
+        }
       }
-      setRetry(null);
-      if (result?.ok) {
-        setBaseline(result.preferences);
-        await client.cancelQueries({ queryKey: defaultAudienceQuery });
-        await client.invalidateQueries({ queryKey: defaultAudienceQuery });
-        onVersionChange(result.preferences.version);
-      }
-      const page = await io.read().catch(() => null);
-      if (!page || !('preferences' in page)) {
+      const page = await withManagedReadDeadline((signal) => io.read(signal), undefined, ambient.timer);
+      if (!current()) return;
+      if (
+        !('preferences' in page) ||
+        !page.preferences.advice?.allowedActions.read.allowed ||
+        page.preferences.version < floor.current
+      ) {
+        if ('failure' in page) setRetryAt(preferenceRetryDeadline(page.failure.retryAfter, ambient.now()));
         setStatus('reload');
         return;
       }
       setBaseline(page.preferences);
       onVersionChange(page.preferences.version);
-      if (!result?.ok || result.preferences.version !== page.preferences.version)
-        await client.invalidateQueries({ queryKey: defaultAudienceQuery });
+      if (dirty && receiptVersion !== page.preferences.version)
+        void client.invalidateQueries({ queryKey: defaultAudienceQuery });
       const confirmed = options.every(
         ([kind]) =>
           edits[kind] === undefined || edits[kind] === (page.preferences.shelf?.recordAudiences?.[kind] ?? 'private'),
       );
       if (confirmed) setEdits({});
-      setStatus(confirmed ? 'saved' : 'conflict');
+      setStatus(!dirty ? 'idle' : confirmed ? 'saved' : 'conflict');
     } catch {
-      if (status !== 'reload') setRetry(input);
-      setStatus(status === 'reload' ? 'reload' : 'failed');
+      if (current()) setStatus('reload');
     } finally {
       flight.current = false;
     }
@@ -175,10 +229,10 @@ export function RecordDefaults({
           <Button
             className="ui-control"
             type="button"
-            disabled={!enabled || status === 'saving' || (!dirty && status !== 'reload' && !retry)}
+            disabled={waiting || (!enabled && status !== 'reload') || busy || (!dirty && status !== 'reload' && !retry)}
             onClick={(event) => {
               if (event.detail === 0) feedback.current?.focus({ preventScroll: true });
-              void save();
+              void synchronize('save');
             }}
           >
             {status === 'reload'
@@ -201,19 +255,23 @@ export function RecordDefaults({
             </Button>
           ) : null}
           <p ref={feedback} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
-            {status === 'conflict'
-              ? m.library_conflict()
-              : status === 'saved'
-                ? m.settings_saved()
-                : status === 'saving'
-                  ? m.settings_saving()
-                  : status === 'reload'
-                    ? m.settings_visibility_reload()
-                    : retry
-                      ? m.settings_visibility_retry()
-                      : status === 'failed'
-                        ? m.settings_shelf_failed()
-                        : null}
+            {waiting
+              ? m.settings_retry_wait()
+              : status === 'reading'
+                ? m.settings_sections_loading()
+                : status === 'conflict'
+                  ? m.library_conflict()
+                  : status === 'saved'
+                    ? m.settings_saved()
+                    : status === 'saving'
+                      ? m.settings_saving()
+                      : status === 'reload'
+                        ? m.settings_visibility_reload()
+                        : retry
+                          ? m.settings_visibility_retry()
+                          : status === 'failed'
+                            ? m.settings_shelf_failed()
+                            : null}
           </p>
         </div>
       </ContentSectionBody>

@@ -1,4 +1,5 @@
-import { useId, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
 import { ResourceDetails } from '../resource-details';
 import { SupportReference } from '../resource-identifier';
@@ -531,6 +532,31 @@ export class ShelfPreferenceDraftRecovery {
     this.listeners.forEach((listener) => listener());
   }
 
+  observe(current: ReadingPreferences) {
+    const { known, dirty, phase, readBusy, writeBusy } = this.state;
+    if (
+      !this.active() ||
+      !this.owner.canRead() ||
+      (phase !== 'idle' && phase !== 'saved') ||
+      dirty.size ||
+      readBusy ||
+      writeBusy ||
+      this.needsNavigationDecision() ||
+      current.version <= known.version ||
+      current.version < this.owner.version() ||
+      !current.advice?.shelfAdvice
+    )
+      return;
+    const shelf = current.shelf ?? {};
+    this.update({
+      known: { shelf, version: current.version },
+      draft: draftFrom(shelf),
+      current: true,
+      advice: current.advice,
+      phase: 'idle',
+    });
+  }
+
   private editable() {
     return this.active() && this.owner.canWrite() && ownerMayChangeShelf(this.state.advice);
   }
@@ -787,7 +813,7 @@ export class ShelfPreferenceDraftRecovery {
     this.update({ readBusy: true });
     let page: Awaited<ReturnType<ReadingIO['read']>>;
     try {
-      page = await withManagedReadDeadline(() => this.io.read(), undefined, this.ambient.timer);
+      page = await withManagedReadDeadline((signal) => this.io.read(signal), undefined, this.ambient.timer);
     } catch (error) {
       if (this.active(generation) && this.owner.canRead())
         this.update({
@@ -861,7 +887,9 @@ export class ShelfPreferenceDraftRecovery {
           ? 'review'
           : read.issue
             ? 'failed'
-            : 'review',
+            : this.state.dirty.size
+              ? 'review'
+              : 'idle',
       readResponse: this.response(read.issue, read.failure),
       readBusy: false,
     });
@@ -964,6 +992,7 @@ function failureText(phase: ShelfState['phase']) {
 }
 
 export function ShelfPreferencesCard({
+  active = true,
   initial,
   version,
   csrfToken,
@@ -972,6 +1001,7 @@ export function ShelfPreferencesCard({
   readTypes,
 }: {
   initial: ReadingPreferences;
+  active?: boolean;
   version: number;
   csrfToken: string | null;
   io: ReadingIO;
@@ -1020,6 +1050,16 @@ export function ShelfPreferencesCard({
     return () => controller.dispose();
   }, [controller]);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+  useLayoutEffect(() => controller.observe(initial), [controller, initial]);
+  const stale =
+    active &&
+    version > state.known.version &&
+    (state.phase === 'idle' || state.phase === 'saved') &&
+    !state.readBusy &&
+    !state.writeBusy &&
+    !state.dirty.size &&
+    !controller.needsNavigationDecision();
+  useVisibleRead(version, stale ? 0 : null, () => void controller.reload());
   const needsNavigationDecision = readCurrent() && controller.needsNavigationDecision();
   useSettingsNavigationDraft(
     'shelf',

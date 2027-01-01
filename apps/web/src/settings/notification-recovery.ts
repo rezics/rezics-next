@@ -41,7 +41,7 @@ export type NotificationEditorState = {
 };
 export type NotificationEditorIO = {
   save: (input: NotificationChange) => Promise<NotificationWriteResult>;
-  read: () => Promise<SettingsPage>;
+  read: (signal?: AbortSignal) => Promise<SettingsPage>;
   confirmed?: (version: number) => void;
 };
 
@@ -181,6 +181,18 @@ export class NotificationEditor {
     if (!this.live()) return;
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((listener) => listener());
+  }
+  observe(current: PreferencePage) {
+    const { known, phase } = this.state;
+    if (
+      !this.live() ||
+      (phase !== 'idle' && phase !== 'saved') ||
+      notificationsNeedNavigationDecision(this.state) ||
+      current.version <= known.version ||
+      current.version < this.minimumVersion()
+    )
+      return;
+    this.adoptPage(current, false, 'idle');
   }
   private waitingForCommand() {
     return this.ambient.now() < this.state.commandRetryAt;
@@ -499,7 +511,7 @@ export class NotificationEditor {
     if (!this.live()) return null;
     this.update({ currentAdvice: null, readReason: undefined, readFailure: undefined });
     try {
-      const page = await withManagedReadDeadline(() => this.io.read(), undefined, this.ambient.timer);
+      const page = await withManagedReadDeadline((signal) => this.io.read(signal), undefined, this.ambient.timer);
       if (!this.live()) return null;
       if (
         !page.signedIn ||

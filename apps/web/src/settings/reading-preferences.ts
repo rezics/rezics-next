@@ -12,7 +12,7 @@ import type { SettingsId, SettingsTimer } from './ports/ambient';
 export type ReadingValues = Pick<ReadingPreferences, 'spoilerLevel' | 'suitability'>;
 export type ReadingIO = {
   save: (input: Readonly<PreferenceChange>) => Promise<PreferenceWriteResult>;
-  read: () => Promise<SettingsPage>;
+  read: (signal?: AbortSignal) => Promise<SettingsPage>;
 };
 export type ReadingReadback =
   | { ok: true; preferences: ReadingPreferences }
@@ -137,7 +137,7 @@ function supportedReading(preferences: ReadingPreferences): boolean {
   );
 }
 
-function validReading(preferences: ReadingPreferences, minimumVersion: number): boolean {
+export function validReading(preferences: ReadingPreferences, minimumVersion: number): boolean {
   return (
     Number.isSafeInteger(preferences.version) &&
     preferences.version >= Math.max(0, minimumVersion) &&
@@ -151,7 +151,7 @@ export async function readReading(
   timer: SettingsTimer,
 ): Promise<ReadingReadback> {
   try {
-    const page = await withManagedReadDeadline(() => io.read(), undefined, timer);
+    const page = await withManagedReadDeadline((signal) => io.read(signal), undefined, timer);
     if (!page.signedIn) return { ok: false, reason: 'forbidden' };
     if (!('preferences' in page)) {
       const { failure } = page;
