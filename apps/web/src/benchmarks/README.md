@@ -74,6 +74,8 @@ use the unfiltered version.
 - **Export decision** rechecks every saved row and opens a read-only text preview.
   [Requirement facts](requirement.ts) drive both the editor and [record](decision-text.ts).
   [Review and export](decision-record.tsx) owns the note choice, copy recovery and local file.
+  New evidence for the same sheet replaces the preview from the completed checks. Leave private
+  notes out until chosen again. A change to the saved sheet retires the preview until it closes.
 
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
