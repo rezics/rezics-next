@@ -39,7 +39,10 @@ export async function following(
     items.push({ ...card, subscribed: row.subscribed, latest: previews.get(row.pageId) ?? null });
   }
   const last = candidates.at(-1);
-  const next =
-    rows.length > limit && last ? await after(ctx, input, last.updatedAt, last.pageId, last.subscribed) : null;
+  let next: string | null = null;
+  if (rows.length > limit && last) {
+    if (!last.updatedAt) throw new Error('Missing Page follow continuation timestamp');
+    next = await after(ctx, input, last.updatedAt, last.pageId, last.subscribed);
+  }
   return { op: input.op, items, next };
 }
