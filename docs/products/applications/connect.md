@@ -55,7 +55,7 @@ Linking a profile never transfers earlier work by itself.
 wait on this device. Reconnect to open the account again or finish syncing.
 If an open copy changed or disappeared, use **Save separately** to keep your
 version. For two saved versions, choose **Review changes** in the header and
-choose which to keep. **Pause on this device** keeps a local account copy
+compare the first changed part of the annotation, tags or highlight note before choosing which to keep. **Pause on this device** keeps a local account copy
 until you resume. **Disconnect** hides it here and leaves the website signed
 in. The library holds up to 256 clips, 1 MiB per clip and 4 MiB in total.
 

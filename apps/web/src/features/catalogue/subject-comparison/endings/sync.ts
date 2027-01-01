@@ -3,7 +3,7 @@ import { syncLimits } from '@rezics/operations/account-sync';
 import { subjectId } from '../address';
 import { labels, type Labels } from './copy';
 import { getLocale } from '../../../../paraglide/runtime.js';
-import { limits, newShelf, readShelf, type Shelf } from './model';
+import { limits, newShelf, questions, readShelf, steps, type Shelf } from './model';
 
 export const endingArea = 'ending-guides';
 export const shelfKey = (owner: string | null) => 'rezics.endings.v1:' + (owner ?? 'guest');
@@ -74,21 +74,45 @@ export function endingAdapter(owner: string, current: () => boolean, t: Labels):
   return {
     owner,
     area: endingArea,
-    describe(id, value) {
+    describe(id, value, other) {
       const { rule, titles } = assemble(new Map([[id, value]]));
+      const previous = other ? assemble(new Map([[id, other]])) : undefined;
       if (id === preference) {
-        const needs = Object.values(rule.needs);
         return [
           t.rule,
           t[rule.scope],
-          ...(['require', 'exclude', 'prefer'] as const).map(
-            (key) => t[key] + ' ' + needs.filter((need) => need === key).length,
-          ),
+          ...(rule.countOpen !== previous?.rule.countOpen
+            ? [t.countOpen + ' · ' + (rule.countOpen ? t.yes : t.no)]
+            : []),
+          ...questions
+            .filter((fact) => rule.needs[fact] !== previous?.rule.needs[fact])
+            .map((fact) => t[fact] + ' · ' + t[rule.needs[fact]]),
         ].join(' · ');
       }
       const row = titles[0]!;
-      const checked = row.editions.flatMap((edition) => edition.done).reduce((total, n) => total + n, 0);
-      return [id, t.guide + ' ' + row.editions.length, t.steps + ' ✓ ' + checked].join(' · ');
+      const prior = previous?.titles[0];
+      const selected = row.editions[row.active];
+      const details = [id, t.guide + ' ' + row.editions.length];
+      if (row.position !== prior?.position) details.push('#' + (row.position + 1));
+      if (selected) {
+        details.push(t.version + ' ' + (row.active + 1) + ' · ' + t.branch + ' ' + (selected.path + 1));
+      }
+      for (const [i, edition] of row.editions.entries()) {
+        const before = prior?.editions[i];
+        const release = t.version + ' ' + (i + 1);
+        if (before && before.path !== edition.path && i !== row.active)
+          details.push(release + ' · ' + t.branch + ' ' + (edition.path + 1));
+        const progress = edition.done.flatMap((count, route) => {
+          const total = steps(edition.guide.paths[route]!).length;
+          const old = before?.guide.paths[route];
+          if (old && count === before?.done[route] && total === steps(old).length) return [];
+          return [t.branch + ' ' + (route + 1) + ' ✓ ' + count + '/' + total];
+        });
+        if (progress.length) details.push(release + ' · ' + progress.join(', '));
+        if (before && JSON.stringify(before.guide) !== JSON.stringify(edition.guide))
+          details.push(release + ' · ' + t.guideChanged);
+      }
+      return details.join(' · ');
     },
     async read(signal) {
       if (!admitted(signal) || !navigator.locks) throw new Error('Unavailable ending guides');

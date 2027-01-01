@@ -1,3 +1,5 @@
+import { journal, scope, setSyncEnabled } from '@rezics/account-sync/core';
+import { prepareSyncEntries } from '../../../kernel/fake/account-sync';
 import { waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { comparisonHref } from '../../../features/catalogue/subject-comparison/address';
@@ -53,14 +55,19 @@ const letters: Guide = {
   ],
 };
 
-function fixture(owner = 'guest') {
+function fixture(owner = 'guest', conflict = false) {
   const cleanup = prepareGameShowcase('rich');
   const key = 'rezics.endings.v1:' + owner;
   const before = localStorage.getItem(key);
   const shelf = newShelf();
   shelf.rule.needs.mutual = 'require';
   shelf.titles = [
-    { id: visualNovel.id, position: 0, active: 0, editions: [newEdition(letters)] },
+    {
+      id: visualNovel.id,
+      position: 0,
+      active: 0,
+      editions: [conflict ? { ...newEdition(letters), done: [1, 0] } : newEdition(letters)],
+    },
     {
       id: game.id,
       position: 1,
@@ -84,14 +91,39 @@ function accountFixture() {
   return fixture(catalogueContributor);
 }
 
-function Visit({ story = 'find', signedIn = false }: { story?: 'find' | 'routes'; signedIn?: boolean }) {
+const player = '019ab13c-520b-7b4e-a045-d352b233f218';
+async function competingRoutes() {
+  const clean = fixture(player, true);
+  const key = scope({ owner: player, area: 'ending-guides' });
+  const signal = new AbortController().signal;
+  const { stamp } = await journal(key, signal);
+  await journal(key, signal, { stamp, rows: new Map() });
+  setSyncEnabled(key, true);
+  const id = visualNovel.id;
+  const remote = { id, active: 0, editions: [{ ...newEdition(letters), path: 1, done: [0, 1] }], position: 0 };
+  const clear = prepareSyncEntries(player, 'ending-guides', [{ id, value: JSON.stringify(remote), revision: 1 }]);
+  return () => {
+    clear();
+    clean();
+  };
+}
+
+function Visit({
+  story = 'find',
+  signedIn = false,
+  conflict = false,
+}: {
+  story?: 'find' | 'routes';
+  signedIn?: boolean;
+  conflict?: boolean;
+}) {
   return (
     <PageStory
       visitor={signedIn ? 'Signed In' : 'Signed Out'}
       credentialMode={signedIn ? 'session' : 'anonymous'}
-      accountId={signedIn ? catalogueContributor : undefined}
+      accountId={conflict ? player : signedIn ? catalogueContributor : undefined}
       previewNewTabs
-      prepareFixture={signedIn ? accountFixture : fixture}
+      prepareFixture={conflict ? competingRoutes : signedIn ? accountFixture : fixture}
       audienceFixture="game"
       ratingsFixture="subject-ratings-empty"
       path={comparisonHref(getLocale(), { story })}
@@ -119,6 +151,10 @@ type Story = StoryObj<typeof meta>;
 // No ending satisfies both requirements in Letters. The second work has one known match and incomplete coverage.
 export const Shortlist: Story = {};
 export const SavedAccount: Story = { args: { signedIn: true } };
+export const DifferentRoutes: Story = {
+  args: { signedIn: true, story: 'routes', conflict: true },
+  parameters: { admitted: ['application_data'] },
+};
 export const Walkthrough: Story = { args: { story: 'routes' } };
 export const FirstVisit: Story = {
   render: () => (

@@ -317,7 +317,7 @@ interactive story visits use the browser layout.
 The [account layout](display-account.tsx) keeps each choice separately.
 If the phone changes size to 22 offline and desktop changes the width, both
 edits can travel on reconnect. If desktop also chooses 19, **Review changes**
-asks which size to keep. The [adapter](display-sync.ts) accepts one of eight
+shows both sizes in Reader and in Settings so you can choose which to keep. The [adapter](display-sync.ts) accepts one of eight
 known fields per record. The shared [sync controls](../../account-sync/index.tsx)
 handle stopping and clearing the account copy. The browser copy and each
 account’s local copy remain separate.
