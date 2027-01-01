@@ -188,8 +188,9 @@ owns account, credential/session, locale and route retirement and async generati
 ### Cost: workbench queue and scope
 
 - Touches: unselected discovery reads one native page and up to three more for an empty page with continuation.
-  Each explicit continuation reads up to three pages. A directly selected board queue or catalogue reports
-  queue makes one exact native page read without directory, Realm membership or Realm board-list reads.
+  Each explicit directory continuation reads up to three pages. A selected Workbench queue reads its requested
+  page and follows at most three [empty windows](workbench-queue/README.md) without directory, Realm membership
+  or Realm board-list reads. A selected appeal keeps one exact captured page.
 - Bound: the mounted directory keeps up to five contributing pages of twenty records alongside the loader page.
   Each record has up to three queue choices, 128-character identifiers and two 1024-character labels. Each page has
   a 256-character source observation and 4096-character opaque cursors. The last twenty cursor addresses

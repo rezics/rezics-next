@@ -1,3 +1,4 @@
+import { readQueueWindow } from '../../moderation/queue-window';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -53,7 +54,7 @@ async function metrics(
   const catalogue = selected === 'catalogue';
   const search = catalogue ? { scope: selected } : { place: selected };
   const read = (queue: 'reports' | 'appeals') =>
-    readWorkbenchPage(client, workbenchSearch({ ...search, queue }), authorization, origin, signal);
+    readWorkbenchPage(client, workbenchSearch({ ...search, queue }), authorization, origin, signal, 'metrics');
   const [reports, appeals] = await Promise.all([read('reports'), catalogue ? null : read('appeals')]);
   return {
     scopes,
@@ -73,10 +74,25 @@ async function assigned(
   input: Input,
   viewer: string,
 ): Promise<ModerationTasksPage | null> {
+  const read = (cursor?: string) =>
+    taskWindow(client, authorization, signal, { ...input, ...(cursor ? { cursor } : {}) }, viewer);
+  if (input.reportId || !input.expanded) return read(input.cursor);
+  return readQueueWindow(input.cursor, signal, read, (page) =>
+    page ? { empty: !page.entries.length, next: page.next } : null,
+  );
+}
+
+async function taskWindow(
+  client: KernelClient,
+  authorization: string,
+  signal: AbortSignal,
+  input: Input,
+  viewer: string,
+): Promise<ModerationTasksPage | null> {
   const limit = input.reportId ? 1 : input.expanded ? 20 : 3;
   const response = await client.me['moderation-tasks'].get({
     headers: { authorization },
-    fetch: { cache: 'no-store', signal },
+    fetch: { cache: 'no-store', redirect: 'manual', signal },
     query: {
       limit,
       ...(input.cursor ? { cursor: input.cursor } : {}),

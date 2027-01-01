@@ -47,6 +47,8 @@ export function createModerationResponses(viewer: string, priorityChanged = fals
     }
     if (url.pathname === '/v1/me/moderation-tasks') {
       const reportId = url.searchParams.get('reportId');
+      if (!reportId && priorityChanged && !url.searchParams.has('cursor') && url.searchParams.get('limit') === '20')
+        return Response.json({ entries: [], next: 'tasks-before-changed-case' }, { headers });
       const rows = reports.filter((row) => (reportId ? row.id === reportId : !row.outcome && mine(row)));
       const limit = Math.min(3, Number(url.searchParams.get('limit') ?? '20'));
       const offset = url.searchParams.get('cursor') === 'tasks-next' ? 3 : 0;

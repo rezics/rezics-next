@@ -305,6 +305,8 @@ test('simultaneous default report readers keep private viewers, credentials and 
       if (!new URL(request.url).pathname.endsWith('/reports')) throw new Error('Unexpected evidence read');
       if (request.headers.get('authorization') === 'Bearer first') {
         await gate;
+        if (new URL(request.url).searchParams.get('cursor') === 'first-private-continuation')
+          return Response.json({ reports: [report(1, { kind: 'post', id: id(50) })], next: 'after-first-row' });
         return Response.json({ reports: [], next: 'first-private-continuation' });
       }
       return Response.json({ code: 'not_found' }, { status: 404 });
@@ -331,9 +333,15 @@ test('simultaneous default report readers keep private viewers, credentials and 
   const first = await firstRead;
   expect(first.state).toBe('ready');
   expect(first.readerOrigin?.subject).toBe(id(900));
-  expect(first.next).toBe('first-private-continuation');
+  expect(first.next).toBe('after-first-row');
+  expect(first.cases.map((item) => item.id)).toEqual([id(1)]);
+  expect(first.search).toEqual(input);
   expect(second.next).toBeNull();
-  expect(received.map((request) => request.headers.get('authorization'))).toEqual(['Bearer first', 'Bearer second']);
+  expect(received.map((request) => request.headers.get('authorization'))).toEqual([
+    'Bearer first',
+    'Bearer second',
+    'Bearer first',
+  ]);
   expect(received.every((request) => request.cache === 'no-store')).toBe(true);
 });
 

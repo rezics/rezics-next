@@ -93,10 +93,15 @@ six-character `review` kind and ten-character triage filter. This excludes JavaS
 No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared hydration or
 persistent storage.
 
-For selected queues, one native page read of at most 20 rows backs each explicit Next, Previous, current-window Refresh, First or Retry.
-Case inspection performs its existing one exact report read; returning performs one captured queue read before current
-controls reappear. History keeps its existing independent reads. There is no prefetch, refill, cursor scan or per-row
-read. Replacing any page retires its prior selection and advice, including an equal replacement.
+A requested queue address anchors one displayed page. Read up to twenty native rows. Only a completely empty
+window with a fresh continuation can advance immediately, at most three more times inside the same ten-second
+deadline. Hold at most four cursor strings of 4096 characters during the server read. Keep the same authorization,
+publication kind, queue, triage, target and order, and retain only the first nonempty page. A repeated or malformed
+cursor fails the read. Longer runs of empty windows keep an explicit continuation. Never top up a partial page.
+
+The same bound applies to queue return and rechecking the displayed page for related reports. Case inspection
+still reads one exact report. Selected appeals, history, directory and dashboard metrics keep their independent reads.
+Replacing any page retires its prior selection and advice, including an equal replacement.
 
 The connected directory and Board-history stories run installed client calls against illustrative transport fixtures.
 They exercise the Web composition, not a recorded native authority result. Focused transport regressions cover exact

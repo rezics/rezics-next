@@ -1,3 +1,4 @@
+import { readQueueWindow } from '../queue-window';
 import type { KernelClient } from '@rezics/client';
 import type { QueryClient } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
@@ -32,32 +33,28 @@ export async function readNativePublicationSignals(
 ): Promise<PublicationSignalsPage> {
   try {
     return await withVerificationDeadline(async (deadline): Promise<PublicationSignalsPage> => {
-      // The requested cursor is the visible page's anchor. Never refill a nonempty native window.
-      const visited = new Set<string>();
-      let position = input;
-      for (let followed = 0; ; followed++) {
-        deadline.throwIfAborted();
-        if (position.cursor !== undefined) visited.add(position.cursor);
-        const response = await client['publication-places']({
-          placeId: input.placeId,
-        }).moderation.publicationSignals.get({
-          headers: { authorization },
-          query: {
-            kind: input.publicationKind ?? 'discussion',
-            ...(position.cursor === undefined ? {} : { cursor: position.cursor }),
-            ...(input.state === undefined ? {} : { state: input.state }),
-          },
-          fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
-        });
-        if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
-        if (response.status === 400 || response.status === 409) return { state: 'stale' };
-        if (response.status !== 200) return { state: 'unavailable' };
-        const page = decodePublicationSignalsPage(response.data, position);
-        if (page.state !== 'ready' || page.nextCursor === null) return page;
-        if (visited.has(page.nextCursor)) return { state: 'unavailable' };
-        if (page.items.length || followed === 3) return page;
-        position = { ...input, cursor: page.nextCursor };
-      }
+      return readQueueWindow(
+        input.cursor,
+        deadline,
+        async (cursor): Promise<PublicationSignalsPage> => {
+          const response = await client['publication-places']({
+            placeId: input.placeId,
+          }).moderation.publicationSignals.get({
+            headers: { authorization },
+            query: {
+              kind: input.publicationKind ?? 'discussion',
+              ...(cursor === undefined ? {} : { cursor }),
+              ...(input.state === undefined ? {} : { state: input.state }),
+            },
+            fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
+          });
+          if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
+          if (response.status === 400 || response.status === 409) return { state: 'stale' };
+          if (response.status !== 200) return { state: 'unavailable' };
+          return decodePublicationSignalsPage(response.data, { ...input, cursor });
+        },
+        (page) => (page.state === 'ready' ? { empty: page.items.length === 0, next: page.nextCursor } : null),
+      );
     }, signal);
   } catch {
     return { state: 'unavailable' };
