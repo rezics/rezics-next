@@ -1,11 +1,15 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { EVENT_LIMITS, type EventScope } from '@rezics/filter';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { CollectionPicker, type CollectionChoice } from '../../library/collections/collection-picker';
+import {
+  CollectionPicker,
+  nativeCollections,
+  type CollectionChoice,
+} from '../../library/collections/collection-picker';
 import { m } from '../../paraglide/messages.js';
 import { referenceId } from '../../subject/pasted-reference';
 import { useSession } from '../../session/query';
@@ -49,11 +53,26 @@ export function TimelineSource({
         }
       : null,
   );
+  // A shared URL only carries an identifier. Resolve its title under the same viewer,
+  // without letting a late lookup undo a draft change or a cleared selection.
+  const [resolved, setResolved] = useState<CollectionChoice>();
+  useEffect(() => {
+    if (!collectionId) return;
+    const controller = new AbortController();
+    void nativeCollections.find(viewer, collectionId, controller.signal).then(
+      (item) => {
+        if (!controller.signal.aborted && item?.id === collectionId) setResolved({ ...item, viewer });
+      },
+      () => {},
+    );
+    return () => controller.abort();
+  }, [collectionId, locale, viewer]);
+  const current = resolved && resolved.viewer === viewer && resolved.id === collectionId ? resolved : undefined;
   const invalid = !!context && !referenceId.test(context);
   const description = [
     scope.axis === 'story' ? m.zone_event_story() : m.zone_event_calendar(),
     scope.contextId && m.zone_event_context(),
-    collectionId && m.library_collection_identity(),
+    collectionId && (current?.title || m.library_collection_identity()),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -116,7 +135,7 @@ export function TimelineSource({
         <CollectionPicker
           label={m.library_collection_identity()}
           viewer={viewer}
-          value={collection}
+          value={current && collection?.id === current.id ? current : collection}
           onValueChange={setCollection}
           onEditingChange={setEditing}
         />
