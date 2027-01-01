@@ -15445,7 +15445,7 @@
   "opening_search_limit": "Partial search. Other combinations may work better.",
   "opening_shift": "Shared venue cost",
   "opening_skip": "Decline this date",
-  "opening_stale": "The terms changed or this action is no longer available. Reopen the latest details before trying again.",
+  "opening_stale": "The terms changed or this action is no longer available.",
   "opening_standby": "Take an open spot",
   "opening_standing": "Saved requests",
   "opening_standing_about": "Only you can see this request. Check back here for new listings. You choose whether to send a request to a venue.",

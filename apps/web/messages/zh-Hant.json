@@ -15445,7 +15445,7 @@
   "opening_search_limit": "僅比較了部分方案，可能還有更佳組合。",
   "opening_shift": "場地共用成本",
   "opening_skip": "略過此日期",
-  "opening_stale": "條件已變更或無法繼續此操作，請重新開啟最新詳情再試。",
+  "opening_stale": "條件已變更，或此操作已無法執行。",
   "opening_standby": "確認補位",
   "opening_standing": "已儲存的意向",
   "opening_standing_about": "只有你能看到這筆意願。隨時回來查看新上架的活動，由你決定是否向場地提交意願。",

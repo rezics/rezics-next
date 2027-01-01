@@ -15445,7 +15445,7 @@
   "opening_search_limit": "Nur teilweise durchsucht. Andere Kombinationen könnten besser sein.",
   "opening_shift": "Gemeinsame Raumkosten",
   "opening_skip": "Diesen Termin absagen",
-  "opening_stale": "Die Bedingungen haben sich geändert oder die Aktion ist nicht mehr möglich. Öffne die aktuellen Details erneut.",
+  "opening_stale": "Die Bedingungen haben sich geändert oder diese Aktion ist nicht mehr verfügbar.",
   "opening_standby": "Freien Platz übernehmen",
   "opening_standing": "Gespeicherte Wünsche",
   "opening_standing_about": "Nur du siehst diese Anfrage. Schau hier nach neuen Angeboten und entscheide selbst, ob du eine Anfrage an einen Veranstaltungsort sendest.",

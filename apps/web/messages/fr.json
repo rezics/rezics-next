@@ -15445,7 +15445,7 @@
   "opening_search_limit": "Recherche partielle. D’autres combinaisons peuvent être préférables.",
   "opening_shift": "Frais de lieu partagés",
   "opening_skip": "Refuser cette date",
-  "opening_stale": "Les conditions ont changé ou cette action est indisponible. Rouvrez les détails avant de réessayer.",
+  "opening_stale": "Les conditions ont changé ou cette action n’est plus disponible.",
   "opening_standby": "Prendre une place libre",
   "opening_standing": "Demandes enregistrées",
   "opening_standing_about": "Vous seul pouvez voir cette demande. Revenez ici consulter les nouvelles annonces et choisir si vous souhaitez contacter un lieu.",

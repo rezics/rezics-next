@@ -1,4 +1,5 @@
 import type { OpeningCommand, OpeningDefinition, OpeningQuery } from '@rezics/openings';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -132,6 +133,7 @@ function Workspace({
   const [notice, setNotice] = useState('');
   const [retry, setRetry] = useState<Pending>();
   const [busy, setBusy] = useState(false);
+  const [follow, setFollow] = useState<{ delay: number }>();
   const operation = useRef<AbortController | null>(null);
   const status = useRef<HTMLDivElement>(null);
   const restore = useRef<string | undefined>(returning?.opener);
@@ -151,6 +153,22 @@ function Workspace({
     refetchOnReconnect: false,
   });
   const page = read.data?.ok ? read.data.value : undefined;
+  useVisibleRead(follow, follow?.delay ?? null, () => void observe());
+  async function observe() {
+    if (!reader.current(0)) return;
+    const result = await read.refetch();
+    if (!reader.current(0)) return;
+    setFollow(undefined);
+    if (result.isSuccess && !result.data.ok && (result.data.reason === 'denied' || result.data.reason === 'missing')) {
+      setRetry(undefined);
+      setError(result.data.reason);
+      return;
+    }
+    if (error === 'conflict' && result.isSuccess && result.data.ok) {
+      setError(undefined);
+      setNotice(m.opening_stale());
+    }
+  }
   const detail = page?.detail;
   // Directory eligibility and standing matches are checked after the raw page limit.
   const sparse = useSparseNavigation({
@@ -161,6 +179,7 @@ function Workspace({
       !read.isFetching &&
       !read.error &&
       !busy &&
+      !follow &&
       !error &&
       page &&
       !page.items.length &&
@@ -173,10 +192,10 @@ function Workspace({
       if (reader.current(0)) setPosition({ cursor: next, trail });
     },
   });
-  const pending = busy || !!retry || sparse.pending;
+  const pending = busy || !!retry || sparse.pending || !!follow;
   const locked = !reader.allowed[1] || pending || read.isFetching || !!read.error || (!edit && error === 'conflict');
   const departure = useAuthoringDeparture(busy || !!retry, busy || !!retry, 'opening-command');
-  useLoadingFeedback(busy || read.isFetching || sparse.pending);
+  useLoadingFeedback(busy || read.isFetching || sparse.pending || !!follow);
   useEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
     if (error || notice || (restore.current && !read.isPending && !sparse.pending)) {
@@ -213,6 +232,8 @@ function Workspace({
         // Keep the editable fields available so the author can choose another entry.
         setError(edit && result.reason === 'missing' ? 'invalid' : result.reason);
         if (result.reason === 'uncertain') setRetry(request);
+        if (!edit && (result.reason === 'uncertain' || result.reason === 'conflict'))
+          setFollow({ delay: result.delay ?? 0 });
         return;
       }
       const kind = request.command.kind;
@@ -224,7 +245,10 @@ function Workspace({
             ? href({ view: 'standing', standingId: result.value.id })
             : kind === 'removeStanding'
               ? href({ view: 'standing' })
-              : href({ id: result.value.id, ...(kind === 'book' ? { view: 'history' } : {}) });
+              : href({
+                  id: result.value.id,
+                  ...(request.command.kind === 'book' ? { view: 'history', roundId: request.command.roundId } : {}),
+                });
         try {
           await router.navigate({ href: next, replace: !!edit || standing });
         } catch {
@@ -232,8 +256,8 @@ function Workspace({
           if (current()) window.location.replace(next);
         }
       } else {
-        const refreshed = await read.refetch();
-        if (current() && refreshed.isSuccess && refreshed.data.ok) setNotice(m.collection_reading_saved());
+        setNotice(m.collection_reading_saved());
+        setFollow({ delay: 0 });
       }
     } finally {
       operation.current = null;
@@ -245,9 +269,10 @@ function Workspace({
     if (!locked) void run({ command, key: crypto.randomUUID(), saved, duplicate });
   };
   function refresh() {
-    setError(undefined);
-    setNotice('');
-    void read.refetch();
+    if (!reader.current(0) || busy || follow || read.isFetching) return;
+    if (!retry) setError(undefined);
+    if (!read.error) setNotice('');
+    void observe();
   }
   function turn(next: string | undefined, move: PageMove) {
     if (!reader.current(0) || pending) return;
@@ -259,7 +284,11 @@ function Workspace({
 
   const issue = sparse.cycle
     ? 'cursor'
-    : (error ?? (read.data && !read.data.ok ? read.data.reason : read.error ? 'unavailable' : undefined));
+    : read.error
+      ? 'unavailable'
+      : read.data && !read.data.ok
+        ? read.data.reason
+        : error;
   const previous = positions.get(router);
   const back: Address =
     search.id && search.roundId
@@ -309,12 +338,28 @@ function Workspace({
             {failure(issue)}
           </p>
         )}
-        {!issue && notice && <p role="status">{notice}</p>}
-        {retry ? (
-          <Button variant="outline" disabled={busy} onClick={() => void run(retry)}>
-            {m.buyer_history_retry()}
-          </Button>
-        ) : issue === 'cursor' ? (
+        {notice && <p role="status">{notice}</p>}
+        {retry && issue !== 'uncertain' && <p role="alert">{failure('uncertain')}</p>}
+        {retry && !accessLost && (
+          <>
+            <Button variant="outline" disabled={busy || !!follow || read.isFetching} onClick={() => void run(retry)}>
+              {m.buyer_history_retry()}
+            </Button>
+            {!edit && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setRetry(undefined);
+                  setError(undefined);
+                }}
+              >
+                {m.opening_leave_unconfirmed()}
+              </Button>
+            )}
+          </>
+        )}
+        {issue === 'cursor' ? (
           <Button variant="outline" onClick={() => turn(undefined, 'first')}>
             {m.knowledge_collaboration_first_page()}
           </Button>
@@ -324,6 +369,8 @@ function Workspace({
           </OpeningLink>
         ) : (
           issue &&
+          !follow &&
+          issue !== 'uncertain' &&
           issue !== 'invalid' && (
             <Button variant="outline" disabled={busy || read.isFetching} onClick={refresh}>
               {m.knowledge_retry()}

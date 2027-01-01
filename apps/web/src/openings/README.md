@@ -42,8 +42,11 @@ its minimum notice. A later confirmation keeps the poll's original notice clock.
 
 The [server adapter](api.ts) prepares the existing session, checks the expected account
 and sends the authenticated request to Kernel. On an uncertain result keep the original
-command and idempotency key together. Retry that operation. A version conflict requires a
-fresh read. The server is authoritative for deadlines, availability and seat ownership.
+command and idempotency key together. Recheck the currently admitted list or venue
+without repeating the command. Only a deliberate retry resends the original operation.
+On a version conflict the board refreshes the terms before another choice. A confirmed
+booking opens its original round receipt. The server is authoritative for deadlines,
+availability and seat ownership.
 
 ## Author the edge cases
 

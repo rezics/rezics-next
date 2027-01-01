@@ -15445,7 +15445,7 @@
   "opening_search_limit": "探索は一部のみです。より良い組み合わせがあるかもしれません。",
   "opening_shift": "会場共通費",
   "opening_skip": "この日時を見送る",
-  "opening_stale": "条件が変わったか操作できなくなりました。最新の詳細を開き直してください。",
+  "opening_stale": "条件が変わったか、この操作ができなくなりました。",
   "opening_standby": "空き枠で参加",
   "opening_standing": "保存した希望",
   "opening_standing_about": "このリクエストは自分だけに表示されます。新しい掲載情報をここで確認し、会場に送るかどうかを選べます。",

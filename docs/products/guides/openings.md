@@ -105,8 +105,11 @@ offer them. Choose whether to list it or share its link with other admitted acco
 Automatic scheduling can send both rounds of questions. Leave enough time for both reply
 periods. You can also take over a round yourself. **Book confirmed seats** is always a
 separate host decision. If the seat count or total for a room changes while you review it,
-refresh and check the new budget before booking. Check that the venue, materials and permission
-are actually available.
+the listing refreshes after a rejected booking. Review the new budget before deciding again.
+Check that the venue, materials and permission are actually available.
+
+A confirmed booking opens the receipt for that round. After a lost response the listing
+can change for other reasons, so only retry the original operation to verify its result.
 
 After a booking, record cancellation if it falls through, or mark it fulfilled after it
 ends. Resolve open bookings before closing the listing.

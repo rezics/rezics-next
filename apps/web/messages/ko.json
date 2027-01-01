@@ -15445,7 +15445,7 @@
   "opening_search_limit": "일부만 검토했습니다. 더 나은 조합이 있을 수 있습니다.",
   "opening_shift": "공동 장소 비용",
   "opening_skip": "이 일정 거절",
-  "opening_stale": "조건이 변경되었거나 더 이상 진행할 수 없습니다. 최신 정보를 다시 열어 확인하세요.",
+  "opening_stale": "조건이 변경되었거나 이 작업을 더 이상 수행할 수 없습니다.",
   "opening_standby": "빈자리 확정",
   "opening_standing": "저장한 요청",
   "opening_standing_about": "나만 볼 수 있는 요청입니다. 여기에서 새 공지를 확인하고 장소에 요청을 보낼지 결정하세요.",

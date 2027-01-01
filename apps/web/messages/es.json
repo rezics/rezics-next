@@ -15445,7 +15445,7 @@
   "opening_search_limit": "Búsqueda parcial. Otras combinaciones podrían funcionar mejor.",
   "opening_shift": "Coste compartido del lugar",
   "opening_skip": "Rechazar esta fecha",
-  "opening_stale": "Las condiciones cambiaron o esta acción ya no está disponible. Vuelve a abrir los detalles antes de intentarlo de nuevo.",
+  "opening_stale": "Las condiciones han cambiado o esta acción ya no está disponible.",
   "opening_standby": "Ocupar una plaza libre",
   "opening_standing": "Solicitudes guardadas",
   "opening_standing_about": "Solo tú puedes ver esta solicitud. Vuelve aquí para consultar las nuevas ofertas y decidir si quieres enviar una solicitud a un recinto.",
