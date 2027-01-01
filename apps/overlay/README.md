@@ -15,6 +15,16 @@ Windows scales on their behalf.
 If WebView2 loses its main renderer or browser process, Overlay closes and returns focus to the game when
 it still owns the foreground. Launcher restarts Overlay once for the current session.
 
+## Controller input
+
+The optional `--controller` argument accepts `south`, `east`, `south-large` or `east-large`.
+Without this local opt-in the host does no controller polling. While attached it checks the
+foreground window before reading the first available XInput slot. A neutral frame arms a
+held View + Menu chord. Opening uses the same window and process checks as the keyboard shortcut.
+Only named navigation events reach the current interactive panel. The game can still receive
+the buttons. No input hooks, device IDs or raw input recordings are used. See
+[Windows qualification](../library/windows-qualification.md) for hardware evidence.
+
 ## Keyboard navigation and return
 
 The [panel](ui/main.tsx) wraps plain Tab and Shift+Tab at its ends. From the title, Tab reaches **Return to game**

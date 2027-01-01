@@ -27,6 +27,22 @@ definition. Importing a local installation needs neither a public match nor an a
 Web also offers [personal shelves](../personal/library.md). See [release scope](../scope.md)
 for availability.
 
+## Use a controller
+
+With Library in focus, press and release a button on a standard mapped controller.
+Use the D-pad or left stick to move between controls. **LB/RB** changes areas.
+Use **A** to select and **B** to dismiss a dialog or return to your shelf.
+Left and right adjust numeric fields, choices and tabs. Release the controls after
+reconnecting or switching windows to resume from the current focus.
+
+Open **Menu → Settings → Controller** for the detected device, Library version,
+hardware verification status, button swap and 125% controls. Use **Task Hub**
+for transfers and **Saves** in game details to review a backup before restoring.
+Review [Overlay requirements](overlay.md#open-the-panel) before starting a game.
+System file pickers, text entry, external clients and sign-in can require other input.
+Device support remains unverified until a specific controller and build pass
+[Windows qualification](../../../apps/library/windows-qualification.md).
+
 ## Start with a name or folder
 
 Keep a project, repository, game, application, book, asset or another named resource.

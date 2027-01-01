@@ -1,4 +1,5 @@
 import {
+  isControllerPreferences,
   isOverlayShortcut,
   parseInstallSource,
   isVisualNovelSaveRoot,
@@ -99,18 +100,21 @@ export function overlayShortcut(value: unknown) {
   return value;
 }
 
-export function overlayPreferencesPatch(value: unknown): Partial<OverlayPreferences> {
+export function overlayPreferencesPatch(value: unknown, local = true): Partial<OverlayPreferences> {
   const fields = record(value);
   const keys = Object.keys(fields);
-  if (!keys.length || keys.some((key) => key !== 'enabled' && key !== 'shortcut')) {
+  if (!keys.length || keys.some((key) => key !== 'enabled' && key !== 'shortcut' && (!local || key !== 'controller'))) {
     throw new Error('Supply at least one supported Overlay setting.');
   }
-  const { enabled } = fields;
+  const { enabled, controller } = fields;
+  if (Object.hasOwn(fields, 'controller') && !isControllerPreferences(controller))
+    throw new Error('Choose a controller layout, scale and Overlay setting.');
   if (Object.hasOwn(fields, 'enabled') && typeof enabled !== 'boolean') {
     throw new Error('Choose whether Overlay starts with games.');
   }
   return {
     ...(typeof enabled === 'boolean' && { enabled }),
+    ...(isControllerPreferences(controller) && { controller }),
     ...(Object.hasOwn(fields, 'shortcut') && { shortcut: overlayShortcut(fields.shortcut) }),
   };
 }

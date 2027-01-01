@@ -1,3 +1,5 @@
+#[cfg(any(test, all(windows, target_arch = "x86_64")))]
+mod controller;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod game_job;
 #[cfg(any(test, all(windows, target_arch = "x86_64")))]

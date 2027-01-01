@@ -117,7 +117,23 @@ export const overlayShortcutLabels = {
   'ctrl-shift-f10': 'Ctrl+Shift+F10',
 } as const;
 export type OverlayShortcut = keyof typeof overlayShortcutLabels;
-export type OverlayPreferences = { enabled: boolean; shortcut: OverlayShortcut };
+export type ControllerPreferences = { primary: 'south' | 'east'; large: boolean; overlay: boolean };
+export type OverlayPreferences = { enabled: boolean; shortcut: OverlayShortcut; controller?: ControllerPreferences };
+
+export function isControllerPreferences(value: unknown): value is ControllerPreferences {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    Object.keys(value).length === 3 &&
+    'primary' in value &&
+    (value.primary === 'south' || value.primary === 'east') &&
+    'large' in value &&
+    typeof value.large === 'boolean' &&
+    'overlay' in value &&
+    typeof value.overlay === 'boolean'
+  );
+}
+
 export const defaultOverlayShortcut: OverlayShortcut = 'ctrl-shift-space';
 export function isOverlayShortcut(value: unknown): value is OverlayShortcut {
   return typeof value === 'string' && Object.hasOwn(overlayShortcutLabels, value);
