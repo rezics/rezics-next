@@ -303,6 +303,7 @@ export const UnavailableLauncherRelease: Story = {
 };
 
 export const SelectedLauncherRelease: Story = {
+  parameters: { admitted: ['launcher_release_handoff'] },
   render: () => (
     <PageStory
       visitor="Signed In"
