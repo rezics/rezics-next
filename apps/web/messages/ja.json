@@ -10021,7 +10021,7 @@
   "library_bulk_status_recovering": "操作状態を確認中…",
   "library_bulk_status_requested": "指定した状態 · {status}",
   "library_bulk_status_result_count": "{status}: {count}",
-  "library_bulk_status_result_shelf": "本棚には変更前の状態が表示されている場合があります。ページを再読み込みすると最新の状態を確認できます。",
+  "library_bulk_status_result_shelf": "結果は保存されています。現在の本棚の内容を取得できません。",
   "library_bulk_status_retry_confirmation": "同じ確定を再試行",
   "library_bulk_status_retry_preview": "同じプレビューを再試行",
   "library_bulk_status_review": "ステータス変更を確認",

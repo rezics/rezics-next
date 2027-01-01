@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
 import { shelfDisplay, validateShelfSearch } from '../../../library/shelf/shelf-params';
@@ -338,6 +339,37 @@ function selectionEntries(
     };
   });
 }
+function RefreshedStatusShelf() {
+  const [entries, setEntries] = useState(() => selectionEntries());
+  return (
+    <PersonalLibraryPage
+      page={{ signedIn: true, entries, next: null }}
+      continueState={{ state: 'loaded', entries: [], next: null }}
+      locale={getLocale()}
+      display={{ layout: 'list', size: 'm' }}
+      isCurrent={() => true}
+      refreshAfterBulk={async () => {
+        const status = entries[0]!.stateOptions![1]!;
+        return () =>
+          setEntries(
+            entries.map((entry, index) =>
+              index
+                ? entry
+                : {
+                    ...entry,
+                    revision: entry.revision + 1,
+                    state: status.id,
+                    stateLabel: status.label.text,
+                    changeKey: crypto.randomUUID(),
+                    removeKey: crypto.randomUUID(),
+                  },
+            ),
+          );
+      }}
+    />
+  );
+}
+
 function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' | 'editions' = 'standard'): Story {
   return {
     parameters: {
@@ -624,6 +656,13 @@ export const SelectedPartialOutcomes: Story = {
   ...selectionExample(),
   name: 'Selected entries, partial outcomes',
   beforeEach: () => statusResponses(),
+  render: () => (
+    <PatternStory visitor="Signed In" path="/library">
+      <AppShell>
+        <RefreshedStatusShelf />
+      </AppShell>
+    </PatternStory>
+  ),
   play: async ({ canvasElement }) => {
     await confirmStatus(canvasElement);
     await within(canvasElement).findByRole('heading', { name: m.library_selection_results() });
@@ -631,7 +670,8 @@ export const SelectedPartialOutcomes: Story = {
     await expect(
       within(canvasElement).getByText(m.library_bulk_status_requested({ status: options[1]!.label.text })),
     ).toBeVisible();
-    await expect(within(canvasElement).getByText(m.library_bulk_status_result_shelf())).toBeVisible();
+    const shelf = within(canvasElement.querySelector<HTMLElement>('[data-personal-library-shelf-focus]')!);
+    await waitFor(() => expect(shelf.getAllByText(options[1]!.label.text)).toHaveLength(2));
     for (const state of ['applied', 'conflict', 'denied', 'no_effect']) {
       await expect(canvasElement.querySelectorAll(`[data-bulk-status-outcome="${state}"]`)).toHaveLength(1);
     }
@@ -646,6 +686,9 @@ export const SelectedUnknownRecovered: Story = {
     await confirmStatus(canvasElement);
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_bulk_status_confirmation_uncertain());
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: m.library_bulk_status_retry_confirmation() })).toBeEnabled(),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.library_bulk_status_retry_confirmation() }));
     await expect(await canvas.findByRole('heading', { name: m.library_selection_results() })).toBeVisible();
   },

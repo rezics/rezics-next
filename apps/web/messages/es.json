@@ -10021,7 +10021,7 @@
   "library_bulk_status_recovering": "Consultando el estado de la operación…",
   "library_bulk_status_requested": "Estado solicitado · {status}",
   "library_bulk_status_result_count": "{status}: {count}",
-  "library_bulk_status_result_shelf": "La biblioteca aún puede mostrar los estados anteriores. Recarga la página para ver los cambios.",
+  "library_bulk_status_result_shelf": "Los resultados se han guardado. No se han podido cargar las entradas actuales.",
   "library_bulk_status_retry_confirmation": "Reintentar la misma confirmación",
   "library_bulk_status_retry_preview": "Reintentar la misma vista previa",
   "library_bulk_status_review": "Revisar cambio de estado",

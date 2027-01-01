@@ -10021,7 +10021,7 @@
   "library_bulk_status_recovering": "Vorgangsstatus wird geprüft…",
   "library_bulk_status_requested": "Gewünschter Status · {status}",
   "library_bulk_status_result_count": "{status}: {count}",
-  "library_bulk_status_result_shelf": "Das Regal zeigt möglicherweise noch den vorherigen Stand. Laden Sie die Seite neu, um die Änderungen zu sehen.",
+  "library_bulk_status_result_shelf": "Die Ergebnisse sind gespeichert. Die aktuellen Regaleinträge sind nicht verfügbar.",
   "library_bulk_status_retry_confirmation": "Dieselbe Bestätigung wiederholen",
   "library_bulk_status_retry_preview": "Dieselbe Vorschau wiederholen",
   "library_bulk_status_review": "Statusänderung prüfen",

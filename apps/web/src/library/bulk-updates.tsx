@@ -1,13 +1,10 @@
+import { bulkWorkPending } from './bulk-result-pages';
 import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { BulkPreparation } from './bulk-preparation';
 import type { LibraryBulkOperation } from './bulk-operation-recovery';
-
-export function bulkWorkPending(operation: LibraryBulkOperation) {
-  return ['queued', 'discovering', 'expanding', 'applying', 'reconciling'].includes(operation.phase);
-}
 
 export const BulkUpdatesVisible = createContext(true);
 

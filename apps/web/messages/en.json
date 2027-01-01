@@ -10021,7 +10021,7 @@
   "library_bulk_status_recovering": "Checking operation status…",
   "library_bulk_status_requested": "Requested status · {status}",
   "library_bulk_status_result_count": "{status}: {count}",
-  "library_bulk_status_result_shelf": "The shelf may still show earlier statuses. Reload the page to see updates.",
+  "library_bulk_status_result_shelf": "The results are saved. Current shelf entries are unavailable.",
   "library_bulk_status_retry_confirmation": "Retry the same confirmation",
   "library_bulk_status_retry_preview": "Retry the same preview",
   "library_bulk_status_review": "Review status change",

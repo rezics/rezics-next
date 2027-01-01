@@ -275,8 +275,9 @@ recovery and Undo owners. A complete set of outcomes replaces the target list. W
 completed review links to the original operation for its exact ID, deadlines and recovery actions. Results group
 each supplied per-item outcome as applied, no effect, conflict, denied, cancelled, failed, pending or uncertain.
 Use the same identity disclosure across all outcome groups. Show the requested status with the results.
-After an applied change, explain that the shelf may still show earlier statuses until reloaded. Uncertain
-results retain the existing exact-key retry.
+After a confirmed change or conflict, read the current shelf once and retain its receipt. Mark a failed shelf
+read separately and offer that read again. Uncertain results retain the existing exact-key retry. See
+[operation recovery](../../bulk-operation-recovery.md#following-an-operation) for the evidence and read bounds.
 Presentation does not resubmit, infer atomicity or call producers when a review or result is opened. Selection is
 bounded by 100 loaded entries. It never enumerates matching rows or hydrates extra row details.
 

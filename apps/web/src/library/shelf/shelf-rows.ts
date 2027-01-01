@@ -1,3 +1,4 @@
+import { bulkWorkPending } from '../bulk-result-pages';
 import {
   useContext,
   useCallback,
@@ -130,6 +131,8 @@ type BulkStatusReview = {
     | 'recovering'
     | 'complete';
   readError?: boolean;
+  observed?: boolean;
+  shelf?: 'waiting' | 'observed' | 'failed' | undefined;
 };
 
 function bulkStatusItems(
@@ -183,6 +186,7 @@ export function useShelfRows(
   cursor: string | null = null,
   pageNumber?: number,
   stateFilter?: string,
+  refreshAfterBulk?: () => Promise<(() => void) | null>,
 ) {
   const shelfOrigin = useContext(PersonalShelfOrigin);
   const labelContext = useContext(PersonalShelfLabelSelection);
@@ -251,11 +255,12 @@ export function useShelfRows(
     setBulkStatusError(null);
   }, []);
   const setSelected = useCallback(
-    (change: string[] | ((value: string[]) => string[])) => {
+    (change: string[] | ((value: string[]) => string[]), retainReceipt = false) => {
       const next = typeof change === 'function' ? change(currentSelection.current) : change;
       if (
-        next.length !== currentSelection.current.length ||
-        next.some((id, index) => id !== currentSelection.current[index])
+        !retainReceipt &&
+        (next.length !== currentSelection.current.length ||
+          next.some((id, index) => id !== currentSelection.current[index]))
       )
         invalidateBulkStatusReview();
       currentSelection.current = next;
@@ -444,15 +449,19 @@ export function useShelfRows(
     currentRows.current = next;
     setRows(next);
     const review = bulkStatusReview.current;
+    const retainReceipt = review?.phase === 'complete' && review.shelf === 'observed';
     if (
       review &&
+      !retainReceipt &&
       review.signature !==
         bulkStatusSelectionSignature(bulkStatusItems(next, currentPageSelection(), review.proposal), review.state)
     )
       invalidateBulkStatusReview();
     if (!labelSelection)
-      setSelected((current) =>
-        current.filter((id) => next.some((row) => row.entry.subjectId === id && row.entry.subject !== null)),
+      setSelected(
+        (current) =>
+          current.filter((id) => next.some((row) => row.entry.subjectId === id && row.entry.subject !== null)),
+        retainReceipt,
       );
   }
 
@@ -777,7 +786,7 @@ export function useShelfRows(
     }
   };
   const readBulkStatus = async (review: BulkStatusReview, returnPhase: BulkStatusReview['phase']) => {
-    if (!review.operationId || !bulkReviewIsCurrent(review)) return;
+    if (!review.operationId || !bulkReviewIsCurrent(review) || !bulkReadResultCurrent()) return;
     updateBulkStatusReview({ ...review, phase: 'recovering', readError: false });
     try {
       const result = await review.manifest.sender.read({
@@ -785,8 +794,16 @@ export function useShelfRows(
         operationId: review.operationId,
         headers: review.manifest.readHeaders,
       });
-      if (!bulkReviewIsCurrent(review)) return;
-      if (review.proposal && result.operation.phase === 'preview') {
+      if (!bulkReviewIsCurrent(review) || !bulkReadResultCurrent()) return;
+      if (
+        result.operation.id !== review.operationId ||
+        result.operation.action !== 'set_status' ||
+        result.operation.selectionKind !== 'explicit' ||
+        result.operation.state !== review.state ||
+        (returnPhase === 'complete' && result.operation.phase === 'preview')
+      )
+        throw new Error('Unexpected Shelf status operation');
+      if (returnPhase !== 'uncertain' && review.proposal && result.operation.phase === 'preview') {
         const { file, targets } = review.proposal;
         if (!bulkReadResultCurrent() || !listCurrent() || (!file && !labelContext))
           throw new Error('Shelf access changed');
@@ -808,12 +825,21 @@ export function useShelfRows(
           return;
         }
       }
-      if (result.outcomes.some((outcome) => outcome.state === 'applied')) summaryAcknowledged?.();
+      const applied = result.outcomes.some((outcome) => outcome.state === 'applied');
+      if (applied && !review.outcomes.some((outcome) => outcome.state === 'applied')) summaryAcknowledged?.();
+      const currentShelf = applied || result.outcomes.some((outcome) => outcome.state === 'conflict');
+      const phase =
+        returnPhase === 'uncertain' ? 'uncertain' : result.operation.phase === 'preview' ? 'ready' : 'complete';
       updateBulkStatusReview({
         ...review,
         operation: result.operation,
         outcomes: result.operation.phase === 'preview' ? [] : result.outcomes,
-        phase: result.operation.phase === 'preview' ? 'ready' : 'complete',
+        phase,
+        observed: true,
+        shelf:
+          phase === 'complete' && refreshAfterBulk && currentShelf && !bulkWorkPending(result.operation)
+            ? 'waiting'
+            : undefined,
         readError: false,
       });
     } catch {
@@ -845,12 +871,25 @@ export function useShelfRows(
         operationId: review.operationId,
       });
       if (!bulkReviewIsCurrent(review)) return;
-      const confirmed = { ...review, operation, phase: 'complete' as const };
-      updateBulkStatusReview(confirmed);
-      await readBulkStatus(confirmed, 'complete');
+      if (
+        operation.id !== review.operationId ||
+        operation.action !== 'set_status' ||
+        operation.state !== review.state ||
+        operation.selectionKind !== 'explicit' ||
+        operation.phase === 'preview'
+      )
+        throw new Error('Unexpected Shelf status acknowledgement');
+      updateBulkStatusReview({
+        ...review,
+        operation,
+        phase: 'complete',
+        observed: false,
+        readError: false,
+        outcomes: [],
+      });
     } catch {
       if (bulkReviewIsCurrent(review)) {
-        updateBulkStatusReview({ ...review, phase: 'uncertain' });
+        updateBulkStatusReview({ ...review, phase: 'uncertain', observed: false, readError: false });
         setBulkStatusError('confirmation');
       }
     } finally {
@@ -864,6 +903,25 @@ export function useShelfRows(
     if (!release) return;
     await readBulkStatus(review, review.phase);
     release();
+  };
+
+  const refreshBulkStatusShelf = async () => {
+    const review = bulkStatusReview.current;
+    if (
+      !refreshAfterBulk ||
+      !review ||
+      (review.shelf !== 'waiting' && review.shelf !== 'failed') ||
+      !bulkReviewIsCurrent(review) ||
+      !bulkReadResultCurrent()
+    )
+      return;
+    const release = lock(listCurrent);
+    if (!release) return;
+    const commit = await refreshAfterBulk().catch(() => null);
+    release();
+    if (!bulkReviewIsCurrent(review) || !bulkReadResultCurrent() || !listCurrent()) return;
+    updateBulkStatusReview({ ...review, shelf: commit ? 'observed' : 'failed' });
+    commit?.();
   };
 
   const renderedLabelOperation = labelOperation.current?.id;
@@ -961,10 +1019,11 @@ export function useShelfRows(
         // A refusal during recovery cannot establish what happened to the original uncertain command.
         if (retry) return { status: 'unknown' };
         settled();
-        if (result.reason === 'conflict') return {
-          status: 'conflicted',
-          ...(result.currentLabelName && labelReadCurrent() ? { currentLabelName: result.currentLabelName } : {}),
-        };
+        if (result.reason === 'conflict')
+          return {
+            status: 'conflicted',
+            ...(result.currentLabelName && labelReadCurrent() ? { currentLabelName: result.currentLabelName } : {}),
+          };
         if (result.reason === 'capacity' || result.reason === 'closed' || result.reason === 'signed-out')
           return { status: 'failed', reason: result.reason };
       }
@@ -1316,6 +1375,7 @@ export function useShelfRows(
     retryBulkStatusPreview,
     confirmSelectedState,
     recoverBulkStatus,
+    refreshBulkStatusShelf,
     labelOutcomes: labelKindCurrent(labelView.kind) ? labelView.outcomes : [],
     assignedLabelName: labelView.name,
     labelLocale: locale,

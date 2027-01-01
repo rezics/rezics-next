@@ -25,6 +25,7 @@ import {
   preparePersonalLibraryTitle,
   preparePersonalLibraryScore,
   readPersonalLibraryCurrent,
+  readShelfAfterBulk,
   readPersonalLibraryContinue,
   type PersonalLibraryCurrentRead,
   type PersonalLibraryAddress,
@@ -480,9 +481,30 @@ function PersonalLibraryRead({
         : ({ state: 'unavailable' } as const);
     };
   }, [origin, accepted, continueCurrent]);
+  const [afterBulk, setAfterBulk] = useState<{ base: object; page: PersonalLibraryCurrentRead['page'] }>();
+  const shelfPage = afterBulk && afterBulk.base === accepted ? afterBulk.page : accepted?.value.page;
+  const refreshAfterBulk = async () => {
+    const current = pageOrigin.capture('library_entry.list');
+    if (!accepted || !current()) return null;
+    const next = await readShelfAfterBulk({ data: input });
+    if (
+      !current() ||
+      !next ||
+      next.sessionSubject !== subject ||
+      !samePersonalLibraryAddress(next.requested, address) ||
+      !next.page.signedIn ||
+      next.page.readState ||
+      next.page.addressIssues?.length
+    )
+      return null;
+    // Commit only after the caller has released its read lease. Unresolved row edits retain their own operands.
+    return () => {
+      if (current()) setAfterBulk({ base: accepted, page: next.page });
+    };
+  };
   const entriesAccepted =
-    !!accepted && regionCurrent(accepted, 'entries') && accepted.value.page.signedIn && !accepted.value.page.readState;
-  const reset = !!accepted?.value.page.signedIn && !!accepted.value.page.cursorReset;
+    !!accepted && regionCurrent(accepted, 'entries') && !!shelfPage?.signedIn && !shelfPage.readState;
+  const reset = !!shelfPage?.signedIn && !!shelfPage.cursorReset;
   useLayoutEffect(() => {
     if (!entriesAccepted || !isCurrent()) {
       if (query.isError || (accepted && !entriesAccepted)) windows.failed();
@@ -586,7 +608,8 @@ function PersonalLibraryRead({
           }}
           windowRetry={!entriesAccepted ? retryControl : undefined}
           summary={summary}
-          page={accepted.value.page}
+          page={shelfPage ?? accepted.value.page}
+          refreshAfterBulk={refreshAfterBulk}
           entriesAdmitted={regionAdmitted('entries')}
           locale={address.locale}
           display={display}

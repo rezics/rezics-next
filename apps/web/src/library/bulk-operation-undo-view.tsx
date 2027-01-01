@@ -1,4 +1,5 @@
-import { BulkResultUpdates, bulkWorkPending } from './bulk-updates';
+import { bulkWorkPending } from './bulk-result-pages';
+import { BulkResultUpdates } from './bulk-updates';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { PageMove } from '../search/visited-pages';
 import { DisclosureSection, NativeDisclosure } from '@rezics/ui/native-disclosure';

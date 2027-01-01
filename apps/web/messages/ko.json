@@ -10021,7 +10021,7 @@
   "library_bulk_status_recovering": "작업 상태 확인 중…",
   "library_bulk_status_requested": "요청한 상태 · {status}",
   "library_bulk_status_result_count": "{status}: {count}",
-  "library_bulk_status_result_shelf": "책장에 이전 상태가 표시될 수 있습니다. 페이지를 새로고침하여 변경 내용을 확인하세요.",
+  "library_bulk_status_result_shelf": "결과가 저장되었습니다. 현재 책장 항목을 불러올 수 없습니다.",
   "library_bulk_status_retry_confirmation": "같은 확인 다시 시도",
   "library_bulk_status_retry_preview": "같은 미리보기 다시 시도",
   "library_bulk_status_review": "상태 변경 검토",
