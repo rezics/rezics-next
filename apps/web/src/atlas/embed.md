@@ -3,7 +3,8 @@
 Use **Atlas** or type `/atlas` in a Blocks Post or reply. Search public releases or your own published
 atlases, or paste a REZICS atlas link. A link can open a Realm atlas or an earlier release if you have
 access. Review the published version even when you also have an unpublished draft. The same controls
-are available in Studio.
+are available in Studio. Returning from configuration rechecks the same search page and restores
+the exact release button when it is still listed. An unavailable release returns focus to search.
 
 **Pin version** keeps that release in the document. **Follow latest release** resolves the published
 version each time someone opens the document, including an old Post revision. A later release can
