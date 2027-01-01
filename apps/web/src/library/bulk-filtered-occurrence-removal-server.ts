@@ -1,3 +1,4 @@
+import { bulkPreparation } from './bulk-preparation';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -14,7 +15,8 @@ type ConfirmResponse = Awaited<ReturnType<ReturnType<KernelClient['libraryOperat
 /** Consume the installed generated receiving union, including the non-operation preparing response. */
 export function receiveFilteredOccurrenceRemoval(result: PreviewResponse | ConfirmResponse): RemovalResult {
   if (!result.error && result.data) {
-    if ('preparing' in result.data && result.data.preparing === true) return { state: 'preparing' };
+    const preparing = bulkPreparation(result);
+    if (preparing) return { state: 'preparing', ...preparing };
     if ('operation' in result.data && (result.status === 200 || result.status === 201))
       return { state: 'ready', operation: result.data.operation };
   }

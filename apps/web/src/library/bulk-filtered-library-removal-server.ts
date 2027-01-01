@@ -1,3 +1,4 @@
+import { bulkPreparation } from './bulk-preparation';
 import * as v from 'valibot';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -158,7 +159,8 @@ const preview = createServerFn({ method: 'POST', strict: false })
         headers: command.headers,
         fetch: { cache: 'no-store', redirect: 'manual' },
       });
-      if (result.status === 202 && result.data && 'preparing' in result.data) return { state: 'preparing' };
+      const preparing = bulkPreparation(result);
+      if (preparing) return { state: 'preparing', ...preparing };
       if (result.status === 503) return { state: 'unavailable' };
       if (result.status === 422) return { state: 'unsupported' };
       if (result.error || !result.data || !('operation' in result.data))

@@ -63,7 +63,9 @@ stable exhausted source can yield a zero-target preview. The response supplies t
 operands and counts. Paging the review changes only the displayed rows.
 
 Members preparation belongs to the installed Library source. A pending preparation returns `202 {preparing:true}`.
-The caller retries the same preview body and idempotency key so the durable source checkpoint can advance. No partial
+Continue the same preview body and idempotency key so the durable source checkpoint can advance.
+The [Web reader](../../../apps/web/src/library/bulk-operation-recovery.md#following-an-operation) and owner walkthrough
+bound preparation and follow accepted work automatically. Confirmation stays separate. No partial
 bulk manifest is sealed, and missing source authority returns `503 dependency_unavailable`. Once sealed, compare each captured
 revision or occurrence identity at execution. Record a changed target as a conflict and continue
 with the others.

@@ -1,4 +1,4 @@
-import { bulkResultPages } from './bulk-result-pages';
+import { bulkResultPages, bulkResultRequest, type BulkResultRequest } from './bulk-result-pages';
 import type { CursorPage } from '../search/visited-pages';
 import { hasAudience, matchesDestination, type BulkCollection } from './bulk-collection-destination';
 import type { KernelClient } from '@rezics/client';
@@ -13,7 +13,7 @@ export type RemovalRequest = Extract<NativeRequest, { action: 'remove_from_colle
 };
 export type RemovalResult =
   | { state: 'ready'; operation: RemovalOperation }
-  | { state: 'preparing' | 'unavailable' | 'refused' | 'uncertain' };
+  | { state: 'preparing' | 'unavailable' | 'refused' | 'uncertain'; retryAfterMs?: number | undefined };
 export type RemovalCall = Readonly<{
   viewer: string;
   body: string;
@@ -75,6 +75,8 @@ export type RemovalState = Readonly<{
   read?: BulkRead;
   reading?: boolean;
   pages?: CursorPage[];
+  retryAfterMs?: number | undefined;
+  request?: BulkResultRequest;
 }>;
 type Admission = { context: () => boolean; read: () => boolean; preview: () => boolean; confirm: () => boolean };
 const canonical = (value: unknown): string =>
@@ -199,7 +201,10 @@ export class FilteredOccurrenceRemoval {
     }
     if (!this.current('context')) return false;
     if (result.state !== 'ready') {
-      this.publish({ phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state });
+      this.publish({
+        phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state,
+        retryAfterMs: result.retryAfterMs,
+      });
       return false;
     }
     if (!matchesDestination(result.operation, manifest.source)) {
@@ -233,7 +238,7 @@ export class FilteredOccurrenceRemoval {
     }
     const manifest = this.manifest;
     const call = this.confirmCall!;
-    this.publish({ ...this.state, phase: 'confirming' });
+    this.publish({ operation: this.state.operation!, phase: 'confirming' });
     let result: RemovalResult;
     try {
       result = await manifest.sender.confirm(call);
@@ -241,7 +246,13 @@ export class FilteredOccurrenceRemoval {
       result = { state: 'uncertain' };
     }
     if (!this.current('context')) return false;
-    if (result.state !== 'ready' || result.operation.id !== call.operationId || !this.matches(result.operation)) {
+    if (
+      result.state !== 'ready' ||
+      result.operation.phase === 'preview' ||
+      result.operation.id !== call.operationId ||
+      result.operation.selectionSource?.sourceDigest !== this.state.operation?.selectionSource?.sourceDigest ||
+      !this.matches(result.operation)
+    ) {
       this.publish({ ...this.state, phase: 'confirmation_uncertain' });
       return false;
     }
@@ -250,9 +261,11 @@ export class FilteredOccurrenceRemoval {
   }
   async read(cursor?: string) {
     if (!this.current('read') || this.busy || !this.state.operation || !this.manifest) return false;
-    const id = this.state.operation.id;
+    const original = this.state.operation;
+    const id = original.id;
     const viewer = this.manifest.preview.viewer;
-    this.publish({ ...this.state, reading: true });
+    const request = bulkResultRequest(this.state, cursor);
+    this.publish({ ...this.state, request, reading: true });
     let read: BulkRead;
     try {
       read = await this.reader({ id, viewer, ...(cursor === undefined ? {} : { cursor }) });
@@ -264,7 +277,13 @@ export class FilteredOccurrenceRemoval {
       this.publish({ ...this.state, reading: false });
       return false;
     }
-    if (read.state === 'ready' && (read.operation.id !== id || !this.matches(read.operation))) {
+    if (
+      read.state === 'ready' &&
+      ((this.state.phase === 'confirmed' && read.operation.phase === 'preview') ||
+        read.operation.id !== id ||
+        read.operation.selectionSource?.sourceDigest !== original.selectionSource?.sourceDigest ||
+        !this.matches(read.operation))
+    ) {
       if (this.state.phase === 'previewed' && !matchesDestination(read.operation, this.manifest.source)) {
         this.publish({ phase: 'changed' });
         return false;
@@ -278,11 +297,7 @@ export class FilteredOccurrenceRemoval {
       read,
       ...(read.state === 'ready'
         ? {
-            pages: bulkResultPages(
-              this.state.pages,
-              this.state.read?.state === 'ready' ? this.state.read.page.next : null,
-              cursor,
-            ),
+            pages: bulkResultPages(this.state.pages, request.offered, cursor),
           }
         : {}),
     });

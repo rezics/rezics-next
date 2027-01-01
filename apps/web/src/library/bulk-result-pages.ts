@@ -13,3 +13,18 @@ export function bulkResultPages(
   if (target === offered) return nextCursorPage(pages, target) ?? firstCursorPage(target);
   return firstCursorPage(target);
 }
+
+export type BulkResultRequest = { cursor: string | undefined; offered: string | null | undefined };
+
+/** Keep the attempted coordinate across read failures. Advance the accepted trail only on success. */
+export function bulkResultRequest(
+  state: {
+    request?: BulkResultRequest;
+    read?: { state: string; page?: { next: string | null } };
+    page?: { next: string | null } | undefined;
+  },
+  cursor: string | undefined,
+): BulkResultRequest {
+  const page = state.read?.page ?? state.page;
+  return { cursor, offered: page ? page.next : state.request?.offered };
+}

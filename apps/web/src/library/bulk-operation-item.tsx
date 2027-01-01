@@ -81,11 +81,13 @@ export function OperationItem({
   outcome,
   labelId,
   appliedLabel,
+  noEffectLabel,
   title,
 }: {
   outcome: LibraryBulkOutcome;
   labelId?: string;
   appliedLabel?: string;
+  noEffectLabel?: string;
   title?: React.ReactNode;
 }) {
   const reason = reasonLabel(outcome);
@@ -98,7 +100,11 @@ export function OperationItem({
           </span>
           <span className="flex min-w-0 flex-col items-baseline gap-x-3 sm:flex-row sm:flex-wrap">
             <span className={isIssue(outcome) ? 'font-semibold text-destructive' : 'font-medium'}>
-              {outcome.state === 'applied' && appliedLabel ? appliedLabel : stateLabels[outcome.state]()}
+              {outcome.state === 'applied' && appliedLabel
+                ? appliedLabel
+                : outcome.state === 'no_effect' && noEffectLabel
+                  ? noEffectLabel
+                  : stateLabels[outcome.state]()}
             </span>
             {reason && <span className="text-muted-foreground">{reason}</span>}
           </span>

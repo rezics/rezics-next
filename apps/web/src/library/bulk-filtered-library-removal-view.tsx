@@ -1,3 +1,4 @@
+import { BulkPreviewUpdates, BulkResultUpdates } from './bulk-updates';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
@@ -213,9 +214,11 @@ export function FilteredLibraryRemovalReview({
 }) {
   const id = useId();
   const [acknowledged, setAcknowledged] = useState(false);
-  const { phase, operation, page, reading, readFailure } = journey.state;
-  const progress = journey.state.observedOperation ?? operation;
-  const retryPreview = ['preview_uncertain', 'preparing', 'unavailable', 'refused'].includes(phase);
+  const { phase, operation, reading, readFailure } = journey.state;
+  const page = canRead ? journey.state.page : undefined;
+  const observing = phase === 'running' || phase === 'confirmation_uncertain';
+  const progress = (canRead && journey.state.observedOperation) || operation;
+  const retryPreview = ['preview_uncertain', 'unavailable', 'refused'].includes(phase);
   if (phase === 'retired') return null;
   return (
     <section
@@ -234,7 +237,7 @@ export function FilteredLibraryRemovalReview({
       {['capturing', 'previewing'].includes(phase) ? (
         <p role="status">{m.library_filtered_entry_remove_previewing()}</p>
       ) : null}
-      {retryPreview || phase === 'unsupported' ? (
+      {retryPreview || phase === 'preparing' || phase === 'unsupported' ? (
         <p role="status">
           {phase === 'preparing'
             ? m.library_filtered_entry_remove_preparing()
@@ -244,6 +247,14 @@ export function FilteredLibraryRemovalReview({
                 ? m.library_filtered_entry_remove_preview_uncertain()
                 : m.library_filtered_entry_remove_unavailable()}
         </p>
+      ) : null}
+      {canWrite ? (
+        <BulkPreviewUpdates
+          retryAfterMs={journey.state.retryAfterMs}
+          phase={phase}
+          busy={journey.busy}
+          update={() => void journey.preview()}
+        />
       ) : null}
       {retryPreview ? (
         <Button
@@ -319,20 +330,29 @@ export function FilteredLibraryRemovalReview({
               </Button>
             </>
           ) : null}
-          <Button
-            className="ui-control-sm"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!canRead || journey.busy}
-            onClick={(event) => {
-              onFocusIntent('read', event.currentTarget);
-              void journey.read();
-            }}
-          >
-            {m.library_filtered_entry_remove_read()}
-          </Button>
-          {reading ? <p role="status">{m.library_filtered_entry_remove_reading()}</p> : null}
+          {canRead && observing && !readFailure ? (
+            <BulkResultUpdates
+              operation={progress!}
+              observed={!!page}
+              busy={journey.busy}
+              update={() => void journey.read(journey.state.request?.cursor)}
+            />
+          ) : !page || readFailure ? (
+            <Button
+              className="ui-control-sm"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canRead || journey.busy}
+              onClick={(event) => {
+                onFocusIntent('read', event.currentTarget);
+                void journey.read(journey.state.request?.cursor);
+              }}
+            >
+              {m.library_filtered_entry_remove_read()}
+            </Button>
+          ) : null}
+          {reading && !page ? <p role="status">{m.library_filtered_entry_remove_reading()}</p> : null}
           {readFailure ? <p role="status">{m.library_filtered_entry_remove_read_failure()}</p> : null}
           {page ? (
             <>

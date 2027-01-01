@@ -1,3 +1,4 @@
+import { BulkResultUpdates, bulkWorkPending } from './bulk-updates';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { PageMove } from '../search/visited-pages';
 import { DisclosureSection, NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -81,7 +82,7 @@ export function BulkOperationUndoView({
     };
   }, [deadline, now]);
   const reading = state?.read === 'loading';
-  useLoadingFeedback(reading);
+  useLoadingFeedback(reading && !operation);
   const idPrefix = useId().replace(/:/g, '');
   const windowHeadingId = `${idPrefix}-window`;
   const effectsHeadingId = `${idPrefix}-effects`;
@@ -448,16 +449,25 @@ export function BulkOperationUndoView({
               busy={!authorized || state?.read === 'loading' || busy}
               onSelect={(target, move, trigger) => beginWindowAction(() => onPage(target, move), trigger)}
             />
-            <Button
-              className="ui-control-sm shrink"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!authorized || state?.read === 'loading' || busy}
-              onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
-            >
-              {m.managed_refresh()}
-            </Button>
+            {operation && state && !state.readRetry && bulkWorkPending(operation) && !state.failure ? (
+              <BulkResultUpdates
+                operation={operation}
+                observed
+                busy={busy || reading || !!unconfirmed}
+                update={onRead}
+              />
+            ) : !state?.readRetry ? (
+              <Button
+                className="ui-control-sm shrink"
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!authorized || state?.read === 'loading' || busy}
+                onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
+              >
+                {m.managed_refresh()}
+              </Button>
+            ) : null}
           </div>
         ) : null}
         {readable && state?.readRetry ? (

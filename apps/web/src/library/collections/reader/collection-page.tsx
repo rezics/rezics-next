@@ -2975,16 +2975,8 @@ function CollectionPageLifetime({
                         canRead={occurrenceAdmission.read()}
                         onPreview={() => void bulkOccurrenceRemove.preview()}
                         onRetryPreview={() => void bulkOccurrenceRemove.preview(true)}
-                        onConfirm={() =>
-                          void bulkOccurrenceRemove.confirm().then((confirmed) => {
-                            if (confirmed) void bulkOccurrenceRemove.read();
-                          })
-                        }
-                        onRetryConfirm={() =>
-                          void bulkOccurrenceRemove.confirm(true).then((confirmed) => {
-                            if (confirmed) void bulkOccurrenceRemove.read();
-                          })
-                        }
+                        onConfirm={() => void bulkOccurrenceRemove.confirm()}
+                        onRetryConfirm={() => void bulkOccurrenceRemove.confirm(true)}
                         onRead={() => void bulkOccurrenceRemove.read()}
                         onReadMore={(cursor) => void bulkOccurrenceRemove.read(cursor)}
                       />

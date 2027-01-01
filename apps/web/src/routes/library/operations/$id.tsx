@@ -71,6 +71,7 @@ function RecoveryReader({
   const [cancelState, setCancelState] = useState<
     'idle' | 'capturing' | 'pending' | 'uncertain' | 'refused' | 'accepted'
   >('idle');
+  const [cancelNeedsRead, setCancelNeedsRead] = useState(false);
   const [cancelOwner, setCancelOwner] = useState('');
   const [cancelIntent, setCancelIntent] = useState<LibraryBulkCancelIntent | null>(null);
   const [cancelCsrf, setCancelCsrf] = useState<string | null>(null);
@@ -129,6 +130,7 @@ function RecoveryReader({
       setCancelCsrf(null);
       setCancelOwner('');
       setCancelState('idle');
+      setCancelNeedsRead(false);
       setReadFailed(false);
     });
   }, [origin, operationId]);
@@ -212,6 +214,7 @@ function RecoveryReader({
                   page: result.page,
                 })
               : { ...accepted, outcomes: result.page.outcomes, next: result.page.next };
+        if ('operation' in result) setCancelNeedsRead(false);
         path.commit(target);
         updateRead(next, owner);
       } else if (result.state === 'invalid' && target.cursor !== undefined) {
@@ -285,6 +288,7 @@ function RecoveryReader({
         if (existing.state === 'available') updateRead({ ...existing, operation: result.operation }, owner);
         setCancelIntent(null);
         setCancelCsrf(null);
+        setCancelNeedsRead(true);
         setCancelState('accepted');
         setCancelOwner(owner);
       } else if (result.state === 'forbidden') {
@@ -408,6 +412,8 @@ function RecoveryReader({
       cancel={() => void cancel()}
       retryCancel={retryCancel}
       cancelState={visibleCancelState}
+      cancelNeedsRead={cancelNeedsRead && visibleCancelState === 'accepted'}
+      refreshCurrent={readFailed && windows.current.target?.cursor !== windows.current.cursor}
       cancelAvailable={authorized && value.csrfToken !== '' && cancelLease()}
       busy={readBusy || visibleCancelState === 'capturing' || visibleCancelState === 'pending'}
     />
