@@ -82,7 +82,7 @@ marker or ordinary error stays on manual recovery. Start the wait on receipt in 
 while visible and online. Each marked reply enables one check after its minimum delay.
 Yield between visitor requests and take a longer break after every eight. **Stop checking**
 prevents further checks while allowing a dispatched read to finish. After a stop or
-the limit, **Resume search** continues the same window. Each check goes through
+the limit, **Resume checking** continues the same window. Each check goes through
 the current reader boundary. A changed window, reader, preparation mode or unmarked answer
 ends the subscription. Preserve the filters and order. If a continuation needs preparation,
 retain its admitted neighbors under the same reader. A change of reader removes the rows and

@@ -38,9 +38,9 @@ The route's locale, subject and CSRF remount fences those abortable requests as 
 **First page** reloads the beginning from any later page, including the last one. The selection stays visible
 even when it belongs to another page. An operational failure on a later page also offers First page alongside
 an explicit retry at the exact attempted cursor. A stale or invalid
-frontier requires the explicit restart action, which removes that cursor while retaining the selection. A valid
-empty page with `next` remains page-local empty copy and offers deliberate continuation. No option hydration,
-directory refill, question vote read, total, Realm discovery or all-question accumulation is added.
+frontier requires the explicit restart action, which removes that cursor while retaining the selection. Follow an empty page's admitted `next` while
+the request is current and visible. Stop at the first usable page, end or failure. After four reads offer
+the next address explicitly. A repeated address cannot advance. Keep only one option page.
 
 Back and Forward restore only the validated same-origin Home descriptor and re-read selected metadata. The descriptor
 contains the current selectors and bounded frontier, never rows or credentials; a frontier that cannot be restored

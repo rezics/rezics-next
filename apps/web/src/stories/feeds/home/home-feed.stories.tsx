@@ -530,6 +530,19 @@ export const Preparing: Story = {
   play: pageReady,
 };
 
+export const PreparingToReady: Story = {
+  tags: ['!dev', 'interaction'],
+  render: Preparing.render!,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    selectHomeFeedStory('mixed');
+    await expect(await canvas.findByRole('link', { name: 'Letters from B-612' }, { timeout: 4500 })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull();
+  },
+};
+
 // Interrupt the guest catalogue once. Opening a named retry still reads its own normal list.
 function waitingCatalogue(keepBooks: boolean) {
   const requests = prepareStoryServerRequests();
@@ -803,14 +816,15 @@ const firstQuestionPage = homeQuestionStoryPage();
 const firstQuestion = firstQuestionPage.ratingQuestions[0]!;
 const secondQuestion = homeQuestionStoryPage(firstQuestionPage.next!).ratingQuestions[0]!;
 
-async function loadQuestionFilters(canvas: ReturnType<typeof within>) {
+async function loadQuestionFilters(canvas: ReturnType<typeof within>, withNext = true) {
   await userEvent.click(await canvas.findByRole('button', { name: feedOptions }));
   const dialog = within(
     await canvas.findByRole('dialog', { name: (name) => name === m.home_filter_title() || name === m.feeds_options() }),
   );
   await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
   await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
+  if (withNext)
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
   return dialog;
 }
 
@@ -928,8 +942,7 @@ export const QuestionChoicesSparseContinuation: Story = {
   parameters: {
     docs: {
       description: {
-        story:
-          'A valid empty directory page keeps its native continuation. Continue deliberately to replace it with the next bounded page; the empty copy is page-local.',
+        story: 'Opening Rating question follows the empty directory page to its next available choices.',
       },
     },
   },
@@ -937,12 +950,9 @@ export const QuestionChoicesSparseContinuation: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    const dialog = await loadQuestionFilters(canvas);
-    await expect(await dialog.findByText(m.home_questions_empty())).toBeVisible();
-    const next = dialog.getByRole('button', { name: m.home_questions_next() });
-    await expect(next).toBeEnabled();
-    await userEvent.click(next);
+    const dialog = await loadQuestionFilters(canvas, false);
     await waitForLastQuestionPage(dialog);
+    await expect(dialog.queryByText(m.home_questions_empty())).toBeNull();
     await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
     await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -1094,9 +1104,12 @@ export const SparseContinuation: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.home_feed_sparse())).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.home_feed_restart() })).toBeNull();
+    await expect(canvas.queryByText(m.home_feed_sparse())).toBeNull();
     await expect(canvas.queryByText(m.home_feed_empty())).toBeNull();
-    await advanceHome(context.canvasElement);
+    await expect(context.canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(1);
+    await expect(context.canvasElement.querySelector('[data-feed-id]')).not.toHaveFocus();
   },
 };
 

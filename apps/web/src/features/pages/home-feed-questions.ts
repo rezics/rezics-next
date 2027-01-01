@@ -1,3 +1,4 @@
+import { readSparseWindows } from '../../search/read-sparse-windows';
 import * as v from 'valibot';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
@@ -145,7 +146,9 @@ export async function readQuestionDirectory(
       new Set(parsed.output.ratingQuestions.map((question) => question.id)).size !==
         parsed.output.ratingQuestions.length ||
       parsed.output.ratingQuestions.some(
-        (question) => question.realmId !== realm || (filter && question.grain !== filter.grain) ||
+        (question) =>
+          question.realmId !== realm ||
+          (filter && question.grain !== filter.grain) ||
           (realm === undefined && question.lifecycle?.state === 'retired'),
       )
     )
@@ -319,7 +322,17 @@ export function createHomeQuestionChoices(
       emit();
       let result: QuestionPageResult;
       try {
-        result = await read(cursor, controller.signal);
+        const window = await readSparseWindows({
+          cursor: cursor ?? null,
+          signal: controller.signal,
+          read: (address, signal) => {
+            attempted = address ?? undefined;
+            return read(attempted, signal);
+          },
+          next: (result) =>
+            result.status === 'ready' && !result.page.ratingQuestions.length ? result.page.next : null,
+        });
+        result = window.reason === 'cycle' ? { status: 'restart', code: 'repeated_question_cursor' } : window.value;
       } catch {
         result = { status: 'unavailable', code: 'dependency_unavailable' };
       }
@@ -332,7 +345,10 @@ export function createHomeQuestionChoices(
         failure: snapshot.failure,
         status: result.status,
         ...(result.status === 'ready' ? { page: result.page } : {}),
-        laterPage: !!cursor && result.status !== 'restart' && result.status !== 'invalid',
+        laterPage:
+          !!(result.status === 'ready' ? cursor : attempted) &&
+          result.status !== 'restart' &&
+          result.status !== 'invalid',
       };
       const selected = snapshot.selection === 'ready' ? snapshot.selected : undefined;
       if (result.status === 'ready' && selected) {
