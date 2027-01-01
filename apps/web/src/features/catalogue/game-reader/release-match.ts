@@ -1,10 +1,26 @@
-import type { GuideRelease } from '../../features/catalogue/definition-guide';
-import { accessOpen, readGameAccess } from '../../features/catalogue/game-reader/access';
-import { calendarDay } from '../../features/catalogue/game-reader/calendar';
+import type { KernelClient } from '@rezics/client';
 import { visibleStatement } from '@rezics/distribution/catalogue';
-import { selectedStatements } from '../../features/catalogue/release-fidelity/model';
-import type { Subject } from '../../subject/read-contract';
-import type { AlertTarget, ReleaseRule } from './rules';
+import type { Subject } from '../../../subject/read-contract';
+import { fetchGuideRelease, type GuideRelease } from '../definition-guide';
+import { selectedStatements } from '../release-fidelity/model';
+import { accessOpen, readGameAccess } from './access';
+import { calendarDay } from './calendar';
+
+export type ReleaseRule = { kind: 'release' | 'demo' } | { kind: 'language'; language: string };
+type ReleaseTarget = Pick<Subject, 'id' | 'type' | 'release'>;
+
+/** Use one pinned definition for the candidate window and its final disclosure check. */
+export async function prepareReleaseMatch(
+  client: KernelClient,
+  target: ReleaseTarget,
+  rule: ReleaseRule,
+  signal: AbortSignal,
+) {
+  const definitions =
+    rule.kind === 'language' ? undefined : await fetchGuideRelease(client, target.release, {}, signal);
+  return (subject: Subject, today: string) =>
+    subject.release === target.release && releaseEvidence(target, rule, subject, today, definitions);
+}
 
 function selected(subject: Subject, property: string) {
   if (subject.resolution?.[property] !== undefined) return [];
@@ -22,8 +38,8 @@ function matches(subject: Subject, property: string, value: string) {
 }
 
 /** A tag or a date alone cannot turn early access into a full launch or a translation into a pack. */
-export function releaseEvidence(
-  target: AlertTarget,
+function releaseEvidence(
+  target: ReleaseTarget,
   rule: ReleaseRule,
   subject: Subject,
   today: string,

@@ -1,6 +1,6 @@
 import type { WishPrice } from '@rezics/client';
+import type { ReleaseRule } from '../../features/catalogue/game-reader/release-match';
 
-export type ReleaseRule = { kind: 'release' | 'demo' } | { kind: 'language'; language: string };
 export type PriceRule = {
   kind: 'price';
   identity: string;

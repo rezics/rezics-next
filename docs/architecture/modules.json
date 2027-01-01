@@ -2960,7 +2960,8 @@
         "apps/web/src/library/realm-follow.server.ts",
         "apps/web/src/library/home-follow.tsx",
         "apps/web/src/library/continue/video-position-sync.ts",
-        "apps/web/src/library/video-positions.tsx"
+        "apps/web/src/library/video-positions.tsx",
+        "apps/web/src/library/wish-alerts/poll.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -2990,6 +2991,7 @@
         "apps/web/src/library/private-follow-counts-page.tsx",
         "apps/web/src/library/page-status.tsx",
         "apps/web/src/library/game-backlog/visual-novels.tsx",
+        "apps/web/src/library/wish-alerts/inbox.tsx",
         "apps/web/src/library/reading-shelf/view.tsx",
         "apps/web/src/library/record-entries.tsx",
         "apps/web/src/library/saved-records.tsx",
@@ -4171,6 +4173,7 @@
         "apps/web/src/features/catalogue/game-create-path.ts",
         "apps/web/src/features/catalogue/game-reader/entry.tsx",
         "apps/web/src/features/catalogue/game-reader/model.ts",
+        "apps/web/src/features/catalogue/game-reader/release-match.ts",
         "apps/web/src/features/catalogue/specialist-layout.ts",
         "apps/web/src/features/catalogue/game-reader/reading/lead.tsx",
         "apps/web/src/features/catalogue/manga-reader/entry.tsx",

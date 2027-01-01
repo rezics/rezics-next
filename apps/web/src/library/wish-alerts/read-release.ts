@@ -2,12 +2,11 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
-import { fetchGuideRelease } from '../../features/catalogue/definition-guide';
+import { prepareReleaseMatch } from '../../features/catalogue/game-reader/release-match';
 import { LANGUAGE_CODE } from '../../subject/language';
 import { kernelClient } from '../../kernel/client';
 import { SEARCH_CURSOR_LIMIT } from '../../search/visited-pages';
 import { prepareExpectedReader, validExpectedReader } from '../../session/expected-reader';
-import { releaseEvidence } from './evidence';
 import type { Observation } from './rules';
 
 const input = v.strictObject({
@@ -52,8 +51,7 @@ export const readReleaseAlert = createServerFn({ method: 'POST' })
     };
     const original = await read(target.id);
     if (original?.type !== target.type) return failed;
-    const definitions =
-      condition.kind === 'language' ? undefined : await fetchGuideRelease(client, original.release, {}, request.signal);
+    const matchesRelease = await prepareReleaseMatch(client, original, condition, request.signal);
     let next: string | null = null;
     let candidates = [original];
     if (condition.kind === 'language' || target.type !== 'wd:Q20631656') {
@@ -87,8 +85,7 @@ export const readReleaseAlert = createServerFn({ method: 'POST' })
       if (rows.length && !candidates.length) return failed;
     }
     const available = (row: NonNullable<typeof original>) =>
-      row.release === original.release &&
-      releaseEvidence(target, condition, row, new Date().toISOString().slice(0, 10), definitions);
+      matchesRelease(row, new Date().toISOString().slice(0, 10));
     const current = candidates.find(available);
     if (current) {
       // The target or match can be withdrawn while the candidate window is being hydrated.
