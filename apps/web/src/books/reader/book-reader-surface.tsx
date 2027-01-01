@@ -107,6 +107,8 @@ export type HostedBookReaderProps = {
   renderCurrentChapter?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** A route can leave a refused selection without reopening it through ordinary Contents navigation. */
   renderRecovery?: (retrySelection: boolean) => ReactNode;
+  /** Only the ordinary installed reading route offers a temporary tab return. */
+  ordinarySubject?: string | null | undefined;
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (
     page: BookPage,
@@ -296,6 +298,7 @@ type ViewProps = Pick<
   | 'renderRecovery'
   | 'renderProgress'
   | 'renderCheckpoint'
+  | 'ordinarySubject'
   | 'renderBookmarks'
   | 'renderDiscussion'
   | 'renderQuote'
@@ -335,6 +338,7 @@ function BookReaderView({
   renderRecovery,
   renderProgress,
   renderCheckpoint,
+  ordinarySubject,
   renderBookmarks,
   renderDiscussion,
   renderChapterActions,
@@ -477,6 +481,7 @@ function BookReaderView({
     root,
     checkpointPosition,
     isPageCurrent,
+    ordinarySubject,
   );
 
   const titles = useReadingTitles(

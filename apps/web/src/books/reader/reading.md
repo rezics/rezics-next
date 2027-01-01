@@ -168,7 +168,9 @@ automatic turns. Only the active article owns actions, anchors and saved positio
 Crossing into that text changes the active title, Contents selection, tools and progress together. Preserve the
 visible part of the incoming text and any immersive phone view. Skip automatic checkpoint restoration on that
 crossing so backtracking can reach the end of the previous chapter. **Continue reading** can still return to
-the saved passage. Only an explicit save updates it.
+the saved passage. Only an explicit save updates it. For an ordinary chapter the
+[temporary tab return](progress.md#return-in-the-same-tab) can reopen the visible passage after
+a trip to the work.
 
 The installed reader replaces the current history entry on a continuous turn and admits the new canonical address
 through the usual route loader. The next mount may take over the body already being read in that same crossing
