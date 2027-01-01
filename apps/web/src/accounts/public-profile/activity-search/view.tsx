@@ -1,3 +1,6 @@
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useAdmittedWindow } from '../../../search/use-admitted-page-trail';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
@@ -64,15 +67,21 @@ function ProfileActivitySearchVisit({
     ...personalRead,
     queryKey: ['profile-activity-search', accountId, handle, locale, owner, revision, admission, selection],
     enabled: personalRead.enabled && active && valid && admission === 'available' && owner !== null,
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }): Promise<ProfileActivitySearchResult> => {
       if (owner === null) return { state: 'unavailable' } satisfies ProfileActivitySearchResult;
-      return readProfileActivitySearch({ data: { accountId, handle, locale, owner, ...selection }, signal });
+      const read = () =>
+        readProfileActivitySearch({ data: { accountId, handle, locale, owner, ...selection }, signal });
+      const first = await read();
+      if (first.state !== 'restart' || selection.cursor) return first;
+      // A changed first page can be read once without moving the reader.
+      await nextVisibleRead(signal, Math.max(0, (first.retryAt ?? 0) - Date.now()));
+      if (browserSessionOwner.getSnapshot().revision !== revision) return { state: 'unavailable' };
+      return read();
     },
     retry: false,
     gcTime: 0,
   });
   const href = (next?: ProfileActivitySelection) => profileActivityHref(pathname, search, hash, next);
-  if (!active && admission !== 'available') return children;
 
   const filter = (kind: 'posts' | 'comments') => (
     <ContributionLink
@@ -97,6 +106,29 @@ function ProfileActivitySearchVisit({
     else if (owner !== null) state = rows.data;
   }
 
+  const scope = JSON.stringify([accountId, handle, locale, owner, revision, view, selection.view, selection.text]);
+  const page = (cursor?: string) => href({ view: selection.view, text: selection.text, ...(cursor && { cursor }) });
+  const { trail, pending, cycle } = useAdmittedWindow(
+    scope,
+    selection.cursor,
+    state?.state === 'ready' ? state.next : null,
+    !active || !valid || admission !== 'available' || owner === null
+      ? 'reset'
+      : !state
+        ? 'pending'
+        : state.state === 'ready'
+          ? 'ready'
+          : 'reset',
+    'profile-activity',
+    router && state?.state === 'ready' && !state.hits.length && !rows.isFetching
+      ? (target) => {
+          if (browserSessionOwner.getSnapshot().revision === revision) router.history.replace(page(target));
+        }
+      : undefined,
+  );
+  const waiting = useRetryWait(state && state.state !== 'ready' ? state.retryAt : undefined);
+  if (!active && admission !== 'available') return children;
+  if (cycle) state = { state: 'restart' };
   return (
     <div className="min-w-0 space-y-4">
       {admission === 'available' && (
@@ -124,7 +156,7 @@ function ProfileActivitySearchVisit({
               {m.profile_activity_search_clear({}, options)}
             </ContributionLink>
           ) : null}
-          {!state ? (
+          {!state || pending ? (
             <p role="status">{m.candidate_loading({}, options)}</p>
           ) : state.state === 'ready' ? (
             <>
@@ -142,10 +174,11 @@ function ProfileActivitySearchVisit({
                 navigation={
                   <VisitedPageNavigation
                     current={selection.cursor}
+                    trail={trail}
                     offered={state.next}
                     locale={locale}
                     section={m.search_results({}, options)}
-                    href={(cursor) => href({ view: selection.view, text: selection.text, ...(cursor && { cursor }) })}
+                    href={page}
                     onMove={({ href }) => {
                       if (!router) return false;
                       router.history.push(href);
@@ -171,7 +204,13 @@ function ProfileActivitySearchVisit({
                 </ContributionLink>
               )}
               {state.state === 'unavailable' && admission === 'available' && owner !== null && (
-                <Button className="ui-control" type="button" variant="outline" onClick={() => void rows.refetch()}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={waiting || rows.isFetching}
+                  onClick={() => void rows.refetch()}
+                >
                   {m.public_account_retry({}, options)}
                 </Button>
               )}

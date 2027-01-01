@@ -10,7 +10,7 @@ export type ProfileActivityView = 'posts' | 'comments' | 'discussion';
 export type ProfileActivitySelection = { view: ProfileActivityView; text: string; cursor?: string };
 export type ProfileActivitySearchResult =
   | { state: 'ready'; hits: ProfileContributionSearchHit[]; next: string | null }
-  | { state: 'closed' | 'denied' | 'invalid' | 'restart' | 'unavailable' };
+  | { state: 'closed' | 'denied' | 'invalid' | 'restart' | 'unavailable'; retryAt?: number };
 
 export function profileActivityText(input: string): string | undefined {
   const text = input.trim();

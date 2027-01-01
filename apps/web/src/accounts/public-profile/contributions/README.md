@@ -57,6 +57,9 @@ The native link and in-app movement use the same localized history address. Pres
 fields in order, including repeated keys and their original encoding, and keep the fragment. Starting
 or clearing a search replaces its own fields and drops the ordinary contribution cursor. Search hits
 restore focus only when the place, kind, thread, post, revision and destination still match.
+For each submitted search, follow at most three empty disclosed windows by replacing only the search cursor.
+The server compares the current reader and author for each read. A changed first page allows one fresh read of
+the same terms. At a later address the reader chooses whether to restart. An outage or refusal ends the turn.
 
 The live visit stores the current cursor and up to eight accepted predecessors, each within the route’s
 4096-character limit. A direct cursor address starts with no predecessor.
