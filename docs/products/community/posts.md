@@ -170,7 +170,9 @@ to the sending Telegram account. Ordinary chat and anonymous `/relay` posts are 
    account shown, choose **Link Telegram** and verify the original Telegram account.
 3. Review eligible posts from all participating groups. Open the exact post for context
    before choosing **Claim post**. Recent posts may take a moment to appear. Only the
-   original published revision can be claimed. Refresh after a lost response.
+   original published revision can be claimed. If confirmation is lost, the page checks your
+   Telegram link and updates the list for that same link. A post can disappear for other reasons.
+   Any new claim still needs your confirmation.
 
 Each confirmed transfer is permanent. Your REZICS name becomes public on that post.
 Links, replies and dates stay in place. You can edit or delete your claimed post under the
