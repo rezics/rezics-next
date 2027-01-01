@@ -30,8 +30,9 @@ existing correction reader. No local date, disc position, target type, release a
 Missing configuration is unavailable, distinct from an admitted empty page. A missing summary stays withheld:
 there is no guessed title or destination. A failed continuation retains the previous admitted window and retries
 only that exact opaque address; withheld/invalid results retire its rows. Repeated cursors and over-bound pages
-are unavailable. There is no refill, accumulated page bodies or targets, per-row hydration, prefetch or automatic
-retry. Keep the eight most recent prior addresses. Each numbered choice requests its exact native
+are unavailable. [Empty pages](../part-windows.ts) that are caught up can follow at most three more cursors
+in the chosen stream and album revision. Previous and explicit returns always stay at their exact addresses.
+Only visible stops enter the eight-address history. No automatic retry after a failure. Each numbered choice requests its exact native
 address. Page one and stream selection read a fresh first window. Currentness copy
 reflects native eventual freshness.
 

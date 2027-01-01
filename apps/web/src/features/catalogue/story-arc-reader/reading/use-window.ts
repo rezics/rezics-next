@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { addressLease } from '../../../../session';
+import { emptyPartNext, readPartWindows } from '../../part-windows';
 import type { ArcAddress, ArcRead, ArcTransport } from '../model';
 
 export type Ready = Extract<ArcRead, { ok: true }>;
 type Failure = Extract<ArcRead, { ok: false }>;
 type Intent = 'open' | 'more' | 'previous' | 'start' | 'stream' | 'discover';
-type Request = { address: ArcAddress; intent: Intent };
+type Request = { address: ArcAddress; intent: Intent; first?: boolean };
 type Admitted = { page: Ready; address: ArcAddress };
 type State = {
   accepted?: Admitted | undefined;
@@ -45,6 +46,7 @@ export function useArcWindow(input: {
   const mounted = useRef(false);
   const dispatching = useRef(false);
   const sequence = useRef(0);
+  const active = useRef<AbortController | null>(null);
   const episode = useRef(addressLease(input.current));
   const update = (value: State) => {
     live.current = value;
@@ -55,7 +57,7 @@ export function useArcWindow(input: {
     episode.current = addressLease(input.current);
     input.beforeReplace();
   };
-  const read = async (request: Request) => {
+  const read = async (request: Request, seed?: ArcRead) => {
     if (!mounted.current || !input.current() || dispatching.current) return;
     dispatching.current = true;
     const turn = ++sequence.current;
@@ -71,7 +73,22 @@ export function useArcWindow(input: {
     });
     let result: ArcRead;
     try {
-      result = await input.transport({ ...request.address });
+      active.current = new AbortController();
+      const batch = await readPartWindows({
+        start: request.address,
+        seed,
+        signal: active.current.signal,
+        current: () => mounted.current && input.current() && turn === sequence.current,
+        exact: request.intent === 'previous' || (request.intent === 'open' && !!input.opening),
+        prior:
+          request.intent === 'more'
+            ? [...before.trail.map((entry) => entry.cursor), before.accepted?.address.cursor]
+            : [],
+        read: input.transport,
+        matches: (page, address) => !page.ok || page.subject.id === address.id,
+      });
+      result = batch.value;
+      request = { address: batch.address, intent: request.intent, first: request.first ?? !request.address.cursor };
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
@@ -83,6 +100,7 @@ export function useArcWindow(input: {
       update({
         ...prior,
         failure: result,
+        pending: request,
         busy: false,
         ...(result.reason !== 'unavailable' ? { accepted: undefined, trail: [], evicted: false } : {}),
       });
@@ -90,7 +108,7 @@ export function useArcWindow(input: {
     }
     let trail = prior.trail;
     let evicted = prior.evicted;
-    let rank = request.address.cursor ? undefined : 1;
+    let rank = request.address.cursor && !request.first ? undefined : 1;
     const current = before.accepted?.address.cursor ? before.rank : 1;
     if (request.intent === 'more' && before.accepted) {
       if (current) rank = current + 1;
@@ -119,9 +137,12 @@ export function useArcWindow(input: {
   };
   useEffect(() => {
     mounted.current = true;
-    if (!input.initial) void read({ address: input.opening ?? input.base, intent: 'open' });
+    if (!input.initial || (!input.opening && emptyPartNext(input.initial))) {
+      void read({ address: input.opening ?? input.base, intent: 'open' }, input.initial);
+    }
     return () => {
       mounted.current = false;
+      active.current?.abort();
       dispatching.current = false;
       sequence.current++;
       episode.current.retire();

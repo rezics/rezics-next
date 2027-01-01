@@ -17,6 +17,8 @@ transitive membership, recursive graph expansion, replacement writer or characte
 An arc's disclosed inverse member-work row can open one bounded `schema:character` forward window on that work,
 filtered by this arc only when released `wdt:P518` filtering is admitted. Unqualified appearances never substitute
 for that window. Missing configuration offers an explicit unsupported state and the existing Details path.
+Within the chosen arc and stream, a caught-up empty page can follow up to three
+[advancing cursors](../part-windows.ts). A return or Previous reads just its exact address.
 Empty, withheld and unavailable readings remain distinct. A failed continuation retains the previous window
 and retries the same address; concealment or invalidity removes it. A missing page never establishes an arc's end.
 A repeated cursor, duplicate assertion or mismatched holder/statement/target/filter makes the window unavailable.

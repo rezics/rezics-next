@@ -29,7 +29,8 @@ also covers external viewing links. You can restore the work here after the last
 
 1. Choose **Create** → **New book**, or select **New book** on the Studio overview
    or in **Works**. Enter the title and opening text. Check the licence and add any
-   Subject references you want readers to explore. Choose **Create private book**.
+   Subject references you want readers to explore. **Create private book** opens the Book
+   workspace once Studio confirms the private opening.
 2. Choose **New chapter**, write a scene and select **Save draft**. The saved chapter
    appears in **Chapter drafts**, even if you leave before putting it in the book.
 3. Choose **Review addition to outline**. Check the text and licence. You can give the

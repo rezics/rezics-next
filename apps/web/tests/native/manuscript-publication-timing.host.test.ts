@@ -121,10 +121,8 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await form.getByRole('textbox', { name: 'Opening text', exact: true }).fill('Observations on the coast.');
   await measure('private-book', async () => {
     await button(documentBar(page), 'Create private book').click();
-    await open.waitFor();
+    await button(page, 'New chapter').waitFor();
   });
-  await open.click();
-  await button(page, 'New chapter').waitFor();
   const studio = page.url();
   const id = new URL(studio).searchParams.get('catalogueId');
   if (!id || new URL(studio).searchParams.get('ownerAccount') !== accountId) throw new Error('Unexpected Book owner');

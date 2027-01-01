@@ -1,3 +1,4 @@
+import { emptyPartNext, readPartWindows } from '../part-windows';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -340,6 +341,8 @@ export function MusicReleaseWindow({
   const mounted = useRef(false);
   const sequence = useRef(0);
   const inFlight = useRef(false);
+  const active = useRef<AbortController | null>(null);
+  const pendingFirst = useRef(false);
   const base = startingAddress;
   const navigation = useRef(musicReleaseNavigation(base, initial?.ok ? initial : undefined));
   const selected = page?.rows.find((row) => musicReleaseOccurrenceKey(row) === selectedKey);
@@ -365,6 +368,7 @@ export function MusicReleaseWindow({
     intent: MusicReleaseWindowIntent,
     trigger?: HTMLButtonElement,
     keyboard = false,
+    seed?: MusicReleaseRead,
   ) => {
     if (!mounted.current || !current() || inFlight.current) return;
     inFlight.current = true;
@@ -373,22 +377,49 @@ export function MusicReleaseWindow({
     else if (locating && base.expectedRevision !== undefined && base.expectedDigest) {
       address = { ...address, expectedRevision: base.expectedRevision, expectedDigest: base.expectedDigest };
     }
+    const first = !address.cursor || (address === navigation.current.pending?.address && pendingFirst.current);
+    pendingFirst.current = first;
     navigation.current = requestMusicReleaseAddress(navigation.current, address, intent);
     if (intent === 'start' && address.stream !== page?.stream?.key) clearSelection();
     setBusy(true);
     setFailure(undefined);
     let result: MusicReleaseRead;
     try {
-      result = await transport(address);
+      active.current = new AbortController();
+      const batch = await readPartWindows({
+        start: address,
+        seed,
+        signal: active.current.signal,
+        current: () => mounted.current && current() && turn === sequence.current,
+        exact:
+          intent === 'previous' ||
+          !!locator ||
+          (intent === 'start' && base.expectedRevision !== undefined && base.cursor === address.cursor),
+        prior:
+          intent === 'next'
+            ? [...navigation.current.previous.map((entry) => entry.cursor), navigation.current.accepted?.cursor]
+            : [],
+        read: transport,
+        matches: (page, address) =>
+          !page.ok ||
+          (musicReleaseMatchesAddress(page, address) &&
+            page.address.cursor === address.cursor &&
+            (address.expectedRevision === undefined ||
+              (page.public.subject.revision === address.expectedRevision && page.digest === address.expectedDigest))),
+        pin: (page) => (page.ok ? { expectedRevision: page.public.subject.revision, expectedDigest: page.digest } : {}),
+      });
+      result = batch.value;
+      address = batch.address;
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
     if (!mounted.current || !current() || sequence.current !== turn) return;
     inFlight.current = false;
     setBusy(false);
-    if (result.ok && !musicReleaseMatchesAddress(result, address)) result = { ok: false, reason: 'invalid' };
     if (result.ok) {
+      navigation.current = requestMusicReleaseAddress(navigation.current, address, intent);
       navigation.current = acceptMusicReleaseAddress(navigation.current, result.stream?.key);
+      if (intent === 'start' && first && address.cursor) navigation.current.page = 1;
       setPreviousCount(navigation.current.previous.length);
       clearSelection();
       setPage(result);
@@ -410,6 +441,7 @@ export function MusicReleaseWindow({
       )
         focusHeading();
     } else if (result.reason === 'unavailable') {
+      navigation.current = { ...navigation.current, pending: { address, intent } };
       setFailure(result);
     } else {
       clearSelection();
@@ -420,10 +452,12 @@ export function MusicReleaseWindow({
   };
   useEffect(() => {
     mounted.current = true;
-    if (!initial) void read(base, 'start');
+    if (!initial || (base.expectedRevision === undefined && !returnLocator && emptyPartNext(initial)))
+      void read(base, 'start', undefined, false, initial);
     else if (!initial.ok && initial.reason !== 'unavailable') retire(initial.reason);
     return () => {
       mounted.current = false;
+      active.current?.abort();
       inFlight.current = false;
       sequence.current++;
     };
