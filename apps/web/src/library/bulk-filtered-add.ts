@@ -1,4 +1,4 @@
-import { bulkResultPages } from './bulk-result-pages';
+import { bulkResultPages, bulkResultRequest, type BulkResultRequest } from './bulk-result-pages';
 import type { CursorPage } from '../search/visited-pages';
 import { hasAudience, matchesDestination, sameDestination } from './bulk-collection-destination';
 import type { CollectionDestination } from './collections/reader/collection-read';
@@ -100,6 +100,8 @@ export type FilteredAddState = {
   operation?: FilteredAddOperation;
   read?: FilteredAddRead;
   pages?: CursorPage[];
+  retryAfterMs?: number | undefined;
+  request?: BulkResultRequest;
   reading?: boolean;
 };
 
@@ -174,7 +176,10 @@ export class FilteredAddJourney {
       const result = await this.port.preview(this.command);
       if (!this.active()) return;
       if (result.state !== 'ready') {
-        this.state = { phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state };
+        this.state = {
+          phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state,
+          retryAfterMs: result.retryAfterMs,
+        };
       } else if (result.operation.counts.targets > 1000) this.state = { phase: 'limit' };
       else if (
         !matches(this.capture, result.operation) ||
@@ -214,14 +219,20 @@ export class FilteredAddJourney {
       if (!this.active()) return;
       if (
         result.state === 'ready' &&
+        result.operation.phase !== 'preview' &&
         result.operation.id === operation.id &&
+        result.operation.expiresAt === operation.expiresAt &&
+        result.operation.resultsExpireAt === operation.resultsExpireAt &&
         matches(this.capture, result.operation) &&
         result.operation.selectionSource?.sourceDigest === operation.selectionSource?.sourceDigest
       )
         this.state = { phase: 'confirmed', operation: result.operation };
       else
         this.state = {
-          phase: result.state === 'ready' || result.state === 'uncertain' ? 'confirmation_uncertain' : result.state,
+          phase:
+            result.state === 'ready' || result.state === 'uncertain' || result.state === 'preparing'
+              ? 'confirmation_uncertain'
+              : result.state,
           operation,
         };
     } catch {
@@ -235,14 +246,19 @@ export class FilteredAddJourney {
     if (!this.active() || this.busy || !this.state.operation) return;
     const original = this.state.operation;
     this.busy = true;
-    this.state = { ...this.state, reading: true };
+    const request = bulkResultRequest(this.state, cursor);
+    this.state = { ...this.state, request, reading: true };
     this.changed();
     try {
       const result = await this.port.read(original.id, cursor);
       if (!this.active()) return;
       if (
         result.state === 'ready' &&
-        (result.operation.id !== original.id ||
+        ((this.state.phase === 'previewed' && result.operation.phase !== 'preview') ||
+          (this.state.phase === 'confirmed' && result.operation.phase === 'preview') ||
+          result.operation.id !== original.id ||
+          result.operation.expiresAt !== original.expiresAt ||
+          result.operation.resultsExpireAt !== original.resultsExpireAt ||
           !matches(this.capture, result.operation) ||
           result.operation.selectionSource?.sourceDigest !== original.selectionSource?.sourceDigest)
       )
@@ -252,15 +268,10 @@ export class FilteredAddJourney {
         this.state = {
           ...this.state,
           read: result,
-
           ...(result.state === 'ready'
             ? {
                 operation: result.operation,
-                pages: bulkResultPages(
-                  this.state.pages,
-                  this.state.read?.state === 'ready' ? this.state.read.page.next : null,
-                  cursor,
-                ),
+                pages: bulkResultPages(this.state.pages, request.offered, cursor),
               }
             : {}),
         };

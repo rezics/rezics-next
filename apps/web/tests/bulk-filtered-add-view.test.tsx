@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import collection from '../src/kernel/recorded/library-collection.json';
@@ -6,7 +7,8 @@ import { captureFilteredAdd } from '../src/library/bulk-filtered-add';
 
 const destination = { ...collection.collection, visibility: 'unlisted' as const };
 let authority = true;
-let preparing = true;
+const previews: unknown[] = [];
+let reads = 0;
 let confirmations = 0;
 mock.module('../src/library/collections/collection-owner-current', () => ({
   useCollectionOwnerCurrent: () => ({
@@ -29,13 +31,28 @@ mock.module('../src/library/collections/editor/collection-move-chooser', () => (
 mock.module('../src/library/bulk-filtered-add-server', () => ({
   filteredAddPort: {
     capture: async (capture: unknown) => ({ state: 'captured', command: { capture } }),
-    preview: async () => (preparing ? { state: 'preparing' } : { state: 'ready', operation: native }),
+    preview: async (command: unknown) => {
+      previews.push(command);
+      return previews.length === 1 ? { state: 'preparing' } : { state: 'ready', operation: native };
+    },
     confirm: async () => {
       confirmations++;
       return { state: 'ready', operation: { ...native, phase: 'queued' } };
     },
   },
-  filteredAddReader: () => async () => ({ state: 'unavailable' }),
+  filteredAddReader: () => async () => {
+    if (!confirmations) return { state: 'ready', operation: native, page: { outcomes: [], next: null } };
+    reads++;
+    return {
+      state: 'ready',
+      operation: {
+        ...native,
+        phase: reads === 1 ? 'applying' : 'completed_with_errors',
+        counts: reads === 1 ? native.counts : { ...native.counts, pending: 0, applied: 41, failed: 1 },
+      },
+      page: { outcomes: [], next: null },
+    };
+  },
 }));
 const source = { id: destination.id };
 const captured = captureFilteredAdd(source, destination);
@@ -109,20 +126,39 @@ test('explicit destination and exact whole-population preview precede confirmati
   const button = (text: string) => [...host.querySelectorAll('button')].find((value) => value.textContent === text);
   expect(button(m.library_filtered_add_preview())?.disabled).toBe(true);
   await settle(() => button('Choose destination')!.click());
-  await settle(() => button(m.library_filtered_add_preview())!.click());
-  expect(host.textContent).toContain(m.library_filtered_add_preparing());
-  expect(button(m.library_filtered_add_confirm())).toBeUndefined();
-  preparing = false;
-  await settle(() => button(m.library_filtered_add_retry())!.click());
-  expect(host.textContent).toContain(m.library_filtered_add_destination({ title: destination.title }));
-  expect(host.textContent).toContain(
-    m.library_bulk_collection_preview_audience({ visibility: m.library_visibility_unlisted() }),
-  );
-  expect(host.textContent).toContain(m.library_filtered_add_count({ count: 42 }));
-  expect(confirmations).toBe(0);
-  await settle(() => button(m.library_filtered_add_confirm())!.click());
-  expect(confirmations).toBe(1);
-  expect(host.querySelector('a')?.getAttribute('href')).toBe(`/en/library/operations/${native.id}`);
-  await settle(() => root.unmount());
-  host.remove();
+  const clock = controlledReadTimers(0, 1000);
+  try {
+    await settle(() => button(m.library_filtered_add_preview())!.click());
+    expect(host.textContent).toContain(m.library_filtered_add_preparing());
+    expect(button(m.library_filtered_add_confirm())).toBeUndefined();
+    await settle(() => button(m.library_bulk_pause_updates())!.click());
+    expect(clock.timers.size).toBe(0);
+    await settle(() => button(m.library_bulk_resume_updates())!.click());
+    await clock.fireNext();
+    expect(previews).toHaveLength(2);
+    expect(previews[1]).toBe(previews[0]);
+    expect(host.textContent).toContain(m.library_filtered_add_destination({ title: destination.title }));
+    expect(host.textContent).toContain(
+      m.library_bulk_collection_preview_audience({ visibility: m.library_visibility_unlisted() }),
+    );
+    expect(host.textContent).toContain(m.library_filtered_add_count({ count: 42 }));
+    await clock.fireNext();
+    expect(confirmations).toBe(0);
+    await settle(() => button(m.library_filtered_add_confirm())!.click());
+    expect(confirmations).toBe(1);
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(`/en/library/operations/${native.id}`);
+    await clock.fireNext();
+    expect(reads).toBe(1);
+    await clock.fireNext();
+    expect(reads).toBe(2);
+    expect(host.textContent).toContain(
+      m.library_filtered_add_progress({ added: 41, skipped: 0, failed: 1, pending: 0 }),
+    );
+    expect(confirmations).toBe(1);
+    expect(clock.timers.size).toBe(0);
+  } finally {
+    clock.restore();
+    await settle(() => root.unmount());
+    host.remove();
+  }
 });

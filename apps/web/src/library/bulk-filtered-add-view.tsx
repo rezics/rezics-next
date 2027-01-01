@@ -1,12 +1,16 @@
+import { bulkWorkPending, BulkPreviewUpdates, BulkResultUpdates } from './bulk-updates';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
-import { OutcomeTitle } from './bulk-operation-item';
+import { LibraryTitle } from './title';
+import type { LibrarySubject } from './subject-summary';
+import { getLocale } from '../paraglide/runtime.js';
+import { OperationItem, itemLabel } from './bulk-operation-item';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { OperationDetailsLink } from './bulk-operation-presentation';
+import { OperationDetailsLink, OperationTime, phaseLabel } from './bulk-operation-presentation';
 import { CollectionAudience } from './bulk-collection-audience';
 import { CollectionMoveChooser } from './collections/editor/collection-move-chooser';
 import type { CollectionDestination } from './collections/reader/collection-read';
@@ -18,11 +22,11 @@ import {
   type FilteredAddState,
 } from './bulk-filtered-add';
 import { filteredAddPort, filteredAddReader } from './bulk-filtered-add-server';
-import type { FilteredAddPage } from './bulk-filtered-add-native';
 
 type Props = {
   source: FilteredAddSource;
   sourceTitle?: string;
+  members?: { subject: LibrarySubject | null }[] | undefined;
   address: string;
   disabled?: boolean;
   isCurrent?: () => boolean;
@@ -60,20 +64,6 @@ function stateMessage(phase: FilteredAddState['phase']) {
       return null;
   }
 }
-function outcomeLabel(state: FilteredAddPage['outcomes'][number]['state']) {
-  switch (state) {
-    case 'applied':
-      return m.library_filtered_add_added();
-    case 'no_effect':
-      return m.library_filtered_add_skipped();
-    case 'pending':
-    case 'reconciling':
-      return m.library_filtered_add_pending();
-    default:
-      return m.library_filtered_add_failed();
-  }
-}
-
 function reasonLabel(reason: string) {
   switch (reason) {
     case 'collection_full':
@@ -91,35 +81,6 @@ function reasonLabel(reason: string) {
       return m.library_filtered_add_failed();
   }
 }
-function phaseLabel(phase: string) {
-  switch (phase) {
-    case 'preview':
-      return m.library_bulk_recovery_phase_preview();
-    case 'queued':
-      return m.library_bulk_recovery_phase_queued();
-    case 'discovering':
-      return m.library_bulk_recovery_phase_discovering();
-    case 'expanding':
-      return m.library_bulk_recovery_phase_expanding();
-    case 'applying':
-      return m.library_bulk_recovery_phase_applying();
-    case 'reconciling':
-      return m.library_bulk_recovery_phase_reconciling();
-    case 'completed':
-      return m.library_bulk_recovery_phase_completed();
-    case 'completed_with_errors':
-      return m.library_bulk_recovery_phase_completed_with_errors();
-    case 'cancelled':
-      return m.library_bulk_recovery_phase_cancelled();
-    case 'stopped':
-      return m.library_bulk_recovery_phase_stopped();
-    case 'expired':
-      return m.library_bulk_recovery_phase_expired();
-    default:
-      return m.library_filtered_add_working();
-  }
-}
-
 type StageFocusAction = {
   id: number;
   stage: 'review' | 'journey';
@@ -141,6 +102,7 @@ function visibleHeading(heading: HTMLHeadingElement | null): heading is HTMLHead
 function FilteredAddLifetime({
   source,
   sourceTitle,
+  members,
   disabled = false,
   isCurrent,
   owner,
@@ -200,7 +162,7 @@ function FilteredAddLifetime({
         ? [destinationHeading.current, stageHeading.current].find(visibleHeading)
         : [stageHeading.current].find(visibleHeading);
     target?.focus();
-  }, [journey, chooserEpoch]);
+  }, [journey, chooserEpoch, journey?.state.phase]);
   const previewAllowed = () =>
     current() &&
     !latest.current.disabled &&
@@ -261,10 +223,23 @@ function FilteredAddLifetime({
   }
   const state = journey?.state;
   const operation = displayCurrent.current() ? state?.operation : undefined;
-  const page = displayCurrent.current() && state?.read?.state === 'ready' ? state.read.page : undefined;
+  const page =
+    displayCurrent.current() && readAllowed() && state?.read?.state === 'ready' ? state.read.page : undefined;
   const busy = state?.phase === 'previewing' || state?.phase === 'confirming' || state?.reading;
+  const reviewing = state?.phase === 'previewed';
+  const observing = reviewing || state?.phase === 'confirmed' || state?.phase === 'confirmation_uncertain';
+  function confirm(trigger: HTMLButtonElement) {
+    if (!journey || busy || !confirmAllowed() || (reviewing && readAllowed() && !state?.read)) return;
+    focusAction.current = {
+      id: ++focusActionId.current,
+      stage: 'journey',
+      trigger,
+      activeBefore: trigger.ownerDocument.activeElement,
+    };
+    void journey.confirm();
+  }
   const uncertain = state?.phase === 'preview_uncertain' || state?.phase === 'confirmation_uncertain';
-  const staleReview = state?.phase === 'previewed' && !reviewCurrent.current();
+  const staleReview = (reviewing || state?.phase === 'preparing') && !reviewCurrent.current();
   const notice = staleReview
     ? stateMessage('changed')
     : state
@@ -281,7 +256,7 @@ function FilteredAddLifetime({
       <h2 ref={stageHeading} tabIndex={-1} className="font-semibold">
         {m.library_filtered_add_heading()}
       </h2>
-      <p>{m.library_filtered_add_population()}</p>
+      {!observing || reviewing ? <p>{m.library_filtered_add_population()}</p> : null}
       {journey ? (
         <p className="text-sm text-muted-foreground wrap-anywhere">
           {sourceTitle
@@ -328,7 +303,7 @@ function FilteredAddLifetime({
         </>
       ) : (
         <>
-          <h3 ref={destinationHeading} tabIndex={-1} className="break-words font-medium">
+          <h3 ref={destinationHeading} tabIndex={-1} className="scroll-mt-28 break-words font-medium">
             {m.library_filtered_add_destination({
               title: journey.capture.destination.title,
             })}
@@ -338,81 +313,113 @@ function FilteredAddLifetime({
           </p>
           {operation ? (
             <>
-              <p>{m.library_filtered_add_count({ count: operation.counts.targets })}</p>
-              <p>
-                {m.library_filtered_add_progress({
-                  added: operation.counts.applied,
-                  skipped: operation.counts.no_effect,
-                  failed:
-                    operation.counts.conflict +
-                    operation.counts.denied +
-                    operation.counts.failed +
-                    operation.counts.cancelled,
-                  pending: operation.counts.pending + operation.counts.reconciling,
-                })}
-              </p>
-              <p>
-                {phaseLabel(operation.phase)} · {m.library_filtered_add_deadline({ deadline: operation.expiresAt })}
-              </p>
+              {reviewing ? (
+                <div className="space-y-1">
+                  <p>{m.library_filtered_add_count({ count: operation.counts.targets })}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {m.library_filtered_status_execution_deadline()} · <OperationTime value={operation.expiresAt} />
+                  </p>
+                </div>
+              ) : (
+                <div role="status" className="space-y-1">
+                  <p className="font-medium">{phaseLabel(operation.phase)}</p>
+                  <p className="text-sm tabular-nums">
+                    {m.library_filtered_add_progress({
+                      added: operation.counts.applied,
+                      skipped: operation.counts.no_effect,
+                      failed:
+                        operation.counts.conflict +
+                        operation.counts.denied +
+                        operation.counts.failed +
+                        operation.counts.cancelled,
+                      pending: operation.counts.pending + operation.counts.reconciling,
+                    })}
+                  </p>
+                </div>
+              )}
               {operation.reason ? <p role="status">{reasonLabel(operation.reason)}</p> : null}
-              <OperationDetailsLink id={operation.id} />
             </>
           ) : null}
-          {state?.phase === 'previewed' ? (
-            <Button
-              className="ui-control"
-              type="button"
-              disabled={!confirmAllowed() || busy || staleReview}
-              onClick={() => void journey.confirm()}
-            >
-              {m.library_filtered_add_confirm()}
-            </Button>
-          ) : null}
-          {['preparing', 'unavailable', 'preview_uncertain'].includes(state?.phase ?? '') ? (
-            <Button
-              className="ui-control"
-              type="button"
-              disabled={!previewAllowed() || busy}
-              onClick={() => void journey.preview(owner.credential()!)}
-            >
-              {m.library_filtered_add_retry()}
-            </Button>
-          ) : null}
-          {state?.phase === 'confirmation_uncertain' ? (
-            <Button
-              className="ui-control"
-              type="button"
-              disabled={!confirmAllowed() || busy || staleReview}
-              onClick={() => void journey.confirm()}
-            >
-              {m.library_filtered_add_retry_confirmation()}
-            </Button>
-          ) : null}
-          {state?.operation ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={!readAllowed() || busy}
-              onClick={() => void journey.read()}
-            >
-              {m.library_filtered_add_refresh()}
-            </Button>
-          ) : null}
+          {notice ? <p role="status">{notice}</p> : null}
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {state && previewAllowed() && reviewCurrent.current() ? (
+              <BulkPreviewUpdates
+                retryAfterMs={state.retryAfterMs}
+                phase={state.phase}
+                busy={!!busy}
+                update={() => void journey.preview(owner.credential()!)}
+              />
+            ) : null}
+            {['unavailable', 'preview_uncertain'].includes(state?.phase ?? '') ? (
+              <Button
+                className="ui-control"
+                type="button"
+                disabled={!previewAllowed() || busy}
+                onClick={() => void journey.preview(owner.credential()!)}
+              >
+                {m.library_filtered_add_retry()}
+              </Button>
+            ) : null}
+            {state?.phase === 'confirmation_uncertain' ? (
+              <Button
+                className="ui-control"
+                type="button"
+                disabled={!confirmAllowed() || busy || staleReview}
+                onClick={(event) => confirm(event.currentTarget)}
+              >
+                {m.library_filtered_add_retry_confirmation()}
+              </Button>
+            ) : null}
+            {state?.operation && operation && observing && readAllowed() && (!state.read || page) ? (
+              <BulkResultUpdates
+                operation={operation}
+                observed={!!page}
+                busy={!!busy}
+                update={() => void journey.read(state.request?.cursor)}
+              />
+            ) : state?.operation && (!operation || (state.read && !page)) ? (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={!readAllowed() || busy}
+                onClick={() => void journey.read(state.request?.cursor)}
+              >
+                {m.library_filtered_add_refresh()}
+              </Button>
+            ) : null}
+          </div>
           {state?.read && state.read.state !== 'ready' ? (
             <p role="alert">{m.library_filtered_add_unavailable()}</p>
           ) : null}
           {page ? (
             <>
               <PreviewScope>
-                <ul className="space-y-2">
-                  {page.outcomes.map((outcome) => (
-                    <li key={outcome.ordinal} className="break-all">
-                      <OutcomeTitle outcome={outcome} /> · {outcomeLabel(outcome.state)}
-                      {outcome.reason ? ` · ${reasonLabel(outcome.reason)}` : ''}
-                    </li>
-                  ))}
-                </ul>
+                <ol className="divide-y border-y">
+                  {page.outcomes.map((outcome) => {
+                    const subject =
+                      outcome.state === 'denied'
+                        ? null
+                        : members?.find(({ subject }) => subject?.id === outcome.subjectId)?.subject;
+                    return (
+                      <li key={outcome.ordinal}>
+                        <OperationItem
+                          outcome={outcome}
+                          title={
+                            subject ? (
+                              <>
+                                <LibraryTitle label={subject.label} locale={getLocale()} /> ·{' '}
+                                {itemLabel(outcome.ordinal)}
+                              </>
+                            ) : null
+                          }
+                          appliedLabel={m.library_filtered_add_added()}
+                          noEffectLabel={m.library_filtered_add_skipped()}
+                        />
+                      </li>
+                    );
+                  })}
+                </ol>
               </PreviewScope>
               <VisitedPageNavigation
                 section={m.library_filtered_add_heading()}
@@ -425,32 +432,47 @@ function FilteredAddLifetime({
               />
             </>
           ) : null}
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={busy || uncertain || state?.phase === 'confirmed'}
-            onClick={(event) => {
-              if (!current() || busy || uncertain) return;
-              focusAction.current = {
-                id: ++focusActionId.current,
-                stage: 'review',
-                trigger: event.currentTarget,
-                activeBefore: event.currentTarget.ownerDocument.activeElement,
-              };
-              journey.retire();
-              journeyRef.current = null;
-              setJourney(null);
-              setDestination(null);
-              setIssue(null);
-              setChooserEpoch((epoch) => epoch + 1);
-            }}
-          >
-            {m.library_filtered_add_new_review()}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {reviewing && operation && operation.counts.targets > 0 ? (
+              <Button
+                className="ui-control"
+                type="button"
+                disabled={!confirmAllowed() || busy || staleReview || (readAllowed() && !state?.read)}
+                onClick={(event) => confirm(event.currentTarget)}
+              >
+                {m.library_filtered_add_confirm()}
+              </Button>
+            ) : null}
+            {operation && !reviewing && readAllowed() ? <OperationDetailsLink id={operation.id} /> : null}
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={
+                busy || uncertain || (state?.phase === 'confirmed' && (!operation || bulkWorkPending(operation)))
+              }
+              onClick={(event) => {
+                if (!current() || busy || uncertain) return;
+                focusAction.current = {
+                  id: ++focusActionId.current,
+                  stage: 'review',
+                  trigger: event.currentTarget,
+                  activeBefore: event.currentTarget.ownerDocument.activeElement,
+                };
+                journey.retire();
+                journeyRef.current = null;
+                setJourney(null);
+                setDestination(null);
+                setIssue(null);
+                setChooserEpoch((epoch) => epoch + 1);
+              }}
+            >
+              {m.library_filtered_add_new_review()}
+            </Button>
+          </div>
         </>
       )}
-      {notice ? <p role="status">{notice}</p> : null}
+      {!journey && notice ? <p role="status">{notice}</p> : null}
     </section>
   );
 }
