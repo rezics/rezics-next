@@ -75,7 +75,7 @@ export const SaveProfileAndActivity: Story = {
     await expect(selfProfileWrites).toHaveLength(2);
     await expect(await selfProfileWrites[1]).toEqual({ publicViews: { reviews: reviewsPublished } });
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
-    await userEvent.click(profile.getByRole('button', { name: m.settings_profile_reload_current() }));
+    await expect(profile.queryByRole('button', { name: m.settings_profile_reload_current() })).toBeNull();
     await expect(name).toHaveValue(updatedName);
     await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
     await expect(activity.getByRole('switch', { name: m.settings_public_reviews() })).toHaveAttribute(
@@ -103,7 +103,7 @@ export const Handleless: Story = {
     await userEvent.type(name, 'Handleless Reader');
     await userEvent.click(profile.getByRole('button', { name: m.settings_profile_save() }));
     await profile.findByText(m.settings_saved());
-    await userEvent.click(profile.getByRole('button', { name: m.settings_profile_reload_current() }));
+    await expect(profile.queryByRole('button', { name: m.settings_profile_reload_current() })).toBeNull();
     await expect(name).toHaveValue('Handleless Reader');
   },
 };

@@ -842,11 +842,14 @@ test('committed equal session results revoke the connected owner synchronously w
             await successor.submit('profile');
           });
           expect(writes).toHaveLength(sendsAfterSuccessor);
+          const conflictRead = reads.length;
           await act(async () => {
             writes[successorWrite]!.result.resolve({ ok: false, status: 409, message: '', failure: { status: 409 } });
           });
+          await until(() => reads.length === conflictRead + 1, 'the successor current profile after conflict');
+          await resolveRead(conflictRead, profile());
           await successorPending;
-          expect(successor.snapshot().phase).toBe('refused');
+          expect(successor.snapshot().phase).toBe('review');
           expect(successor.snapshot().attempt).toBeNull();
           expect(successor.snapshot().draft?.biography).toBe('Successor pending draft');
         }

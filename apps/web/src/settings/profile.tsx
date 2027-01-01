@@ -83,6 +83,8 @@ export function ProfileFeedback({
   const denied = state.readAuthority === 'denied';
   const recovery = profileRecovery(state, scope);
   const unavailable = recovery === 'read';
+  const reviewing = state.phase === 'review' && !unavailable && writable && state.editing !== null;
+  const checked = state.phase === 'uncertain' && !unavailable && !state.failure && !state.readRetryAt;
   const uncertainScope = state.attempt?.scope ?? state.scope;
   const commandWaitLabel = state.attempt
     ? uncertainScope === 'views'
@@ -119,7 +121,7 @@ export function ProfileFeedback({
       ) : null}
       {recovery ? (
         <Alert
-          variant="destructive"
+          variant={reviewing ? 'default' : 'destructive'}
           data-response-status={state.failure?.status}
           data-response-code={state.failure?.code}
           data-retry-after={state.failure?.retryAfter}
@@ -162,16 +164,18 @@ export function ProfileFeedback({
                   {uncertainScope === 'views' ? m.settings_public_activity_retry() : m.settings_profile_retry_save()}
                 </Button>
               ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                disabled={!canRead || busy || readWaiting}
-                onClick={() => void editor.reload()}
-              >
-                {m.settings_profile_reload_current()}
-              </Button>
-              {state.draft ? (
+              {!reviewing && !checked ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  disabled={!canRead || busy || readWaiting}
+                  onClick={() => void editor.reload()}
+                >
+                  {m.settings_profile_reload_current()}
+                </Button>
+              ) : null}
+              {!reviewing && state.draft && !state.attempt ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -582,7 +586,7 @@ export function ProfileCard({
                     ? m.settings_saving()
                     : m.settings_profile_save()}
                 </Button>
-                {!profileRecovery(state, 'profile') ? (
+                {state.phase !== 'saved' && !profileRecovery(state, 'profile') ? (
                   <Button
                     type="button"
                     variant="outline"

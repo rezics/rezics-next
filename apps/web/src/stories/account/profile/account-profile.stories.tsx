@@ -174,7 +174,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const view = await editName(canvasElement);
     await view.findByText(m.settings_saved());
-    await userEvent.click(view.getByRole('button', { name: m.settings_profile_reload_current() }));
+    await expect(view.queryByRole('button', { name: m.settings_profile_reload_current() })).toBeNull();
     await expect(view.getByRole('textbox', { name: m.settings_profile_display_name() })).toHaveValue('Avery Updated');
   },
 };
@@ -214,7 +214,7 @@ export const Handleless: Story = {
   play: async ({ canvasElement }) => {
     const view = await editName(canvasElement);
     await view.findByText(m.settings_saved());
-    await userEvent.click(view.getByRole('button', { name: m.settings_profile_reload_current() }));
+    await expect(view.queryByRole('button', { name: m.settings_profile_reload_current() })).toBeNull();
     await expect(view.getByRole('textbox', { name: m.settings_profile_display_name() })).toHaveValue('Avery Updated');
   },
 };
@@ -223,6 +223,7 @@ export const LostResponse: Story = {
   play: async ({ canvasElement }) => {
     const view = await editName(canvasElement);
     await view.findByText(m.settings_profile_save_unknown());
+    await expect(view.queryByRole('button', { name: m.settings_profile_reload_current() })).toBeNull();
     const input = view.getByRole('textbox', { name: m.settings_profile_display_name() });
     await userEvent.clear(input);
     await userEvent.type(input, 'Later draft');
@@ -388,6 +389,7 @@ export const UnresolvedNavigation: Story = {
     const canvas = within(canvasElement);
     const view = await editName(canvasElement);
     await view.findByText(m.settings_profile_save_unknown());
+    await expect(view.queryByRole('button', { name: m.settings_profile_reload_current() })).toBeNull();
     const input = view.getByRole('textbox', { name: m.settings_profile_display_name() });
     await userEvent.clear(input);
     await userEvent.type(input, 'Later draft');
@@ -530,10 +532,8 @@ export const RetryDelay: Story = {
     await view.findByText(m.settings_retry_wait());
     await expect(view.getByRole('button', { name: m.settings_profile_retry_save() })).toBeDisabled();
     for (const reload of view.getAllByRole('button', { name: m.settings_profile_reload_current() }))
-      await expect(reload).toBeDisabled();
-    await expect(view.getByRole('button', { name: m.settings_profile_review_draft() })).toBeEnabled();
-    await userEvent.click(view.getByRole('button', { name: m.settings_profile_review_draft() }));
-    await expect(view.getByRole('button', { name: m.settings_profile_retry_save() })).toBeDisabled();
+      await expect(reload).toBeEnabled();
+    await expect(view.queryByRole('button', { name: m.settings_profile_review_draft() })).toBeNull();
     await expect(view.getByRole('textbox', { name: m.settings_profile_display_name() })).toBeEnabled();
     await expect(args.onSave).toHaveBeenCalledTimes(1);
   },
@@ -547,10 +547,10 @@ export const PublicActivityRetryDate: Story = {
     await userEvent.click(activity.getByRole('button', { name: m.settings_profile_save_activity() }));
     await activity.findByText(m.settings_retry_wait());
     await expect(activity.getByRole('button', { name: m.settings_public_activity_retry() })).toBeDisabled();
-    await expect(activity.getByRole('button', { name: m.settings_profile_reload_current() })).toBeDisabled();
-    await expect(activity.getByRole('button', { name: m.settings_profile_review_draft() })).toBeEnabled();
+    await expect(activity.getByRole('button', { name: m.settings_profile_reload_current() })).toBeEnabled();
+    await expect(activity.queryByRole('button', { name: m.settings_profile_review_draft() })).toBeNull();
     const view = await profileView(canvasElement);
-    await expect(view.getByRole('button', { name: m.settings_profile_reload_current() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.settings_profile_reload_current() })).toBeEnabled();
     await expect(args.onSave).toHaveBeenCalledWith(
       expect.objectContaining({ patch: { publicViews: { reviews: false } } }),
     );
