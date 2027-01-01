@@ -22,6 +22,7 @@ import {
   changeEntry,
   closed,
   entry,
+  instant,
   listQuery,
   newEntry,
   providerInput,
@@ -540,10 +541,12 @@ export function footprintRoutes(app: ReturnType<typeof createApp>, config: Confi
       {
         headers,
         params,
+        query: t.Object({ observedAt: instant }, closed),
         response: { 200: idResponse, ...writeFailures },
         detail: metadata('remove_provider_total', true),
       },
-      async ({ actor, params: { id }, headers, set, admission, job, authorizeCommand, session }) => {
+      async ({ actor, params: { id }, query, headers, set, admission, job, authorizeCommand, session }) => {
+        const observedAt = iso(query.observedAt);
         set.headers['cache-control'] = 'private, no-store';
         const owner = ownerOf(actor);
         const authorization = await authorizeCommand({ route: owner.route, id: owner.accountId }, denied);
@@ -555,12 +558,8 @@ export function footprintRoutes(app: ReturnType<typeof createApp>, config: Confi
             job.deadline,
             headers[IDEMPOTENCY_HEADER],
             'remove_provider_total',
-            { id },
-            async (db) => {
-              const row = await deleteProvider(db, owner, id);
-              if (!row) throw new ProblemError('not_found');
-              return changed(row);
-            },
+            { id, observedAt },
+            async (db) => changed(await deleteProvider(db, owner, id, observedAt)),
           ),
         );
         session.record(outcome);

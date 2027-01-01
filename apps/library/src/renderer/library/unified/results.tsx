@@ -235,7 +235,7 @@ export function Results({ api, active, library, source, remote, restart, openGam
                 {changeSource}
               </div>
             )}
-            {source === 'collections' && <p className="muted">Collections can include other kinds of work.</p>}
+            {source === 'collections' && <p className="muted">Only game entries appear here.</p>}
             {result && (
               <div className="actions">
                 <label className="installed-search">
@@ -289,7 +289,7 @@ export function Results({ api, active, library, source, remote, restart, openGam
           {page && result && (
             <nav className="section-heading" aria-label="Online games pages">
               <span className="muted" role="status">
-                Page {page.number} · {games.length} {games.length === 1 ? 'title' : 'titles'}
+                Page {page.number} · {games.length} {games.length === 1 ? 'entry' : 'entries'}
               </span>
               <div className="actions">
                 {page.number > 1 && (

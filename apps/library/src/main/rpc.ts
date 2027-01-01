@@ -306,7 +306,7 @@ export function createDesktopRpc(
         throw new Error('Could not open the instance folder.');
     },
     launch(id, mode, setupRevision, ...extra) {
-      if (extra.length || (mode !== undefined && mode !== 'handoff' && mode !== 'confirm'))
+      if (extra.length || (mode !== undefined && mode !== 'direct' && mode !== 'handoff' && mode !== 'confirm'))
         throw new Error('Invalid tracking mode.');
       const instanceId = text(id);
       return metrics.launch(instanceId, () =>

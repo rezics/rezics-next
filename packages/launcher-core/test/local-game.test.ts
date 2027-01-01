@@ -375,6 +375,8 @@ test('launch passes literal arguments and the chosen working folder, and blocks 
     script,
     `import { writeFileSync } from 'node:fs';
 writeFileSync('received.json', JSON.stringify(process.argv.slice(2)));
+console.error(process.argv.slice(2));
+process.exitCode = 2;
 setTimeout(() => {}, 600);`,
   );
   const args = ['--profile', 'Player One', 'a&b', '$HOME', '%PATH%', 'quoted"value'];
@@ -409,6 +411,12 @@ setTimeout(() => {}, 600);`,
     await launcher.waitForGameWork();
   }
   expect(JSON.parse(await readFile(join(game, 'received.json'), 'utf8'))).toEqual(args);
+  expect(await launcher.readLaunchReport(id)).toMatchObject({
+    state: 'failed', output: '', outputSuppressed: 'launch-arguments',
+  });
+  const copy = await launcher.launchDiagnosticText(id);
+  expect(copy).toContain('Output capture disabled');
+  expect(copy).not.toContain('Player One');
   await launcher.updateLocalGameSettings(id, { launchArguments: [] }, configured.revision);
   expect((await settings()).launchArguments).toEqual([]);
   expect((await launcher.listInstances())[0]).not.toHaveProperty('launchArguments');

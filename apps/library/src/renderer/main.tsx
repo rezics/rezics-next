@@ -1264,7 +1264,9 @@ function GameWorkspace({
   const action = useAction();
   const repair = useAction();
   const t = useGameText();
-  const [tracking, setTracking] = useState<TrackingMode>('direct');
+  const [chosenTracking, setTracking] = useState<TrackingMode>();
+  const tracking = chosenTracking ?? instance.tracking ?? 'direct';
+  useEffect(() => setTracking(undefined), [instance.id, instance.tracking]);
   const [repaired, setRepaired] = useState(false);
   const subjectAction = useAction();
   const automaticBackup = useAutomaticBackup(api, instance.id);
@@ -1581,7 +1583,8 @@ function GameWorkspace({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    await launchGame(api, instance, setup, tracking);
+                    await launchGame(api, instance, setup, chosenTracking);
+                    if (chosenTracking) refresh();
                     onLaunched();
                   } catch (error) {
                     if (localGame) refresh();
@@ -1613,6 +1616,11 @@ function GameWorkspace({
           )}
         </div>
       </header>
+      {!session && chosenTracking && chosenTracking !== (instance.tracking ?? 'direct') && (
+        <p role="status" className="muted">
+          Play saves this tracking choice for this installation, including quick play and Steam shortcuts.
+        </p>
+      )}
       {!session && tracking !== 'direct' && (
         <p className="muted">
           {tracking === 'handoff'

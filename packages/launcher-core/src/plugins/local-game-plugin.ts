@@ -126,6 +126,7 @@ export function createLocalGamePlugin({ instances, dataDir }: LocalGamePluginOpt
       const profile = await storagePath(dataDir);
       if (patch.executable !== undefined) {
         next.executable = await checkedPath(patch.executable, 'executable', profile, true);
+        if (current.executable !== next.executable) delete next.tracking;
         if (current.workingDirectory === dirname(current.executable)) next.workingDirectory = dirname(next.executable);
       }
       if (patch.workingDirectory === null) {

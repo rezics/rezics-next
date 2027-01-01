@@ -9,6 +9,9 @@ test('review ambiguous games, rename and explicitly confirm, then retry only fai
     const scans: number[][] = [];
     const writes: LibraryImportSelection[][] = [];
     const api: LibraryImportDesktopApi = {
+      async continueGameFolderScan() {
+        throw new Error('No more games.');
+      },
       async scanGameFolder(source) {
         return {
           source,

@@ -315,6 +315,8 @@ export type ModrinthPackPreview = {
   update?: ModrinthPackUpdatePreview;
 };
 
+export type GameTracking = 'direct' | 'handoff' | 'confirm';
+
 export type GameStorageAction = 'unlink' | 'move' | 'uninstall' | 'cleanup';
 export type GameStorageReview = {
   instanceId: string;
@@ -331,6 +333,8 @@ export type Instance = {
   storageCleanup?: boolean;
   removed?: 'unlinked' | 'uninstalled';
   updateChannel?: GameUpdateChannel;
+  /** Omitted for direct process tracking. */
+  tracking?: Exclude<GameTracking, 'direct'>;
   modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
@@ -670,7 +674,8 @@ export type LaunchSummary = {
 };
 
 export type LaunchReport = {
-  visualNovelSetup?: { presetId: string | null; outputSuppressed: boolean };
+  visualNovelSetup?: { presetId: string | null };
+  outputSuppressed?: 'launch-arguments';
   state: 'running' | 'exited' | 'failed';
   output: string;
   truncated: boolean;
@@ -684,11 +689,13 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
+export type FootprintExport = { manifest: string; volumes: number; records: number };
+
 export interface LauncherApi
   extends GameAtlasApi, LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
-  exportFootprints(destination: string, replace?: boolean): Promise<void>;
+  exportFootprints(destination: string, replace?: boolean): Promise<FootprintExport>;
   listInstances(): Promise<Instance[]>;
   restoreInstallationRecord(instanceId: string, revision: string): Promise<Instance>;
   listArchivedInstances(): Promise<ArchivedInstance[]>;
@@ -799,7 +806,7 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string | null): Promise<Session>;
+  launch(instanceId: string, mode?: GameTracking, setupRevision?: string | null): Promise<Session>;
   confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;

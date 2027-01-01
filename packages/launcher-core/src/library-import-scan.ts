@@ -1,4 +1,4 @@
-import type { LibraryImportGame, LibraryImportSource } from '@rezics/launcher-contract';
+import type { LibraryImportGame } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, opendir, realpath, statfs } from 'node:fs/promises';
@@ -6,7 +6,7 @@ import { basename, extname, isAbsolute, join, parse, relative, resolve, sep } fr
 import { parseSteamManifest } from './library-import-steam.ts';
 
 const windows = process.platform === 'win32';
-const limits = { depth: 4, entries: 8192, folders: 512, candidates: 256, manifests: 128, bytes: 2 * 1024 * 1024 };
+const limits = { depth: 4, entries: 8192, folders: 512, candidates: 256, manifests: 24, bytes: 2 * 1024 * 1024 };
 const unsafe = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u;
 const privateName =
   /(?:password|passwd|credential|secret|token|loginusers|ssfn|privatekey|id_rsa|id_ed25519|wallet|keychain|\.vault|\.ssh|\.gnupg)/i;
@@ -184,11 +184,62 @@ export async function readLibraryFile(
   }
 }
 
-export async function scanLibrary(root: string, source: LibraryImportSource, dataDir: string, signal: AbortSignal) {
-  signal.throwIfAborted();
-  if (source === 'steam' && basename(root).toLowerCase() !== 'steamapps') {
+// One open directory per picker. Buffer the unacknowledged names so cancelling a
+// continuation never skips a manifest or rereads previous batches.
+export async function steamIndex(root: string, dataDir: string, lifetime: AbortSignal) {
+  lifetime.throwIfAborted();
+  if (basename(root).toLowerCase() !== 'steamapps')
     throw new Error('Choose the steamapps folder that contains appmanifest files.');
-  }
+  const boundary = await boundaryFor(root, dataDir).catch(unavailable);
+  const identity = await directory(boundary.root, boundary);
+  const handle = await opendir(boundary.root);
+  let ended = false;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    lifetime.removeEventListener('abort', close);
+    void handle.close().catch(() => {});
+  };
+  lifetime.addEventListener('abort', close, { once: true });
+  if (lifetime.aborted) close();
+  const pending: { name: string; id: string }[] = [];
+  return {
+    close,
+    async read(signal: AbortSignal) {
+      signal.throwIfAborted();
+      const current = await directory(boundary.root, boundary);
+      if (identity.ino !== current.ino || identity.mtimeNs !== current.mtimeNs)
+        throw new Error('The Steam library changed. Choose the folder again.');
+      let entries = 0;
+      while (!ended && pending.length <= limits.manifests && entries++ < limits.entries) {
+        signal.throwIfAborted();
+        const entry = await handle.read();
+        if (!entry) {
+          ended = true;
+          close();
+          break;
+        }
+        const match = /^appmanifest_([1-9]\d{0,9})\.acf$/i.exec(entry.name);
+        if (entry.isFile() && match) pending.push({ name: entry.name, id: match[1]! });
+      }
+      signal.throwIfAborted();
+      return {
+        manifests: pending.slice(0, limits.manifests),
+        more: !ended || pending.length > limits.manifests,
+        accept: () => pending.splice(0, limits.manifests),
+      };
+    },
+  };
+}
+
+export async function scanLibrary(
+  root: string,
+  dataDir: string,
+  signal: AbortSignal,
+  manifests?: { name: string; id: string }[],
+) {
+  signal.throwIfAborted();
   const boundary = await boundaryFor(root, dataDir).catch(unavailable);
   const games: LibraryImportGame[] = [];
   const revisions = new Map<number, CandidateRevision>();
@@ -197,7 +248,6 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
   const folders: { path: string; depth: number; game?: LibraryImportGame }[] = [];
   let entries = 0;
   let bytes = 0;
-  let manifests = 0;
   let limited = false;
   const visited = new Set<string>();
 
@@ -210,10 +260,7 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
   }
 
   async function steam(name: string, id: string) {
-    if (++manifests > limits.manifests || bytes >= limits.bytes) {
-      limited = true;
-      return;
-    }
+    signal.throwIfAborted();
     try {
       const file = join(boundary.root, name);
       const buffer = await readLibraryFile(boundary, file, 65536, (size) => {
@@ -241,10 +288,11 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
     }
   }
 
-  enqueue(boundary.root, 0);
+  if (manifests) {
+    for (const { name, id } of manifests) await steam(name, id);
+  } else enqueue(boundary.root, 0);
   for (const { path, depth, game } of folders) {
     signal.throwIfAborted();
-    const index = source === 'steam' && !game;
     const row: LibraryImportGame = game ?? { directory: path, name: basename(path).slice(0, 120), candidates: [] };
     try {
       await checkedFolder(boundary, path);
@@ -257,11 +305,6 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
         }
         const { name } = entry;
         if (entry.isSymbolicLink() || !safeLibrarySegment(name)) continue;
-        if (index) {
-          const match = /^appmanifest_([1-9]\d{0,9})\.acf$/i.exec(name);
-          if (entry.isFile() && match) await steam(name, match[1]!);
-          continue;
-        }
         const file = join(path, name);
         if (entry.isDirectory() && !ignoredFolder.test(name)) enqueue(file, depth + 1, game);
         if (!entry.isFile() || !libraryGameBinary(name)) continue;

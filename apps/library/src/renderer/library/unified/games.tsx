@@ -82,14 +82,14 @@ export function Games({
   return (
     <ul className="rows" aria-label="Online titles">
       {games.map((game) => {
-        const { subjectId, title, copies, occurrences } = game;
+        const { subjectId, title, copies, position, repeated } = game;
         const reference = saved.get(subjectId);
         const group = peers.get(subjectId);
         const name = title || copies[0]?.name || 'Title unavailable';
         const label = [name, gameCue(game)].filter(Boolean).join(' · ') + (!title || group ? ' ' + shortenIdentifier(subjectId, group) : '');
         const first = copies[0];
         return (
-          <li key={subjectId} className="row-item flex min-w-0 items-start gap-3 py-3">
+          <li key={subjectId + '/' + position} className="row-item flex min-w-0 items-start gap-3 py-3">
             <span aria-hidden="true" className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-md">
               {first ? <GameArt game={first} compact deferred /> : <LibraryArt seed={subjectId} kind="local" compact />}
             </span>
@@ -110,7 +110,7 @@ export function Games({
                         : copies.length === 1
                           ? 'On this device'
                           : copies.length + ' local copies'}
-                  {occurrences > 1 && ' · ' + occurrences + ' entries'}
+                  {repeated && ' · Entry ' + position + ' on this page'}
                 </span>
               </div>
               {!!first && <Copies games={copies} title={title} {...props} />}

@@ -44,6 +44,20 @@ export const DamagedRecord: Story = {
     };
   }),
 };
+
+export const PrivateLaunchArguments: Story = {
+  beforeEach: withDesktop('returning', () => ({
+    readLaunchReport: async () => ({
+      state: 'failed', exitCode: 2, signal: null, truncated: false, output: '', outputSuppressed: 'launch-arguments',
+    }),
+  })),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Harbor Pilot .*Steam/ }));
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Logs' }));
+    await canvas.findByRole('button', { name: 'Review launch arguments' });
+  },
+};
+
 export const Servers: Story = {
   beforeEach: withDesktop('returning'),
   play: async ({ canvas, userEvent }) => {

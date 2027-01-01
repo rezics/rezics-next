@@ -103,6 +103,11 @@ characters in total. Blank entries and control characters are invalid. **Clear a
 the entire list on save. Arguments are stored in the local profile and visible to the game. Keep
 secrets out of this field.
 
+For direct launches with arguments, **Logs** records the exit status and explains why output
+capture was disabled. **Copy diagnostics** includes this reason without the arguments. After a
+failure, choose **Review launch arguments**, edit the lines and press **Play** again. A silent
+process with capture enabled has a different message. **Locate game** is for a missing executable.
+
 ## Protected play
 
 Choose [Protected play](protected-play.md) beside **Play** to review a single sandboxed run of a
@@ -112,8 +117,9 @@ access to the host network, including the LAN. This choice leaves the ordinary t
 ## When another program starts the game
 
 Choose **Game session tracking** beside **Play** for an imported local game or visual novel. This choice
-lasts while that game page is open. It leaves the installation and [launch preset](visual-novel-presets.md)
-unchanged. The terminal host, Minecraft and managed releases keep direct play.
+is saved when you press **Play**. Quick play, the terminal host and Steam shortcuts use the same
+installation preference. Choose **Track game process** and play to clear it. Changing the installed
+executable resets tracking. Minecraft and managed releases keep direct play.
 
 - **Track game process** is the default. Choose it when the selected executable stays open while you play.
   Closing that process ends the session. **Force stop** targets only the exact process Launcher started.

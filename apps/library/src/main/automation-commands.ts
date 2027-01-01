@@ -47,6 +47,12 @@ const hostCommands = {
   'restore-archived-local-games': { input: 'json' },
   'game-status': { input: 'none' },
   'start-game': { input: 'text', argument: 'instance-id', runningHost: true },
+  'confirm-game-closed': {
+    input: 'text',
+    argument: 'session-id',
+    runningHost: true,
+    description: 'After checking the game and helpers are closed, finish a waiting tracked session by its exact ID.',
+  },
   'stop-game': { input: 'text', argument: 'session-id' },
   'quit-host': {
     input: 'none',
@@ -233,6 +239,11 @@ export async function runAutomation(
     }
     case 'start-game':
       return { value: await core.launch(text(argument)) };
+    case 'confirm-game-closed': {
+      const sessionId = text(argument);
+      await core.confirmGameClosed(sessionId);
+      return { value: { status: 'closed', sessionId } };
+    }
     case 'stop-game': {
       const sessionId = text(argument);
       await core.stopGame(sessionId);

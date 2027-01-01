@@ -299,7 +299,9 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       const game = instance(id);
       if (game.kind === 'local' && !game.openSource && revision !== (game.modProfile?.revision ?? null))
         throw new Error('The game, selection or profile changed. Review the setup again in Mod profiles.');
-      session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
+      if (mode === 'direct') delete game.tracking;
+      else if (mode) game.tracking = mode;
+      session = { ...playing(id), ...(game.tracking && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);
       return session;
     },
