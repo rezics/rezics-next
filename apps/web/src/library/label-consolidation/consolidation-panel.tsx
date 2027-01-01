@@ -50,6 +50,11 @@ export type ConsolidationPanelProps = {
   onStart(): void;
   onRefreshReview(): void;
   onNextReview(): void;
+  changed: boolean;
+  moving: boolean;
+  pausing: boolean;
+  onMoveAll(): void;
+  onPause(): void;
   onConfirm(): void;
   onApply(): void;
   onCancel(): void;
@@ -89,6 +94,11 @@ export function ConsolidationPanel({
   onStart,
   onRefreshReview,
   onNextReview,
+  changed,
+  moving,
+  pausing,
+  onMoveAll,
+  onPause,
   onConfirm,
   onApply,
   onCancel,
@@ -107,6 +117,7 @@ export function ConsolidationPanel({
   const reviewNeedsRefresh = visit?.reviewNeedsRefresh ?? false;
   const stepNeedsRefresh = visit?.stepNeedsRefresh ?? false;
   const nextItem = visit?.hasRetainedCommand ? null : (visit?.nextItem ?? null);
+  const remaining = visit?.remainingRun ?? 0;
   const nextDescription = useId();
   const finished = result && result.status !== 'active';
   const hasMoves = result?.items.some((item) => item.status === 'moved');
@@ -329,9 +340,11 @@ export function ConsolidationPanel({
                 </>
               ) : null}
 
-              {stepNeedsRefresh ? null : confirmation &&
+              {stepNeedsRefresh ? null : !confirmation &&
                 !visit.hasRetainedCommand &&
-                (outcome === 'rejected' || outcome === 'unknown') ? (
+                (outcome === 'unknown' || outcome === 'rejected') ? (
+                <p role="alert">{reviewNeedsRefresh ? m.library_consolidation_changed() : m.error_message()}</p>
+              ) : confirmation && !visit.hasRetainedCommand && (outcome === 'rejected' || outcome === 'unknown') ? (
                 <p role="alert">{m.library_consolidation_result_unavailable()}</p>
               ) : (
                 <>
@@ -352,7 +365,12 @@ export function ConsolidationPanel({
         </div>
 
         <footer className="max-h-[35dvh] shrink-0 overflow-y-auto border-t px-4 py-3 sm:px-6">
-          {stepNeedsRefresh ? (
+          {changed && !stepNeedsRefresh && !busy && !finished && (
+            <p role="status" className="mb-2 text-sm">
+              {m.library_consolidation_changed()}
+            </p>
+          )}
+          {stepNeedsRefresh && !moving ? (
             <p className="mb-3 text-sm font-medium" role="alert">
               {visit?.stepRefreshFailed && !busy
                 ? m.library_consolidation_result_unavailable()
@@ -375,7 +393,11 @@ export function ConsolidationPanel({
                 {m.library_consolidation_replay()}
               </Button>
             ) : null}
-            {!visit ? (
+            {moving ? (
+              <Button className={control} disabled={pausing} onClick={onPause}>
+                {m.library_consolidation_pause()}
+              </Button>
+            ) : !visit ? (
               <Button className={control} disabled={!target || !picked.length || busy} onClick={onStart}>
                 {m.library_consolidation_review()}
               </Button>
@@ -385,20 +407,33 @@ export function ConsolidationPanel({
                   {m.library_consolidation_review()}
                 </Button>
               ) : visit.hasRetainedCommand || (visit.review.complete && !ready) ? null : visit.review.complete ? (
-                <Button className={control} disabled={busy} onClick={onConfirm}>
-                  {m.library_consolidation_confirm()}
+                <>
+                  <Button className={control} disabled={busy} onClick={onMoveAll}>
+                    {m.library_consolidation_move_all({ count: visit.review.total })}
+                  </Button>
+                  {visit.review.total > 1 && (
+                    <Button className={control} variant="outline" disabled={busy} onClick={onConfirm}>
+                      {m.library_consolidation_confirm()}
+                    </Button>
+                  )}
+                </>
+              ) : !busy && outcome !== 'accepted' ? (
+                <Button className={control} onClick={onNextReview}>
+                  {m.subject_view_retry()}
                 </Button>
-              ) : (
-                <Button className={control} disabled={busy} onClick={onNextReview}>
-                  {m.library_consolidation_next_review()}
-                </Button>
-              )
+              ) : null
             ) : (
               <>
                 {!finished && !stepNeedsRefresh ? (
                   <>
+                    {remaining > 1 && (
+                      <Button className={control} disabled={busy} onClick={onMoveAll}>
+                        {m.library_consolidation_move_all({ count: remaining })}
+                      </Button>
+                    )}
                     <Button
                       className={control}
+                      variant={remaining > 1 ? 'outline' : 'default'}
                       aria-describedby={nextItem === null ? undefined : nextDescription}
                       disabled={busy || nextItem === null}
                       onClick={onApply}

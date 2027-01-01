@@ -102,6 +102,19 @@ follow, licence or publication, and changes no imported evidence or public snaps
 
 ## Receiving interface
 
+Opening the destination chooser reads the first label page. A new private prefix waits for submission.
+**Review assignments** gathers the exact selected observations in order, up to four pages of four items.
+A refused page, repeated cursor or changed identity stops the review. Show the full impact before
+offering **Move assignments** with the selected count. The owner can also choose **One at a time**
+for separate decisions. Neither the review nor a replayed confirmation starts a move on its own.
+
+The full-set action confirms once and sends one exact next item at a time. It waits between moves
+while hidden or offline and stops after at most 16 moves. Pause leaves the active step to settle.
+Expiry, loss of authority, a changed item, partial receipt or missing reply stops the run. Never skip
+an item or silently retry a write. A definite stale step reads the plan once. A definite confirmation
+conflict reopens the review. Both require a new decision before any move. Refresh the source and
+target readers once after a run produces effects. A current result cannot resolve a lost acknowledgement.
+
 Decision: each requested review page belongs to one in-memory visit with an immutable ordered selection; any
 inconsistent evidence retires that visit and requires a new observation. The Web review accumulator retains exact
 null observations, requires every bounded page and refuses confirmation of any non-admissible item. Its request
@@ -122,12 +135,12 @@ Select up to 16 visible assignments on the current shelf page. Target search rep
 inferred from a filter or accumulated by an automatic page walk. Close keeps the selection, target, search
 and any review on this shelf page. Edit selection retires a read-only review and keeps the draft. Changing
 the target requires a fresh review. Ask before clearing the draft or leaving the page with unfinished work.
-Discarding a review loses local recovery options and leaves accepted changes intact. Only the native cancel
-action stops remaining moves. Done closes completed or cancelled results and keeps them available here.
+Discarding a review loses local recovery options and leaves accepted changes intact. Pausing keeps the plan available. Only the native cancel
+action ends the remaining plan. Done closes completed or cancelled results and keeps them available here.
 
 The action shows the position and work from the review. If a different session moved the same
-assignment first, choose **Refresh results** and inspect the current plan before applying anything
-else. A failed refresh keeps further moves blocked. A lost acknowledgement still needs the original
+assignment first, the current plan reopens for inspection before another move can start.
+A failed read keeps further moves blocked and offers **Refresh results**. A lost acknowledgement still needs the original
 command and key even if the next read shows a change.
 
 ### Restore one moved assignment

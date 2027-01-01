@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { AuthoringDepartureBoundary } from '../../../threads/authoring-departure';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -27,7 +27,7 @@ const meta = {
     docs: {
       description: {
         story:
-          'Compare the two copies of Kokoro. Select all five works and search for Book club to see a blocked review. Start again with the first three. Apply each move, then close results to compare both shelves. The simulated reader can move works but cannot restore removed assignments.',
+          'Compare the two copies of Kokoro. Select all five works and search for Book club to see a blocked review. Start again with the first three. Move the three reviewed assignments, then close results to compare both shelves. The simulated reader can move works but cannot restore removed assignments.',
       },
     },
   },
@@ -41,11 +41,18 @@ export const ConcurrentMove: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Select the first three works and confirm. Another visit finishes the first move just before this one. Refresh the plan to review the result. Each later move needs its own click.',
+          'Select the first three works and confirm. Another visit finishes the first move just before this one. Review the current results before deciding whether to continue.',
       },
     },
   },
   render: () => <Move concurrent />,
+  play: async (context) => {
+    await moveThree(context);
+    const dialog = within(await within(context.canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(
+      await dialog.findByRole('button', { name: m.library_consolidation_move_all({ count: 2 }) }),
+    ).toBeEnabled();
+  },
 };
 
 export const CorrectDestination: StoryObj<typeof meta> = {
@@ -67,11 +74,9 @@ const moveThree: NonNullable<StoryObj<typeof meta>['play']> = async ({ canvas, c
   await userEvent.click(canvas.getByRole('button', { name: m.library_consolidation_open() }));
   const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
   const press = async (name: string) => userEvent.click(await dialog.findByRole('button', { name }));
-  await press(m.library_consolidation_search());
   await userEvent.click(await dialog.findByRole('radio', { name: target.name }));
   await press(m.library_consolidation_review());
-  await press(m.library_consolidation_confirm());
-  for (let i = 0; i < 3; i++) await press(m.library_consolidation_apply());
+  await press(m.library_consolidation_move_all({ count: 3 }));
 };
 
 export const PartialMoves: StoryObj<typeof meta> = {
@@ -85,7 +90,17 @@ export const PartialMoves: StoryObj<typeof meta> = {
     },
   },
   render: () => <Move allowRestore retainExisting />,
-  play: moveThree,
+  play: async (context) => {
+    await moveThree(context);
+    const dialog = within(await within(context.canvasElement.ownerDocument.body).findByRole('dialog'));
+    const next = await dialog.findByRole('button', { name: m.library_consolidation_apply() });
+    await expect(next).toBeEnabled();
+    await expect(
+      context.canvasElement.ownerDocument.querySelectorAll('[data-consolidation-result="pending"]'),
+    ).toHaveLength(1);
+    await context.userEvent.click(next);
+    await expect(await dialog.findByText(m.library_consolidation_completed())).toBeVisible();
+  },
 };
 
 export const RestoreOneAssignment: StoryObj<typeof meta> = {
@@ -103,6 +118,7 @@ export const RestoreOneAssignment: StoryObj<typeof meta> = {
     await moveThree(context);
     const { canvas, canvasElement, userEvent } = context;
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(await dialog.findByText(m.library_consolidation_completed())).toBeVisible();
     await userEvent.click(await dialog.findByRole('button', { name: /The Left Hand of Darkness/ }));
     await userEvent.click(await dialog.findByRole('button', { name: m.library_selection_review_close() }));
     const results = await canvas.findAllByRole('button', { name: m.library_archive_results_step() });
