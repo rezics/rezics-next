@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "Insert at cursor",
   "tpl_post_invalid_answers": "The answers don’t match the input schema. Check the keys, choices and Subject IDs.",
   "tpl_post_keep": "Open version {revision} and keep answers for reference",
-  "tpl_post_latest": "Check the latest version",
   "tpl_post_new": "Start a post",
   "tpl_post_next_answer": "Answer “{question}” to see your post.",
   "tpl_post_not_inserted": "Nothing was inserted. Your answers are still here.",

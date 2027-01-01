@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "Insérer à la position du curseur",
   "tpl_post_invalid_answers": "Les réponses ne correspondent pas au schéma. Vérifiez les clés, les choix et les identifiants des fiches.",
   "tpl_post_keep": "Ouvrir la version {revision} et garder mes réponses sous les yeux",
-  "tpl_post_latest": "Voir la dernière version",
   "tpl_post_new": "Créer une publication",
   "tpl_post_next_answer": "Répondez à « {question} » pour voir votre publication.",
   "tpl_post_not_inserted": "Aucun contenu inséré. Vos réponses sont toujours là.",

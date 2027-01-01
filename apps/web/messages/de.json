@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "An Cursorposition einfügen",
   "tpl_post_invalid_answers": "Die Antworten passen nicht zum Eingabeschema. Prüfe Schlüssel, Auswahlwerte und Eintrags-IDs.",
   "tpl_post_keep": "Version {revision} öffnen und Antworten zum Nachlesen behalten",
-  "tpl_post_latest": "Neueste Version ansehen",
   "tpl_post_new": "Beitrag erstellen",
   "tpl_post_next_answer": "Beantworte „{question}“, um deinen Beitrag zu sehen.",
   "tpl_post_not_inserted": "Nichts eingefügt. Deine Antworten sind noch hier.",

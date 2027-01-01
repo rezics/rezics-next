@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "在光标处插入",
   "tpl_post_invalid_answers": "答案与输入结构不符。请检查字段键、选项和条目 ID。",
   "tpl_post_keep": "打开版本 {revision} 并保留回答供参考",
-  "tpl_post_latest": "查看最新版本",
   "tpl_post_new": "使用模板发帖",
   "tpl_post_next_answer": "回答“{question}”即可预览帖子。",
   "tpl_post_not_inserted": "未插入任何内容，回答仍保留在此处。",

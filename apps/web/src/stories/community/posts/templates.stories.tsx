@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { changeJournalOnUse, enableTemplateLibrary, journalId } from '../../../kernel/fake/templates';
+import {
+  changeJournalOnUse,
+  enableTemplateLibrary,
+  journalId,
+  prepareSparseGallery,
+} from '../../../kernel/fake/templates';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -13,6 +18,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const page = (path: string) => <PageStory visitor="Signed In" credentialMode="session" path={path} />;
 export const Gallery: Story = { render: () => page('/templates') };
+export const FilteredPage: Story = {
+  ...Gallery,
+  beforeEach: prepareSparseGallery,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByRole('link', { name: 'Reading journal' })).toBeVisible();
+    await expect(page.queryByText(m.tpl_gallery_empty())).toBeNull();
+  },
+};
 export const ReadingJournal: Story = { render: () => page('/templates/' + journalId + '?revision=3') };
 export const WithdrawnVersion: Story = { render: () => page('/templates/' + journalId + '?revision=2') };
 
@@ -63,7 +77,6 @@ export const ChangedWhileWriting: Story = {
     const insert = dialog.getByRole('button', { name: m.tpl_post_insert() });
     await waitFor(() => expect(insert).toBeEnabled());
     await userEvent.click(insert);
-    await userEvent.click(await dialog.findByRole('button', { name: m.tpl_post_latest() }));
     const start = await dialog.findByRole('button', { name: m.tpl_post_fresh({ revision: 4 }) });
     await expect(start).toBeVisible();
     await expect(dialog.getByText(note)).toBeVisible();

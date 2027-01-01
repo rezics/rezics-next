@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "在游標處插入",
   "tpl_post_invalid_answers": "答案與輸入結構不符。請檢查欄位鍵、選項和條目 ID。",
   "tpl_post_keep": "開啟版本 {revision} 並保留回答供參考",
-  "tpl_post_latest": "查看最新版本",
   "tpl_post_new": "用範本發文",
   "tpl_post_next_answer": "回答「{question}」即可預覽貼文。",
   "tpl_post_not_inserted": "尚未插入任何內容，回答仍保留在此處。",

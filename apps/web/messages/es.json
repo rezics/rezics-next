@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "Insertar en el cursor",
   "tpl_post_invalid_answers": "Las respuestas no coinciden con el esquema. Revisa las claves, las opciones y los ID de las fichas.",
   "tpl_post_keep": "Abrir la versión {revision} y conservar las respuestas para consultarlas",
-  "tpl_post_latest": "Ver la versión más reciente",
   "tpl_post_new": "Crear una publicación",
   "tpl_post_next_answer": "Responde a «{question}» para ver tu publicación.",
   "tpl_post_not_inserted": "No se insertó nada. Tus respuestas siguen aquí.",

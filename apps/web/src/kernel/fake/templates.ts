@@ -9,12 +9,20 @@ let updated = false;
 const saved = new Set<string>();
 export function enableTemplateLibrary() {
   saved.clear();
+  sparseGallery = false;
   updateOnUse = false;
   updated = false;
   active = true;
   return () => {
     active = false;
   };
+}
+
+let sparseGallery = false;
+export function prepareSparseGallery() {
+  const release = enableTemplateLibrary();
+  sparseGallery = true;
+  return release;
 }
 
 export function changeJournalOnUse() {
@@ -107,7 +115,8 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!active) return;
       const q = new URL(request.url).searchParams;
-      const start = q.has('cursor') ? 20 : 0;
+      if (sparseGallery && !q.has('cursor')) return { status: 200, items: [], next: 'filtered', canManageRealm: false };
+      const start = q.get('cursor') === 'more' ? 20 : 0;
       const rows = library().filter(
         (row) =>
           ((q.get('scope') ?? 'public') === 'public' || (q.get('scope') === 'saved' && row.saved)) &&

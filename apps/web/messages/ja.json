@@ -23118,7 +23118,6 @@
   "tpl_post_insert": "カーソル位置に挿入",
   "tpl_post_invalid_answers": "入力スキーマに合いません。キー、選択肢、項目 ID を確認してください。",
   "tpl_post_keep": "回答を参照用に残してバージョン {revision} を開く",
-  "tpl_post_latest": "最新版を確認",
   "tpl_post_new": "このテンプレートで投稿を作成",
   "tpl_post_next_answer": "「{question}」に答えると投稿をプレビューできます。",
   "tpl_post_not_inserted": "挿入できませんでした。回答は残っています。",
