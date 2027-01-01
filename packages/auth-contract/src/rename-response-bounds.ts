@@ -10,6 +10,7 @@ const profile = managementOperationProfile('rename');
 const skeleton = {
   state: 'ready',
   viewer: {
+    visit: 'a'.repeat(43),
     accountId: '',
     clientId: profile.client_id,
     scopes: profile.scope,

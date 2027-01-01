@@ -16,6 +16,7 @@ const accountId = '00000000-0000-4000-8000-000000000001';
 const admitted = (handle: string | null) => ({
   state: 'ready',
   viewer: {
+    visit: 'v'.repeat(43),
     accountId,
     kind: 'actor',
     clientId: RENAME_PROFILE.client_id,

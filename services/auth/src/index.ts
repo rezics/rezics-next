@@ -369,6 +369,8 @@ export interface AuthService {
     /** Auth-owned point read used only to distinguish a retired proof session
      * from a still-present session refused by current native authority. */
     isProofSessionCurrent(proof: SessionProof): Promise<boolean>;
+    /** Bind a rename status check to the original live session without disclosing the session ID. */
+    renamePageVisit(proof: SessionProof): string;
     /** Auth-host transport only. Proves the current human from the Auth session as
      * approveCredentialEffect does and, unless `fresh` is false, requires the
      * session's auth_time within the last 600 seconds (401 step_up_required).

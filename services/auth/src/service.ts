@@ -2604,7 +2604,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   // A follow-up read must still belong to the session that supplied the original page.
   // The tag can only narrow an independently authenticated read. It carries no authority.
   function privateReadViewer(
-    page: 'activity' | 'sharing',
+    page: 'activity' | 'sharing' | 'rename',
     { id, proof }: Awaited<ReturnType<typeof interactiveViewer>>,
     expected: unknown,
   ) {
@@ -2767,6 +2767,12 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       },
       async hasCurrentAuthSession(headers) {
         return (await presentedSession(headers)) !== null;
+      },
+      renamePageVisit(proof) {
+        const source = proofSources.get(proof);
+        const scope = proofScope.getStore();
+        if (!source || !scope?.live || scope.proof !== proof || source.expiresAt <= Date.now()) throw new Denied();
+        return privateReadViewer('rename', { proof, id: source.id }, undefined);
       },
       async isProofSessionCurrent(proof) {
         const scope = proofScope.getStore();

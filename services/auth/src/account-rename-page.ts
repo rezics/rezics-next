@@ -36,6 +36,7 @@ type RenamePageBody =
   | {
       state: 'ready';
       viewer: {
+        visit: string;
         accountId: string;
         clientId: string;
         scopes: string[];
@@ -63,7 +64,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Close native data at the issuer, including unexpected profile fields and unrelated actions. */
-function closePage(value: unknown, accountId: string, human: SessionProof): RenamePageBody {
+function closePage(value: unknown, accountId: string, human: SessionProof, visit: string): RenamePageBody {
   if (!record(value) || !record(value.viewer) || !record(value.profile) || !record(value.authActions))
     throw new TransportDenied(503);
   // An oversized imported identity must not create an unbounded private response.
@@ -109,6 +110,7 @@ function closePage(value: unknown, accountId: string, human: SessionProof): Rena
   return {
     state: 'ready',
     viewer: {
+      visit,
       accountId,
       clientId: human.client_id,
       scopes: [...human.scope],
@@ -147,7 +149,12 @@ export function accountRenamePageTransport(
       return response({ state: 'unavailable' }, 400);
     try {
       const body = await readJsonObject(request);
-      if (Object.keys(body).length !== 0) return response({ state: 'unavailable' }, 400);
+      if (
+        Object.keys(body).some((key) => key !== 'visit') ||
+        ('visit' in body && (typeof body.visit !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(body.visit)))
+      ) {
+        return response({ state: 'unavailable' }, 400);
+      }
       const deadline = Date.now() + 3000;
       const result = await service.internal.withFreshHuman(
         { headers: request.headers, fresh: false },
@@ -158,12 +165,15 @@ export function accountRenamePageTransport(
               continuation: { kind: 'management-operation-step-up', operation: 'rename' },
             };
           if (!access) return { state: 'unavailable' };
+          const visit = service.internal.renamePageVisit(human);
+          if (body.visit !== undefined && body.visit !== visit) return { state: 'refused' };
           let page: RenamePageBody;
           try {
             page = closePage(
               await access.readRenameAccountPage({ human, accountId: human.account_id, deadline }),
               human.account_id,
               human,
+              visit,
             );
           } catch (error) {
             // A native 401 means the admitted proof no longer meets Access's

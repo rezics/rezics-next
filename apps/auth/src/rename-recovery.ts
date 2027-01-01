@@ -7,6 +7,7 @@ export type RenameHistory = 'none' | 'unknown' | 'acknowledged';
 export function sameRenameSession(left: RenameTarget, right: RenameTarget): boolean {
   return (
     left.accountId === right.accountId &&
+    left.visit === right.visit &&
     left.clientId === right.clientId &&
     left.authnEpoch === right.authnEpoch &&
     left.authTime === right.authTime &&
