@@ -4337,7 +4337,7 @@
   "conversation_show_reply_chain": "Show reply chain",
   "conversation_sources": "Sources",
   "conversation_speaker_type": "Participant type",
-  "conversation_stale": "This draft or publication changed. Reopen the draft and review it again.",
+  "conversation_stale": "The draft or its publication changed. Review the current version before continuing.",
   "conversation_title": "Conversations",
   "conversation_tools": "Tool activity",
   "conversation_txt_all": "Full TXT",

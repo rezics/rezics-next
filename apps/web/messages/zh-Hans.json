@@ -4337,7 +4337,7 @@
   "conversation_show_reply_chain": "展开回复链",
   "conversation_sources": "来源",
   "conversation_speaker_type": "参与者类型",
-  "conversation_stale": "草稿或发布版本已更改。请重新打开草稿并检查。",
+  "conversation_stale": "草稿或公开版本已更改。请先检查当前版本再继续。",
   "conversation_title": "对话",
   "conversation_tools": "工具活动",
   "conversation_txt_all": "完整 TXT",

@@ -4337,7 +4337,7 @@
   "conversation_show_reply_chain": "展開回覆串",
   "conversation_sources": "來源",
   "conversation_speaker_type": "參與者類型",
-  "conversation_stale": "草稿或發佈版本已變更。請重新開啟草稿並檢視。",
+  "conversation_stale": "草稿或公開版本已變更。請先確認目前的版本再繼續。",
   "conversation_title": "對話",
   "conversation_tools": "工具活動",
   "conversation_txt_all": "完整 TXT",

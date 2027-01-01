@@ -208,6 +208,84 @@ export const PrivateDraftTitle: Story = {
   ),
 };
 
+const latestTitle = 'A revised sailing time';
+let draftReads = 0;
+let draftCommands = 0;
+function prepareChangedDraft() {
+  draftReads = 0;
+  draftCommands = 0;
+  const previous = globalThis.fetch;
+  function read(...[input, init]: Parameters<typeof fetch>) {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    if (url.origin !== storyKernelOrigin || !url.pathname.includes('/conversations/' + privateSource.id))
+      return previous(input, init);
+    if (method !== 'GET') {
+      draftCommands++;
+      return Promise.resolve(Response.json({ code: 'revision_changed' }, { status: 409 }));
+    }
+    draftReads++;
+    const current = draftCommands > 0;
+    return Promise.resolve(
+      Response.json({
+        ...privateSource,
+        publicationId: null,
+        publicId: null,
+        ...(current && { revisionId: '01930000-0000-7003-8000-000000000008' }),
+        conversation: current ? { ...draft, title: latestTitle } : draft,
+      }),
+    );
+  }
+  globalThis.fetch = Object.assign(read, { preconnect: previous.preconnect });
+  return () => {
+    if (globalThis.fetch === read) globalThis.fetch = previous;
+  };
+}
+
+const changedDraft = {
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId="01930000-0000-7001-8000-000000000001"
+      path={'/studio/conversations?draftId=' + privateSource.id}
+      prepareFixture={prepareChangedDraft}
+    />
+  ),
+};
+
+export const ChangedDraft: Story = {
+  ...changedDraft,
+  play: async ({ canvas, canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.report_more() }));
+    await userEvent.click(await page.findByText(m.conversation_discard()));
+    await userEvent.click(await canvas.findByRole('button', { name: m.conversation_discard() }));
+    await expect(await canvas.findByRole('heading', { name: latestTitle })).toBeVisible();
+    await expect(draftReads).toBe(2);
+    await expect(draftCommands).toBe(1);
+  },
+};
+
+export const ChangedDraftWithEdits: Story = {
+  ...changedDraft,
+  play: async ({ canvas, canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_details() }));
+    const details = within(await page.findByRole('dialog'));
+    const title = details.getByRole('textbox', { name: m.thread_title_label() });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'My sailing notes');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.conversation_save() }));
+    await expect(await canvas.findByText(latestTitle)).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'My sailing notes' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.conversation_workspace_save_copy() })).toBeEnabled();
+    await expect(draftReads).toBe(2);
+    await expect(draftCommands).toBe(1);
+  },
+};
+
 const guestReading = {
   parameters: { routed: true },
   render: () => (

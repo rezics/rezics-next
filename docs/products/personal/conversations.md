@@ -51,6 +51,11 @@ are separate actions. If the result is uncertain, choose **Retry the same operat
 The saved copy opens with its private draft ID. Use that ID in **Private drafts** when
 titles and message counts repeat. A new import leaves saved drafts untouched.
 
+If a draft or publication changes elsewhere, Studio reads the current draft. An unchanged
+editor can reopen it directly. If you have local edits, save them separately or download
+a copy before reloading. An interrupted update may show a later revision. Only the original
+operation can confirm what was saved.
+
 ## Find a saved reply
 
 Use the header in **Private drafts** to narrow the list by title. The search checks titles

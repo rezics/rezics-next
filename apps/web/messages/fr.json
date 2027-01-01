@@ -4337,7 +4337,7 @@
   "conversation_show_reply_chain": "Afficher le fil des réponses",
   "conversation_sources": "Sources",
   "conversation_speaker_type": "Type de participant",
-  "conversation_stale": "Le brouillon ou la publication a changé. Rouvrez le brouillon et vérifiez-le.",
+  "conversation_stale": "Le brouillon ou sa publication a changé. Vérifiez la version actuelle avant de continuer.",
   "conversation_title": "Conversations",
   "conversation_tools": "Activité des outils",
   "conversation_txt_all": "TXT complet",

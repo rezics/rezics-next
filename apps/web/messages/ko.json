@@ -4337,7 +4337,7 @@
   "conversation_show_reply_chain": "답글 흐름 보기",
   "conversation_sources": "출처",
   "conversation_speaker_type": "참여자 유형",
-  "conversation_stale": "초안 또는 게시본이 변경되었습니다. 다시 열어 검토하세요.",
+  "conversation_stale": "초안 또는 게시된 버전이 변경되었습니다. 계속하기 전에 현재 버전을 검토하세요.",
   "conversation_title": "대화",
   "conversation_tools": "도구 활동",
   "conversation_txt_all": "전체 TXT",
