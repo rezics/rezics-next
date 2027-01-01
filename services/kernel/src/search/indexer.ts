@@ -60,7 +60,7 @@ const SUBJECT_LISTED = 'com.rezics.library.subject.listed.v1';
 
 /** Lifecycle invalidations carry only the native subject/candidate identities.
  * Context lifecycle events have the same event names but are not subject mutations. */
-function subjectChanged(event: Envelope['events'][number]): boolean {
+export function subjectChanged(event: Envelope['events'][number]): boolean {
   if (event.type === CREDIT_HOLDER_REFRESH) {
     if (!event.subject || routeOf(event.subject) === null || lookupEventType(event.type)?.Check(event.data) !== true)
       throw new TypeError('Invalid routed search holder refresh');

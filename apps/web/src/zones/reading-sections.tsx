@@ -29,7 +29,7 @@ import {
   type ListOrigin,
 } from './reading-origin';
 import { PageReadState } from '../features/pages/page-read-state';
-import { useZoneWithdrawal } from './use-zone-withdrawal';
+import { useDocumentWithdrawal } from '../shell/use-document-withdrawal';
 import type { ReceivedZonePage } from './receive';
 import { listTabHref, zoneListHref, zoneListMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
 
@@ -43,7 +43,7 @@ export function ZoneReadingPage({
   visit: ZoneVisit;
   children: ReactNode;
 }) {
-  const withdrawn = useZoneWithdrawal(page);
+  const withdrawn = useDocumentWithdrawal(page);
   return withdrawn ? (
     <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />
   ) : (

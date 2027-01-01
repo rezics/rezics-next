@@ -90,7 +90,11 @@ spoiler-gated evidence from default shortcuts, totals and ordering.
 identical titles with current descriptions in the title language, then short IDs. On Back,
 [Search](../../../apps/web/src/search/results.md#return-focus-to-the-right-occurrence) rechecks
 the exact link or focuses Results, including empty or refused continuations. A [configured return](book-discovery-queries.md#a-bounded-native-page)
-matches section, row and destination. On loss keep the filters and focus the surviving section.
+matches section, row and destination. Keep the filters on loss. For browser Back from an
+ordinary Work, Edition or Game in a Zone, a [one-entry hint](../../../apps/web/src/zones/reading-origin.ts)
+can match the next or previous admitted member of the same list. Show the missing-row message
+even when a neighbor receives focus. Without a match, focus the surviving section. Repeated
+placements, chapter links and editorial selections require the exact occurrence.
 A failed read alone cannot prove withdrawal.
 
 ### Choosing a printing in a Zone
