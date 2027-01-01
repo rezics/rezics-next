@@ -246,14 +246,22 @@ erase the stored source data of other categories.
 
 ## Recent security activity
 
-`POST /security-activity` accepts only `{}` with an exact-origin interactive first-party human session.
+An exact-origin interactive first-party human session opens `POST /security-activity` with `{}`.
 Use the existing inventory admission and session recheck around one owner lookup. The private response
-contains `account_id`, `unreviewed`, `revision` and up to 20 entries of `kind` and UTC `at`. A new history
+contains `account_id`, an opaque `viewer` tag, `unreviewed`, `revision` and up to 20 entries of
+`kind` and UTC `at`. A new history
 starts empty with null revision and no alert. Each append assigns a random revision and sets `unreviewed`.
 The home alert is in-app only. Explicit `POST /security-activity/review` takes the displayed `account_id`
 and `revision` under the same checks. Only an exact current owner, live session and matching revision
 can clear the flag. A concurrent append either prevents the update or sets the flag again. Replaying the
 same acknowledgement preserves the history and has no effect on newer events.
+
+For a status check after a lost response or changed revision, send `{viewer}` to the same read.
+The tag binds the issuer, endpoint, account, session, authentication epoch, client and scopes. Compare it after
+authentication and before fetching any activity. A mismatch returns 409 with no history.
+[Sharing](connect.md#review-or-withdraw-sharing) uses a separate tag for its list and exact app check.
+A tag can only narrow an authenticated read. Keep it in the current view's memory and never accept
+it as authority for a command.
 
 Database triggers append successful password and email changes, interactive session establishments,
 passkey additions and removals, authenticator setup, replacement or removal, and changes to Connect

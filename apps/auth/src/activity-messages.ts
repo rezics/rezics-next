@@ -9,6 +9,7 @@ type ActivityMessages = Record<ActivityKind, string> & {
   reviewed: string;
   changed: string;
   unconfirmed: string;
+  earlier: string;
   description: string;
   empty: string;
   unavailable: string;
@@ -19,6 +20,7 @@ type ActivityMessages = Record<ActivityKind, string> & {
 
 const messages: Record<Locale, ActivityMessages> = {
   en: {
+    earlier: 'We couldn’t confirm your earlier review. The current status is shown below.',
     heading: 'Recent security activity',
     unreviewed: 'You have new security activity to review.',
     reviewActivity: 'Review activity',
@@ -48,6 +50,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: 'Data sharing with an app reduced or stopped',
   },
   de: {
+    earlier: 'Wir konnten deine letzte Überprüfung nicht bestätigen. Unten siehst du den aktuellen Stand.',
     heading: 'Aktuelle Ereignisse zur Kontosicherheit',
     unreviewed: 'Es gibt neue Sicherheitsaktivitäten, die du prüfen solltest.',
     reviewActivity: 'Aktivitäten prüfen',
@@ -78,6 +81,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: 'Datenfreigabe für eine App eingeschränkt oder beendet',
   },
   es: {
+    earlier: 'No pudimos confirmar tu revisión anterior. Aquí puedes ver el estado actual.',
     heading: 'Actividad de seguridad reciente',
     unreviewed: 'Tienes actividad de seguridad nueva por revisar.',
     reviewActivity: 'Revisar actividad',
@@ -107,6 +111,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: 'Se limitó o detuvo el acceso de una aplicación a los datos',
   },
   fr: {
+    earlier: 'Nous n’avons pas pu confirmer votre dernière vérification. L’état actuel figure ci-dessous.',
     heading: 'Activité de sécurité récente',
     unreviewed: 'Vous avez de nouvelles activités de sécurité à vérifier.',
     reviewActivity: 'Vérifier les activités',
@@ -137,6 +142,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: 'Partage de données avec une application limité ou arrêté',
   },
   ja: {
+    earlier: '前回の確認が記録されたかは不明です。現在の状態を以下に表示しています。',
     heading: '最近のセキュリティ履歴',
     unreviewed: '新しいセキュリティ履歴があります。内容をご確認ください。',
     reviewActivity: '履歴を確認',
@@ -166,6 +172,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: 'アプリへのデータ共有を制限または停止しました',
   },
   ko: {
+    earlier: '이전 검토가 기록되었는지 확인할 수 없습니다. 아래에 현재 상태가 표시됩니다.',
     heading: '최근 보안 활동',
     unreviewed: '검토할 새로운 보안 활동이 있습니다.',
     reviewActivity: '활동 검토',
@@ -195,6 +202,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: '앱과의 데이터 공유를 제한하거나 중지함',
   },
   'zh-Hans': {
+    earlier: '无法确认上次查看是否已记录。下方显示的是当前状态。',
     heading: '近期安全活动',
     unreviewed: '有新的安全活动需要你查看。',
     reviewActivity: '查看安全活动',
@@ -224,6 +232,7 @@ const messages: Record<Locale, ActivityMessages> = {
     app_sharing_reduced: '已减少或停止与应用分享数据',
   },
   'zh-Hant': {
+    earlier: '無法確認上次查看是否已記錄。下方顯示的是目前狀態。',
     heading: '近期安全性活動',
     unreviewed: '有新的安全性活動需要你查看。',
     reviewActivity: '查看安全性活動',

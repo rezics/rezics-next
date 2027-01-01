@@ -6,9 +6,16 @@ import { authPostBounded } from './api';
 export type ActivityKind = (typeof securityActivityKinds)[number];
 export type SecurityEvent = { kind: ActivityKind; at: string };
 export type Activity =
-  | { kind: 'ready'; accountId: string; events: SecurityEvent[]; revision: string | null; unreviewed: boolean }
-  | { kind: 'signedOut' | 'denied' | 'unavailable' };
-export type ActivitySource = (signal: AbortSignal) => Promise<Activity>;
+  | {
+      kind: 'ready';
+      viewer: string;
+      accountId: string;
+      events: SecurityEvent[];
+      revision: string | null;
+      unreviewed: boolean;
+    }
+  | { kind: 'signedOut' | 'denied' | 'unavailable' | 'changed' };
+export type ActivitySource = (signal: AbortSignal, viewer?: string) => Promise<Activity>;
 
 const revisionId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -19,9 +26,11 @@ function record(value: unknown, size: number): value is Record<string, unknown> 
 // Accept the issuer's complete projection only. A missing or unreadable row must not look like an empty history.
 function parseActivity(body: unknown): Activity {
   const failure = { kind: 'unavailable' } as const;
-  if (!record(body, 4)) return failure;
-  const { account_id, events, revision, unreviewed } = body;
+  if (!record(body, 5)) return failure;
+  const { account_id, viewer, events, revision, unreviewed } = body;
   if (
+    typeof viewer !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(viewer) ||
     typeof account_id !== 'string' ||
     !account_id.trim() ||
     account_id.length > 128 ||
@@ -50,25 +59,32 @@ function parseActivity(body: unknown): Activity {
     if (previous && at > previous.at) return failure;
     rows.push({ kind, at });
   }
-  return { kind: 'ready', accountId: account_id, events: rows, revision, unreviewed };
+  return { kind: 'ready', viewer, accountId: account_id, events: rows, revision, unreviewed };
 }
 
-export const loadActivity: ActivitySource = async (signal) => {
-  const result = await authPostBounded('/security-activity', {}, 4096, signal);
+export const loadActivity: ActivitySource = async (signal, viewer) => {
+  const result = await authPostBounded('/security-activity', viewer ? { viewer } : {}, 4096, signal);
   if (result.ok) return parseActivity(result.body);
+  if (result.status === 409) return { kind: 'changed' };
   if (result.status === 401) return { kind: 'signedOut' };
   if (result.status === 403) return { kind: 'denied' };
   return { kind: 'unavailable' };
 };
 
-type ReviewResult = 'reviewed' | 'changed' | 'unconfirmed' | 'signedOut' | 'denied';
+type ReviewResult = 'reviewed' | 'hold' | 'changed' | 'unconfirmed' | 'signedOut' | 'denied';
 export type ActivityReview = (accountId: string, revision: string, signal: AbortSignal) => Promise<ReviewResult>;
 
 const reviewActivity: ActivityReview = async (accountId, revision, signal) => {
-  const response = await authPostBounded('/security-activity/review', { account_id: accountId, revision }, 1024, signal);
+  const response = await authPostBounded(
+    '/security-activity/review',
+    { account_id: accountId, revision },
+    1024,
+    signal,
+  );
   if (!response.ok) {
     if (response.status === 401) return 'signedOut';
     if (response.status === 403) return 'denied';
+    if (response.retryAfter || response.status === 429) return 'hold';
     if (response.status === 409) return 'changed';
     return 'unconfirmed';
   }
@@ -78,29 +94,43 @@ const reviewActivity: ActivityReview = async (accountId, revision, signal) => {
   return 'reviewed';
 };
 
-type View = Activity | { kind: 'loading' | 'changed' | 'unconfirmed' };
+type View = Activity | { kind: 'loading' | 'unconfirmed' };
 const loading = { kind: 'loading' } as const;
 
 export function useActivity(source: ActivitySource = loadActivity, review: ActivityReview = reviewActivity) {
   const [view, setView] = useState<View>(loading);
+  const [uncertain, setUncertain] = useState(false);
+  const scope = useRef<Pick<Extract<Activity, { kind: 'ready' }>, 'viewer' | 'accountId'> | null>(null);
   const [pending, setPending] = useState<'read' | 'review' | null>(null);
   const reviewable = useRef<Activity | null>(null);
   const active = useRef<AbortController | null>(null);
   const visible = useRef(false);
 
-  const reload = useCallback(async () => {
-    if (!visible.current || active.current) return;
-    const controller = new AbortController();
-    active.current = controller;
-    reviewable.current = null;
-    setPending('read');
-    const result = await source(controller.signal).catch((): Activity => ({ kind: 'unavailable' }));
-    if (active.current !== controller) return;
-    active.current = null;
-    reviewable.current = result.kind === 'ready' && result.unreviewed ? result : null;
-    setView(result);
-    setPending(null);
-  }, [source]);
+  const read = useCallback(
+    async (followUp: boolean) => {
+      if (!visible.current || active.current) return;
+      const controller = new AbortController();
+      active.current = controller;
+      reviewable.current = null;
+      setPending('read');
+      const expected = followUp ? scope.current : null;
+      if (followUp) setView(loading);
+      let result = await source(controller.signal, expected?.viewer).catch((): Activity => ({ kind: 'unavailable' }));
+      if (active.current !== controller) return;
+      active.current = null;
+      if (result.kind === 'ready') {
+        if (expected && (result.accountId !== expected.accountId || result.viewer !== expected.viewer)) {
+          result = { kind: 'changed' };
+        } else {
+          scope.current = { viewer: result.viewer, accountId: result.accountId };
+        }
+      }
+      reviewable.current = result.kind === 'ready' && result.unreviewed ? result : null;
+      setView(result);
+      setPending(null);
+    },
+    [source],
+  );
 
   async function markReviewed() {
     if (
@@ -113,7 +143,7 @@ export function useActivity(source: ActivitySource = loadActivity, review: Activ
     )
       return;
 
-    // Spend this read once. An uncertain or stale acknowledgement needs a new, explicit read.
+    // Spend this revision once. Only a fresh observation can enable another deliberate review.
     reviewable.current = null;
     const controller = new AbortController();
     active.current = controller;
@@ -121,7 +151,11 @@ export function useActivity(source: ActivitySource = loadActivity, review: Activ
     const result = await review(view.accountId, view.revision, controller.signal).catch(() => 'unconfirmed' as const);
     if (active.current !== controller) return;
     active.current = null;
-    setView(result === 'reviewed' ? { ...view, unreviewed: false } : { kind: result });
+    setUncertain(result === 'unconfirmed');
+    if (result === 'changed' || result === 'unconfirmed') return read(true);
+    setView(
+      result === 'reviewed' ? { ...view, unreviewed: false } : { kind: result === 'hold' ? 'unconfirmed' : result },
+    );
     setPending(null);
   }
 
@@ -129,7 +163,7 @@ export function useActivity(source: ActivitySource = loadActivity, review: Activ
     function open() {
       visible.current = true;
       setView(loading);
-      void reload();
+      void read(true);
     }
     function retire() {
       visible.current = false;
@@ -152,10 +186,20 @@ export function useActivity(source: ActivitySource = loadActivity, review: Activ
     window.addEventListener('pageshow', restore);
     return () => {
       retire();
+      scope.current = null;
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restore);
     };
-  }, [reload]);
+  }, [read]);
 
-  return { view, reload, pending, markReviewed };
+  return {
+    view,
+    reload: () => {
+      setUncertain(false);
+      void read(false);
+    },
+    pending,
+    markReviewed,
+    uncertain,
+  };
 }
