@@ -39,7 +39,7 @@ export type KnowledgePublicationPreview = Readonly<{
 }>;
 export type KnowledgePublicationPreviewResult =
   | { state: 'ready'; preview: KnowledgePublicationPreview }
-  | { state: 'signed-out' | 'retired' | 'not-found' | 'denied' | 'conflict' | 'unavailable' };
+  | { state: 'signed-out' | 'retired' | 'not-found' | 'denied' | 'conflict' | 'unavailable'; deferObservation?: true };
 
 export type KnowledgePublicationCommand = Readonly<{
   documentId: string;
@@ -121,9 +121,10 @@ export async function selectKnowledgePublication(
   if (!result.response) return { state: 'uncertain' };
   if (result.status === 401 || result.status === 403) return { state: 'denied', status: result.status };
   if (result.status === 404) return { state: 'not-found', status: 404 };
-  if (result.status === 412) return { state: 'conflict', status: 412 };
+  const wait = result.response.headers.has('Retry-After') ? { deferObservation: true as const } : {};
+  if (result.status === 412) return { state: 'conflict', status: 412, ...wait };
   // A server error without a proved no-effect response cannot release this immutable intent.
-  if (result.status >= 500) return { state: 'uncertain' };
+  if (result.status >= 500) return { state: 'uncertain', deferObservation: true };
   if (result.error || result.status !== 200) return { state: 'unavailable', status: result.status };
   const value = result.data;
   if (
@@ -133,7 +134,7 @@ export async function selectKnowledgePublication(
       ? value.publicationId !== null || value.revisionId !== undefined
       : !isKnowledgeId(value.publicationId) || value.revisionId !== input.revisionId)
   )
-    return { state: 'uncertain' };
+    return { state: 'uncertain', ...wait };
   return {
     state: 'acknowledged',
     receipt: {
@@ -163,7 +164,10 @@ export async function readKnowledgePublicationPreview(
     });
   if (result.status === 401 || result.status === 403) return { state: 'denied' };
   if (result.status === 404) return { state: 'not-found' };
-  if (result.status === 412) return { state: 'conflict' };
+  if (result.status === 412)
+    return result.response?.headers.has('Retry-After')
+      ? { state: 'conflict', deferObservation: true }
+      : { state: 'conflict' };
   const value = result.data;
   const document = value?.document;
   if (

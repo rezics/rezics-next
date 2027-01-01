@@ -1,3 +1,4 @@
+import { readWithin } from '../kernel/read-deadline';
 import { firstCursorPage } from '../search/visited-pages';
 import { sameSectionDestination, type SectionArrival } from './research/section-access';
 import { sectionLabels as researchSectionLabels } from './research/section-labels';
@@ -826,7 +827,6 @@ function PrivateKnowledgeEditor({
   const [preparedBinding, setBinding] = useState<Binding | null>(null);
   const [preparationState, setPreparationState] = useState('preparing');
   const [preparationAttempt, setPreparationAttempt] = useState(0);
-  const [refreshChildStructure, setRefreshChildStructure] = useState(false);
   const childAddress = address.kind === 'create' ? address.child : undefined;
   const rootNotebookId = address.kind === 'create' ? address.rootNotebookId : undefined;
   const fixedNotebookId = rootNotebookId ?? childAddress?.notebookId;
@@ -1370,10 +1370,8 @@ function PrivateKnowledgeEditor({
           setPreparationState('not-found');
           return;
         }
-        if (!refreshChildStructure && placement.structureRevisionId !== child.structureRevisionId) {
-          setPreparationState('stale');
-          return;
-        }
+        // The exact parent is already current. A changed structure still requires a new placement decision.
+        if (placement.structureRevisionId !== child.structureRevisionId) setDocumentCreateState('conflict');
         setDestination({
           notebookId: child.notebookId,
           notebookTitle: placement.notebookTitle,
@@ -1468,7 +1466,6 @@ function PrivateKnowledgeEditor({
     operations.prepare,
     operations.read,
     preparationAttempt,
-    refreshChildStructure,
     alternateSubject,
     retired,
   ]);
@@ -1500,7 +1497,11 @@ function PrivateKnowledgeEditor({
     if (purpose === 'conflict') setConflictReadFailure(null);
     const arrival = purpose === 'initial' ? incomingSection.current : undefined;
     try {
-      const read = await operations.read(currentAddress, { viewer: access.viewer, csrfToken: access.csrfToken });
+      const read = await readWithin(
+        () => operations.read(currentAddress, { viewer: access.viewer, csrfToken: access.csrfToken }),
+        undefined,
+        20_000,
+      );
       if (!active.current || readSequence.current !== sequence) return;
       const result = admitVisitRead(read, access, currentAddress);
       if (arrival) {
@@ -1584,6 +1585,7 @@ function PrivateKnowledgeEditor({
         readBusyRef.current = false;
         setReadBusy(false);
         if (purpose === 'readback' && (privateRevision || section)) focusAfterReadback.current = true;
+        if (purpose === 'conflict') focusRevisionResult();
       }
     }
   }
@@ -1956,7 +1958,8 @@ function PrivateKnowledgeEditor({
         setDestinationReviewed(false);
         if (fixedLocation) {
           setDestination(null);
-          setPreparationState('stale');
+          if (result.deferObservation) setPreparationState('stale');
+          else setPreparationAttempt((value) => value + 1);
         } else if (placementChoice === 'existing-notebook' && selectedNotebook) {
           void loadOutline(outlineParent);
         }
@@ -2151,6 +2154,7 @@ function PrivateKnowledgeEditor({
           setRequiresHeadReview(true);
           setConflictReadFailure(null);
           setReadbackState('idle');
+          if (!result.deferObservation) void readCurrent('conflict');
         }
         setRevisionState(result.state === 'acknowledged' ? 'uncertain' : result.state);
         setUnresolved(unresolved);
@@ -2173,7 +2177,7 @@ function PrivateKnowledgeEditor({
     requestAnimationFrame(() => {
       // Chrome may still report the disabled submit button until the end of this frame.
       if (active.current && (document.activeElement === document.body || document.activeElement?.matches(':disabled')))
-        (saveIssue.current ?? saveStatus.current)?.focus();
+        (reviewHeading.current ?? saveIssue.current ?? saveStatus.current)?.focus();
     });
   }
 
@@ -2701,9 +2705,7 @@ function PrivateKnowledgeEditor({
               onSaved={setSavedMemo}
             />
           )}
-        {documentCreateState === 'conflict' ? (
-          <FailureNotice state="conflict" locale={locale} />
-        ) : documentFailure && documentCreateState !== 'shared' ? (
+        {documentFailure && documentCreateState !== 'shared' && documentCreateState !== 'conflict' ? (
           <FailureNotice command state={documentRetry ? 'uncertain' : documentCreateState} locale={locale} />
         ) : null}
         {documentCreateState === 'conflict' ? (
@@ -2893,10 +2895,7 @@ function PrivateKnowledgeEditor({
             locale={locale}
             retry={
               preparationState !== 'preparing'
-                ? () => {
-                    if (childAddress && preparationState === 'stale') setRefreshChildStructure(true);
-                    setPreparationAttempt((value) => value + 1);
-                  }
+                ? () => setPreparationAttempt((value) => value + 1)
                 : undefined
             }
           />
@@ -3643,6 +3642,7 @@ function PrivateKnowledgeEditor({
     setRequiresHeadReview(true);
     setConflictReadFailure(null);
     setReadbackState('idle');
+    void readCurrent('conflict');
   }
   const succession = (operations === nativeOperations ||
     operations.manual ||
@@ -4076,7 +4076,8 @@ function PrivateKnowledgeEditor({
                 <p role="status">{m.knowledge_private_review_before_save({}, options)}</p>
               )}
               {conflictReadFailure ? <FailureNotice state={conflictReadFailure} locale={locale} /> : null}
-              {requiresHeadReview ? (
+              {requiresHeadReview && readBusy ? <p role="status">{m.knowledge_private_readback({}, options)}</p> : null}
+              {requiresHeadReview && !readBusy ? (
                 <Button
                   type="button"
                   className={controlClass}
@@ -4086,7 +4087,7 @@ function PrivateKnowledgeEditor({
                     void readCurrent('conflict');
                   }}
                 >
-                  {readBusy ? m.knowledge_private_readback({}, options) : m.knowledge_private_reread({}, options)}
+                  {m.knowledge_private_reread({}, options)}
                 </Button>
               ) : null}
               {canReplay ? (

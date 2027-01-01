@@ -92,8 +92,6 @@ test('author exact definition beside a copied theorem; conflict reread retains m
     expect(view.button('Save revision').disabled).toBe(true);
     await view.click(view.button('Apply reference'));
     await view.click(view.button('Save revision'));
-    await view.findText(m.knowledge_private_conflict());
-    await view.click(view.button(m.knowledge_private_reread()));
     await view.findText(m.knowledge_private_review_current_head());
     await view.click(view.button(m.knowledge_private_use_reviewed_head()));
     await view.click(view.button(m.knowledge_private_save()));

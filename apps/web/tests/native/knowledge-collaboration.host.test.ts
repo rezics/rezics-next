@@ -162,10 +162,8 @@ nativeTest(
     await peerEditor.bringToFront();
     await expect(peerEditor.locator('.ProseMirror')).toHaveText(peerBody);
     await knowledgeJourneyClick(peerEditor, copy.save);
-    await expect(peerEditor.getByText(m.knowledge_private_conflict(), { exact: true })).toBeVisible();
     await expect(peerEditor.locator('.ProseMirror')).toHaveText(peerBody);
     expect((await ownerHead()).revisionId).toBe(ownerSaved.revisionId);
-    await knowledgeJourneyClick(peerEditor, m.knowledge_private_reread());
     const currentReview = peerEditor.getByRole('region', {
       name: m.knowledge_private_review_current_head(),
       exact: true,

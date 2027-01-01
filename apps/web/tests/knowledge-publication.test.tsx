@@ -375,7 +375,7 @@ test('withdrawal retains its current-publication review when public preview admi
   }
 });
 
-test('publication conflict retains draft, requires reread and fresh review with the new publication identity', async () => {
+test('publication conflict retains draft, reads once and requires fresh review with the new publication identity', async () => {
   const page = await harness();
   const source = fixture(async () => ({ state: 'conflict', status: 412 }));
   try {
@@ -383,11 +383,10 @@ test('publication conflict retains draft, requires reread and fresh review with 
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Keep my unsaved draft');
     await view.click(view.button(m.knowledge_publication_review({}, en)));
-    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
-    await view.findText(m.knowledge_publication_conflict({}, en));
-    expect(view.button(m.knowledge_publication_review({}, en)).disabled).toBe(true);
     source.change({ publicationId: publicationA });
-    await view.click(view.button(m.knowledge_publication_reread({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
+    await view.findText(m.knowledge_publication_changed({}, en));
+    expect(source.calls).toHaveLength(1);
     expect(title.value).toBe('Keep my unsaved draft');
     await view.click(view.button(m.knowledge_publication_review({}, en)));
     await view.click(view.button(m.knowledge_publication_confirm({}, en)));
@@ -413,10 +412,10 @@ test('a matching newer private read never settles uncertainty; replay preserves 
     const view = await page.mount(address, source.operations);
     await view.findInput('Document title');
     await view.click(view.button(m.knowledge_publication_review({}, en)));
-    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
-    await view.findText(m.knowledge_publication_uncertain({}, en));
     source.change({ publicationId: publicationA });
-    await view.click(view.button(m.knowledge_publication_reread({}, en)));
+    await view.click(view.button(m.knowledge_publication_confirm({}, en)));
+    await view.findText(m.knowledge_workspace_publication_selected({}, en));
+    expect(source.calls).toHaveLength(1);
     view.expectNoLink(exact(knowledgeRevisionId));
     view.expectText(m.knowledge_publication_uncertain({}, en));
     expect(view.button(m.knowledge_publication_review({}, en)).disabled).toBe(true);
@@ -438,8 +437,6 @@ test('a changed saved observation retires confirmation without altering the edit
     const view = await page.mount(address, source.operations);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Retain this unsaved draft');
-    await view.click(view.button(m.knowledge_publication_reread({}, en)));
-    await view.findText(m.knowledge_publication_unchanged({}, en));
     await view.click(view.button(m.knowledge_publication_review({}, en)));
     source.change({ publicationId: publicationA });
     await view.click(view.button(m.knowledge_publication_reread({}, en)));

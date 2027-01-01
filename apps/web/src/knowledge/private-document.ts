@@ -170,6 +170,8 @@ function commandResult<T>(
   receiptFields: readonly string[],
 ): KnowledgeCommand<T> {
   if (!result.response) return { state: 'uncertain' };
+  if (result.status === 412 && result.response?.headers.has('Retry-After'))
+    return { state: 'conflict', status: 412, deferObservation: true };
   if (result.error) return commandFailure(result.status);
   if (!expectedStatus.includes(result.status)) return commandFailure(result.status);
   const acknowledged = receipt(result.data, receiptFields);

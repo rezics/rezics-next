@@ -147,7 +147,7 @@ disclose results. [Native backlink scenario](../../../services/kernel/test/conte
    up to four limit-20 metadata pages. Preserve order and exact addresses. Stop on the first visible result.
    Retry repeats the failed address. A rejected continuation can restart once in that allowance. Select two saved IDs, compare the
    exact oriented pair once, and return with the draft intact and focus on its surviving initiating control.
-   After a stale save, explicitly read the current head and compare it with the saved base beside the labeled local
+   After a stale save, check that the current head loads once. Compare it with the saved base beside the labeled local
    draft. Comparison does not adopt or save; only explicit head adoption enables a deliberate new save. Retire all
    history and late bodies on session, CSRF, exposure, locale, source or document replacement, with no focus effects.
 2. Time out after a successful command. Retry its sealed idempotent intent and read back the one acknowledged

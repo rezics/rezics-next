@@ -121,8 +121,8 @@ the observed publication and revision. It repeats the [owner preview](publicatio
 same saved head and verifies the original proof. Each body uses the existing 2 MiB canonical
 read limit. The comparison fetches no revision history, related documents or image bytes.
 Hiding the page drops the pair. Returning requires fresh reads. An interrupted check, lost
-access or a different selection clears the review. Use **Check for updates** before starting
-again. Session retirement ends the visit. Only the separate publish command can change the
+access or a different selection clears the review. A changed selection reloads the private head once.
+If the observation fails, use **Check for updates** before starting again. Session retirement ends the visit. Only the separate publish command can change the
 selection and the server rechecks its preconditions.
 
 ### Review changed references

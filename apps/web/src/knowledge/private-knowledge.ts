@@ -49,9 +49,9 @@ export type KnowledgePrivateFailure =
   | { state: 'denied'; status: 401 | 403 }
   | { state: 'invalid'; status: 400 | 422 }
   | { state: 'not-found'; status: 404 }
-  | { state: 'conflict'; status: 412; reason?: 'notebook_shared' }
+  | { state: 'conflict'; status: 412; reason?: 'notebook_shared'; deferObservation?: true }
   | { state: 'unavailable'; status: number }
-  | { state: 'uncertain' };
+  | { state: 'uncertain'; deferObservation?: true };
 
 export type KnowledgeNotebookReceipt = Readonly<{ notebookId: string; structureRevisionId: string }>;
 export type KnowledgeDocumentReceipt = Readonly<{

@@ -471,6 +471,7 @@ export const LongBlockComparison: Story = {
     await expect(canvas.getByRole('region', { name: m.knowledge_private_your_draft() })).toBeVisible();
   },
 };
+export const SavingOverANewHead: Story = { args: { scenario: 'ConflictedDraft' } };
 export const ConflictedDraft: Story = {
   args: { scenario: 'ConflictedDraft' },
   play: async ({ canvasElement }) => {
@@ -479,7 +480,6 @@ export const ConflictedDraft: Story = {
     await userEvent.clear(title);
     await userEvent.type(title, 'My retained interpretation of the scene');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_reread() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_history_compare_heads() }));
     await expect(await canvas.findByText(m.knowledge_history_local_draft())).toBeVisible();
     await expect(title).toHaveValue('My retained interpretation of the scene');

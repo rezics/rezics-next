@@ -221,7 +221,8 @@ Only a clean editor can accept the reviewed changes. A save remains a separate d
 Decision: Web reviews only a captured saved current head before explicit single-document publication or update;
 withdrawal reviews the observed current publication identity. Confirmation freezes the document, expected head,
 expected publication, selected revision and prepared-session credential with one idempotency key. A changed private
-observation retires confirmation; conflict requires reread and fresh review while retaining the draft. Uncertain
+observation retires confirmation. A conflict or missing reply triggers one private read at the same address
+when the service has not requested a wait. Keep the draft and require fresh review after a conflict. Uncertain
 commands permit explicit exact replay only, and a matching read never acknowledges them. Native receipts, private
 current-head readback and independently admitted public reading remain separate. Acknowledged live and exact links
 retain the selected revision through later private saves and retire on withdrawal or changed publication identity.

@@ -733,8 +733,6 @@ test('two editors resolve a stale-head save only after exact comparison, explici
     await first.click(first.button('Save revision'));
     await first.findText(english.knowledge_private_readback_confirmed);
     await second.click(second.button('Save revision'));
-    await second.findText(english.knowledge_private_conflict);
-    await second.click(second.button('Read current version again'));
     await second.findText(english.knowledge_private_review_current_head);
     await second.click(second.button('Compare saved base and current head'));
     await second.findText('This is your retained local writing, not a saved revision.');

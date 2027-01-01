@@ -1,3 +1,4 @@
+import { readWithin } from '../kernel/read-deadline';
 import { PublicationComparison } from './publication-comparison';
 import { PublicationSubjects } from './publication-subjects';
 import type { KnowledgeReadRequest, KnowledgeReadState } from './public-read';
@@ -428,6 +429,7 @@ export function KnowledgePublicationPanel({
         setReceipt(null);
         setReadState('idle');
         setNeedsRead(true);
+        if (result.state === 'conflict' && !result.deferObservation) void reread();
       }
       return;
     }
@@ -457,12 +459,24 @@ export function KnowledgePublicationPanel({
     setReadState('preparing');
     setReview(null);
     try {
-      const result = await operations.read(
-        { notebookId: head.notebookId, documentId: head.documentId },
-        { viewer: binding.viewer, csrfToken: binding.csrfToken },
+      const result = await readWithin(
+        () =>
+          operations.read(
+            { notebookId: head.notebookId, documentId: head.documentId },
+            { viewer: binding.viewer, csrfToken: binding.csrfToken },
+          ),
+        undefined,
+        20_000,
       );
       if (!active.current || sequence !== readSequence.current) return;
-      if (result.state === 'ready' && result.viewer === binding.viewer && result.csrfToken === binding.csrfToken) {
+      if (
+        result.state === 'ready' &&
+        result.viewer === binding.viewer &&
+        result.csrfToken === binding.csrfToken &&
+        result.head.accountId === binding.viewer &&
+        result.head.documentId === head.documentId &&
+        result.head.notebookId === head.notebookId
+      ) {
         // A replay can acknowledge an older selection even when the private observation did not change.
         setReceipt((previous) =>
           previous && previous.value.publicationId === result.head.publicationId
@@ -540,6 +554,9 @@ export function KnowledgePublicationPanel({
           setNeedsRead(true);
           setReadState('idle');
         }
+        if ((result.state === 'conflict' || result.state === 'uncertain') && !result.deferObservation) {
+          void reread();
+        }
         if (result.state === 'not-found') {
           setIntent(null);
           intentRef.current = null;
@@ -551,7 +568,10 @@ export function KnowledgePublicationPanel({
         }
       }
     } catch {
-      if (active.current) setState('uncertain');
+      if (active.current) {
+        setState('uncertain');
+        void reread();
+      }
     } finally {
       commandBusy.current = false;
     }
@@ -619,22 +639,38 @@ export function KnowledgePublicationPanel({
             : m.knowledge_publication_acknowledged({}, options)
           : null;
   const readMessage =
-    readState === 'preview-denied'
-      ? m.knowledge_publication_preview_denied({}, options)
-      : readState === 'preparing'
-        ? m.knowledge_private_readback({}, options)
-        : readState === 'observed' && currentReceipt?.publicationId
-          ? m.knowledge_publication_observed({}, options)
-          : readState === 'changed'
-            ? m.knowledge_publication_changed({}, options)
-            : readState === 'unchanged'
-              ? m.knowledge_publication_unchanged({}, options)
-              : readState === 'unavailable'
-                ? m.knowledge_publication_check_failed({}, options)
-                : ['not-found', 'denied'].includes(readState)
-                  ? failureText(readState)
-                  : null;
+    intent && (readState === 'changed' || readState === 'unchanged')
+      ? head.publicationId
+        ? m.knowledge_workspace_publication_selected({}, options)
+        : m.knowledge_publication_no_selection({}, options)
+      : readState === 'preview-denied'
+        ? m.knowledge_publication_preview_denied({}, options)
+        : readState === 'preparing'
+          ? m.knowledge_private_readback({}, options)
+          : readState === 'observed' && currentReceipt?.publicationId
+            ? m.knowledge_publication_observed({}, options)
+            : readState === 'changed'
+              ? m.knowledge_publication_changed({}, options)
+              : readState === 'unchanged'
+                ? m.knowledge_publication_unchanged({}, options)
+                : readState === 'unavailable'
+                  ? m.knowledge_publication_check_failed({}, options)
+                  : ['not-found', 'denied'].includes(readState)
+                    ? failureText(readState)
+                    : null;
   const readFailed = ['preview-denied', 'unavailable', 'not-found', 'denied'].includes(readState);
+  const showCheck = needsRead || !!currentReview || currentPreview === 'loading' || (!!intent && readState === 'idle');
+  const check = !reading && state !== 'pending' && (
+    <Button
+      type="button"
+      variant="outline"
+      className={control}
+      disabled={blocked}
+      onClick={(event) => void reread(undefined, event)}
+    >
+      {m.knowledge_publication_reread({}, options)}
+    </Button>
+  );
   return (
     <section
       id="knowledge-publication"
@@ -774,6 +810,7 @@ export function KnowledgePublicationPanel({
             value={head.publicationId}
           />
         </dl>
+        {!showCheck && check}
       </KnowledgeDetails>
       <div className="flex min-w-0 flex-wrap gap-3">
         <Button
@@ -796,15 +833,7 @@ export function KnowledgePublicationPanel({
             {m.knowledge_publication_withdraw_review({}, options)}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={reading || state === 'pending' || blocked}
-          onClick={(event) => void reread(undefined, event)}
-        >
-          {m.knowledge_publication_reread({}, options)}
-        </Button>
+        {showCheck && check}
       </div>
       {admission === 'available' && previewAdmission !== 'available' ? (
         <p role="status">
@@ -887,6 +916,7 @@ export function KnowledgePublicationPanel({
                 if (comparisonButton.current) presentWhileFocused(comparisonButton.current, 'read', null);
                 setNeedsRead(true);
                 setReadState(reason === 'denied' ? 'preview-denied' : reason);
+                if (reason === 'changed') void reread();
               }}
             />
           ) : (

@@ -705,8 +705,8 @@ all old branch callbacks and pending responses.
 
 An admitted outline row opens the existing private creation page with its exact notebook, document, placement and
 supplying structure revision. The creation page rereads the current owner-visible parent and requires destination
-review. A structure conflict preserves the draft and requires an explicit reread of the same parent and renewed
-review before another create. Placement depth and the current create admission bound which rows expose the action.
+review. A structure conflict preserves the draft, reads that same parent once and requires renewed
+placement approval before another create. Placement depth and the current create admission bound which rows expose the action.
 
 The standalone notebook offers rename and trash after current session and operation admission. Rename explicitly
 reads the current metadata revision, holds the proposed title and exact command key through uncertain outcomes,

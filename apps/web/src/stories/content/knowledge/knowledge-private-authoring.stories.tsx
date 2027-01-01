@@ -313,8 +313,7 @@ export const StructureChanged: Story = {
     await userEvent.clear(title);
     await userEvent.type(title, 'Retained after conflict');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_conflict());
-    await expect(canvas.getByText(m.knowledge_private_structure_changed())).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_private_structure_changed())).toBeVisible();
     await expect(title).toHaveValue('Retained after conflict');
     await waitFor(() => expect(canvas.getByRole('button', { name: m.knowledge_private_place_here() })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_place_here() }));

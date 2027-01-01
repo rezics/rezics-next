@@ -69,7 +69,7 @@ separately. Recheck the list after changing the draft.
 
 ## When another writer saves first
 
-If **Save revision** reports that the saved version changed, use **Read current version again**.
+If **Save revision** finds a newer version, the editor loads it once. Use **Read current version again** if that read fails.
 Read the current note beside your retained draft. **Keep editing my draft** keeps every word of
 your draft, including old text you never touched. Saving it can undo another writer’s changes.
 

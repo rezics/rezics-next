@@ -63,7 +63,11 @@ export function PublicationComparison({
         if (attempt !== sequence) return;
         if (saved.state !== 'ready')
           return fail(
-            saved.state === 'not-found' ? 'unavailable' : saved.state === 'conflict' ? 'changed' : saved.state,
+            saved.state === 'not-found' || saved.deferObservation
+              ? 'unavailable'
+              : saved.state === 'conflict'
+                ? 'changed'
+                : saved.state,
           );
         const candidate = saved.preview.document;
         if (

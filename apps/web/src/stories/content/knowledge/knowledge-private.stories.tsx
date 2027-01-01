@@ -495,9 +495,8 @@ export const ConflictRetainsDraft: Story = {
     await userEvent.clear(title);
     await userEvent.type(title, 'My retained draft');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_conflict());
+    await expect(await canvas.findByText(m.knowledge_private_conflict())).toBeVisible();
     await expect(title).toHaveValue('My retained draft');
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
     await expect(await canvas.findByText(m.knowledge_private_unavailable())).toBeVisible();
     await expect(canvas.queryByText('Other private note')).not.toBeInTheDocument();
     await expect(

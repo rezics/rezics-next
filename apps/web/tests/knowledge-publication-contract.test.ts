@@ -84,7 +84,14 @@ test('publication HTTP failures preserve conflict and unknown outcomes; malforme
       command,
     );
     expect(result.state).toBe(state);
+    if (status === 503) expect(result).toEqual({ state: 'uncertain', deferObservation: true });
   }
+  expect(
+    await selectKnowledgePublication(
+      boundary(() => Response.json({}, { status: 412, headers: { 'Retry-After': '12' } })),
+      command,
+    ),
+  ).toEqual({ state: 'conflict', status: 412, deferObservation: true });
   for (const response of [
     {},
     { documentId, publicationId },
