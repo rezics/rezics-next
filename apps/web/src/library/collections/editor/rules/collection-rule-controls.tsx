@@ -26,6 +26,8 @@ export function CollectionRuleControls({
   pending,
   conflict,
   uncertain = false,
+  comparing = false,
+  reading = false,
   hasFilter,
   savedId,
   resultsHref,
@@ -37,6 +39,8 @@ export function CollectionRuleControls({
   pending: boolean;
   conflict: boolean;
   uncertain?: boolean;
+  comparing?: boolean;
+  reading?: boolean;
   hasFilter: boolean;
   savedId: string | null;
   resultsHref?: string | undefined;
@@ -53,19 +57,21 @@ export function CollectionRuleControls({
       )}
       {!savedId && (
         <Button type="submit" className="ui-control" aria-busy={pending} disabled={pending || conflict || !hasFilter}>
-          {pending
-            ? m.library_collection_save_pending()
-            : uncertain
-              ? creating
-                ? m.library_rule_retry_create_original()
-                : m.library_rule_retry_save_original()
-              : creating
-                ? navigateAfterSave
-                  ? m.library_rule_create_and_view_results()
-                  : m.library_collection_create()
-                : navigateAfterSave
-                  ? m.library_rule_save_and_view_results()
-                  : m.library_collection_save()}
+          {reading
+            ? m.library_rule_results_loading()
+            : pending
+              ? m.library_collection_save_pending()
+              : uncertain
+                ? creating
+                  ? m.library_rule_retry_create_original()
+                  : m.library_rule_retry_save_original()
+                : creating
+                  ? navigateAfterSave
+                    ? m.library_rule_create_and_view_results()
+                    : m.library_collection_create()
+                  : navigateAfterSave
+                    ? m.library_rule_save_and_view_results()
+                    : m.library_collection_save()}
         </Button>
       )}
       {preview}
@@ -76,7 +82,7 @@ export function CollectionRuleControls({
         >
           {m.library_rule_edit()}
         </a>
-      ) : !conflict && !uncertain && !savedId ? (
+      ) : !conflict && (!uncertain || comparing) && !savedId ? (
         <Button
           type="button"
           variant="ghost"

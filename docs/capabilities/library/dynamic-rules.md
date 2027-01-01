@@ -103,7 +103,11 @@ Saved-rule drafts compare exact title, description and filter structure (includi
 or confirmed-save baseline. Stay preserves the draft; Leave discards local edits without cancelling an original
 pending command. Navigation and supported unload warn even for an unresolved save; label-choice search and editor
 focus do not count as edits. Reload preserves that baseline and draft, and uncertain retries retain their exact
-sender, credential, request and key. Confirmed saves and authority retirement clear navigation protection.
+sender, credential, request and key. A conflict or missing reply for an existing rule opens one
+current-version comparison under the same owner and address. A read never acknowledges a save.
+A conflict requires a fresh Save. An unresolved attempt keeps its exact retry, including after
+comparison. Creation has no known destination until it succeeds. Confirmed saves and authority
+retirement clear navigation protection.
 
 Decision: the rule editor's primary submit is the explicit “Save and view results” choice. After native confirmation it
 returns to that saved identity's first results page and reads the admitted current rule; the separate results link is
