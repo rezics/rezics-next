@@ -19,6 +19,7 @@ export const SeveralDays = {
 };
 export const Empty = example(async () => ({
   kind: 'ready',
+  viewer: 'a'.repeat(43),
   accountId: storyAccount,
   events: [],
   revision: null,
@@ -31,6 +32,7 @@ export const Restricted = example(async () => ({ kind: 'denied' }));
 // In America/New_York both events read 01:30, an hour apart.
 export const ClockChange = example(async () => ({
   kind: 'ready',
+  viewer: 'a'.repeat(43),
   accountId: 'example-account-' + 'x'.repeat(100),
   revision: 'a9ee8240-dfa8-4d41-869b-cb7748bc6159',
   unreviewed: true,

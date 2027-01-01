@@ -2601,6 +2601,31 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return { proof, id: proofSources.get(proof)!.id };
   }
 
+  // A follow-up read must still belong to the session that supplied the original page.
+  // The tag can only narrow an independently authenticated read. It carries no authority.
+  function privateReadViewer(
+    page: 'activity' | 'sharing',
+    { id, proof }: Awaited<ReturnType<typeof interactiveViewer>>,
+    expected: unknown,
+  ) {
+    const tag = createHmac('sha256', options.secret)
+      .update(
+        JSON.stringify([
+          'private-read-viewer-v1',
+          options.issuer,
+          page,
+          id,
+          proof.account_id,
+          proof.authn_epoch,
+          proof.client_id,
+          proof.scope,
+        ]),
+      )
+      .digest('base64url');
+    if (expected !== undefined && expected !== tag) throw new Denied(409);
+    return tag;
+  }
+
   async function registerWebClient(
     clientId: typeof WEBSITE_CLIENT_ID | typeof VAULT_WEB_CLIENT_ID,
     registration: WebsiteClientRegistration,
@@ -3861,14 +3886,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             fields(
               body,
               body.action === 'list'
-                ? ['action', 'after']
+                ? ['action', 'after', 'viewer']
                 : body.action === 'check'
-                  ? ['action', 'account_id', 'client_id']
+                  ? ['action', 'account_id', 'client_id', 'viewer']
                   : ['action', 'account_id', 'client_id', 'revision', 'retain'],
             );
+            const tag =
+              body.action === 'list' || body.action === 'check'
+                ? privateReadViewer('sharing', viewer, body.viewer)
+                : null;
             const result = await connect.sharing(viewer, body);
             await recheck();
-            return respond(result);
+            return respond(tag ? { ...result, viewer: tag } : result);
           }
           const decision = path === '/connect/decision';
           fields(body, decision ? ['query', 'review', 'until', 'allow', 'claims'] : ['query']);
@@ -3929,14 +3958,21 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           }
           fields(
             body,
-            exportRead ? ['account_id', 'category', 'cursor'] : activityReview ? ['account_id', 'revision'] : [],
+            exportRead
+              ? ['account_id', 'category', 'cursor']
+              : activityReview
+                ? ['account_id', 'revision']
+                : ['viewer'],
           );
           return respond(
             await readSecurityInventory<Record<string, unknown>>({ headers: request.headers }, async (binding) => {
               const viewer = await interactiveViewer(request.headers);
               if (viewer.id !== binding.sessionId || viewer.proof.account_id !== binding.accountId) throw new Denied();
               if (exportRead) return accountData(database, inventory, scopeLimit, binding, body, trustedNowSeconds);
-              if (!activityReview) return securityActivity(database, binding.accountId);
+              if (!activityReview) {
+                const tag = privateReadViewer('activity', viewer, body.viewer);
+                return { ...(await securityActivity(database, binding.accountId)), viewer: tag };
+              }
               if (body.account_id !== binding.accountId) throw new Denied(409);
               if (
                 typeof body.revision !== 'string' ||

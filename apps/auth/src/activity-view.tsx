@@ -59,13 +59,14 @@ const login = '/login?return_to=%2Factivity';
 export function SecurityActivity({ source, review }: { source?: ActivitySource; review?: ActivityReview }) {
   const locale = useInterfaceLocale();
   const t = activityMessages(locale);
-  const { view, pending, reload, markReviewed } = useActivity(source, review);
-  const reviewStarted = useRef(false);
+  const { view, pending, reload, markReviewed, uncertain } = useActivity(source, review);
+  const reviewStarted = useRef<Element | null>(null);
   const feedback = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (pending || !reviewStarted.current) return;
-    reviewStarted.current = false;
-    feedback.current?.focus();
+    const origin = reviewStarted.current;
+    reviewStarted.current = null;
+    if (document.activeElement === origin || document.activeElement === document.body) feedback.current?.focus();
   }, [pending, view]);
   const requiresSignIn = view.kind === 'signedOut' || view.kind === 'denied';
   return (
@@ -140,12 +141,23 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                 </div>
               ) : view.kind === 'ready' ? (
                 <div key={view.accountId} className="grid gap-3">
+                  {uncertain ? (
+                    <AuthNotice role="status" ref={feedback} className={authFocusClass} tabIndex={-1}>
+                      {t.earlier}
+                    </AuthNotice>
+                  ) : null}
                   <PermissionAccount account={{ accountId: view.accountId, email: null }} />
                   <p className="text-sm text-muted-foreground">{t.description}</p>
                   {view.events.length ? (
                     <>
                       {view.unreviewed ? (
-                        <AuthNotice role="status" id="activity-review-status" className="font-medium">
+                        <AuthNotice
+                          role="status"
+                          id="activity-review-status"
+                          ref={uncertain ? null : feedback}
+                          tabIndex={-1}
+                          className={authFocusClass + ' font-medium'}
+                        >
                           {t.unreviewed}
                         </AuthNotice>
                       ) : null}
@@ -157,7 +169,7 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                           disabled={pending !== null}
                           aria-busy={pending === 'review'}
                           onClick={() => {
-                            reviewStarted.current = true;
+                            reviewStarted.current = document.activeElement;
                             void markReviewed();
                           }}
                         >
@@ -166,7 +178,7 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                       ) : (
                         <AuthNotice
                           role="status"
-                          ref={feedback}
+                          ref={uncertain ? null : feedback}
                           tabIndex={-1}
                           className={authFocusClass + ' flex items-center gap-2 font-medium'}
                         >

@@ -157,13 +157,14 @@ No local download can be recalled by REZICS.
 Account and Security open `/activity`. An interactive human session can see up to 20 recent events
 for their signed-in account grouped by local day. Follow the links to check devices and connections,
 change a password or open recovery. No entry makes a risk or device-identity claim. Sign-in can return
-to the fixed activity page. One private `POST /security-activity` with an empty object on entry, manual
-refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
+to the fixed activity page. One private `POST /security-activity` on entry, manual refresh or persisted return waits at most five seconds for a complete 4 KiB response. Leaving retires
 private rows and in-flight callbacks. Malformed or unavailable history never renders as no activity.
 
 The activity response identifies the account by ID alone. Check its short reference above the events.
 Focus it to inspect the full ID. Only **Mark reviewed** sends a private `POST /security-activity/review`
 for the exact account and revision.
-Looking at the page never clears the alert. A changed account or event history requires another read. A lost
-response may mean the review was recorded. Reload to see the current state. Marking a history reviewed
+Looking at the page never clears the alert. After a changed revision or lost response, the page reads
+the current status once using the [original viewer tag](../../services/auth/private-reads.md#recent-security-activity).
+New events require a new decision. A cached return also checks this tag. A changed session hides all events
+until a deliberate reload. A denial or wait instruction sends no automatic follow-up. Marking a history reviewed
 leaves the events available and has no effect on sessions, app connections or credentials.

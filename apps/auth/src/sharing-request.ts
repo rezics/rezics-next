@@ -14,7 +14,7 @@ export type SharingGrant = {
   expires_at: string;
   revision: string;
 };
-export type SharingPage = { account_id: string; grants: SharingGrant[]; next: string | null };
+export type SharingPage = { account_id: string; viewer: string; grants: SharingGrant[]; next: string | null };
 export type SharingChange = {
   action: 'revoke';
   account_id: string;
@@ -23,7 +23,10 @@ export type SharingChange = {
   retain: DeveloperClaim[];
 };
 export type SharingTarget = { client_id: string; account_id: string };
-export type SharingRequest = { action: 'list'; after?: string } | ({ action: 'check' } & SharingTarget) | SharingChange;
+export type SharingRequest =
+  | { action: 'list'; after?: string; viewer?: string }
+  | ({ action: 'check'; viewer?: string } & SharingTarget)
+  | SharingChange;
 export type SharingTransport = (request: SharingRequest, signal: AbortSignal) => Promise<BoundedAuthPostResult>;
 export const postSharing: SharingTransport = (request, signal) =>
   authPostBounded('/connect/sharing', request, request.action === 'revoke' ? 1024 : 16 * 1024, signal);
@@ -34,8 +37,9 @@ function record(value: unknown, size: number): value is Record<string, unknown> 
 }
 
 function parsePage(body: unknown, after?: string): SharingPage | null {
-  if (!record(body, 3)) return null;
-  const { account_id, grants, next } = body;
+  if (!record(body, 4)) return null;
+  const { account_id, viewer, grants, next } = body;
+  if (typeof viewer !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(viewer)) return null;
   if (!registrationAccountId(account_id) || !account_id.trim() || !Array.isArray(grants) || grants.length > 20)
     return null;
   let previous = after ?? '';
@@ -63,11 +67,16 @@ function parsePage(body: unknown, after?: string): SharingPage | null {
     previous = client_id;
   }
   if (next !== null && (typeof next !== 'string' || rows.length !== 20 || next !== previous)) return null;
-  return { account_id, grants: rows, next };
+  return { account_id, viewer, grants: rows, next };
 }
 
-export async function checkSharing(transport: SharingTransport, signal: AbortSignal, target: SharingTarget) {
-  const response = await transport({ action: 'check', ...target }, signal);
+export async function checkSharing(
+  transport: SharingTransport,
+  signal: AbortSignal,
+  target: SharingTarget,
+  viewer?: string,
+) {
+  const response = await transport({ action: 'check', ...target, ...(viewer ? { viewer } : {}) }, signal);
   if (!response.ok) {
     if (response.status === 409) return 'stale' as const;
     if (response.status === 401) return 'signedOut' as const;
@@ -75,14 +84,23 @@ export async function checkSharing(transport: SharingTransport, signal: AbortSig
     return 'unavailable' as const;
   }
   const { body } = response;
-  if (!record(body, 3) || body.account_id !== target.account_id || body.client_id !== target.client_id)
+  if (!record(body, 4) || body.account_id !== target.account_id || body.client_id !== target.client_id)
     return 'unavailable' as const;
-  const page = parsePage({ account_id: body.account_id, grants: body.grant === null ? [] : [body.grant], next: null });
+  const page = parsePage({
+    account_id: body.account_id,
+    viewer: body.viewer,
+    grants: body.grant === null ? [] : [body.grant],
+    next: null,
+  });
   return page && page.grants.every((grant) => grant.client_id === target.client_id) ? page : ('unavailable' as const);
 }
 
-export async function listSharing(transport: SharingTransport, signal: AbortSignal, after?: string) {
-  const response = await transport(after ? { action: 'list', after } : { action: 'list' }, signal);
+export async function listSharing(transport: SharingTransport, signal: AbortSignal, after?: string, viewer?: string) {
+  const response = await transport(
+    { action: 'list', ...(after ? { after } : {}), ...(viewer ? { viewer } : {}) },
+    signal,
+  );
+  if (!response.ok && response.status === 409) return 'stale' as const;
   if (response.ok) return parsePage(response.body, after) ?? ('unavailable' as const);
   if (response.status === 401) return 'signedOut' as const;
   if (response.status === 403) return 'denied' as const;
@@ -92,9 +110,10 @@ export async function listSharing(transport: SharingTransport, signal: AbortSign
 export async function stopSharing(transport: SharingTransport, signal: AbortSignal, change: SharingChange) {
   const response = await transport(change, signal);
   if (!response.ok) {
-    if (response.status === 409) return 'stale' as const;
     if (response.status === 401) return 'signedOut' as const;
     if (response.status === 403) return 'denied' as const;
+    if (response.retryAfter || response.status === 429) return 'hold' as const;
+    if (response.status === 409) return 'stale' as const;
     return 'unconfirmed' as const;
   }
   const { body } = response;
