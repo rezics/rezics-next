@@ -1,6 +1,7 @@
 import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 
@@ -14,6 +15,9 @@ export function SearchProgress({
   describedBy,
   read,
   onStop,
+  canRead,
+  buttonRef,
+  target,
   limit,
   delay = 150,
   suspended = false,
@@ -26,6 +30,9 @@ export function SearchProgress({
   describedBy?: string | undefined;
   read: () => void;
   onStop?: () => void;
+  canRead?: () => boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+  target?: HTMLElement | null;
   limit: number;
   delay?: number | ((checks: number) => number);
   suspended?: boolean;
@@ -42,15 +49,17 @@ export function SearchProgress({
   const remaining = useMemo(() => (retryAt ? Math.max(0, retryAt - Date.now()) : 0), [retryAt, receipt]);
   const wait = Math.max(remaining, typeof delay === 'number' ? delay : delay(checks.count));
   useVisibleRead(receipt, watching && !pending && !suspended ? wait : null, () => {
+    if (canRead && !canRead()) return;
     setChecks({ ...checks, count: checks.count + 1, sent: receipt });
     read();
   });
   const options: { locale: (typeof locales)[number] } | undefined =
     locale === undefined ? undefined : { locale: locales.find((tag) => tag === locale) ?? 'en' };
-  return (
+  const controls = (
     <>
       {watching && progress}
       <Button
+        ref={buttonRef}
         type="button"
         variant="outline"
         aria-describedby={describedBy}
@@ -64,4 +73,5 @@ export function SearchProgress({
       </Button>
     </>
   );
+  return target ? createPortal(controls, target) : controls;
 }

@@ -78,6 +78,7 @@ export type SearchResultsRegionProps = {
   continuationAllowed?: boolean;
   invalid?: boolean;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
+  optionProgress?: ReactNode;
   onCheckSpelling?: (() => void) | undefined;
   retryState?: SearchLoaderDeps | undefined;
   recoveryOwnerKey?: string | undefined;
@@ -189,6 +190,7 @@ export function SearchResultsRegion({
   continuationAllowed = true,
   invalid = false,
   onRetry,
+  optionProgress,
   onCheckSpelling,
   retryState = data?.queryState,
   recoveryOwnerKey,
@@ -528,6 +530,7 @@ export function SearchResultsRegion({
           {m.search_stale_cursor_restarted({}, options)}
         </p>
       )}
+      {optionProgress}
       {data?.facetRetry && (
         <p role="status" className="text-sm text-muted-foreground">
           {data.facetIndexNotReady

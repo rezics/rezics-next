@@ -125,6 +125,16 @@ export const Unavailable: Story = {
 export const Refused: Story = {
   render: () => <Example state={{ status: 'refused', httpStatus: 403, code: 'platform_closed' }} />,
 };
+export const PreparingThenReady: Story = {
+  render: () => <Example state={{ status: 'preparing', httpStatus: 202, retryAt: Date.now() + 1000 }} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeEnabled();
+    await expect(
+      await canvas.findByRole('button', { name: m.refinement_more_values() }, { timeout: 5000 }),
+    ).toBeEnabled();
+  },
+};
 export const Preparing: Story = {
   render: () => <Example state={{ status: 'preparing', httpStatus: 503, code: 'index_not_ready' }} />,
 };

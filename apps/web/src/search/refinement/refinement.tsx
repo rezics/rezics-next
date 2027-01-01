@@ -27,14 +27,15 @@ import {
   type RangeDraft,
   type RangeDraftState,
 } from './range-draft';
-import { type FacetPage, type FacetState, type RequestedFacet } from './request';
+import { preparationDelay, SearchProgress } from '../search-window/progress';
+import { facetPreparing, type FacetPage, type FacetState, type RequestedFacet } from './request';
 import { RESOURCE_LANGUAGE_PROPERTY } from '../language-refinement';
 import { languageDisplayName } from '../language-display-name';
 import { bookKeywords } from '../book-criteria-model';
 
 export type { RefinementData } from './model';
 
-/** Native refusal, restart and Retry-After block every entry; expiry only admits an explicit recovery. */
+/** Every recovery, including an automatic preparation check, must pass the original deadline. */
 function admitFacetRead(state: FacetState | undefined, recovery: boolean, now = Date.now()): boolean {
   if (!state || state.status === 'ready') return true;
   if (state.status === 'refused' || state.status === 'withheld') return false;
@@ -79,6 +80,7 @@ type RefinementProps = {
   onRangeDraftChange?: (property: string, draft: RangeDraft) => void;
   deferNavigation?: boolean;
   perPropertyState?: boolean;
+  initialChecking?: boolean;
   onConditionsChange?: (conditions: RefinementConditions) => void;
   onValueSelectionChange?: (
     property: string,
@@ -139,6 +141,7 @@ function RefinementInstance({
   onRangeDraftChange,
   deferNavigation = false,
   perPropertyState = false,
+  initialChecking = false,
   onConditionsChange,
   onValueSelectionChange,
   selectedLabels = {},
@@ -203,7 +206,9 @@ function RefinementInstance({
   const loadControls = useRef(new Map<string, HTMLElement>());
   const statusRegion = useRef<HTMLElement | null>(null);
   const recoveryAction = useRef<HTMLElement | null>(null);
-  const waiting = useRetryWait(state && state.status !== 'ready' ? state.retryAt : undefined);
+  const collection = conditions.resourceScope?.kind === 'collection';
+  const checking = facetPreparing(state, collection);
+  const waiting = useRetryWait(!checking && state && state.status !== 'ready' ? state.retryAt : undefined);
   useEffect(
     () => () => {
       active.current?.abort();
@@ -418,11 +423,12 @@ function RefinementInstance({
         settleFocus(focusId);
       }
     } finally {
+      if (active.current === controller) active.current = null;
       if (!controller.signal.aborted && isCurrent()) setBusy(false);
     }
   }
 
-  function retryProperty(property: string, event: ReactMouseEvent<HTMLButtonElement>) {
+  function retryProperty(property: string, event?: ReactMouseEvent<HTMLButtonElement>) {
     const current = propertyState(property);
     if (!current || current.status === 'refused' || current.status === 'withheld') return;
     const attempt = current.status === 'restart' ? undefined : propertyReads.current.get(property);
@@ -435,10 +441,27 @@ function RefinementInstance({
         return next;
       });
     }
-    const focusId = bindFocus(event.currentTarget, property, attempt?.more ? 'more' : 'load');
+    const focusId = event && bindFocus(event.currentTarget, property, attempt?.more ? 'more' : 'load');
     void (attempt
       ? readRequested(attempt.facets, attempt.more, focusId, true)
       : read([property], undefined, focusId, true));
+  }
+
+  const canCheck = () => isCurrent() && !active.current;
+  function retryGroup(source?: HTMLButtonElement) {
+    if (!state) return;
+    const attempt = lastRead.current;
+    const restart = state.status === 'restart';
+    const more = restart ? undefined : attempt?.more;
+    const requested =
+      restart && attempt
+        ? attempt.facets.map(({ cursor: _cursor, ...facet }) => facet)
+        : (attempt?.facets ?? data.deferred ?? data.failedRequest);
+    if (restart) for (const { property } of requested ?? []) continuations.current.reset(property);
+    const property = more ?? requested?.[0]?.property ?? shown[0];
+    if (!property) return;
+    const id = source && bindFocus(source, property, more ? 'more' : 'load');
+    void (requested ? readRequested(requested, more, id, true) : read(shown, undefined, id, true));
   }
 
   // Only suggestions for a missing first page can be edited while the native options wait.
@@ -577,7 +600,7 @@ function RefinementInstance({
           </>
         )}
       {!resultChoices && picker}
-      {failed && (
+      {failed && !initialChecking && (
         <div
           ref={(node) => {
             statusRegion.current = node;
@@ -600,7 +623,18 @@ function RefinementInstance({
           {waiting && state.status !== 'refused' && state.status !== 'withheld' && (
             <p>{m.search_recovery_wait({}, options)}</p>
           )}
-          {state.status === 'restart' && !data.deferred ? (
+          {checking ? (
+            <SearchProgress
+              receipt={state}
+              locale={locale}
+              limit={12}
+              delay={preparationDelay}
+              retryAt={state.retryAt}
+              read={() => retryGroup()}
+              suspended={busy}
+              canRead={canCheck}
+            />
+          ) : state.status === 'restart' && !data.deferred ? (
             <a
               ref={(node) => {
                 recoveryAction.current = node;
@@ -622,18 +656,7 @@ function RefinementInstance({
                 size="sm"
                 disabled={busy || waiting}
                 onClick={(event) => {
-                  const attempt = lastRead.current;
-                  const restart = state.status === 'restart';
-                  const more = restart ? undefined : attempt?.more;
-                  const requested =
-                    restart && attempt
-                      ? attempt.facets.map(({ cursor: _cursor, ...facet }) => facet)
-                      : (attempt?.facets ?? data.deferred);
-                  if (restart) for (const { property } of requested ?? []) continuations.current.reset(property);
-                  const property = more ?? requested?.[0]?.property ?? shown[0];
-                  if (!property) return;
-                  const id = bindFocus(event.currentTarget, property, more ? 'more' : 'load');
-                  void (requested ? readRequested(requested, more, id, true) : read(shown, undefined, id, true));
+                  retryGroup(event.currentTarget);
                 }}
               >
                 {m.search_facet_retry({}, options)}
@@ -988,6 +1011,8 @@ function RefinementInstance({
                     state={currentState as Exclude<FacetState, { status: 'ready' }>}
                     locale={locale}
                     busy={busy}
+                    checking={facetPreparing(currentState, collection)}
+                    canCheck={canCheck}
                     onRetry={(event) => retryProperty(property, event)}
                     statusRef={(node) => {
                       if (node) statusRegion.current = node;
@@ -1358,18 +1383,22 @@ function PropertyFacetStatus({
   locale,
   busy,
   onRetry,
+  canCheck,
+  checking,
   statusRef,
   retryRef,
 }: {
   state: Exclude<FacetState, { status: 'ready' }>;
   locale: string;
   busy: boolean;
-  onRetry: (event: ReactMouseEvent<HTMLButtonElement>) => void;
+  onRetry: (event?: ReactMouseEvent<HTMLButtonElement>) => void;
+  canCheck: () => boolean;
+  checking: boolean;
   statusRef: (node: HTMLElement | null) => void;
   retryRef: (node: HTMLButtonElement | null) => void;
 }) {
   const options = { locale: locale as never };
-  const waiting = useRetryWait(state.retryAt);
+  const waiting = useRetryWait(checking ? undefined : state.retryAt);
   return (
     <div
       ref={statusRef}
@@ -1388,10 +1417,24 @@ function PropertyFacetStatus({
       {waiting && state.status !== 'refused' && state.status !== 'withheld' && (
         <p>{m.search_recovery_wait({}, options)}</p>
       )}
-      {state.status !== 'refused' && state.status !== 'withheld' && (
-        <Button ref={retryRef} type="button" variant="outline" size="sm" disabled={busy || waiting} onClick={onRetry}>
-          {m.search_facet_retry({}, options)}
-        </Button>
+      {checking ? (
+        <SearchProgress
+          receipt={state}
+          locale={locale}
+          limit={12}
+          delay={preparationDelay}
+          retryAt={state.retryAt}
+          read={onRetry}
+          suspended={busy}
+          canRead={canCheck}
+        />
+      ) : (
+        state.status !== 'refused' &&
+        state.status !== 'withheld' && (
+          <Button ref={retryRef} type="button" variant="outline" size="sm" disabled={busy || waiting} onClick={onRetry}>
+            {m.search_facet_retry({}, options)}
+          </Button>
+        )
       )}
     </div>
   );

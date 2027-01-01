@@ -414,9 +414,7 @@ describe('Search Concept conditions', () => {
       const url = new URL(String(input), 'https://search.test');
       if (url.searchParams.has('q')) {
         queryReads += 1;
-        return queryReads === 1
-          ? Response.json({ code: 'index_not_ready' }, { status: 503, headers: { 'retry-after': '1' } })
-          : suggestionPage();
+        return queryReads === 1 ? Response.json({ code: 'index_not_ready' }, { status: 503 }) : suggestionPage();
       }
       referenceReads += 1;
       return referenceReads === 1

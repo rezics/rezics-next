@@ -807,8 +807,8 @@ export function discoveryFailure(status: number, error: unknown): Failure {
   const code = problemCode(error);
   if (status === 409) return { status: 'restart' };
   if (code === 'platform_closed') return { status: 'closed' };
-  if (code === 'index_not_ready' || code === 'semantic_not_ready') return { status: 'not-ready' };
-  if (status === 202 || code === 'preparing') return { status: 'preparing' };
+  if (status === 503 && (code === 'index_not_ready' || code === 'semantic_not_ready')) return { status: 'not-ready' };
+  if (status === 202 || (status === 503 && code === 'preparing')) return { status: 'preparing' };
   if (status === 401 || status === 403) return { status: 'denied' };
   if (status === 422) return { status: 'unsupported' };
   if (status === 400) return { status: 'invalid' };

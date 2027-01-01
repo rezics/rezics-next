@@ -20,9 +20,7 @@ function enter(context: PageStoryContext) {
 const prepareBeaconSearch = () => prepareAssetSearch({ includeBeacon: true });
 const preparePendingSearch = () => prepareAssetSearch({ indexNotReady: true });
 function browse(prepareFixture: typeof prepareAssetSearch, path = '/discover') {
-  return (
-    <PageStory prepareSessionOnEntry path={path} prepareFixture={prepareFixture} onReady={enter} />
-  );
+  return <PageStory prepareSessionOnEntry path={path} prepareFixture={prepareFixture} onReady={enter} />;
 }
 
 const meta = {
@@ -53,12 +51,23 @@ export const ModelIndexUnavailable: Story = {
         filters.getByRole('link', { name: (name) => name.includes(label) }).getAttribute('href')!,
         location.origin,
       ).searchParams;
-    await expect([...without(m.asset_search_scope())]).toEqual([['f.rezics:assetKind', 'model']]);
+    await userEvent.click(canvas.getByRole('button', { name: m.search_collection_check_stop() }));
+    const scope = canvas.getByRole('button', { name: m.asset_search_scope() });
+    await userEvent.click(scope);
+    const removeTypes = await within(scope.ownerDocument.body).findByRole('link', {
+      name: m.search_empty_remove_type({ type: m.asset_search_scope() }),
+    });
+    await expect([...new URL(removeTypes.getAttribute('href')!, location.origin).searchParams]).toEqual([
+      ['f.rezics:assetKind', 'model'],
+    ]);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(scope).toHaveFocus());
     await expect(without(m.rw_catalogue_code_model()).getAll('f.type')).toEqual(types.type.in);
     await expect(without(m.rw_catalogue_code_model()).has('f.rezics:assetKind')).toBe(false);
     await expect(canvas.queryByRole('button', { name: m.asset_search_models() })).toBeNull();
     await expect(canvas.queryByRole('link', { name: 'North Quay lantern' })).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.search_collection_check_start() }));
+    await expect(await canvas.findByRole('link', { name: 'North Quay lantern' }, { timeout: 6000 })).toBeVisible();
   },
 };
 
@@ -121,13 +130,21 @@ export const SheetWhilePreparing: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     await openStoryFilters(canvasElement);
+    const advanced = await waitFor(() =>
+      page.queryByRole('checkbox', { name: m.asset_search_packed() })
+        ? undefined
+        : page.getByRole('button', { name: m.search_advanced_filters(), pressed: false }),
+    );
+    if (advanced) await userEvent.click(advanced);
     await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
     await expect(page.getByLabelText(m.asset_search_edge())).toBeVisible();
     await userEvent.click(page.getByRole('checkbox', { name: 'PNG' }));
     await expect(page.getByRole('checkbox', { name: 'PNG' })).toBeChecked();
     // These sheets disclose no licence. The lantern's licence belongs to another search.
     await expect(page.queryByRole('checkbox', { name: 'CC-BY-4.0' })).toBeNull();
-    await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+    await waitFor(() => expect(page.queryByText(m.search_choices_from_results())).toBeNull(), { timeout: 6000 });
+    await expect(page.getByRole('checkbox', { name: 'PNG' })).toBeChecked();
+    await expect(page.getByLabelText(m.asset_search_edge())).toBeVisible();
   },
 };
 

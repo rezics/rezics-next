@@ -216,7 +216,7 @@ for a single model or sprite kind. If value options are still preparing or tempo
 keep triangle limits or a square grid editable when every selected type supports the released
 fields and units. In ready public Global results, offer the exact format and licence codes
 shown on this page when the same types support them and the released filter admits them.
-Label their source and leave the manual retry in place. These suggestions describe the visible
+Label their source and retain the current recovery control. These suggestions describe the visible
 page only. They never supply a native facet page, cursor, selected name or permission.
 
 Use one Filters draft. When options recover, retain each selected operand once, even if the
@@ -269,8 +269,10 @@ More replaces the ten-value window. Pending or failed reads retain the accepted 
 property keeps [recent tokens and a checkpoint](visited-pages.ts) for cycle detection while
 its native cursor can advance. Refusal, restart or an outstanding
 Retry-After blocks native reads from picker, Load, More and Retry alike. Keep local narrowing and
-shown-set changes available. When the delay expires only explicit Retry resumes failed facets
-at their cursor. A new query starts a fresh traversal.
+shown-set changes available. Resume a 202 or a named index or source preparation with a delay
+at its original cursor for up to 12 visible checks. One initial request serves both filter layouts.
+A Collection index still needs its own progress signal. Other failures retain explicit Retry.
+A new query starts a fresh traversal.
 
 After activation, retain a surviving enabled control. Otherwise focus Retry, the property or its
 status region. A focus move by the reader cancels the handoff.
@@ -295,7 +297,9 @@ handoff. Keep the status announcement.
   is the source in a direct relation. Each selected operand is a source in an inverse relation.
 - [Concept tags](condition-concept-model.ts) require a released classification property targeting
   `skos:Concept`. Keep suggestion and detail reads closed for scoped or reader-bound queries
-  without a matching native loader.
+  without a matching native loader. An accepted read or a named preparation with a retry delay
+  can recheck the same tag page or reference up to 12 times. Retain the search text, scheme
+  and match mode. A successful read never applies the filter on its own.
 - [Property replacement](condition-property-edit.ts) preserves operands only for matching released
   datatypes and value definitions. Both properties must support a retained range unit or qualifier.
   Confirm before clearing any incompatible nonempty value.
