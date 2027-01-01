@@ -31,7 +31,8 @@ function validateInput(input: unknown): { locale: string; cursor?: string; id?: 
 function validateDetailInput(input: unknown) {
   const data = validateInput(input);
   if (!data.id) throw notFound();
-  return { id: data.id, locale: data.locale };
+  const receipt = !!input && typeof input === 'object' && 'receipt' in input && input.receipt === true;
+  return { id: data.id, locale: data.locale, ...(receipt && { receipt: true }) };
 }
 
 /** Fresh request maps ensure a skipped/refused preparation cannot certify retained associations. */
@@ -46,5 +47,10 @@ export const readBuyerEntitlementCurrent = createServerFn({ method: 'GET' })
   .validator(validateDetailInput)
   .handler(async ({ data }): Promise<BuyerEntitlementCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    return loadBuyerEntitlementCurrent(kernelClient(data.locale), getRequest(), env as Partial<SessionEnv>, data);
+    const request = getRequest();
+    return loadBuyerEntitlementCurrent(kernelClient(data.locale), request, env as Partial<SessionEnv>, {
+      id: data.id,
+      locale: data.locale,
+      ...(data.receipt && { receiptBuyer: request.headers.get('X-Receipt-Buyer') ?? '' }),
+    });
   });

@@ -51,6 +51,8 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
 const { loadOrder, loadOrderPage, orderStatusResponse } = await import('../src/checkout/order.server');
+const { loadBuyerEntitlementCurrent } = await import('../src/checkout/entitlement-read');
+const { kernelClient } = await import('../src/kernel/client');
 const { startCheckout } = await import('../src/checkout/start');
 
 function pageRequest() {
@@ -121,6 +123,40 @@ function nativeHarness() {
 function restrictive(calls: Request[]) {
   for (const call of calls) expect([call.cache, call.redirect]).toEqual(['no-store', 'manual']);
 }
+
+test('a receipt reads only its current buyer’s association and grant, with no read under a replacement buyer', async () => {
+  const h = nativeHarness();
+  try {
+    const status = () => {
+      const page = pageRequest();
+      page.headers.set('X-Receipt-Buyer', buyer);
+      return orderStatusResponse(page, paid.order.id);
+    };
+    const access = () =>
+      loadBuyerEntitlementCurrent(kernelClient(), pageRequest(), env, {
+        id: paid.order.entitlementId,
+        locale: 'en',
+        receiptBuyer: buyer,
+      });
+    expect(await (await status()).json()).toEqual({
+      id: paid.order.id,
+      offerId: paid.order.offerId,
+      settlement: 'paid',
+      entitlementId: paid.order.entitlementId,
+    });
+    expect((await access()).page).toMatchObject({ kind: 'ready', data: mappedEntitlement });
+    session.subject = other;
+    expect((await status()).status).toBe(404);
+    expect(await access()).toMatchObject({ sessionSubject: null, page: { kind: 'denied' } });
+    expect(h.calls.map((r) => new URL(r.url).pathname)).toEqual([
+      `/v1/orders/${paid.order.id}`,
+      `/v1/entitlements/${paid.order.entitlementId}`,
+    ]);
+    restrictive(h.calls);
+  } finally {
+    h.restore();
+  }
+});
 
 // UNRUN: actual session preparation and generated HTTP client; no native/provider/integration proof.
 test('cached receipts and status renew admission before disclosure, retaining bounded healthy reads', async () => {

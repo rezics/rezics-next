@@ -204,7 +204,20 @@ test('Buyer receipt shows recorded charge and truthful payment/access state', as
     expect(await receipt(refreshed)).toContain(m.order_entitlement_refresh());
     expect(await receipt(refreshed)).not.toContain(m.benefit_open_reader());
 
-    // The existing status route stays settlement-only and discloses no receipt or entitlement fields.
+    const pending: OrderPageData = { ...first, settlement: 'pending', entitlementId: null };
+    const checking = applyOrderStatus(pending, 'paid', first.offerId, first.entitlementId);
+    expect(checking.entitlement.kind).toBe('checking');
+    expect(checking.canUseBenefit).toBe(false);
+    expect(checking.money).toBe(pending.money);
+    expect(applyOrderStatus(checking, 'paid', first.offerId, first.entitlementId)).toBe(checking);
+    expect(applyOrderStatus(checking, 'paid', first.offerId, first.offerId)).toMatchObject({
+      entitlementId: null,
+      entitlement: { kind: 'refresh' },
+      canUseBenefit: false,
+    });
+    expect(applyOrderStatus(pending, 'paid', first.offerId, null).entitlement.kind).toBe('none');
+
+    // A status consumer that did not ask for a buyer-bound association gets settlement alone.
     calls.length = 0;
     expect(await (await orderStatusResponse(request, paid.order.id)).json()).toEqual({
       id: paid.order.id,

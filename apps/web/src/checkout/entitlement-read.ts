@@ -93,7 +93,7 @@ export async function loadBuyerEntitlementCurrent(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { locale: string; id: string },
+  input: { locale: string; id: string; receiptBuyer?: string },
 ): Promise<BuyerEntitlementCurrentRead> {
   const { id, locale } = input;
   const requested: EntitlementsAddress = { kind: 'detail', locale, id };
@@ -101,6 +101,8 @@ export async function loadBuyerEntitlementCurrent(
   const prepared = await prepareBuyer(freshPrivateRequest(request), sessionEnv);
   if (!prepared) return { sessionSubject: null, requested, page: { kind: 'denied' } };
   const { authorization, subject: sessionSubject } = prepared;
+  if (input.receiptBuyer !== undefined && (!sessionSubject || sessionSubject !== input.receiptBuyer))
+    return { sessionSubject: null, requested, page: { kind: 'denied' } };
   const finish = (page: BuyerEntitlementPage) => ({ sessionSubject, requested, page });
   try {
     const result = await client.entitlements({ entitlementId: id }).get({
@@ -110,6 +112,7 @@ export async function loadBuyerEntitlementCurrent(
     if (result.error || result.status !== 200 || !result.data) return finish(failure(result.status));
     const row = result.data.entitlement;
     if (row.id !== id || !validRecord(row)) return finish({ kind: 'unavailable' });
+    if (input.receiptBuyer !== undefined) return finish({ kind: 'ready', data: row });
     const benefit = capturedBenefit(row.contentEdition, row.targetSubjectId, row.contentPost);
     const creatorName = await benefitCreatorName(client, benefit);
     return finish({ kind: 'ready', data: row, ...(creatorName ? { creatorName } : {}) });
