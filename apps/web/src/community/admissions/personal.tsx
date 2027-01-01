@@ -99,8 +99,12 @@ export function MyAdmissionPanel({
   const { source, realmId } = owner;
   const { observed, refresh } = useAdmissionRead(owner, null, (signal) => source.mine(realmId, signal));
   const [draft, setDraft] = useState('');
+  const [requestOpen, setRequestOpen] = useState(false);
   const action = useAdmissionCommand(owner, (decision) => {
-    if (decision.kind === 'saved') setDraft('');
+    if (decision.kind === 'saved') {
+      setDraft('');
+      setRequestOpen(false);
+    }
     refresh();
   });
   const focus = useRef<HTMLDivElement>(null);
@@ -184,7 +188,11 @@ export function MyAdmissionPanel({
         </>
       )}
       {form && compact ? (
-        <NativeDisclosure label={m.realm_entry_apply()} open={!!draft}>
+        <NativeDisclosure
+          label={m.realm_entry_apply()}
+          open={requestOpen}
+          onToggle={(event) => setRequestOpen(event.currentTarget.open)}
+        >
           {form}
         </NativeDisclosure>
       ) : (
