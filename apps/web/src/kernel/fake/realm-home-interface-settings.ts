@@ -44,6 +44,18 @@ const readingSchedule: ReadingScheduleEntry[] = [
     edition: { id: '01a1a800-0000-7000-8000-000000000113', label: 'The Little Prince · bilingual edition' },
   },
 ];
+type Recovery = 'apps' | 'schedule' | 'interrupted' | 'denied';
+const firstApp = '973cac10-9260-4095-ae53-4237c3b92fad';
+export const latestRealmApp = '04b21a28-5031-4520-8e45-4b9cfbd8fb6b';
+const latestHead = '01a1a800-0000-7000-8000-000000000123';
+let recovery: { scenario: Recovery; sent: boolean } | undefined;
+export function prepareRealmEditor(scenario: Recovery) {
+  recovery = { scenario, sent: false };
+  return () => {
+    recovery = undefined;
+  };
+}
+
 const realmActions = [
   { action: 'realm:manage', operations: ['realm.update', 'realm_address.change'] },
   { action: 'realm:ban', operations: ['realm.bans'] },
@@ -91,7 +103,18 @@ export const routes: FakeRoute[] = [
       if (!ownerRequest(request)) return;
       const base = interfaceRealmHome(true, new URL(request.url).searchParams.getAll('languages'));
       if (base.actions.state !== 'current') throw new Error('The Settings fixture requires current Realm actions.');
-      const presentation = { ...base.presentation, readingSchedule: readingClub()?.schedule ?? readingSchedule };
+      if (recovery?.sent && recovery.scenario === 'denied') return { status: 403 };
+      if (recovery?.scenario === 'apps')
+        base.realm = { ...base.realm, appIds: [recovery.sent ? latestRealmApp : firstApp] };
+      if (recovery?.sent) base.realm = { ...base.realm, headRevisionId: latestHead };
+      const currentMeetings =
+        recovery?.sent && recovery.scenario !== 'apps'
+          ? readingSchedule.map((row) => ({
+              ...row,
+              reading: recovery?.scenario === 'interrupted' ? 'Read aloud.' : 'A different assignment.',
+            }))
+          : (readingClub()?.schedule ?? readingSchedule);
+      const presentation = { ...base.presentation, readingSchedule: currentMeetings };
       const page: NativeRealmHomePage = {
         ...base,
         presentation,
@@ -110,6 +133,31 @@ export const routes: FakeRoute[] = [
         },
       };
       return { status: 200, ...page };
+    },
+  },
+  {
+    method: 'GET',
+    path: realmPath,
+    story: ({ request }) => {
+      if (!ownerRequest(request) || recovery?.scenario !== 'apps') return;
+      return { status: 200, realm: { ...home.realm, appIds: [firstApp] } };
+    },
+  },
+  {
+    method: 'PATCH',
+    path: realmPath,
+    story: async ({ request }) => {
+      if (!ownerRequest(request) || !recovery) return;
+      const data = (await request.json()) as { readingSchedule?: { reading: string }[]; appIds?: string[] };
+      if (
+        recovery.sent ||
+        (recovery.scenario === 'apps'
+          ? data.appIds?.length !== 0
+          : data.readingSchedule?.[0]?.reading !== 'Read aloud.')
+      )
+        return { status: 422 };
+      recovery.sent = true;
+      return { status: recovery.scenario === 'interrupted' ? 503 : 409 };
     },
   },
   {
