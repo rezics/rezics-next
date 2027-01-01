@@ -120,9 +120,14 @@ function PackageList(props: PackagesProps) {
   }, [instanceId, reloadFolder, reloadInstalled]);
   useEffect(() => {
     if (!instanceId) return api.onExtensionsChanged(refreshInstalled);
-    return api.onModFolderChanged((changedInstanceId) => {
+    const stop = api.onModFolderChanged((changedInstanceId) => {
       if (changedInstanceId === instanceId) refreshInstalled();
     });
+    window.addEventListener('focus', refreshInstalled);
+    return () => {
+      stop();
+      window.removeEventListener('focus', refreshInstalled);
+    };
   }, [api, instanceId, refreshInstalled]);
   const reorder = useAction();
   const loaded = installed.data ?? [];
@@ -317,9 +322,6 @@ function PackageList(props: PackagesProps) {
           <h2 id="installed-packages" tabIndex={-1}>
             {instanceId ? 'Installed mods' : 'Installed Overlay panels'}
           </h2>
-          <Button variant="ghost" disabled={installed.pending} onClick={refreshInstalled}>
-            Refresh
-          </Button>
         </div>
         {installed.pending && !installed.data && <Pending>Loading installed packages…</Pending>}
         <Failure error={installed.error} retry={refreshInstalled} />

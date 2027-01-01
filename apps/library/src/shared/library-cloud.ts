@@ -73,7 +73,7 @@ export interface CloudApi {
   listLibraryCollections(handle: string, continuation?: string): Promise<SourceDirectory>;
   selectLibrarySources(handle: string, ids: string[]): Promise<SourceReview>;
   readLibrarySource(handle: string, id: string, continuation?: string): Promise<SourcePage>;
-  saveLibrarySources(handle: string): Promise<'saved' | 'queued'>;
+  saveLibrarySources(handle: string): Promise<SourceReview | 'queued'>;
   closeLibrarySources(request: string): Promise<void>;
 }
 

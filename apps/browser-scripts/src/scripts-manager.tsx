@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CircleCheck, FileUp, Plus, RefreshCw } from 'lucide-react';
+import { CircleCheck, FileUp, Plus } from 'lucide-react';
 import type { Request } from '@rezics/browser-sdk';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
@@ -9,7 +9,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Community } from './community';
 import { DraftDecision, sameSource, startDraft, useEditorPosition, type Draft, type Reset } from './draft';
-import type { ManagerState, Edit } from './catalogue';
+import { catalogueChanged, type ManagerState, type Edit } from './catalogue';
 import { bundledNamespace, fileLimit, latest, readRelease, sameRelease, starter, type Release } from './release';
 import { Review, href, installationStatus, type StartResult } from './review';
 import { rejectedSave, type SaveFailure } from './save-feedback';
@@ -95,7 +95,10 @@ function App({ mark }: { mark: string }) {
   const dirty = !!draft && draft.text !== draft.initial;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [result, setResult] = useState<StartResult | 'unavailable'>();
+  const [result, setResult] = useState<StartResult>();
+  const [statusError, setStatusError] = useState('');
+  const [requested, request] = useState(0);
+  const checked = useRef(0);
   const [busy, setBusy] = useState(false);
   const page = path.slice(1).split('/')[0] || 'catalogue';
   useLoadingFeedback(busy);
@@ -117,18 +120,21 @@ function App({ mark }: { mark: string }) {
     void run(async () => {
       const next = await command({ type: 'load' });
       setState(next);
-      if (retry) {
-        setResult({ action: 'retry', release: retry, revision: next.book.revision });
-      } else if (state && !state.available) {
-        if (next.available) setNotice('Chrome user scripts are available again.');
-        else setResult('unavailable');
-      }
+      setStatusError('');
+      if (retry) setResult({ action: 'retry', release: retry, revision: next.book.revision });
     });
   }
 
   useEffect(() => {
     refresh();
-    return services.subscribe({
+    let frame = 0;
+    const reload = () => {
+      cancelAnimationFrame(frame);
+      if (!document.hidden) frame = requestAnimationFrame(() => request((value) => value + 1));
+    };
+    window.addEventListener('focus', reload);
+    document.addEventListener('visibilitychange', reload);
+    const unsubscribe = services.subscribe({
       navigate(path) {
         remember();
         setPending(undefined);
@@ -137,11 +143,37 @@ function App({ mark }: { mark: string }) {
         setResult(undefined);
       },
       inbox: setInbox,
-      reload() {
-        void command({ type: 'load' }).then(setState, () => setError('Refresh to check site access.'));
-      },
+      reload,
     });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('focus', reload);
+      document.removeEventListener('visibilitychange', reload);
+      unsubscribe();
+    };
   }, [services, remember]);
+
+  useEffect(() => {
+    if (busy || requested === checked.current || document.hidden) return;
+    let active = true;
+    void command({ type: 'status' }).then(
+      (next) => {
+        if (!active) return;
+        checked.current = requested;
+        if (!state) setError('');
+        setStatusError('');
+        setState(next);
+      },
+      () => {
+        if (!active) return;
+        checked.current = requested;
+        setStatusError('Could not check script availability.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [busy, requested, command, state]);
   useEffect(() => {
     if (dirty) return services.protectDraft();
   }, [dirty, services]);
@@ -191,7 +223,14 @@ function App({ mark }: { mark: string }) {
       if (origins.length && !(await services.requestSites(origins)))
         throw new Error('Site access was declined. Nothing changed. Review the selected sites and submit again.');
     }
-    const next = await command({ type: 'edit', revision: state.book.revision, edit });
+    const next = await command({ type: 'edit', revision: state.book.revision, edit }).catch(async (error: unknown) => {
+      if (error instanceof Error && error.message === catalogueChanged) {
+        const latest = await command({ type: 'status' }).catch(() => undefined);
+        if (latest) setState(latest);
+        else if (!savingDraft) setStatusError('Could not load the latest catalogue.');
+      }
+      throw error;
+    });
     setState(next);
     if (edit.type === 'save') {
       if (savingDraft) {
@@ -237,7 +276,7 @@ function App({ mark }: { mark: string }) {
   const rows = state && (installedOnly || page === 'catalogue') ? catalogue(state, installedOnly, filter, scope) : [];
   const exact = state?.book.releases.find((release) => href(page, release) === path);
   const detail = path.includes('/');
-  const outcome = result && result !== 'unavailable' && result.revision === state?.book.revision ? result : undefined;
+  const outcome = result && result.revision === state?.book.revision ? result : undefined;
   const saved = outcome && state?.book.releases.find((row) => sameRelease(row, outcome.release));
   // Keep a completed change visible even when it removes the script from the filtered list.
   const inScope = !installedOnly || state?.book.installed.some((item) => item.packageId === exact?.packageId);
@@ -317,21 +356,29 @@ function App({ mark }: { mark: string }) {
         </div>
       </header>
       <main className="frame">
-        {(error || (state && !state.available)) && (
+        {(error || statusError || (state && !state.available)) && (
           <div ref={error ? feedback : undefined} className="notice line" role="alert">
             <div>
               {error && <p>{error}</p>}
+              {statusError && <p>{statusError}</p>}
               {state && !state.available && (
                 <p>
-                  User scripts are {result === 'unavailable' && 'still '}unavailable in Chrome. In Chrome Extensions,
-                  open Details for REZICS Scripts and turn on Allow User Scripts. Reload the extension if needed.
+                  User scripts are unavailable in Chrome. In Chrome Extensions, open Details for REZICS Scripts and turn
+                  on Allow User Scripts. Reload the extension if needed.
                 </p>
               )}
             </div>
-            <Button variant="outline" size="sm" className="ui-control-sm" disabled={busy} onClick={() => refresh()}>
-              <RefreshCw />
-              {error ? 'Refresh access' : 'Check again'}
-            </Button>
+            {(!state || statusError) && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="ui-control-sm"
+                disabled={busy}
+                onClick={() => (state ? request((value) => value + 1) : refresh())}
+              >
+                Retry
+              </Button>
+            )}
           </div>
         )}
         {notice && (
@@ -363,7 +410,7 @@ function App({ mark }: { mark: string }) {
               failure={failure}
               reload={() =>
                 void run(
-                  async () => setState(await command({ type: 'load' })),
+                  async () => setState(await command({ type: 'status' })),
                   (reloadError) => setFailure((current) => current && { ...current, reloadError }),
                 )
               }
@@ -388,21 +435,7 @@ function App({ mark }: { mark: string }) {
               <aside ref={list}>
                 <ListToolbar
                   label={title}
-                  scope={
-                    <>
-                      <h1>{title}</h1>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="ui-touch-target"
-                        aria-label="Refresh access"
-                        disabled={busy}
-                        onClick={() => refresh()}
-                      >
-                        <RefreshCw />
-                      </Button>
-                    </>
-                  }
+                  scope={<h1>{title}</h1>}
                   scopeClassName="basis-full justify-between"
                   className="gap-y-2"
                   fields={

@@ -53,6 +53,22 @@ export class ExtensionActivityLog {
   private readonly queue = new Locks();
   private readonly directory: string;
   private readonly file: string;
+  private readonly observers = new Set<() => void>();
+
+  onChange(notify: () => void) {
+    this.observers.add(notify);
+    return () => this.observers.delete(notify);
+  }
+
+  private changed() {
+    for (const notify of this.observers) {
+      try {
+        notify();
+      } catch {
+        // A closed observer cannot change the result of a committed local operation.
+      }
+    }
+  }
 
   constructor(profile: string) {
     this.directory = join(profile, 'workbench');
@@ -86,6 +102,7 @@ export class ExtensionActivityLog {
         if (!info.isFile() || info.nlink !== 1) throw new Error('Invalid activity file.');
         await unlink(this.file);
       })
+      .then(() => this.changed())
       .catch(() => {
         throw new Error('Could not clear extension activity. Check the profile folder.');
       });
@@ -112,6 +129,7 @@ export class ExtensionActivityLog {
           const rows = await this.read();
           await writeJson(this.file, [parseEntry(entry), ...rows.slice(0, extensionActivityLimit - 1)]);
         })
+        .then(() => this.changed())
         .catch(() => {
           // History is advisory. A failed write cannot reverse a completed installation or block play.
         });

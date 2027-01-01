@@ -6,7 +6,8 @@ import { Identifier } from './identifier';
 import { editionNames } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { AgentAction, AgentReview, AgentState } from '../shared/agent-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
@@ -47,12 +48,8 @@ export function CloudPanel({ api, instance, instances, accountId, openGame, over
   );
   const previous = offer?.matches.find((row) => row.id === offer.previous);
   const canApprove = plan?.state === 'review' || plan?.state === 'blocked';
-  const poll = !!offer && plan?.state !== 'done' && plan?.state !== 'stale';
-  useEffect(() => {
-    if (!poll || operation.pending) return;
-    const timer = setInterval(read.reload, 2500);
-    return () => clearInterval(timer);
-  }, [poll, operation.pending, read.reload]);
+  const poll = offer && (!plan || ['review', 'approved', 'running', 'blocked'].includes(plan.state));
+  useVisibleRead(read.data, poll && !operation.pending && !read.pending && !read.error ? 2500 : null, read.reload);
 
   function run(action: () => Promise<AgentReview>) {
     void operation.run(async () => {

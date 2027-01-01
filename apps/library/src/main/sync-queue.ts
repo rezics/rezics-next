@@ -151,10 +151,11 @@ export function createSyncQueue(options: Options) {
     options.changed();
   }
 
-  async function send(accountId: string, key: string) {
+  async function send(accountId: string, key: string): Promise<ApplicationDataRecord | undefined> {
     const { client, signal } = await connect(accountId, true);
     const cache = await load(accountId);
     signal.throwIfAborted();
+    let delivered: ApplicationDataRecord | undefined;
     try {
       await queue.send(accountId, key, async ({ payload, key }) => {
         const { kind, id, value, generation, revision } = payload;
@@ -170,7 +171,9 @@ export function createSyncQueue(options: Options) {
         if (!isDeepStrictEqual(value, receipt.value)) throw new Error('Unexpected delivery receipt.');
         merge(cache, [receipt], receipt.generation);
         await cacheStore.save(accountId, cache);
+        delivered = receipt;
       });
+      return delivered;
     } finally {
       options.changed();
     }
@@ -249,10 +252,12 @@ export function createSyncQueue(options: Options) {
         const signal = active(accountId);
         const entries = (await queue.list(accountId)).filter((entry) => !only || sameKey(only, entry.payload));
         if (only && !entries.length) throw new Error('No matching change in the queue.');
+        let delivered: ApplicationDataRecord | undefined;
         for (const item of entries) {
           signal.throwIfAborted();
-          await send(accountId, item.key);
+          delivered = await send(accountId, item.key);
         }
+        return only ? delivered : undefined;
       }),
     list: (accountId: string) =>
       run(async () => {

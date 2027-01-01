@@ -71,7 +71,7 @@ test('the bundled catalogue uses the file review and install path, works offline
     await desktop.handlers.copyExtensionDiagnostic({ ...failure, input: source.file });
     expect(JSON.parse(diagnostics[0]!)).toEqual(failure);
     await desktop.handlers.clearExtensionActivity();
-    await expect(desktop.handlers.copyExtensionDiagnostic(failure)).rejects.toThrow('Refresh activity');
+    await expect(desktop.handlers.copyExtensionDiagnostic(failure)).rejects.toThrow('no longer in the activity history');
     expect(diagnostics).toHaveLength(1);
     expect((await workbench.list()).extensions).toHaveLength(0);
 

@@ -194,6 +194,10 @@ export class Workbench {
     return () => this.revocationObservers.delete(notify);
   }
 
+  onActivityChanged(notify: () => void) {
+    return this.activity.onChange(notify);
+  }
+
   listActivity() {
     return this.activity.list();
   }

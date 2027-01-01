@@ -2,6 +2,7 @@ import { createScriptPanel } from '@rezics/browser-sdk';
 import world from '@rezics/browser-sdk/world.js?raw';
 import { authorize, type SiteMessage } from './authorization';
 import {
+  catalogueChanged,
   editCatalogue,
   unusedSites,
   withoutLostSites,
@@ -51,7 +52,7 @@ async function store(before: Catalogue, book: Catalogue) {
 }
 
 const policy = "script-src 'none'; connect-src 'none'; object-src 'none'; worker-src 'none'";
-async function reconcile(book: Catalogue): Promise<ManagerState> {
+async function reconcile(book: Catalogue, inspectOnly = false): Promise<ManagerState> {
   let registered: chrome.userScripts.RegisteredUserScript[];
   try {
     registered = await chrome.userScripts.getScripts();
@@ -59,6 +60,14 @@ async function reconcile(book: Catalogue): Promise<ManagerState> {
     return { book, available: false, failed: [] };
   }
   const active = book.installed.filter((item) => item.enabled);
+  if (inspectOnly) {
+    const running = new Set(registered.map(({ id }) => id));
+    return {
+      book,
+      available: true,
+      failed: active.filter((item) => !running.has(item.channel)).map((item) => item.packageId),
+    };
+  }
   const ids = new Set(active.map((item) => item.channel));
   const stale = registered.filter(({ id }) => !ids.has(id)).map(({ id }) => id);
   if (stale.length) await chrome.userScripts.unregister({ ids: stale });
@@ -91,6 +100,7 @@ async function reconcile(book: Catalogue): Promise<ManagerState> {
 
 async function manage(command: ManagerCommand) {
   const before = await load();
+  if (command.type === 'status') return reconcile(before, true);
   const granted = await chrome.permissions.getAll();
   const book = withoutLostSites(before, granted.origins ?? []);
   await store(before, book);
@@ -100,8 +110,7 @@ async function manage(command: ManagerCommand) {
   if (command.type === 'edit') {
     const { edit } = command;
     try {
-      if (book.revision !== command.revision)
-        throw new Error('Your catalogue changed. Refresh and review this release again.');
+      if (book.revision !== command.revision) throw new Error(catalogueChanged);
       const next = editCatalogue(book, edit);
       if (edit.type === 'apply' && edit.sites.some((site) => !granted.origins?.includes(site)))
         throw new Error('Site access changed. Review your selection again.');
