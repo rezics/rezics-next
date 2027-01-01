@@ -29,6 +29,8 @@ properties:
   rezics:releaseSupersedes: 대체하는 릴리스
   wdt:P437: 유통 방법
   wdt:P408: 소프트웨어 엔진
+  rezics:gamePlayMode: 플레이 모드
+  rezics:gameSessionMinutes: 일반적인 세션 시간
   schema:numberOfPlayers: 플레이어 수
   schema:minValue: 최솟값
   wdt:P8646: 다음의 확장팩임

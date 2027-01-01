@@ -1,8 +1,10 @@
+import { GameSessionSearch, GameSessionCheck } from '../game-session-search';
+import { readGamePlan } from '../game-session';
 import { useAssetInspection } from '../asset-result';
 import { hasPublicationRange } from '../release-search-date';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { appliedFilterExpression } from '../search-context/predicate';
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode, type MouseEventHandler } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type MouseEventHandler } from 'react';
 import { directBookTagIds } from '@rezics/filter';
 import { requestLanguages } from '../../kernel/languages';
 import { discoveryRequest } from '../search-request';
@@ -220,6 +222,7 @@ export function SearchResultsRegion({
     locale,
     data?.queryState?.ranges?.['rezics:triangleCount'],
   );
+  const [hiddenFor, hidePlayed] = useState<string>();
   const previousPages = useRef<SearchBatch<ResultData>[]>([]);
   useLayoutEffect(() => {
     if (!pendingWindow) previousPages.current = ready ? reading.pages : [];
@@ -396,6 +399,9 @@ export function SearchResultsRegion({
       }
     />
   );
+  const plan = standalone && !fixedSearch && !invalid && visibleState ? readGamePlan(visibleState) : undefined;
+  const gameOwner = windowNavigation?.request ?? currentSearchHref ?? '';
+  const hide = Boolean(plan && librarySignedIn && hiddenFor === gameOwner);
   const sortLabel = searchSortLabel(sort, options, retryState);
   return (
     <>
@@ -482,6 +488,18 @@ export function SearchResultsRegion({
               )}
             </>
           }
+        />
+      )}
+      {plan && visibleState && (
+        <GameSessionSearch
+          key={gameOwner}
+          state={visibleState}
+          plan={plan}
+          locale={locale}
+          hrefFor={hrefFor}
+          groups={visible?.groups ?? []}
+          hide={hide}
+          onHide={librarySignedIn ? (value) => hidePlayed(value ? gameOwner : undefined) : undefined}
         />
       )}
       {criteriaToolbar?.refinements}
@@ -601,6 +619,19 @@ export function SearchResultsRegion({
             };
             const discovery = {
               ...presentation,
+              hidePlayed: hide,
+              playCheck:
+                plan && visibleState?.condition && !pendingWindow
+                  ? (id: string) => (
+                      <GameSessionCheck
+                        key={JSON.stringify([gameOwner, plan.platform, id])}
+                        id={id}
+                        plan={plan}
+                        locale={locale}
+                        signedIn={!!librarySignedIn}
+                      />
+                    )
+                  : undefined,
               headingLevel: standalone ? (2 as const) : (3 as const),
               inspect:
                 analysis &&

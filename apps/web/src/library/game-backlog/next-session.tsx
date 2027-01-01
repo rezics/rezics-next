@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { ChoiceField } from '@rezics/ui/choice-field';
+import { Minutes, SessionAccess } from './session-fields';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -14,24 +14,6 @@ import { reviewRelease } from './review';
 
 const link =
   'ui-touch-target inline-flex items-center gap-1 rounded-sm font-medium text-destination hover:underline focus-visible:outline-2 focus-visible:outline-ring';
-
-function Minutes({ label, value, change }: { label: string; value: string; change: (value: string) => void }) {
-  return (
-    <label className="grid min-w-0 gap-1 font-medium">
-      {label}
-      <Input
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="—"
-        maxLength={5}
-        value={value}
-        onChange={(event) => {
-          if (/^\d{0,5}$/.test(event.target.value)) change(event.target.value);
-        }}
-      />
-    </label>
-  );
-}
 
 function ReleasePlan({
   pick,
@@ -132,18 +114,7 @@ function ReleasePlan({
         </div>
       </div>
       <div className="grid min-w-0 items-end gap-2 min-[23rem]:grid-cols-[minmax(0,1fr)_7rem]">
-        <ChoiceField
-          label={m.library_backlog_access()}
-          value={access}
-          onValueChange={(value) => confirm({ platform, value })}
-          disabled={!platform}
-          wrap
-          items={[
-            { value: '', label: m.library_backlog_unknown() },
-            { value: 'yes', label: m.library_backlog_yes() },
-            { value: 'no', label: m.library_backlog_no() },
-          ]}
-        />
+        <SessionAccess platform={platform} value={access} change={(value) => confirm({ platform, value })} />
         <Minutes label={m.library_backlog_plan()} value={estimate} change={estimateTime} />
       </div>
       <p role="status" className="font-medium">

@@ -29,6 +29,8 @@ properties:
   rezics:releaseSupersedes: reemplaza
   wdt:P437: distribución
   wdt:P408: motor
+  rezics:gamePlayMode: modo de juego
+  rezics:gameSessionMinutes: duración habitual de una sesión
   schema:numberOfPlayers: número de jugadores
   schema:minValue: valor mínimo
   wdt:P8646: expansión de

@@ -101,6 +101,13 @@ named scope. Use the item's own published date, developer and platform at the av
 Add a short reference when these cues tie or when a game lacks all three on a page of its own. Preserve the same identifying facts in the link name and
 [page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
 
+**Find a release for the next session.** Bind local or online play, inclusive minimum and maximum
+players, the exact platform and typical minutes to [one documented mode](game-session.ts).
+Never test independent configurations as a group. Use the existing native Search condition,
+preserve the original text and cursor traversal, and leave other authored predicates intact.
+The optional played switch hides confirmed play states only from the current view. It does not
+change Search totals or the server's continuation. Treat both missing status and access as unknown.
+
 **Choose a Book.** Use the [reading layout](../../../../docs/design/lists.md#search-result-rows).
 Keep the linked author with the title. Show up to two lines of synopsis, including a verified match
 even if it occurs late in the text. In a single Book or Edition scope, give the full published

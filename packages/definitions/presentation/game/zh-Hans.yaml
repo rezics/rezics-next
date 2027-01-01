@@ -29,6 +29,8 @@ properties:
   rezics:releaseSupersedes: 取代
   wdt:P437: 发行方式
   wdt:P408: 软件引擎
+  rezics:gamePlayMode: 游玩模式
+  rezics:gameSessionMinutes: 通常每局时长
   schema:numberOfPlayers: 游玩人数
   schema:minValue: 最小值
   wdt:P8646: 资料片原作

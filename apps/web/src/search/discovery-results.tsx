@@ -183,6 +183,8 @@ export function discoverySubjects(page: DiscoveryPage) {
 export function DiscoveryResults({
   analysis,
   inspect,
+  playCheck,
+  hidePlayed,
   headingLevel = 3,
   state,
   locale,
@@ -201,6 +203,8 @@ export function DiscoveryResults({
   emptyAction,
 }: {
   analysis?: boolean;
+  hidePlayed?: boolean | undefined;
+  playCheck?: ((id: string) => ReactNode) | undefined;
   inspect?: NonNullable<ReturnType<typeof useAssetInspection>>['inspect'] | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
@@ -345,6 +349,15 @@ export function DiscoveryResults({
           }
           const summary = hit.summary.value;
           const facts = viewerRows.get(discoveryKey(hit));
+          const release = hit.key.kind === 'wd:Q20631656';
+          if (
+            hidePlayed &&
+            release &&
+            facts?.subjectId === hit.key.id &&
+            facts.entry.state === 'present' &&
+            ['in_progress', 'completed', 'paused'].includes(facts.entry.entryState ?? '')
+          )
+            return null;
           const contextLists = hit.contexts
             ? [
                 { key: 'credits', label: m.subject_credits({}, messageOptions(locale)), value: hit.contexts.credits },
@@ -388,6 +401,7 @@ export function DiscoveryResults({
                     : undefined
                 }
               />
+              {release && playCheck?.(hit.key.id)}
               {hit.creditMatch ? (
                 <CreditMatchRow
                   match={hit.creditMatch}
