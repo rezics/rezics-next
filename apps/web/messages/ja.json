@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "このプラットフォームでは Realm の利用禁止管理を利用できません。",
   "realm_bans_confirm": "解除を確定",
   "realm_bans_confirm_ban": "禁止を確定",
-  "realm_bans_conflict": "このリクエストは以前の変更と競合しています。一覧を更新してから再試行してください。",
+  "realm_bans_conflict": "このリクエストは以前の変更と競合しています。現在の禁止状態を確認してから再試行してください。",
   "realm_bans_current": "現在の利用禁止",
   "realm_bans_cursor_invalid": "このページは期限切れか無効です。最初のページからやり直してください。",
   "realm_bans_details_account": "アカウント",

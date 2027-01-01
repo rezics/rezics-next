@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "La gestion des bannissements du Realm est indisponible sur cette plateforme.",
   "realm_bans_confirm": "Confirmer le débannissement",
   "realm_bans_confirm_ban": "Confirmer le bannissement",
-  "realm_bans_conflict": "Cette demande est en conflit avec une modification précédente. Actualisez les bannissements avant de réessayer.",
+  "realm_bans_conflict": "Cette demande est en conflit avec une modification précédente. Vérifiez le bannissement actuel avant de réessayer.",
   "realm_bans_current": "Bannissements actuels",
   "realm_bans_cursor_invalid": "Cette page a expiré ou est invalide. Repartez de la première page.",
   "realm_bans_details_account": "Compte",

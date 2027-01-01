@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "La gestión de bloqueos del Realm no está disponible en esta plataforma.",
   "realm_bans_confirm": "Confirmar desbloqueo",
   "realm_bans_confirm_ban": "Confirmar bloqueo",
-  "realm_bans_conflict": "Esta solicitud entra en conflicto con un cambio anterior. Actualiza los bloqueos antes de volver a intentarlo.",
+  "realm_bans_conflict": "Esta solicitud entra en conflicto con un cambio anterior. Revisa el bloqueo actual antes de volver a intentarlo.",
   "realm_bans_current": "Bloqueos actuales",
   "realm_bans_cursor_invalid": "Esta página ha caducado o no es válida. Empieza de nuevo desde la primera página.",
   "realm_bans_details_account": "Cuenta",

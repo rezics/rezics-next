@@ -110,7 +110,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
           ready: true,
           read: async (cursor) => {
             reads.push(cursor);
-            return { state: 'ready', page: { items: [], next: 'next-window' } };
+            return { state: 'ready', page: { items: [ban], next: cursor ? null : 'next-window' } };
           },
           write: async () => {
             throw new Error('Inspection must not submit a command');
@@ -157,7 +157,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
         createElement(RealmBansControl, {
           realmId,
           ready: true,
-          initial: { state: 'ready', page: { items: [], next: 'untouched-frontier' } },
+          initial: { state: 'ready', page: { items: [ban], next: 'untouched-frontier' } },
           read: async () => ({ state: 'ready', page: { items: [], next: null } }),
           inspect: async (input) => ({ state: 'current', input, ban: episode }),
           write: async (command) => {

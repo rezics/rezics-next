@@ -24,7 +24,13 @@ export async function banReadHarness() {
   const outside = document.createElement('button');
   document.body.append(host, outside);
   let root: ReturnType<typeof createRoot> | undefined;
-  const ready = (next: string | null): BanReadState => ({ state: 'ready', page: { items: [], next } });
+  const ready = (next: string | null): BanReadState => ({
+    state: 'ready',
+    page: {
+      items: [{ accountId: 'visible-account', actor: null, reason: 'Visible ban', at: '2026-11-02T14:05:00Z' }],
+      next,
+    },
+  });
   const write: RealmBansControlProps['write'] = async () => ({ ok: false, reason: 'unavailable' });
   function props(realmId: string, initial: BanReadState | undefined, read: RealmBansControlProps['read']) {
     return { realmId, initial, ready: true, read, write };

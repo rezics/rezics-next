@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "此平台上无法管理社区封禁。",
   "realm_bans_confirm": "确认解除封禁",
   "realm_bans_confirm_ban": "确认封禁",
-  "realm_bans_conflict": "此请求与较早的更改冲突。请刷新当前封禁后重试。",
+  "realm_bans_conflict": "此请求与较早的更改冲突。请先查看当前封禁状态，再重试。",
   "realm_bans_current": "当前封禁",
   "realm_bans_cursor_invalid": "此页面已过期或无效。请从第一页重新开始。",
   "realm_bans_details_account": "账号",

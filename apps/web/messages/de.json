@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "Die Verwaltung von Realm-Sperren ist auf dieser Plattform nicht verfügbar.",
   "realm_bans_confirm": "Aufhebung bestätigen",
   "realm_bans_confirm_ban": "Sperre bestätigen",
-  "realm_bans_conflict": "Diese Anfrage steht im Konflikt mit einer früheren Änderung. Aktualisiere die Sperren vor einem neuen Versuch.",
+  "realm_bans_conflict": "Diese Anfrage steht im Konflikt mit einer früheren Änderung. Prüfe die aktuelle Sperre vor einem neuen Versuch.",
   "realm_bans_current": "Aktuelle Sperren",
   "realm_bans_cursor_invalid": "Diese Seite ist abgelaufen oder ungültig. Beginne erneut bei der ersten Seite.",
   "realm_bans_details_account": "Konto",

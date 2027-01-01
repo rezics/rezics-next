@@ -261,7 +261,7 @@ export const UncertainUnbanThenUnavailableList: Story = {
     await expect(canvas.getByRole('button', { name: m.realm_bans_refresh() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_retry() }));
     await expect(await canvas.findByRole('status', { name: m.realm_bans_details_lifted_heading() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.realm_bans_read_retry() })).toBeEnabled();
+    await expect(await canvas.findByRole('button', { name: m.realm_bans_read_retry() })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: m.realm_bans_retry() })).toBeNull();
   },
 };
@@ -282,7 +282,81 @@ export const SparseBanWindow: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.realm_bans_empty())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: visitedPageName('next') })).toBeEnabled();
+    await expect(await canvas.findByRole('list', { name: m.realm_bans_current() })).toBeVisible();
+    await expect(canvas.queryByText(m.realm_bans_empty())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    await expect(canvas.queryByText(m.realm_bans_history_discarded())).toBeNull();
+  },
+};
+
+export const LiftedBanReadback: Story = {
+  render: () => (
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
+      <AppShell>
+        <RealmBansControl
+          realmId={realmId}
+          ready
+          initial={page}
+          read={async (_, checked) =>
+            checked === accountId
+              ? {
+                  state: 'ready',
+                  page: {
+                    ...page.page,
+                    items: page.page.items.slice(1),
+                    selected: { state: 'absent', accountId, account: identity(accountId, 'river') },
+                  },
+                }
+              : { state: 'unavailable' }
+          }
+          write={async (input) => ({ ok: true, action: 'unban', accountId: input.accountId })}
+        />
+      </AppShell>
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = canvas.getByRole('list', { name: m.realm_bans_current() });
+    await userEvent.click(within(list).getAllByRole('button', { name: m.realm_bans_unban() })[0]!);
+    const review = canvas.getByRole('group', { name: m.realm_bans_unban_confirm() });
+    await userEvent.click(within(review).getByRole('button', { name: m.realm_bans_confirm() }));
+    const receipt = within(await canvas.findByRole('status', { name: m.realm_bans_details_lifted_heading() }));
+    await expect(await receipt.findByText(m.realm_bans_inspect_absent())).toBeVisible();
+    await expect(
+      canvas.getByText(m.realm_bans_inspect_heading(), { selector: 'summary' }).parentElement,
+    ).not.toHaveAttribute('open');
+  },
+};
+
+export const ChangedBan: Story = {
+  render: () => (
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
+      <AppShell>
+        <RealmBansControl
+          realmId={realmId}
+          ready
+          initial={page}
+          read={async (_, checked) => {
+            if (checked !== accountId) return { state: 'unavailable' };
+            const ban = { ...episode(accountId), reason: 'Replacement episode' };
+            return { state: 'ready', page: { ...page.page, items: [ban], selected: { state: 'current', ban } } };
+          }}
+          write={async () => ({ ok: false, reason: 'conflict' })}
+        />
+      </AppShell>
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText(m.realm_bans_inspect_heading(), { selector: 'summary' }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.realm_bans_inspect_account() }), '@other-review');
+    const list = canvas.getByRole('list', { name: m.realm_bans_current() });
+    await userEvent.click(within(list).getAllByRole('button', { name: m.realm_bans_unban() })[0]!);
+    const review = canvas.getByRole('group', { name: m.realm_bans_unban_confirm() });
+    await userEvent.click(within(review).getByRole('button', { name: m.realm_bans_confirm() }));
+    await expect(await canvas.findByText(m.realm_bans_conflict())).toBeVisible();
+    await expect(await canvas.findByText('Replacement episode')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.realm_bans_confirm() })).toBeNull();
+    await expect(canvas.getByRole('textbox', { name: m.realm_bans_inspect_account() })).toHaveValue('@other-review');
   },
 };

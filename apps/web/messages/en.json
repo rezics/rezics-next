@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "Realm ban management is not available on this platform.",
   "realm_bans_confirm": "Confirm unban",
   "realm_bans_confirm_ban": "Confirm ban",
-  "realm_bans_conflict": "This request conflicts with an earlier change. Refresh current bans before trying again.",
+  "realm_bans_conflict": "This request conflicts with an earlier change. Review the current ban before trying again.",
   "realm_bans_current": "Current bans",
   "realm_bans_cursor_invalid": "This page has expired or is invalid. Start again from the first page.",
   "realm_bans_details_account": "Account",

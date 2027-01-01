@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "이 플랫폼에서는 Realm 차단 관리를 사용할 수 없습니다.",
   "realm_bans_confirm": "차단 해제 확인",
   "realm_bans_confirm_ban": "차단 확인",
-  "realm_bans_conflict": "이 요청이 이전 변경과 충돌합니다. 현재 차단을 새로고침한 뒤 다시 시도하세요.",
+  "realm_bans_conflict": "이 요청이 이전 변경과 충돌합니다. 현재 차단 상태를 확인한 뒤 다시 시도하세요.",
   "realm_bans_current": "현재 차단",
   "realm_bans_cursor_invalid": "이 페이지가 만료되었거나 올바르지 않습니다. 첫 페이지부터 다시 시작하세요.",
   "realm_bans_details_account": "계정",

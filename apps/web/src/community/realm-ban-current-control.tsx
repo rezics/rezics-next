@@ -31,6 +31,7 @@ export function RealmBanCurrentControl({
   inspect,
   resolve,
   inspectAccount,
+  draftOwner,
   onObservation,
   peers = [],
   cursor,
@@ -42,6 +43,8 @@ export function RealmBanCurrentControl({
   inspect: InspectRealmBanCurrent;
   resolve?: ResolveBanTarget;
   inspectAccount?: Ref<(accountId: string) => void>;
+  /** Preserve entered text across receipt reads. Selections and confirmation always expire. */
+  draftOwner?: { current: string };
   onObservation?: (observation: RealmBanCurrentObservation) => void;
   peers?: readonly string[];
   cursor?: string | undefined;
@@ -54,7 +57,9 @@ export function RealmBanCurrentControl({
   ) => void;
 }) {
   const id = useId();
-  const [draft, setDraft] = useState('');
+  const localDraft = useRef('');
+  const draftNow = draftOwner ?? localDraft;
+  const [draft, setDraft] = useState(() => draftNow.current);
   const [selection, setSelection] = useState<RealmBanCurrentInput | null>(null);
   const [result, setResult] = useState<RealmBanCurrentResult | null>(null);
   const [pending, setPending] = useState(false);
@@ -63,7 +68,6 @@ export function RealmBanCurrentControl({
   );
   const trigger = useRef<HTMLButtonElement | null>(null);
   const sequence = useRef(0);
-  const draftNow = useRef('');
   const lookup = useRef<AbortController | null>(null);
   const valid = Boolean(
     currentBanAccountKey(draft) ||

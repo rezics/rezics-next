@@ -16971,7 +16971,7 @@
   "realm_bans_closed": "此平台不提供社群封鎖管理。",
   "realm_bans_confirm": "確認解除封鎖",
   "realm_bans_confirm_ban": "確認封鎖",
-  "realm_bans_conflict": "此請求與較早的變更衝突。請重新整理目前封鎖後重試。",
+  "realm_bans_conflict": "此請求與較早的變更衝突。請先查看目前的封鎖狀態，再重試。",
   "realm_bans_current": "目前封鎖",
   "realm_bans_cursor_invalid": "此頁面已過期或無效。請從第一頁重新開始。",
   "realm_bans_details_account": "帳號",
