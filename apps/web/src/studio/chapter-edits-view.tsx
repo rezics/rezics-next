@@ -66,9 +66,6 @@ export function ChapterChanges({
 }) {
   const copy = chapterEditsCopy(locale);
   const prefix = useId();
-  const [answer, choose] = useState<{ changes: typeof changes; choices: Map<number, Side> }>();
-  const choices = answer?.changes === changes ? answer.choices : new Map<number, Side>();
-  const remaining = changes.filter((row) => !row.keep && !choices.has(row.index)).length;
   const peers = [base.revisionId, latest.revisionId];
   const options = { locale };
   return (
@@ -105,6 +102,43 @@ export function ChapterChanges({
         </div>
       </div>
       <p className="text-sm">{copy.hint}</p>
+      <DraftChanges
+        changes={changes}
+        locale={locale}
+        base={base}
+        disabled={disabled}
+        apply={apply}
+        cancel={cancel}
+        action={returnCopy[locale].apply}
+      />
+    </section>
+  );
+}
+export function DraftChanges({
+  changes,
+  locale,
+  base,
+  disabled,
+  apply,
+  cancel,
+  action,
+}: {
+  changes: ChapterChange[];
+  base: { body: DocumentSnapshot };
+  locale: Locale;
+  disabled: boolean;
+  cancel: () => void;
+  apply: (choices: ReadonlyMap<number, Side>) => void;
+  action: string;
+}) {
+  const prefix = useId();
+  const copy = chapterEditsCopy(locale);
+  const options = { locale };
+  const [answer, choose] = useState<{ changes: typeof changes; choices: Map<number, Side> }>();
+  const choices = answer?.changes === changes ? answer.choices : new Map<number, Side>();
+  const remaining = changes.filter((row) => !row.keep && !choices.has(row.index)).length;
+  return (
+    <>
       {changes.map((row) => {
         const id = prefix + row.index;
         const label = row.number
@@ -157,7 +191,7 @@ export function ChapterChanges({
           disabled={disabled || remaining > 0}
           onClick={() => apply(choices)}
         >
-          {returnCopy[locale].apply}
+          {action}
         </Button>
         <Button type="button" variant="ghost" className="ui-control" onClick={cancel}>
           {m.action_cancel({}, options)}
@@ -170,6 +204,6 @@ export function ChapterChanges({
           )}
         </span>
       </div>
-    </section>
+    </>
   );
 }

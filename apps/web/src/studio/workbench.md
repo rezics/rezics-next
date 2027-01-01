@@ -189,13 +189,18 @@ content uses the canvas width while the shared reader owns prose measure, overfl
 
 ## Revision conflict recovery
 
-A stale draft save leaves the working editor and its undo history available. **Review revision conflict** makes an
-authorized read of the current head for the same draft and compares changed text by stable block ID. The writer can
-copy an unsent passage, close the review, or continue editing. Closing the review leaves both bodies intact.
+A rejected draft save opens an inline comparison as soon as the visit is visible and online.
+Keep the writer's focus, editor and undo history. Read the same authorized draft once, or use a head
+already inspected for recovery. If the complete writing and private context match, adopt that head without
+another save. **Cancel** closes the comparison. **Review revision conflict** opens it again.
 
-The review owns its read lifetime. A canceled or retired review discards late results, and a comparison never
-advances the writer’s original save baseline. Reopening the draft through the existing Studio flow loads the
-current head after the writer has chosen how to keep their unsent changes.
+Compare the title and whole paragraphs by stable ID, in the same order, under unchanged audience,
+licence, subjects and media. Keep independent edits and ask only about overlaps. **Save reviewed draft**
+checks the inspected version and live editor again, then conditionally saves the reviewed result if it
+differs from the saved draft. A new edit, closed comparison or retired visit invalidates a pending decision.
+A newer head replaces the comparison, never the writing. Preserve the separate confirmation for discard.
+When structure or context cannot be combined, keep the original editor and offer inspection and copying.
+A lost save reply keeps its exact recovery flow.
 
 ## Saved-version language
 

@@ -1,3 +1,10 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { DraftChanges } from './chapter-edits-view';
+import { chapterEditsCopy } from './chapter-edits-copy';
+import type { Side } from './chapter-edits';
+import { compareDraftEdits } from './controller';
+import type { StudioSelection } from './contract';
 import { VersionPages, versionTrigger, type VersionActivation } from './version-pages';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { IdentifierDetail } from '../resource-identifier';
@@ -64,22 +71,30 @@ function ConflictPassage({ body, block, label }: { body: DocumentSnapshot; block
   );
 }
 
-/** The comparison is a private, read-only visit. The writing canvas still owns the editor and working document. */
+/** This private comparison never replaces the editor until the author chooses the next draft. */
 export function StudioRevisionConflict({
   controller,
   selected,
   onCancel,
+  onResolve,
+  heading,
 }: {
   controller: StudioController;
   selected: WorkingDocument;
   onCancel: () => void;
+  onResolve: () => void;
+  heading: RefObject<HTMLHeadingElement | null>;
 }) {
   const locale = getLocale();
   const options = { locale };
   const copy = revisionConflictCopy[locale];
-  const heading = useRef<HTMLHeadingElement>(null);
+  const [resolving, resolve] = useState(false);
+  const [discard, confirmDiscard] = useState<WorkingDocument>();
+  const [expired, expire] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const [latest, setLatest] = useState<StudioRevision | 'unavailable' | null>(null);
+  const [head, setHead] = useState<StudioSelection | 'unavailable' | null>(null);
+  const latest = head === null || head === 'unavailable' ? head : head.revision;
+  const [showPreview, setShowPreview] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [selectedBlock, selectBlock] = useState<string>();
   const [clipboard, setClipboard] = useState<{
@@ -89,16 +104,44 @@ export function StudioRevisionConflict({
   }>();
   const id = useId();
   useLayoutEffect(() => {
-    heading.current?.focus();
-  }, []);
-  useLayoutEffect(() => {
     const read = new AbortController();
     request.current = read;
-    void controller.readConflictRevision(read.signal).then((result) => {
-      if (!read.signal.aborted && controller.current()) setLatest(result.ok ? result.value : 'unavailable');
-    });
+    const { signal } = read;
+    async function load() {
+      try {
+        await nextVisibleRead(signal);
+        if (signal.aborted || !controller.current()) return;
+        const result = await controller.readConflictHead(signal, attempt > 0);
+        if (signal.aborted || !controller.current()) return;
+        if (result.ok && controller.acceptMatchingDraft(result.value)) return;
+        setHead(result.ok ? result.value : 'unavailable');
+      } catch {
+        if (!signal.aborted && controller.current()) setHead('unavailable');
+      }
+    }
+    void load();
     return () => read.abort();
   }, [controller, attempt]);
+  const plan = useMemo(
+    () => (head && head !== 'unavailable' ? compareDraftEdits(selected, head) : null),
+    [head, selected],
+  );
+  async function apply(choices: ReadonlyMap<number, Side> | 'discard') {
+    const signal = request.current?.signal;
+    if (!signal || signal.aborted || !head || head === 'unavailable' || resolving || !controller.current()) return;
+    onResolve();
+    resolve(true);
+    const changed = await controller.resolveConflict(selected, head, choices, signal);
+    if (signal.aborted || !controller.current()) return;
+    resolve(false);
+    if (changed && controller.snapshot().selected === selected) {
+      if (changed !== 'unavailable' && controller.acceptMatchingDraft(changed)) return;
+      expire(changed !== 'unavailable');
+      confirmDiscard(undefined);
+      setShowPreview(false);
+      setHead(changed);
+    }
+  }
   const { snapshotPending, invalid, body, source } = selected;
   const original = source.revision.body;
   const passages = useMemo(
@@ -130,7 +173,8 @@ export function StudioRevisionConflict({
   return (
     <section
       aria-labelledby={id}
-      className="studio-stack min-w-0"
+      className="studio-stack min-w-0 rounded-lg border p-4 scroll-mt-24"
+      data-private-writing
       onKeyDown={(event) => {
         if (event.defaultPrevented || event.key !== 'Escape') return;
         event.stopPropagation();
@@ -138,13 +182,20 @@ export function StudioRevisionConflict({
       }}
     >
       <div className="studio-section-heading flex-wrap gap-3">
-        <h3 id={id} ref={heading} tabIndex={-1}>
+        <h3 id={id} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
           {copy.review}
         </h3>
-        <Button type="button" variant="outline" className={control} onClick={onCancel}>
-          {m.editor_cancel({}, options)}
-        </Button>
+        {latest && latest !== 'unavailable' && <ExactVersionDetails exact={latest.exact} />}
+        {!plan && (
+          <Button type="button" variant="outline" className={control} onClick={onCancel}>
+            {m.editor_cancel({}, options)}
+          </Button>
+        )}
       </div>
+      <p role="status" className="studio-help">
+        {copy.retained}
+      </p>
+      {expired && <p role="alert">{chapterEditsCopy(locale).expired}</p>}
       {latest === null ? <p role="status">{m.studio_workspace_opening({}, options)}</p> : null}
       {latest === 'unavailable' ? (
         <div className="studio-stack">
@@ -154,7 +205,7 @@ export function StudioRevisionConflict({
             variant="outline"
             className={control}
             onClick={() => {
-              setLatest(null);
+              setHead(null);
               setAttempt(attempt + 1);
             }}
           >
@@ -164,55 +215,121 @@ export function StudioRevisionConflict({
       ) : null}
       {latest && latest !== 'unavailable' ? (
         <>
-          <ExactVersionDetails exact={latest.exact} />
-          {snapshotPending || invalid ? (
-            <p role="status">
-              {invalid
-                ? m.studio_workspace_snapshot_error({}, options)
-                : m.studio_workspace_snapshot_pending({}, options)}
-            </p>
-          ) : passage ? (
+          {plan && (
             <>
-              {passages.length > 1 ? (
-                <ChoiceField
-                  label={copy.changedBlocks}
-                  value={passage.id}
-                  onValueChange={selectBlock}
-                  items={passages.map(({ id, number }) => ({ value: id, label: number.toLocaleString(locale) }))}
-                />
-              ) : null}
-              <div className="grid min-w-0 gap-4 md:grid-cols-2">
-                {passage.saved ? (
-                  <ConflictPassage
-                    body={latest.body}
-                    block={passage.saved}
-                    label={m.studio_revision_current({}, options)}
-                  />
-                ) : (
-                  <section aria-label={m.studio_revision_current({}, options)} className="min-w-0">
-                    <h4>{m.studio_revision_current({}, options)}</h4>
-                    <p>{copy.blockAbsent}</p>
-                  </section>
-                )}
-                <ConflictPassage body={body} block={passage.working} label={copy.unsent} />
-              </div>
-              <div className="studio-action-row">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={!passage.text || containsSpoiler(passage.working)}
-                  onClick={() => void copyPassage(passage.id, passage.text)}
-                >
-                  {copy.copyUnsent}
-                </Button>
-                {clipboard?.blockId === passage.id && clipboard.body === body ? (
-                  <p role="status">{clipboard.status === 'copied' ? copy.copied : copy.copyFailed}</p>
-                ) : null}
-              </div>
+              {plan.changes.some((change) => !change.keep) && <p className="studio-help">{copy.decision}</p>}
+              <DraftChanges
+                changes={plan.changes}
+                base={source.revision}
+                locale={locale}
+                disabled={resolving}
+                cancel={onCancel}
+                apply={(choices) => void apply(choices)}
+                action={copy.save}
+              />
             </>
+          )}
+          {!plan && (
+            <>
+              <p className="font-medium">
+                {m.studio_revision_current({}, options)} · <bdi>{latest.title}</bdi>
+              </p>
+              <NativeDisclosure
+                label={m.studio_workspace_preview({}, options)}
+                onToggle={(event) => setShowPreview(event.currentTarget.open)}
+              >
+                {showPreview && (
+                  <DocumentBody document={latest.body} className="mx-0! min-w-0 max-w-full [overflow-wrap:anywhere]" />
+                )}
+              </NativeDisclosure>
+            </>
+          )}
+          {resolving && <p role="status">{m.studio_workspace_reading_version({}, options)}</p>}
+          {(!!passage || !plan) && (
+            <NativeDisclosure label={chapterEditsCopy(locale).copy} open={!plan}>
+              {snapshotPending || invalid ? (
+                <p role="status">
+                  {invalid
+                    ? m.studio_workspace_snapshot_error({}, options)
+                    : m.studio_workspace_snapshot_pending({}, options)}
+                </p>
+              ) : passage ? (
+                <>
+                  {passages.length > 1 ? (
+                    <ChoiceField
+                      label={copy.changedBlocks}
+                      value={passage.id}
+                      onValueChange={selectBlock}
+                      items={passages.map(({ id, number }) => ({ value: id, label: number.toLocaleString(locale) }))}
+                    />
+                  ) : null}
+                  <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                    {passage.saved ? (
+                      <ConflictPassage
+                        body={latest.body}
+                        block={passage.saved}
+                        label={m.studio_revision_current({}, options)}
+                      />
+                    ) : (
+                      <section aria-label={m.studio_revision_current({}, options)} className="min-w-0">
+                        <h4>{m.studio_revision_current({}, options)}</h4>
+                        <p>{copy.blockAbsent}</p>
+                      </section>
+                    )}
+                    <ConflictPassage body={body} block={passage.working} label={copy.unsent} />
+                  </div>
+                  <div className="studio-action-row">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={control}
+                      disabled={!passage.text || containsSpoiler(passage.working)}
+                      onClick={() => void copyPassage(passage.id, passage.text)}
+                    >
+                      {copy.copyUnsent}
+                    </Button>
+                    {clipboard?.blockId === passage.id && clipboard.body === body ? (
+                      <p role="status">{clipboard.status === 'copied' ? copy.copied : copy.copyFailed}</p>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <p role="status">{copy.noTextChanges}</p>
+              )}
+            </NativeDisclosure>
+          )}
+          {discard === selected ? (
+            <div className="studio-action-row">
+              <p>{m.studio_workspace_discard_prompt({}, options)}</p>
+              <Button
+                type="button"
+                variant="destructive"
+                className={control}
+                disabled={resolving}
+                onClick={() => void apply('discard')}
+              >
+                {m.studio_workspace_discard({}, options)}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={control}
+                disabled={resolving}
+                onClick={() => confirmDiscard(undefined)}
+              >
+                {m.studio_workspace_keep_changes({}, options)}
+              </Button>
+            </div>
           ) : (
-            <p role="status">{copy.noTextChanges}</p>
+            <Button
+              type="button"
+              variant="ghost"
+              className={control + ' w-fit'}
+              disabled={resolving || selected.snapshotPending || selected.uploading}
+              onClick={() => confirmDiscard(selected)}
+            >
+              {m.studio_workspace_discard_review({}, options)}
+            </Button>
           )}
         </>
       ) : null}

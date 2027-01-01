@@ -1,3 +1,4 @@
+import { draftTextEdits, type Side } from './chapter-edits';
 import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { OpeningClassification } from '../threads/publication-scope';
 import { checkDocument, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
@@ -218,6 +219,31 @@ function workingBody(source: StudioSelection, body: DocumentSnapshot): DocumentS
   return source.permissions.edit && source.native && body.profile === 'text'
     ? normalizeDocument({ ...body, profile: 'blocks' })
     : body;
+}
+
+/** Only independent text and title changes may share a reviewed draft save. */
+function sameDraftContext(left: StudioSelection, right: StudioSelection) {
+  return (
+    (!left.visibility || left.visibility === 'draft') &&
+    left.visibility === right.visibility &&
+    left.permissions.edit &&
+    right.permissions.edit &&
+    left.revision.exact.postId === right.revision.exact.postId &&
+    left.native?.threadId === right.native?.threadId &&
+    left.native?.boardId === right.native?.boardId &&
+    left.native?.licence === right.native?.licence &&
+    sameSubjects(left.native?.subjectIds ?? [], right.native?.subjectIds ?? []) &&
+    sameSubjects(left.revision.mediaIds, right.revision.mediaIds)
+  );
+}
+export function compareDraftEdits(selected: WorkingDocument, latest: StudioSelection) {
+  const { source, snapshotPending, invalid, uploading } = selected;
+  if (!selected.conflicted || snapshotPending || invalid || uploading || !sameDraftContext(source, latest)) return null;
+  const prose = (head: StudioSelection) => ({
+    title: head.revision.title,
+    body: workingBody(head, head.revision.body),
+  });
+  return draftTextEdits(prose(source), selected, prose(latest));
 }
 
 function working(source: StudioSelection, generation = 0): WorkingDocument {
@@ -595,11 +621,11 @@ export class StudioController {
       review: null,
     });
   };
-  readConflictRevision = async (signal: AbortSignal): Promise<StudioResult<StudioRevision>> => {
+  readConflictHead = async (signal: AbortSignal, fresh = false): Promise<StudioResult<StudioSelection>> => {
     const selected = this.state.selected;
     if (signal.aborted || !this.current() || !selected?.conflicted) return { ok: false, error: failure('unavailable') };
-    if (this.deviceCurrent && !sameExact(selected.source.revision.exact, this.deviceCurrent.revision.exact))
-      return { ok: true, value: this.deviceCurrent.revision };
+    if (!fresh && this.deviceCurrent && !sameExact(selected.source.revision.exact, this.deviceCurrent.revision.exact))
+      return { ok: true, value: this.deviceCurrent };
     if (!this.port.readCurrentDraft) return { ok: false, error: failure('unavailable') };
     const source = selected.source;
     const { postId, revisionId } = source.revision.exact;
@@ -623,10 +649,88 @@ export class StudioController {
       )
         return { ok: false, error: failure('unavailable') };
       if (!current()) return { ok: false, error: failure('unavailable') };
-      return { ok: true, value: latest.revision };
+      return { ok: true, value: latest };
     } catch {
       return { ok: false, error: failure('unavailable') };
     }
+  };
+  /** Identical writing needs neither a second save nor a replacement editor. */
+  acceptMatchingDraft = (latest: StudioSelection) => {
+    const selected = this.state.selected;
+    if (
+      !this.canMutate() ||
+      !selected?.conflicted ||
+      selected.snapshotPending ||
+      selected.invalid ||
+      selected.uploading ||
+      this.state.deviceNativeBlocked ||
+      !sameDraftContext(selected.source, latest) ||
+      latest.revision.title !== selected.title ||
+      serializeDocument(workingBody(latest, latest.revision.body)) !== serializeDocument(selected.body)
+    )
+      return false;
+    this.deviceCurrent = null;
+    this.patch({
+      selected: { ...selected, source: latest, dirty: false, conflicted: false },
+      documents: this.updateSummary(latest),
+      issue: null,
+      review: null,
+      result: null,
+      message: '',
+      versions: null,
+      versionCopyReview: null,
+      historical: null,
+      inspectedVersion: null,
+      versionNavigation: initialVersionNavigation(),
+    });
+    return true;
+  };
+  /** Only the author's reviewed decision may replace different writing. */
+  resolveConflict = async (
+    selected: WorkingDocument,
+    inspected: StudioSelection,
+    choices: ReadonlyMap<number, Side> | 'discard',
+    signal: AbortSignal,
+  ): Promise<StudioSelection | 'unavailable' | undefined> => {
+    const allowed = () =>
+      !signal.aborted &&
+      this.canMutate() &&
+      this.state.selected === selected &&
+      selected.conflicted &&
+      !selected.uploading &&
+      !selected.snapshotPending &&
+      !this.state.deviceNativeBlocked;
+    if (!allowed()) return;
+    const result = await this.readConflictHead(signal, true);
+    if (!allowed()) return;
+    if (!result.ok) return 'unavailable';
+    const head = result.value;
+    if (
+      !sameExact(head.revision.exact, inspected.revision.exact) ||
+      head.revision.title !== inspected.revision.title ||
+      !sameDraftContext(inspected, head)
+    )
+      return head;
+    const changes = choices === 'discard' ? null : compareDraftEdits(selected, head)?.combine(choices);
+    if (choices !== 'discard' && !changes) return 'unavailable';
+    this.deviceCurrent = null;
+    const draft = working(head, ++this.editorSequence);
+    const save =
+      changes && (draft.title !== changes.title || serializeDocument(draft.body) !== serializeDocument(changes.body));
+    this.patch({
+      selected: save ? { ...draft, ...changes, dirty: true } : draft,
+      documents: this.updateSummary(head),
+      issue: null,
+      review: null,
+      result: null,
+      message: '',
+      versions: null,
+      versionCopyReview: null,
+      historical: null,
+      inspectedVersion: null,
+      versionNavigation: initialVersionNavigation(),
+    });
+    if (save) await this.saveWorkingDraft();
   };
   createDraft = async (title: string): Promise<boolean> => {
     if (

@@ -28,6 +28,7 @@ export type StudioWorkbenchScenario =
   | 'read-only'
   | 'dirty'
   | 'comparison'
+  | 'concurrent'
   | 'preparation-unavailable'
   | 'working-preview'
   | 'working-preview-dirty'
@@ -261,6 +262,24 @@ export async function studioWorkbenchFixture(
     canPublish: false,
     publicationUnavailableReason: m.studio_release_unavailable({}, { locale }),
   };
+  if (scenario === 'concurrent') {
+    // The phone saves a new headline and paragraph just after this editor opened its original.
+    const opened = input.initialSelection!;
+    const body = structuredClone(opened.revision.body);
+    body.doc.content![0]!.content = [{ type: 'text', text: 'The harbour wall was still warm at dawn.' }];
+    const postId = opened.revision.exact.postId;
+    const next: StudioSelection = {
+      ...opened,
+      revision: {
+        ...opened.revision,
+        title: 'A warm wall at dawn',
+        body,
+        exact: { postId, revisionId: id(sequence++), sha256: await digest(body) },
+      },
+    };
+    saved.set(postId, next);
+    revisions.get(postId)!.unshift(next.revision);
+  }
   const port: StudioPort = {
     isCurrent: () => active,
     documents: async () => ok({ items: [...saved.values()].map(summary), nextCursor: null }),
@@ -268,6 +287,15 @@ export async function studioWorkbenchFixture(
       staleSave = false;
       return ok(saved.get(postId)!);
     },
+    ...(scenario === 'concurrent'
+      ? {
+          readCurrentDraft: async ({ postId }: { postId: string }) => {
+            // Keep the comparison editable while the second device responds.
+            await new Promise((resolve) => setTimeout(resolve, 700));
+            return ok(saved.get(postId)!);
+          },
+        }
+      : {}),
     createDraft: async ({ title }) => {
       const created: StudioSelection = {
         revision: await revision(id(sequence++), title, ''),
@@ -284,6 +312,8 @@ export async function studioWorkbenchFixture(
         return failure('stale');
       }
       const previous = saved.get(command.postId)!;
+      if (scenario === 'concurrent' && previous.revision.exact.revisionId !== command.expectedRevisionId)
+        return failure('stale');
       const next: StudioSelection = {
         ...previous,
         revision: {

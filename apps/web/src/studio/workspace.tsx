@@ -1,6 +1,6 @@
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation, type CursorPage } from '../search/visited-pages';
-import { ResourceDetailsDialog } from '../resource-details';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { fullDateTime } from '../threads/byline-time';
 import {
   useCallback,
@@ -239,7 +239,9 @@ function StudioWorkbenchVisit({
     setFocusCanvas(true);
   }, []);
   const [discard, setDiscard] = useState(false);
-  const [reviewingConflict, setReviewingConflict] = useState<string | null>(null);
+  const [closedConflict, closeConflict] = useState<string | null>(null);
+  const conflictHeading = useRef<HTMLHeadingElement>(null);
+  const conflictFocus = usePageResultFocus(controller);
   const conflictButton = useRef<HTMLButtonElement>(null);
   const [nativeDraftRisk, setNativeDraftRisk] = useState(false);
   const [nativeCreationPending, setNativeCreationPending] = useState(false);
@@ -328,7 +330,12 @@ function StudioWorkbenchVisit({
     : draftDocuments;
   const editorGeneration = selected?.editorGeneration ?? 0;
   const conflictKey = selected?.conflicted && canvas === 'document' ? `${postId}:${editorGeneration}` : null;
-  const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
+  const conflictOpen = conflictKey !== null && closedConflict !== conflictKey && view === 'write' && !historyOpen;
+  useLayoutEffect(() => {
+    conflictFocus.settle(
+      conflictOpen ? conflictHeading.current : conflictKey ? conflictButton.current : editorHeading.current,
+    );
+  }, [conflictOpen, conflictKey]);
   const authoringSelection = useAuthoringSelection(writingSurface, `${postId}:${editorGeneration}`);
   const [deviceNotice, setDeviceNotice] = useState<string | null>(null);
   const tools = useDraftTools(copy.draftActions, `${postId}:${editorGeneration}`, () => {
@@ -1271,7 +1278,11 @@ function StudioWorkbenchVisit({
                       {state.operation === 'save' ? (
                         m.studio_workspace_saving({}, options)
                       ) : selected.conflicted ? (
-                        conflictCopy.retained
+                        conflictOpen ? (
+                          m.studio_workspace_unsaved({}, options)
+                        ) : (
+                          conflictCopy.retained
+                        )
                       ) : unresolved && state.issue ? (
                         workspaceFailureMessage(state.issue.kind, locale)
                       ) : selected.invalid ? (
@@ -1339,27 +1350,27 @@ function StudioWorkbenchVisit({
                       />
                     </div>
                     {!historyOpen && view === 'write' ? tools.trigger : null}
-                    {conflictKey ? (
+                    {conflictKey && !conflictOpen && !historyOpen && view === 'write' ? (
                       <Button
                         className="ui-control"
                         ref={conflictButton}
                         type="button"
                         variant="outline"
-                        aria-haspopup="dialog"
-                        aria-expanded={conflictOpen}
-                        onClick={() => setReviewingConflict(conflictOpen ? null : conflictKey)}
+                        onClick={(event) => {
+                          conflictFocus.capture(event.currentTarget);
+                          closeConflict(null);
+                        }}
                       >
                         {conflictCopy.review}
                       </Button>
                     ) : null}
-                    {!readOnlyDocument ? (
+                    {!readOnlyDocument && !selected.conflicted ? (
                       <Button
                         className="ui-control"
                         type="button"
                         disabled={
                           !selected.source.permissions.edit ||
                           state.deviceNativeBlocked ||
-                          selected.conflicted ||
                           Boolean(state.operation) ||
                           (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
                           selected.snapshotPending ||
@@ -1377,32 +1388,11 @@ function StudioWorkbenchVisit({
                 </ActionBar>
                 <div hidden={view !== 'write' || historyOpen}>{tools.ribbon}</div>
               </div>
-              <ResourceDetailsDialog
-                label={conflictCopy.review}
-                triggerRef={conflictButton}
-                locale={locale}
-                open={conflictOpen}
-                onOpenChange={(open) => {
-                  if (!open) setReviewingConflict(null);
-                }}
-              >
-                {conflictOpen ? (
-                  <StudioRevisionConflict
-                    key={conflictKey}
-                    controller={controller}
-                    selected={selected}
-                    onCancel={() => {
-                      setReviewingConflict(null);
-                    }}
-                  />
-                ) : null}
-              </ResourceDetailsDialog>
               {/* Visibility never replaces the editor, its selection, undo or upload owners. */}
               <section
                 id={`${id}-canvas`}
                 ref={writingCanvas}
                 hidden={view !== 'write' || historyOpen}
-
                 aria-label={m.studio_workspace_write_region({}, options)}
                 className={
                   postBook ? 'studio-writing-canvas studio-stack gap-2!' : 'studio-writing-canvas studio-stack'
@@ -1462,6 +1452,7 @@ function StudioWorkbenchVisit({
                             disabled={blocked || selected.uploading}
                             onClick={() => {
                               controller.discard();
+                              if (selected.conflicted) void controller.open(selected.source.revision.exact.postId);
                               setDiscard(false);
                             }}
                           >
@@ -1487,15 +1478,17 @@ function StudioWorkbenchVisit({
                           {m.studio_workspace_discard_review({}, options)}
                         </Button>
                       )}
-                      <Button
-                        className="ui-control"
-                        type="button"
-                        variant="outline"
-                        disabled={blocked || selected.dirty || selected.snapshotPending || selected.uploading}
-                        onClick={() => void controller.open(selected.source.revision.exact.postId)}
-                      >
-                        {m.studio_workspace_reload({}, options)}
-                      </Button>
+                      {!selected.dirty && !selected.conflicted && (
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          disabled={blocked || selected.snapshotPending || selected.uploading}
+                          onClick={() => void controller.open(selected.source.revision.exact.postId)}
+                        >
+                          {m.studio_workspace_reload({}, options)}
+                        </Button>
+                      )}
                     </div>
                   </DraftPanel>
                   <div
@@ -1503,6 +1496,23 @@ function StudioWorkbenchVisit({
                     className="editor-draft-page studio-stack"
                     onBlurCapture={(event) => authoringSelection.remember(event.target)}
                   >
+                    {conflictOpen && (
+                      <StudioRevisionConflict
+                        key={`review:${conflictKey}`}
+                        controller={controller}
+                        selected={selected}
+                        heading={conflictHeading}
+                        onCancel={() => {
+                          if (document.activeElement instanceof HTMLElement)
+                            conflictFocus.capture(document.activeElement);
+                          closeConflict(conflictKey);
+                        }}
+                        onResolve={() => {
+                          if (document.activeElement instanceof HTMLElement)
+                            conflictFocus.capture(document.activeElement);
+                        }}
+                      />
+                    )}
                     {readOnlyDocument ? (
                       <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">
                         {documentTitle}
