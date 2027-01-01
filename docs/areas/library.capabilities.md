@@ -227,9 +227,11 @@ example covers only the first change of authority.
 - [Review a series](../../apps/web/src/stories/lists/collections/series-review.stories.tsx)
   `#Open` `#Review` `#Interrupted` `#RecoverReceipt`. Follow [a sparse series](../../packages/client/tests/agent-series.test.ts)
   through the gap between 2 and 4. Inspect the sources of same-name editions, select and reorder
-  two, then recover a lost confirmation and recheck just the remaining entry.
-  In `#SparseOrder` and `#ContinueOrder`, keep a chosen edition through two incomplete
-  order checks. After an intervening volume appears, the old gap must no longer pass review.
+  two, then recover a lost confirmation. Keep the receipt and show the rechecked remaining entry unselected.
+  In `#SparseOrder` and `#ContinueOrder`, keep a chosen edition while the reviewer follows two incomplete
+  windows. Allow eight more reads across a proposal, one at a time with the exact edition, series and cursor.
+  Pause offline or hidden and respect retry delays. A changed anchor stops the check.
+  After an intervening volume appears, the old gap must no longer pass review.
 - [Book editions and queue](../../apps/web/src/stories/library/reading/reading-shelf.stories.tsx)
   `#Editions` `#ReadNext` `#Retry`. Keep a translation planned and distinguish two queue placements
   before and after a boundary move. A repeated save after a lost response must preserve the intended count.
