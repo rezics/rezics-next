@@ -58,6 +58,10 @@ the difference between returning to an edit and finding a saved note.
   it selects the first saved target still on that map when possible. An unavailable source leaves only
   the reader's own labels, counts and editable records. Target numbers give positions in the private
   record. They never infer public marker names. A failed lookup has its own retry.
+- Open the count to edit checks and notes. **Locate** reads one drawing at a time for that record.
+  **View on map** selects this playthrough and opens a verified marker. Shared objectives offer each
+  disclosed appearance, including later branches. The journal stores no date, so the address uses
+  the allowed date nearest the opening date. Story gates and spoiler layers stay closed.
 - An Atlas uses its stable ID across revisions. The [shared target contract](../../../../packages/document/src/atlas.ts)
   gives a marker a sheet-local identity unless an author deliberately links several markers to the same
   target. A standalone Post uses the tuple of Post, revision and occurrence with raw marker keys. A
