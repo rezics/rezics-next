@@ -200458,11 +200458,9 @@
             "bearerAuth": []
           }
         ],
-        "x-action": "launcher:report",
+        "x-action": "launcher:observe",
         "x-authority-anchor": "own-account",
-        "x-authority-resource-types": [
-          "access.account"
-        ],
+        "x-authority-resource-types": [],
         "x-body-limit": 2048,
         "x-exposure": "gate:launcher_distribution",
         "x-private-response": true,

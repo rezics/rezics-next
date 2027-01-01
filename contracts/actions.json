@@ -99,6 +99,7 @@
   ["launcher:read",{"anonymous":true}],
   ["launcher:submit",{"anonymous":false,"authority":"own-account"}],
   ["launcher:moderate",{"anonymous":false}],
+  ["launcher:observe",{"anonymous":false,"authority":"own-account"}],
   ["launcher:report",{"anonymous":false,"authority":"own-account"}],
   ["launcher:revoke",{"anonymous":false}],
   ["launcher:withdraw",{"anonymous":false}],
