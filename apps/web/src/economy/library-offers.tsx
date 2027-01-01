@@ -9,6 +9,8 @@ import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
 import { libraryOffers } from '@rezics/client';
 
+export type { LibraryOfferPage };
+
 type OfferSummary = (page: LibraryOfferPage) => ReactNode;
 type OfferSource = { locale: string; renderSummary?: OfferSummary | undefined } & (
   | { subjects: readonly string[]; credential: string }

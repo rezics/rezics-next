@@ -6,14 +6,13 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useEffect, useRef, useState } from 'react';
 import { formatEconomyAmount, parseEconomyAmount } from '../../economy/amount';
-import type { ShopPage } from '../../economy/asset-shop';
+import { currentWishOffers, type WishOfferPage, type WishReader } from '../../economy/wish-offers';
 import { m } from '../../paraglide/messages.js';
 import { useAdvancedSearch } from '../../search/advanced-admission';
 import { LANGUAGE_CODE } from '../../subject/language';
 import { gameRelease, gameWork } from '../playlog';
 import { isAssetShelf } from '../asset-shelf';
 import { subscribe } from './device';
-import { currentOffers, type Reader } from './observe';
 import type { AlertCondition, AlertTarget } from './rules';
 
 export function alertName(rule: AlertCondition, locale: string) {
@@ -52,7 +51,7 @@ function priceLimit(value: string, scale: number, locale: string) {
   return value.trim() === '0' ? '0' : parseEconomyAmount(locale, value, scale);
 }
 
-type Props = Reader & { target: AlertTarget; isCurrent(): boolean };
+type Props = WishReader & { target: AlertTarget; isCurrent(): boolean };
 
 export function WishAlertEditor(props: Props) {
   const { target } = props;
@@ -74,14 +73,14 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
   const [hours, setHours] = useState(24);
   const [price, setPrice] = useState('');
   const [offerId, setOffer] = useState('');
-  const [shop, setShop] = useState<ShopPage | null>();
+  const [shop, setShop] = useState<WishOfferPage | null>();
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   useEffect(() => {
     if (kind !== 'price') return;
     const controller = new AbortController();
     setShop(undefined);
     setOffer('');
-    void currentOffers({ viewer, csrf, locale }, controller.signal)
+    void currentWishOffers({ viewer, csrf, locale }, controller.signal)
       .catch(() => null)
       .then((page) => {
         if (!controller.signal.aborted) setShop(page);

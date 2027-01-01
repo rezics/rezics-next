@@ -1,4 +1,4 @@
-import type { LibraryOfferPage } from '../../../economy/library-offer-list';
+import type { LibraryOfferPage } from '../../../economy/library-offers';
 import type { GameProduct } from './product';
 
 type Release = NonNullable<GameProduct['release']>;

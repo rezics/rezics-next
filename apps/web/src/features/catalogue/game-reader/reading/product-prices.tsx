@@ -1,6 +1,5 @@
 import { useSession } from '../../../../session/query';
-import { AssetOffers } from '../../../../economy/library-offers';
-import type { LibraryOfferPage } from '../../../../economy/library-offer-list';
+import { AssetOffers, type LibraryOfferPage } from '../../../../economy/library-offers';
 import { formatEconomyAmount } from '../../../../economy/amount';
 import { m } from '../../../../paraglide/messages.js';
 import type { GameProduct } from '../product';

@@ -80,7 +80,11 @@ export type WishPrice = Price & { assetId: string; effective: string; identity: 
 
 // Keep the comparison independent of price and stamp, while retaining the full license and
 // exact immutable selection. Matching titles or matching file digests alone are insufficient.
-export function wishRows(page: ShopPage, subjects: readonly string[], now: string): WishPrice[] {
+export function wishRows(
+  page: Pick<ShopPage, 'assetId' | 'offers'>,
+  subjects: readonly string[],
+  now: string,
+): WishPrice[] {
   const offers = new Map(page.offers.map((offer) => [offer.id, offer]));
   return libraryOffers(page.offers, subjects, now)
     .filter((row) => !row.owned)

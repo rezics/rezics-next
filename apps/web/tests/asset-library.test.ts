@@ -117,7 +117,7 @@ test('pack handoff and browser download have distinct byte limits in purchase re
 
 test('the same wish can drop in price while a replacement license starts a separate observation', () => {
   const snapshot = (item: typeof offer, time: string) =>
-    wishRows({ offers: [item], assetId: 'points', feeBps: 0, orders: [], next: null }, ['version'], time);
+    wishRows({ offers: [item], assetId: 'points' }, ['version'], time);
   const before = snapshot(offer, '2025-12-31T23:59:59.999Z');
   expect(priceDrops(before, snapshot({ ...offer, stamp: 'c'.repeat(64) }, startsAt))).toMatchObject([
     { previous: '103', effective: '91' },
