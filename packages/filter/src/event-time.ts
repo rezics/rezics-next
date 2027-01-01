@@ -55,14 +55,15 @@ function shift(date: CalendarDate, amount: number): CalendarDate {
 }
 
 function instantInterval(value: unknown): CalendarInterval | undefined {
-  if (!record(value) || !isCalendarDate(value)) return;
+  if (!record(value)) return;
+  const { approximate, before = 0, after = 0 } = value;
+  if (!isCalendarDate(value)) return;
   if (Object.keys(value).some((key) => !['year', 'month', 'day', 'approximate', 'before', 'after'].includes(key)))
     return;
-  if (value.approximate !== undefined && typeof value.approximate !== 'boolean') return;
-  if (value.before !== undefined && !magnitude(value.before)) return;
-  if (value.after !== undefined && !magnitude(value.after)) return;
-  const first = shift(value, -(value.before ?? 0));
-  const last = shift(value, value.after ?? 0);
+  if (approximate !== undefined && typeof approximate !== 'boolean') return;
+  if (!magnitude(before) || !magnitude(after)) return;
+  const first = shift(value, -before);
+  const last = shift(value, after);
   if (!isCalendarDate(first) || !isCalendarDate(last)) return;
   return { lower: calendarInterval(first).lower, upper: calendarInterval(last).upper };
 }

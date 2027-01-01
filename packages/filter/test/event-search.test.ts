@@ -89,6 +89,12 @@ test('a visitor cannot replace scope, split a role off its participant or inject
   const selection = parseEventSelection({ relations });
   const criteria = eventCriteriaFor({ axis: 'calendar', contextId }, selection);
   expect(criteria).toEqual({ axis: 'calendar', contextId, relations });
+  const pinned = { property: 'wdt:P921', in: [contextId] };
+  const scope = { axis: 'calendar' as const, contextId, relations: [pinned] };
+  expect(eventCriteriaFor(scope, selection).relations).toEqual([pinned, ...relations]);
+  expect(eventCriteriaFor(scope, {}).relations).toEqual([pinned]);
+  expect(() => eventCriteriaFor(scope, { relations: Array(12).fill(pinned) })).toThrow(FilterError);
+  expect(() => eventCriteriaFor({ ...scope, relations: Array(7).fill(pinned) }, {})).toThrow(FilterError);
   for (const input of [
     { contextId },
     { relations: [{ ...relations[0], property: 'wdt:P921' }] },

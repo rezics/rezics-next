@@ -156,6 +156,10 @@ export function parseEventCriteria(input: unknown, pointer = '/events'): EventCr
 export function eventCriteriaFor(scope: EventScope, selection: EventSelection): EventCriteria {
   const { text: _text, ...criteria } = parseEventSelection(selection);
   const pointer = '/selection/events';
+  if (scope.relations !== undefined) {
+    const fixed = list(scope.relations, '/scope/relations', EVENT_LIMITS.scopeRelations, relation);
+    criteria.relations = [...fixed, ...(criteria.relations ?? [])];
+  }
   const shared = scope.contextId === undefined ? criteria : { ...criteria, contextId: scope.contextId };
   if (scope.axis === 'calendar') return parseEventCriteria({ ...shared, axis: 'calendar' }, pointer);
   if (scope.axis !== 'story') fail('/scope/axis', 'invalid_format');

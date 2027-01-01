@@ -287,7 +287,9 @@ whatever the release size.
 
 The [event criteria](src/event-search.ts) separate a reader's [selection](src/event-selection.ts) from the
 source, Context, calendar and work chosen by a page owner. A relation is an OR of target IDs. All
-relations must hold. A role must qualify that same participant. Concept expansion requires an explicit
+relations must hold. A Zone can fix up to six relations in its scope. The combined list has at
+most twelve, including up to sixteen targets per relation. Clearing a visitor selection leaves every
+fixed relation in place. A role must qualify that same participant. Concept expansion requires an explicit
 scheme. A well-formed property name grants no permission to index it. The native owner admits effective
 facets and targets under the current release and selected Context.
 
@@ -298,8 +300,8 @@ Starts and ends overlap a requested window inclusively. A bounded search exclude
 has no invented radius. Sort by the recorded start, including when a numerical margin crosses an earlier
 start. Unknown dates match an unbounded calendar only. Ties use ascending ID and unknown keys sort last.
 
-A story query must name one work and a positive completed unit. `revealAt` admits the event regardless of
-its earlier fictional date. A story can give each event its own numerical position for a fictional calendar
+A story query must name one work and a positive completed unit. An event is eligible only if its
+`revealAt` is at or below that progress, even when it happened earlier in the story. A story can give each event its own numerical position for a fictional calendar
 or a yearless month/day and period. For mixed chronologies give every dated event a position, using month
 and day as display labels. Without a position, month/day keys form a separate run preceding positions in
 ascending order. Reveal order compares the disclosure unit first. Publication is a separate calendar event.
