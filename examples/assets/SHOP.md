@@ -194,7 +194,9 @@ bun --no-env-file examples/assets/shop.ts consent --submission "$UUID" --stamp "
 ```
 
 These commands use the submission ID, stamp and upload offsets for retries. The owner can run
-`withdraw --submission "$UUID" --stamp "$STAMP" --accept` to remove staged bytes. A new version
+`withdraw --submission "$UUID" --stamp "$STAMP" --accept` to stop uploads and review. Withdrawal frees the open
+proposal quota. The test shop keeps staged bytes with no automatic deletion date. Existing exported
+stock, listings and orders stay unchanged. A new version
 needs a new offer ID. When `ready` is true, follow the [operator review](../../docs/capabilities/economy/asset-shop.md#review-a-creator-proposal)
 and use `listing` to activate the approved offer.
 

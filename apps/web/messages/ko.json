@@ -5617,7 +5617,7 @@
   "economy_shop_training": "모델 학습 허용",
   "economy_shop_unavailable": "파일을 가져오거나 검증하지 못했습니다. 구매 내역을 새로고침하고 다시 시도하세요.",
   "economy_shop_unlisted": "판매 중지",
-  "economy_shop_withdraw_warning": "제출을 철회하고 임시 파일을 삭제할까요?",
+  "economy_shop_withdraw_warning": "제출을 철회할까요? 업로드와 검토가 중단됩니다. 테스트 상점은 임시 파일을 보관하며 자동 삭제 날짜는 정해져 있지 않습니다. 기존 판매 등록과 구매에는 영향이 없습니다.",
   "economy_side": "주문 방향",
   "economy_source_confirmed": "판정 기준에 맞는 출처 자료로 결과를 확인했습니다.",
   "economy_spot": "현물 시장",

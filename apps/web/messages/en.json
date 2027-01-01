@@ -5617,7 +5617,7 @@
   "economy_shop_training": "Model training allowed",
   "economy_shop_unavailable": "Couldn’t retrieve or verify this file. Refresh your purchases and try again.",
   "economy_shop_unlisted": "Unlisted",
-  "economy_shop_withdraw_warning": "Withdraw this submission and delete its staged files?",
+  "economy_shop_withdraw_warning": "Withdraw this submission? Uploads and review will stop. The test shop keeps the staged files without an automatic deletion date. Existing listings and purchases stay unchanged.",
   "economy_side": "Side",
   "economy_source_confirmed": "Eligible source evidence confirmed the outcome.",
   "economy_spot": "Spot market",

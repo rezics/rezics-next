@@ -5617,7 +5617,7 @@
   "economy_shop_training": "允许训练模型",
   "economy_shop_unavailable": "无法获取或验证文件。请刷新购买记录后重试。",
   "economy_shop_unlisted": "已下架",
-  "economy_shop_withdraw_warning": "撤回提案并删除暂存文件？",
+  "economy_shop_withdraw_warning": "撤回这份提案？撤回后无法继续上传或审核。测试商店会保留暂存文件，未设置自动删除日期。已上架的商品和订单不受影响。",
   "economy_side": "方向",
   "economy_source_confirmed": "符合条件的来源证据已证实该结果。",
   "economy_spot": "现货市场",

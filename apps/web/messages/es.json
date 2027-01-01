@@ -5617,7 +5617,7 @@
   "economy_shop_training": "Entrenamiento de modelos permitido",
   "economy_shop_unavailable": "No se pudo obtener o verificar el archivo. Actualiza tus compras e inténtalo de nuevo.",
   "economy_shop_unlisted": "Sin publicar",
-  "economy_shop_withdraw_warning": "¿Retirar la propuesta y eliminar sus archivos temporales?",
+  "economy_shop_withdraw_warning": "¿Retirar esta propuesta? Se detendrán las subidas y la revisión. La tienda de prueba conserva los archivos sin fecha de eliminación automática. Las ofertas y compras anteriores no cambian.",
   "economy_side": "Opción",
   "economy_source_confirmed": "Los datos válidos de la fuente confirmaron el resultado.",
   "economy_spot": "Mercado al contado",

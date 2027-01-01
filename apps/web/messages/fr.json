@@ -5617,7 +5617,7 @@
   "economy_shop_training": "Entraînement de modèles autorisé",
   "economy_shop_unavailable": "Impossible de récupérer ou de vérifier ce fichier. Actualisez vos achats et réessayez.",
   "economy_shop_unlisted": "Hors vente",
-  "economy_shop_withdraw_warning": "Retirer la proposition et supprimer ses fichiers temporaires ?",
+  "economy_shop_withdraw_warning": "Retirer cette proposition ? Les envois et la vérification prendront fin. La boutique de test conserve les fichiers déposés sans date de suppression automatique. Les offres et achats existants restent inchangés.",
   "economy_side": "Sens",
   "economy_source_confirmed": "Les données recevables de la source ont confirmé le résultat.",
   "economy_spot": "Marché au comptant",

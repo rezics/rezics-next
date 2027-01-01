@@ -5617,7 +5617,7 @@
   "economy_shop_training": "允許訓練模型",
   "economy_shop_unavailable": "無法取得或驗證檔案。請重新整理購買紀錄後再試。",
   "economy_shop_unlisted": "已下架",
-  "economy_shop_withdraw_warning": "撤回提案並刪除暫存檔案？",
+  "economy_shop_withdraw_warning": "要撤回這份提案嗎？撤回後無法繼續上傳或審核。測試商店會保留暫存檔案，未設定自動刪除日期。已上架的商品和訂單不受影響。",
   "economy_side": "方向",
   "economy_source_confirmed": "符合條件的來源證據已證實此結果。",
   "economy_spot": "現貨市場",

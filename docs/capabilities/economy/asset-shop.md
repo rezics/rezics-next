@@ -178,8 +178,9 @@ bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --output 
 The exporter verifies all consents, lengths and file digests. It copies the current stock and adds
 one **inactive** offer. Point `KERNEL_TEST_ASSET_SHOP` at the reviewed directory, restart the host
 and let the primary seller activate the listing. Approve the next submission against that current
-stock. The owner can withdraw a draft to discard its upload. Already exported copies and orders
-are independent. Disable a listing separately to stop new purchases.
+stock. Withdrawal closes the draft to uploads and review and frees the seller's open proposal quota.
+The test store retains the staged bytes with no automatic deletion date. Use synthetic material.
+Previously exported stock and orders stay independent. Disable a listing separately to stop new purchases.
 
 ### Keep inventory available
 
