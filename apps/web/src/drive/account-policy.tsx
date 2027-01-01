@@ -80,7 +80,7 @@ function Editor<Change>({
       heading.current?.focus();
       heading.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [draft]);
+  }, [draft, command.conflict]);
   function back() {
     stage(undefined);
     command.report(undefined);
@@ -142,11 +142,14 @@ export function usePolicyRule<K extends Read>(
   const result = useRead(operation, target);
   const [initial, capture] = useState<DriveResponse[K]>();
   const current = result.value;
-  if (!current) return { notice: <Waiting result={result} /> };
+  if (!current || (command.conflict && (command.checking || !result.current)))
+    return { notice: <Waiting result={result} /> };
   if (!initial) capture(current);
   const observed = initial ?? current;
   if (command.conflict || revision(current) !== revision(observed))
     return {
+      value: current,
+      observed,
       notice: (
         <div>
           <p role="alert" className="text-destructive">
@@ -198,9 +201,11 @@ export function PolicyReview({
   command,
   back,
   confirm,
+  stale,
 }: Pick<Actions, 'command' | 'back'> & {
   label: string;
   rows: (string | number)[][];
+  stale?: ReactNode;
   unchanged: boolean;
   confirm: () => void;
 }) {
@@ -211,10 +216,10 @@ export function PolicyReview({
           <tr>
             <th aria-label={label} />
             <th scope="col" className="px-1 py-2 text-start font-medium">
-              {m.collection_review_before()}
+              {stale ? m.access_review_current() : m.collection_review_before()}
             </th>
             <th scope="col" className="ps-1 py-2 text-start font-medium">
-              {m.collection_review_after()}
+              {stale ? m.curation_draft() : m.collection_review_after()}
             </th>
           </tr>
         </thead>
@@ -230,20 +235,29 @@ export function PolicyReview({
           ))}
         </tbody>
       </table>
-      {unchanged ? <p role="status">{m.drive_charge_unchanged()}</p> : command.feedback}
-      <ActionBar
-        label={label}
-        primary={
-          <ToolbarButton
-            variant="default"
-            label={m.contribution_confirm()}
-            disabled={command.busy || unchanged}
-            onClick={confirm}
-          />
-        }
-      >
-        <ToolbarButton label={m.atlas_reader_back()} disabled={command.busy} onClick={back} />
-      </ActionBar>
+      {stale ? (
+        <>
+          {!command.conflict && command.feedback}
+          {stale}
+        </>
+      ) : (
+        <>
+          {unchanged ? <p role="status">{m.drive_charge_unchanged()}</p> : command.feedback}
+          <ActionBar
+            label={label}
+            primary={
+              <ToolbarButton
+                variant="default"
+                label={m.contribution_confirm()}
+                disabled={command.busy || unchanged}
+                onClick={confirm}
+              />
+            }
+          >
+            <ToolbarButton label={m.atlas_reader_back()} disabled={command.busy} onClick={back} />
+          </ActionBar>
+        </>
+      )}
     </>
   );
 }

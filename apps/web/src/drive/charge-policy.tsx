@@ -74,6 +74,7 @@ function RuleForm({ target, command, close, draft, stage, back, reload }: Policy
   }
   return (
     <>
+      {!draft && result.notice}
       <form hidden={!!draft} onSubmit={review}>
         <p className="text-muted-foreground">
           {source(!!target.accountId, !!settings)} · {m.drive_rule_version()} {effectiveRevision}
@@ -146,8 +147,14 @@ function RuleForm({ target, command, close, draft, stage, back, reload }: Policy
       </form>
       {draft && (
         <PolicyReview
+          stale={result.notice}
           label={m.drive_charge_title()}
-          rows={comparison({ versioned, before: observed, after: draft.settings ?? inherited, draft })}
+          rows={comparison({
+            versioned,
+            before: observed,
+            after: draft.settings ?? result.observed?.inherited ?? inherited,
+            draft,
+          })}
           unchanged={!!unchanged}
           command={command}
           back={back}

@@ -1,4 +1,5 @@
 import type { DriveRequest, SubjectCapacity } from '@rezics/operations/drive';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -14,7 +15,7 @@ type Policy = DriveRequest['subjectPolicy'];
 type Limits = NonNullable<Policy['settings']>;
 type Purpose = Limits['purposes'][number];
 type Target = 'subject' | 'type' | 'reset';
-type Props = { subject: SubjectCapacity; title: string | undefined };
+type Props = { current: boolean; subject: SubjectCapacity; title: string | undefined };
 
 /** Keep the allowance and every per-file limit in the same units as Studio's upload checks. */
 export function subjectBytes(count: number) {
@@ -39,7 +40,7 @@ function disabled(limits: Limits, row: Purpose) {
   return !limits.limitBytes || !row.limitBytes || !row.limitFiles || !row.maxFileBytes;
 }
 
-export function SubjectStorage({ subject, title }: Props) {
+export function SubjectStorage({ subject, title, current }: Props) {
   const { can } = useDrive();
   const [open, show] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -140,7 +141,7 @@ export function SubjectStorage({ subject, title }: Props) {
           finalFocus={() => trigger.current ?? false}
           className="sm:max-w-2xl"
         >
-          {open && <PolicyEditor subject={subject} command={command} close={() => show(false)} />}
+          {open && <PolicyEditor current={current} subject={subject} command={command} close={() => show(false)} />}
         </ResponsiveDialog>
       )}
     </section>
@@ -222,18 +223,21 @@ function Preview({ limits }: { limits: Limits }) {
 }
 
 function PolicyEditor({
+  current,
   subject,
   command,
   close,
 }: {
+  current: boolean;
   subject: SubjectCapacity;
   command: ReturnType<typeof useCommand>;
   close: () => void;
 }) {
-  const [observed] = useState(subject);
+  const [observed, observe] = useState(subject);
   const { refresh } = useDrive();
   const [target, choose] = useState<Target>('subject');
-  const [draft, stage] = useState<Policy>();
+  const [reviewed, stage] = useState<{ command: Policy; limits: Limits }>();
+  const draft = reviewed?.command;
   const { subjectType, subjectId } = observed;
   const defaults = useRead('subjectRules', target === 'subject' ? null : { subjectType });
   const limits = target === 'subject' ? observed : defaults.value;
@@ -243,6 +247,16 @@ function PolicyEditor({
     observed.revision !== subject.revision ||
     observed.defaultRevision !== subject.defaultRevision ||
     (defaults.value && defaults.value.revision !== observed.defaultRevision);
+  const pending = command.checking || !current || (target !== 'subject' && !defaults.current);
+  const changedDefault =
+    target !== 'subject' && !!defaults.value && defaults.value.revision !== subject.defaultRevision;
+  const [rechecked, mark] = useState<SubjectCapacity>();
+  const check = !pending && changedDefault && observed !== rechecked;
+  useVisibleRead(observed, check ? 0 : null, () => {
+    mark(observed);
+    refresh();
+  });
+  const latest = target === 'type' ? defaults.value : subject;
   const targets: Target[] = subject.overridden ? ['subject', 'type', 'reset'] : ['subject', 'type'];
   const scope = useRef<HTMLButtonElement>(null);
   const preview = useRef<HTMLHeadingElement>(null);
@@ -251,29 +265,32 @@ function PolicyEditor({
       preview.current?.focus();
       preview.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [draft]);
+  }, [draft, command.conflict]);
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!limits || stale) return;
     const data = new FormData(event.currentTarget);
     const input = (key: string) => Number(data.get(key));
     stage({
-      subjectType,
-      subjectId: target === 'type' ? null : subjectId,
-      expectedRevision: target === 'type' ? limits.revision : observed.revision,
-      expectedDefaultRevision: observed.defaultRevision,
-      settings:
-        target === 'reset'
-          ? null
-          : {
-              limitBytes: input('limit'),
-              purposes: limits.purposes.map(({ purpose }) => ({
-                purpose,
-                limitBytes: input(purpose + '-bytes'),
-                maxFileBytes: input(purpose + '-max'),
-                limitFiles: input(purpose + '-files'),
-              })),
-            },
+      limits,
+      command: {
+        subjectType,
+        subjectId: target === 'type' ? null : subjectId,
+        expectedRevision: target === 'type' ? limits.revision : observed.revision,
+        expectedDefaultRevision: observed.defaultRevision,
+        settings:
+          target === 'reset'
+            ? null
+            : {
+                limitBytes: input('limit'),
+                purposes: limits.purposes.map(({ purpose }) => ({
+                  purpose,
+                  limitBytes: input(purpose + '-bytes'),
+                  maxFileBytes: input(purpose + '-max'),
+                  limitFiles: input(purpose + '-files'),
+                })),
+              },
+      },
     });
   }
   return (
@@ -300,16 +317,44 @@ function PolicyEditor({
       <p className="text-muted-foreground">{m.drive_subject_zero()}</p>
       {stale ? (
         <div>
-          <p className="text-destructive" role="alert">
-            {m.drive_charge_conflict()}
-          </p>
-          <ToolbarButton
-            label={m.curation_discard_reload()}
-            onClick={() => {
-              close();
-              refresh();
-            }}
-          />
+          {!command.conflict && command.feedback}
+          {pending || check ? (
+            <p role="status">{m.candidate_loading()}</p>
+          ) : target !== 'subject' && !defaults.value ? (
+            <Waiting result={defaults} />
+          ) : changedDefault ? (
+            <Waiting result={{ issue: m.drive_charge_conflict(), retry: refresh }} />
+          ) : (
+            <>
+              <p className="text-destructive" role="alert">
+                {m.drive_charge_conflict()}
+              </p>
+              {latest && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <section>
+                    <h4 className="font-semibold">{m.access_review_current()}</h4>
+                    <Preview limits={latest} />
+                  </section>
+                  {reviewed && (
+                    <section>
+                      <h4 className="font-semibold">{m.curation_draft()}</h4>
+                      <Preview limits={reviewed.command.settings ?? reviewed.limits} />
+                    </section>
+                  )}
+                </div>
+              )}
+              <ToolbarButton
+                label={m.curation_discard_reload()}
+                onClick={() => {
+                  observe(subject);
+                  stage(undefined);
+                  command.report(undefined);
+                  if (!targets.includes(target)) choose('subject');
+                  requestAnimationFrame(() => scope.current?.focus());
+                }}
+              />
+            </>
+          )}
         </div>
       ) : !limits ? (
         <Waiting result={defaults} />
@@ -329,9 +374,9 @@ function PolicyEditor({
               <ToolbarButton label={m.action_cancel()} onClick={close} />
             </ActionBar>
           </form>
-          {draft && (
+          {reviewed && (
             <>
-              <Preview limits={draft.settings ?? limits} />
+              <Preview limits={reviewed.command.settings ?? reviewed.limits} />
               {command.feedback}
               <ActionBar
                 label={m.drive_policy()}
@@ -340,7 +385,7 @@ function PolicyEditor({
                     variant="default"
                     label={m.contribution_confirm()}
                     disabled={command.busy}
-                    onClick={() => void command.run('subjectPolicy', draft, close)}
+                    onClick={() => void command.run('subjectPolicy', reviewed.command, close)}
                   />
                 }
               >

@@ -545,6 +545,7 @@ function Move({ node, close, moved }: { node: DriveNode; close: () => void; move
   const [parentId, open] = useState(node.projectId);
   const command = useCommand();
   const folder = useRead('get', parentId ? { id: parentId } : null);
+  const destination = (row: DriveNode) => row.kind === 'folder' && row.id !== node.id;
   return (
     <div className="grid gap-2 border-y py-3">
       <p className="text-sm text-muted-foreground">{m.drive_folder_hint()}</p>
@@ -575,21 +576,22 @@ function Move({ node, close, moved }: { node: DriveNode; close: () => void; move
             />
             <ToolbarButton label={m.action_cancel()} onClick={close} />
           </ActionBar>
-          <Pages operation="list" input={{ parentId }} title={m.library_books_move()}>
-            {(page) => {
-              const folders = page.items.filter((row) => row.kind === 'folder' && row.id !== node.id);
-              return folders.length ? (
-                <ul>
-                  {folders.map((row) => (
-                    <li key={row.id}>
-                      <ToolbarButton icon={<Folder />} label={row.name} onClick={() => open(row.id)} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="py-2 text-sm text-muted-foreground">{m.drive_none()}</p>
-              );
-            }}
+          <Pages
+            key={node.id}
+            operation="list"
+            input={{ parentId }}
+            title={m.library_books_move()}
+            matches={(page) => page.items.some(destination)}
+          >
+            {(page) => (
+              <ul>
+                {page.items.filter(destination).map((row) => (
+                  <li key={row.id}>
+                    <ToolbarButton icon={<Folder />} label={row.name} onClick={() => open(row.id)} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </Pages>
         </>
       )}

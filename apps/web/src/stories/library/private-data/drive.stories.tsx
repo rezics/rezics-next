@@ -238,7 +238,7 @@ function usage(
   };
 }
 
-function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCall {
+function fixture(grants: readonly DriveAction[], interrupted: boolean, ruleChanged: boolean): DriveCall {
   const nodes = names.map(node);
   const charges = chargePolicyFixture();
   const uploads = new Map<string, DriveResponse['begin']>();
@@ -331,8 +331,14 @@ function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCal
         return charges(operation, input as DriveRequest[typeof operation]);
       case 'quotaRule':
         return policies.read(input as DriveRequest['quotaRule']);
-      case 'policy':
-        return policies.apply(input as DriveRequest['policy']);
+      case 'policy': {
+        const change = input as DriveRequest['policy'];
+        if (ruleChanged) {
+          ruleChanged = false;
+          policies.apply({ ...change, settings: { ...policies.read(change).effective, limitFiles: 13 } });
+        }
+        return policies.apply(change);
+      }
       case 'subjectRules':
         return defaults;
       case 'subjectPolicy': {
@@ -401,6 +407,7 @@ function fixture(grants: readonly DriveAction[], interrupted: boolean): DriveCal
       case 'traffic':
         return { items: [{ category: 'book', operation: 'upload', requests: 7, bytes: 7020531 }] };
       case 'links':
+        if (read.queue === 'received' && !read.cursor) return { items: [], next: 'after-withdrawn-offers' };
         return {
           items:
             read.queue === 'received' ? offered : read.queue === 'review' ? [{ ...release, state: 'pending' }] : sent,
@@ -545,13 +552,15 @@ function Entry({
   grants = participant,
   guest = false,
   interrupted = false,
+  ruleChanged = false,
 }: {
   path?: string;
   grants?: readonly DriveAction[];
   guest?: boolean;
   interrupted?: boolean;
+  ruleChanged?: boolean;
 }) {
-  const call = useMemo(() => fixture(grants, interrupted), [grants, interrupted]);
+  const call = useMemo(() => fixture(grants, interrupted, ruleChanged), [grants, interrupted, ruleChanged]);
   return (
     <DriveTransportContext value={call}>
       <PageStory
@@ -582,6 +591,10 @@ export const Storage: Story = {
 export const AdminPolicy: Story = {
   ...Storage,
   render: () => <Entry grants={DRIVE_ACTIONS} path="/drive?view=storage" />,
+};
+export const ChangedPolicy: Story = {
+  ...Storage,
+  render: () => <Entry grants={DRIVE_ACTIONS} path="/drive?view=storage" ruleChanged />,
 };
 export const SubjectPolicy: Story = {
   parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
