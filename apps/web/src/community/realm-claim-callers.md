@@ -29,7 +29,7 @@ invalidate protection through the private lifetime and never transfer recovery.
 Decision: a validated receipt releases command protection immediately, including while the existing post-approval
 queue refresh is pending; reading, preparing, untouched management and settled receipts add no protection.
 An isolated claim boundary delegates session retirement to its private caller lifetime; an existing authoring page
-owner remains shared. Registration and rendering add no native reads or sends, storage, timers or background work.
+owner remains shared. Departure registration adds no reads, sends or storage.
 Claim registrations reuse the shared per-work Leave callback; other page owners retain their own departure copy.
 
 The review route binds its loader page to the Realm and the signed-in subject, session query update count and update
@@ -39,14 +39,16 @@ a replacement session, target, QueryClient or disconnected visit must perform a 
 data. The page is consumed once. Synchronous Strict Mode replay of an untouched mount keeps that same
 page without a second read. A disconnect hides it immediately and discards pending work. A loader page
 that fails validation for this Realm never seeds the view. The current visit reads its own queue once.
-Requester status still performs one foreground point read per current mount or explicit check. Sparse reviewer pages retain their exact
-opaque continuation and advance by one explicit native page.
+Each queue move can skip up to three empty native pages while the visit is visible and online.
+Retry uses the failed cursor. A deliberate restart returns to the first page. Preparing an approval
+inspects the exact request once, and each confirmed approval refreshes the first page once.
+A conflict refreshes the current queue or uses the current first page from inspection.
 
-The bounded costs remain one generated queue read per page, same-cursor retry or deliberate restart, one reviewer-qualified exact inspection for
-deliberate prepare, one read-only original-intent inspection per explicit check, one original approval command per explicit confirmation or separate recovery action, and one first-page
-refresh after a current approval. Each requester status check uses one generated mine/exact receipt read plus the
-existing before/after Realm and participation checks. There are no per-row identity reads, timers, polling, hidden
-refill or local authorization rule.
+If an approval reply is lost, the foreground reviewer inspects the original request once.
+If the requester loses a submission or withdrawal reply, the original caller checks its own
+current request once through the installed mine or exact reader. A lookup failure stops there.
+These reads use existing authorization and participation checks. They never send a command,
+infer approval from a date, or poll a pending decision.
 
 The review reader calls `KernelClient.realms({ realmId }).claimRequests.get` with limit 20 and the exact opaque cursor.
 Requester status calls the generated `claimRequests.mine.get` or `claimRequests({ requestId }).get` method. Both
@@ -90,8 +92,8 @@ The requester and reviewer receipt frames keep their decoration inside the avail
 request details disclosure remains keyboard reachable, and cancelling withdrawal returns focus to the
 same receipt's withdrawal button.
 
-A confirmed receipt precedes the option to resume the refreshed queue. An uncertain reply requires
-inspection before recovery. Neither page infers permission from a date.
+A confirmed receipt precedes the option to resume the refreshed queue. An uncertain reply triggers one inspection.
+Recovery of the original approval remains a separate choice. Neither page infers permission from a date.
 
 During a manual same-visit check, page change or selection, keep the admitted receipt or list visible
 with the shared activity bar. Suppress duplicate actions. Fresh visits start without prior facts.

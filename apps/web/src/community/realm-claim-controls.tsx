@@ -1,3 +1,4 @@
+import { useClaimRead } from './use-claim-read';
 import { ResourceDetails } from '../resource-details';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -7,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import {
   createRealmClaim,
+  sameRealmClaimSource,
   mayRequestRealmClaim,
   mayRetryRealmClaim,
   type RealmClaimAdapter,
@@ -71,7 +73,9 @@ function RealmClaimControlsContent({
     () => createRealmClaim(realmId, initial, adapter, undefined, lifetime),
     [realmId, adapter, lifetime],
   );
-  const state = useSyncExternalStore(control.subscribe, control.getSnapshot, control.getSnapshot);
+  const snapshot = useSyncExternalStore(control.subscribe, control.getSnapshot, control.getSnapshot);
+  const active = ready && lifetime.current();
+  const state = useClaimRead(control, snapshot, active, control.refresh);
   const lifetimeRevision = useSyncExternalStore(lifetime.subscribe, lifetime.snapshot, lifetime.snapshot);
   useRealmClaimDeparture(lifetime, control, ready);
   const [copy, setCopy] = useState<{
@@ -116,7 +120,6 @@ function RealmClaimControlsContent({
   useEffect(() => {
     onRead?.(control.getSnapshot().read);
   }, [control, state.read, onRead, pageSnapshot]);
-  const active = ready && (!lifetime || lifetime.current());
   const current = state.read.kind === 'ready' && state.read.snapshot.realmId === realmId ? state.read : null;
   const orphan = current?.snapshot.ownershipState === 'orphaned' ? current.snapshot : null;
   const suppliedReceipt = state.recovered ?? state.request;
@@ -188,7 +191,13 @@ function RealmClaimControlsContent({
       pending.control !== control ||
       pending.lifetime !== lifetime ||
       !lifetime.owns(pending.ticket) ||
-      pending.read !== state.read ||
+      (pending.read !== state.read &&
+        !(
+          state.recovered &&
+          pending.read.kind === 'ready' &&
+          orphan &&
+          sameRealmClaimSource(pending.read.snapshot, orphan)
+        )) ||
       pending.orphanedAt !== orphan?.orphanedAt ||
       !pending.intent ||
       pending.intent !== state.intent
@@ -387,7 +396,7 @@ function RealmClaimControlsContent({
                 {m.realm_claim_retry()}
               </Button>
             ) : null}
-            {state.reviewed && (state.outcome === 'conflict' || state.outcome === 'refused') ? (
+            {state.reviewed && state.intent && (state.outcome === 'conflict' || state.outcome === 'refused') ? (
               <Button variant="outline" className={claimAction} disabled={state.busy} onClick={() => control.review()}>
                 {m.realm_claim_review_current()}
               </Button>

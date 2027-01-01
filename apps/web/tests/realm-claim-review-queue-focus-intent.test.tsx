@@ -1,3 +1,4 @@
+import { reviewRequest } from '../src/stories/staff/communities/review-workflow/example';
 import { pageButton } from './support/visited-page';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
@@ -44,8 +45,11 @@ test('queue focus follows only a current keyboard activation', async () => {
   window.document.body.append(host, sentinel);
   const root = createRoot(host);
   const ready: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [], next: null } };
-  const nextPage: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [], next: 'opaque-next' } };
-  const realmId = '00000000-0000-4000-8000-000000000001';
+  const nextPage: RealmClaimReviewRead = {
+    kind: 'ready',
+    page: { claimRequests: [reviewRequest], next: 'opaque-next' },
+  };
+  const realmId = reviewRequest.realmId;
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   const adapter = (read: Promise<RealmClaimReviewRead>): RealmClaimReviewAdapter => ({
     read: async () => read,
