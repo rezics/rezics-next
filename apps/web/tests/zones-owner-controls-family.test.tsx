@@ -336,7 +336,7 @@ test('empty, denied, stale, unavailable and other supported failures stay distin
   }
 });
 
-test('known mutation failures retain their native distinction and never announce success or automatically reload', async () => {
+test('conflicts and missing sites refresh once without repeating the command or claiming success', async () => {
   const view = await mounted();
   try {
     for (const scenario of ['denied', 'conflict', 'fenced', 'missing'] as const) {
@@ -368,7 +368,9 @@ test('known mutation failures retain their native distinction and never announce
             : m.zones_owner_conflict;
       expect(view.host.querySelector('[role="alert"]')?.textContent).toContain(message({}, options));
       expect(view.host.textContent).not.toContain(m.zones_owner_trashed({}, options));
-      expect(reloads).toBe(0);
+      const automatic = scenario !== 'denied';
+      if (automatic) await until(() => reloads === 1);
+      else expect(reloads).toBe(0);
       expect(api.calls).toHaveLength(1);
       expect(api.calls[0]).toMatchObject({
         method: 'DELETE',
@@ -376,13 +378,16 @@ test('known mutation failures retain their native distinction and never announce
         match: '"3"',
         body: null,
       });
-      expect(button(view.host, m.zones_owner_trash_action({}, options)).disabled).toBe(
-        scenario === 'conflict' || scenario === 'fenced',
-      );
-      await settle(() => view.user.click(button(view.host, m.zones_owner_retry({}, options))));
+      expect(button(view.host, m.zones_owner_trash_action({}, options)).disabled).toBe(false);
+      if (automatic) {
+        expect(view.host.textContent).not.toContain(m.zones_owner_retry({}, options));
+        expect(view.host.querySelector('[role="alert"]')?.textContent).toContain(message({}, options));
+      } else {
+        await settle(() => view.user.click(button(view.host, m.zones_owner_retry({}, options))));
+        expect(view.host.querySelector('[role="alert"]')).toBeNull();
+      }
       expect(reloads).toBe(1);
       expect(api.calls).toHaveLength(1);
-      expect(view.host.querySelector('[role="alert"]')).toBeNull();
     }
   } finally {
     await view.close();

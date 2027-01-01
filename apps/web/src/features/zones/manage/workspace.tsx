@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useAdmittedWindow } from '../../../search/use-admitted-page-trail';
 import { pathManagerHref } from '../../../paths/address';
@@ -174,6 +175,7 @@ function OwnerVisit({
   const outcomeRegion = useRef<HTMLElement>(null);
   const [pending, setPending] = useState<LifecycleCommand | null>(null);
   const [attempted, setAttempted] = useState<{ command: LifecycleCommand; zone: OwnedZone | null } | null>(null);
+  const [checked, setChecked] = useState<CommandOutcome | null>(null);
   const [result, setResult] = useState<CommandOutcome | null>(null);
   const [duplicate, setDuplicate] = useState<{
     source: LayoutSummary;
@@ -224,6 +226,7 @@ function OwnerVisit({
       owner?.retire(admission ?? undefined);
       return;
     }
+    setChecked(null);
     setResult(changed);
     // Delivery uncertainty retains the original CAS and key; reload never silently retries a command.
     if (changed.kind !== 'unavailable') {
@@ -288,10 +291,12 @@ function OwnerVisit({
   const savedName = savedZone ? pickZoneName(savedZone, locale) : null;
   const savedInTrash = !!savedZone?.deletedAt;
   const attemptedName = attempted?.zone ? pickZoneName(attempted.zone, locale) : null;
+  const rejected = result?.kind === 'conflict' || result?.kind === 'missing' ? result : null;
+  const reviewed = !!rejected && rejected === checked && visibleOutcome?.kind === 'ready';
   const blocked =
     busy ||
     pending !== null ||
-    result?.kind === 'conflict' ||
+    (!!rejected && !reviewed) ||
     !currentRead ||
     (!!owner && (!capture || !hasValidOwnerCsrfToken(capture.csrfToken)));
   useEffect(() => {
@@ -304,7 +309,14 @@ function OwnerVisit({
       () => !owner || owner.isCurrent(capture),
     );
   }, [visibleOutcome, owner, capture, settlementFocus]);
-  async function refresh(activation: KeyboardActivation | null = null) {
+  // A lost response still owns its sealed command. A definite rejection can update the same
+  // list without erasing the attempted operation or treating a list entry as its receipt.
+  useVisibleRead(
+    rejected,
+    rejected && rejected !== checked && !reloadFailure && currentRead && !busy && !pending ? 0 : null,
+    () => void refresh(null, rejected),
+  );
+  async function refresh(activation: KeyboardActivation | null = null, preserve: CommandOutcome | null = null) {
     if (busy || pending || inFlight.current || retained.current) return;
     const admission = capture;
     if (owner && !owner.isCurrent(admission)) return;
@@ -313,8 +325,11 @@ function OwnerVisit({
     try {
       await onReload();
       if (!owner || owner.isCurrent(admission)) {
-        setResult(null);
-        setAttempted(null);
+        if (preserve) setChecked(preserve);
+        else {
+          setResult(null);
+          setAttempted(null);
+        }
         setReloadFailure(null);
       }
     } catch {
@@ -485,7 +500,7 @@ function OwnerVisit({
             locale={locale}
             retryPending={busy}
             onRetry={
-              busy
+              busy || reviewed
                 ? undefined
                 : (event) => {
                     const activation = settlementFocus.captureActivation(event, event.currentTarget);

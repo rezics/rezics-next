@@ -77,7 +77,7 @@ function MyZonesRoute() {
           headers: { 'X-CSRF-Token': capture.csrfToken ?? '' },
         });
       }}
-      onReload={() => router.invalidate()}
+      onReload={() => router.invalidate({ sync: true, filter: (match) => match.routeId === Route.id })}
       duplicateLayout={{
         submit: (command, capture) => {
           if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' as const });
