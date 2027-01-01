@@ -5711,6 +5711,7 @@
   "economy_prediction_your_order": "내 주문",
   "economy_prediction_your_position": "내 포지션",
   "economy_preparing_item": "거래 준비 중",
+  "economy_prepare_listing": "새 가격 설정",
   "economy_price_increment": "가격 조정 간격은 최소 단위 기준 {units}입니다.",
   "economy_price_units": "가격은 로트당 {asset} 최소 단위로 표시됩니다.",
   "economy_purchase_terms": "구매 시 {amount} {asset}이(가) 보류됩니다.",

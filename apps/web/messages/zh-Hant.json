@@ -5711,6 +5711,7 @@
   "economy_prediction_your_order": "你的委託",
   "economy_prediction_your_position": "你的持倉",
   "economy_preparing_item": "正在準備交易",
+  "economy_prepare_listing": "設定新價格",
   "economy_price_increment": "價格每次增減 {units} 個最小單位。",
   "economy_price_units": "每手價格以 {asset} 的最小單位表示。",
   "economy_purchase_terms": "購買時將保留 {amount} {asset}。",

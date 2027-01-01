@@ -5711,6 +5711,7 @@
   "economy_prediction_your_order": "Your order",
   "economy_prediction_your_position": "Your position",
   "economy_preparing_item": "Preparing trade",
+  "economy_prepare_listing": "Set a new price",
   "economy_price_increment": "Price increment of {units} minor units.",
   "economy_price_units": "Prices are in {asset} minor units per lot.",
   "economy_purchase_terms": "This purchase reserves {amount} {asset}.",

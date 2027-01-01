@@ -11,6 +11,7 @@ import {
   giveawaySearch,
   inventorySearch,
   isMarketId,
+  isNativeEconomyId,
   isSpotId,
   isWalletRecipientHandle,
   marketSearch,
@@ -22,6 +23,7 @@ import { requestGiveaway } from './giveaways/native';
 import { shopRequest, type ShopResult } from './asset-shop';
 import { requestShop } from './asset-shop-native';
 import type { AuctionStatus } from './auction-terms';
+import type { ListingRelease } from './listing-release';
 import type { TradeStatus } from './trade-terms';
 import { readCommand, type CommandOutcome } from './commands';
 import {
@@ -29,6 +31,7 @@ import {
   readEconomyMenuDestinations,
   readSpotSettlements,
   readAuctionStatus,
+  readListingRelease,
   readTradeStatus,
   runEconomyCommand,
   type SpotSettlementRead,
@@ -60,6 +63,16 @@ async function currentAuthorization(expectedSubject: string) {
   const request = getRequest();
   if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
   return sessionSubject(request) === expectedSubject ? viewerCredential(request) : null;
+}
+
+async function expectedAuthorization(request: Request, expectedReader: string) {
+  setResponseHeader('cache-control', 'private, no-store');
+  setResponseHeader('x-robots-tag', 'noindex, nofollow');
+  if (request.headers.has('authorization')) return null;
+  return prepareExpectedReader(request, env as Partial<SessionEnv>, {
+    expectedReader,
+    expectedCredential: request.headers.get('X-CSRF-Token') ?? '',
+  });
 }
 
 export const readEconomyMenu = createServerFn({ method: 'GET' })
@@ -100,14 +113,8 @@ export const readEconomyPage = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<EconomyPage> => {
     try {
       if (data.giveawayHost !== undefined) {
-        setResponseHeader('cache-control', 'private, no-store');
-        setResponseHeader('x-robots-tag', 'noindex, nofollow');
         const request = getRequest();
-        if (request.headers.has('authorization')) return { kind: 'denied' };
-        const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
-          expectedReader: data.subject,
-          expectedCredential: request.headers.get('X-CSRF-Token') ?? '',
-        });
+        const authorization = await expectedAuthorization(request, data.subject);
         if (!authorization) return { kind: 'denied' };
         return readEconomy(kernelClient(data.locale, authorization), data.subject, data.destination, {
           host: data.giveawayHost,
@@ -162,6 +169,23 @@ export const readEconomyAuctionStatus = createServerFn({ method: 'GET' })
     const authorization = await currentAuthorization(data.subject);
     if (!authorization || explicit) return { kind: 'denied' };
     return readAuctionStatus(kernelClient(data.locale, authorization), data.auctionId);
+  });
+
+export const readEconomyListingRelease = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    if (!isNativeEconomyId(input.itemId)) throw new Error('Invalid item');
+    return { ...viewerInput(input), itemId: input.itemId };
+  })
+  .handler(async ({ data }): Promise<ListingRelease> => {
+    const request = getRequest();
+    const authorization = await expectedAuthorization(request, data.subject);
+    if (!authorization) return { kind: 'denied' };
+    return readListingRelease(
+      kernelClient(data.locale, authorization),
+      data.itemId,
+      AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+    );
   });
 
 export const readEconomyTradeStatus = createServerFn({ method: 'GET' })

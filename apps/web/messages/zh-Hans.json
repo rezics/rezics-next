@@ -5711,6 +5711,7 @@
   "economy_prediction_your_order": "你的委托",
   "economy_prediction_your_position": "你的持仓",
   "economy_preparing_item": "正在准备交易",
+  "economy_prepare_listing": "设定新价格",
   "economy_price_increment": "价格每次增减 {units} 个最小单位。",
   "economy_price_units": "每手价格以 {asset} 的最小单位表示。",
   "economy_purchase_terms": "购买时将冻结 {amount} {asset}。",

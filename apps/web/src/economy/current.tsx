@@ -24,6 +24,7 @@ import {
   readEconomyPage,
   readEconomySpotSettlements,
   readEconomyAuctionStatus,
+  readEconomyListingRelease,
   readEconomyTradeStatus,
   readEconomyTransferRecipient,
 } from './server';
@@ -526,6 +527,7 @@ export function EconomyCurrent({
                   observation.subject,
                   data.admission.listItem,
                   data.admission.cancelListing,
+                  destination.search.cancelledListing,
                   data.seller.ownedItem,
                 ])}
                 search={destination.search}
@@ -534,6 +536,20 @@ export function EconomyCurrent({
                 subject={observation.subject}
                 canList={!!session.csrfToken && data.admission.listItem}
                 canCancel={!!session.csrfToken && data.admission.cancelListing}
+                canPrice={!!data.admission.readPaymentAssets}
+                readAt={page.dataUpdatedAt}
+                readRelease={
+                  page.isFetching || !session.csrfToken
+                    ? undefined
+                    : (itemId, signal) =>
+                        observeReceipt(signal, () =>
+                          readEconomyListingRelease({
+                            data: { subject: observation.subject, locale, itemId },
+                            headers: { 'X-CSRF-Token': session.csrfToken! },
+                            signal,
+                          }),
+                        )
+                }
                 findItem={(item, copy) => readSellerItem(item, undefined, copy)}
                 submit={submit}
                 readAccepted={(command, listingId) =>

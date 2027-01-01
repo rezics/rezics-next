@@ -5711,6 +5711,7 @@
   "economy_prediction_your_order": "あなたの注文",
   "economy_prediction_your_position": "あなたのポジション",
   "economy_preparing_item": "取引の準備中",
+  "economy_prepare_listing": "新しい価格を設定",
   "economy_price_increment": "価格の刻み幅は {units}（最小単位）です。",
   "economy_price_units": "1 ロットあたりの価格を {asset} の最小単位で表示しています。",
   "economy_purchase_terms": "購入時に {amount} {asset} が確保されます。",
