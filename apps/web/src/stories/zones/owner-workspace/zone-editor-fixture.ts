@@ -120,8 +120,9 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
           : problem(mode.readStatus, mode.readStatus === 404 ? 'not_found' : 'forbidden');
       if (url.pathname === `/v1/zones/${id}:readPage`) {
         const body = (await request.json()) as { target: { route: string } };
-        if (mode.previewStatus === 202) return response({ next: 'opaque-continuation' }, 202);
-        if (mode.previewStatus !== 200)
+        if (mode.previewStatus === 202 && url.searchParams.get('cursor') !== 'opaque-continuation')
+          return response({ next: 'opaque-continuation' }, 202);
+        if (mode.previewStatus !== 200 && mode.previewStatus !== 202)
           return problem(
             mode.previewStatus,
             mode.previewStatus === 503
@@ -140,7 +141,10 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
           template: { scope: 'route', key: page.route },
           ...(page.route === body.target.route ? {} : { alias: body.target.route }),
           document: page.document,
-          reads: {},
+          reads:
+            JSON.stringify(page.document) === JSON.stringify(staticZoneHomeFake.document)
+              ? staticZoneHomeFake.reads
+              : {},
         });
       }
       if (request.method === 'DELETE' && url.pathname === `/v1/zones/${id}`) {
@@ -269,7 +273,8 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         },
       };
     },
-    preview: (route) => preview(client, authorization, id, route, 'en'),
+    preview: (route, previous) =>
+      preview(client, authorization, id, route, 'en', previous?.kind === 'preparing' ? previous.cursor : undefined),
     collections: (cursor) => collections(client, authorization, cursor),
   };
   const initial: Loaded = {

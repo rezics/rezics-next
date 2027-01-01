@@ -12,6 +12,7 @@ export function GuideAccess({
   locale,
   checks,
   checking,
+  readWaiting,
   guideChecks,
   linkSummary,
   onReview,
@@ -24,6 +25,7 @@ export function GuideAccess({
   locale: string;
   checks: EditorState['guestChecks'];
   checking: EditorState['checkingGuide'];
+  readWaiting: boolean;
   disabled: boolean;
   guideChecks: EditorState['guideChecks'];
   linkSummary: string | undefined;
@@ -48,7 +50,7 @@ export function GuideAccess({
         <Button
           className="ui-control h-auto max-w-full text-start whitespace-normal"
           variant="outline"
-          disabled={disabled && !checking}
+          disabled={(disabled || readWaiting) && !checking}
           onClick={() => onCheck()}
         >
           {checking ? m.zone_guide_stop() : m.zone_guide_check_all()}
@@ -56,7 +58,7 @@ export function GuideAccess({
         {!checking && !!guideChecks?.remaining && (
           <Button
             className="ui-control h-auto max-w-full text-start whitespace-normal"
-            disabled={disabled}
+            disabled={disabled || readWaiting}
             onClick={() => onCheck(true)}
           >
             {m.zone_anchors_more({ count: guideChecks.remaining })}

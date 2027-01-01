@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { isSimpleSite } from './simple-page';
+import { validZoneCursor } from '../../../zones/visit';
 import { requestLanguages } from '../../../kernel/languages';
 import { isPlatformClosedError } from '../../../kernel/platform-closed';
 import { conditionMetadata } from '../../../search/condition-editor-model';
@@ -166,16 +167,26 @@ export async function preview(
   id: string,
   route: string,
   locale: string,
+  cursor?: string,
 ): Promise<Preview> {
   try {
     const endpoint = client.zones({ id }).$readPage;
     type ReadOptions = NonNullable<Parameters<typeof endpoint.post>[1]>;
     // Eden merges operation headers with the client's language and session. Fetch headers replace them.
     const headers: NonNullable<ReadOptions['headers']> & { authorization: string } = { authorization };
-    const result = await endpoint.post({ target: { route }, languages: requestLanguages(locale) }, { headers });
+    const result = await endpoint.post(
+      { target: { route }, languages: requestLanguages(locale) },
+      {
+        headers,
+        ...(cursor ? { query: { cursor } } : {}),
+      },
+    );
     if (result.status === 200 && result.data && 'document' in result.data) return { kind: 'ready', value: result.data };
-    if (result.status === 202)
-      return { kind: 'preparing', retryAfter: result.response.headers.get('retry-after') ?? '1' };
+    if (result.status === 202) {
+      const next = record(result.data) ? result.data.next : undefined;
+      if (!validZoneCursor(next) || next === cursor) return unavailable;
+      return { kind: 'preparing', cursor: next, retryAfter: result.response.headers.get('retry-after') ?? '1' };
+    }
     return failure(result);
   } catch (error) {
     return caught(error);

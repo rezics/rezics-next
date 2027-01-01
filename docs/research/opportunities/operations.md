@@ -40,7 +40,7 @@ Choose **Review guide links** and locate the missing heading in a local grid lin
 Use **Change link**, save and repeat in the same language.
 
 Try one replacement beside an intact link on the same page. Stop if the editor
-cannot distinguish them. Each action checks up to 16 paths. Keep a build checker
+cannot distinguish them. One check continues through batches of 16 saved paths and referenced aliases. Keep a build checker
 for a handbook already in Git or a separate crawler for external destinations.
 
 ### Keep both names for a renamed plugin

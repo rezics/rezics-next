@@ -3,7 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { UI_LOCALES } from '@rezics/composition';
 import { readZonePage } from '../../../zones/read-page';
-import { zoneConfiguredRoute } from '../../../zones/visit';
+import { validZoneCursor, zoneConfiguredRoute } from '../../../zones/visit';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
@@ -175,29 +175,37 @@ export const writeConfiguration = createServerFn({ method: 'POST' })
     }
   });
 export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
-  .validator((value: { id: string; locale: string; route: string } & OwnerRequest) => {
-    requestInput(value);
-    if (typeof value.route !== 'string' || zoneConfiguredRoute(value.route) !== value.route)
-      throw new Error('Invalid Zone route');
-    return { ...value, ...ownerRequest(value) };
-  })
+  .validator(
+    (value: { id: string; locale: string; route: string; cursor?: string; guestCursor?: string } & OwnerRequest) => {
+      requestInput(value);
+      if (
+        (value.cursor !== undefined && !validZoneCursor(value.cursor)) ||
+        (value.guestCursor !== undefined && !validZoneCursor(value.guestCursor))
+      )
+        throw new Error('Invalid Zone continuation');
+      if (typeof value.route !== 'string' || zoneConfiguredRoute(value.route) !== value.route)
+        throw new Error('Invalid Zone route');
+      return { ...value, ...ownerRequest(value) };
+    },
+  )
   .handler(async ({ data }) => {
     let prepared: Awaited<ReturnType<typeof preparedReader>> | null = null;
     try {
       prepared = await preparedReader(data);
       if (!prepared) return denied;
       const client = kernelClient(data.locale);
-      const result = await preview(client, prepared.authorization, data.id, data.route, data.locale);
+      // Revalidate the owner's matching saved page here. Only the comparison leaves the server.
+      const result = await preview(client, prepared.authorization, data.id, data.route, data.locale, data.cursor);
+      if (result.kind === 'preparing' && data.guestCursor)
+        return observed<Preview>({ ...result, guestCursor: data.guestCursor }, prepared.ownerObservation);
       if (result.kind !== 'ready' || result.value.zone.visibility === 'private')
         return observed(result, prepared.ownerObservation);
 
-      // A configured public page may still depend on a source unavailable to guests.
-      // Use the ordinary reader without an owner credential. Keep only the outcome and the admitted reader's exact locators.
       const guest = await readZonePage(
         client,
         data.id,
         { target: { route: data.route }, languages: [data.locale] },
-        { followContinuations: false },
+        { followContinuations: false, ...(data.guestCursor ? { cursor: data.guestCursor } : {}) },
       );
       if (
         guest.kind === 'page' &&
@@ -210,6 +218,16 @@ export const readSavedPreview = createServerFn({ method: 'GET', strict: false })
       return observed<Preview>(
         {
           ...result,
+          ...(guest.kind === 'unavailable' ? { guestRetryAfter: guest.retryAfter } : {}),
+          ...(guest.kind === 'preparing' && guest.cursor
+            ? {
+                guestProgress: {
+                  cursor: guest.cursor,
+                  retryAfter: guest.retryAfter,
+                  ...(data.cursor ? { ownerCursor: data.cursor } : {}),
+                },
+              }
+            : {}),
           guestLocators:
             guest.kind === 'page' ? guestLocators(guest.page, receiveZonePage(result.value), data.locale) : undefined,
           guest: guest.kind === 'page' ? 'open' : guest.kind === 'missing' ? 'missing' : 'unconfirmed',
