@@ -9,6 +9,8 @@ import { AppShell } from '../../../shell/shell';
 import { PageStory, pageReady, PatternStory } from '../../page';
 import { sessionQuery } from '../../../session/query';
 import type { SettingsPage } from '../../../settings/preferences';
+import { settingsPreferencePage } from '../../../kernel/fake/settings-notifications';
+import { readingAdviceFor } from '../../../settings/reading-preferences';
 import { readSettingsPage } from '../../../settings/actions';
 import { setFakeVerificationState } from '../../../kernel/fake/verification';
 import { selectSettingsCategory, settingsNavigation } from './category-navigation';
@@ -103,7 +105,12 @@ function PreferenceTransition() {
           type="button"
           onClick={() => {
             if (page?.signedIn && 'preferences' in page)
-              setPage({ ...page, preferences: { ...page.preferences, version: 9 }, csrfToken: 'old-loader-token' });
+              setPage({
+                ...page,
+                preferences: { ...page.preferences, version: 9 },
+                page: settingsPreferencePage(page.notifications ?? {}, 9),
+                csrfToken: 'old-loader-token',
+              });
           }}
         >
           Refresh same viewer
@@ -127,8 +134,14 @@ function PreferenceTransition() {
               setPage({
                 ...page,
                 accountId: 'other-story-viewer',
-                preferences: { spoilerLevel: 0, suitability: 'blur', version: 1 },
+                preferences: {
+                  spoilerLevel: 0,
+                  suitability: 'blur',
+                  version: 1,
+                  advice: readingAdviceFor({ spoilerLevel: 0, suitability: 'blur' }),
+                },
                 notifications: { reply: false, mention: false },
+                page: settingsPreferencePage({ reply: false, mention: false }, 1),
                 renameAccount: null,
               });
           }}
@@ -173,15 +186,15 @@ const preferenceTransition: Story = {
     await userEvent.click(fixture.getByRole('button', { name: 'Prepare current viewer' }));
     const reading = within(await canvas.findByRole('region', { name: m.settings_reading_heading() }));
     await userEvent.click(reading.getByRole('switch', { name: m.settings_suitability_title() }));
-    await reading.findByText(m.settings_conflict_title());
+    await reading.findByText(m.settings_reading_review_title());
     await selectSettingsCategory(canvasElement, m.settings_notifications_heading());
     const notifications = within(canvas.getByRole('region', { name: m.inbox_notification_preferences() }));
     await userEvent.click(notifications.getByRole('switch', { name: m.settings_notification_reply() }));
-    await notifications.findByText(m.settings_conflict_title());
+    await notifications.findByText(m.settings_notifications_review_title());
     const notificationVersionFields = () =>
       canvasElement.querySelectorAll<HTMLInputElement>('#notifications [name="expectedVersion"]');
     await expect(notificationVersionFields().length).toBeGreaterThan(0);
-    const notificationBaseline = notificationVersionFields()[0]!.value;
+
     await userEvent.click(fixture.getByRole('button', { name: 'Refresh same viewer' }));
     await selectSettingsCategory(canvasElement, m.settings_reading_heading());
     await expect(reading.getByRole('switch', { name: m.settings_suitability_title() })).toBeChecked();
@@ -192,17 +205,16 @@ const preferenceTransition: Story = {
         expect(input.value).toBe('9');
     });
     await expect(notificationVersionFields().length).toBeGreaterThan(0);
-    for (const input of notificationVersionFields()) await expect(input.value).toBe(notificationBaseline);
+    for (const input of notificationVersionFields()) await expect(input.value).toBe('9');
     for (const input of canvasElement.querySelectorAll<HTMLInputElement>('[name="csrf_token"]'))
       await expect(input.value).toBe('story-csrf-token');
-    // The same-account refresh retains each editor until its explicit recovery action.
+    // Current values and the credential can advance without discarding either draft.
     await selectSettingsCategory(canvasElement, m.settings_reading_heading());
-    await userEvent.click(reading.getByRole('button', { name: m.settings_reload() }));
+    await userEvent.click(reading.getByRole('button', { name: m.settings_reading_use_current() }));
     await waitFor(() =>
       expect(reading.getByRole('switch', { name: m.settings_suitability_title() })).not.toBeChecked(),
     );
     await selectSettingsCategory(canvasElement, m.settings_notifications_heading());
-    await userEvent.click(notifications.getByRole('button', { name: m.settings_reload() }));
     const useCurrentNotifications = await notifications.findByRole('button', {
       name: m.settings_notifications_use_current(),
     });
@@ -212,7 +224,7 @@ const preferenceTransition: Story = {
     await expect(notifications.getByRole('switch', { name: m.settings_notification_reply() })).toBeChecked();
     await selectSettingsCategory(canvasElement, m.settings_reading_heading());
     await userEvent.click(reading.getByRole('switch', { name: m.settings_suitability_title() }));
-    await reading.findByText(m.settings_conflict_title());
+    await reading.findByText(m.settings_reading_review_title());
     await userEvent.click(fixture.getByRole('button', { name: 'Switch viewer' }));
     await waitFor(() => expect(canvas.queryByRole('region', { name: m.settings_reading_heading() })).toBeNull());
     await expect(canvas.queryByRole('region', { name: m.inbox_notification_preferences() })).toBeNull();
@@ -300,7 +312,7 @@ export const NoticeDraftDecision: Story = {
     const notifications = within(await canvas.findByRole('region', { name: m.inbox_notification_preferences() }));
     const reply = notifications.getByRole('switch', { name: m.settings_notification_reply() });
     await userEvent.click(reply);
-    await notifications.findByText(m.settings_conflict_title());
+    await notifications.findByText(m.settings_notifications_review_title());
     const home = canvas.getByRole('link', { name: 'REZICS' });
     home.focus();
     await userEvent.keyboard('{Enter}');

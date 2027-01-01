@@ -72,7 +72,7 @@ function Example({
         };
         receipt = current;
         if ((scenario === 'lost' || scenario === 'unavailable') && input.expectedVersion === recording.version)
-          return { ok: false, reason: 'unavailable', failure: { status: null } };
+          return { ok: false, reason: 'unavailable', failure: { status: scenario === 'unavailable' ? 503 : null } };
         return { ok: true, ...current, page: settingsPreferencePage(current.notifications, current.version) };
       },
       read: async () =>
@@ -162,7 +162,8 @@ export const OriginalSaveRecoveredWithDraft: Story = {
   render: () => <Example scenario="lost" />,
   play: async ({ canvasElement }) => {
     const view = await toggle(canvasElement);
-    await view.findByText(m.settings_notifications_uncertain_title());
+    await view.findByText(m.settings_notifications_review_title());
+    await view.findByText(m.settings_notifications_uncertain_text());
     await expect(view.queryByText(m.settings_saved())).toBeNull();
     await userEvent.click(view.getByRole('switch', { name: m.settings_notification_mention() }));
     await userEvent.click(view.getByRole('button', { name: m.settings_notifications_retry_original() }));
@@ -271,7 +272,7 @@ function DefaultNotificationRecoveryPage() {
         if (element && fixture) recoveryFixtures.set(element, fixture);
       }}
     >
-      {fixture ? <PageStory visitor="Signed In" path="/settings" /> : null}
+      {fixture ? <PageStory visitor="Signed In" path="/settings?notificationError=1" /> : null}
     </div>
   );
 }
@@ -307,7 +308,7 @@ export const DefaultReadRecovery: Story = {
       await expect(status).toHaveTextContent(m.settings_notifications_reading());
       await expect(status).toHaveAttribute('aria-live', 'polite');
       await expect(view.queryByText(m.settings_saving())).toBeNull();
-      await expect(reload()).toBeDisabled();
+      await expect(view.queryByRole('button', { name: m.settings_reload() })).toBeNull();
       await expect(fixture.reads).toHaveLength(2);
       await expect(fixture.commands).toHaveLength(0);
     } finally {
@@ -389,44 +390,36 @@ export const DefaultReadRecovery: Story = {
       fixture.releaseRead();
     }
     await view.findByText(m.settings_notifications_read_failed());
-    await view.findByText(m.settings_notifications_uncertain_title());
+    await view.findByText(m.settings_notifications_confirmed_text());
     await expect(reply).not.toBeChecked();
     await expect(mention).toBeChecked();
-    await expect(view.queryByRole('button', { name: m.settings_reload() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.settings_notifications_retry_original() })).toBeNull();
     await expect(view.getByRole('button', { name: m.settings_notifications_restore() })).toBeDisabled();
-    const retry = view.getByRole('button', { name: m.settings_notifications_retry_original() });
-    await expect(retry).toBeDisabled();
-    await userEvent.click(retry);
+    await expect(reload()).toBeDisabled();
+    await userEvent.click(reload());
     await expect(fixture.commands).toHaveLength(2);
     await expectNoSave();
-    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 5000 });
-    await expect(fixture.commands).toHaveLength(2);
+    await waitFor(() => expect(reload()).toBeEnabled(), { timeout: 5000 });
     await expect(fixture.reads).toHaveLength(beforeReplayRead + 1);
     fixture.concurrent({ reply: true, mention: false });
-    await userEvent.click(retry);
+    await userEvent.click(reload());
     await view.findByText(m.settings_notifications_review_title());
-    await expect(fixture.commands).toHaveLength(3);
-    await expect(fixture.commands[2]).toEqual(original);
+    await expect(fixture.commands).toHaveLength(2);
     await expect(fixture.reads).toHaveLength(beforeReplayRead + 2);
-    await expect(reply).not.toBeChecked();
+    await expect(reply).toBeChecked();
     await expect(mention).toBeChecked();
     await expectNoSave();
     for (const input of region.querySelectorAll<HTMLInputElement>('[name="expectedVersion"]'))
       await expect(input.value).toBe('4');
     await userEvent.click(view.getByRole('button', { name: m.settings_notifications_save_draft() }));
     await view.findByText(m.settings_saved());
-    await expect(fixture.commands).toHaveLength(4);
-    await expect(JSON.parse(fixture.commands[3]!.body)).toEqual({
+    await expect(fixture.commands).toHaveLength(3);
+    await expect(JSON.parse(fixture.commands[2]!.body)).toEqual({
       expectedVersion: 4,
-      notifications: { reply: false, mention: true },
+      notifications: { mention: true },
     });
-    await expect(fixture.commands[3]!.key).not.toBe(original.key);
-    const beforeRefresh = fixture.reads.length;
-    await userEvent.click(reload());
-    await waitFor(() => expect(reload()).toBeEnabled());
-    await expect(fixture.reads).toHaveLength(beforeRefresh + 1);
-    await expect(fixture.commands).toHaveLength(4);
-    await expectNoSave();
+    await expect(fixture.commands[2]!.key).not.toBe(original.key);
+    await expect(view.queryByRole('button', { name: m.settings_reload() })).toBeNull();
     for (const read of fixture.reads) {
       await expect(read.path).toBe('/v1/accounts/story-viewer/preferences');
       await expect(read.authorization).toBe('Bearer recorded-story-token');

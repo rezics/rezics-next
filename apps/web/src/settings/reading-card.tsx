@@ -144,20 +144,20 @@ export class ReadingDraftRecovery {
     if (
       !this.owner.canRead() ||
       pending ||
-      (phase !== 'idle' && phase !== 'saved') ||
-      !sameReading(known, draft) ||
+      (phase !== 'review' && ((phase !== 'idle' && phase !== 'saved') || !sameReading(known, draft))) ||
       current.version <= known.version ||
       !validReading(current, this.owner.version())
     )
       return;
+    const next = this.adoptDraft(current, known);
     this.laterEdits = {};
     this.update({
       known: current,
-      draft: current,
+      draft: next,
       knownCurrent: true,
       advice: current.advice,
       confirmedReceipt: null,
-      phase: 'idle',
+      phase: sameReading(next, current) ? 'idle' : 'review',
     });
   }
   private canWrite() {
@@ -583,10 +583,19 @@ export function ReadingCard({
   const stale =
     active &&
     version > state.known.version &&
-    (state.phase === 'idle' || state.phase === 'saved') &&
     !state.pending &&
-    sameReading(state.draft, state.known);
-  useVisibleRead(version, stale ? 0 : null, () => void editor.reload());
+    (state.phase === 'review' ||
+      ((state.phase === 'idle' || state.phase === 'saved') && sameReading(state.draft, state.known)));
+  const checkOutcome =
+    active &&
+    !state.failure?.retryAfter &&
+    state.failureOrigin !== 'read' &&
+    (state.phase === 'conflict' ||
+      (state.phase === 'uncertain' &&
+        !state.knownCurrent &&
+        state.reason === 'unavailable' &&
+        state.failure?.status == null));
+  useVisibleRead(version, stale || checkOutcome ? 0 : null, () => void editor.reload());
   const adviceReady = readingAdviceReady(state.advice);
   const defaults = readingDefaults(state.advice);
   const reset = state.knownCurrent ? readingReset(state.known, ambient.id) : null;
@@ -780,7 +789,7 @@ export function ReadingCard({
                   {m.settings_reading_retained_choice({ choice })}
                 </p>
               ))}
-              {state.knownCurrent && defaults ? (
+              {!recovery && state.knownCurrent && defaults ? (
                 <p className="min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere">
                   {m.settings_reading_effective({
                     ...readingLabel(state.advice!.reading.effective),
@@ -899,15 +908,17 @@ export function ReadingCard({
                       {m.settings_reading_retry_original()}
                     </Button>
                   ) : null}
-                  <Button
-                    className={preferenceActionClassName}
-                    type="button"
-                    variant="outline"
-                    disabled={readWaiting || busy}
-                    onClick={() => void editor.reload()}
-                  >
-                    {m.settings_reload()}
-                  </Button>
+                  {!state.knownCurrent || !mayWrite || !draftAdmitted ? (
+                    <Button
+                      className={preferenceActionClassName}
+                      type="button"
+                      variant="outline"
+                      disabled={readWaiting || busy}
+                      onClick={() => void editor.reload()}
+                    >
+                      {m.settings_reload()}
+                    </Button>
+                  ) : null}
                   {state.phase === 'review' ? (
                     <>
                       <Button

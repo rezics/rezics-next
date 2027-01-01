@@ -39,6 +39,10 @@ policy and draft. Uncertain saves keep the original patch and key. A confirmed m
 Notification edit/reset advice follows the current `account:update` observation; commands still recheck
 authority before receipt lookup.
 
+A visible conflict without a usable current catalogue, a stale confirmation or a lost transport
+response starts one current read. Keep the submitted command distinct from this comparison until the
+owner acknowledges it. Reload remains available for blocked advice or failed readback.
+
 A failed current read retires action advice and keeps a transport-uncertain original available for
 inspection; only a successful reacquisition that supplies current advice can permit its exact replay. A validated
 replay receipt ends replay actionability even if its follow-up read fails: retain it as historical confirmation, allow

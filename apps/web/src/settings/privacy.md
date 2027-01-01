@@ -117,8 +117,8 @@ disables edits. Keep independently valid saved values visible.
   scopes by URI. Keep them removable and preserve untouched values. The
   returned limits govern key length and the merged map of up to 32 scopes.
 - Remove one override with `{ layouts: { [type]: null } }`. Reset the
-  whole Shelf with `shelf: null`. A conflict reload refreshes clean fields
-  and advice while preserving dirty choices for review.
+  whole Shelf with `shelf: null`. A conflict checks current fields
+  and advice once while preserving dirty choices for review.
 - Keep the exact original payload and key through an uncertain outcome.
   A later catalogue cannot rewrite them. An account or credential
   replacement retires private choices, drafts, advice and pending callbacks.
@@ -145,7 +145,7 @@ follow-up read fails, so recovery reloads current values without replaying that 
 
 Keep unsaved Shelf choices is a local review resolution beside Discard. It rebases clean fields onto the
 current snapshot and retains only later local intent. It never writes, mints a command key, or treats
-matching current values as a committed original. Save stays a separate command against that version. An
+matching current values as a committed original. The ordinary Save button also accepts a reviewed draft directly at that version. An
 unresolved original is unchanged. A confirmed receipt consumes its operands so they cannot roll back a newer
 current snapshot; a later edit remains. Reset review keeps later edits and drops pre-reset choices.
 
@@ -165,8 +165,8 @@ Existing Save, uncertain original custody and the single Stay/Leave owner remain
 ## Shared account preferences
 
 Reading, Notifications, Shelf, visibility defaults and editor preferences share one account version.
-A current Settings read can update clean forms with the values and advice returned together for this
-viewer. A version alone cannot supply another section's values. If the active clean form lacks the
+A current Settings read can update untouched fields with the values and advice returned together for this
+viewer. A version alone cannot supply another section's values. If the active form lacks the
 matching response, Reading, Notifications, Shelf and visibility defaults each request one current read
 on selection. Overlapping sections share an in-flight read until a command completes. Hidden sections wait. An unsuccessful read retains explicit retry. A delayed response
 cannot lower the shared version or reach a replacement viewer.
@@ -188,6 +188,10 @@ Write authority is the owner `update` action composed with the current session c
 after the response. An unresolved original patch and key stay until acknowledgement is certain. A readable-but-not-editable
 result can refresh current values without clearing that original. Session retirement clears private drafts; a stale
 response cannot restore edit authority.
+
+A visible conflict or transport loss starts one current read without a second click. A matching
+value alone cannot settle an unacknowledged command. Its original retry remains deliberate. A failed read,
+a structured server refusal or a retry delay leaves the appropriate recovery with the viewer.
 
 Retry-After is captured once on receipt as an absolute deadline in the mounted editor. Read and unresolved-write delays
 remain separate: editing or reading current values does not clear a command wait. Expiry only enables deliberate

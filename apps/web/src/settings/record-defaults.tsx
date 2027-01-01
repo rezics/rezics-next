@@ -32,6 +32,13 @@ import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { RecordReviewNavigation } from './privacy-navigation';
 
+function changedAudiences(before: ReadingPreferences, current: ReadingPreferences, edits: AudienceDefaults) {
+  return (Object.keys(edits) as RecordAction[]).some(
+    (kind) =>
+      (before.shelf?.recordAudiences?.[kind] ?? 'private') !== (current.shelf?.recordAudiences?.[kind] ?? 'private'),
+  );
+}
+
 /** Save only edited defaults. Publishing previous records always takes a separate action. */
 export function RecordDefaults({
   initial,
@@ -90,17 +97,17 @@ export function RecordDefaults({
     ['collection', m.library_collection_new(), m.library_record_collection_default_help()],
   ];
   const dirty = Object.keys(edits).length > 0;
-  const clean = !dirty && !retry && (status === 'idle' || status === 'saved');
+  const canRefresh = !retry && (status === 'idle' || status === 'saved' || status === 'conflict');
   const stale = version > baseline.version;
   const busy = status === 'saving' || status === 'reading';
   const locked = !enabled || busy || !!retry || status === 'reload';
   useLayoutEffect(() => {
-    if (clean && initial.version > baseline.version && initial.version >= floor.current && current()) {
+    if (canRefresh && initial.version > baseline.version && initial.version >= floor.current && current()) {
       setBaseline(initial);
-      setStatus('idle');
+      setStatus(changedAudiences(baseline, initial, edits) ? 'conflict' : 'idle');
     }
-  }, [clean, initial, baseline.version, owner]);
-  useVisibleRead(version, active && clean && stale && !waiting ? 0 : null, () => void synchronize('read'));
+  }, [canRefresh, initial, edits, baseline, owner]);
+  useVisibleRead(version, active && canRefresh && stale && !waiting ? 0 : null, () => void synchronize('read'));
   useSettingsNavigationDraft('record-defaults', dirty, () => dirty);
   async function synchronize(action: 'read' | 'save') {
     if (flight.current || !current() || retryAt > ambient.now()) return;
@@ -158,8 +165,12 @@ export function RecordDefaults({
         ([kind]) =>
           edits[kind] === undefined || edits[kind] === (page.preferences.shelf?.recordAudiences?.[kind] ?? 'private'),
       );
-      if (confirmed) setEdits({});
-      setStatus(!dirty ? 'idle' : confirmed ? 'saved' : 'conflict');
+      if (confirmed) {
+        setEdits({});
+        setStatus(receiptVersion === undefined ? 'idle' : 'saved');
+      } else {
+        setStatus(write || changedAudiences(baseline, page.preferences, edits) ? 'conflict' : 'idle');
+      }
     } catch {
       if (current()) setStatus('reload');
     } finally {
