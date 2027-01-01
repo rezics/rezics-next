@@ -1,5 +1,6 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import type { ContinueEntry, ContinueResult, ContinueView } from '../src/library/continue/continue-source';
@@ -114,35 +115,6 @@ function busy() {
   return host.querySelector('[aria-busy="true"]') !== null;
 }
 
-function controlledPreparationTimers() {
-  const timers = new Map<number, { delay: number; run: () => void }>();
-  const nativeSetTimeout = globalThis.setTimeout;
-  const nativeClearTimeout = globalThis.clearTimeout;
-  let nextTimer = -1;
-  const timerSpy = spyOn(globalThis, 'setTimeout').mockImplementation(((run, delay, ...args) => {
-    if (delay !== 2_000 && delay !== 30_000) return nativeSetTimeout(run, delay, ...args);
-    const id = nextTimer--;
-    timers.set(id, { delay: Number(delay), run: () => run(...args) });
-    return id;
-  }) as typeof setTimeout);
-  const clearSpy = spyOn(globalThis, 'clearTimeout').mockImplementation(((id) => {
-    if (!timers.delete(Number(id))) nativeClearTimeout(id);
-  }) as typeof clearTimeout);
-  return {
-    timers,
-    async fireNext() {
-      const next = [...timers.entries()].sort((a, b) => a[1].delay - b[1].delay)[0];
-      expect(next).toBeDefined();
-      timers.delete(next![0]);
-      await act(async () => next![1].run());
-    },
-    restore() {
-      timerSpy.mockRestore();
-      clearSpy.mockRestore();
-    },
-  };
-}
-
 beforeEach(() => {
   calls.length = 0;
   controls.current = undefined;
@@ -235,7 +207,7 @@ test('initial and scope replacements show their own state and retire late comple
 });
 
 test('closed Continue shows the native gate, retires rows and never retries', async () => {
-  const timers = controlledPreparationTimers();
+  const timers = controlledReadTimers(2_000, 30_000);
   const read = reader();
   const closed = { state: 'closed' } as const;
   const message = m.platform_closed_message({}, { locale: 'en' });
@@ -273,7 +245,7 @@ test('closed Continue shows the native gate, retires rows and never retries', as
 });
 
 test('preparation retries stay on their lifetime, clamp delays and stop after two attempts', async () => {
-  const timers = controlledPreparationTimers();
+  const timers = controlledReadTimers(2_000, 30_000);
   const read = reader();
   try {
     await paint(preparing(600), read, 'retired-preparation');

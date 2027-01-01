@@ -8321,7 +8321,7 @@
   "knowledge_lifecycle_restore": "恢复文档",
   "knowledge_lifecycle_restore_confirm": "确认恢复",
   "knowledge_lifecycle_restore_counts": "已处理文档：{processed}。待处理位置：{pending}。",
-  "knowledge_lifecycle_restore_running": "恢复期间无法编辑。刷新以查看最新状态。",
+  "knowledge_lifecycle_restore_running": "恢复完成后即可继续编辑。已撤回的发布内容不会重新发布。",
   "knowledge_lifecycle_restoring": "正在恢复文档及子页面",
   "knowledge_lifecycle_save_first": "请先保存或处理编辑内容，并完成其他操作，再更改文档状态。",
   "knowledge_lifecycle_subtree_scope": "将此文档移至回收站也会隐藏其子页面，并撤回这些页面的发布。",

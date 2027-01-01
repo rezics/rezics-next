@@ -8321,7 +8321,7 @@
   "knowledge_lifecycle_restore": "Dokument wiederherstellen",
   "knowledge_lifecycle_restore_confirm": "Wiederherstellen bestätigen",
   "knowledge_lifecycle_restore_counts": "Verarbeitete Dokumente: {processed}. Ausstehende Platzierungen: {pending}.",
-  "knowledge_lifecycle_restore_running": "Die Wiederherstellung läuft. Die Bearbeitung bleibt gesperrt. Aktualisiere den Status, um den Fortschritt zu sehen.",
+  "knowledge_lifecycle_restore_running": "Nach der Wiederherstellung kannst du weiterarbeiten. Zurückgezogene Veröffentlichungen bleiben unveröffentlicht.",
   "knowledge_lifecycle_restoring": "Dokument mit Unterseiten wird wiederhergestellt",
   "knowledge_lifecycle_save_first": "Speichern oder klären Sie Ihre Änderungen und schließen Sie andere Vorgänge ab, bevor Sie den Dokumentstatus ändern.",
   "knowledge_lifecycle_subtree_scope": "Beim Verschieben in den Papierkorb werden auch Unterseiten ausgeblendet und ihre Veröffentlichungen zurückgezogen.",

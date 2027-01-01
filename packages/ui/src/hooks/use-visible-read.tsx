@@ -28,16 +28,19 @@ export function useVisibleRead(identity: unknown, delayMs: number | null, read: 
       }
       if (timer !== undefined) return;
       started = Date.now();
-      timer = setTimeout(() => {
-        pause();
-        if (done) return;
+      const interval = Math.min(Math.ceil(remaining), 2_147_483_647);
+      const scheduled = setTimeout(() => {
+        if (timer !== scheduled || done) return;
+        timer = undefined;
+        remaining -= interval;
         if (remaining > 0 || paused()) {
           update();
           return;
         }
         stop();
         run();
-      }, Math.min(remaining, 2_147_483_647));
+      }, interval);
+      timer = scheduled;
     };
     const hide = () => {
       away = true;
