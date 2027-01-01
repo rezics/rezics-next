@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect as useBrowserLayout
 import { QueryClientContext } from '@tanstack/react-query';
 import { m } from '../paraglide/messages.js';
 import { AnonymousSessionContext, useSession } from '../session/query';
+import { preparationDelay, SearchProgress } from './search-window/progress';
 import { useTrendingSearches, type TrendingState } from './trending';
 import { headerSearchSessionKey, observeHeaderSearchSession } from './header-search/session-key';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
@@ -100,7 +101,8 @@ export function TrendingSearchesSection({
   language?: string;
 }) {
   const values = state.status === 'ready' ? state.page.trendingSearches : [];
-  const waiting = useRetryWait(state.status === 'ready' ? undefined : state.retryAt);
+  const checking = state.status === 'preparing' && state.retryAt !== undefined && onRetry;
+  const waiting = useRetryWait(state.status === 'ready' || checking ? undefined : state.retryAt);
   const rows = trendingTermRowKeys(values).map((key, index) => ({ key, ...values[index]! }));
   const focus = useTrendingRetryFocus(state, isCurrent);
   const options = language === undefined ? undefined : { locale: language as never };
@@ -144,24 +146,39 @@ export function TrendingSearchesSection({
                 : m.trending_empty({}, options)}
         </p>
       )}
-      {onRetry && state.status !== 'ready' && (
-        <>
-          {waiting && <p className="px-3 text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
-          <Button
-            ref={focus.retryRef}
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-touch-target"
-            disabled={waiting || state.status === 'loading'}
-            onClick={(event) => {
-              focus.requestRetryFocus(event.currentTarget);
-              onRetry();
-            }}
-          >
-            {m.search_facet_retry({}, options)}
-          </Button>
-        </>
+      {checking && state.status === 'preparing' ? (
+        <div className="px-3">
+          <SearchProgress
+            key={language}
+            receipt={state}
+            locale={language}
+            retryAt={state.retryAt}
+            limit={12}
+            delay={preparationDelay}
+            read={checking}
+          />
+        </div>
+      ) : (
+        onRetry &&
+        state.status !== 'ready' && (
+          <>
+            {waiting && <p className="px-3 text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
+            <Button
+              ref={focus.retryRef}
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ui-touch-target"
+              disabled={waiting || state.status === 'loading'}
+              onClick={(event) => {
+                focus.requestRetryFocus(event.currentTarget);
+                onRetry();
+              }}
+            >
+              {m.search_facet_retry({}, options)}
+            </Button>
+          </>
+        )
       )}
     </section>
   );

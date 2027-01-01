@@ -80,6 +80,7 @@ import { canEnterHeaderSearch } from './keyboard';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
+import { SearchProgress, preparationDelay } from '../search-window/progress';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../search-params';
 import { parseSearch } from '../../router-search';
@@ -388,7 +389,9 @@ export function HeaderSearchView({
     };
   }, [anchored, expanded, retainDetails]);
   const retryable = onRetry !== undefined && retryableSuggestions.includes(suggestions);
-  const retryWaiting = useRetryWait(retryable ? state.retryAt : undefined);
+  const checking =
+    suggestions === 'preparing' && state.retryAt !== undefined && scope?.kind !== 'Collection' && onRetry;
+  const retryWaiting = useRetryWait(retryable && !checking ? state.retryAt : undefined);
   const action = list ? undefined : headerSearchAction(locale, scope);
   const results = expanded ? list?.results : undefined;
   const listName = list?.scopeLabel ?? list?.label;
@@ -1034,23 +1037,37 @@ export function HeaderSearchView({
                               {m.settings_retry_wait({}, messageOptions)}
                             </p>
                           )}
-                          {retryable && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="ui-touch-target mx-4 w-fit"
-                              disabled={retryWaiting}
-                              onClick={(event) => {
-                                if (retryWaiting) return;
-                                onRetry?.({
-                                  keyboard:
-                                    event.detail === 0 &&
-                                    event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-                                });
-                              }}
-                            >
-                              {m.search_facet_retry({}, messageOptions)}
-                            </Button>
+                          {checking && suggestionsOpen ? (
+                            <div className="mx-4">
+                              <SearchProgress
+                                key={JSON.stringify([locale, query, headerSearchScopeKey(scope), retained])}
+                                receipt={state.retryAt}
+                                locale={locale}
+                                retryAt={state.retryAt}
+                                limit={12}
+                                delay={preparationDelay}
+                                read={checking}
+                              />
+                            </div>
+                          ) : (
+                            retryable && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="ui-touch-target mx-4 w-fit"
+                                disabled={retryWaiting}
+                                onClick={(event) => {
+                                  if (retryWaiting) return;
+                                  onRetry?.({
+                                    keyboard:
+                                      event.detail === 0 &&
+                                      event.currentTarget.ownerDocument.activeElement === event.currentTarget,
+                                  });
+                                }}
+                              >
+                                {m.search_facet_retry({}, messageOptions)}
+                              </Button>
+                            )
                           )}
                           <ul
                             id={`${id}-suggestions`}
@@ -1525,10 +1542,17 @@ function HeaderSearchController({
       dispatch({ type: 'suggestions', state: 'unavailable' });
       return;
     }
+    if (suggestionsCurrent && (requestState.retryAt ?? 0) > Date.now()) return;
     suggestionsOwner.current = owner;
     resultOwner.current = null;
     resultsRetired.current = true;
-    dispatch({ type: 'suggestions', state: 'loading' });
+    if (
+      !suggestionsCurrent ||
+      requestState.suggestions !== 'preparing' ||
+      requestState.retryAt === undefined ||
+      requestScope?.kind === 'Collection'
+    )
+      dispatch({ type: 'suggestions', state: 'loading' });
     const generation = ++requestGeneration.current;
     const requestIsCurrent = () => generation === requestGeneration.current && presetIsCurrent() && sessionIsCurrent();
     const prefixFields = suggestionFields.filter(([key]) => key !== 'syntax');

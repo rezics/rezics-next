@@ -9,6 +9,7 @@ import { readWithin } from '../kernel/read-deadline';
 import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { readRelease } from '../subject/definitions';
 import { readScopedSearchReader } from './search-reader';
+import { receiveSearchRecovery } from './search-recovery';
 import { searchUsesSession } from './scoped-search-lifetime';
 import type { SearchLoaderDeps } from './search-params';
 import { createSearchApplication, requestParams } from './search-application';
@@ -113,9 +114,6 @@ export function searchQueryOptions(
   });
 }
 
-// Zero-delay replies may arrive in one browser clock tick. Each can authorize exactly one further check.
-let progressReceipt = 0;
-
 /** Background feed comparisons use the exact page request, without publishing it into an active window. */
 export async function readSearchResults(
   locale: string,
@@ -168,12 +166,14 @@ export async function readSearchResults(
       },
     });
     signal.throwIfAborted();
-    // Start the minimum delay here. The server's absolute clock can differ from this browser's.
-    if (page.recovery?.status === 'collection-preparing')
-      return {
-        ...page,
-        recovery: { ...page.recovery, receipt: ++progressReceipt, retryAt: Date.now() + page.recovery.delay },
-      };
+    if (page.recovery) {
+      // A Collection needs its own positive progress marker, even on an index-not-ready response.
+      const recovery = receiveSearchRecovery(
+        page.recovery,
+        params.resourceScope?.kind !== 'collection' && !presentation.panel,
+      );
+      if (recovery !== page.recovery) return { ...page, recovery };
+    }
     return page;
   } catch (error) {
     if (querySignal.aborted) throw error;

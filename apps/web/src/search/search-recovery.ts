@@ -38,6 +38,8 @@ export type SearchRecoveryState =
         | 'unavailable';
       problem?: NonNullable<ReturnType<typeof facetProblem>>;
       retryAt?: number;
+      delay?: number;
+      receipt?: number;
       textError?: { query: string; diagnostic: TextDiagnostic };
     };
 export type SearchOutcome = {
@@ -133,6 +135,33 @@ export function searchRecoveryFromResponse(
   return { status, ...(problem ? { problem } : {}), ...(retryAt !== undefined ? { retryAt } : {}) };
 }
 
+// Separate two fresh replies in the same clock tick, including through query structural sharing.
+let progressReceipt = 0;
+
+export function receiveSearchRecovery(state: SearchRecoveryState, allowIndexChecks: boolean): SearchRecoveryState {
+  // Start minimum delays at receipt. The server's absolute clock can differ from this browser's.
+  if (state.status === 'collection-preparing')
+    return { ...state, receipt: ++progressReceipt, retryAt: Date.now() + state.delay };
+  if (
+    allowIndexChecks &&
+    (state.status === 'index-not-ready' || state.status === 'source-not-ready') &&
+    state.retryAt !== undefined
+  )
+    return {
+      ...state,
+      receipt: ++progressReceipt,
+      retryAt: state.delay === undefined ? state.retryAt : Date.now() + state.delay,
+    };
+  return state;
+}
+
+export function searchPreparing(state: SearchRecoveryState | undefined) {
+  return (
+    state?.status === 'collection-preparing' ||
+    ((state?.status === 'index-not-ready' || state?.status === 'source-not-ready') && state.receipt !== undefined)
+  );
+}
+
 /** Keep the later deadline when Search narrows a read within the same owner. */
 export function narrowSearchRetryAt(existing: number | undefined, incoming: number | undefined): number | undefined {
   if (existing === undefined) return incoming;
@@ -165,6 +194,11 @@ export async function readSearchOutcome(
     if (response.error || response.status !== 200) {
       const now = Date.now();
       const recovery = searchRecoveryFromResponse(response, now, request.cursor);
+      if (
+        (recovery.status === 'index-not-ready' || recovery.status === 'source-not-ready') &&
+        recovery.retryAt !== undefined
+      )
+        recovery.delay = Math.max(0, recovery.retryAt - now);
       const headers = response.response?.headers;
       if (
         preparation &&

@@ -100,7 +100,10 @@ export function useTrendingSearches(
       const request = {
         key,
         controller: new AbortController(),
-        state: { status: 'loading' } as TrendingState,
+        state:
+          manual && previous?.state.status === 'preparing' && previous.state.retryAt !== undefined
+            ? previous.state
+            : ({ status: 'loading' } as TrendingState),
         pending: true,
       };
       active.current = request;
@@ -119,12 +122,19 @@ export function useTrendingSearches(
             cache: 'no-store',
             signal,
           });
-          const retryAt = parseRetryAfterDeadline(response.headers.get('retry-after'), Date.now());
+          const now = Date.now();
+          const retryAt =
+            parseRetryAfterDeadline(response.headers.get('retry-after'), now) ??
+            (response.status === 202 ? now : undefined);
           const body: unknown = await response.json().catch(() => null);
-          if (!response.ok) {
+          if (!response.ok || response.status === 202) {
             const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined;
             return {
-              status: code === 'semantic_not_ready' || code === 'index_not_ready' ? 'preparing' : 'unavailable',
+              status:
+                (response.status === 503 && (code === 'semantic_not_ready' || code === 'index_not_ready')) ||
+                response.status === 202
+                  ? 'preparing'
+                  : 'unavailable',
               ...(retryAt !== undefined ? { retryAt } : {}),
             };
           }
