@@ -1,6 +1,7 @@
-import { useId, useMemo, useState, useRef } from 'react';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
+import { useEffect, useId, useMemo, useState, useRef } from 'react';
 import { Search, X } from 'lucide-react';
-import type { WorkReleaseCardField } from '@rezics/client';
+import type { WorkReleaseCard, WorkReleaseCardField } from '@rezics/client';
 import {
   FilterButton,
   FilterChip,
@@ -31,9 +32,13 @@ const properties = [
   'schema:datePublished',
   'schema:publisher',
 ] as const;
-type Property = (typeof properties)[number];
+type Property = (typeof properties)[number] | 'usage';
 type Attribute = { value: string; label: string; lang?: string; date?: string };
-type Attributes = Partial<Record<Property, Attribute[]>>;
+type Language = Attribute & { platform?: string; usage?: Attribute };
+type Attributes = Partial<Record<Property, Attribute[]>> & {
+  languages?: Language[];
+  classification?: string[];
+};
 type Filters = Partial<Record<Property, string>>;
 
 export type EditionSelection = { title: string; filters: Filters };
@@ -82,6 +87,197 @@ function attributes(fields: Record<string, WorkReleaseCardField>, locale: string
     if (values.size) result[property] = [...values.values()];
   }
   return result;
+}
+
+function releaseAttributes(card: WorkReleaseCard, locale: string, level: number) {
+  const o = { locale: locale as never };
+  const result = attributes(card.fields, locale, level);
+  const platform = card.fields['schema:gamePlatform'];
+  const roles = new Map([
+    ['rezics:gameInterfaceLanguage', m.game_interface({}, o)],
+    ['rezics:gameAudioLanguage', m.game_audio({}, o)],
+    ['schema:subtitleLanguage', m.video_player_subtitles({}, o)],
+  ]);
+  const languages: Language[] = [];
+  if (platform.state === 'available') {
+    for (const statement of platform.statements) {
+      if (statement.rank === 'deprecated' || spoilerLevel(statement) > level || statement.value.type !== 'value')
+        continue;
+      const id = statement.value.content;
+      if (typeof id !== 'string' || !result['schema:gamePlatform']?.some((option) => option.value === id)) continue;
+      for (const { property, value } of statement.qualifiers) {
+        const usage = roles.get(property.id);
+        if (property.id !== 'schema:inLanguage' && !usage) continue;
+        if (property.data_type !== 'string' || value.type !== 'value' || typeof value.content !== 'string') continue;
+        const label = languageName(value.content, locale);
+        if (label)
+          languages.push({
+            value: value.content,
+            label,
+            platform: id,
+            ...(usage ? { usage: { value: property.id, label: usage } } : {}),
+          });
+      }
+    }
+  }
+  // A top-level language can describe the only platform. Never distribute it over multiple platforms.
+  const sole =
+    platform.state === 'available' && platform.statements.length === 1 && !languages.length
+      ? result['schema:gamePlatform']?.[0]?.value
+      : undefined;
+  for (const language of result['schema:inLanguage'] ?? []) {
+    if (!languages.some((row) => row.value === language.value))
+      languages.push({ ...language, ...(sole ? { platform: sole } : {}) });
+  }
+  if (!languages.length && card.fields['schema:inLanguage']?.state === 'missing') {
+    languages.push({ value: missingLanguage, label: m.book_reader_language_unknown({}, o) });
+  }
+  result.languages = languages;
+  result['schema:inLanguage'] = languages;
+  result.usage = languages.flatMap((row) => (row.usage ? [row.usage] : []));
+  result.classification = card.membership.qualifiers.flatMap(({ property, value }) => {
+    if (
+      property.id !== 'wdt:P31' ||
+      property.data_type !== 'wikibase-item' ||
+      value.type !== 'value' ||
+      typeof value.content !== 'string'
+    )
+      return [];
+    const classification = card.related[value.content];
+    return classification?.id === value.content && classification.label ? [classification.label.value] : [];
+  });
+  return result;
+}
+
+function fitLines(fields: Attributes | undefined, locale: string) {
+  if (!fields) return [];
+  const roles = fields.languages ?? [];
+  const phrase = (row: Language) => (row.usage ? row.label + ' (' + row.usage.label + ')' : row.label);
+  const platforms = fields['schema:gamePlatform'] ?? [];
+  const lines = platforms.map((platform) =>
+    [platform.label, ...new Set(roles.filter((item) => item.platform === platform.value).map(phrase))].join(' · '),
+  );
+  const unpaired = roles.filter((item) => !item.platform);
+  if (unpaired.length) {
+    const prefix =
+      platforms.length && unpaired.some((item) => item.value !== missingLanguage)
+        ? [m.game_release_language_only({}, { locale: locale as never })]
+        : [];
+    lines.push([...prefix, ...new Set(unpaired.map(phrase))].join(' · '));
+  }
+  return lines;
+}
+
+export type EditionFacetPage = {
+  rows: readonly unknown[];
+  cards: unknown;
+  items: readonly Edition[];
+  next?: string | undefined;
+};
+export type EditionFacetScan = {
+  cursor: string;
+  load(cursor: string, signal: AbortSignal): Promise<EditionFacetPage | undefined>;
+  show(cursors: string[], trigger: HTMLElement, distance: number): void;
+};
+
+type FacetRow = { item: Edition; attributes: Attributes };
+function projectFacets(
+  page: Pick<EditionFacetPage, 'rows' | 'cards' | 'items'>,
+  work: string,
+  software: boolean,
+  locale: string,
+  level: number,
+) {
+  const read = admitWorkReleaseCards(page.cards, page.rows, work);
+  if (read.state !== 'available') return;
+  const projected = new Map<string, Attributes>();
+  for (const card of read.cards) {
+    if (spoilerLevel(card.membership) > level) continue;
+    projected.set(
+      card.subject + ':' + card.membership.id,
+      software ? releaseAttributes(card, locale, level) : attributes(card.fields, locale, level),
+    );
+  }
+  return projected;
+}
+
+// Keep only a compact, bounded block of search facets. A hit must re-enter the native stream.
+function useLaterFacets(source: Source | undefined, locale: string, level: number) {
+  const controller = useRef<AbortController | undefined>(undefined);
+  type Block = { rows: FacetRow[]; cursor: string }[];
+  const [block, setBlock] = useState<{
+    pages: Block;
+    next?: string | undefined;
+    busy?: boolean;
+    incomplete?: boolean;
+    depth: number;
+    history?: CursorHistory | undefined;
+    trail?: string[];
+  }>({ pages: [], depth: 0 });
+  const first = source?.scan?.cursor;
+  useEffect(() => {
+    setBlock((current) => (current.depth || current.busy || current.incomplete ? { pages: [], depth: 0 } : current));
+    return () => {
+      controller.current?.abort();
+      controller.current = undefined;
+    };
+  }, [first, source?.work, locale, level]);
+  async function more() {
+    const scan = source?.scan;
+    if (!scan || !source || controller.current || block.busy || (!block.next && (block.depth || block.incomplete)))
+      return;
+    const request = new AbortController();
+    controller.current = request;
+    setBlock((previous) => ({ ...previous, busy: true }));
+    const pages: Block = [];
+    let cursor: string | undefined = block.next ?? scan.cursor;
+    let incomplete = false;
+    let history = block.history;
+    const trail = [...(block.trail ?? []), ...block.pages.map((page) => page.cursor)].slice(-12);
+    try {
+      while (cursor && pages.length < 4) {
+        const current: string = cursor;
+        const page: EditionFacetPage | undefined = await scan.load(current, request.signal);
+        if (request.signal.aborted) return;
+        if (!page) {
+          incomplete = true;
+          break;
+        }
+        const attributes = projectFacets(page, source.work, true, locale, level);
+        if (!attributes && page.items.length) incomplete = true;
+        const rows = page.items.flatMap((item) => {
+          const facts = !item.gated && attributes?.get(key(item));
+          if (!facts) return [];
+          // The native item may also contain citations, components and controls. Retain none of them.
+          return [
+            { item: { id: item.id, label: { text: item.label.text }, statement: item.statement }, attributes: facts },
+          ];
+        });
+        pages.push({ cursor: current, rows });
+        history = rememberCursor(history, current);
+        cursor = page.next;
+        if (cursor && (cursor === first || seenCursor(history, cursor))) {
+          incomplete = true;
+          cursor = undefined;
+        }
+      }
+    } catch {
+      incomplete = true;
+    } finally {
+      if (!request.signal.aborted) {
+        controller.current = undefined;
+        setBlock({
+          pages,
+          trail,
+          history,
+          next: incomplete && !pages.length ? undefined : cursor,
+          incomplete,
+          depth: block.depth + pages.length,
+        });
+      }
+    }
+  }
+  return { ...block, more };
 }
 
 function EditionFilter({
@@ -154,6 +350,7 @@ function EditionFilter({
 type Source = {
   work: string;
   software?: boolean;
+  scan?: EditionFacetScan | undefined;
   paginated?: boolean;
   arrival?: ReleaseArrival | undefined;
   turn?: EditionSelection | undefined;
@@ -166,27 +363,14 @@ type Source = {
 /** Keep criteria with the authorized visit. Only the current native page supplies rows and labels. */
 export function useEditionFilters(source: Source | undefined, locale: string, level: number) {
   const o = { locale: locale as never };
-  const cards = useMemo(() => {
-    const byMembership = new Map<string, Attributes>();
-    if (!source?.cards) return byMembership;
-    const read = admitWorkReleaseCards(source.cards, source.rows, source.work);
-    if (read.state === 'available') {
-      for (const card of read.cards) {
-        if (spoilerLevel(card.membership) > level) continue;
-        const fields = attributes(card.fields, locale, level);
-        if (source.software && card.fields['schema:inLanguage']?.state === 'missing') {
-          fields['schema:inLanguage'] = [
-            { value: missingLanguage, label: m.book_reader_language_unknown({}, { locale: locale as never }) },
-          ];
-        }
-        byMembership.set(`${card.subject}:${card.membership.id}`, fields);
-      }
-    }
-    return byMembership;
-  }, [source?.cards, source?.rows, source?.work, source?.software, locale, level]);
-  const values = (item: Edition, property: Property) => (item.gated ? undefined : cards.get(key(item))?.[property]);
+  const later = useLaterFacets(source, locale, level);
+  const cards = useMemo(
+    () => (source?.cards ? projectFacets(source, source.work, !!source.software, locale, level) : undefined),
+    [source?.cards, source?.rows, source?.work, source?.software, locale, level],
+  );
+  const values = (item: Edition, property: Property) => (item.gated ? undefined : cards?.get(key(item))?.[property]);
   const ordered: readonly Property[] = source?.software
-    ? ['schema:gamePlatform', 'schema:inLanguage', 'wdt:P437', 'schema:datePublished', 'schema:publisher']
+    ? ['schema:gamePlatform', 'schema:inLanguage', 'usage', 'wdt:P437', 'schema:datePublished', 'schema:publisher']
     : properties;
   const lines = (item: Edition, properties: readonly Property[]) =>
     properties.flatMap((property) => {
@@ -209,8 +393,9 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       )
     : undefined;
   const release = (item: Edition) => {
-    const platforms = lines(item, ['schema:gamePlatform']);
-    const languages = lines(item, ['schema:inLanguage']);
+    const fields = cards?.get(key(item));
+    const platforms = fields ? fitLines(fields, locale) : [m.game_release_unknown({}, o)];
+    const languages = fields?.classification ?? [];
     const date = lines(item, ['schema:datePublished']);
     const format = lines(item, ['wdt:P437']);
     const publishers = lines(item, ['schema:publisher']);
@@ -227,15 +412,28 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   };
   const items = source?.items ?? [];
   const normalize = (text: string) => text.trim().toLocaleLowerCase(locale);
-  function matchesSelection(item: Edition, selection: Filters, query: string) {
+  function matchesSelection(item: Edition, selection: Filters, query: string, facts = cards?.get(key(item))) {
+    const platform = selection['schema:gamePlatform'];
+    const language = selection['schema:inLanguage'];
+    const usage = selection.usage;
+    if (
+      source?.software &&
+      (usage || language) &&
+      !facts?.languages?.some(
+        (row) =>
+          (!platform || row.value === missingLanguage || row.platform === platform) &&
+          (!language || row.value === language) &&
+          (!usage || row.usage?.value === usage),
+      )
+    )
+      return false;
     return (
       !item.gated &&
       (!query ||
         normalize(item.label.text).includes(query) ||
         (!!item.printing && normalize(item.printing).includes(query))) &&
       properties.every(
-        (property) =>
-          !selection[property] || values(item, property)?.some(({ value }) => value === selection[property]),
+        (property) => !selection[property] || facts?.[property]?.some(({ value }) => value === selection[property]),
       )
     );
   }
@@ -259,20 +457,23 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const [filters, setFilters] = useState<Filters>(initial?.filters ?? {});
   const [title, setTitle] = useState(initial?.title ?? '');
   const query = normalize(title);
-  const filtered = !!query || properties.some((property) => !!filters[property]);
+  const filtered = !!query || !!filters.usage || properties.some((property) => !!filters[property]);
   const selection = filtered ? { title, filters } : undefined;
   const matches = (item: Edition) => !filtered || matchesSelection(item, filters, query);
-  if (!source || (!filtered && !initial && (!items.length || (items.length === 1 && !source.paginated))))
+  if (
+    !source ||
+    (!filtered && !initial && !source.scan && (!items.length || (items.length === 1 && !source.paginated)))
+  )
     return { controls: null, matches, notes, printing, release, selectionKey: '' };
 
   const shown = items.filter(matches).length;
-  const showUnspecified = { ...filters, 'schema:inLanguage': missingLanguage };
+  const showUnspecified = { ...filters, usage: '', 'schema:inLanguage': missingLanguage };
   const canRecover =
     source.software &&
     !shown &&
     !!filters['schema:inLanguage'] &&
     items.some((item) => matchesSelection(item, showUnspecified, query));
-  const allLanguages = { ...filters, 'schema:inLanguage': '' };
+  const allLanguages = { ...filters, usage: '', 'schema:inLanguage': '' };
   const canCheckPackages =
     source.software &&
     !!filters['schema:inLanguage'] &&
@@ -283,6 +484,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
         values(item, 'schema:inLanguage')?.some((option) => option.value !== missingLanguage),
     );
   const labels: Record<Property, string> = {
+    usage: m.game_language_use({}, o),
     'schema:inLanguage': m.catalogue_file_language({}, o),
     'schema:datePublished': m.correction_year({}, o),
     'schema:publisher': source.book ? m.literary_edition_catalogue_publisher({}, o) : m.release_search_publisher({}, o),
@@ -292,6 +494,11 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const selectors: Selector[] = ordered.flatMap((property) => {
     const distinct = new Map<string, Attribute>();
     for (const item of items) for (const option of values(item, property) ?? []) distinct.set(option.value, option);
+    if (source.scan) {
+      for (const page of later.pages)
+        for (const row of page.rows)
+          for (const option of row.attributes[property] ?? []) distinct.set(option.value, option);
+    }
     const carried = filters[property];
     const peers = identityPeers(
       [...distinct.values()],
@@ -312,7 +519,11 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     }
     if (
       !distinct.size ||
-      (!source.paginated && !carried && distinct.size === 1 && items.every((item) => values(item, property)?.length))
+      (property !== 'usage' &&
+        !source.paginated &&
+        !carried &&
+        distinct.size === 1 &&
+        items.every((item) => values(item, property)?.length))
     )
       return [];
     const options = [...distinct.values()].sort((left, right) =>
@@ -334,21 +545,68 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       },
     ];
   });
+  const hit =
+    source.scan && filtered
+      ? later.pages.findIndex((page) =>
+          page.rows.some(({ item, attributes }) => matchesSelection(item, filters, query, attributes)),
+        )
+      : -1;
+  const scope = source.scan && (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+      {later.busy ? (
+        <span role="status">{m.candidate_loading({}, o)}</span>
+      ) : (
+        later.pages.length > 0 && <span>{m.game_release_scope({ count: later.pages.length }, o)}</span>
+      )}
+      {later.incomplete && <span>{m.game_release_unknown({}, o)}</span>}
+      {!later.busy && (later.next || (!later.depth && filtered && !later.incomplete)) && (
+        <Button
+          type="button"
+          variant="link"
+          className="ui-touch-target h-auto px-0 whitespace-normal"
+          onClick={later.more}
+        >
+          {m.game_check_later({}, o)}
+        </Button>
+      )}
+    </div>
+  );
   const controls = (
-    <EditionControls
-      {...(source.software ? { placeholder: m.save_to_rezics_find({}, o) } : {})}
-      searchLabel={source.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o)}
-      title={title}
-      setTitle={setTitle}
-      locale={locale}
-      shown={shown}
-      total={items.length}
-      selectors={selectors}
-      filters={filters}
-      setFilters={setFilters}
-      checkPackages={canCheckPackages ? allLanguages : undefined}
-      recover={canRecover ? showUnspecified : undefined}
-    />
+    <>
+      <EditionControls
+        scan={source.scan && !later.depth && !later.incomplete ? later.more : undefined}
+        scope={scope}
+        {...(source.software ? { placeholder: m.save_to_rezics_find({}, o) } : {})}
+        searchLabel={source.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o)}
+        title={title}
+        setTitle={setTitle}
+        locale={locale}
+        shown={shown}
+        total={items.length}
+        selectors={selectors}
+        filters={filters}
+        setFilters={setFilters}
+        checkPackages={canCheckPackages ? allLanguages : undefined}
+        recover={canRecover ? showUnspecified : undefined}
+      />
+      {filtered && scope}
+      {hit >= 0 && (
+        <Button
+          type="button"
+          variant="link"
+          className="ui-touch-target h-auto px-0 whitespace-normal"
+          onClick={(event) =>
+            source.scan?.show(
+              [...(later.trail ?? []), ...later.pages.slice(0, hit + 1).map((page) => page.cursor)],
+              event.currentTarget,
+              later.depth - later.pages.length + hit + 1,
+            )
+          }
+        >
+          {m.game_later_match({}, o)}
+        </Button>
+      )}
+    </>
   );
   return {
     controls,
@@ -358,7 +616,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     release,
     selection,
     restored: !!initial,
-    selectionKey: JSON.stringify([query, ...properties.map((property) => filters[property] || '')]),
+    selectionKey: JSON.stringify([query, ...ordered.map((property) => filters[property] || '')]),
   };
 }
 
@@ -366,6 +624,8 @@ type Selector = { property: Property; label: string; active: Attribute | undefin
 
 /** Draft choices belong to the current page, independent of committed criteria and row inspection. */
 function EditionControls({
+  scan,
+  scope,
   searchLabel,
   placeholder = searchLabel,
   title,
@@ -379,6 +639,8 @@ function EditionControls({
   checkPackages,
   recover,
 }: {
+  scan?: (() => void) | undefined;
+  scope?: React.ReactNode;
   searchLabel: string;
   placeholder?: string;
   title: string;
@@ -448,7 +710,7 @@ function EditionControls({
               </InputGroupButton>
             )}
           </InputGroup>
-          {selectors.length > 0 && (
+          {(selectors.length > 0 || !!scan || !!scope) && (
             <FilterButton
               ref={trigger}
               label={m.search_filters({}, o)}
@@ -457,6 +719,7 @@ function EditionControls({
               aria-expanded={!!draft}
               onClick={() => {
                 more.current = null;
+                scan?.();
                 edit(filters);
               }}
             />
@@ -499,7 +762,7 @@ function EditionControls({
           ))}
         </FilterSummary>
       )}
-      {selectors.length > 0 && (
+      {(selectors.length > 0 || !!scan || !!scope) && (
         <ReleaseFilterDialog
           open={!!draft}
           locale={locale}
@@ -515,6 +778,7 @@ function EditionControls({
             if (draft) setFilters(draft);
           }}
         >
+          {scope}
           <FilterPanel placement="stack" className="@container/choices">
             {selectors.map(({ property, label, options }) => (
               <EditionFilter

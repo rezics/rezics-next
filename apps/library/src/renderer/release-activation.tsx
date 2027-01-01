@@ -1,4 +1,9 @@
-import { installSourceLabel, type Instance, type LauncherReleaseActivation, type LibraryActivation } from '@rezics/launcher-contract';
+import {
+  installSourceLabel,
+  type Instance,
+  type LauncherReleaseActivation,
+  type LibraryActivation,
+} from '@rezics/launcher-contract';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -60,7 +65,12 @@ export function ReleaseActivation({
   if ('kind' in current) {
     const copies = instances.filter((game) => game.subjectId?.toLowerCase() === current.subjectId);
     return (
-      <Dialog open onOpenChange={(open) => { if (!open) dismiss(); }}>
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) dismiss();
+        }}
+      >
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogTitle>Open a local copy</DialogTitle>
           <DialogDescription>
@@ -70,12 +80,20 @@ export function ReleaseActivation({
           </DialogDescription>
           <p className="text-xs break-all text-muted-foreground">{current.subjectId}</p>
           {copies.map((game) => (
-            <Button key={game.id} variant="outline" className="h-auto w-full flex-col items-start gap-1 py-3 text-start whitespace-normal wrap-anywhere"
-              onClick={() => { dismiss(); openGame(game); }}>
+            <Button
+              key={game.id}
+              variant="outline"
+              className="h-auto w-full flex-col items-start gap-1 py-3 text-start whitespace-normal wrap-anywhere"
+              onClick={() => {
+                dismiss();
+                openGame(game);
+              }}
+            >
               <span>{game.name}</span>
               <span className="text-xs font-normal text-muted-foreground">
                 {game.openSource ? 'REZICS · ' + game.openSource.version : installSourceLabel(game.installSource)}
-                {' · '}{game.id}
+                {' · '}
+                {game.id}
               </span>
             </Button>
           ))}

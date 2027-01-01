@@ -214,7 +214,9 @@ function AudienceStrip({
       <ResponsiveDialog
         open={!!selection}
         title={heading}
-        description={isPlayingGroup(profile, selection) ? `${title} · ${m.work_audience_playing_scope({}, options)}` : title}
+        description={
+          isPlayingGroup(profile, selection) ? `${title} · ${m.work_audience_playing_scope({}, options)}` : title
+        }
         closeLabel={m.library_entry_reading_close({}, options)}
         onOpenChange={(open) => {
           if (!open) setPage(undefined);

@@ -1366,7 +1366,30 @@ export const gameStorySubjects = [
   ...tileSheets,
   ...inspectionAssets,
 ];
-export const gameSubjectMap = new Map(gameStorySubjects.map((item) => [item.id, item]));
+/** The twenty-first release is the only one with Japanese on Switch. A later copy shares its title. */
+export const languageReleases = Array.from({ length: 22 }, (_, index) => {
+  const crossed = index === 20;
+  return subject(
+    8000 + index,
+    'wd:Q20631656',
+    index < 20 ? 'North Quay · PC build ' + (index + 1) : 'North Quay · Festival edition',
+    [
+      gameStatement('schema:exampleOfWork', game.id, [gameSnak('wdt:P31', gameId(31))]),
+      gameStatement('schema:gamePlatform', gameId(20), [gameSnak('schema:inLanguage', 'en')]),
+      ...(crossed
+        ? [
+            gameStatement('schema:gamePlatform', gameId(21), [gameSnak('schema:subtitleLanguage', 'ja')]),
+            gameStatement('schema:inLanguage', 'ja'),
+            gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/harbour/card'),
+          ]
+        : []),
+      gameStatement('schema:inLanguage', 'en'),
+      gameStatement('schema:softwareVersion', '1.' + index),
+      gameStatement('schema:datePublished', gameDate('2025-06-' + String(index + 1).padStart(2, '0'))),
+    ],
+  );
+});
+export const gameSubjectMap = new Map([...gameStorySubjects, ...languageReleases].map((item) => [item.id, item]));
 for (const [id, title] of [
   [935, '灯塔里的光是怎么做的？'],
   [936, '穿过风雨，走上防波堤'],

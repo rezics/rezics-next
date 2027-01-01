@@ -4,6 +4,8 @@ types:
   wd:Q20631656: '游戏发行版'
   wd:Q209163: '追加内容'
 properties:
+  rezics:gameInterfaceLanguage: "界面"
+  rezics:gameAudioLanguage: "配音"
   wdt:P1889: 区别于
   wdt:P144: 改编自
   schema:game: "运行的游戏"

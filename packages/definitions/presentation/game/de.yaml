@@ -4,6 +4,8 @@ types:
   wd:Q20631656: 'Spielveröffentlichung'
   wd:Q209163: 'Add-on'
 properties:
+  rezics:gameInterfaceLanguage: "Oberfläche"
+  rezics:gameAudioLanguage: "Sprachausgabe"
   wdt:P1889: verschieden von
   wdt:P144: basiert auf
   schema:game: "Spiel"

@@ -4,6 +4,8 @@ types:
   wd:Q20631656: 'game release'
   wd:Q209163: 'add-on'
 properties:
+  rezics:gameInterfaceLanguage: "Interface"
+  rezics:gameAudioLanguage: "Audio"
   wdt:P1889: different from
   wdt:P144: based on
   schema:game: "game"

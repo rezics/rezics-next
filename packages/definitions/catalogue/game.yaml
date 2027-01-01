@@ -345,7 +345,21 @@ slots:
       relation_facet: true
       inverse: rezics:gameOnPlatform
       relation_order: name
-      qualifiers: inLanguage
+      qualifiers: inLanguage gameInterfaceLanguage gameAudioLanguage subtitleLanguage
+  gameInterfaceLanguage:
+    slot_uri: rezics:gameInterfaceLanguage
+    description: A language available in the menus and interface on this platform.
+    pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$'
+    multivalued: true
+    annotations:
+      datatype: string
+  gameAudioLanguage:
+    slot_uri: rezics:gameAudioLanguage
+    description: A spoken dialogue language included on this platform.
+    pattern: '^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$'
+    multivalued: true
+    annotations:
+      datatype: string
   gameMinimumSystemRequirements:
     slot_uri: rezics:gameMinimumSystemRequirements
     description: >-

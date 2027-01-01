@@ -4,6 +4,8 @@ types:
   wd:Q20631656: 'version de jeu'
   wd:Q209163: 'extension'
 properties:
+  rezics:gameInterfaceLanguage: "Interface"
+  rezics:gameAudioLanguage: "Voix"
   wdt:P1889: à ne pas confondre avec
   wdt:P144: basé sur
   schema:game: "jeu"

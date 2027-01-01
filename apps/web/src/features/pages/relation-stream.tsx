@@ -32,7 +32,7 @@ import { gameItemFragment, gameItemReturn } from '../catalogue/game-content-visi
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
 import { storyArcType } from '../catalogue/contract/media-types';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
-import { useEditionFilters, type EditionSelection } from '../catalogue/edition-filters';
+import { useEditionFilters, type EditionFacetScan, type EditionSelection } from '../catalogue/edition-filters';
 import { editionProperty, gameReleaseType } from '../catalogue/work-release-cards';
 import { useNativeReleaseVisit, useReleaseRowFocus } from '../catalogue/native-release-visit';
 import { creditVisit } from '../catalogue/credit-inspection/model';
@@ -251,6 +251,7 @@ function EditionList({
   work,
   software,
   paginated,
+  scan,
   pageKey,
   pageCursor,
   history,
@@ -264,6 +265,7 @@ function EditionList({
   work: string;
   software: boolean;
   paginated: boolean;
+  scan?: EditionFacetScan | undefined;
   pageKey: number;
   pageCursor: string | null;
   history: readonly (string | null)[];
@@ -273,12 +275,13 @@ function EditionList({
 }) {
   const target = useReleaseRowFocus<HTMLElement>();
   const cursor = pageCursor ?? undefined;
-  const fragment = software && props.value.currentHref
-    ? gameItemReturn(new URL(props.value.currentHref, 'https://rezics.invalid').hash)
-    : undefined;
-  const saved = visit.arrival ?? (fragment?.group === 'release' && !fragment.cursor
-    ? { ...fragment, cursor, selection: undefined }
-    : undefined);
+  const fragment =
+    software && props.value.currentHref
+      ? gameItemReturn(new URL(props.value.currentHref, 'https://rezics.invalid').hash)
+      : undefined;
+  const saved =
+    visit.arrival ??
+    (fragment?.group === 'release' && !fragment.cursor ? { ...fragment, cursor, selection: undefined } : undefined);
   const arrival =
     saved &&
     saved.cursor === cursor &&
@@ -298,6 +301,7 @@ function EditionList({
       work,
       software,
       paginated,
+      scan,
       arrival,
       turn: visit.turn?.selection,
       rows: Array.isArray(body.links) ? body.links : [],
@@ -355,9 +359,12 @@ function EditionList({
           representation.context !== PAGE_GLOBAL_CONTEXT,
         current: currentReading,
         primary: {
-          ref: arrival?.holder === item.id && arrival.statement === statement
-            ? (node) => { target.current = node; }
-            : undefined,
+          ref:
+            arrival?.holder === item.id && arrival.statement === statement
+              ? (node) => {
+                  target.current = node;
+                }
+              : undefined,
           onClick: (event) => {
             if (!currentReading()) event.preventDefault();
             else visit.open(event, row, filters.selection);
@@ -375,7 +382,13 @@ function EditionList({
   return (
     <Fragment key={pageKey}>
       {saved && saved.cursor === cursor && !arrival && (
-        <p ref={(node) => { target.current = node; }} tabIndex={-1} className="scroll-mt-32 text-sm text-muted-foreground">
+        <p
+          ref={(node) => {
+            target.current = node;
+          }}
+          tabIndex={-1}
+          className="scroll-mt-32 text-sm text-muted-foreground"
+        >
           {m.game_release_row_changed({}, { locale: props.value.locale as never })}
         </p>
       )}
@@ -898,7 +911,57 @@ function StreamState({
     void readPage(cursor, event.currentTarget);
   }
 
-  async function readPage(cursor: string, trigger: HTMLElement | null) {
+  function windowRequest(cursor: string): RelationGroupRequest {
+    const representation = pageRepresentation(value.context);
+    return {
+      subject: value.subject!,
+      locale: value.locale,
+      view: currentView,
+      node,
+      cursor,
+      realm,
+      reader: value.cacheReader ?? null,
+      context: representation.context,
+      population: representation.population,
+      ...(representation.populationId ? { populationId: representation.populationId } : {}),
+    };
+  }
+
+  const scan: EditionFacetScan | undefined =
+    software && editionPage && value.subject && cursor && !visibleError
+      ? {
+          cursor,
+          async load(target, signal) {
+            if (!owner.current(readingGeneration) || signal.aborted || active.current) return;
+            const page = await loadRelationGroup({ data: windowRequest(target), signal });
+            if (
+              !owner.current(readingGeneration) ||
+              signal.aborted ||
+              !page.ok ||
+              !sameRelationStream(editionPage.read, page.read) ||
+              !isRecord(page.body.freshness) ||
+              page.body.freshness.caught_up !== true ||
+              !Array.isArray(page.body.links)
+            )
+              return;
+            const rows = projectRelationWindow(page, value);
+            if (!Array.isArray(rows)) return;
+            return {
+              items: rows,
+              rows: page.body.links,
+              cards: page.body.workReleaseCards,
+              next: relationCursor(page.body),
+            };
+          },
+          show(cursors, trigger, distance) {
+            const target = cursors.at(-1);
+            if (!target || !owner.current(readingGeneration) || active.current) return;
+            void readPage(target, trigger, cursors.slice(0, -1), distance);
+          },
+        }
+      : undefined;
+
+  async function readPage(cursor: string, trigger: HTMLElement | null, skipped: string[] = [], distance = 1) {
     const generation = readingGeneration;
     if (!value.subject || active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
     active.current = true;
@@ -911,19 +974,7 @@ function StreamState({
     let ownedKey: string | undefined;
     try {
       if (!owner.current(generation)) return;
-      const representation = pageRepresentation(value.context);
-      const request: RelationGroupRequest = {
-        subject: value.subject,
-        locale: value.locale,
-        view: currentView,
-        node,
-        cursor,
-        realm,
-        reader: value.cacheReader ?? null,
-        context: representation.context,
-        population: representation.population,
-        ...(representation.populationId ? { populationId: representation.populationId } : {}),
-      };
+      const request = windowRequest(cursor);
       queryKey = relationGroupKey(request, incarnation);
       ownedKey = JSON.stringify(queryKey);
       owner.queries.set(ownedKey, { client: queryClient, key: queryKey });
@@ -974,10 +1025,14 @@ function StreamState({
           }
           const nextCursor = next.ok ? relationCursor(next.body) : undefined;
           const knownPage = previous.addressCursors[previous.addressIndex + 1] === cursor;
+          const prior = skipped.reduce<ReturnType<typeof nextAddress>>(
+            (state, skippedCursor) => nextAddress(state.cursors, state.index, skippedCursor),
+            distance > skipped.length + 1
+              ? { cursors: [], index: -1 }
+              : { cursors: previous.addressCursors, index: previous.addressIndex },
+          );
           const address =
-            next.ok && previous.pageCursor !== cursor
-              ? nextAddress(previous.addressCursors, previous.addressIndex, cursor)
-              : undefined;
+            next.ok && previous.pageCursor !== cursor ? nextAddress(prior.cursors, prior.index, cursor) : undefined;
           const nextProgress =
             next.ok && !knownPage ? advanceRelationProgress(previous.progress, nextCursor) : previous.progress;
           return {
@@ -988,7 +1043,7 @@ function StreamState({
               ? {
                   addressCursors: [...address.cursors],
                   addressIndex: address.index,
-                  pageNumber: previous.pageNumber === null ? null : previous.pageNumber + 1,
+                  pageNumber: previous.pageNumber === null ? null : previous.pageNumber + distance,
                 }
               : {}),
             returnState: next.ok ? undefined : previous.returnState,
@@ -1185,6 +1240,7 @@ function StreamState({
           visit={releaseVisit}
           currentReading={() => owner.current(readingGeneration)}
           paginated={!!pageCursor || !!cursor}
+          scan={scan}
           work={value.subject}
           software={software}
           body={editionPage.body}

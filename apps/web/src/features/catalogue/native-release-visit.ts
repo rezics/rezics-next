@@ -107,7 +107,11 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
       // The router can normalize non-ASCII slugs and URL search escaping.
       const expected = new URL(href, 'https://rezics.invalid');
       const actual = new URL(destination.href, 'https://rezics.invalid');
-      if (key && actual.pathname === expected.pathname && actual.searchParams.get('via') === expected.searchParams.get('via'))
+      if (
+        key &&
+        actual.pathname === expected.pathname &&
+        actual.searchParams.get('via') === expected.searchParams.get('via')
+      )
         visit.destination = key;
     });
     return true;
