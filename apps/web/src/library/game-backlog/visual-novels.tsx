@@ -31,16 +31,21 @@ export function VisualNovelShelf({
   const navigation = useCurrentLibraryNavigation(locale, 8, `/${locale}/library/visual-novels`);
   const read = useQuery({
     queryKey: ['visual-novel-shelf', visit, position.cursor],
-    queryFn: async ({ signal }) => {
-      if (!current()) throw new Error('Library reader changed');
-      const page = await loadVisualNovelShelf({
-        headers: { 'X-CSRF-Token': credential },
-        data: { viewer, ...(position.cursor && { cursor: position.cursor }) },
+    queryFn: ({ signal }) =>
+      position.readPage(
         signal,
-      });
-      if (!current()) throw new Error('Library reader changed');
-      return page;
-    },
+        async (cursor) => {
+          if (!current()) throw new Error('Library reader changed');
+          const page = await loadVisualNovelShelf({
+            headers: { 'X-CSRF-Token': credential },
+            data: { viewer, ...(cursor && { cursor }) },
+            signal,
+          });
+          if (!current()) throw new Error('Library reader changed');
+          return page;
+        },
+        (page) => !page.entries.length,
+      ),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: 'always',

@@ -12,6 +12,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ListPlus, LockKeyhole } from 'lucide-react';
 import { useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
@@ -111,7 +112,7 @@ function Books({
           {m.library_books_incomplete()}
         </p>
       )}
-      {!page.books.length && <p>{m.library_books_empty()}</p>}
+      {!page.books.length && <p>{page.next ? m.search_recovery_sparse() : m.library_books_empty()}</p>}
       {[...groups(page.books)].map(([id, rows]) => {
         const first = rows[0]!;
         const heading = first.workId ? first.workTitle || m.subject_value_unlabelled() : m.library_books_unlinked();
@@ -280,7 +281,7 @@ function Queue({
           </div>
         </div>
       )}
-      {!page.members.length && <p>{m.library_books_next_empty()}</p>}
+      {!page.members.length && <p>{page.next ? m.search_recovery_sparse() : m.library_books_next_empty()}</p>}
       <ol className="divide-y">
         {rows.map(({ member, book, title }, index) => {
           const collision =
@@ -425,13 +426,24 @@ export function ReadingShelf({ choice, port }: { choice: ShelfChoice; port: Shel
   const position = useRecordPages(() => notice(''));
   const read = useQuery({
     queryKey: ['reading-shelf', visit, position.cursor],
-    queryFn: ({ signal }) => port.load(position.cursor, signal),
+    queryFn: ({ signal }) =>
+      position.readPage(
+        signal,
+        (cursor) => {
+          if (!port.current()) throw new Error('Library reader changed');
+          return port.load(cursor, signal);
+        },
+        (page) => (page.view === 'books' ? !page.books.length && !page.unavailable : !page.members.length),
+      ),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: 'always',
   });
   const page = read.isSuccess && !read.isFetching && port.current() ? read.data : null;
   const locked = read.isFetching || pending || !!retry;
+  useVisibleRead(retry, retry && !pending ? 0 : null, () => {
+    if (port.current()) void read.refetch();
+  });
   function refresh(reset: boolean) {
     if (reset && position.offset) position.choose(0);
     else void read.refetch();
@@ -495,21 +507,24 @@ export function ReadingShelf({ choice, port }: { choice: ShelfChoice; port: Shel
             className="flex scroll-mt-24 flex-wrap items-center gap-2 text-sm"
           >
             <p className="w-full">
-              {retry.label} · {m.library_move_unknown()}
+              {page && retry.label + ' · '}
+              {m.library_record_unconfirmed()}
             </p>
-            <Button disabled={pending || !port.can(retry.change.action)} onClick={() => void write(retry)}>
+            <Button
+              disabled={pending || read.isFetching || !port.can(retry.change.action)}
+              onClick={() => void write(retry)}
+            >
               {m.settings_privacy_retry_original()}
             </Button>
             <Button
               variant="outline"
-              disabled={pending}
+              disabled={pending || read.isFetching}
               onClick={() => {
                 setRetry(undefined);
                 select(null);
-                refresh(choice.view === 'next');
               }}
             >
-              {m.library_entry_management_refresh()}
+              {m.settings_watches_dismiss_retry()}
             </Button>
           </div>
         )}

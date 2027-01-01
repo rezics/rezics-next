@@ -12704,6 +12704,7 @@
   "library_record_link_default_help": "保存した項目は非公開でお気に入りに追加されます。",
   "library_record_ratings": "評価",
   "library_record_snapshot_warning": "非公開の記録を含む、条件に一致するすべての作品が独立したリストとして公開されます。後で記録を非公開にしても、公開済みのリストから作品は削除されません。",
+  "library_record_unconfirmed": "保存できたかどうかは未確認です。",
   "library_record_visibility": "この記録を見られる人",
   "library_records": "記録の公開範囲",
   "library_records_help": "非公開の記録は自分だけが見られます。プロフィールでコレクションを表示すると、公開の記録が表示されます。読書位置やメモは非公開です。",

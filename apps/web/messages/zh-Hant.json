@@ -12704,6 +12704,7 @@
   "library_record_link_default_help": "新增收藏僅自己可見。",
   "library_record_ratings": "評分",
   "library_record_snapshot_warning": "發布的是獨立的作品清單，包含所有符合條件的作品，也可能包含來自私密紀錄的作品。日後將紀錄改為私密，作品也不會從已發布的清單中移除。",
+  "library_record_unconfirmed": "儲存結果尚未確認。",
   "library_record_visibility": "誰能看到這筆紀錄？",
   "library_records": "紀錄可見範圍",
   "library_records_help": "私密紀錄只有自己可見。在個人頁面顯示收藏集後，訪客可以看到公開紀錄。閱讀位置和私人筆記一律保密。",
