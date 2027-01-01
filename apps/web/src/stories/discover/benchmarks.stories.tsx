@@ -144,7 +144,7 @@ export const RestartEvidence: Story = {
     await userEvent.click(
       page.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
     );
-    await userEvent.click(await page.findByRole('button', { name: m.knowledge_collaboration_first_page() }));
+    await expect(await page.findByText(m.benchmark_restarted())).toBeVisible();
     const next = { name: (name: string) => name.includes(m.library_window_number({ page: 2 })) };
     await waitFor(() => expect(page.getByRole('button', next)).toBeEnabled());
     await userEvent.click(page.getByRole('button', next));
@@ -344,11 +344,29 @@ export const MySubmissions: Story = {
 };
 export const ExpiredReports: Story = {
   name: 'Restart a report list after its page expires',
+  tags: ['interaction'],
   render: () => accountVisit(expiredReports),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    await userEvent.click(
+      await page.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
+    await expect(await page.findByText(m.benchmark_restarted())).toBeVisible();
+  },
 };
 export const SparseReports: Story = {
   name: 'Continue past a page with no visible reports',
+  tags: ['interaction'],
   render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={sparseReports} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    await userEvent.click(
+      await page.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
+    await expect(await page.findByText('Service disruption notices')).toBeVisible();
+  },
 };
 export const ComparedReports: Story = {
   name: 'Compare results across publications',

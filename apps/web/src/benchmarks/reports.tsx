@@ -14,7 +14,7 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useCallback, type MouseEventHandler, type RefObject } from 'react';
+import { useContext, useCallback, type MouseEventHandler, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -26,7 +26,7 @@ import { Attribution, difference, direction, Method, mismatchNames, ReportByline
 import { ReleaseDecision, ReleasePicker } from './release-decision';
 import { originName, ReceiptSummary, Remove, CopyBenchmarkLink } from './evidence-controls';
 import { openBenchmark, origin, restoreBenchmarkLink, returnedChoices } from './navigation';
-import { columns, date, heading, help, href, link, number, row, type Send } from './shared';
+import { BenchmarkVisit, columns, date, heading, help, href, link, number, row, type Send } from './shared';
 
 export function MySubmissionsLink() {
   return (
@@ -159,9 +159,15 @@ export function ReportDirectory({
   const scope = query.subjectId ?? query.releaseId;
   const selectedHere = reports.find((item) => item.id === first);
   // Only keep the ID across pages. An off-page contributor must still be visible to this reader.
+  const visit = useContext(BenchmarkVisit);
   const pinned = useQuery({
-    queryKey: ['benchmarks', 'report-choice', getLocale(), accountId, first],
-    queryFn: ({ signal }) => readBenchmarks({ data: { accountId, query: { view: 'reports', id: first! } }, signal }),
+    queryKey: ['benchmarks', visit.id, 'report-choice', getLocale(), accountId, first],
+    queryFn: ({ signal }) =>
+      readBenchmarks({
+        data: { accountId, query: { view: 'reports', id: first! } },
+        ...(visit.headers && { headers: visit.headers }),
+        signal,
+      }),
     enabled: !!first && !selectedHere,
     gcTime: 0,
     retry: false,

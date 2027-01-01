@@ -1,6 +1,7 @@
 import { cohortKey, type BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import { useQuery } from '@tanstack/react-query';
-import { useLayoutEffect } from 'react';
+import { BenchmarkVisit } from './shared';
+import { useContext, useLayoutEffect } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { readBenchmarks } from './api';
 
@@ -28,31 +29,36 @@ export function usePairedPage({
   releaseId: string | undefined;
   updatedAt: number;
 }) {
+  const visit = useContext(BenchmarkVisit);
   const present = new Set(detail.runs.map(cohortKey));
   const here = selected.length === 2 ? selected.filter((key) => present.has(key)) : [];
   useLayoutEffect(() => {
-    if (!here.some((key) => !pages.has(key) || pages.get(key)?.cursor !== current.cursor)) return;
+    if (!updatedAt || !here.some((key) => !pages.has(key) || pages.get(key)?.cursor !== current.cursor)) return;
     const next = new Map(pages);
     for (const key of here) next.set(key, current);
     remember(next);
-  }, [here, current, pages, remember]);
+  }, [here, current, pages, remember, updatedAt]);
 
   const missing = here.length === 1 ? selected.find((key) => !present.has(key)) : undefined;
   const source = missing ? pages.get(missing) : undefined;
   const other = source && source.cursor !== current.cursor ? source : undefined;
   const query = { id: detail.id, ...(releaseId && { releaseId }), ...(other?.cursor && { cursor: other.cursor }) };
   const read = useQuery({
-    queryKey: ['benchmark-pair', getLocale(), accountId, query, updatedAt],
-    enabled: !!other,
+    queryKey: ['benchmark-pair', visit.id, getLocale(), accountId, query, updatedAt],
+    enabled: !!other && updatedAt > 0,
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const result = await readBenchmarks({ data: { accountId, query }, signal });
+      const result = await readBenchmarks({
+        data: { accountId, query },
+        ...(visit.headers && { headers: visit.headers }),
+        signal,
+      });
       if (!result.ok) return result.reason === 'cursor' ? ('restart' as const) : null;
       return result.value.detail ?? null;
     },
   });
-  if (!other) return;
+  if (!other || !updatedAt) return;
   if (read.isPending) return { state: 'pending' } as const;
   const peer = read.data;
   if (peer === 'restart') return { state: 'restart' } as const;

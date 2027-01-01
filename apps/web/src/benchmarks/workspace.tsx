@@ -4,8 +4,10 @@ import type { BenchmarkCommand, BenchmarkQuery } from '@rezics/document/benchmar
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { browserObservation } from '../reader/lifetime/index';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { BrowserSession } from '../session/browser-state';
@@ -23,7 +25,7 @@ import { ReportEditor } from './report-editor';
 import { MySubmissions, MySubmissionsLink, ReportDetail, ReportDirectory } from './reports';
 import { Version, useResultSelection } from './version';
 import { BenchmarkUsage } from './usage';
-import { help, href, link, row, type Send } from './shared';
+import { BenchmarkVisit, help, href, link, row, type Send } from './shared';
 
 type Address = Omit<BenchmarkQuery, 'cursor'> & {
   publish?: '1';
@@ -70,7 +72,14 @@ function Loading() {
   );
 }
 
+function Restart({ run }: { run: () => void }) {
+  useVisibleRead('restart', 0, run);
+  return <Loading />;
+}
+
 export function Benchmarks({ session, search }: { session: BrowserSession; search: Address }) {
+  const owner = browserObservation(useQueryClient());
+  const current = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
   if (session.state === 'unknown') return <Loading />;
   const accountId = (session.state === 'signed-in' && session.subject) || null;
   const viewer = accountId && session.csrfToken ? { accountId, csrf: session.csrfToken } : null;
@@ -111,7 +120,12 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
       ) : (search.publish || search.mine) && !viewer ? (
         <p role="alert">{failure('denied')}</p>
       ) : (
-        <Workspace search={search} accountId={accountId} viewer={viewer} />
+        <Workspace
+          key={current.state === 'signed-in' ? current.observation.id : current.state}
+          search={search}
+          accountId={accountId}
+          viewer={viewer}
+        />
       )}
     </div>
   );
@@ -136,6 +150,8 @@ function Workspace({
   const [history, setHistory] = useState<string[]>(visit?.choices.history ?? returned?.history ?? []);
   // A saved comparison can expire while its first page is still on screen.
   const [listRevision, setListRevision] = useState(0);
+  const [restarted, setRestarted] = useState(false);
+  const workspace = useId();
   const cursor = history.at(-1);
   const query = { ...filter, ...(cursor ? { cursor } : {}) };
   const [busy, setBusy] = useState(false);
@@ -147,9 +163,13 @@ function Workspace({
   const operation = useRef<AbortController | null>(null);
   const blocked = !publish && (error === 'missing' || error === 'denied');
   const read = useQuery({
-    queryKey: ['benchmarks', getLocale(), accountId, query, listRevision],
+    queryKey: ['benchmarks', workspace, getLocale(), accountId, query, listRevision],
     queryFn: async ({ signal }) => {
-      const result = await readBenchmarks({ data: { accountId, query }, signal });
+      const result = await readBenchmarks({
+        data: { accountId, query, continueEmpty: !publish && !search.id },
+        ...(viewer && { headers: { 'x-csrf-token': viewer.csrf } }),
+        signal,
+      });
       // A temporary refresh failure must not erase an in-progress form. Confirmed disclosure changes replace it.
       if (!result.ok && result.reason === 'unavailable') throw new Error('Benchmark read unavailable');
       // Keep the evidence window keyed to the displayed read while its successor is pending.
@@ -183,6 +203,8 @@ function Workspace({
     if (!result.ok) {
       setError(publish && result.reason === 'missing' ? 'invalid' : result.reason);
       if (result.reason === 'uncertain') setRetry(intent);
+      if (result.reason === 'conflict' && !result.deferred && !publish && (search.id || search.mine))
+        await read.refetch();
     } else {
       intent.confirmed?.();
       if (search.mine && intent.command.kind === 'withdrawReport') {
@@ -228,11 +250,13 @@ function Workspace({
   const turn = useRef<HTMLButtonElement | null>(null);
   function turnPage(button: HTMLButtonElement, next: string[]) {
     turn.current = button;
+    setRestarted(false);
     setHistory(next);
   }
   useLayoutEffect(() => {
     const button = turn.current;
     if (!button || read.isPlaceholderData || read.isPending || manual) return;
+    if (!restarted && read.data && !read.data.ok && read.data.reason === 'cursor') return;
     turn.current = null;
     const { activeElement, body } = button.ownerDocument;
     if (activeElement !== body && activeElement !== button) return;
@@ -258,27 +282,36 @@ function Workspace({
       </div>
     );
   if (read.isPending) return <Loading />;
-  // Restarting a read keeps an uncertain command and its original retry key.
-  const restart = (
-    <div className={row}>
-      <p role="alert">{failure('cursor')}</p>
-      <Button
-        ref={page ? undefined : pageStart}
-        className="scroll-mt-24"
-        variant="outline"
-        disabled={busy || read.isPlaceholderData}
-        onClick={(event) => {
-          selection.setPages(new Map());
-          selection.setAnswers(new Map());
-          if (search.id) selection.setPanel('evidence');
-          setListRevision((value) => value + 1);
-          turnPage(event.currentTarget, []);
-        }}
-      >
-        {m.knowledge_collaboration_first_page()}
-      </Button>
-    </div>
-  );
+  // Restart the original scope once. A write and its exact retry identity are independent of pagination.
+  const restartList = () => {
+    selection.setPages(new Map());
+    selection.setAnswers(new Map());
+    if (search.id) selection.setPanel('evidence');
+    setRestarted(true);
+    setListRevision((value) => value + 1);
+    setHistory([]);
+  };
+  const restart =
+    busy || read.isPlaceholderData ? (
+      <Loading />
+    ) : !restarted ? (
+      <Restart run={restartList} />
+    ) : (
+      <div className={row}>
+        <p role="alert">{failure('cursor')}</p>
+        <Button
+          ref={page ? undefined : pageStart}
+          className="scroll-mt-24"
+          variant="outline"
+          onClick={(event) => {
+            turn.current = event.currentTarget;
+            restartList();
+          }}
+        >
+          {m.knowledge_collaboration_first_page()}
+        </Button>
+      </div>
+    );
   if (read.data && !read.data.ok && read.data.reason === 'cursor') return restart;
   if (!page)
     return (
@@ -322,8 +355,13 @@ function Workspace({
   );
   const publication = retry?.command.kind === 'report' || retry?.command.kind === 'publish' ? retry.command : undefined;
   return (
-    <>
+    <BenchmarkVisit.Provider value={{ id: workspace, ...(viewer && { headers: { 'x-csrf-token': viewer.csrf } }) }}>
       <div ref={status} className="grid min-w-0 gap-2 empty:hidden scroll-mt-24" aria-live="polite">
+        {restarted && !read.isPlaceholderData && (
+          <p role="status" className={help}>
+            {m.benchmark_restarted()}
+          </p>
+        )}
         {notice && (
           <p role="status" className={help}>
             {notice}
@@ -391,7 +429,7 @@ function Workspace({
           accountId={accountId}
           history={history}
           visit={visit}
-          updatedAt={read.dataUpdatedAt}
+          updatedAt={read.isPlaceholderData ? 0 : read.dataUpdatedAt}
           detail={page.detail}
           pager={pager}
           restart={restart}
@@ -426,6 +464,6 @@ function Workspace({
           )}
         </div>
       )}
-    </>
+    </BenchmarkVisit.Provider>
   );
 }

@@ -6,10 +6,11 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField, type ChoiceFieldProps } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useId, type ComponentProps } from 'react';
+import { createContext, useId, type ComponentProps } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
+export const BenchmarkVisit = createContext<{ id: string; headers?: Record<string, string> }>({ id: '' });
 export type Send = (command: BenchmarkCommand, confirmed?: () => void, labels?: Labels) => void;
 export type Providers = BenchmarkTaskPage['providers'];
 export const row = 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2';

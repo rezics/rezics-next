@@ -13,7 +13,16 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';
-import { useState, useLayoutEffect, useMemo, useCallback, useRef, type MouseEventHandler, type RefObject } from 'react';
+import {
+  useContext,
+  useState,
+  useLayoutEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  type MouseEventHandler,
+  type RefObject,
+} from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -25,7 +34,7 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { heading, help, href, link, modes, number, row, Text } from './shared';
+import { BenchmarkVisit, heading, help, href, link, modes, number, row, Text } from './shared';
 
 type Comparison = { detail: BenchmarkDetail; weight: number };
 
@@ -228,10 +237,16 @@ function CompareVersions({
   update: (next: Selection[]) => void;
 }) {
   const locale = getLocale();
+  const visit = useContext(BenchmarkVisit);
   const results = useQueries({
     queries: selected.map(({ id }) => ({
-      queryKey: ['benchmarks', locale, accountId, { id }],
-      queryFn: ({ signal }: { signal: AbortSignal }) => readBenchmarks({ data: { accountId, query: { id } }, signal }),
+      queryKey: ['benchmarks', visit.id, locale, accountId, { id }],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        readBenchmarks({
+          data: { accountId, query: { id } },
+          ...(visit.headers && { headers: visit.headers }),
+          signal,
+        }),
       gcTime: 0,
       retry: false,
     })),
