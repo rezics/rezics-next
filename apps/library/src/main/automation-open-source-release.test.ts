@@ -1,4 +1,11 @@
-import type { Instance, OpenSourceDownload, OpenSourceReleaseReview, Page, Session } from '@rezics/launcher-contract';
+import type {
+  GameStorageReview,
+  Instance,
+  OpenSourceDownload,
+  OpenSourceReleaseReview,
+  Page,
+  Session,
+} from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
 import { hostScript, startCommand } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
@@ -162,6 +169,9 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       });
       if (!built.success) throw new AggregateError(built.logs, 'Could not build the Library host CLI fixture.');
       host = await openHost();
+      const plan = { parallel: 1, limitKiB: 0, playingKiB: 256, fromHour: 0, untilHour: 0 };
+      await rejects(['set-game-transfer-plan', '-'], /hours/i, { ...plan, fromHour: 24 });
+      expect(await cli(['set-game-transfer-plan', '-'], plan)).toMatchObject({ plan, allowed: true });
       expect(damaged.length).toBe(intact.length);
       expect(damaged).not.toEqual(intact);
       expect(await cli(['search-rezics-packages', '-'], { kind: pkg.kind })).toEqual({
@@ -220,7 +230,11 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       } finally {
         stop();
       }
-      expect(host.tasks.snapshot().tasks[0]).toMatchObject({ kind: 'game-install', state: 'cancelled' });
+      const cancelled = host.tasks.snapshot().tasks[0]!;
+      expect(await cli(['game-download-queue'])).toMatchObject({ plan });
+      await rejects(['prioritize-game-download', cancelled.id], /queued/i);
+      await rejects(['pause-game-download', cancelled.id], /queued/i);
+      expect(cancelled).toMatchObject({ kind: 'game-install', state: 'cancelled' });
       const fresh = await cli<OpenSourceReleaseReview>(reviewCommand, selected);
       expect(fresh.retainedBytes).toBe(prefix.length);
       expect(downloads).toEqual([artifact.url, artifact.url]);
@@ -334,6 +348,25 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       expect(await readFile(unowned, 'utf8')).toBe('player preference\n');
       expect(await play()).not.toBe(second);
       expect(await readFile(save, 'utf8')).toBe('created\nresumed\nresumed\n');
+      const directory = join(root, 'other-volume');
+      await mkdir(directory);
+      const change = await cli<GameStorageReview>(['review-game-storage', '-'], {
+        instanceId: instance.id,
+        action: 'move',
+        directory,
+      });
+      await rejects(['apply-game-storage', '-'], /changed/i, { ...change, revision: '0'.repeat(64) });
+      expect(await readFile(save, 'utf8')).toBe('created\nresumed\nresumed\n');
+      expect(await cli(['apply-game-storage', '-'], change)).toEqual({
+        instanceId: instance.id,
+        action: 'move',
+        status: 'applied',
+      });
+      const destination = join(change.destination!, 'game');
+      expect(await readFile(join(destination, 'saves', 'slot'))).toEqual(await readFile(save));
+      expect(await readFile(join(destination, 'player-settings.txt'))).toEqual(await readFile(unowned));
+      expect(await readFile(join(destination, 'play'))).toEqual(intact);
+      await expect(readFile(binary)).rejects.toMatchObject({ code: 'ENOENT' });
       expect(catalogueReads).toBe(readsBeforeOfflineRepair);
       expect(downloads).toEqual(Array(6).fill(artifact.url));
     } finally {

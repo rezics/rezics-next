@@ -17,7 +17,16 @@ export type AutomationResult = {
 
 export type AutomationPorts = {
   library: ReturnType<typeof createLibraryAutomation>;
-  tasks: Pick<TaskHub, 'installGame' | 'repairGame' | 'gameDownloadsChanged'>;
+  tasks: Pick<
+    TaskHub,
+    | 'installGame'
+    | 'repairGame'
+    | 'gameDownloadsChanged'
+    | 'snapshot'
+    | 'setGameTransferPlan'
+    | 'prioritizeGameDownload'
+    | 'cancel'
+  >;
   importVisualNovels(batch: unknown[], base: string): Promise<VisualNovelBatchResult[]>;
 };
 

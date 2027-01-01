@@ -40,6 +40,7 @@ and any pending online changes alone. The existing `downloads` extension slot re
 
 ## Plan game downloads
 
+The [Host CLI](../../../apps/library/packages.md#control-the-queue) shares the same plan and queue.
 **Game download settings** applies to native game transfers and repairs on this host. Choose one or two
 concurrent games. **Download next** moves a waiting game ahead of other queued games. It leaves active
 work and the order of unrelated tasks alone. Pause an active download to make room now.
@@ -79,14 +80,14 @@ and contains no Web ticket. Reviewing online in offline mode leaves Library in o
 
 ## Host lifetime and data
 
-Electron Main admits up to 24 outstanding tasks including two running operations. Waiting work starts in
-arrival order. The host retains its profile lock while draining work. Cancellation is cooperative. Once a
+Electron Main admits up to 24 outstanding tasks including two running operations. Eligible work starts in
+arrival order except when a player changes game priority. The host retains its profile lock while draining work. Cancellation is cooperative. Once a
 task begins publishing, its cancel control disappears and shutdown waits for it to settle. Hiding the
 window leaves the host running. Reloading a window detaches its subscriptions. Operations tied to a
 renderer review or an account session can stop when that authority ends.
 
 The profile's `tasks.sqlite` stores generated task IDs, operation kinds, optional local instance IDs,
-states, update times and numeric progress. The active game's download title is shown only during the
+states, update times, numeric progress, the game transfer plan and coarse game failure categories. The active game's download title is shown only during the
 transfer. Saved download records are separate from task history. History keeps the latest 50 outcomes, excluding successful
 Thunderstore checks. Package titles, paths, user labels, payloads, credentials and raw exceptions stay
 out of the journal and task notifications. An unavailable journal shows a warning and allows local work with in-memory history.
