@@ -61,6 +61,10 @@ export function launcherReleaseRef(packageId: unknown, releaseId: unknown): Laun
   }
 }
 
+export function validBuildCursor(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_.-]{1,4096}$/u.test(value);
+}
+
 export function parseBuildQuery(input: Record<string, unknown>): BuildQuery {
   const { launcherPackage, launcherRelease, packagesAfter, after, target } = input;
   if (
@@ -68,9 +72,7 @@ export function parseBuildQuery(input: Record<string, unknown>): BuildQuery {
     (launcherRelease !== undefined && !launcherReleaseRef(launcherPackage, launcherRelease)) ||
     (target !== undefined && !buildTargets.some((name) => name === target)) ||
     (!launcherPackage && (after !== undefined || target !== undefined)) ||
-    [packagesAfter, after].some(
-      (value) => value !== undefined && (typeof value !== 'string' || !/^[A-Za-z0-9_.-]{1,4096}$/u.test(value)),
-    )
+    [packagesAfter, after].some((value) => value !== undefined && !validBuildCursor(value))
   )
     throw new Error('Invalid build address');
   return { launcherPackage, launcherRelease, packagesAfter, after, target } as BuildQuery;
