@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -151,7 +152,7 @@ test('the consumer admits ten supplied bins and one native history row while pre
   ).toEqual({ kind: 'unavailable' });
 });
 
-test('one selected reading compares with the current head and each explicit history action replaces one bounded page', async () => {
+test('opening observation history follows empty pages and preserves the selected comparison', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const keys =
@@ -237,7 +238,7 @@ test('one selected reading compares with the current head and each explicit hist
     });
 
     const load = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.source_observation_load_history(),
+      (button) => button.textContent === m.source_observation_history(),
     );
     expect(load).toBeTruthy();
     await act(async () => {
@@ -245,20 +246,8 @@ test('one selected reading compares with the current head and each explicit hist
       await tick();
     });
     expect(calls[1]).toEqual({ subjectId, source: 'bangumi', history: true });
-    expect(host.textContent).toContain(m.source_observation_no_visible_item());
-    expect(host.textContent).not.toContain(m.source_observation_exhausted());
-    expect(host.textContent).toContain(selectedDigest);
+    await awaitVisibleRead(() => !!host.querySelector('[data-slot="source-observation-history-page"] li'));
     expect(host.textContent).toContain('2026-11-01');
-    expect(host.querySelectorAll('[data-slot="source-observation-history-page"] li')).toHaveLength(0);
-
-    const next = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.source_observation_continue(),
-    );
-    expect(next).toBeTruthy();
-    await act(async () => {
-      next!.click();
-      await tick();
-    });
     expect(calls[2]).toEqual({ subjectId, source: 'bangumi', cursor: 'opaque-native-cursor' });
     expect(host.querySelectorAll('[data-slot="source-observation-history-page"] li')).toHaveLength(1);
     expect(host.textContent).toContain(selectedDigest);
@@ -425,14 +414,7 @@ test('a conflict retry replays the exact original cursor and a late retired obse
       await tick();
     });
     expect(calls[1]).toEqual({ subjectId, source: 'bangumi', history: true });
-    const continueHistory = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.source_observation_continue(),
-    );
-    expect(continueHistory).toBeTruthy();
-    await act(async () => {
-      continueHistory!.click();
-      await tick();
-    });
+    await awaitVisibleRead(() => calls.length >= 3);
     expect(calls[2]).toEqual({ subjectId, source: 'bangumi', cursor });
     expect(host.textContent).toContain(m.sources_conflict());
     const retryConflict = [...host.querySelectorAll('button')].find(

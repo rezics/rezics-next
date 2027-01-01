@@ -1,11 +1,13 @@
+import type { SparseTurn } from '../../search/use-sparse-navigation';
 import { advanceTrail, startTrail } from '../../search/visited-pages';
 import type { CopiesAddress } from '../copies-query';
 import type { CopiesPageData } from '../copies-read';
 
-export type CopiesWindowMove = 'previous' | 'first' | 'more';
+export type CopiesWindowMove = 'previous' | 'first' | 'more' | 'skip';
 
 export type CopiesWindowsState = {
   base: string;
+  sparse: SparseTurn;
   routeCursor: string | null;
   current: string | null | undefined;
   predecessors: (string | null)[];
@@ -39,6 +41,7 @@ function base(address: CopiesAddress) {
 function blank(address: CopiesAddress, reader: string, viewer: number): CopiesWindowsState {
   return {
     base: base(address),
+    sparse: {},
     routeCursor: address.cursor,
     current: undefined,
     predecessors: [],
@@ -113,10 +116,15 @@ export function stageCopiesWindowMove(
   if (state.pending || state.current === undefined || state.base !== base(address) || address.issue) return state;
   if (move === 'previous' && !state.predecessors.includes(target)) return state;
   if (move === 'first' && (target !== null || state.current === null)) return state;
-  if (move === 'more' && (typeof target !== 'string' || !target)) return state;
+  if (
+    (move === 'more' || move === 'skip') &&
+    (typeof target !== 'string' || !target || state.predecessors.includes(target))
+  )
+    return state;
   if (target === address.cursor) return state;
   return {
     ...state,
+    sparse: move === 'skip' ? state.sparse : {},
     pending: {
       move,
       target,
@@ -154,6 +162,13 @@ export function admitCopiesWindowRead(
     pending.sourceReader === state.reader &&
     pending.from === state.current
   ) {
+    if (pending.move === 'skip') {
+      // An empty page is not a separate stop in the numbered trail.
+      return {
+        state: { ...state, routeCursor: address.cursor, current: address.cursor, reader, pending: null },
+        focus: pending.focus,
+      };
+    }
     // Retain at most eight cursor addresses plus the origin.
     const prior = state.predecessors.map((cursor) => cursor ?? undefined);
     const trail = advanceTrail(
@@ -178,6 +193,7 @@ export function admitCopiesWindowRead(
     };
   }
 
+  if (pending && pending.destinationReader === undefined) return { state, focus: false };
   if (state.current !== undefined && state.reader === reader && !pending) return { state, focus: false };
 
   return {

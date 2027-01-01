@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { inspectSourceObservation } from '../../../features/catalogue/source-observation/contract';
 import type {
@@ -230,7 +230,6 @@ export const CurrentComparedWithSelected: Story = {
     expect(table.getByText(m.rwsourcechange_mean()).closest('tr')).toHaveAttribute('data-different');
     await userEvent.click(canvas.getByRole('button', { name: m.source_observation_history() }));
     expect(canvas.getByRole('heading', { name: m.source_observation_history() })).toHaveFocus();
-    await userEvent.click(canvas.getByRole('button', { name: m.source_observation_load_history() }));
     const choice = await canvas.findByRole('button', {
       name: m.source_observation_select({ record: history.sourceRecordId, date: history.asOf }),
     });
@@ -257,7 +256,16 @@ export const DifferentScales: Story = {
     expect(table.getByText(m.rwsourcechange_mean()).closest('tr')).not.toHaveAttribute('data-different');
   },
 };
-export const SparseHistoryContinues: Story = { args: { mode: 'sparse' } };
+export const SparseHistoryContinues: Story = {
+  args: { mode: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.source_observation_load_history() }));
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="source-observation-history-page"] li')).toBeVisible(),
+    );
+  },
+};
 export const ClearedZero: Story = { args: { mode: 'cleared' } };
 export const ExactObservationConcealed: Story = { args: { mode: 'missing' } };
 export const UnavailableReadCanRetry: Story = { args: { mode: 'retry' } };

@@ -244,6 +244,32 @@ export const RegionalEditions: Story = {
   ),
 };
 
+export const RegionalMatch: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Find a regional edition after a gap',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={
+        pagePaths['library-copies'] +
+        '?platformId=' +
+        holdingPlatforms[0].id +
+        '&subjectId=' +
+        regionalReleases[1].id +
+        '&kind=physical&status=owned&location=Window%20shelf'
+      }
+      prepareFixture={prepareRegionalInventory}
+    />
+  ),
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const copy = regionalCopies().at(-1)!;
+    await waitFor(() => expect(canvasElement.querySelector('[data-copy-row="' + copy.id + '"]')).toBeVisible());
+    expect(canvas.queryByText(m.library_copy_page_empty())).toBeNull();
+  },
+};
+
 export const UnavailableEdition: Story = {
   name: 'Shelf link to an unavailable edition',
   render: () => (
