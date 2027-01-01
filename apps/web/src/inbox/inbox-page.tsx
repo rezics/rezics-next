@@ -1085,7 +1085,7 @@ export function ViewerInboxPage({
     };
   }, [episode, queryClient, viewer]);
 
-  const sparse =
+  const settledPage =
     !pageQuery.isFetching &&
     !pageQuery.isError &&
     !noticeAttemptView &&
@@ -1093,9 +1093,10 @@ export function ViewerInboxPage({
     !seenRecoveryView &&
     !observationRecoveryView &&
     !checkingAccess &&
-    page
-      ? sparseInboxPage(received)
-      : undefined;
+    episodeOwnerCurrent()
+      ? page
+      : null;
+  const sparse = settledPage ? sparseInboxPage(received) : undefined;
   useVisibleRead(pageIntent, sparse ? 0 : null, () => {
     if (
       !sparse ||
@@ -1957,6 +1958,7 @@ export function ViewerInboxPage({
             {m.inbox_heading()}
           </h1>
           <InboxUnreadSummary
+            receipt={settledPage}
             loadedUnread={loadedUnread}
             refreshOnReturn={
               admittedReturn?.phase === 'arrived' &&
