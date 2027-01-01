@@ -31,6 +31,23 @@ operation. Review and publication require an actor independent of the uploader.
    the package. A changed cut, subtitle or source requires a new package. Check verification
    separately from the editorial decision. After rejection, read the reason before appealing.
 
+## Use a Library clip
+
+In a private draft, choose the [.rezclip file from Library](../../../../../docs/capabilities/launcher/activity.md#make-a-local-clip)
+under **Choose source video**. Open **Preview local clip** to see any spoiler warning,
+game, build, optional package and release IDs, guide step and silent video. Check these
+labels against your intended work and check the rights for this use.
+
+**Use clip in this draft** selects only the rendered video locally. The notes stay on the device.
+To include the game, version and guide step in a chapter, choose **Add game, version and guide
+step as the first chapter**. This appears for an empty chapter list and a title of up to
+160 characters. Otherwise copy the details you need and shorten them. The spoiler label in
+the file is a local warning. Review the chapter text and any public description before transfer.
+
+Check conversion and the proposed tracks. Transfer, retention, audience and publication
+still follow the private package and independent review steps above. The original recording
+and the saved file remain independent of the submission.
+
 ## Offer a game gallery copy
 
 Open the specific trailer or gameplay entry in the game’s Global gallery.

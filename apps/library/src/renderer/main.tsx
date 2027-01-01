@@ -1,3 +1,4 @@
+import { LocalClips } from './clips';
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import {
   isActiveMinecraftPreparation,
@@ -1375,6 +1376,7 @@ function GameWorkspace({
         />
       ),
     },
+    { id: 'clips', label: 'Clips', content: <LocalClips key={instance.id} instance={instance} /> },
     {
       id: 'atlas',
       label: 'Atlas',

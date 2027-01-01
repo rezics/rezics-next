@@ -59,3 +59,35 @@ delivery, corrected runs, revocation, isolation, reviewed versions and link chan
 [panel case](../../../apps/library/src/renderer/activity-cloud.test.tsx) follows a vote from review to
 conflict and account switch. For packaged qualification, repeat with two devices and verify account
 erasure in the native services independently of local files.
+
+## Make a local clip
+
+In Library open an installation and choose **Clips**. This works offline and is independent
+of run recording and activity uploads. Only record a window you have permission to use.
+
+1. Choose **Choose window to record**. In the native dialog, check the title and thumbnail.
+   Use **Next window** to find the right one and **Use this window** to start silent capture.
+   Cancel if it is unavailable. You can instead open an existing MP4 or WebM recording
+   up to 4K, 256 MiB and one hour.
+2. Choose **Mark moment** while recording. Choose **Stop and edit** soon after the event.
+   After the first 15 seconds the rolling buffer holds about 15 to 30 seconds.
+   Only the last 32 marks in the retained recording remain. Leaving Clips discards unsaved work.
+3. Pick a mark or **Last 15 s**. Adjust the start and end for a cut between 0.25 and
+   15 seconds. Choose **Cover private details** to position one fixed black rectangle.
+   **Preview silent clip** renders fresh video frames with the mask baked in and no audio.
+   Check the entire video, especially moving names and notifications. **Adjust cut** returns
+   to the local recording.
+4. **Save video only** writes a WebM. To keep notes, check the game and version, optionally
+   include the selected installation's identifiers and enter a guide title and step.
+   Leave **Contains spoilers** checked if the clip reveals a solution.
+   Confirm the privacy review and choose **Save Studio clip**. Keep that file private.
+   Reopen it in Clips or [select it in Studio](../../../apps/web/src/studio/video/README.md#use-a-library-clip).
+   Withdrawing a publication leaves the saved file on your device.
+
+The [window picker](../../../apps/library/src/main/window-picker.ts) runs in the desktop process.
+It restricts the display handler to the current Library main frame, a user gesture and
+one selected window. There is no microphone or system audio. The [local editor](../../../apps/library/src/renderer/clips/)
+overlaps two independently decodable 15-second starts and caps each at 32 MiB.
+Excess size, a stalled rollover or unsupported capture can end a recording.
+Exports use VP8 at 24 frames per second, up to 1280 pixels on the longest side.
+The native picker and privacy review have no unattended command.

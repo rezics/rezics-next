@@ -1,6 +1,7 @@
 import type { PublishedArtifact } from '@rezics/distribution/published-artifact';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
+export * from './game-clip.ts';
 import type {
   MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,
