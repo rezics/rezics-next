@@ -5,6 +5,12 @@
 Use the [terminal host](host.md) and choose an explicit Library profile. Start with `list-installed`.
 Use existing instance IDs for changes. For games installed from a REZICS release, see [packages](packages.md).
 
+## Install a local game pack
+
+Open an imported local game and select **Game packs** for a Factorio locale mod, Mindustry data mod
+or Terraria resource pack. The [game pack guide](../../docs/capabilities/launcher/game-packs.md)
+covers the desktop shop receipt picker, terminal review, installation inventory and removal.
+
 ## Multiplayer servers
 
 The [server browser](../../docs/capabilities/launcher/game-servers.md) and the host share the same profile.

@@ -172,7 +172,7 @@ export function createDesktopRpc(
     },
     device.authorize,
   );
-  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal);
+  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal, approve);
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
   const steam = steamShortcutDesktop(
     core.steamShortcuts,

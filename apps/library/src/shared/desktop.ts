@@ -1,4 +1,5 @@
 import type { SteamShortcutDesktopApi } from './steam-shortcuts';
+import type { GamePackApi } from './game-pack';
 import type { ManualModApi, PortableModApi } from './manual-mods';
 import type { ProtectedGameDesktopApi } from './protected-game';
 import type { CataloguePage } from './library-cloud';
@@ -122,6 +123,7 @@ export type DesktopApi = GameServerApi &
   ProtectedGameDesktopApi &
   CloudBridge &
   TaskHubApi &
+  GamePackApi &
   ManualModApi &
   PortableModApi &
   MarketplaceApi &

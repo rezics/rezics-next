@@ -1,6 +1,7 @@
 import { ManualModError, type Launcher } from '@rezics/launcher-core';
 import { manualJobPageSize, modSourceSite, type ManualModApi, type ModExportReview } from '../shared/manual-mods';
 import type { DesktopRpcHandlers, PickOpenPath, PickSavePath } from './rpc-types';
+import { gamePackDesktop, type ApprovePack } from './game-pack';
 import { portableModDesktop } from './portable-mod-list';
 import { reviewRevision, text } from './rpc-values';
 
@@ -9,6 +10,7 @@ export function manualModDesktop(
   pick: PickOpenPath,
   save: PickSavePath,
   openExternal: (url: string) => Promise<void>,
+  approve: ApprovePack,
 ) {
   const queue = core.manualMods;
   let lifetime = new AbortController();
@@ -100,10 +102,12 @@ export function manualModDesktop(
       }),
   };
 
+  const packs = gamePackDesktop(core, pick, approve, run);
   const lists = portableModDesktop(core, pick, save, run);
   return {
-    handlers: { ...handlers, ...lists.handlers },
+    handlers: { ...handlers, ...lists.handlers, ...packs.handlers },
     abandon() {
+      packs.abandon();
       lists.abandon();
       lifetime.abort();
       lifetime = new AbortController();

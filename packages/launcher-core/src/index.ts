@@ -1,3 +1,4 @@
+import { applyShopGamePack, type ShopGamePack } from './shop-game-pack.ts';
 import { SteamShortcuts } from './steam-shortcuts.ts';
 import { InstallationLocks, type InstallationLease } from './installation-locks.ts';
 import { ManualModAcquisition } from './manual-mod-acquisition.ts';
@@ -6,6 +7,7 @@ import { ThunderstoreProfiles } from './thunderstore.ts';
 import { CreativeTools } from './creative-tools.ts';
 import { portableMinecraftMods } from './portable-mods.ts';
 import {
+  gamePackFolders,
   isDestinationId,
   hasGameDestination,
   overlayPanelLimit,
@@ -135,6 +137,14 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  localGamePackTarget(id: string): Promise<{ name: string; executable: string; revision: string }>;
+  installLocalGamePack(
+    id: string,
+    settingsRevision: string,
+    input: ShopGamePack,
+    revision: string,
+    signal: AbortSignal,
+  ): Promise<void>;
   installationIdentity(id: string, minecraft: boolean, world?: string): Promise<string | false>;
   openCatalogueSubject(id: string): Promise<void>;
   catalogueSubjectUrl(id: string): string;
@@ -294,6 +304,7 @@ async function waitForMinecraftExit(child: ChildProcess, signal: AbortSignal) {
   }
 }
 
+export { reviewShopGamePack, type ShopGamePack } from './shop-game-pack.ts';
 export { openOverlayPreferences } from './overlay-preferences.ts';
 export { syncPreferences } from './preference-sync.ts';
 export {
@@ -468,6 +479,16 @@ export function createLauncher(options: LauncherOptions): Launcher {
         }),
       ),
     );
+  }
+
+  async function packTarget(game: StoredInstance) {
+    if (session || game.kind !== 'local' || game.openSource || game.modProfile || game.cleanupDirectory)
+      throw new Error('Choose a closed, imported game with its original files.');
+    await profiles.requireRecovered(game);
+    const current = await localGames.settings(game.id);
+    if (current.issues.executable || current.issues.workingDirectory)
+      throw new Error('Check this installation in Settings before installing a pack.');
+    return current;
   }
 
   const profiles = createThunderstorePlay(
@@ -1598,6 +1619,24 @@ export function createLauncher(options: LauncherOptions): Launcher {
     importLocalGame: (input) => instances.importLocalGame(input),
     checkLocalGameExecutable: (executable, signal) => instances.checkLocalGameExecutable(executable, signal),
     readLocalGameSettings: localGames.settings,
+    localGamePackTarget: (id) =>
+      withClosedGame(id, async (game) => {
+        const { name, executable, revision } = await packTarget(game);
+        return { name, executable, revision };
+      }),
+    installLocalGamePack: (id, settingsRevision, input, revision, signal) =>
+      withClosedGame(id, async (game) => {
+        signal.throwIfAborted();
+        const current = await packTarget(game);
+        const folder = join(input.root, gamePackFolders[input.game]);
+        if (
+          current.revision !== settingsRevision ||
+          pathOverlaps(folder, root) ||
+          pathOverlaps(folder, current.saveDirectory)
+        )
+          throw new Error('Review the installation and a separate game pack folder.');
+        await applyShopGamePack(input, revision, signal);
+      }),
     updateLocalGameSettings: (id, patch, revision) =>
       locks.run(instanceLock(id), async () => {
         closed(id);
