@@ -149,14 +149,6 @@ ALTER TABLE ONLY launcher.publisher
 
 
 --
--- Name: release release_package_id_version_key; Type: CONSTRAINT; Schema: launcher; Owner: -
---
-
-ALTER TABLE ONLY launcher.release
-    ADD CONSTRAINT release_package_id_version_key UNIQUE (package_id, version);
-
-
---
 -- Name: release release_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
 --
 
@@ -203,6 +195,13 @@ CREATE INDEX package_kind_visible ON launcher.package USING btree (kind, id) WHE
 
 
 --
+-- Name: package_subject_visible; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX package_subject_visible ON launcher.package USING btree (subject_id, id) WHERE ((live_count > 0) AND (kind = 'native-game'::text));
+
+
+--
 -- Name: package_title_visible; Type: INDEX; Schema: launcher; Owner: -
 --
 
@@ -214,6 +213,13 @@ CREATE INDEX package_title_visible ON launcher.package USING btree (kind, title_
 --
 
 CREATE INDEX publisher_by_owner ON launcher.publisher USING btree (account_id, route, namespace);
+
+
+--
+-- Name: release_addon_version; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE UNIQUE INDEX release_addon_version ON launcher.release USING btree (package_id, version) WHERE (artifacts IS NULL);
 
 
 --

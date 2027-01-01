@@ -1,7 +1,7 @@
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 
-export type ReleaseChoice = { id: string; version: string; href?: string | undefined };
+export type ReleaseChoice = { id: string; version: string; targets?: readonly string[]; href?: string | undefined };
 
 export function ReleaseChoices({ items }: { items: readonly ReleaseChoice[] }) {
   const versions = identityPeers(
@@ -11,7 +11,7 @@ export function ReleaseChoices({ items }: { items: readonly ReleaseChoice[] }) {
   );
   return (
     <ul className="divide-y text-sm">
-      {items.map(({ id, version, href }) => {
+      {items.map(({ id, version, href, targets }) => {
         const peers = versions.get(id);
         const preview = peers && identifierPreview(id, peers);
         return (
@@ -27,7 +27,12 @@ export function ReleaseChoices({ items }: { items: readonly ReleaseChoice[] }) {
             ) : (
               <span>{version}</span>
             )}
-            {preview && <ResourceIdentifier value={id} preview={preview} label={version} />}
+            {preview ? (
+              <ResourceIdentifier value={id} preview={preview} label={version} />
+            ) : (
+              targets && <ResourceIdentifier value={id} label={version} full />
+            )}
+            {targets && <span className="text-sm text-muted-foreground sm:ms-auto">{targets.join(' · ')}</span>}
           </li>
         );
       })}

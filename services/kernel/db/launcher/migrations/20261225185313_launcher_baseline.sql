@@ -58,7 +58,6 @@ END),
     CONSTRAINT release_artifact_sha256_check CHECK ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT release_artifact_size_check CHECK ((artifact_size BETWEEN 1 AND '2147483648'::bigint)),
     CONSTRAINT release_extension_check CHECK (((((compatibility ->> 'kind'::text) = 'workbench-extension'::text) = (extension IS NOT NULL)) AND ((revoked_at IS NULL) = (reason IS NULL)) AND ((extension IS NOT NULL) OR (revoked_at IS NULL)))),
-    CONSTRAINT release_package_id_version_key UNIQUE (package_id, version),
     CONSTRAINT release_pkey PRIMARY KEY (package_id, id)
 );
 
@@ -93,10 +92,12 @@ CREATE INDEX extension_history ON launcher.release (package_id, published_at DES
 
 CREATE INDEX package_kind_visible ON launcher.package (kind, id) WHERE (live_count > 0);
 
+CREATE INDEX package_subject_visible ON launcher.package (subject_id, id) WHERE live_count > 0 AND kind = 'native-game';
 CREATE INDEX package_title_visible ON launcher.package (kind, title_key, id) WHERE (live_count > 0);
 
 CREATE INDEX publisher_by_owner ON launcher.publisher (account_id, route, namespace);
 
+CREATE UNIQUE INDEX release_addon_version ON launcher.release (package_id, version) WHERE artifacts IS NULL;
 CREATE INDEX release_visible ON launcher.release (package_id, published_at DESC, id DESC) WHERE ((withdrawn_at IS NULL) AND (revoked_at IS NULL));
 
 CREATE INDEX report_by_owner ON launcher.report (reporter, route, id);

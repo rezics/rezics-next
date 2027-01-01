@@ -12,6 +12,11 @@ The Launcher catalogue owns curated, versioned download metadata. It exposes ano
 | `GET /v1/launcher/packages/{packageId}/releases`             | The newest published releases first.                                                                                                                                                                                  |
 | `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility and required release IDs. Each artifact has a preferred HTTPS URL, optional mirrors, byte size and SHA-256. Native game releases include source provenance and a platform-specific artifact list. |
 
+Use `GET /v1/launcher/packages?kind=native-game&subjectId={uuid}` for a game's or edition's public
+download page. The exact binding is the only lookup key. A hidden or unknown Subject returns an empty page.
+Keep the Subject and kind when continuing, and omit the title filter. A package can link to a game work or
+a release. Players select a package, platform and release ID before requesting an optional handoff.
+
 Pages return at most 25 items with an optional next cursor. Continue with the same kind and query or the same
 package ID. Reads use current state and the client verifies the artifact against the exact release metadata.
 Withdrawing the last published release removes a package from discovery. Existing local installations remain
@@ -21,8 +26,8 @@ For games, mods and panels, a curator with `launcher:publish` on the Global Cont
 collection. The package ID is namespaced and must agree with both request records. Compatibility declares
 a Launcher version range for Overlay panels or an exact Minecraft game version and Fabric loader for mods.
 A release may require one already published release each from up to 16 other packages of the same kind. Minecraft dependencies
-must target the same game version and loader. Both the release ID and display version are unique within the
-package. A later release can add a new artifact without changing the older one.
+must target the same game version and loader. The release ID is unique within the package.
+Native games can reuse a display version for different build IDs. Other kinds require distinct versions. A later release can add a new artifact without changing the older one.
 
 A `native-game` release has `compatibility: { kind: 'native-game' }` and an empty `requires` list.
 The publisher supplies `provenance` with a public GitHub repository URL, the exact full lowercase Git commit SHA,

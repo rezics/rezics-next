@@ -203,7 +203,12 @@ export const reportResolution = t.Object(
 );
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
 export const packageQuery = t.Object(
-  { kind: packageKind, q: t.Optional(t.String({ maxLength: 160, pattern: printable })), cursor },
+  {
+    kind: packageKind,
+    subjectId: t.Optional(subjectId),
+    q: t.Optional(t.String({ maxLength: 160, pattern: printable })),
+    cursor,
+  },
   closed,
 );
 export const releaseQuery = t.Object({ cursor }, closed);

@@ -334,6 +334,10 @@ test('publishes and reads an exact native game release with a build larger than 
   expect(
     await status(await fixture.send('anonymous', 'GET', `${collection}?kind=native-game&q=Fixture%20Puzzle`), 200),
   ).toEqual({ items: [], nextCursor: null });
+  const replacement = { ...release, id: 'replacement' };
+  await status(await fixture.send('steward', 'POST', gameReleases, { package: game, release: replacement }), 201);
+  expect(await status(await fixture.send('anonymous', 'GET', gameReleases + '/replacement'), 200)).toEqual(replacement);
+  await status(await fixture.send('anonymous', 'GET', exactPath), 404, 'not_found');
 }, 120_000);
 
 test('hands off the exact published build with a direct platform grant and resolves the bounded proof privately', async () => {
@@ -381,6 +385,13 @@ test('hands off the exact published build with a direct platform grant and resol
     201,
   );
 
+  const bySubject = async (id: string, viewer: 'anonymous' | 'steward' = 'anonymous') =>
+    status(await fixture.send(viewer, 'GET', `${collection}?kind=native-game&subjectId=${id}`), 200);
+  for (const viewer of ['anonymous', 'steward'] as const)
+    expect((await bySubject(subjectId, viewer)).items).toEqual([
+      { ...pkg, id: packageId, kind: 'native-game', subjectId },
+    ]);
+  expect(await bySubject(wrongSubjectId)).toEqual({ items: [], nextCursor: null });
   const issue = { subjectId, version };
   const directGrant = `gate:${gate}`;
   await fixture.auth.grant(PLATFORM_RESOURCE, 'outsider', 'gate:any');
@@ -433,6 +444,7 @@ test('hands off the exact published build with a direct platform grant and resol
   ])
     await status(await resolve(invalid), 404, 'not_found');
   await status(await fixture.send('steward', 'POST', `${path}:withdraw`), 200);
+  expect(await bySubject(subjectId)).toEqual({ items: [], nextCursor: null });
   await status(await fixture.send('steward', 'POST', createPath, issue), 404, 'not_found');
   expect(await status(await resolve(), 200)).toEqual({ version, artifacts });
   try {
