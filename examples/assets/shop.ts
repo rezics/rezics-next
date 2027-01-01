@@ -1,3 +1,4 @@
+import { gamePackCandidate } from '@rezics/launcher-contract';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { downloadShopFile, uploadShopFile } from './shop-transfer.ts';
@@ -62,6 +63,8 @@ async function run() {
       quote: text,
       key: text,
       order: text,
+      issue: text,
+      diagnostic: text,
       revision: text,
       accept: { type: 'boolean' },
       stamp: text,
@@ -134,8 +137,10 @@ async function run() {
         'quote',
         'checkout',
         'download',
+        'pack',
         'settle',
         'refund',
+        'support',
         'listing',
         'credit',
         'submit',
@@ -213,6 +218,20 @@ async function run() {
       // Re-send the exact reviewed intent even after an uncertain commit. Never quote again on retry.
       return result(await shop.checkout.post({ ids: offers(), quote, acceptTerms: true, ...promotion() }, command()));
     }
+    case 'support': {
+      only('order', 'revision', 'key', 'issue', 'diagnostic');
+      const orderId = required(values.order, uuid, 'order');
+      const revision = Number(required(values.revision, /^[1-9][0-9]{0,9}$/, 'revision'));
+      const issue = values.issue;
+      const diagnostic = values.diagnostic ?? 'none';
+      if (
+        revision > 2147483647 ||
+        (issue !== 'file' && issue !== 'launch' && issue !== 'refund') ||
+        (diagnostic !== 'none' && diagnostic !== 'web' && diagnostic !== 'cli' && diagnostic !== 'launcher')
+      )
+        throw new ShopError('Choose an order issue and an optional delivery method.');
+      return result(await shop.orders.post({ kind: 'support', orderId, revision, issue, diagnostic }, command()));
+    }
     case 'settle':
     case 'refund':
     case 'credit': {
@@ -251,6 +270,37 @@ async function run() {
           ? { sale: null }
           : {};
       return result(await shop.listing.post({ id: ids[0]!, stamp, price, active, ...change }, command()));
+    }
+    case 'pack': {
+      only('id', 'stamp', 'sha256', 'order', 'subscription', 'output', 'resume');
+      const ids = offers();
+      const stamp = required(values.stamp, digest, 'stamp');
+      const sha256 = required(values.sha256, digest, 'sha256');
+      const page = result(await shop.get({ query: {} }));
+      const offer = page.offers.find((row) => row.id === ids[0] && row.stamp === stamp);
+      const file = offer?.files.find((row) => row.sha256 === sha256);
+      const source = offer?.delivery;
+      if (ids.length !== 1 || !offer || !file || !gamePackCandidate(file) || !source)
+        throw new ShopError('Review the exact licence, delivery source and ZIP file up to 128 MiB in browse.');
+      if (
+        source.kind === 'order'
+          ? values.order !== source.orderId || values.subscription !== undefined
+          : values.subscription !== source.subscriptionId || values.order !== undefined
+      )
+        throw new ShopError('Choose only the exact order or subscription shown by this offer.');
+      const { id, productId, targetId, version, license, title, requires } = offer;
+      const receipt = { id, productId, targetId, version, license, title, requires, stamp, file, source };
+      if (values.output === undefined && !values.resume) return { review: receipt };
+      if (!values.output?.toLowerCase().endsWith('.zip')) throw new ShopError('Choose --output ending in .zip.');
+      await downloadShopFile(file, values.output, values.resume === true, async (offset) =>
+        source.kind === 'order'
+          ? result(await shop.file.post({ orderId: source.orderId, sha256, offset }))
+          : result(await shop.benefit.post({ subscriptionId: source.subscriptionId, offerId: id, sha256, offset })),
+      ).catch((error) => {
+        if (error instanceof ShopError) throw error;
+        throw new ShopError('Review delivery and the destination. Use --resume for partial downloads.');
+      });
+      return { receipt };
     }
     case 'benefit':
     case 'download': {

@@ -1,6 +1,7 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -223,6 +224,93 @@ export function affectedOffers(offers: ShopPage['offers'], id: string) {
   return offers.filter((offer) => offer.id !== id && offer.owned && seen.has(offer.id));
 }
 
+const issues = {
+  file: m.economy_shop_missing_file,
+  launch: m.economy_shop_launch_issue,
+  refund: m.entitlements_refund,
+};
+const diagnostics = { none: m.economy_shop_no_method, web: () => 'Web', cli: () => 'CLI', launcher: () => 'Launcher' };
+export function supportFacts(issue: keyof typeof issues, diagnostic: keyof typeof diagnostics) {
+  return [issues[issue](), diagnostics[diagnostic]()];
+}
+
+function OrderSupport({
+  order,
+  locale,
+  canSend,
+  submit,
+}: {
+  order: ShopOrder;
+  locale: string;
+  canSend: boolean;
+  submit: SubmitShop;
+}) {
+  const { support, orderId, revision } = order;
+  const [issue, setIssue] = useState<keyof typeof issues>(support?.issue ?? 'file');
+  const [diagnostic, setDiagnostic] = useState<keyof typeof diagnostics>('none');
+  const statuses = {
+    pending: m.economy_pending,
+    details: m.economy_shop_more_info,
+    answered: m.board_question_answered,
+  };
+  return (
+    <div className="space-y-2 text-sm">
+      {support && (
+        <div>
+          <p className="font-medium">
+            {m.economy_shop_help()} · {statuses[support.status]()}
+          </p>
+          <p>
+            {supportFacts(support.issue, support.diagnostic).join(' · ')} ·{' '}
+            <EconomyTime locale={locale} time={support.updatedAt} />
+          </p>
+          {support.reply && (
+            <p className="wrap-anywhere">
+              <bdi>{support.reply}</bdi>
+            </p>
+          )}
+        </div>
+      )}
+      {canSend && support?.status !== 'pending' && (
+        <NativeDisclosure label={support ? m.economy_shop_follow_up() : m.economy_shop_help()}>
+          <div className="space-y-3 py-2">
+            <p>{m.economy_shop_help_notice()}</p>
+            <div className="flex flex-wrap gap-3">
+              <ChoiceField
+                label={m.economy_shop_issue_type()}
+                value={issue}
+                onValueChange={setIssue}
+                items={(Object.keys(issues) as (keyof typeof issues)[]).map((value) => ({
+                  value,
+                  label: issues[value](),
+                }))}
+              />
+              <ChoiceField
+                label={m.economy_shop_method()}
+                value={diagnostic}
+                onValueChange={setDiagnostic}
+                items={(Object.keys(diagnostics) as (keyof typeof diagnostics)[]).map((value) => ({
+                  value,
+                  label: diagnostics[value](),
+                }))}
+              />
+            </div>
+            <Button
+              size="sm"
+              className="ui-control-sm"
+              onClick={() =>
+                submit({ kind: 'support', orderId, revision, key: crypto.randomUUID(), issue, diagnostic })
+              }
+            >
+              {m.economy_shop_request_help()}
+            </Button>
+          </div>
+        </NativeDisclosure>
+      )}
+    </div>
+  );
+}
+
 export function ShopReceipt({
   order,
   offers,
@@ -357,6 +445,9 @@ export function ShopReceipt({
         </div>
       )}
       {!seller && !order.downloadable && order.status !== 'refunded' && <p>{m.economy_shop_unavailable()}</p>}
+      {!seller && (admission.decide || order.support) && (
+        <OrderSupport order={order} locale={locale} canSend={admission.decide} submit={submit} />
+      )}
       {affected.length > 0 && (
         <div className="space-y-1 text-sm">
           <p>{m.economy_shop_affected()}</p>

@@ -1,6 +1,7 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
+import { gamePackCandidate } from '@rezics/launcher-contract';
 import { reviewedLines } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -117,6 +118,9 @@ export function Terms({
             <span className="text-xs text-muted-foreground">
               SHA-256 <ResourceIdentifier label="SHA-256" value={file.sha256} locale={locale} />
             </span>
+            {/\.zip$/i.test(file.name) && (
+              <p>{gamePackCandidate(file) ? m.economy_shop_pack_review() : m.economy_shop_pack_limit()}</p>
+            )}
             {file.size > shopWebFileLimit && <p>{m.economy_shop_large_file({ file: file.name })}</p>}
           </div>
         ))}

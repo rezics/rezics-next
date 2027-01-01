@@ -20,7 +20,14 @@ import {
 import { assetAmount } from './amount';
 import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ShopOffers } from './asset-shop-offers';
-import { DeliverySource, MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
+import {
+  DeliverySource,
+  MatchingOrders,
+  matchingPurchases,
+  PurchaseFilter,
+  ShopReceipt,
+  supportFacts,
+} from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
 import { ShopSubscriptions } from './asset-shop-subscriptions';
 import { EconomyLink, EconomyNotice, EconomySection } from './frame';
@@ -101,6 +108,12 @@ function commandSummary(command: ShopAttempt, locale: string) {
         ...total,
         ...(command.code ? [command.code] : []),
       ];
+    case 'support':
+      return [
+        m.economy_shop_help(),
+        title ?? reference(command.orderId),
+        ...supportFacts(command.issue, command.diagnostic),
+      ];
     case 'refund':
       return [m.economy_shop_review_refund(), title ?? reference(command.orderId)];
     case 'settle':
@@ -129,6 +142,7 @@ function canRetry(admission: ShopAdmission, command: ShopCommand) {
       return admission.subscriptions && admission.subscribe;
     case 'checkout':
       return admission.browse && admission.buy;
+    case 'support':
     case 'refund':
     case 'settle':
       return admission.browse && admission.decide;
@@ -286,7 +300,11 @@ export function AssetShop({
           navigate('subscriptions', command.kind === 'subscribe' ? firstCursorPage() : pages);
         if (command.kind === 'listing') navigate('listings');
         if (command.kind === 'credit' && view !== 'sales') navigate('sales');
-        if ((command.kind === 'settle' || command.kind === 'refund') && view !== 'purchases') navigate('purchases');
+        if (
+          (command.kind === 'support' || command.kind === 'settle' || command.kind === 'refund') &&
+          view !== 'purchases'
+        )
+          navigate('purchases');
         setOrders(result.orders);
         setNotice(m.economy_command_accepted());
         refreshWallet();

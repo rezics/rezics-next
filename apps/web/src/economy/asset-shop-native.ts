@@ -37,6 +37,10 @@ function send(
         { kind: command.kind, orderId: command.orderId, revision: command.revision, units: command.units },
         options,
       );
+    case 'support': {
+      const { key: _, ...input } = command;
+      return shop.orders.post(input, options);
+    }
     case 'refund':
     case 'settle':
       return shop.orders.post({ kind: command.kind, orderId: command.orderId, revision: command.revision }, options);

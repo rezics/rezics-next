@@ -89,7 +89,10 @@ export type Inventory = Static<ReturnType<typeof assetInventorySchema>>;
 export type Approval = Inventory['offers'][number];
 const line = t.Object({ id, owned: t.Boolean(), units: minor, discount: minor, stamp: hash }, closed);
 export const adjustment = t.Object({ kind: t.Literal('credit'), orderId: subject, revision, units: price }, closed);
+const issue = t.Union([t.Literal('file'), t.Literal('launch'), t.Literal('refund')]);
+const diagnostic = t.Union([t.Literal('none'), t.Literal('web'), t.Literal('cli'), t.Literal('launcher')]);
 export const orderAction = t.Union([
+  t.Object({ kind: t.Literal('support'), orderId: subject, revision, issue, diagnostic }, closed),
   t.Object({ kind: t.Literal('refund'), orderId: subject, revision }, closed),
   t.Object({ kind: t.Literal('settle'), orderId: subject, revision }, closed),
 ]);
@@ -99,6 +102,7 @@ export const receiptSchema = t.Object(
     subscriptionId: t.Optional(subject),
     operation: t.Union([
       t.Literal('checkout'),
+      t.Literal('support'),
       t.Literal('settle'),
       t.Literal('refund'),
       t.Literal('listing'),
@@ -162,6 +166,19 @@ const order = t.Object(
     ownShare: t.Union([minor, t.Null()]),
     status: t.Union([t.Literal('held'), t.Literal('settled'), t.Literal('refunded')]),
     downloadable: t.Boolean(),
+    support: t.Optional(
+      t.Object(
+        {
+          issue,
+          diagnostic,
+          deliverable: t.Boolean(),
+          updatedAt: t.String(),
+          status: t.Union([t.Literal('pending'), t.Literal('details'), t.Literal('answered')]),
+          reply: t.Optional(t.String({ maxLength: 500 })),
+        },
+        closed,
+      ),
+    ),
     transactions: t.Array(t.String()),
   },
   closed,

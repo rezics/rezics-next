@@ -3,6 +3,8 @@ import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts
 import { GLOBAL_CONTEXT } from '../access/gates/catalogue.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { AssetSaleLedgerError, type AssetSaleLedger, type AssetSaleOrder } from '../economy/asset-sale-contract.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import orderHelp from './asset-order-help.sql';
 import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type {
@@ -55,6 +57,7 @@ type Order = {
   refunded: string;
   revision: number;
   capture: Capture;
+  support: ShopPage['orders'][number]['support'] | null;
   created_at: Date;
   charge_tx: string;
   adjustments: { units: string; transactionId: string }[];
@@ -248,6 +251,7 @@ export function createAssetShopApplication(
           : []
         : [row.charge_tx, ...row.adjustments.map((a) => a.transactionId)],
       downloadable: !seller && mayDownload(row),
+      ...(!seller && row.support ? { support: row.support } : {}),
     };
   }
 
@@ -340,13 +344,25 @@ export function createAssetShopApplication(
       )
     ).rows[0];
     if (!row) return absent();
-    if (
-      row.capture.binding !== binding ||
-      row.revision !== input.revision ||
-      row.settlement ||
-      row.refunded === row.gross
-    )
-      return conflict('The order changed or is already closed.');
+    if (row.capture.binding !== binding || row.revision !== input.revision)
+      return conflict('Review the current order.');
+    if (input.kind === 'support') {
+      const result = await tx.query(
+        orderHelp.sql,
+        nativeQueryValues(orderHelp, {
+          book: bookId,
+          buyer: account,
+          order_id: row.order_id,
+          revision: row.revision,
+          issue: input.issue,
+          diagnostic: input.diagnostic,
+          deliverable: mayDownload(row),
+        }),
+      );
+      if (!result.rowCount) return conflict('This order is already awaiting review.');
+      return { operation: 'support', orders: [row.order_id] };
+    }
+    if (row.settlement || row.refunded === row.gross) return conflict('The order changed or is already closed.');
     const order = economicOrder(row);
     if (input.kind === 'settle') {
       if (!mayDownload(row)) return conflict('Delivery unavailable.');

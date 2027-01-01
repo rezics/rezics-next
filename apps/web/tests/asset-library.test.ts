@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { Terms } from '../src/economy/asset-shop-offers';
+import { m } from '../src/paraglide/messages.js';
 import { walletSearch } from '../src/economy/address';
 import { LibraryOfferList } from '../src/economy/library-offer-list';
 import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf';
@@ -87,6 +89,21 @@ test('a label offer shows list and sale prices in the selected Wallet units', ()
   const html = renderToStaticMarkup(createElement(LibraryOfferList, { locale: 'de', page }));
   expect(html).toContain('<s>1,03</s>');
   expect(html).toContain('<strong>0,91 TEST-CREDIT</strong>');
+});
+
+test('pack handoff and browser download have distinct byte limits in purchase review', () => {
+  const file = 'locale.zip';
+  const terms = (size: number) =>
+    renderToStaticMarkup(
+      createElement(Terms, {
+        offer: { ...offer, files: [{ name: file, size: size * 1024 ** 2, sha256: '1'.repeat(64) }] },
+        locale: 'en',
+      }),
+    );
+  expect(terms(33)).toContain(m.economy_shop_large_file({ file }));
+  expect(terms(33)).toContain(m.economy_shop_pack_review());
+  expect(terms(129)).toContain(m.economy_shop_pack_limit());
+  expect(terms(129)).not.toContain(m.economy_shop_pack_review());
 });
 
 test('the same wish can drop in price while a replacement license starts a separate observation', () => {

@@ -1244,6 +1244,7 @@ CREATE TABLE commerce.test_asset_order (
     adjustments jsonb DEFAULT '[]'::jsonb NOT NULL,
     settlement jsonb,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    support jsonb,
     CONSTRAINT test_asset_order_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
     CONSTRAINT test_asset_order_check CHECK ((refunded BETWEEN 0 AND gross)),
     CONSTRAINT test_asset_order_check1 CHECK ((buyer_id <> seller_id)),
@@ -1529,6 +1530,8 @@ CREATE UNIQUE INDEX test_asset_current ON commerce.test_asset_order (book_id, bu
 CREATE INDEX test_asset_purchases ON commerce.test_asset_order (book_id, buyer_id, order_id);
 
 CREATE INDEX test_asset_sales ON commerce.test_asset_order (book_id, seller_id, order_id);
+
+CREATE INDEX test_asset_order_support ON commerce.test_asset_order (book_id, (support->>'status'), order_id) WHERE support IS NOT NULL;
 
 CREATE INDEX test_asset_submission_queue ON commerce.test_asset_submission (book_id, review_queue, submission_id) WHERE NOT withdrawn;
 
