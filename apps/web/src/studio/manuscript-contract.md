@@ -30,8 +30,11 @@ reads discussion data. Reader access goes through Book release membership and so
   `publishedRevisionId` and `openingChanged`. Load that exact public selection for update and discard
   reviews and check that the working head and public selection still match. Discard saves the selected
   fields privately. Only a visibility decision changes what readers see.
-- The [conflict review](manuscript-editor-recovery.tsx) reads one current head for the same author,
-  Book and document. Its decision expires on any further edit, cancellation or visit replacement.
+- The [conflict review](manuscript-editor-recovery.tsx) automatically reads one current head for the
+  same author, Book and document. Local editing reuses this observation only for the same unresolved
+  baseline. Any edit clears the decisions. Cancellation and visit replacement retire the observation.
+  Recheck the reviewed head before staging. If that fails, read the comparison once more.
+  Keep the comparison in the manuscript scroller so the editor stays reachable on short screens.
   Keeping the whole local version changes only the expected revision. A chapter can instead
   [combine reviewed changes](#concurrent-chapter-edits) before a future save. A later save still needs
   a fresh command key and a matching head. An erased opening title requires a separate review.
@@ -67,7 +70,8 @@ If the outline changed before or during comparison, retire the placement and its
 Only the author's explicit choice to continue privately permits another comparison
 without the old outline. Recheck owner and head at staging and keep placement writes
 disabled for that visit. One local change updates both fields against that head. Immediate Undo returns to
-the unsaved conflict. A subsequent explicit conditional save can conflict again.
+the unsaved conflict. Both transitions replace only a recovery copy still owned by that editor.
+A subsequent explicit conditional save can conflict again.
 
 ### Find a cut passage
 

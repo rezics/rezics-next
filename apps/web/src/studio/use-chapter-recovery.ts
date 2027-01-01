@@ -81,8 +81,23 @@ export function protectChapter(
   }
   const changed = () => {
     cancel();
-    if (!current() || pending) return;
-    const { dirty, phase } = visit.snapshot();
+    if (retired || !visit.isCurrent() || pending) return;
+    const { dirty, phase, saved: next } = visit.snapshot();
+    if (saved !== next) {
+      // A reviewed merge or its Undo replaces our own baseline. A separate unresolved copy
+      // never reaches this branch and clear() still compares the exact stored bytes.
+      if (
+        last &&
+        dirty &&
+        phase === 'editing' &&
+        saved &&
+        next &&
+        saved.catalogueId === next.catalogueId &&
+        saved.documentId === next.documentId
+      )
+        clear();
+      return;
+    }
     if (!dirty) return clear();
     if (phase === 'sending' || phase === 'uncertain') flush();
     else timer = window.setTimeout(flush, 750);
@@ -127,7 +142,7 @@ export function protectChapter(
   };
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', hide);
-  if (first.dirty) changed();
+  if (first.dirty) flush();
   return {
     restored,
     discard() {

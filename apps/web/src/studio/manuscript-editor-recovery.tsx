@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ChapterChanges } from './chapter-edits-view';
 import { chapterEditsCopy } from './chapter-edits-copy';
@@ -10,7 +12,7 @@ import { manuscriptCopy } from './manuscript-editor-copy';
 import { documentText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import {
   exportRawWriting,
@@ -22,7 +24,8 @@ import { portableErrorText, WritingRepairNotice, writingActionClass } from '../t
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
 import type { ManuscriptBinding, ManuscriptEditorVisit } from './manuscript-editor-visit';
 
-type Comparison = NonNullable<Awaited<ReturnType<ManuscriptEditorVisit['compareLatest']>>>;
+type Source = NonNullable<Awaited<ReturnType<ManuscriptEditorVisit['readComparison']>>>;
+type Comparison = NonNullable<ReturnType<Source>>;
 export type ChapterDecision = NonNullable<Awaited<ReturnType<Comparison['keepWorking']>>>;
 
 type Result =
@@ -49,26 +52,33 @@ export function ManuscriptRecovery({
   const options = { locale };
   const edits = chapterEditsCopy(locale);
   const chapter = visit.selection.kind === 'chapter';
-  const [stage, setStage] = useState<'ready' | 'reading' | 'expired'>('ready');
+  const [stage, setStage] = useState<'ready' | 'reading'>('ready');
   const priorOutline = useRef(state.outlineConflict);
   const trigger = useRef<HTMLButtonElement>(null);
   const copyDesk = writingDeskCopy[locale];
   const conflict = state.error?.kind === 'stale';
-  const [comparison, setComparison] = useState<Awaited<ReturnType<typeof visit.compareLatest>> | 'loading'>();
+  const [source, setSource] = useState<Source | 'loading' | 'closed' | null>();
+  const [expired, setExpired] = useState(false);
   const request = useRef<AbortController | null>(null);
   const latest = useRef<HTMLDivElement>(null);
+  const focus = usePageResultFocus(visit);
   const [preview, setPreview] = useState(false);
+  const comparison = useMemo(() => (typeof source === 'function' ? source(state) : null), [source, state]);
   useLayoutEffect(() => {
-    if (state.outlineConflict && state.outlineConflict !== priorOutline.current) trigger.current?.focus();
-    priorOutline.current = state.outlineConflict;
     setStage('ready');
-    setComparison(undefined);
     setPreview(false);
-    return () => request.current?.abort();
   }, [state]);
   useLayoutEffect(() => {
-    if (comparison && comparison !== 'loading') latest.current?.focus();
-  }, [comparison]);
+    if (state.outlineConflict === 'changed' && state.outlineConflict !== priorOutline.current) trigger.current?.focus();
+    priorOutline.current = state.outlineConflict;
+    setSource(undefined);
+    setExpired(false);
+    return () => request.current?.abort();
+  }, [state.saved, state.outlineConflict, conflict, visit]);
+  useLayoutEffect(() => {
+    if (comparison) focus.settle(latest.current);
+    else if (source === null) focus.settle(trigger.current);
+  }, [comparison, source]);
   const [result, setResult] = useState<Result>();
   const field = useRef<HTMLTextAreaElement>(null);
   const { working, snapshot, recovery } = state;
@@ -89,19 +99,39 @@ export function ManuscriptRecovery({
     }
   }, [result]);
 
+  const ready = conflict && !!state.saved && !state.uploading && snapshot === 'ready';
+  useVisibleRead(state.saved, ready && state.outlineConflict !== 'changed' && source === undefined ? 0 : null, () => {
+    if (!current()) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setSource('loading');
+    void visit.readComparison(state, controller.signal).then((build) => {
+      if (!controller.signal.aborted && visit.isCurrent()) setSource(() => build);
+    });
+  });
   function cancel() {
     request.current?.abort();
-    setComparison(undefined);
+    setSource('closed');
+    setExpired(false);
     setPreview(false);
     setStage('ready');
     requestAnimationFrame(() => trigger.current?.focus());
   }
   async function apply(choices?: ReadonlyMap<number, Side>) {
-    if (!comparison || comparison === 'loading' || stage !== 'ready' || !current()) return;
+    if (!comparison || stage !== 'ready' || !current()) return;
+    if (document.activeElement instanceof HTMLElement) focus.capture(document.activeElement);
     setStage('reading');
     const receipt = await (choices ? comparison.apply(choices) : comparison.keepWorking());
     if (receipt && visit.isCurrent() && visit.snapshot() === receipt.staged) onKeep(choices ? receipt : undefined);
-    else if (current() && !request.current?.signal.aborted) setStage('expired');
+    else if (current() && !request.current?.signal.aborted) {
+      // Another save can arrive while the author is choosing. Retire all choices and refresh once.
+      request.current?.abort();
+      setSource(undefined);
+      setPreview(false);
+      setStage('ready');
+      setExpired(true);
+    }
   }
 
   async function copy(format: 'text' | 'json') {
@@ -134,25 +164,25 @@ export function ManuscriptRecovery({
   const disabled = result?.kind === 'pending' || snapshot === 'pending';
   return (
     <div className="studio-stack" aria-busy={result?.kind === 'pending'}>
-      {state.outlineConflict || (comparison && comparison !== 'loading' && comparison.changes) ? null : conflict ? (
+      {conflict && !state.outlineConflict && !comparison?.changes && (
         <p role="alert">{manuscriptCopy[locale].conflict}</p>
-      ) : (
-        <p className="studio-help">{copyDesk.backup}</p>
       )}
-      {conflict &&
+      {expired && <p role="alert">{edits.expired}</p>}
+      {ready &&
         state.saved &&
-        !state.uploading &&
-        snapshot === 'ready' &&
         (state.outlineConflict === 'changed' ? (
           <Button
             type="button"
             className="ui-control w-fit"
             ref={trigger}
-            onClick={() => visit.continuePrivately(state)}
+            onClick={(event) => {
+              focus.capture(event.currentTarget);
+              visit.continuePrivately(state);
+            }}
           >
             {edits.detach}
           </Button>
-        ) : comparison && comparison !== 'loading' ? (
+        ) : comparison ? (
           <div
             tabIndex={-1}
             ref={latest}
@@ -181,7 +211,6 @@ export function ManuscriptRecovery({
               </>
             )}
             {stage === 'reading' && <p role="status">{m.studio_workspace_reading_version({}, options)}</p>}
-            {stage === 'expired' && <p role="alert">{edits.expired}</p>}
             <NativeDisclosure
               label={
                 comparison.changes
@@ -230,88 +259,89 @@ export function ManuscriptRecovery({
               </div>
             )}
           </div>
-        ) : (
+        ) : source === 'closed' || source === null ? (
           <div className="studio-action-row">
+            {source === null && <p role="alert">{m.studio_document_unavailable({}, options)}</p>}
             <Button
               type="button"
               className="ui-control"
               ref={trigger}
-              disabled={comparison === 'loading'}
-              onClick={() => {
-                if (!current()) return;
-                const controller = new AbortController();
-                request.current = controller;
-                setComparison('loading');
-                void visit.compareLatest(state, controller.signal).then((result) => {
-                  if (current() && !controller.signal.aborted) setComparison(result);
-                });
+              onClick={(event) => {
+                focus.capture(event.currentTarget);
+                setSource(undefined);
               }}
             >
-              {comparison === 'loading' ? m.studio_workspace_reading_version({}, options) : copyDesk.compare}
+              {copyDesk.compare}
             </Button>
-            {comparison === null && <p role="alert">{m.studio_document_unavailable({}, options)}</p>}
           </div>
+        ) : (
+          <p role="status">{m.studio_workspace_reading_version({}, options)}</p>
         ))}
-      {snapshot === 'invalid' ? (
-        <>
-          <p className="studio-help">{m.thread_portable_raw_warning({}, options)}</p>
-          <Button type="button" className={writingActionClass} disabled={disabled} onClick={() => void copy('json')}>
-            {m.arc_author_recover_json({}, options)}
-          </Button>
-        </>
-      ) : (
-        <div className="studio-action-row">
-          <Button
-            type="button"
-            className={writingActionClass}
-            variant="outline"
-            disabled={disabled}
-            onClick={() => void copy('text')}
-          >
-            {m.arc_author_recover_text({}, options)}
-          </Button>
-          <Dialog>
-            <DialogTrigger
-              render={
-                <Button type="button" variant="outline" className="ui-control h-auto max-w-full whitespace-normal" />
-              }
-            >
+      <NativeDisclosure label={edits.copy} open={!conflict || snapshot === 'invalid'}>
+        <p className="studio-help">{copyDesk.backup}</p>
+        {snapshot === 'invalid' ? (
+          <>
+            <p className="studio-help">{m.thread_portable_raw_warning({}, options)}</p>
+            <Button type="button" className={writingActionClass} disabled={disabled} onClick={() => void copy('json')}>
               {m.arc_author_recover_json({}, options)}
-            </DialogTrigger>
-            <DialogContent className="@container gap-3 sm:max-w-xl">
-              <DialogTitle>{m.arc_author_recover_json({}, options)}</DialogTitle>
+            </Button>
+          </>
+        ) : (
+          <div className="studio-action-row">
+            <Button
+              type="button"
+              className={writingActionClass}
+              variant="outline"
+              disabled={disabled}
+              onClick={() => void copy('text')}
+            >
+              {m.arc_author_recover_text({}, options)}
+            </Button>
+            <Dialog>
+              <DialogTrigger
+                render={
+                  <Button type="button" variant="outline" className="ui-control h-auto max-w-full whitespace-normal" />
+                }
+              >
+                {m.arc_author_recover_json({}, options)}
+              </DialogTrigger>
+              <DialogContent className="@container gap-3 sm:max-w-xl">
+                <DialogTitle>{m.arc_author_recover_json({}, options)}</DialogTitle>
 
-              <div className="studio-stack">
-                <p className="studio-help">{m.arc_author_recover_help({}, options)}</p>
-                <p className="studio-help">
-                  {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
-                </p>
-                <DialogClose
-                  render={<Button type="button" variant="outline" className={writingActionClass} disabled={disabled} />}
-                  onClick={() => void copy('json')}
-                >
-                  {m.thread_portable_copy({}, options)}
-                </DialogClose>
-              </div>
-            </DialogContent>
-          </Dialog>
-        </div>
-      )}
-      {result?.kind === 'error' ? <p role="alert">{result.message}</p> : null}
-      {result?.kind === 'copied' ? <p role="status">{m.thread_portable_copied({}, options)}</p> : null}
-      {result?.kind === 'manual' ? (
-        <>
-          <p role="alert">{m.thread_portable_error_copy({}, options)}</p>
-          <Textarea
-            readOnly
-            ref={field}
-            value={result.content}
-            aria-label={m.thread_portable_copy_hint({}, options)}
-            className="min-h-32 max-h-72"
-          />
-        </>
-      ) : null}
-      {result && 'repairs' in result && result.repairs ? <WritingRepairNotice repairs={result.repairs} /> : null}
+                <div className="studio-stack">
+                  <p className="studio-help">{m.arc_author_recover_help({}, options)}</p>
+                  <p className="studio-help">
+                    {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
+                  </p>
+                  <DialogClose
+                    render={
+                      <Button type="button" variant="outline" className={writingActionClass} disabled={disabled} />
+                    }
+                    onClick={() => void copy('json')}
+                  >
+                    {m.thread_portable_copy({}, options)}
+                  </DialogClose>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        )}
+        {result?.kind === 'error' ? <p role="alert">{result.message}</p> : null}
+        {result?.kind === 'copied' ? <p role="status">{m.thread_portable_copied({}, options)}</p> : null}
+        {result?.kind === 'manual' ? (
+          <>
+            <p role="alert">{m.thread_portable_error_copy({}, options)}</p>
+            <Textarea
+              readOnly
+              ref={field}
+              value={result.content}
+              aria-label={m.thread_portable_copy_hint({}, options)}
+              className="min-h-32 max-h-72"
+            />
+          </>
+        ) : null}
+        {result && 'repairs' in result && result.repairs ? <WritingRepairNotice repairs={result.repairs} /> : null}
+      </NativeDisclosure>
     </div>
   );
 }

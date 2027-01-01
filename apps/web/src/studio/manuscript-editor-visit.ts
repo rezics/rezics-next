@@ -655,19 +655,19 @@ export class ManuscriptEditorVisit {
   };
 
   /** A failed conditional save never changes its baseline until the author reviews the new one. */
-  compareLatest = async (snapshot: EditorState, signal: AbortSignal) => {
-    const { saved } = snapshot;
-    const active = () => this.isCurrent() && !signal.aborted && this.state === snapshot;
-    if (
-      !saved ||
-      !active() ||
-      snapshot.phase !== 'editing' ||
-      snapshot.error?.kind !== 'stale' ||
-      snapshot.outlineConflict === 'changed' ||
-      !snapshot.dirty ||
-      snapshot.uploading ||
-      snapshot.snapshot !== 'ready'
-    )
+  readComparison = async (snapshot: EditorState, signal: AbortSignal) => {
+    const { saved, outlineConflict } = snapshot;
+    // Local typing can outlive the read. Reuse its result only for this unresolved baseline.
+    const active = () =>
+      this.isCurrent() &&
+      !signal.aborted &&
+      this.state.phase === 'editing' &&
+      this.state.saved === saved &&
+      this.state.error?.kind === 'stale' &&
+      this.state.dirty &&
+      this.state.outlineConflict === outlineConflict &&
+      outlineConflict !== 'changed';
+    if (!saved || this.state !== snapshot || !active() || snapshot.uploading || snapshot.snapshot !== 'ready')
       return null;
     const chapter = this.selection.kind === 'chapter' ? this.selection : null;
     const read = AbortSignal.any([signal, this.signal]);
@@ -699,13 +699,15 @@ export class ManuscriptEditorVisit {
     const latest = result.value;
     // A missing title requires the separate erased-title review in a freshly opened editor.
     if ((latest.revisionId === saved.revisionId && !snapshot.outlineConflict) || !latest.title) return null;
-    const plan = chapter && !snapshot.copiedFrom ? chapterEdits(saved, snapshot.working, latest) : null;
-    const stage = async (working: ManuscriptInput) => {
-      if (!active() || this.command) return;
-      if (chapter) {
-        if (!(await checkOwner()) || !active()) return;
+    return (draft: EditorState) => {
+      const matches = () => active() && this.state === draft && draft.snapshot === 'ready' && !draft.uploading;
+      if (!matches()) return null;
+      const plan = chapter && !draft.copiedFrom ? chapterEdits(saved, draft.working, latest) : null;
+      const stage = async (working: ManuscriptInput) => {
+        if (!matches() || this.command) return;
+        if (chapter && (!(await checkOwner()) || !matches())) return;
         const fresh = await this.head(saved.catalogueId, saved.documentId, read).catch(() => null);
-        if (!active()) return;
+        if (!matches()) return;
         if (!fresh?.ok) {
           if (fresh && (fresh.error.kind === 'denied' || fresh.error.kind === 'withdrawn')) this.dispose();
           return;
@@ -714,31 +716,34 @@ export class ManuscriptEditorVisit {
           !sameHostedTarget(latest, fresh.value) ||
           latest.title !== fresh.value.title ||
           latest.licence !== fresh.value.licence ||
+          latest.visibility !== fresh.value.visibility ||
+          latest.publishedRevisionId !== fresh.value.publishedRevisionId ||
+          JSON.stringify(latest.byline) !== JSON.stringify(fresh.value.byline) ||
           JSON.stringify(latest.subjectIds) !== JSON.stringify(fresh.value.subjectIds)
         )
           return;
-      }
-      const previous = this.receipt;
-      this.receipt = null;
-      this.update({ saved: latest, working, error: null, acknowledged: false, openingResult: null });
-      const staged = this.state;
+        const previous = this.receipt;
+        this.receipt = null;
+        this.update({ saved: latest, working, error: null, acknowledged: false, openingResult: null });
+        const staged = this.state;
+        return {
+          staged,
+          undo: () => {
+            if (!this.isCurrent() || this.state !== staged) return;
+            this.receipt = previous;
+            this.update(draft);
+          },
+        };
+      };
       return {
-        staged,
-        undo: () => {
-          if (!this.isCurrent() || this.state !== staged) return;
-          this.receipt = previous;
-          this.update(snapshot);
+        latest,
+        keepWorking: () => stage(draft.working),
+        changes: plan?.changes,
+        apply: (choices: ReadonlyMap<number, Side>) => {
+          const combined = plan?.combine(choices);
+          return combined ? stage(combined) : null;
         },
       };
-    };
-    return {
-      latest,
-      keepWorking: () => stage(snapshot.working),
-      changes: plan?.changes,
-      apply: (choices: ReadonlyMap<number, Side>) => {
-        const combined = plan?.combine(choices);
-        return combined ? stage(combined) : null;
-      },
     };
   };
 

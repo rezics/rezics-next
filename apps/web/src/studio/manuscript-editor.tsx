@@ -1041,6 +1041,84 @@ function Editor({
       ) : null}
     </span>
   );
+  // Keep recovery in the manuscript scroller. A long comparison must never collapse the editable page.
+  const notices = (
+    <>
+      {' '}
+      {error && !recover ? (
+        <div role="alert" className="studio-stack" ref={failure} tabIndex={-1}>
+          {phase === 'failed-read' && state.acknowledged ? (
+            changedAfterSave && !opening ? (
+              <p className="wrap-anywhere">
+                <strong>{working.title}</strong> · {m.studio_workspace_saved({}, options)}
+              </p>
+            ) : (
+              <p>{openingReceipt ?? copy.readback}</p>
+            )
+          ) : null}
+          <p>
+            {phase === 'uncertain'
+              ? m.studio_workspace_failure_uncertain({}, options)
+              : stale
+                ? dirty
+                  ? m.studio_workspace_failure_stale({}, options)
+                  : changedAfterSave
+                    ? m.studio_document_stale({}, options)
+                    : copy.stale
+                : error.message || m.studio_workspace_failure_unavailable({}, options)}
+          </p>
+          {opening && working.byline && error.kind === 'unavailable' && <p>{bylineCopy[locale].check}</p>}
+          {changedAfterSave || (phase === 'editing' && !dirty) ? editLatest : null}
+          {phase === 'failed-read' && stale && owner && (!changedAfterSave || placement) ? (
+            <BookLinks owner={owner} locale={locale} bookHref={bookHref} routed={Boolean(directOpening || placement)} />
+          ) : null}
+          {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
+              {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {state.outlineConflict && (
+        <p role="status" className="max-w-prose px-5 pt-4">
+          {chapterEditsCopy(locale).detached}
+        </p>
+      )}
+      {recover || interrupted ? (
+        <div
+          ref={recover ? failure : undefined}
+          tabIndex={-1}
+          className="studio-stack scroll-mt-20 rounded-md py-2 focus-visible:outline-offset-4"
+        >
+          <ManuscriptRecovery
+            visit={visit}
+            chapterNumber={chapterNumber}
+            state={state}
+            binding={binding}
+            onKeep={(result) => {
+              setChapterDecision(result);
+              setKept(true);
+            }}
+          />
+          {editLatest}
+        </div>
+      ) : null}
+      {kept && dirty && !error && (
+        <p tabIndex={-1} ref={keptNotice} role="status" className="studio-help">
+          {chapterDecision?.staged === state ? (
+            <>
+              {returnCopy[locale].applied}{' '}
+              <Button type="button" variant="outline" className="ui-control" onClick={chapterDecision.undo}>
+                {m.editor_undo({}, options)}
+              </Button>
+            </>
+          ) : (
+            desk.kept
+          )}
+        </p>
+      )}
+    </>
+  );
   return (
     <section
       data-slot="manuscript-editor"
@@ -1137,78 +1215,7 @@ function Editor({
           ) : null}
         </div>
       ) : null}
-      {error && !recover ? (
-        <div role="alert" className="studio-stack" ref={failure} tabIndex={-1}>
-          {phase === 'failed-read' && state.acknowledged ? (
-            changedAfterSave && !opening ? (
-              <p className="wrap-anywhere">
-                <strong>{working.title}</strong> · {m.studio_workspace_saved({}, options)}
-              </p>
-            ) : (
-              <p>{openingReceipt ?? copy.readback}</p>
-            )
-          ) : null}
-          <p>
-            {phase === 'uncertain'
-              ? m.studio_workspace_failure_uncertain({}, options)
-              : stale
-                ? dirty
-                  ? m.studio_workspace_failure_stale({}, options)
-                  : changedAfterSave
-                    ? m.studio_document_stale({}, options)
-                    : copy.stale
-                : error.message || m.studio_workspace_failure_unavailable({}, options)}
-          </p>
-          {opening && working.byline && error.kind === 'unavailable' && <p>{bylineCopy[locale].check}</p>}
-          {changedAfterSave || (phase === 'editing' && !dirty) ? editLatest : null}
-          {phase === 'failed-read' && stale && owner && (!changedAfterSave || placement) ? (
-            <BookLinks owner={owner} locale={locale} bookHref={bookHref} routed={Boolean(directOpening || placement)} />
-          ) : null}
-          {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
-              {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {state.outlineConflict && (
-        <p role="status" className="max-w-prose px-5 pt-4">
-          {chapterEditsCopy(locale).detached}
-        </p>
-      )}
-      {recover || interrupted ? (
-        <div
-          ref={recover ? failure : undefined}
-          tabIndex={-1}
-          className="studio-stack scroll-mt-20 rounded-md px-5 py-3 focus-visible:outline-offset-4"
-        >
-          <ManuscriptRecovery
-            visit={visit}
-            chapterNumber={chapterNumber}
-            state={state}
-            binding={binding}
-            onKeep={(result) => {
-              setChapterDecision(result);
-              setKept(true);
-            }}
-          />
-          {editLatest}
-        </div>
-      ) : null}
-      {kept && dirty && !error && (
-        <p tabIndex={-1} ref={keptNotice} role="status" className="studio-help">
-          {chapterDecision?.staged === state ? (
-            <>
-              {returnCopy[locale].applied}{' '}
-              <Button type="button" variant="outline" className="ui-control" onClick={chapterDecision.undo}>
-                {m.editor_undo({}, options)}
-              </Button>
-            </>
-          ) : (
-            desk.kept
-          )}
-        </p>
-      )}
+      {!active && notices}
       {editable ? (
         <TrialHost
           editor={writing}
@@ -1329,6 +1336,7 @@ function Editor({
               }}
             >
               <div className="studio-manuscript-notices studio-stack">
+                {active && notices}
                 {pass && !placementDirty && !previewing && pass.controls}
                 {citation && !previewing && <MarkerContext locale={locale} citation={citation} compact />}
                 {!saved && !previewing && (

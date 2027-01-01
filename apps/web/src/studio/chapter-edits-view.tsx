@@ -66,7 +66,8 @@ export function ChapterChanges({
 }) {
   const copy = chapterEditsCopy(locale);
   const prefix = useId();
-  const [choices, setChoices] = useState(new Map<number, Side>());
+  const [answer, choose] = useState<{ changes: typeof changes; choices: Map<number, Side> }>();
+  const choices = answer?.changes === changes ? answer.choices : new Map<number, Side>();
   const remaining = changes.filter((row) => !row.keep && !choices.has(row.index)).length;
   const peers = [base.revisionId, latest.revisionId];
   const options = { locale };
@@ -122,7 +123,8 @@ export function ChapterChanges({
                 value={choices.get(row.index) ?? ''}
                 disabled={disabled}
                 onValueChange={(side) => {
-                  if (side === 'local' || side === 'latest') setChoices(new Map(choices).set(row.index, side));
+                  if (side === 'local' || side === 'latest')
+                    choose({ changes, choices: new Map(choices).set(row.index, side) });
                 }}
                 className="grid min-w-0 gap-2 md:grid-cols-2"
               >

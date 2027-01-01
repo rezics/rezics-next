@@ -589,12 +589,13 @@ test('a stale save can only use a reviewed baseline, and the next edit can still
   expect(visit.snapshot()).toMatchObject({ working: { body }, dirty: true, error: { kind: 'stale' }, review: null });
 
   const signal = new AbortController().signal;
-  const obsolete = await visit.compareLatest(visit.snapshot(), signal);
+  const compare = await visit.readComparison(visit.snapshot(), signal);
+  const obsolete = compare?.(visit.snapshot());
   expect(obsolete?.latest).toEqual(updated);
   visit.edit({ title: 'Second watch' });
   await obsolete?.keepWorking();
   expect(visit.canSave()).toBe(false);
-  const comparison = await visit.compareLatest(visit.snapshot(), signal);
+  const comparison = compare?.(visit.snapshot());
   await comparison?.keepWorking();
   expect(edits).toHaveLength(1);
   expect(visit.snapshot()).toMatchObject({ working: { body, title: 'Second watch' }, dirty: true, saved: updated });
@@ -616,7 +617,7 @@ test('a phone save between choosing a paragraph and staging it invalidates the e
   head = { ...updated, body: revise('Three bells.') };
   visit.observeHistoryHead(start, head.revisionId);
   const before = visit.snapshot();
-  const comparison = await visit.compareLatest(before, new AbortController().signal);
+  const comparison = (await visit.readComparison(before, new AbortController().signal))?.(before);
   expect(comparison?.changes?.map((row) => row.keep)).toEqual(['local', null]);
   expect(await comparison?.apply(new Map())).toBeNull();
   head = { ...head, revisionId: id(9), headRevisionId: id(9), title: 'Four bells' };
@@ -862,7 +863,7 @@ test('a changed outline can be left behind to combine two edits in the same priv
   visit.edit({ body: local });
   head = { ...updated, body: body('Fog.\nNoon.') };
   visit.observeHistoryHead(start, head.revisionId);
-  const compare = () => visit.compareLatest(visit.snapshot(), visit.signal);
+  const compare = async () => (await visit.readComparison(visit.snapshot(), visit.signal))?.(visit.snapshot()) ?? null;
   const first = await compare();
   revision = id(13);
   await first?.apply(new Map());
@@ -916,6 +917,53 @@ test('a first chapter resumes in the same tab without issuing a save, but a lost
     recovery.dispose();
   } finally {
     for (const editor of [first, second, third]) editor.visit.dispose();
+    await dom.restore();
+  }
+});
+
+test('combining two edits and undoing the merge move the same tab copy with the reviewed baseline', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { protectChapter } = await import('./use-chapter-recovery');
+  const body = (text: string) => {
+    let block = 130;
+    return fromPlainText(text, 'blocks', () => id(++block));
+  };
+  const before = { ...chapter, body: body('Fog.\nDawn.') };
+  const after = { ...updated, body: body('Fog.\nNoon.') };
+  let head = before;
+  const { visit, unexpected } = setup(placed, { readDocument: async () => ok(head) });
+  const copy = () => chapterTab(viewer, placed, visit.snapshot().saved, 'tab', window.sessionStorage);
+  const issues: unknown[] = [];
+  const protect = () =>
+    protectChapter(visit, copy(), true, (issue) => {
+      if (issue) issues.push(issue);
+    });
+  let guard: ReturnType<typeof protect> | undefined;
+  try {
+    await visit.open();
+    guard = protect();
+    visit.edit({ body: body('Mist.\nDawn.') });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(copy().copy?.same).toBe(true);
+    head = after;
+    visit.observeHistoryHead(before, after.revisionId);
+    const compare = await visit.readComparison(visit.snapshot(), visit.signal);
+    const result = await compare?.(visit.snapshot())?.apply(new Map());
+    if (!result) throw new Error('The independent paragraph edits should combine');
+    guard.dispose();
+    guard = protect();
+    expect(copy().copy).toMatchObject({ same: true, writing: { body: body('Mist.\nNoon.') } });
+    result.undo();
+    guard.dispose();
+    guard = protect();
+    expect(copy().copy).toMatchObject({ same: true, writing: { body: body('Mist.\nDawn.') } });
+    expect(issues).toEqual([]);
+    expect(unexpected).toEqual([]);
+  } finally {
+    guard?.dispose();
+    visit.dispose();
     await dom.restore();
   }
 });

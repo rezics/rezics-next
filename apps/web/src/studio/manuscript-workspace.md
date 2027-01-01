@@ -201,8 +201,8 @@ check the public name and choose **Link to draft**. You can also copy the Subjec
 creation receipt and paste it in the search box. **Save draft** keeps the reference private
 until you publish the opening. Removing a reference leaves the public entry intact.
 
-If the public name is unavailable, retry the read. If someone saved a newer opening, keep a copy
-of any unsaved text before reloading. In the same Book workspace you can link the created entry
+If the public name is unavailable, retry the read. If someone saved a newer opening, compare
+it with your edits. In the same Book workspace you can link the created entry
 to the newer draft. After leaving Studio or switching accounts, reopen your Book under its
 author account and use the receipt ID to find the existing entry.
 
@@ -377,8 +377,8 @@ before choosing **Compare returned file**. If the header differs, follow the
 Read each change. Check **Use this paragraph** or **Use this description** where you want
 the correction. Studio protects changed or deleted blocks and images that moved to another
 position. **Cancel** clears both sets of choices.
-If someone also edited the outline, choose **Continue in private draft** and
-**Compare with latest draft** again. Your writing stays in this chapter. Saving
+If someone also edited the outline, **Continue in private draft** opens a new
+comparison without that placement. Your writing stays in this chapter. Saving
 updates only its private draft. To change where it appears, open the Book again
 and select the occurrence in the current table of contents.
 
@@ -394,12 +394,14 @@ When the result is unknown, keep this visit open and choose **Retry the same ope
 reuses the original command and key. Once it has a receipt it retries only the readback. You can
 copy your writing while the result is uncertain.
 
-If another session saved a change, choose **Compare with latest draft**. Check
+When a save conflicts with another session, the comparison opens above your writing. Check
 the chapter and the two version numbers. **Starting version** shows what you both
 started from. When you edited different paragraphs, the review proposes keeping
 both changes. If you edited the same paragraph or title differently, choose **My
 edits** or **Latest save** for each. On a phone the options appear one above the
-other. **Cancel** leaves your unsaved writing in place.
+other. You can keep typing below the comparison. This updates the comparison and clears
+prior choices. **Cancel** leaves your unsaved writing in place. Use **Compare with latest draft**
+to reopen the comparison or retry an interrupted read.
 
 **Apply to draft** brings the reviewed title and paragraphs into the editor together.
 Use **Undo** immediately to return to your previous writing and the conflict.
@@ -412,9 +414,9 @@ are exceeded, review the complete drafts. **Preview** shows the latest saved cop
 entire local title, text, licence and references. Your next save replaces the other
 edits unless you add them back first. The Book opening uses whole-version review.
 
-Before discarding unsaved text, use **Copy title and plain text** to preserve your wording.
-**Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
-licence or Subject references. Paste the copy somewhere safe before closing the editor.
+For a separate copy, expand **Copy my writing**. **Copy title and plain text** preserves the
+wording. **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded
+files, the licence or Subject references.
 
 After a chapter save conflict, **Edit latest draft** opens the current saved version of the same document.
 This also works for a new chapter once the first save has been acknowledged, even when another

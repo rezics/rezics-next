@@ -2,7 +2,7 @@
 
 [Current contract](../../../apps/web/src/studio/manuscript-contract.md#concurrent-chapter-edits)
 
-Use **Compare with latest draft** when a chapter save meets a newer draft. Read
+When a chapter save meets a newer draft, Studio opens a comparison. Read
 the changes from the version you started with. If two devices edited the same
 paragraph, choose a reading before applying the result. Revisit it in the editor
 and save separately.
