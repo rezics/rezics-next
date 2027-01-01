@@ -73,6 +73,7 @@ export function useCommunityWindow(
     region.state,
     region.request,
     region.state === 'ready' ? region.context : null,
+    region.state === 'ready' ? region.contentCursor : null,
     region.state === 'ready' ? region.reactionsAsOf : null,
     region.state === 'ready' ? region.entry : null,
     region.state === 'ready'
@@ -115,6 +116,7 @@ export function useCommunityWindow(
     locale,
     currentHref,
     reading.key,
+    reading.isCurrent,
     previewLimit,
   );
   if (following.region) {

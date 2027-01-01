@@ -633,6 +633,7 @@ export function bookShowcasePage(
     denyEditions?: boolean;
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
+    concealedFirstReviews?: boolean;
     withdrawEditionWork?: boolean;
     compareIsbn?: boolean;
     isbnCheck?: 'changed' | 'other' | 'multiple' | 'sparse';
@@ -836,13 +837,25 @@ export function bookShowcasePage(
         sparse || read.place !== GLOBAL
           ? []
           : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery, read.sort);
-      const page = windowOf(
-        matching,
-        read.limit,
-        node,
-        read.cursor,
-        `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${read.sort ?? ''}:${JSON.stringify(read.reviewQuery ?? {})}`,
-      );
+      const sparseReviews =
+        options.concealedFirstReviews &&
+        read.threadKind === 'review' &&
+        view === 'reviews' &&
+        !read.sort &&
+        !read.reviewQuery &&
+        read.place === GLOBAL;
+      // A continuation can arrive through either the composed page or its native list.
+      const scope = sparseReviews
+        ? `${id}:threads:review:false:${GLOBAL}::{}`
+        : `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${read.sort ?? ''}:${JSON.stringify(read.reviewQuery ?? {})}`;
+      const page =
+        sparseReviews && !read.cursor
+          ? {
+              rows: [],
+              count: { value: matching.length },
+              next: opaqueCursor(scope, 'reviews', 0),
+            }
+          : windowOf(matching, read.limit, sparseReviews ? 'reviews' : node, read.cursor, scope);
       reads[key] = {
         status: 200,
         body: {
@@ -947,6 +960,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         (target.view ?? 'overview') === 'overview',
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
+      concealedFirstReviews: visit.scenario === 'following-reviews',
       withdrawEditionWork:
         (visit.scenario === 'stale-edition-work' || visit.scenario === 'edition-isbn') &&
         target.subject === staleComparisonEdition.id,
@@ -1677,13 +1691,17 @@ export const routes: FakeRoute[] = [
               reviewQuery,
               sort,
             ).filter((row) => !following || row.authorId === harbourShowcaseReviewer.id);
-      const page = windowOf(
-        matching,
-        Number(query.get('limit') ?? 6),
-        kind === 'review' ? 'reviews' : 'threads',
-        query.get('cursor') ?? undefined,
-        `${match?.[1]}:threads:${kind}:${following}:${query.get('place') ?? GLOBAL}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`,
-      );
+      const scope = `${match?.[1]}:threads:${kind}:${following}:${place}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`;
+      const page =
+        following && selected.scenario === 'following-reviews' && !query.has('cursor')
+          ? { rows: [], next: opaqueCursor(scope, 'reviews', 0), count: { value: matching.length } }
+          : windowOf(
+              matching,
+              Number(query.get('limit') ?? 6),
+              kind === 'review' ? 'reviews' : 'threads',
+              query.get('cursor') ?? undefined,
+              scope,
+            );
       return {
         status: 200,
         ...communityThreadPage(

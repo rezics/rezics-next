@@ -485,6 +485,9 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
               authorization,
             }
           : undefined,
+        data.view === 'reviews' || data.view === 'discussion'
+          ? { kind: data.view === 'reviews' ? 'review' : 'discussion', node: data.node, authorization }
+          : undefined,
       );
       const [result, softwareCurrent] = await Promise.all([
         community,
