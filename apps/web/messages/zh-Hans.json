@@ -6793,6 +6793,7 @@
   "footprint_only_duration": "仅记时长",
   "footprint_platform": "平台",
   "footprint_process": "Launcher 进程运行时长",
+  "footprint_stale_provider": "此记录已更改或移除。上次确认的值为 {previous}。请先核对当前时长，再决定是否删除。",
   "footprint_provider_totals": "各平台报告的时长",
   "footprint_recent": "最近两周",
   "footprint_recorded_at": "记录于 {time}",

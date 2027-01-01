@@ -676,6 +676,11 @@ export function FootprintPage({
   useLayoutEffect(() => () => running.current?.abort(), []);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<'retryable' | 'rejected' | 'refresh' | null>(null);
+  const [superseded, setSuperseded] = useState<NonNullable<Loaded['providers']>['observations'][number]>();
+  const providerNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (superseded && !pending && !failure) providerNotice.current?.focus();
+  }, [superseded, pending, failure]);
   const corrected =
     !failure && correction
       ? data.page.entries.find((entry) => entry.id === correction.id && entry.revision > correction.previousRevision)
@@ -749,6 +754,7 @@ export function FootprintPage({
       if (request.signal.aborted) return;
       if (result.saved) {
         saved = true;
+        if (command.action === 'remove-provider' || command.action === 'put-provider') setSuperseded(undefined);
         if (locator) opener.current = null;
         setEditor(null);
         setIntent(null);
@@ -792,6 +798,12 @@ export function FootprintPage({
         if (request.signal.aborted) return;
         if (command.action === 'retire' || command.action === 'remove-provider')
           document.getElementById(provider ? 'footprint-providers' : 'footprint-timeline')?.focus();
+      } else if (command.action === 'remove-provider' && 'stale' in result && result.stale) {
+        setIntent(null);
+        setSuperseded(data.providers?.observations.find((item) => item.id === command.id));
+        await reload().catch(() => {
+          if (!request.signal.aborted) setFailure('refresh');
+        });
       } else {
         setFailure(result.retryable ? 'retryable' : 'rejected');
       }
@@ -1231,6 +1243,19 @@ export function FootprintPage({
           <h2 tabIndex={-1} id="footprint-providers" className="scroll-mt-24 text-xl font-semibold">
             {m.footprint_provider_totals()}
           </h2>
+          {superseded && superseded.targetId === address.targetId && (
+            <p role="alert" tabIndex={-1} ref={providerNotice} className="scroll-mt-24 text-sm wrap-anywhere">
+              {m.footprint_stale_provider({
+                previous: [
+                  providerLabels[superseded.provider],
+                  superseded.sourceAccount,
+                  superseded.externalTitle,
+                  duration(superseded.durationSeconds),
+                  timestamp(superseded.observedAt),
+                ].join(' · '),
+              })}
+            </p>
+          )}
           {!data.providers ? (
             <p role="status">{m.footprint_totals_unavailable()}</p>
           ) : !data.providers.observations.length ? (
@@ -1251,8 +1276,9 @@ export function FootprintPage({
                   </div>
                   {csrfToken && (
                     <DeleteRecord
+                      key={item.observedAt}
                       busy={browsingDisabled}
-                      onDelete={() => void apply({ action: 'remove-provider', id: item.id })}
+                      onDelete={() => void apply({ action: 'remove-provider', id: item.id, observedAt: item.observedAt })}
                     >
                       {providerLabels[item.provider]} · {item.sourceAccount} · {item.externalTitle} ·{' '}
                       {duration(item.durationSeconds)} ·{' '}

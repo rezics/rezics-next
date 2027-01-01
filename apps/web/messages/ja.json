@@ -6793,6 +6793,7 @@
   "footprint_only_duration": "利用時間のみ",
   "footprint_platform": "プラットフォーム",
   "footprint_process": "Launcher でのプロセス実行時間",
+  "footprint_stale_provider": "合計時間が変更または削除されました。前回確認したのは {previous} です。削除する前に現在の合計時間を確認してください。",
   "footprint_provider_totals": "プラットフォームが報告した合計時間",
   "footprint_recent": "直近 2 週間",
   "footprint_recorded_at": "記録日時 {time}",

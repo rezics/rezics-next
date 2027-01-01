@@ -6793,6 +6793,7 @@
   "footprint_only_duration": "Durée uniquement",
   "footprint_platform": "Plateforme",
   "footprint_process": "Temps d’exécution mesuré par Launcher",
+  "footprint_stale_provider": "Ce total a changé ou a été supprimé. Vous aviez vérifié {previous}. Consultez les totaux actuels avant de supprimer.",
   "footprint_provider_totals": "Totaux communiqués par les plateformes",
   "footprint_recent": "Deux dernières semaines",
   "footprint_recorded_at": "Enregistré le {time}",

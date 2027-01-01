@@ -186,10 +186,15 @@ writes use a structured `Idempotency-Key` header. Reads and failures are private
 | Remove a record at its current revision | `POST /v1/footprints/{id}:retire` |
 | Read recorded duration | `GET /v1/footprintTotals` |
 | Read or save provider totals | `GET` or `PUT /v1/footprintProviderTotals` |
-| Remove a provider total | `DELETE /v1/footprintProviderTotals/{id}` |
+| Remove the reviewed provider total | `DELETE /v1/footprintProviderTotals/{id}?observedAt={instant}` |
 | Preview one Steam app's lifetime duration | `POST /v1/footprintSteamPreview` |
 
 The timeline and recorded totals accept `targetId`, `deviceId`, `softwareId`, `platformId` and
 `progressSessionId` as exact filters on one entry. The timeline also accepts the inclusive `from` and exclusive
 `before` UTC instants. Totals accept an inclusive `fromDay` and exclusive `beforeDay` UTC calendar range.
 The timeline and provider totals each return up to twenty records per page.
+
+Provider imports only replace a live observation with a strictly later one. Delete and import undo
+must pass the exact returned observation time for each row, including it in the command identity.
+A missing or superseded observation returns 409. Refresh and compare before confirming a new removal.
+Restoring a retired observation remains conditional on its source slot being unoccupied.

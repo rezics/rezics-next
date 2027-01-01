@@ -6793,6 +6793,7 @@
   "footprint_only_duration": "Duration only",
   "footprint_platform": "Platform",
   "footprint_process": "Launcher process time",
+  "footprint_stale_provider": "This total changed or was removed. You reviewed {previous}. Check the current totals before deleting.",
   "footprint_provider_totals": "Platform-reported totals",
   "footprint_recent": "Two weeks",
   "footprint_recorded_at": "Recorded {time}",
