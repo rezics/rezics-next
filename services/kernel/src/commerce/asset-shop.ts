@@ -10,6 +10,7 @@ import type {
   AssetLicenseReader,
   AssetShopPort,
   ShopPage,
+  DeliverySource,
   ShopReceipt,
   ShopRequest,
   ShopCommand,
@@ -175,20 +176,30 @@ export function createAssetShopApplication(
     }
   }
 
-  async function items(tx: PoolClient, buyer?: string) {
+  async function items(tx: PoolClient, buyer?: string, sources?: Map<string, DeliverySource>) {
     const rows = await tx.query<Listing>(
       'SELECT offer_id,definition,revision,active,price::text,sale FROM commerce.test_asset_listing WHERE book_id=$1 AND offer_id=ANY($2::text[])',
       [bookId, [...approved.keys()]],
     );
     const owned = new Map<string, string>();
     if (buyer) {
-      const orders = await tx.query<{ offer_id: string; key: string; binding: string }>(
-        `SELECT offer_id,capture->>'key' AS key,capture->>'binding' AS binding FROM commerce.test_asset_order
+      const orders = await tx.query<Order>(
+        `SELECT * FROM commerce.test_asset_order
         WHERE book_id=$1 AND buyer_id=$2 AND offer_id=ANY($3::text[]) AND refunded<gross`,
         [bookId, buyer, [...approved.keys()]],
       );
-      for (const row of orders.rows) owned.set(row.offer_id, row.binding === binding ? row.key : '');
-      await subscriptions.holdings(tx, buyer, owned);
+      for (const row of orders.rows) {
+        const valid = mayDownload(row);
+        owned.set(row.offer_id, valid ? row.capture.key : 'unavailable');
+        if (valid)
+          sources?.set(row.offer_id, {
+            kind: 'order',
+            orderId: row.order_id,
+            status: row.settlement ? 'settled' : 'held',
+            transactionId: row.charge_tx,
+          });
+      }
+      await subscriptions.holdings(tx, buyer, owned, sources);
     }
     return listedItems(inventory, rows.rows, owned);
   }
@@ -417,9 +428,19 @@ export function createAssetShopApplication(
       const account = request.accountId;
       return transact(request, seller, false, async (tx) => {
         const rows = await orderWindow(tx, account, seller, before);
-        const offers = [...(await items(tx, seller ? undefined : account)).values()].flatMap(({ offer, creators }) =>
-          (seller ? creators[0]!.accountId === account : offer.active || offer.owned) ? [offer] : [],
-        );
+        // Receipt pagination never determines which exact rights can still deliver a file.
+        const sources = new Map<string, DeliverySource>();
+        const catalogue = await items(tx, seller ? undefined : account, seller ? undefined : sources);
+        const offers: ShopPage['offers'] = [];
+        for (const { offer, creators } of catalogue.values()) {
+          if (seller) {
+            if (creators[0]!.accountId === account) offers.push(offer);
+            continue;
+          }
+          const delivery = sources.get(offer.id);
+          if (delivery) offers.push({ ...offer, delivery });
+          else if (offer.active || offer.owned) offers.push(offer);
+        }
         if (rows.rows.some((row) => row.capture.assetId !== assetId)) throw new ProblemError('dependency_unavailable');
         return {
           offers,

@@ -174,7 +174,26 @@ export function assetShopSchemas() {
   return memoizedValue(assetShopSchemas, () => {
     const inventorySchema = assetInventorySchema();
     const sale = t.Union([saleWindow, t.Null()]);
-    const offer = t.Object({ ...terms, stamp: hash, active: t.Boolean(), owned: t.Boolean(), sale }, closed);
+    const delivery = t.Union([
+      t.Object(
+        {
+          kind: t.Literal('order'),
+          orderId: subject,
+          status: t.Union([t.Literal('held'), t.Literal('settled')]),
+          transactionId: t.String(),
+        },
+        closed,
+      ),
+      t.Object({ kind: t.Literal('claim'), subscriptionId: subject, transactionId: t.String() }, closed),
+      t.Object(
+        { kind: t.Literal('period'), subscriptionId: subject, transactionId: t.String(), endsAt: t.String() },
+        closed,
+      ),
+    ]);
+    const offer = t.Object(
+      { ...terms, stamp: hash, active: t.Boolean(), owned: t.Boolean(), sale, delivery: t.Optional(delivery) },
+      closed,
+    );
     const cart = t.Object(
       { ids: t.Array(id, { minItems: 1, maxItems: 8, uniqueItems: true }), code: t.Optional(promotionCode) },
       closed,
@@ -240,6 +259,7 @@ export function assetShopSchemas() {
         {
           kind: t.Literal('submit'),
           submissionId,
+          replaces: t.Optional(submissionId),
           proposal: approved,
           expectedAssetId: inventorySchema.properties.assetId,
           expectedFeeBps: inventorySchema.properties.feeBps,
@@ -271,6 +291,8 @@ export function assetShopSchemas() {
         files: t.Array(t.Object({ sha256: hash, received: minor }, closed)),
         ready: t.Boolean(),
         withdrawn: t.Boolean(),
+        replaces: t.Optional(submissionId),
+        review: t.Optional(t.Object({ at: t.String(), changes: t.Union([t.String(), t.Null()]) }, closed)),
       },
       closed,
     );
@@ -293,7 +315,8 @@ export function assetShopSchemas() {
 }
 type ShopSchemas = ReturnType<typeof assetShopSchemas>;
 export type ShopPage = Static<ShopSchemas['shopPage']>;
-export type ShopOffer = ShopPage['offers'][number];
+export type DeliverySource = NonNullable<ShopPage['offers'][number]['delivery']>;
+export type ShopOffer = Omit<ShopPage['offers'][number], 'delivery'>;
 export type SubscriptionPage = Static<ShopSchemas['subscriptionPage']>;
 export type SubmissionCommand = Static<ShopSchemas['submissionCommand']>;
 export type SubmissionView = Static<ShopSchemas['submissionView']>;

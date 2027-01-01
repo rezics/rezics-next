@@ -6,6 +6,7 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAssetShop } from '../../src/composition/asset-shop.ts';
 import { periodEnds } from '../../src/commerce/subscription-period.ts';
 import { readAssetShopConfig } from '../../src/composition/asset-shop.ts';
+import { requestAssetChanges, reviewPage } from '../../src/commerce/asset-review.ts';
 import { prepareStock } from '../../scripts/asset-shop-catalogue.ts';
 import { assetSaleFixture } from '../economy/fixtures/asset-sale-native.ts';
 
@@ -80,7 +81,7 @@ test('a cancelled membership keeps its paid time and permanent claim while later
   const receipt = await shop.commit(buyer(), 'buy', enroll);
   expect(await shop.commit(buyer(), 'buy', enroll)).toEqual(receipt);
   await expect(shop.commit(buyer(), 'buy-again', enroll)).rejects.toMatchObject({ code: 'conflict' });
-  const { subscriptionId, revision, contents } = (await shop.subscriptions(buyer())).subscriptions[0]!;
+  const { subscriptionId, revision, contents, transactionId } = (await shop.subscriptions(buyer())).subscriptions[0]!;
   const file = (offerId: string) => ({
     subscriptionId,
     offerId,
@@ -110,9 +111,19 @@ test('a cancelled membership keeps its paid time and permanent claim while later
     renewing: false,
     remainingClaims: 0,
   });
+  const access = async (id: string) => (await shop.page(buyer(), false)).offers.find((offer) => offer.id === id);
+  expect(await access('quay-locale')).toMatchObject({
+    owned: false,
+    delivery: { kind: 'period', subscriptionId, transactionId },
+  });
   const locale = file('quay-locale');
   expect((await shop.benefit(buyer(), locale)).sha256).toBe(locale.sha256);
   await makeDue(bookId, subscriptionId);
+  expect(await access('quay-chime')).toMatchObject({
+    owned: true,
+    delivery: { kind: 'claim', subscriptionId, transactionId },
+  });
+  expect((await access('quay-locale'))?.delivery).toBeUndefined();
   await expect(shop.benefit(buyer(), locale)).rejects.toMatchObject({ code: 'not_found' });
   expect((await shop.benefit(buyer(), file('quay-chime'))).size).toBeGreaterThan(0);
   expect((await shop.quote(buyer(), ['festival-kit'])).total).toBe('320');
@@ -225,8 +236,14 @@ test('the buyer receives only the discounted payment back and a returned item do
   ).rejects.toThrow();
   await shop.commit(buyer(), 'refund', { kind: 'refund', orderId, revision });
   expect(await balance()).toMatchObject({ value: { available: '748' } });
-  expect((await shop.quote(buyer(), ids)).total).toBe('120');
+  const replacement = await shop.quote(buyer(), ids);
+  expect(replacement.total).toBe('120');
+  expect(replacement.lines.filter((line) => !line.owned)).toMatchObject([{ id: 'quay-locale', units: '120' }]);
   await expect(shop.quote(buyer(), ids, code)).rejects.toMatchObject({ code: 'conflict' });
+  const restored = await shop.commit(buyer(), 'restore', { ids, quote: replacement.quote, acceptTerms: true });
+  expect(restored.orders).toHaveLength(1);
+  expect((await shop.quote(buyer(), ids)).total).toBe('0');
+  expect(await balance()).toMatchObject({ value: { available: '628' } });
 });
 
 test('changing a listing schedule invalidates the discounted review even when list price is unchanged', async () => {
@@ -280,6 +297,41 @@ test('partner consent requires the same proposal and upload retries cannot mutat
     code: 'conflict',
   });
   expect((await shop.publish(other(), { kind: 'consent', submissionId, stamp })).ready).toBeTrue();
+  // Other sellers' incomplete submissions can fill an entire operator window.
+  await pool.query(
+    `INSERT INTO commerce.test_asset_submission(book_id,submission_id,owner_id,proposal,stamp,creators,accepted,capacity)
+     SELECT book_id,gen_random_uuid(),owner,proposal,stamp,ARRAY[owner],ARRAY[owner],capacity
+     FROM commerce.test_asset_submission CROSS JOIN (
+       SELECT ('01a10000-0000-7000-8000-' || lpad(n::text,12,'0'))::uuid AS owner FROM generate_series(1,101) n
+     ) owners
+     WHERE book_id=$1 AND submission_id=$2`,
+    [bookId, submissionId],
+  );
+  const drafts = await reviewPage(pool, bookId, 'incomplete');
+  expect(drafts.submissions).toHaveLength(100);
+  expect((await reviewPage(pool, bookId, 'incomplete', drafts.next)).submissions).toHaveLength(1);
+  const ready = await reviewPage(pool, bookId, 'ready');
+  expect(ready.submissions.map((row) => row.submission_id)).toEqual([submissionId]);
+  await requestAssetChanges(pool, bookId, submissionId, stamp, 'Correct the credit line.');
+  expect((await reviewPage(pool, bookId, 'ready')).submissions).toEqual([]);
+  expect((await shop.submissions(other())).submissions[0]).toMatchObject({
+    ready: false,
+    review: { changes: 'Correct the credit line.' },
+  });
+  await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
+  const revised = {
+    ...command,
+    submissionId: crypto.randomUUID(),
+    replaces: submissionId,
+    proposal: { ...proposal, title: 'Corrected credits' },
+  };
+  const second = await shop.publish(seller(), revised);
+  expect(second.replaces).toBe(submissionId);
+  expect(second.accepted).toEqual([seller().accountId]);
+  await expect(shop.publish(seller(), { ...revised, submissionId: crypto.randomUUID() })).rejects.toMatchObject({
+    code: 'conflict',
+  });
+  await shop.publish(seller(), { kind: 'withdraw', submissionId: second.submissionId, stamp: second.stamp });
   await shop.publish(seller(), { kind: 'withdraw', submissionId, stamp });
   expect((await shop.submissions(other())).submissions).toEqual([]);
   expect(
@@ -292,6 +344,32 @@ test('partner consent requires the same proposal and upload retries cannot mutat
   ).toEqual([{ body: bytes }]);
   await expect(shop.publish(seller(), command)).rejects.toMatchObject({ code: 'not_found' });
   await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
+});
+
+test('a buyer can recover an older delivery even with a page full of refunds', async () => {
+  const { shop, buyer, seller, other } = await fixture();
+  const buy = async (key: string, id: string) => {
+    const ids = [id];
+    const { quote } = await shop.quote(buyer(), ids);
+    return (await shop.commit(buyer(), key, { ids, quote, acceptTerms: true })).orders[0]!;
+  };
+  const orderId = await buy('original', 'quay-chime');
+  const charge = (await shop.page(buyer(), false)).orders[0]!.transactions[0];
+  for (let index = 0; index < 12; index++) {
+    const returned = await buy('repeat-' + index, 'quay-locale');
+    await shop.commit(buyer(), 'return-' + index, { kind: 'refund', orderId: returned, revision: 1 });
+  }
+  const page = await shop.page(buyer(), false);
+  expect(page.orders.some((row) => row.orderId === orderId)).toBe(false);
+  expect(page.offers.find((row) => row.id === 'quay-chime')!.delivery).toEqual({
+    kind: 'order',
+    status: 'held',
+    orderId,
+    transactionId: charge,
+  });
+  expect(page.offers.find((row) => row.id === 'quay-locale')!.delivery).toBeUndefined();
+  expect((await shop.page(seller(), true)).offers.some((row) => row.delivery)).toBe(false);
+  expect((await shop.page(other(), false)).offers.some((row) => row.delivery)).toBe(false);
 });
 
 test('delisting preserves delivery, a partial credit preserves the original terms and a full return stops the next chunk', async () => {

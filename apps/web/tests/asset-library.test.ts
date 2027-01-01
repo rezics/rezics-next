@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { walletSearch } from '../src/economy/address';
 import { LibraryOfferList } from '../src/economy/library-offer-list';
 import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf';
 
@@ -57,6 +58,27 @@ test('offer previews keep exact editions, half-open sale windows, and independen
     { id: 'earlier', subject: 'previous', owned: true, reduced: null },
   ]);
   expect(libraryOffers([{ ...offer, active: false }], ['version'], startsAt)).toEqual([]);
+});
+
+test('product-level wishes retain the exact licence and version in both Wallet links', () => {
+  const targetId = '0196621e-b989-7791-890b-bc815c421abc';
+  const studio = {
+    ...offer,
+    id: 'studio',
+    targetId,
+    license: { ...offer.license, name: 'Studio' },
+    stamp: 'b'.repeat(64),
+  };
+  const rows = libraryOffers([{ ...offer, targetId }, studio], ['base'], startsAt);
+  const page = { assetId: 'TEST-CREDIT', scale: 2, rows };
+  const html = renderToStaticMarkup(createElement(LibraryOfferList, { locale: 'de', page }));
+  const selections = [...html.matchAll(/href="([^"]+)"/g)].map(([, url]) =>
+    walletSearch(Object.fromEntries(new URL(url!.replaceAll('&amp;', '&'), 'https://example.test').searchParams)),
+  );
+  expect(selections).toEqual([
+    { shopSubject: targetId, shopOffer: offer.id, shopStamp: offer.stamp },
+    { shopSubject: targetId, shopOffer: studio.id, shopStamp: studio.stamp },
+  ]);
 });
 
 test('a label offer shows list and sale prices in the selected Wallet units', () => {

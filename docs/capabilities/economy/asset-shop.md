@@ -40,6 +40,13 @@ settle for a combined 300. The sample fee takes 30 and the 70/30 creator split p
 The buyer has 700. Each prerequisite has its own terms and refund decision. The refunded sound loses
 download access even though the separate kit order remains valid.
 
+The refund confirmation and returned receipt link back to affected owned offers in the current
+catalogue. Select **Check requirements** on the retained kit to quote it again. Existing licences
+stay at zero and shared dependencies appear once. A previous promotion can be exhausted. For
+example, the locale in a 360-unit kit with a 10% discount refunds 108 and costs 120 to replace at
+list price. The buyer must accept fresh terms before checkout. A zero total needs no purchase.
+This checks licences only. It makes no claim about installed files or whether a game can start.
+
 ### Try a creator submission and two discounts
 
 From `services/kernel`, run the campaign variant in another new directory.
@@ -123,7 +130,9 @@ only the actions needed by the caller.
 Admitted buyers can follow a global Catalogue Subject into Wallet. The
 `shopSubject` query matches the exact product or target UUID. A shared title or file is
 insufficient. Configure approved offers with actual Subject IDs to see those matches. Inventory
-stays private and the link does not place an order.
+stays private and the link does not place an order. A Library offer link also carries the exact
+target, `shopOffer` and `shopStamp`. Wallet checks that target and offer against its fresh buyer
+read. A changed stamp calls for a new review. Other licences appear only on explicit comparison.
 
 | Job | Actions |
 | --- | --- |
@@ -166,20 +175,33 @@ integer amounts, shares and evidence.
    beneficiary reviews the usage terms, participants, shares, initial price, fee and the primary
    seller's discretion to change pricing. Each collaborator consents to that stamp. A ready draft
    has all bytes and approvals. The operator still verifies the bytes and authority to sell.
-3. From `services/kernel` on the configured development host, list up to 100 recent proposals.
+3. From `services/kernel` on the configured development host, list up to 100 ready proposals by stable submission ID.
    Review the selected ID, creator identities, dependencies, licenses, release and destination.
    Export to a new private path and inspect its contents before enabling it.
 
 ```sh
 bun scripts/asset-shop-review.ts
+bun scripts/asset-shop-review.ts --queue ready --after "$NEXT"
+bun scripts/asset-shop-review.ts --queue incomplete
+bun scripts/asset-shop-review.ts --queue changes
+bun scripts/asset-shop-review.ts --queue approved
+bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --changes "Include the attribution line."
 bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --output "$NEW_STOCK"
 ```
+
+Each queue has its own continuation. Reuse its `next` with the same queue until null.
+Restart the scan for newly eligible IDs. Change requests are visible to all creators. Use one
+short, non-sensitive reason. A reviewed submission cannot receive uploads or change decisions.
+In Wallet, choose **Prepare a revision** on the returned proposal. Verify the carried fields,
+select the files again and collect new consent. A fresh proposal links to its predecessor
+and consumes its own quota. Only one open replacement can refer to a given predecessor.
 
 The exporter verifies all consents, lengths and file digests. It copies the current stock and adds
 one **inactive** offer. Point `KERNEL_TEST_ASSET_SHOP` at the reviewed directory, restart the host
 and let the primary seller activate the listing. Approve the next submission against that current
-stock. The owner can withdraw a draft to discard its upload. Already exported copies and orders
-are independent. Disable a listing separately to stop new purchases.
+stock. Withdrawal closes the draft to uploads and review and frees the seller's open proposal quota.
+The test store retains the staged bytes with no automatic deletion date. Use synthetic material.
+Previously exported stock and orders stay independent. Disable a listing separately to stop new purchases.
 
 ### Keep inventory available
 
@@ -259,7 +281,14 @@ In **Subscriptions**, read the start and end with the period status. A release m
 **Kept after expiry** has its own claim. **Paid period only** describes that plan's
 coverage of the release. Neither label determines whether a file can be delivered now.
 
-**Open listings** shows matching orders from the loaded page. Compare each order's
+**Open listings** resolves current delivery separately from order and subscription history.
+Each buyer offer can identify the current held or settled order, a retained claim with its original
+period payment, or temporary access and its end time, in that order of preference. A temporary
+benefit permits delivery until expiry. A permanent licence is still separately priced. A source
+reference only locates the payment and file request. Each chunk still requires current admission,
+an exact licence match and an active right. No seller response includes buyer delivery references.
+
+The listing also shows matching orders from the loaded page. Compare each order's
 status, date, reference and captured terms with the current offer. Closing the disclosure
 keeps the listing search and selections in place. **My purchases** also finds orders
 by title, version, licence, file, offer code, catalogue reference, order or transaction ID.

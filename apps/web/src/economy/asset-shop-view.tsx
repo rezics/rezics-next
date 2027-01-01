@@ -20,7 +20,7 @@ import {
 import { assetAmount } from './amount';
 import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ShopOffers } from './asset-shop-offers';
-import { MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
+import { DeliverySource, MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
 import { ShopSubscriptions } from './asset-shop-subscriptions';
 import { EconomyLink, EconomyNotice, EconomySection } from './frame';
@@ -143,6 +143,8 @@ export function AssetShop({
   AccountPicker,
   admission,
   shopSubject,
+  shopOffer,
+  shopStamp,
   subject,
   locale,
   request,
@@ -151,6 +153,8 @@ export function AssetShop({
 }: ShopCreatorPicker & {
   admission: ShopAdmission;
   shopSubject: string | undefined;
+  shopOffer?: string | undefined;
+  shopStamp?: string | undefined;
   subject: string;
   locale: string;
   request: (request: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
@@ -446,6 +450,7 @@ export function AssetShop({
                         <ShopReceipt
                           key={order.orderId + ':' + order.revision + ':' + order.downloadable}
                           order={order}
+                          offers={page.offers}
                           peers={receiptIds}
                           locale={locale}
                           asset={page.assetId}
@@ -475,9 +480,20 @@ export function AssetShop({
                   key={view + ':' + page.offers.map((offer) => offer.stamp + offer.owned).join(',')}
                   page={page}
                   orderHistory={(offer) => (
-                    <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                    <>
+                      <DeliverySource
+                        page={page}
+                        offer={offer}
+                        locale={locale}
+                        admission={admission}
+                        download={download}
+                      />
+                      <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                    </>
                   )}
                   shopSubject={selling ? undefined : shopSubject}
+                  shopOffer={selling ? undefined : shopOffer}
+                  shopStamp={selling ? undefined : shopStamp}
                   locale={locale}
                   seller={selling}
                   canEdit={!retained && (selling ? admission.listing : admission.buy)}

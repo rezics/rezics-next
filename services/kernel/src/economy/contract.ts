@@ -34,6 +34,7 @@ export type WalletBalancePage = Readonly<{ balances: WalletBalance[]; next: stri
 export const WALLET_BALANCE_PAGE_LIMIT = 100;
 
 export type InventoryItem = Readonly<{
+  transfers?: { generation: string; received: boolean; decidedAt: string }[];
   itemId: string;
   definitionId: string;
   generation: string;
@@ -49,7 +50,7 @@ type InventoryRequest = EconomyPageRequest & Readonly<{ deadline: number }>;
 export interface EconomyInventoryPort {
   readonly bookId: string;
   readonly itemHomeId?: string;
-  listItems(input: InventoryRequest): Promise<EconomyResult<InventoryItemPage>>;
+  listItems(input: InventoryRequest & { itemId?: string }): Promise<EconomyResult<InventoryItemPage>>;
   listBalances(input: InventoryRequest): Promise<EconomyResult<WalletBalancePage>>;
 }
 

@@ -10,7 +10,7 @@ import { ItemIdentity } from './item-identity';
 import { m } from '../paraglide/messages.js';
 import { economyHref, type InventorySearch } from './address';
 import { formatEconomyAmount } from './amount';
-import { EconomyDirectory, EconomyLink, EconomyNotice, EconomyPreviewContext, PageMoves } from './frame';
+import { EconomyDirectory, EconomyTime, EconomyLink, EconomyNotice, EconomyPreviewContext, PageMoves } from './frame';
 import type { EconomyAdmission, InventoryViewData } from './native';
 
 export type HeldItem = Extract<InventoryViewData['items'], { kind: 'ready' }>['value']['items'][number];
@@ -187,6 +187,35 @@ export function InventoryCopies({
                   <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                   {status()}
                 </p>
+                {item.transfers && (
+                  <div className="space-y-1 pt-1 text-sm">
+                    <p>
+                      {m.economy_auction_generation()} · {item.generation}
+                    </p>
+                    {!!item.transfers.length && (
+                      <>
+                        <p className="font-medium">{m.economy_inventory_recent()}</p>
+                        <ul>
+                          {item.transfers.map((transfer) => {
+                            const time = new Date(Number(transfer.decidedAt));
+                            return (
+                              <li key={transfer.generation}>
+                                {transfer.received ? m.economy_inventory_received() : m.economy_inventory_sent()} ·{' '}
+                                {transfer.generation}
+                                {Number.isFinite(time.getTime()) && (
+                                  <>
+                                    {' '}
+                                    · <EconomyTime locale={locale} time={time.toISOString()} />
+                                  </>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
               {inspecting ? (
                 <Button
@@ -305,7 +334,11 @@ function QuantityRow({ row, locale, wallet }: { row: Quantity; locale: string; w
 }
 
 export function InventoryView({ data, search, locale, admission, retry, canSubmit }: View) {
-  function directory(name: keyof InventorySearch, title: string, rows: ReactNode) {
+  const lookup = useId();
+  const directoryHref =
+    economyHref(locale, { kind: 'inventory', search: search.balances ? { balances: search.balances } : {} }) +
+    '#inventory-items';
+  function directory(name: 'items' | 'balances', title: string, rows: ReactNode) {
     const result = data[name];
     if (!result) return null;
     const { [name]: cursor, ...first } = search;
@@ -368,24 +401,55 @@ export function InventoryView({ data, search, locale, admission, retry, canSubmi
         {directory(
           'items',
           m.economy_inventory_items(),
-          items && items.length ? (
-            <InventoryCopies
-              items={items}
-              locale={locale}
-              actions={(item, peers) => (
-                <ItemActions
-                  item={item}
-                  peers={peers}
-                  cursor={search.items}
-                  locale={locale}
-                  admission={admission}
-                  canSubmit={canSubmit}
+          <>
+            <form
+              className="flex flex-wrap items-end gap-2 py-2"
+              method="get"
+              action={economyHref(locale, { kind: 'inventory', search: {} }) + '#inventory-items'}
+            >
+              {search.balances && <input type="hidden" name="balances" value={search.balances} />}
+              <div className="flex-auto min-w-0 space-y-1">
+                <FieldLabel htmlFor={lookup}>{m.economy_owned_item_id()}</FieldLabel>
+                <Input
+                  key={search.item}
+                  id={lookup}
+                  name="item"
+                  type="search"
+                  required
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={64}
+                  pattern={'[A-Za-z0-9][A-Za-z0-9._:\\-]*'}
+                  defaultValue={search.item ?? ''}
                 />
-              )}
-            />
-          ) : (
-            <p className="py-4 text-muted-foreground">{m.economy_inventory_no_items()}</p>
-          ),
+              </div>
+              <Button type="submit" size="sm" className="ui-control-sm" variant="outline">
+                {m.search_submit()}
+              </Button>
+            </form>
+            {search.item && <EconomyLink href={directoryHref}>{m.refinement_clear()}</EconomyLink>}
+            {items && items.length ? (
+              <InventoryCopies
+                items={items}
+                locale={locale}
+                actions={(item, peers) => (
+                  <ItemActions
+                    item={item}
+                    peers={peers}
+                    cursor={search.items}
+                    locale={locale}
+                    admission={admission}
+                    canSubmit={canSubmit}
+                  />
+                )}
+              />
+            ) : (
+              <p role="status" className="py-4 text-muted-foreground">
+                {search.item ? m.economy_inventory_missing() : m.economy_inventory_no_items()}
+              </p>
+            )}
+          </>,
         )}
         {directory(
           'balances',

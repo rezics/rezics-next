@@ -38,6 +38,19 @@ function inventoryQuery() {
 const next = t.Union([cursor, t.Null()]);
 const item = t.Object(
   {
+    transfers: t.Optional(
+      t.Array(
+        t.Object(
+          {
+            generation: t.String({ maxLength: 19, pattern: '^[1-9][0-9]*$' }),
+            received: t.Boolean(),
+            decidedAt: t.String({ maxLength: 19, pattern: '^[0-9]+$' }),
+          },
+          closed,
+        ),
+        { maxItems: 8 },
+      ),
+    ),
     itemId: t.String({ minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*$' }),
     definitionId: t.String({ minLength: 1, maxLength: 297 }),
     generation: t.String({ maxLength: 19, pattern: '^[1-9][0-9]*$' }),
@@ -121,7 +134,7 @@ async function page<Page extends { next: string | null }>(
 }
 
 export function inventoryItemRoutes(app: ReturnType<typeof createApp>, deps: Dependencies) {
-  const query = inventoryQuery();
+  const query = t.Object({ ...inventoryQuery().properties, itemId: t.Optional(item.properties.itemId) }, closed);
   return app.get(
     itemsPath,
     {
@@ -134,7 +147,9 @@ export function inventoryItemRoutes(app: ReturnType<typeof createApp>, deps: Dep
     },
     async (ctx) => {
       ctx.set.headers['cache-control'] = 'private, no-store';
-      return page(deps, ctx, itemsPath, (port, request) => port.listItems(request));
+      const { itemId, cursor } = ctx.query;
+      if (itemId && cursor) throw new ProblemError('invalid_request');
+      return page(deps, ctx, itemsPath, (port, request) => port.listItems(itemId ? { ...request, itemId } : request));
     },
   );
 }

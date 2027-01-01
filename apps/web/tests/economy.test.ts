@@ -75,6 +75,10 @@ test('Inventory isolates page failures but removes both directories on a revoked
     listingId: null,
     release: null,
   };
+  expect(inventorySearch({ item: 'copy.2', items: 'old', balances: 'units', accountId: other })).toEqual({
+    item: 'copy.2',
+    balances: 'units',
+  });
   const search = inventorySearch({ items: 'copy +/&', balances: 'units', accountId: other });
   expect(economyHref('en', { kind: 'inventory', search })).toBe(
     '/en/economy/inventory?balances=units&items=copy+%2B%2F%26',

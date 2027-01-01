@@ -1265,6 +1265,16 @@ CREATE TABLE commerce.test_asset_submission (
     received bigint DEFAULT 0 NOT NULL,
     withdrawn boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    reviewed_at timestamp with time zone,
+    review_note text,
+    replaces_id uuid,
+    review_queue text GENERATED ALWAYS AS (
+      CASE WHEN review_note IS NOT NULL THEN 'changes'
+           WHEN reviewed_at IS NOT NULL THEN 'approved'
+           WHEN received=capacity AND accepted @> creators THEN 'ready'
+           ELSE 'incomplete' END
+    ) STORED,
+    CONSTRAINT test_asset_submission_review CHECK (review_note IS NULL OR (reviewed_at IS NOT NULL AND length(review_note) BETWEEN 1 AND 1000)),
     CONSTRAINT test_asset_submission_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
     CONSTRAINT test_asset_submission_capacity_check CHECK ((capacity > 0)),
     CONSTRAINT test_asset_submission_check CHECK ((received BETWEEN 0 AND capacity)),
@@ -1519,6 +1529,10 @@ CREATE UNIQUE INDEX test_asset_current ON commerce.test_asset_order (book_id, bu
 CREATE INDEX test_asset_purchases ON commerce.test_asset_order (book_id, buyer_id, order_id);
 
 CREATE INDEX test_asset_sales ON commerce.test_asset_order (book_id, seller_id, order_id);
+
+CREATE INDEX test_asset_submission_queue ON commerce.test_asset_submission (book_id, review_queue, submission_id) WHERE NOT withdrawn;
+
+CREATE UNIQUE INDEX test_asset_submission_revision ON commerce.test_asset_submission (book_id, replaces_id) WHERE replaces_id IS NOT NULL AND NOT withdrawn;
 
 CREATE INDEX test_asset_submission_creators ON commerce.test_asset_submission USING gin (creators);
 

@@ -28,7 +28,10 @@ Choose up to eight distinct root offers by repeating `--id`. In the sample inven
 kit also requires `quay-locale` and `quay-chime`. Read `review` for every resolved line, including
 prerequisites. Match the exact release, usage terms, seat count, files and prices to the request.
 Review any dependency cycles. Each distinct offer already owned costs zero. If the entire total
-is zero, use `orders` to find the existing purchases. Otherwise confirm the total in the given
+is zero, look up each `offers[].delivery` in `browse`, independent of the loaded order page.
+Use the source's `orderId` for an order, or `subscriptionId` and the exact offer ID for a retained
+claim or temporary period. Inspect `transactionId` for the payment. Period-only access ends at
+`endsAt` and does not cover the price of a permanent licence. Otherwise confirm the total in the given
 `assetId` and obtain approval of all terms before passing `--accept`.
 
 At the sample prices a new buyer sees 400 units in total (200 + 120 + 80). The studio offer
@@ -168,6 +171,11 @@ Inspect `ownShare` for the seller's part of the proceeds and `transactions` for 
 
 ## Submit and sign a release
 
+A review with `changes` gives the reason for revision. Read this as plain text. Submit a fresh
+proposal with `--replaces "$PREVIOUS_SUBMISSION"` and a new submission ID. Upload and collect
+consent on that new ID. An approved export has a review time and null changes. It still needs
+separate listing activation on the host.
+
 Use `sales` to read the settlement unit and fee in basis points. Choose a new submission UUIDv4.
 Prepare a private JSON file up to 64 KiB using the [approved offer shape](../../services/kernel/src/commerce/asset-shop-contract.ts).
 The [campaign demo](../../docs/capabilities/economy/asset-shop.md#try-a-creator-submission-and-two-discounts) includes an
@@ -194,7 +202,9 @@ bun --no-env-file examples/assets/shop.ts consent --submission "$UUID" --stamp "
 ```
 
 These commands use the submission ID, stamp and upload offsets for retries. The owner can run
-`withdraw --submission "$UUID" --stamp "$STAMP" --accept` to remove staged bytes. A new version
+`withdraw --submission "$UUID" --stamp "$STAMP" --accept` to stop uploads and review. Withdrawal frees the open
+proposal quota. The test shop keeps staged bytes with no automatic deletion date. Existing exported
+stock, listings and orders stay unchanged. A new version
 needs a new offer ID. When `ready` is true, follow the [operator review](../../docs/capabilities/economy/asset-shop.md#review-a-creator-proposal)
 and use `listing` to activate the approved offer.
 

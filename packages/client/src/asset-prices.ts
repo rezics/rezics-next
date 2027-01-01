@@ -20,6 +20,9 @@ export function libraryOffers(offers: ShopPage['offers'], subjects: readonly str
     return [
       {
         id: offer.id,
+        stamp: offer.stamp,
+        productId: offer.productId,
+        targetId: offer.targetId,
         subject: matching ?? offer.targetId,
         title: offer.title,
         version: offer.version,

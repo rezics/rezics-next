@@ -1,5 +1,7 @@
 export type WalletSearch = {
   shopSubject?: string;
+  shopOffer?: string;
+  shopStamp?: string;
   usage?: string;
   asset?: string;
   after?: string;
@@ -28,7 +30,7 @@ export type MarketSearch = {
   auctionOffers?: string;
   auctionReceipts?: string;
 };
-export type InventorySearch = { items?: string; balances?: string };
+export type InventorySearch = { item?: string; items?: string; balances?: string };
 export type EconomyDestination =
   | { kind: 'giveaways'; search: GiveawaySearch }
   | { kind: 'inventory'; search: InventorySearch }
@@ -83,19 +85,25 @@ function cursor(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096;
 }
 
-export function inventorySearch({ items, balances }: Record<string, unknown>): InventorySearch {
+export function inventorySearch({ items, balances, item }: Record<string, unknown>): InventorySearch {
   return {
-    ...(cursor(items) ? { items } : {}),
+    ...(isNativeEconomyId(item) ? { item } : cursor(items) ? { items } : {}),
     ...(cursor(balances) ? { balances } : {}),
   };
 }
 
 export function walletSearch(value: Record<string, unknown>): WalletSearch {
-  const { asset, after, before, operation, transaction, intent, shopSubject } = value;
+  const { asset, after, before, operation, transaction, intent, shopSubject, shopOffer, shopStamp } = value;
   const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
     ...(cursor(value.usage) ? { usage: value.usage } : {}),
     ...(isShopSubject(shopSubject) ? { shopSubject } : {}),
+    ...(isShopSubject(shopSubject) &&
+    typeof shopOffer === 'string' &&
+    /^[a-z0-9][a-z0-9._-]{0,63}$/.test(shopOffer) &&
+    isMarketId(shopStamp)
+      ? { shopOffer, shopStamp }
+      : {}),
     ...(walletAsset ? { asset: walletAsset } : {}),
     ...(isNativeEconomyId(after) ? { after } : {}),
     ...(isPositiveUnits(before) ? { before } : {}),

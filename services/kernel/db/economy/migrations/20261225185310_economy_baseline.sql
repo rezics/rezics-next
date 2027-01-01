@@ -993,6 +993,8 @@ CREATE UNIQUE INDEX market_item_release_decision ON economy.market_item (home_id
 
 CREATE INDEX market_listing_open_expiry_idx ON economy.market_listing (book_id, item_home_id, (((payload #>> '{expiresAt,$marketInteger}'::text[]))::bigint), listing_id) WHERE ((payload ->> 'status'::text) = 'open'::text);
 
+CREATE UNIQUE INDEX market_delivered_generation ON economy.market_item_listing (home_id, item_id, generation) WHERE phase='delivered';
+
 CREATE UNIQUE INDEX market_one_active_item_listing ON economy.market_item_listing (home_id, item_id) WHERE (phase = ANY (ARRAY['reserved'::text, 'prepared'::text, 'fenced'::text]));
 
 CREATE INDEX market_repair_ready_idx ON economy.market_repair_request (book_id, node, item_home_id, available_at, transaction_id) WHERE (finished_at IS NULL);
