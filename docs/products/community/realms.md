@@ -330,6 +330,11 @@ after creating the invitation and share it privately with that person. A hidden 
 requires this link even when it has a custom address. Revoke a pending invitation if
 you chose the wrong person.
 
+An interrupted decision checks the same queue once. A complete queue can show that
+a request is no longer pending without confirming who acted. On a partial page,
+absence leaves the outcome open. Retrying sends the original request. An applicant's
+own entry is checked separately after an interrupted submission.
+
 To admit someone directly without waiting for their response, choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
 Enter the person's profile link on this site, handle or exact account ID. Compare the
 handle when names match. Cancel a wrong selection or confirm once for the right account.

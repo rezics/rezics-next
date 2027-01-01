@@ -54,13 +54,18 @@ type Operation = {
   intent: AdmissionIntent;
   result: AdmissionResult | { kind: 'saving' };
 };
-export function useAdmissionCommand(owner: AdmissionOwner, onDecision: (value: AdmissionResult) => void) {
+export function useAdmissionCommand(
+  owner: AdmissionOwner,
+  onDecision: (value: AdmissionResult) => void,
+  check: (body: AdmissionCommand) => 'waiting' | 'changed' | 'unknown',
+) {
   const { source, realmId } = owner;
   const active = useRef<AbortController | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const state =
     operation?.source === source && operation.intent.realmId === realmId && owner.current() ? operation : null;
-  const locked = state?.result.kind === 'saving' || state?.result.kind === 'uncertain';
+  const observation = state?.result.kind === 'uncertain' ? check(state.intent.body) : null;
+  const locked = state?.result.kind === 'saving' || (!!observation && observation !== 'changed');
   useEffect(
     () => () => {
       active.current?.abort();
@@ -83,16 +88,18 @@ export function useAdmissionCommand(owner: AdmissionOwner, onDecision: (value: A
     if (controller.signal.aborted || !owner.current()) return;
     active.current = null;
     setOperation({ source, intent, result });
-    if (result.kind !== 'uncertain') onDecision(result);
+    // The caller observes current standing once, independently of an unavailable receipt.
+    onDecision(result);
   }
   return {
     state,
+    observation,
     locked,
     send: (body: AdmissionCommand) => {
       if (!locked) void run({ realmId, key: crypto.randomUUID(), body });
     },
     retry: () => {
-      if (state?.result.kind === 'uncertain') void run(state.intent);
+      if (state?.result.kind === 'uncertain' && observation === 'unknown') void run(state.intent);
     },
     clear: () => {
       if (!active.current) setOperation(null);
@@ -110,7 +117,9 @@ export function DecisionFeedback({
   const kind = command.state?.result.kind;
   if (!kind || kind === 'saved') return null;
   if (kind !== 'uncertain' && kind !== 'saving') return <p role="alert">{m.realm_entry_changed()}</p>;
-  if (kind === 'saving') return <p role="status">{m.realm_membership_loading()}</p>;
+  if (command.observation === 'changed') return <p role="status">{m.realm_book_label_uncertain()}</p>;
+  if (kind === 'saving' || command.observation === 'waiting')
+    return <p role="status">{m.realm_membership_loading()}</p>;
   return (
     <div className="space-y-2 text-sm">
       <p role="alert">{m.realm_membership_command_uncertain()}</p>

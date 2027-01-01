@@ -75,7 +75,26 @@ function Queue({ owner, checkMembership }: Props) {
     setTrail(startTrail(undefined));
     refresh();
   };
-  const command = useAdmissionCommand(owner, firstPage);
+  const command = useAdmissionCommand(
+    owner,
+    (outcome) => {
+      if (outcome.kind !== 'uncertain') return firstPage();
+      setReview(null);
+      refresh();
+    },
+    (intent) => {
+      if (!observed) return 'waiting';
+      if (observed.kind === 'denied') return 'changed';
+      // Absence on one page says nothing about the rest of a paged queue.
+      if (!page || cursor || page.next || !('id' in intent && 'accountId' in intent)) return 'unknown';
+      return page.items.some((item) => item.id === intent.id && item.accountId === intent.accountId)
+        ? 'unknown'
+        : 'changed';
+    },
+  );
+  const refreshAfterDiscard = () => {
+    if (!page) firstPage();
+  };
   const saved = command.state?.result.kind === 'saved' ? command.state.intent.body : null;
   const labels = { approve: m.realm_entry_approve(), reject: m.realm_entry_reject(), revoke: m.realm_entry_revoke() };
   const blocked = !!review || command.locked;
@@ -148,7 +167,7 @@ function Queue({ owner, checkMembership }: Props) {
           )}
         </ManagementNotice>
       )}
-      {!reviewing && <DecisionFeedback command={command} onRefresh={firstPage} />}
+      {!reviewing && <DecisionFeedback command={command} onRefresh={refreshAfterDiscard} />}
       {!observed || pending ? (
         <p role="status">{m.realm_members_loading()}</p>
       ) : !page ? (
@@ -275,7 +294,7 @@ function Queue({ owner, checkMembership }: Props) {
                           : m.realm_entry_revoke_hint()}
                     </p>
                     <MemberReviewTarget account={account} realmId={realmId} realmLabel={page.title} />
-                    <DecisionFeedback command={command} onRefresh={firstPage} />
+                    <DecisionFeedback command={command} onRefresh={refreshAfterDiscard} />
                   </ManagementReview>
                 ) : !request ? (
                   <InvitationLink realmId={realmId} />
