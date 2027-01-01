@@ -66,6 +66,7 @@ export interface LocalTask {
   release?: import('@rezics/launcher-contract').ReleaseRef;
   livePhase?: 'downloading' | 'verifying' | 'staging';
   networkBytes?: number;
+  reusedBytes?: number;
   bytesPerSecond?: number;
   etaSeconds?: number;
   issue?: 'disk' | 'verification' | 'network' | 'review' | 'space';

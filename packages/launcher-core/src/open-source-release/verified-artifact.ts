@@ -32,6 +32,7 @@ import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
 import { verifiedGameFile } from './downloads.ts';
 import { gameIndex, matchesGameFile, replaceGameFiles, stageGameArchive, verifyGameEntry } from './game-files.ts';
 import type { GameSource } from './reuse.ts';
+import { selectedTransfer } from './storage.ts';
 
 const repairFolder = '.open-source-repair';
 const releasePageSize = 25;
@@ -325,7 +326,9 @@ export class OpenSourceGames {
     if (review.local === 'archived') throw new Error('Restore this game from Archived instances.');
     if (review.local === 'cleanup') throw new Error('Finish storage cleanup before reinstalling.');
     const { artifact, release, package: pkg } = review;
-    const previous = await this.previousSource(review, signal);
+    const previous = control?.gameSourceFolder
+      ? await selectedTransfer(control.gameSourceFolder, instanceId(ref, artifact), artifact)
+      : await this.previousSource(review, signal);
     const installed = await this.instances.installOpenSourceGame(
       instanceId(ref, artifact),
       pkg.title,

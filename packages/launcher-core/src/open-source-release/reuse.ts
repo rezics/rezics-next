@@ -1,15 +1,52 @@
-import { fillArtifactGap } from '@rezics/distribution/artifacts';
+import { fillArtifactGap, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { OpenSourceArtifact } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { blockBytes, gameBlocks, gameIndex } from './game-files.ts';
+import { blockBytes, gameBlocks, gameIndex, matchesGameFile } from './game-files.ts';
 import { partialInfo, type PartialGame } from './partial.ts';
 
 export const verifiedGameFile = 'verified-game';
-export type GameSource = { home: string; artifact: OpenSourceArtifact };
+export type GameSource = { home: string; artifact: OpenSourceArtifact; transfer?: true };
+type LocalArchive = { archive: string; index: string; artifact: OpenSourceArtifact };
+
+export function localArchive(source: GameSource, targetIndex: string): LocalArchive {
+  return {
+    archive: join(source.home, verifiedGameFile),
+    index: source.transfer ? targetIndex : join(source.home, gameIndex),
+    artifact: source.artifact,
+  };
+}
+
+export async function reuseWholeFile(
+  file: PartialGame,
+  path: string,
+  artifact: PublishedArtifact,
+  onReuse: (size: number) => void,
+  signal?: AbortSignal,
+) {
+  if (!(await matchesGameFile(path, artifact, signal))) return;
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const buffer = Buffer.allocUnsafe(blockBytes);
+    while (file.bytes < artifact.size) {
+      signal?.throwIfAborted();
+      const { bytesRead } = await handle.read(
+        buffer,
+        0,
+        Math.min(buffer.length, artifact.size - file.bytes),
+        file.bytes,
+      );
+      if (!bytesRead) break;
+      await file.append(buffer.subarray(0, bytesRead));
+      onReuse(bytesRead);
+    }
+  } finally {
+    await handle.close();
+  }
+}
 
 async function verifiedBlock(handle: FileHandle, buffer: Buffer, offset: number, size: number, sha256: string) {
   let got = 0;
@@ -22,17 +59,15 @@ async function verifiedBlock(handle: FileHandle, buffer: Buffer, offset: number,
   if (createHash('sha256').update(bytes).digest('hex') === sha256) return bytes;
 }
 
-async function openSource(source: GameSource, db: DatabaseSync, signal?: AbortSignal) {
-  const path = join(source.home, verifiedGameFile);
-  const info = await partialInfo(path);
+async function openSource(source: LocalArchive, db: DatabaseSync, signal?: AbortSignal) {
+  const info = await partialInfo(source.archive);
   if (!info?.size) return;
   // The temporary SQLite index spills to disk. Identical blocks share one source offset.
   db.exec('CREATE TABLE blocks (digest TEXT PRIMARY KEY, pos INTEGER NOT NULL) WITHOUT ROWID; BEGIN');
   const insert = db.prepare('INSERT OR IGNORE INTO blocks VALUES(?,?)');
-  for await (const block of gameBlocks(join(source.home, gameIndex), source.artifact, signal))
-    insert.run(block.sha256, block.offset);
+  for await (const block of gameBlocks(source.index, source.artifact, signal)) insert.run(block.sha256, block.offset);
   db.exec('COMMIT');
-  return open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  return open(source.archive, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
 }
 
 // Copy only bytes whose digest matches the target manifest. Coalesce intervening misses into a single
@@ -41,7 +76,7 @@ export async function reuseGameBlocks(
   file: PartialGame,
   index: string,
   artifact: OpenSourceArtifact,
-  source: GameSource,
+  source: LocalArchive,
   fetcher: typeof fetch,
   onReuse: (bytes: number) => void,
   signal?: AbortSignal,

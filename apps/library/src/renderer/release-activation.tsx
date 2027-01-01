@@ -218,10 +218,10 @@ function ReleaseActivationDialog({
             api={api}
             review={{ data: review, pending: false, reload: resolution.reload }}
             focusHeading={false}
-            install={async (revision, attemptId) => {
+            install={async (revision, attemptId, fromTransfer) => {
               installing.current = true;
               try {
-                return await api.installReleaseActivation(activation, revision, attemptId);
+                return await api.installReleaseActivation(activation, revision, attemptId, fromTransfer);
               } finally {
                 installing.current = false;
               }

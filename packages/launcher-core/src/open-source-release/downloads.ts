@@ -16,7 +16,8 @@ import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall, volumeDirectory } from '../installed.ts';
 import { fileInfo, reclaimLocalTree } from '../storage.ts';
 import { downloadGame, partialInfo, type TransferProgress } from './partial.ts';
-import { reuseGameBlocks, verifiedGameFile, type GameSource } from './reuse.ts';
+import { localArchive, reuseGameBlocks, reuseWholeFile, verifiedGameFile, type GameSource } from './reuse.ts';
+import { gameIndex } from './game-files.ts';
 
 export { verifiedGameFile };
 const pageSize = 25;
@@ -280,6 +281,9 @@ export class GameDownloads {
     const { payload } = review.artifact;
     let readingIndex = !!payload;
     let reusedBytes = 0;
+    const onReuse = (bytes: number) => {
+      reusedBytes += bytes;
+    };
     const report: TransferProgress = (phase, bytes, sourceOrigin) =>
       reportPackageInstall(control, {
         phase,
@@ -308,8 +312,20 @@ export class GameDownloads {
       try {
         const index = path + '.index';
         if (payload) {
-          await downloadGame(index, await partialInfo(index), payload, fetcher, signal, report, control?.receiveBytes);
+          await downloadGame(
+            index,
+            await partialInfo(index),
+            payload,
+            fetcher,
+            signal,
+            report,
+            control?.receiveBytes,
+            source?.transfer
+              ? (file) => reuseWholeFile(file, join(source.home, gameIndex), payload, onReuse, signal)
+              : undefined,
+          );
           readingIndex = false;
+          reusedBytes = 0;
         }
         await downloadGame(
           path,
@@ -321,18 +337,10 @@ export class GameDownloads {
           control?.receiveBytes,
           payload && source
             ? (file) =>
-                reuseGameBlocks(
-                  file,
-                  index,
-                  review.artifact,
-                  source,
-                  fetcher,
-                  (bytes) => {
-                    reusedBytes += bytes;
-                  },
-                  signal,
-                )
-            : undefined,
+                reuseGameBlocks(file, index, review.artifact, localArchive(source, index), fetcher, onReuse, signal)
+            : source?.transfer
+              ? (file) => reuseWholeFile(file, join(source.home, verifiedGameFile), review.artifact, onReuse, signal)
+              : undefined,
         );
         const result = await stage(path);
         if (payload) await unlink(index).catch(() => {});

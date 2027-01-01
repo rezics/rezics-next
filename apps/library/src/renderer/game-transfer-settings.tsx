@@ -127,6 +127,7 @@ export function GameTransferDetails({ task, allowed }: { task: LocalTask; allowe
     <p className="muted tabular-nums">
       {task.livePhase === 'downloading' ? t('Network', '网络', '網路') : t('Disk', '磁盘', '磁碟')}
       {networkBytes !== undefined && ' · ' + formatSize(networkBytes) + ' ' + t('received', '已接收', '已接收')}
+      {!!task.reusedBytes && ' · ' + formatSize(task.reusedBytes) + ' ' + t('reused', '已复用', '已重用')}
       {!!bytesPerSecond && ' · ' + formatSize(bytesPerSecond) + '/s'}
       {!!etaSeconds &&
         ' · ' +

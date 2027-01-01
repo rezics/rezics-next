@@ -11,6 +11,7 @@ export function installedVoyage(): Partial<DesktopApi> {
   delete installation.installSource;
   installation.openSource = { packageId, releaseId, version };
   let updateChannel: GameUpdateChannel = 'stable';
+  let removing = false;
   const stable: OpenSourceReplacement = {
     id: 'voyage-june',
     version: '1.5.0',
@@ -31,12 +32,17 @@ export function installedVoyage(): Partial<DesktopApi> {
   return {
     readGameLibrary: async () => structuredClone(library),
     async reviewGameStorage(instanceId, action) {
+      removing = action === 'uninstall';
       return {
         instanceId,
         title: installation.name,
         action,
         revision: '5'.repeat(64),
         source: '/Games/Voyage',
+        ...(action === 'export' && {
+          destination: '/Volumes/Arcade/REZICS Transfers/' + instanceId,
+          copyBytes: artifact.size + (artifact.payload?.size ?? 0),
+        }),
         allocatedBytes: artifact.size * 2,
         ...(action === 'move' && {
           destination: '/Volumes/Arcade/REZICS Games/' + instanceId,
@@ -45,6 +51,7 @@ export function installedVoyage(): Partial<DesktopApi> {
       };
     },
     async applyGameStorage() {
+      if (!removing) return;
       installation.removed = 'uninstalled';
       library.instances = library.instances.filter((i) => i.id !== installation.id);
     },

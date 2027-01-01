@@ -24,7 +24,13 @@ type Request = {
 type RepairGame<T> = (instanceId: string, control: PackageInstallControl) => Promise<T>;
 type TaskControl = {
   signal: AbortSignal;
-  progress(completed: number, total: number, liveTitle?: string, phase?: LocalTask['livePhase']): void;
+  progress(
+    completed: number,
+    total: number,
+    liveTitle?: string,
+    phase?: LocalTask['livePhase'],
+    reusedBytes?: number,
+  ): void;
   commit(): void;
   receiveBytes(bytes: number): Promise<void>;
   staging(): void;
@@ -226,6 +232,7 @@ export class TaskHub {
       delete task.release;
       delete task.livePhase;
       delete task.networkBytes;
+      delete task.reusedBytes;
       delete task.bytesPerSecond;
       delete task.etaSeconds;
       this.pending.delete(task.id);
@@ -301,7 +308,7 @@ export class TaskHub {
         receiveBytes,
         report(value) {
           if (value.phase === 'staging') staging();
-          if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase);
+          if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase, value.reusedBytes);
         },
       }),
     );
@@ -401,7 +408,7 @@ export class TaskHub {
           delete task.etaSeconds;
           this.record(task);
         },
-        progress: (completed, total, liveTitle, phase) => {
+        progress: (completed, total, liveTitle, phase, reusedBytes) => {
           if (
             task.state !== 'running' ||
             !Number.isSafeInteger(completed) ||
@@ -412,6 +419,8 @@ export class TaskHub {
           )
             return;
           task.progress = { completed, total };
+          if (reusedBytes) task.reusedBytes = reusedBytes;
+          else delete task.reusedBytes;
           const previousPhase = task.livePhase;
           if ((task.kind === 'game-install' || task.kind === 'game-repair') && liveTitle && phase) {
             // The first progress event means the host has claimed any saved download.

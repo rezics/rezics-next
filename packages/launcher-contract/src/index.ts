@@ -326,7 +326,7 @@ export type ModrinthPackPreview = {
 
 export type GameTracking = 'direct' | 'handoff' | 'confirm';
 
-export type GameStorageAction = 'unlink' | 'move' | 'uninstall' | 'cleanup';
+export type GameStorageAction = 'unlink' | 'move' | 'export' | 'uninstall' | 'cleanup';
 export type GameStorageReview = {
   instanceId: string;
   title: string;
@@ -550,6 +550,8 @@ export type PackageInstallProgress =
       reusedBytes?: number;
     };
 export type PackageInstallControl = {
+  /** A host-selected export folder. Valid only for the current confirmed native install. */
+  gameSourceFolder?: string;
   /** Host backpressure for bytes from game download responses, before writing or comparing them. */
   receiveBytes?: (bytes: number) => Promise<void>;
   signal?: AbortSignal;

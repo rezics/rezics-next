@@ -126,10 +126,10 @@ export async function restoreGameFiles(staging: string, target: string, artifact
   }
 }
 
-async function destinationFor(chosen: string, source: string, profile: string, id: string) {
+async function destinationFor(chosen: string, source: string, profile: string, id: string, transfer: boolean) {
   if (!isAbsolute(chosen)) throw new Error('Choose a games folder.');
   const parent = await realpath(chosen);
-  const destination = join(parent, 'REZICS Games', id);
+  const destination = join(parent, transfer ? 'REZICS Transfers' : 'REZICS Games', id);
   if (
     contains(source, destination) ||
     contains(destination, source) ||
@@ -137,6 +137,22 @@ async function destinationFor(chosen: string, source: string, profile: string, i
   )
     throw new Error('Choose a games folder outside Library data and the current game.');
   return destination;
+}
+
+// The transfer contains the public package bytes and their block index. It deliberately never
+// walks the installed working directory, which can contain saves, user additions and settings.
+function transferFiles(artifact: OpenSourceArtifact): FileIdentity[] {
+  const files = [{ path: verifiedGameFile, size: artifact.size, sha256: artifact.sha256 }];
+  if (artifact.payload) files.push({ path: gameIndex, size: artifact.payload.size, sha256: artifact.payload.sha256 });
+  return files;
+}
+
+export async function selectedTransfer(folder: string, id: string, artifact: OpenSourceArtifact) {
+  if (!isAbsolute(folder) || basename(folder) !== id)
+    throw new Error('Choose the matching game folder inside REZICS Transfers.');
+  await ordinaryDirectory(folder);
+  if (!(await fileInfo(join(folder, verifiedGameFile)))?.isFile()) throw new Error('This game transfer is incomplete.');
+  return { home: folder, artifact, transfer: true as const };
 }
 
 export async function storageReview(
@@ -150,12 +166,16 @@ export async function storageReview(
   if (
     !source ||
     instance.kind !== 'local' ||
-    !['unlink', 'move', 'uninstall', 'cleanup'].includes(action) ||
+    !['unlink', 'move', 'export', 'uninstall', 'cleanup'].includes(action) ||
     (action === 'unlink') === !!artifact ||
     (action === 'cleanup') !== !!instance.cleanupDirectory
   )
     throw new Error('Choose an available storage action.');
-  const target = action === 'move' ? await destinationFor(folder ?? '', source, profile, instance.id) : undefined;
+  const transfer = action === 'export';
+  const target =
+    action === 'move' || transfer
+      ? await destinationFor(folder ?? '', source, profile, instance.id, transfer)
+      : undefined;
   let allocatedBytes = 0,
     copyBytes = 0;
   const digest = createHash('sha256').update(JSON.stringify([instance, action, source, target]));
@@ -168,25 +188,27 @@ export async function storageReview(
       throw new Error(changed);
     if (source !== profile) managedHome({ ...instance, managedDirectory: source }, profile);
     await ordinaryDirectory(source);
-    for await (const file of owned(source, artifact, action === 'cleanup')) {
+    for await (const file of transfer ? transferFiles(artifact) : owned(source, artifact, action === 'cleanup')) {
       const entry = await unchanged(source, file);
       if (!entry) {
-        if (target) throw new Error('Repair the game before moving it.');
+        if (target) throw new Error('Repair the game before copying it.');
         continue;
       }
       digest.update(JSON.stringify([file.path, entry.dev, entry.ino, entry.ctimeMs]));
-      if (entry.nlink === 1) allocatedBytes += Number.isFinite(entry.blocks) ? entry.blocks * 512 : entry.size;
+      if (!transfer && entry.nlink === 1)
+        allocatedBytes += Number.isFinite(entry.blocks) ? entry.blocks * 512 : entry.size;
       if (!file.path.startsWith('game' + sep)) copyBytes += file.size;
     }
     if (target) {
-      if ((await fileInfo(target)) && instance.transferDirectory !== target)
+      if (!transfer && (await fileInfo(target)) && instance.transferDirectory !== target)
         throw new Error('Another copy exists here. Choose another folder.');
-      for await (const file of personalTree(source)) {
-        copyBytes += file.size;
-        digest.update(JSON.stringify(file));
-      }
+      if (!transfer)
+        for await (const file of personalTree(source)) {
+          copyBytes += file.size;
+          digest.update(JSON.stringify(file));
+        }
       const { bavail, bsize } = await statfs(dirname(dirname(target)));
-      if (copyBytes > bavail * bsize && !instance.transferDirectory)
+      if (copyBytes > bavail * bsize && (transfer || !instance.transferDirectory))
         throw new Error('Choose a folder with more free space.');
     }
   }
@@ -221,6 +243,12 @@ export async function applyStorage(
   }
   if (!instance.openSource) throw new Error(changed);
   const { artifact } = instance.openSource;
+  if (action === 'export') {
+    if (!folder || !destination) throw new Error(changed);
+    await ensureFolder(folder, destination);
+    for (const file of transferFiles(artifact)) await copyVerified(source, destination, file);
+    return;
+  }
   let next: LocalInstance = { ...instance, cleanupDirectory: source };
   if (destination) {
     // Record the new location before copying. Re-selecting it after an interruption can only reuse identical files.

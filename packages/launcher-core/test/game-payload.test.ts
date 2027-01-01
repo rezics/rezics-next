@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Catalog } from '../src/catalog.ts';
 import { Instances } from '../src/instances.ts';
+import { applyStorage, storageReview } from '../src/open-source-release/storage.ts';
 import { packGame } from '../src/open-source-release/pack.ts';
 import { OpenSourceGames } from '../src/open-source-release/verified-artifact.ts';
 import { fixtureDirectories } from './fixtures/directories.ts';
@@ -85,5 +86,27 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     await games.verify(await store.find(evening.id));
     expect(await readFile(join(game, 'data', 'color'), 'utf8')).toBe('evening!');
     expect(await readFile(join(game, 'saves', 'slot'), 'utf8')).toBe('checkpoint');
+    const shared = join(root, 'removable');
+    await mkdir(shared);
+    const instance = await store.find(evening.id);
+    if (instance.kind !== 'local') throw new Error('Missing local game.');
+    const home = store.directory(evening.id);
+    const plan = await storageReview(instance, home, 'export', shared);
+    await applyStorage(instance, home, plan, async () => {
+      throw new Error('Export must not move the original game.');
+    });
+    expect((await readdir(plan.destination!)).sort()).toEqual(['verified-game', 'verified-game.index']);
+    const other = new Instances(join(root, 'other'));
+    const guest = new OpenSourceGames(new Catalog('https://catalog.example.invalid', fetcher), other, fetcher);
+    offline = false;
+    wire = 0;
+    const ref = { packageId: pkg.id, releaseId: 'evening' };
+    const { revision } = await guest.review(ref);
+    const copied = await guest.install({ ...ref, revision }, { gameSourceFolder: plan.destination });
+    expect(wire).toBe(0);
+    await rm(shared, { recursive: true });
+    offline = true;
+    await guest.verify(await other.find(copied.id));
+    expect(await readFile(join(other.gamePath(copied.id), 'data', 'color'), 'utf8')).toBe('evening!');
   },
 );

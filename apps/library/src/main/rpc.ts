@@ -118,6 +118,15 @@ export function createDesktopRpc(
     if (contents && !contents.isDestroyed()) contents.send(installedChangedChannel);
   }
 
+  async function transferFolder(fromTransfer: boolean | undefined) {
+    if (fromTransfer === undefined || fromTransfer === false) return undefined;
+    if (fromTransfer !== true) throw new Error('Choose a game transfer source.');
+    return pick({
+      title: 'Choose the exported game folder inside REZICS Transfers',
+      properties: ['openDirectory', 'noResolveAliases'],
+    });
+  }
+
   async function importInstance(value: unknown) {
     const fields = record(value);
     const { kind } = fields;
@@ -266,8 +275,11 @@ export function createDesktopRpc(
     async reviewGameStorage(id, action) {
       storage = undefined;
       const folder =
-        action === 'move'
-          ? await pick({ title: 'Choose a folder for the game', properties: ['openDirectory', 'noResolveAliases'] })
+        action === 'move' || action === 'export'
+          ? await pick({
+              title: action === 'export' ? 'Choose a shared folder or removable drive' : 'Choose a folder for the game',
+              properties: ['openDirectory', 'noResolveAliases'],
+            })
           : undefined;
       if (folder === null) return null;
       return (storage = await core.reviewGameStorage(text(id), action, folder));
@@ -419,12 +431,17 @@ export function createDesktopRpc(
         revision: reviewRevision(fields.revision, 'open-source release'),
       });
     },
-    async installOpenSourceRelease(review, attempt) {
+    async installOpenSourceRelease(review, attempt, fromTransfer) {
       const fields = record(review);
       const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
+      const folder = await transferFolder(fromTransfer);
+      if (folder === null) return false;
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
-        (control) => metrics.transfer(ref, control, (observed) => core.installOpenSourceRelease(ref, observed)),
+        (control) =>
+          metrics.transfer(ref, control, (observed) =>
+            core.installOpenSourceRelease(ref, folder ? { ...observed, gameSourceFolder: folder } : observed),
+          ),
         { kind: 'game-install', release: ref },
       );
       if (instance) publishInstalled();
@@ -434,14 +451,20 @@ export function createDesktopRpc(
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       return metrics.impression(activation, () => core.resolveReleaseActivation(activation));
     },
-    async installReleaseActivation(activation, revision, attempt) {
+    async installReleaseActivation(activation, revision, attempt, fromTransfer) {
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       const pinned = reviewRevision(revision, 'open-source release');
+      const folder = await transferFolder(fromTransfer);
+      if (folder === null) return false;
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
         (control) =>
           metrics.transfer(activation, control, (observed) =>
-            core.installReleaseActivation(activation, pinned, observed),
+            core.installReleaseActivation(
+              activation,
+              pinned,
+              folder ? { ...observed, gameSourceFolder: folder } : observed,
+            ),
           ),
         { kind: 'game-install', release: activation },
       );

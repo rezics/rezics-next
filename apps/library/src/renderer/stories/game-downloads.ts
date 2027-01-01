@@ -10,7 +10,13 @@ export const voyage: OpenSourceDownload = {
   releaseId: 'voyage-may',
   version: '1.4.2',
   title: 'Voyage to the Outer Islands',
-  artifact: { platform: 'win32', arch: 'x64', size: 18 * gigabyte, sha256: 'abcd'.repeat(16) },
+  artifact: {
+    platform: 'win32',
+    arch: 'x64',
+    size: 18 * gigabyte,
+    sha256: 'abcd'.repeat(16),
+    payload: { size: 1732608, sha256: '98ef'.repeat(16) },
+  },
   bytes: 7 * gigabyte,
   key: '1'.repeat(64),
   revision: '2'.repeat(64),
@@ -18,7 +24,12 @@ export const voyage: OpenSourceDownload = {
 
 export function voyageReview(bytes: number, saved = voyage): OpenSourceReleaseReview {
   const { packageId, releaseId, title, version } = saved;
-  const artifact = { ...saved.artifact, url: 'https://downloads.example.org/voyage.exe' };
+  const { payload, ...build } = saved.artifact;
+  const artifact = {
+    ...build,
+    url: 'https://downloads.example.org/voyage.' + (payload ? 'zip' : 'exe'),
+    ...(payload && { payload: { ...payload, url: 'https://downloads.example.org/voyage.zip.index' } }),
+  };
   return {
     package: { id: packageId, title, publisher: 'Tidewater Studio', summary: '', kind: 'native-game' },
     release: {
@@ -89,6 +100,7 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
         updatedAt: Date.now(),
         ...(!index && {
           networkBytes: 3 * gigabyte,
+          reusedBytes: 4 * gigabyte,
           bytesPerSecond: 1024 ** 2,
           etaSeconds: 11400,
           progress: { completed: 7 * gigabyte, total: 18 * gigabyte },

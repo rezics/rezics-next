@@ -181,12 +181,17 @@ export type DesktopApi = GameServerApi &
       attemptId: string,
       instanceId?: string,
     ): Promise<boolean>;
-    installOpenSourceRelease(review: ReleaseRef & { revision: string }, attemptId: string): Promise<Instance | false>;
+    installOpenSourceRelease(
+      review: ReleaseRef & { revision: string },
+      attemptId: string,
+      fromTransfer?: boolean,
+    ): Promise<Instance | false>;
     resolveReleaseActivation(activation: LauncherReleaseActivation): Promise<LauncherReleaseActivationResult>;
     installReleaseActivation(
       activation: LauncherReleaseActivation,
       revision: string,
       attemptId: string,
+      fromTransfer?: boolean,
     ): Promise<Instance | false>;
     cancelPackageInstall(attemptId: string): Promise<boolean>;
     listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
