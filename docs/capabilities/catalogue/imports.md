@@ -244,8 +244,9 @@ The relation editor follows the released `disclosure: sourceOrConsent` rule.
 
 Open `/{locale}/subjects/{id}/{slug}/statement-consent` with only the property, candidate and exact relation slot.
 After session hydration, explicit opening starts a bounded private candidate read and a separate anonymous subject
-read. Let the reader continue past a sparse page, retry the same cursor and session token after failure or restart
-from the first page. The exact `GET /v1/statements/{id}/consent` read supplies current operations and the owner's
+read. Follow supplied pages to the requested assertion, up to four per turn. Offer the next unread page at the
+limit, stop on repeated addresses and retry the exact cursor and token after failure. Keep restarting from the first
+page available on a failed continuation. The exact `GET /v1/statements/{id}/consent` read supplies current operations and the owner's
 disclosure decision for an eligible unsourced statement. Show this decision only when supplied. Report public
 presence independently. Consent given and absent from the current public view can both be true.
 
@@ -260,12 +261,14 @@ The session BFF retains CSRF protection, current credentials, native idempotency
 for `POST /v1/statements/{id}/disclose` and `POST /v1/statements/{id}/retract`. Each write checks current authority.
 An uncertain response retains the exact operation, identity and key for retry. Withhold earlier consent and
 public status until resolved. Denial or concealment of a command clears prepared values. Invalid or conflicting
-requests require fresh review and confirmation.
+requests refresh the same assertion once and require fresh review, ownership acknowledgement and confirmation.
 
 After a confirmed write, reread the anonymous public subject using the native session token. Public refresh never
 repeats a write. Confirmed retraction clears the assertion payload, including a lagging public value. Report
-pending removal until the anonymous result no longer includes the statement. Keep private data in component state
-and no-store responses, outside public SSR and dehydrated query caches.
+pending removal until the anonymous result no longer includes the statement. When a terminal removal still appears,
+check the anonymous public page up to three more times while online and visible. Stop on absence, failure or
+retirement. A remaining delay offers a deliberate recheck. Giving consent alone does not imply public inclusion.
+Keep private data in component state and no-store responses, outside public SSR and dehydrated query caches.
 
 Leave unchanged and Back to subject use the canonical public subject address without the consent query.
 Why this value opens the Global explanation only when the anonymous result includes that exact property and

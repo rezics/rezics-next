@@ -177,8 +177,24 @@ export const Retracted: Story = {
       subjectHref({ id: consentFixture().address.id, label: 'River Ink' }, getLocale()).href,
     );
     await expect(canvas.queryByRole('button', { name: m.statement_consent_share() })).not.toBeInTheDocument();
-    await userEvent.click(await canvas.findByRole('button', { name: m.statement_consent_refresh_public() }));
     await expect(await canvas.findByText(m.statement_consent_absent())).toBeVisible();
+  },
+};
+export const CheckingRemoval: Story = {
+  args: { scenario: 'lagging-retraction' },
+  play: async ({ canvasElement }) => {
+    const canvas = await confirm(canvasElement, 'retract');
+    await expect(await canvas.findByText(m.statement_consent_checking())).toBeVisible();
+    await expect(canvas.queryByText('Nora Chen')).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: m.statement_consent_retract() })).not.toBeInTheDocument();
+  },
+};
+export const LaterAssertion: Story = {
+  args: { scenario: 'more' },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.statement_consent_share() })).toBeEnabled();
+    await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument();
   },
 };
 export const CurrentPublicRead: Story = {
@@ -259,6 +275,8 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
     await expect(await canvas.findByText(m.statement_consent_conflict())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.statement_consent_share() })).toBeEnabled();
+    await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument();
   },
 };
 export const Unavailable: Story = {
