@@ -1,4 +1,4 @@
--- unbound: one Global immutable release insert. Version and ID are each unique within the package.
+-- unbound: one Global immutable release insert. Only native games can reuse a display version.
 INSERT INTO launcher.release (
     package_id, id, version, compatibility, artifact_url, artifact_size, artifact_sha256, requirements, published_at,
     provenance, artifacts, extension, artifact_mirrors

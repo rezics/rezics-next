@@ -5,13 +5,12 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
 import { Exposure } from '../kernel/exposure';
-import { IdentifierDetail } from '../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useSession } from '../session/query';
 import { useFeatureSlots } from '../shell/feature-slots';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
 import { LauncherHandoffButton } from './launcher-handoff-button';
 import type { ProjectReleaseData } from './project-release-data';
-import { ReleaseChoices, type ReleaseChoice } from './release-choices';
 
 function downloadHref(value: string) {
   try {
@@ -38,36 +37,16 @@ function OptionalOffers({ context }: { context: SubjectPurchaseContext }) {
 
 function ProjectDownloads({
   data,
-  alternatives,
   locale,
   subjectId,
 }: {
-  data: ProjectReleaseData | undefined;
-  alternatives: readonly ReleaseChoice[];
+  data: ProjectReleaseData;
   locale: string;
   subjectId: string;
 }) {
   const o = { locale: isLocale(locale) ? locale : getLocale() };
   const heading = useId();
   const explanation = useId();
-  if (!data) {
-    return (
-      <section aria-labelledby={heading} className="min-w-0 space-y-3 border-y py-4">
-        <h2 id={heading} className="text-lg font-semibold">
-          {m.launcher_download_title({}, o)}
-        </h2>
-        <p className="text-sm text-muted-foreground" role="status">
-          {m.launcher_download_unavailable({}, o)}
-        </p>
-        {alternatives.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold">{m.launcher_download_alternatives({}, o)}</h3>
-            <ReleaseChoices items={alternatives} />
-          </div>
-        )}
-      </section>
-    );
-  }
   const { title, publisher, release } = data;
   const { repository, commit, license } = release.provenance;
   const source = downloadHref(`${repository}/commit/${commit}`);
@@ -76,7 +55,7 @@ function ProjectDownloads({
     const href = downloadHref(artifact.url);
     if (!href) return [];
     const target = `${artifact.platform === 'win32' ? 'Windows' : 'Linux'} ${artifact.arch}`;
-    return [{ href, target, artifact }];
+    return [{ href, target: artifact.payload ? target + ' · ZIP' : target, artifact }];
   });
 
   return (
@@ -85,6 +64,10 @@ function ProjectDownloads({
         <h2 id={heading} className="text-lg font-semibold">
           {m.launcher_download_title({}, o)}
         </h2>
+        <div className="flex flex-wrap items-center gap-x-3 text-sm">
+          <ResourceIdentifier value={release.packageId} label={m.paths_package()} full />
+          <ResourceIdentifier value={release.id} label={m.release_fidelity_title()} full />
+        </div>
         <p id={explanation} className="text-sm text-muted-foreground">
           {m.launcher_download_guidance({ title, version: release.version }, o)}
         </p>
@@ -142,9 +125,22 @@ function ProjectDownloads({
           {downloads.length ? m.launcher_handoff_verify({}, o) : m.release_fidelity_title({}, o)}
         </NativeDisclosureSummary>
         <dl className="space-y-3 py-2">
-          <IdentifierDetail label={m.release_fidelity_title({}, o)} value={release.id} locale={locale} />
           {downloads.map(({ target, artifact }) => (
-            <IdentifierDetail key={target} label={target + ' · SHA-256'} value={artifact.sha256} locale={locale} />
+            <div key={target} className="space-y-1">
+              <IdentifierDetail label={target + ' · SHA-256'} value={artifact.sha256} locale={locale} />
+              {artifact.payload && (
+                <div className="space-y-1">
+                  <a
+                    href={downloadHref(artifact.payload.url)}
+                    className="ui-control inline-flex items-center underline"
+                    rel="noreferrer"
+                  >
+                    {target} · .index · {size.format(artifact.payload.size)}
+                  </a>
+                  <IdentifierDetail label=".index · SHA-256" value={artifact.payload.sha256} locale={locale} />
+                </div>
+              )}
+            </div>
           ))}
         </dl>
       </details>
@@ -152,18 +148,10 @@ function ProjectDownloads({
   );
 }
 
-export function ProjectRelease({
-  data,
-  alternatives,
-  context,
-}: {
-  data: ProjectReleaseData | undefined;
-  alternatives: readonly ReleaseChoice[];
-  context: SubjectPurchaseContext;
-}) {
+export function ProjectRelease({ data, context }: { data: ProjectReleaseData; context: SubjectPurchaseContext }) {
   return (
     <>
-      <ProjectDownloads data={data} alternatives={alternatives} locale={context.locale} subjectId={context.subjectId} />
+      <ProjectDownloads data={data} locale={context.locale} subjectId={context.subjectId} />
       <OptionalOffers context={context} />
     </>
   );

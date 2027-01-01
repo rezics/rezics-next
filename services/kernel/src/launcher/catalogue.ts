@@ -11,6 +11,7 @@ import { readSubjectPublicStates } from '../semantic/index.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { LAUNCHER_PAGE_SIZE, LAUNCHER_TITLE_KEY_BYTES, type LauncherPackage } from './contract.ts';
 import packageBrowse from './package-browse.sql';
+import packageSubject from './package-subject.sql';
 import packageRead from './package-read.sql';
 import packageSearch from './package-search.sql';
 import releaseBrowse from './release-browse.sql';
@@ -101,10 +102,31 @@ async function mapPackages(db: Database, rows: readonly PackageRow[]): Promise<L
 
 export function listLauncherPackages(
   config: ReadConfig,
-  query: { kind: LauncherPackage['kind']; q?: string; cursor?: string },
+  query: { kind: LauncherPackage['kind']; subjectId?: string; q?: string; cursor?: string },
   deadline: number,
 ) {
-  const { kind, cursor } = query;
+  const { kind, cursor, subjectId } = query;
+  if (subjectId !== undefined) {
+    if (kind !== 'native-game' || query.q !== undefined) throw new ProblemError('invalid_request');
+    const scope = JSON.stringify(['launcher-games', subjectId]);
+    const values = cursorValues<[string]>(config.tokens, scope, cursor, 1);
+    return read(config, deadline, async (db) => {
+      const rows = await packageSubject.run(db, {
+        subject_id: subjectId,
+        after_id: values?.[0] ?? '',
+        limit: LAUNCHER_PAGE_SIZE + 1,
+      });
+      // Never disclose a binding (even through a cursor) if its Subject is no longer public.
+      const items = (await mapPackages(db, rows.slice(0, LAUNCHER_PAGE_SIZE))).filter(
+        (pkg) => pkg.subjectId === subjectId,
+      );
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor: rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.id]) : null,
+      };
+    });
+  }
   const prefix = launcherSearchKey(query.q ?? '');
   const scope = JSON.stringify(['launcher-packages', kind, prefix]);
   const values = cursorValues<[string, string]>(config.tokens, scope, cursor, 2);
