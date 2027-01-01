@@ -17,7 +17,6 @@ import {
   type EconomyLedger,
   type SpotDiscoveryPage,
   type SpotFillSettlement,
-  type SpotOrderFill,
   type SpotOrderFillsPage,
   type SpotQuote,
   type SpotTrade,
@@ -547,17 +546,20 @@ export function createSpotStore(database: EconomyDatabase, bookId: string) {
         );
         const shown = rows.slice(0, limit);
         return ok({
-          fills: shown.map(({ fill_id, settledAt, baseOperation, quoteOperation, ...fill }): SpotOrderFill => {
-            if (settledAt === null) return { ...fill, status: 'pending' };
-            if (baseOperation === null || quoteOperation === null)
-              throw new Error('Settled spot fill is missing its wallet statement operations');
-            return {
-              ...fill,
-              status: 'settled',
-              settledAt,
-              statementOperations: { base: baseOperation, quote: quoteOperation },
-            };
-          }),
+          fills: shown.map(
+            ({ fill_id, settledAt, baseOperation, quoteOperation, ...fill }): SpotOrderFillsPage['fills'][number] => {
+              if (settledAt === null) return { ...fill, fillId: fill_id, status: 'pending' };
+              if (baseOperation === null || quoteOperation === null)
+                throw new Error('Settled spot fill is missing its wallet statement operations');
+              return {
+                ...fill,
+                fillId: fill_id,
+                status: 'settled',
+                settledAt,
+                statementOperations: { base: baseOperation, quote: quoteOperation },
+              };
+            },
+          ),
           after: rows.length > limit ? shown.at(-1)!.fill_id : null,
         });
       });

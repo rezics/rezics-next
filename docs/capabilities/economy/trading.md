@@ -121,6 +121,14 @@ in the caller's wallet statements. Page in stable native fill order and bind
 the opaque continuation to the account, book, instrument and order. Keep counterparty and reservation identities
 private. Pending fills stay out of the shared trade feed.
 
+The private response header `Rezics-Spot-Fills-Revision` binds the actor, book, instrument, order, page
+bounds, immutable native fill identities and recorded terms in order. This opaque equality check excludes
+settlement. It supplies no authority, continuation or transaction reference. A visible selected order with
+pending fills checks this exact page after 3, 5, 10, 20 and 30 seconds at most. Only the same page may add
+settlement times and statement links. Changed revisions, ownership, cursor failures, inconsistent prior
+settlements or unavailable reads stop the checks. The book, order selection, prices and balances are outside
+that read. A fresh market review remains explicit.
+
 Before a new placement, the mounted Spot form shows the side, lots, quote minor units per base lot, total base
 quantity, gross quote value at the limit, each policy fee at the limit, the required hold asset and amount, and the
 instrument policy version. Web and Kernel use the same integer calculation. Each fee rounds up per lot. A buy

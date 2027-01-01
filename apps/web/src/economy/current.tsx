@@ -22,6 +22,7 @@ import {
   commitEconomyCommand,
   readEconomyFundingIntent,
   readEconomyPage,
+  readEconomySpotSettlements,
   readEconomyTransferRecipient,
 } from './server';
 import { SpotView } from './spot';
@@ -389,6 +390,33 @@ export function EconomyCurrent({
           }}
           submit={submit}
           refresh={refresh}
+          readAt={page.dataUpdatedAt}
+          readSettlements={
+            page.isFetching
+              ? undefined
+              : async (visit, signal) => {
+                  const active = () => {
+                    const state = client.getQueryState(queryKey);
+                    return (
+                      !signal.aborted &&
+                      stillOwns() &&
+                      !!state &&
+                      state.dataUpdatedAt === page.dataUpdatedAt &&
+                      state.fetchStatus === 'idle' &&
+                      state.data === data
+                    );
+                  };
+                  if (!active()) return { kind: 'changed' };
+                  const result = await readEconomySpotSettlements({
+                    data: { subject: observation.subject, locale, ...visit },
+                    signal,
+                  });
+                  if (!active()) return { kind: 'changed' };
+                  if (result.kind === 'denied') withdrawAccess();
+                  if (result.kind === 'missing') client.setQueryData(queryKey, { kind: 'missing' });
+                  return result;
+                }
+          }
           readAccepted={(instrument, order) => {
             if (stillOwns())
               window.location.assign(economyHref(locale, { kind: 'market', search: { instrument, order } }));

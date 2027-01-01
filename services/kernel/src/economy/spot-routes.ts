@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
@@ -208,6 +208,26 @@ function orderView(order: SpotOrder) {
 function deriveOrderId(accountId: string, instrumentId: string, operationId: string): string {
   return createHash('sha256')
     .update(JSON.stringify(['economy-spot-order-v1', accountId.toLowerCase(), instrumentId, operationId]))
+    .digest('hex');
+}
+
+// Equality only. No request can use the digest as a cursor, permission or
+// order reference. Settlement may advance without changing any matched terms.
+function fillRevision(keys: KeyRing, binding: ListCursorBinding, after: string | null, page: SpotOrderFillsPage) {
+  const current = keys.keys.get(keys.current);
+  if (!current || current.byteLength < 32 || !page.fills.every(({ fillId }) => isSpotFillId(fillId)))
+    throw new ProblemError('dependency_unavailable');
+  const key = createHmac('sha256', current).update('rezics/economy/spot-order-fills/v1').digest();
+  const rows = page.fills.map(({ fillId, price, lots, baseUnits, quoteUnits, quoteFeeUnits }) => [
+    fillId,
+    price,
+    lots,
+    baseUnits,
+    quoteUnits,
+    quoteFeeUnits,
+  ]);
+  return createHmac('sha256', key)
+    .update(JSON.stringify([binding, after, page.after, rows]))
     .digest('hex');
 }
 
@@ -465,7 +485,9 @@ export function economySpotRoutes(
           };
           const after = await singleAfter(ctx.query.cursor, binding, at, isSpotFillId);
           const page = valueOf(await spot.readOrderFills({ ...scope, limit, after }));
-          return { fills: page.fills, next: await singleNext(binding, page.after, at) };
+          const next = await singleNext(binding, page.after, at);
+          ctx.set.headers['rezics-spot-fills-revision'] = fillRevision(deps.cursorKeys, binding, after, page);
+          return { fills: page.fills.map(({ fillId: _id, ...fill }) => fill), next };
         });
       },
     )
