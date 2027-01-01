@@ -123,6 +123,51 @@ test('a failed Realm readback retries the exact target and reader without repeat
 });
 
 for (const clear of [false, true])
+  test(`a current observation of the requested ${clear ? 'clear' : 'vote'} settles a lost response once`, async () => {
+    const observed: unknown[] = [];
+    await paint({
+      onMutation: async (kind) => {
+        observed.push(kind);
+      },
+    });
+    await click(clear ? m.reaction_upvote() : m.reaction_downvote());
+    await settle(writes[0]!, { ok: false, reason: 'unavailable' });
+    const value = clear ? null : 'downvote';
+    expect(reads[0]!.data).toEqual(writes[0]!.data);
+    await settle(reads[0]!, { ok: true, counts: { upvote: 1, downvote: clear ? 3 : 4 }, value });
+    expect(observed).toEqual([value]);
+    expect(writes).toHaveLength(1);
+    expect(reads).toHaveLength(1);
+    expect(button(m.editorial_retry())).toBeUndefined();
+    expect(button(m.reaction_downvote()).getAttribute('aria-pressed')).toBe(String(!clear));
+  });
+
+test('an aggregate refresh during an uncertain reaction raises the required watermark', async () => {
+  const readAuthority = {};
+  await paint({ readAuthority, sourceWatermark: { epoch: 1, position: '10' } });
+  await click(m.reaction_downvote());
+  await settle(writes[0]!, new Error('lost'));
+  await paint({ readAuthority, sourceWatermark: { epoch: 1, position: '12' } });
+  await settle(reads[0]!, {
+    ok: true,
+    counts: { downvote: 40 },
+    value: 'downvote',
+    reactionsAsOf: { epoch: 1, position: '11' },
+  });
+  expect(button(m.reaction_downvote()).disabled).toBe(true);
+  await click(m.editorial_retry());
+  expect(writes[1]!.headers.get('idempotency-key')).toBe(writes[0]!.headers.get('idempotency-key'));
+});
+
+test('a requested wait prevents the automatic observation', async () => {
+  await paint();
+  await click(m.reaction_downvote());
+  await settle(writes[0]!, { ok: false, reason: 'unavailable', retryAfter: 30 });
+  expect(reads).toHaveLength(0);
+  expect(button(m.editorial_retry())).toBeDefined();
+});
+
+for (const clear of [false, true])
   test(`lost ${clear ? 'clear' : 'replace'} retries its exact intent and reads past an older receipt`, async () => {
     const refreshed: unknown[] = [];
     let finishRefresh!: () => void;
@@ -138,6 +183,8 @@ for (const clear of [false, true])
     await click(clear ? m.reaction_upvote() : m.reaction_downvote());
     await click(m.reaction_downvote()); // A queued choice cannot escape uncertainty.
     await settle(writes[0]!, new Error('Response lost'));
+    expect(reads[0]!.data).toEqual(writes[0]!.data);
+    await settle(reads[0]!, { ok: true, counts: { upvote: 2, downvote: 3 }, value: 'upvote' });
     expect(host.querySelector('[role="status"]')?.textContent).toBe(m.candidate_unavailable());
     expect(button(m.reaction_upvote()).disabled).toBe(true);
     await click(m.editorial_retry());
@@ -147,12 +194,12 @@ for (const clear of [false, true])
     expect(writes[1]!.data.kind).toBe(clear ? null : 'downvote');
     expect(writes[1]!.headers.get('idempotency-key')).toBe(writes[0]!.headers.get('idempotency-key'));
     await settle(writes[1]!, clear ? { ok: false, reason: 'conflict' } : { ok: true });
-    expect(reads[0]!.data).toEqual(writes[0]!.data);
-    await settle(reads[0]!, { ok: false, reason: 'unavailable' });
+    expect(reads[1]!.data).toEqual(writes[0]!.data);
+    await settle(reads[1]!, { ok: false, reason: 'unavailable' });
     await click(m.editorial_retry());
     expect(writes).toHaveLength(2);
     await paint({ counts: { upvote: 50, downvote: 60 }, value: 'downvote' });
-    await settle(reads[1]!, { ok: true, counts: { upvote: 7, downvote: 9 }, value: 'upvote' });
+    await settle(reads[2]!, { ok: true, counts: { upvote: 7, downvote: 9 }, value: 'upvote' });
     expect(button(m.reaction_upvote()).getAttribute('aria-label')).toBe(`${m.reaction_upvote()} 7`);
     expect(button(m.reaction_upvote()).getAttribute('aria-pressed')).toBe('true');
     expect(button(m.reaction_downvote()).getAttribute('aria-label')).toBe(`${m.reaction_downvote()} 9`);
@@ -169,6 +216,7 @@ for (const boundary of ['target', 'account', 'csrf'] as const)
     await paint();
     await click(m.reaction_downvote());
     await settle(writes[0]!, new Error('lost'));
+    await settle(reads[0]!, { ok: false, reason: 'unavailable' });
     const retired = button(m.editorial_retry());
     await click(m.editorial_retry());
     await settle(writes[1]!);
@@ -185,11 +233,11 @@ for (const boundary of ['target', 'account', 'csrf'] as const)
     };
     await paint({ target, counts: { upvote: 20, downvote: 30 }, value: 'downvote' });
     await act(async () => retired.click());
-    await settle(reads[0]!, { ok: true, counts: { upvote: 99 }, value: 'upvote' });
+    await settle(reads[1]!, { ok: true, counts: { upvote: 99 }, value: 'upvote' });
     expect(button(m.reaction_downvote()).getAttribute('aria-label')).toBe(`${m.reaction_downvote()} 30`);
     expect(button(m.reaction_downvote()).getAttribute('aria-pressed')).toBe('true');
     expect(writes).toHaveLength(2);
-    expect(reads).toHaveLength(1);
+    expect(reads).toHaveLength(2);
     await click(m.reaction_upvote());
     expect(writes[2]!.data).toMatchObject({
       target: target.kind,
@@ -207,7 +255,7 @@ test('the BFF forwards retry identity, fences another reader, and reads the curr
       const request = new Request(url, init);
       calls.push(request);
       return request.method === 'GET'
-        ? Response.json({ post: { reactions: { downvote: 4 }, viewerReaction: 'downvote' } })
+        ? Response.json({ post: { id: 'one', reactions: { downvote: 4 }, viewerReaction: 'downvote' } })
         : new Response(null, { status: 204 });
     },
   });

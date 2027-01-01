@@ -73,7 +73,8 @@ function refusal(status: number, headers: HeadersInit | undefined, body?: unknow
     const retryAfter = retryAfterSeconds(new Headers(headers).get('retry-after'), 3600);
     return { ok: false, reason: 'rate-limited', ...(retryAfter === undefined ? {} : { retryAfter }) };
   }
-  return { ok: false, reason: 'unavailable' };
+  const retryAfter = retryAfterSeconds(new Headers(headers).get('retry-after'), 3600);
+  return { ok: false, reason: 'unavailable', ...(retryAfter === undefined ? {} : { retryAfter }) };
 }
 
 export async function changeReactionRequest(
@@ -158,9 +159,9 @@ export async function readReactionRequest(
       reactionsAsOf = result.data && 'reactionsAsOf' in result.data ? result.data.reactionsAsOf : undefined;
       const data = result.data as { thread?: unknown; post?: unknown } | null;
       const target = (input.target === 'thread' ? data?.thread : data?.post) as
-        | { reactions?: Partial<Record<ReactionKind, number>>; viewerReaction?: unknown }
+        | { id?: unknown; reactions?: Partial<Record<ReactionKind, number>>; viewerReaction?: unknown }
         | undefined;
-      if (!target?.reactions) return { ok: false, reason: 'unavailable' };
+      if (!target?.reactions || target.id !== input.id) return { ok: false, reason: 'unavailable' };
       counts = target.reactions;
       value = target.viewerReaction;
     }

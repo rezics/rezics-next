@@ -634,6 +634,12 @@ const commands = new Map<string, AvailablePost>();
 const failedCommands = new Set<string>();
 const watching = new Set<string>();
 const votes = new Map<string, Map<string, Vote>>();
+let interruptedVote: 'after' | 'before' | 'observed' | undefined;
+
+export function interruptVote(when: 'after' | 'before') {
+  interruptedVote = when;
+  return resetConversationExamples;
+}
 
 function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer: string | undefined) {
   let readers = votes.get(item.id);
@@ -713,6 +719,7 @@ export function resetConversationExamples() {
   failedCommands.clear();
   watching.clear();
   votes.clear();
+  interruptedVote = undefined;
   follows.clear();
   concluded = false;
   discussionFailure = undefined;
@@ -1098,11 +1105,20 @@ export const routes: FakeRoute[] = [
       if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
       const viewer = storyAccountId();
       if (method === 'GET') return { status: 200, kind: readers.get(viewer) ?? null };
+      const lost = match?.[1] === conversationDiscussion.id && interruptedVote && interruptedVote !== 'observed';
+      if (lost && interruptedVote === 'before') {
+        interruptedVote = 'observed';
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       if (method === 'PUT') {
         const { kind } = (await request.json()) as { kind?: unknown };
         if (!isEnabledContentVote(kind)) return { status: 400, code: 'invalid_reaction' };
         readers.set(viewer, kind);
       } else readers.delete(viewer);
+      if (lost) {
+        interruptedVote = 'observed';
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       return { status: 204 };
     },
   })),
@@ -1330,6 +1346,10 @@ export const routes: FakeRoute[] = [
         return value.id === conversationFailure.id
           ? { status: 503, code: 'dependency_unavailable' }
           : { status: 200, watching: watching.has(value.id) };
+      if (interruptedVote && value.id === conversationDiscussion.id) {
+        const viewer = request.headers.has('authorization') ? storyAccountId() : undefined;
+        return { status: 200, thread: withVotes(value, viewer), reactionsAsOf: { epoch: 1, position: '2' } };
+      }
       return { status: 200, thread: value };
     },
   },

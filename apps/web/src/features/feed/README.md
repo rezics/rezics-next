@@ -173,8 +173,9 @@ Library's Liked inventory and Rating retain their own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
 read. The next queued vote starts from that readback and the controls keep their focus. Discussion detail uses
-`settleWithRead: false` and the existing queue without invalidating the page on vote acknowledgement. Unknown writes retain
-their immutable current-visit command and an explicit retry. A refused change restores the last projection and
+`settleWithRead: false` and the existing queue without invalidating the page on vote acknowledgement. A lost response can settle from one
+[current reaction read](../../threads/reactions.md). Inconclusive outcomes keep the original command for explicit retry.
+Home holds its commands at the page level across card replacements. A refused change restores the last projection and
 announces the native failure. Commands run only on user activation. A replaced source, account or token retires
 its pending vote and share feedback.
 

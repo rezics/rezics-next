@@ -27,6 +27,7 @@ import {
   conversationUntitled,
   interruptReplyContinuation,
   interruptReplyCount,
+  interruptVote,
   discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
@@ -74,6 +75,43 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
+function voteRecovery(when: 'before' | 'after') {
+  return {
+    ...participant,
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const clear = interruptVote(when);
+      return () => {
+        clear();
+        release();
+      };
+    },
+  };
+}
+
+export const VoteReplyLost: Story = {
+  args: voteRecovery('after'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Upvote the opening. The response is lost after recording the vote. The selected arrow should remain without a second click.',
+      },
+    },
+  },
+};
+export const VoteInterrupted: Story = {
+  args: voteRecovery('before'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Upvote the opening. The first change never lands. The observed slot is still empty. Retry the original change once.',
+      },
+    },
+  },
+};
+
 const favoriteControls = {
   admitted: [
     'content_favorite.list',
