@@ -2,6 +2,8 @@ import { videoTime } from '@rezics/document/snapshot';
 import { Cover } from '@rezics/ui/cover';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { readSparseWindows } from '../../../search/read-sparse-windows';
+import { seenCursor, type CursorHistory } from '../../../search/visited-pages';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
@@ -142,10 +144,28 @@ async function readPage(
   };
 }
 
+// Only source addresses and unresolved candidates identify progress. Keep media,
+// names and previously rendered rows out of cursor history.
+function position(turn: Turn) {
+  return JSON.stringify([
+    turn.sources.map(({ id, property, cursor, gallery }) => [id, property, cursor, gallery?.id, gallery?.cursor]),
+    turn.pending.map(({ id, cursor }) => [id, cursor]),
+  ]);
+}
+
+type Request = { turn?: Turn | undefined; history?: CursorHistory | undefined };
+type Response = {
+  request: Request;
+  page: Page;
+  attempted: Turn | undefined;
+  history: CursorHistory | undefined;
+  cycle: boolean;
+};
+
 function Selection(props: Visit) {
   const [visit] = useState(props);
-  const [request, load] = useState<{ turn?: Turn }>({});
-  const [result, show] = useState<{ request: typeof request; page: Page }>();
+  const [request, load] = useState<Request>({});
+  const [result, show] = useState<Response>();
   const client = useRecommendationReader();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -153,15 +173,42 @@ function Selection(props: Visit) {
   const o = { locale: locale as never };
   useEffect(() => {
     const controller = new AbortController();
-    const update = (page: Page) => {
-      if (!controller.signal.aborted) show({ request, page });
-    };
-    void readPage(visit, client, request.turn, controller.signal).then(update, () =>
-      update({ rows: [], failed: true }),
+    let upcoming = request.turn;
+    void readSparseWindows<{ page: Page; attempted: Turn | undefined }>({
+      cursor: request.turn ? position(request.turn) : null,
+      signal: controller.signal,
+      history: request.history,
+      read: async (_, signal) => {
+        const attempted = upcoming;
+        const page = await readPage(visit, client, attempted, signal).catch(() => ({ rows: [], failed: true }));
+        return { page, attempted };
+      },
+      next: ({ page }) => {
+        if (page.failed || page.rows.length || !page.next) return null;
+        upcoming = page.next;
+        return position(upcoming);
+      },
+    }).then(
+      ({ value, history }) => {
+        if (controller.signal.aborted) return;
+        const cycle = !!value.page.next && seenCursor(history, position(value.page.next));
+        show({ request, ...value, history, cycle });
+      },
+      () => {
+        if (!controller.signal.aborted)
+          show({
+            request,
+            page: { rows: [], failed: true },
+            attempted: upcoming,
+            history: request.history,
+            cycle: false,
+          });
+      },
     );
     return () => controller.abort();
   }, [client, request, visit]);
-  const page = result?.request === request ? result.page : undefined;
+  const current = result?.request === request ? result : undefined;
+  const page = current?.page;
   if (!request.turn && page && !page.failed && !page.rows.length && !page.next) return null;
   function move(next: typeof request) {
     heading.current?.focus({ preventScroll: true });
@@ -243,7 +290,7 @@ function Selection(props: Visit) {
             ),
           )}
         </ol>
-      ) : page?.failed ? null : (
+      ) : page?.failed || current?.cycle ? null : (
         <p role="status" className="text-sm text-muted-foreground">
           {page ? m.video_related_empty({}, o) : m.candidate_loading({}, o)}
         </p>
@@ -251,20 +298,31 @@ function Selection(props: Visit) {
       {page?.failed && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span role="alert">{m.video_related_error({}, o)}</span>
-          <Button type="button" variant="outline" className="ui-control" onClick={() => move({ ...request })}>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => move({ ...request, turn: current?.attempted })}
+          >
             {m.changes_retry({}, o)}
           </Button>
         </div>
       )}
+      {current?.cycle && <p role="status">{m.search_window_repeated({}, o)}</p>}
       {page && (request.turn || page.next) && (
         <div className="flex flex-wrap gap-2">
-          {request.turn && (
+          {(request.turn || current?.cycle) && (
             <Button type="button" variant="ghost" className="ui-control" onClick={() => move({})}>
               {m.av_first_page({}, o)}
             </Button>
           )}
-          {page.next && (
-            <Button type="button" variant="outline" className="ui-control" onClick={() => move({ turn: page.next! })}>
+          {page.next && !current?.cycle && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              onClick={() => move({ turn: page.next!, history: current?.history })}
+            >
               {m.video_related_continue({}, o)}
             </Button>
           )}

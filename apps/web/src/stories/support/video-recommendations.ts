@@ -29,7 +29,9 @@ export const recommendationSummaries: VideoClient['summaries'] = async ({ target
   }),
 });
 
-export const recommendationAppearances: VideoClient['appearances'] = async ({ subjectId }) => ({
-  items: subjectId === trailerStream.source.subjectId ? [trailerAppearance()] : [],
-  nextCursor: null,
-});
+export const recommendationAppearances: VideoClient['appearances'] = async ({ subjectId, cursor }) => {
+  if (subjectId !== trailerStream.source.subjectId) return { items: [], nextCursor: null };
+  if (!cursor) return { items: [], nextCursor: 'after-hidden-citation' };
+  if (cursor !== 'after-hidden-citation') throw new Error('Unexpected citation page');
+  return { items: [trailerAppearance()], nextCursor: null };
+};

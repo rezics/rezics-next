@@ -70,8 +70,9 @@ creator and topic from the current work, and up to two directly related works. A
 Subject ID. A shared name alone supplies no evidence. A Global visit keeps a separate, complete
 [list of citing Posts](../../../video/post-appearances.tsx) with their exact revisions and blocks.
 
-The first gallery can contain just the current work and a video without delivery. **More recommendations**
-can continue after either a filtered window or a partial delivery read. **First page** restarts the sample.
+The first gallery can contain just the current work and a video without delivery. Continue automatically
+through fully filtered windows, up to four steps per turn. Citing Posts use the same bound independently.
+**More recommendations** continues after a visible sample or the limit. **First page** restarts the sample.
 A failed source offers retry while other sources stay usable. Changing the reader, work, Context, language
 or spoiler ceiling discards the previous reading.
 
