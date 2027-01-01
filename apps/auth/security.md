@@ -237,6 +237,11 @@ acknowledgement. Return focus to the selected device’s permission control and 
 A lost or malformed response requires an explicit reload. Sign out removes the last permission
 by ending that session. The page never receives a grant ID, access token or refresh credential.
 
+In a named Library connection, keep the [game diagnostics and extension reporting details](sign-in.md#approve-a-device)
+visible beside each requested scope in the expanded list and removal review. Remove `launcher:observe` to
+stop future game diagnostics from that session while keeping `launcher:report`. Turning off sharing in
+Library keeps the account permission. Neither choice erases observations REZICS already received.
+
 Show each device and its own sign-out action before the group actions. **Sign out everywhere** includes
 this browser and connected Vault devices. Encrypted local copies remain. **Sign out other sessions**
 keeps this browser signed in, even when the displayed list shows only one other session. Both reviews

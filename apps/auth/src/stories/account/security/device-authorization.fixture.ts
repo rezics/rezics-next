@@ -35,7 +35,17 @@ export const comparisonScopes = [
   'agent_subjects:read',
 ] satisfies PersonalAgentScope[];
 
-export type DeviceScenario = 'signed-out' | 'granted' | 'forbidden' | 'stale' | 'agent' | 'comparison' | 'voting';
+export const diagnosticsRequest = { deviceName: 'Harbor PC', scopes: ['launcher:observe', 'launcher:report'] };
+
+export type DeviceScenario =
+  | 'signed-out'
+  | 'granted'
+  | 'forbidden'
+  | 'stale'
+  | 'agent'
+  | 'comparison'
+  | 'voting'
+  | 'diagnostics';
 export type DeviceRequest = 'viewer' | 'inspect' | 'approve' | 'deny' | 'invalid';
 
 const viewerPath = '/signin/page';
@@ -105,8 +115,11 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
         clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
         clientName: launcherName,
         accountLabel,
-        deviceName: scenario === 'voting' ? 'Study tablet' : null,
-        scopes: scenario === 'voting' ? ['rating:vote', 'subject:read'] : [...DEVICE_AUTHORIZATION_SCOPES],
+        ...(scenario === 'diagnostics'
+          ? diagnosticsRequest
+          : scenario === 'voting'
+            ? { deviceName: 'Study tablet', scopes: ['rating:vote', 'subject:read'] }
+            : { deviceName: null, scopes: [...DEVICE_AUTHORIZATION_SCOPES] }),
       };
       return Response.json(advice);
     }
