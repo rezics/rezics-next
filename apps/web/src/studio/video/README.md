@@ -89,7 +89,11 @@ in a Realm also requires public visibility. The work link keeps the selected Rea
 catalogue can resolve its current reading. Schedule within the rights window. For a
 replacement, choose an active or scheduled release on the same work. The confirmation
 shows the previous release and the proposed package. Replacement preserves
-the previous audience, Realm, Context and featured setting. Withdrawing one release leaves
+the previous audience, Realm, Context and featured setting. After confirmation, check
+**Previous release** and **New release**. For a scheduled switch, the previous active
+release should end when the new one starts. Studio uses the destination readback and
+one read of the previous package. Retry a failed read without publishing again. A new
+release must be unique among additions in the same scope since review. Withdrawing one release leaves
 other releases intact. Restoring it creates a new release subject to current rights.
 
 ## Restrict a work or a package

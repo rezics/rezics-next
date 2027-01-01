@@ -2,6 +2,7 @@ import type {
   VideoCallOptions,
   VideoClient,
   VideoPlayback,
+  VideoPublication,
   VideoResponse,
   VideoSubmission,
 } from '@rezics/definitions/video';
@@ -122,7 +123,9 @@ export function Reading({ read }: { read: Pick<ReturnType<typeof useRead>, 'load
 }
 
 type Receipt = VideoSubmission | VideoResponse['trash'] | VideoResponse['restrict'] | VideoResponse['retire'];
+export type ReplacementReview = { previous: VideoPublication; known: string[] };
 type Intent = {
+  replacement?: ReplacementReview;
   write: (options: VideoCallOptions) => Promise<Receipt>;
   applied?: (record: VideoSubmission) => void;
   savedWithoutRecord?: () => void;
@@ -134,6 +137,7 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
   const active = useRef<AbortController | null>(null);
   const [pending, busy] = useState(false);
   const [problem, fail] = useState<{ error: unknown; retry?: Intent }>();
+  const [replacement, setReplacement] = useState<ReplacementReview>();
   const [receipt, saved] = useState(false);
   const needsRead = commandEffect(problem?.error) === 'applied';
   const locked = pending || !!problem?.retry || needsRead;
@@ -155,6 +159,7 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     active.current = request;
     busy(true);
     saved(false);
+    setReplacement(undefined);
     fail(undefined);
     dirty.current = true;
     let updated: Receipt;
@@ -168,6 +173,7 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
         effect === 'unknown' ||
         (effect !== 'applied' && (!status || status >= 500 || status === 408 || status === 429));
       if (effect === 'applied') {
+        setReplacement(intent.replacement);
         dirty.current = false;
         intent.savedWithoutRecord?.();
       }
@@ -182,6 +188,7 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     if (request.signal.aborted || !current()) return;
     dirty.current = false;
     saved(true);
+    setReplacement(intent.replacement);
     if ('packageRevisionId' in updated) (intent.applied ?? apply ?? reload)(updated);
     else if ('workRevision' in updated) reload();
     else if (updated.state === 'retired') go({ queue: 'managed' }, true);
@@ -221,10 +228,20 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     notice,
     locked,
     needsRead,
+    replacement,
+    replaceRelease(write: Intent['write'], previous: VideoPublication, record: VideoSubmission) {
+      if (locked) return;
+      void execute({
+        write,
+        idempotencyKey: crypto.randomUUID(),
+        replacement: { previous, known: record.publications.map((p) => p.id) },
+      });
+    },
     clear() {
       if (locked) return;
       fail(undefined);
       saved(false);
+      setReplacement(undefined);
     },
     run(write: Intent['write'], applied?: Intent['applied'], savedWithoutRecord?: Intent['savedWithoutRecord']) {
       if (locked) return;
