@@ -1,7 +1,13 @@
 import type { Companion } from '@rezics/account-sync/companion';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { decodeClip, encodeClip, prepareAccountClip, validAccountClip } from '../../capture/account-clip';
+import {
+  describeAccountClip,
+  decodeClip,
+  encodeClip,
+  prepareAccountClip,
+  validAccountClip,
+} from '../../capture/account-clip';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
 import { highlighted } from './fixtures';
@@ -20,18 +26,37 @@ function sample() {
 
 // Only the identity and transport are fictional. The clip projection, review,
 // reader, updates and library tab are the same ones the panel uses.
-function AccountExample({ interrupted = false }: { interrupted?: boolean }) {
+function AccountExample({ interrupted = false, conflict = false }: { interrupted?: boolean; conflict?: boolean }) {
   const record = useRecord();
   const [device] = useState(() => createCapture(record, { clips: highlighted, sets: [] }));
   const [store] = useState(() => ({ clips: sample(), linked: true, reader, updated: false }));
   const [items, show] = useState(store.clips);
   const [linked, link] = useState(true);
   const [enabled, enable] = useState(true);
+  const [versions, compare] = useState(() => {
+    if (!conflict) return;
+    const id = store.clips.keys().next().value!;
+    const clip = decodeClip(id, store.clips.get(id)!);
+    const note =
+      'The harbor crew kept the original recording for the exhibition and decided to meet at the lighthouse on ';
+    const local = encodeClip({ ...clip, note: note + 'Monday morning after sunrise.' });
+    const remote = encodeClip({ ...clip, note: note + 'Friday evening before sunset.' });
+    store.clips.set(id, local);
+    return { id, local, remote, revision: 2 };
+  });
   const account: Companion = {
     owner: linked ? store.reader : null,
     ready: linked,
     enabled: linked && enabled,
-    status: linked && enabled ? 'current' : 'off',
+    status: linked && enabled ? (versions ? 'conflict' : 'current') : 'off',
+    describe: describeAccountClip,
+    conflicts: linked && enabled && versions ? [versions] : [],
+    review(decision) {
+      if (decision.use === 'clear' || !versions) return;
+      store.clips = new Map(store.clips).set(versions.id, versions[decision.use]);
+      show(store.clips);
+      compare(undefined);
+    },
     items: linked ? items : new Map(),
     connect() {
       if (interrupted && store.reader === reader) {
@@ -107,3 +132,5 @@ export const ChangedElsewhere: StoryObj<typeof meta> = {
     },
   },
 };
+
+export const LaterAnnotationChange: StoryObj<typeof meta> = { args: { conflict: true } };

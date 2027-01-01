@@ -14,6 +14,7 @@ final class MobileLinks {
     );
     private static final String SUBJECT_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     private static final String LOCALE = "/(?:en|de|es|fr|ja|ko|zh-Hans|zh-Hant)";
+    private static final Pattern PLAY_PATH = Pattern.compile(LOCALE + "/books/" + UUID_PATTERN + "/play");
     private static final Pattern SUBJECT_PATH = Pattern.compile(LOCALE + "/subjects/" + SUBJECT_ID + "(?:/([^/]+))?");
     private static final Pattern SUBJECT_WEBSITE_PATH = Pattern.compile(LOCALE + "/subjects/" + SUBJECT_ID + "(?:/.*)?");
     private static final Pattern COLLECTION_PATH = Pattern.compile(LOCALE + "/collections/" + UUID_PATTERN);
@@ -52,6 +53,18 @@ final class MobileLinks {
         return path;
     }
 
+    // A trial lives in this WebView. Validate its optional public reader coordinates
+    // with the chapter parser, but never use the play URL as a download key.
+    private String playPath(String incoming) {
+        URI uri = parse(incoming);
+        if (uri == null || !isWebOrigin(incoming) || uri.getRawFragment() != null
+            || !PLAY_PATH.matcher(uri.getRawPath()).matches() || uri.getRawQuery() == null) return null;
+        String query = "?" + uri.getRawQuery();
+        String path = uri.getRawPath();
+        String reader = path.substring(0, path.length() - "/play".length()) + "/read";
+        return frozenReaderPath(reader + query) == null ? null : path + query;
+    }
+
     String hostedPath(String incoming) {
         String reader = readerPath(incoming);
         return reader == null ? sharedPath(incoming) : reader;
@@ -60,6 +73,7 @@ final class MobileLinks {
     String retryPath(String currentUrl, String offlineRequest) {
         if (!isWebOrigin(currentUrl)) return null;
         String current = hostedPath(currentUrl);
+        if (current == null) return playPath(currentUrl);
         // A packaged load drops the Web return coordinates. Restore them only for that exact download.
         OfflineChapterStore.Chapter requested = OfflineChapterStore.readerChapter(webOrigin, offlineRequest);
         return requested != null && requested.href().equals(current) ? offlineRequest : current;
@@ -110,7 +124,9 @@ final class MobileLinks {
     }
 
     String nativeReturnPath(String path) {
-        return isSharedReturnPath(path) ? path : frozenReaderPath(path);
+        if (path == null || !path.startsWith("/")) return null;
+        if (isSharedReturnPath(path) || path.equals(playPath(webOrigin + path))) return path;
+        return frozenReaderPath(path);
     }
 
     boolean isCallbackOrigin(String href) {

@@ -302,6 +302,14 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
     if (filename.startsWith('Studio-manuscript')) return fits(32 * 1024) && manuscriptPage(query, filename);
     return (chapter.test(filename) || /^chapter-[\da-f]{12}\.txt$/u.test(filename)) && chapterEditor(query);
   }
+  if (json && /^rezics-account(?:-part-[1-9]\d{0,15})?\.json$/u.test(filename)) {
+    // Ten bounded watch pages plus the selected profile and preferences.
+    return (
+      path === '/settings' &&
+      (!url.hash || url.hash === '#account' || url.hash === '#contribution-progress') &&
+      fits(4096)
+    );
+  }
   if (filename === 'rezics-links.json') {
     if (profile.test(path)) return !url.search && !url.hash;
     return (

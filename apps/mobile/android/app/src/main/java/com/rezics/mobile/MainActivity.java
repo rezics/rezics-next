@@ -18,6 +18,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.CapConfig;
 import com.getcapacitor.ServerPath;
+import java.net.URI;
 import org.json.JSONObject;
 
 public final class MainActivity extends BridgeActivity {
@@ -88,7 +89,8 @@ public final class MainActivity extends BridgeActivity {
             if (savedPath != null && savedPath.startsWith("/")) {
                 String saved = links.retryPath(webOrigin + savedPath, null);
                 if (startPath == null) startPath = saved;
-                else if (!signInReturn && OfflineChapterStore.readerChapter(webOrigin, saved) != null) {
+                else if (!signInReturn && (OfflineChapterStore.readerChapter(webOrigin, saved) != null
+                    || (saved != null && URI.create(saved).getRawPath().endsWith("/play")))) {
                     // Recreation repeats the launch intent even on cancellation from a later chapter.
                     OfflineChapterStore.Chapter launch = OfflineChapterStore.readerChapter(webOrigin, startPath);
                     if (launch != null && launch.href().equals(state.getString(LAUNCH_CHAPTER))) startPath = saved;

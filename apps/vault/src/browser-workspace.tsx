@@ -41,7 +41,32 @@ function audience(view: View, item?: string) {
   }
   const readers = profiles(view.directory.members);
   const standby = profiles(view.directory.standby ?? []).filter((id) => !readers.includes(id));
-  return { readers, standby };
+  const writers = profiles(view.directory.members.filter((member) => member.write));
+  return { readers, standby, writers };
+}
+
+export function SnapshotWriters({ writers, profile }: { writers: string[]; profile: string }) {
+  return (
+    <section className="grid min-w-0 gap-2">
+      <h2 className="font-semibold">Who can change these destinations now</h2>
+      {writers.length ? (
+        <ul className="grid gap-1 font-mono text-xs break-all">
+          {writers.map((id) => (
+            <li key={id}>
+              {id === profile ? 'You · ' : ''}
+              <bdi>{id}</bdi>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>The synced vault lists no profiles with write access to this note.</p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        Editors can change as access changes. For a one-time copy, cancel and choose{' '}
+        <strong>Import snapshot from Vault</strong> in the workspace switcher.
+      </p>
+    </section>
+  );
 }
 
 function Destinations({ title, resources }: { title: string; resources: Destination[] }) {
@@ -330,6 +355,7 @@ export function BrowserWorkspace({
             ))}
           {review && (
             <>
+              {following && <SnapshotWriters writers={review.audience.writers} profile={profile} />}
               {(saving || updating) && (
                 <section className="grid gap-2">
                   <h2 className="font-semibold">Profiles with access</h2>
@@ -374,7 +400,7 @@ export function BrowserWorkspace({
                 <Field label="Note title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
               )}
               <Button
-                className="justify-self-start"
+                className="h-auto min-h-9 max-w-full justify-self-start whitespace-normal"
                 disabled={pending || unchanged || (saving && !title.trim())}
                 onClick={(event) => confirm(event.nativeEvent)}
               >

@@ -48,7 +48,7 @@ function hostedBookReturn(target: URL, value: string): string {
 
   if (kind === 'editions' && tail.length === 0 && isEditionReferenceId(id) && id === id.toLowerCase() && !target.search)
     return value;
-  if (kind !== 'books' || tail.length !== 1 || tail[0] !== 'read') throw invalid();
+  if (kind !== 'books' || tail.length !== 1 || (tail[0] !== 'read' && tail[0] !== 'play')) throw invalid();
 
   const query = parseSearch(target.search);
   const parsed = v.safeParse(hostedBookVisitSchema, { catalogueId: id, locale, search: query });

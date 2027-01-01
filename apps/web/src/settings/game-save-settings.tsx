@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type Ref, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -76,9 +76,11 @@ function notice(result: SaveResult | null) {
 /** Mounted only in the admitted player's active Account section. One explicit read per selection. */
 export function GameSaveSettings({
   owner,
+  disclosure,
   transport,
 }: {
   owner: SettingsSessionOwner;
+  disclosure?: Ref<HTMLDetailsElement>;
   transport?: SaveTransport;
 }) {
   const id = useId();
@@ -124,6 +126,7 @@ export function GameSaveSettings({
   const bytes = new Intl.NumberFormat(getLocale());
   return (
     <NativeDisclosure
+      ref={disclosure}
       label={m.settings_game_save_heading()}
       className="border-t border-border pt-2"
       onToggle={(event) => {
@@ -144,10 +147,7 @@ export function GameSaveSettings({
                 if (game && game !== target) void run({ op: 'list', target: game });
               }}
             >
-              <SelectTrigger
-                id={id}
-                className="max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto"
-              >
+              <SelectTrigger id={id} className="max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto">
                 <SelectValue className="min-w-0 wrap-anywhere" placeholder={m.settings_game_save_placeholder()} />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
