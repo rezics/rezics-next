@@ -350,6 +350,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.panel(1).textContent).not.toContain(m.curation_invalid_retained());
     // The automatic permission check also failed. Inspecting rights again must not replay publication.
     expect(h.button(1, m.curation_retry_original()).disabled).toBe(true);
+    await h.settle(() => h.reads.length === 2);
     expect(h.reads).toEqual(Array(2).fill({ panel: 1, reader: reader(2) }));
     h.readResults[1] = async () => h.initial[1]!;
     await h.click(h.button(1, m.curation_advice_refresh()));
