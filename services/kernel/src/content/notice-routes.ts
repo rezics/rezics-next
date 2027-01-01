@@ -194,7 +194,7 @@ function item() {
             t.Object({ kind: t.Literal('thread'), threadId: t.String() }, { additionalProperties: false }),
             t.Object({ kind: t.Literal('subject'), subjectId: t.String() }, { additionalProperties: false }),
             t.Object(
-              { kind: t.Literal('thread_post'), threadId: t.String(), postId: t.String() },
+              { kind: t.Literal('thread_post'), threadId: t.String(), postId: t.String(), revisionId: t.Optional(t.String()) },
               { additionalProperties: false },
             ),
             t.Object(

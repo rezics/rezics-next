@@ -34,8 +34,9 @@ clear. Repeating the same command or changing unrelated assignments produces no 
   qualifies for that acceptance once, even with an overlapping watch. Replacements and clears reach
   watchers without identifying the former author.
 - [Current disclosure](discussion-notice-source.ts) requires the opening, current place policy and
-  exact live decision. For an answer require both the reply head and the selected revision. A clear
-  points at the opening. Status additionally requires classification admission, the designated
+  exact live decision. For an answer require both the reply head and the selected revision. Only an acceptance includes
+  the selected `revisionId` in the `thread_post` action. Both disclosure rounds must agree.
+  A clear points at the opening. Status additionally requires classification admission, the designated
   field, the [same uninterrupted designation](realm-discussions-contract.md#which-changes-are-valid)
   and the exact current assignment or absence. No prior label, answer or text travels in the notice.
 - `discussion_view` defaults on behind an explicit saved-view subscription. The matching owner supplies

@@ -105,7 +105,8 @@ Muting gates future optional delivery without acknowledging an existing notice o
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
 Answers, Status and Saved views filter either native selection. An accepted answer opens the selected
-reply. A clear, status decision or [saved view match](../community/realm-catalogue-navigation.md#saved-discussion-views)
+reply revision. Details separately opens the current reply. Retain the same-tab Inbox return on
+the exact revision, even if that version has since become unavailable. A clear, status decision or [saved view match](../community/realm-catalogue-navigation.md#saved-discussion-views)
 opens the first post. A reply, approval or accepted answer can trigger the first match within
 180 days of publication. Keep the delivery reason independent of the trigger. Use only the current
 `target.status` for a status label and keep saved view names and criteria private. Each kind uses
