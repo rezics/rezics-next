@@ -137,7 +137,7 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
       en: 'A mail carrier recalls the last crossing before the island post office closed.',
     };
   if (detailSubject && detailStatement) detailSubject.subject.statements[property] = [detailStatement];
-  const sparse = state === 'sparse' && !query.expansion;
+  const sparse = state === 'sparse' && query.expansion?.cursor !== 'second-page';
   const empty = query.property === 'wdt:P101';
   const incoming = { from: second, property, to: anchor, statement: '00000000-0000-4000-8000-00000000e003' };
   const outgoing = { from: anchor, property, to: neighbour, statement };
@@ -173,6 +173,8 @@ function reading(query: StoryQuery = {}, state: StoryState = 'relations', locale
   };
   if (!empty && query.direction !== 'in' && (branching || !query.expansion))
     graph.truncated.push({ node: anchor, property, direction: 'out', cursor: 'illustrative-native-page-cursor' });
+  if (sparse && query.expansion)
+    graph.truncated.push({ node: anchor, property, direction: 'out', cursor: 'second-page' });
   if (!empty && branching && query.direction !== 'out')
     graph.truncated.push({ node: anchor, property, direction: 'in', cursor: 'illustrative-incoming-cursor' });
   const branch = query.expansion;
@@ -423,7 +425,16 @@ export const ExactEdgeInspection: Story = {
 export const TwoBranches: Story = { args: { state: 'branch' }, globals: { viewport: { value: 'phone390' } } };
 export const ExpiredPreview: Story = { args: { state: 'expired' }, globals: { locale: 'zh-Hans' } };
 
-export const SparseExpansion: Story = { args: { state: 'sparse' } };
+export const SparseExpansion: Story = {
+  args: { state: 'sparse' },
+  play: async ({ canvasElement }) => {
+    await waitFor(
+      () => expect(canvasElement.querySelector(`[data-graph-selection="node:${neighbour}"]`)).toBeVisible(),
+      { timeout: 6000 },
+    );
+    await expect(within(canvasElement).queryByRole('button', { name: m.graph_explore_continue() })).toBeNull();
+  },
+};
 
 export const PendingSelection: Story = {
   args: { state: 'pending' },

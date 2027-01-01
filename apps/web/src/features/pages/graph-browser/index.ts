@@ -197,7 +197,7 @@ function edgeKey(edge: GraphEdge): string {
   return JSON.stringify([edge.from, edge.property, edge.to, edge.statement]);
 }
 
-function sameBranch(left: GraphTruncation, right: GraphTruncation) {
+export function sameBranch(left: GraphTruncation, right: GraphTruncation) {
   return left.node === right.node && left.property === right.property && left.direction === right.direction;
 }
 
