@@ -26,7 +26,7 @@ import {
   type ReactionSnapshot,
 } from './reaction-request';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { ReactionCommandRecovery } from './contract/reaction-recovery';
+import { reactionProjectionCurrent, type ReactionCommandRecovery } from './contract/reaction-recovery';
 import { observeReactionSession } from './reaction-session';
 
 function reactionLabels(failed: string | null, locale: string) {
@@ -323,13 +323,13 @@ function ReactionCaller({
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
+    const observe = !result.ok && result.reason === 'unavailable' && !result.retryAfter && !replay;
     if (result.ok) commandRecovery?.accepted(intent.commandId);
-    else commandRecovery?.uncertain(intent.commandId);
+    else commandRecovery?.uncertain(intent.commandId, observe ? data : undefined);
     if (!current()) return;
     // A lost first response can leave the requested slot already visible. Until that is
     // known, keep the exact write, including its key. Home has a separate page-level owner.
-    const observing =
-      !result.ok && result.reason === 'unavailable' && !result.retryAfter && !replay && !commandRecovery;
+    const observing = observe && !commandRecovery;
     if (!result.ok && !observing) {
       if (result.reason === 'conflict') intent.phase = 'read';
       else {
@@ -373,12 +373,7 @@ function ReactionCaller({
       const asOf = snapshot.reactionsAsOf;
       const stale = [{ requireWatermark, privateSlotOnly, sourceWatermark }, projection.current].some(
         ({ requireWatermark, privateSlotOnly, sourceWatermark: floor }) =>
-          requireWatermark &&
-          !privateSlotOnly &&
-          (!asOf ||
-            (floor &&
-              (asOf.epoch < floor.epoch ||
-                (asOf.epoch === floor.epoch && BigInt(asOf.position) < BigInt(floor.position))))),
+          requireWatermark && !privateSlotOnly && !reactionProjectionCurrent(asOf, floor),
       );
       if (stale || (observing && snapshot.value !== intent.kind)) {
         retain(intent);

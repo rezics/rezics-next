@@ -1,3 +1,4 @@
+import { readWithin } from '../../kernel/read-deadline';
 import { readSparseWindows } from '../../search/read-sparse-windows';
 import { positionKey } from '../../feeds/position-key';
 import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
@@ -109,7 +110,10 @@ export function createHomeFeedWindow(
     requests.clear();
     publish({ result, busy: false, input });
   };
-  const request = (input: FeedInput, fetchPage = read) =>
+  // A held response must release the issuing window, including its original retry.
+  const boundedRead = (input: FeedInput, signal: AbortSignal) =>
+    readWithin((active) => read(input, active), signal, 20_000);
+  const request = (input: FeedInput, fetchPage = boundedRead) =>
     requests
       .fetchQuery({
         queryKey: ['home-feed', input],
@@ -217,7 +221,7 @@ export function createHomeFeedWindow(
           read: (address, signal) => {
             input = { ...before.input, cursor: address! };
             visited.add(address!);
-            return read(input, signal);
+            return boundedRead(input, signal);
           },
           next: (result) =>
             result.state === 'ready' &&
@@ -327,7 +331,7 @@ export function createHomeFeedWindow(
       publish(pending);
       await done;
     },
-    async refreshBatch(batch: FeedBatch) {
+    async refreshBatch(batch: FeedBatch, current?: () => boolean) {
       // A write can settle while a continuation is in flight. Only the issuing response can refresh its facts.
       while (snapshot.appending || snapshot.refreshing) await completion;
       const before = snapshot;
@@ -337,6 +341,8 @@ export function createHomeFeedWindow(
         !(before.result === batch.result || before.earlier?.some((item) => item.result === batch.result))
       )
         return;
+      if (current && !current()) return;
+      let observed: FeedPage | undefined;
       // Recovering a second source must never re-enable advice from a failed one.
       const retryBatches = (before.retryBatches ?? []).filter((retry) => retry.result !== batch.result);
       const rest = { ...before, retryBatches };
@@ -348,6 +354,7 @@ export function createHomeFeedWindow(
           publish({ ...rest, retryBatches: [...retryBatches, batch] });
           return;
         }
+        observed = result.page;
         if (before.result === batch.result) publish({ ...rest, result });
         else
           publish({
@@ -357,6 +364,7 @@ export function createHomeFeedWindow(
       });
       publish(pending);
       await completion;
+      return observed;
     },
     adoptSeed(result: HomeFeedResult, idle = false) {
       seed = result;

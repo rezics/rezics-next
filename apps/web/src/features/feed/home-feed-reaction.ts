@@ -1,3 +1,4 @@
+import { reactionProjectionCurrent, type ReactionObservation } from '../../threads/contract/reaction-recovery';
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
 import { ENABLED_CONTENT_VOTES, isEnabledContentVote } from '@rezics/client';
 import type { FeedReaction } from './vote-control';
@@ -78,6 +79,37 @@ export function homeFeedReaction(
     sourceWatermark: input.reactionsAsOf,
     ...nativeAdvice(item, input, viewerSelection !== undefined),
   };
+}
+
+/** Only a fresh, unambiguous projection of the original occurrence can close the retry. */
+export function observedHomeVote(item: FeedItem, original: FeedPage, refreshed: FeedPage, wanted: ReactionObservation) {
+  const rows = refreshed.feedItems.filter((row) => row.id === item.id);
+  const row = rows[0];
+  if (!row || rows.length !== 1 || row.source !== item.source || row.key.kind !== item.key.kind) return false;
+  const reaction = (page: FeedPage, entry: FeedItem) =>
+    homeFeedReaction(entry, {
+      signedIn: true,
+      hasReactionFreshness: Object.hasOwn(page, 'reactionsAsOf'),
+      reactionsAsOf: page.reactionsAsOf,
+    });
+  const before = reaction(original, item);
+  const after = reaction(refreshed, row);
+  if (
+    !before ||
+    before.target.kind !== wanted.target ||
+    before.target.id !== wanted.id ||
+    !after?.personalReady ||
+    after.target.kind !== wanted.target ||
+    after.target.id !== wanted.id ||
+    !reactionProjectionCurrent(after.sourceWatermark, before.sourceWatermark)
+  )
+    return false;
+  // Display code maps unsupported subject reactions to a blank arrow. That cannot verify a clear.
+  if (wanted.target === 'subject') {
+    const viewer = 'subjectReactions' in row.summary ? row.summary.subjectReactions?.viewer : undefined;
+    return viewer?.state === 'available' && viewer.kind === wanted.kind;
+  }
+  return after.value === wanted.kind;
 }
 
 /** Receive only closed native advice; facts never fill in a missing action slot. */

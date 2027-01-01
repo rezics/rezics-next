@@ -63,6 +63,8 @@ export type HomeFeedStory =
   | 'votes-unavailable'
   | 'review-omitted'
   | 'review-selected'
+  | 'review-vote-lost'
+  | 'review-vote-interrupted'
   | 'public-owners'
   | 'cards'
   | 'long-cards'
@@ -118,6 +120,8 @@ function readingFixture(story: HomeFeedStory) {
     story === 'votes-unavailable' ||
     story === 'review-omitted' ||
     story === 'review-selected' ||
+    story === 'review-vote-lost' ||
+    story === 'review-vote-interrupted' ||
     story === 'cards' ||
     story === 'long-cards'
   );
@@ -129,7 +133,8 @@ function readerVotes() {
   if (!votes) {
     votes = new Map<string, Vote>();
     if (selected === 'reading-voted') votes.set(littlePrinceWork.id, 'upvote');
-    if (selected === 'review-selected') votes.set(communityThread('review').id, 'upvote');
+    if (selected === 'review-selected' || selected === 'review-vote-lost' || selected === 'review-vote-interrupted')
+      votes.set(communityThread('review').id, 'upvote');
     votesByReader.set(reader, votes);
   }
   return votes;
@@ -695,7 +700,12 @@ export function homeFeedStoryPage(
   }
   if (reading && !cursor && !kind && !ratingQuestionId && !realmId) {
     const page = readingPage(locale, personal, state, continued);
-    if (state === 'review-omitted' || state === 'review-selected') {
+    if (
+      state === 'review-omitted' ||
+      state === 'review-selected' ||
+      state === 'review-vote-lost' ||
+      state === 'review-vote-interrupted'
+    ) {
       // Guest discovery never includes the followed discussion or its reply.
       const items = personal ? cardReadingItems(page) : page.feedItems;
       return {
@@ -909,6 +919,10 @@ function readingRoutes(): FakeRoute[] {
         if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
         const votes = readerVotes();
         if (method === 'GET') return { status: 200, kind: votes.get(id) ?? null };
+        if (selected === 'review-vote-interrupted' && !interrupted) {
+          interrupted = true;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         if (method === 'PUT') {
           const parsed = v.safeParse(v.object({ kind: v.string() }), await request.json());
           const kind = parsed.success && parsed.output.kind;
@@ -917,6 +931,10 @@ function readingRoutes(): FakeRoute[] {
           votes.set(id, kind);
         } else votes.delete(id);
         revision++;
+        if (selected === 'review-vote-lost' && !interrupted) {
+          interrupted = true;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         return { status: 204 };
       },
     })),

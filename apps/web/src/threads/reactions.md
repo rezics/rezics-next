@@ -25,7 +25,8 @@ already accepted. After a lost response, a mounted control reads the same target
 a wait. A matching private choice can settle the display only when the point result also meets both the original
 and current projection requirements. This observation makes no claim about who supplied the choice. A different
 choice, interrupted read or stale projection preserves the immutable intent and Idempotency-Key for an explicit retry.
-Home owns its uncertain commands separately across page replacements. Other choices are disabled until recovery
+[Home](../features/feed/README.md) keeps its uncertain commands across card replacements. It can check the
+original batch once within the issuing session. Other choices are disabled until recovery
 reads the current server slot and projected totals. Replay receipts and
 conflicts cannot finalize counts or selection; a failed current read retries only that read. Recovery does not survive
 session/target replacement, unmount or reload. The browser supplies a raw UUIDv4.

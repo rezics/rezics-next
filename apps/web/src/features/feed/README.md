@@ -175,7 +175,11 @@ Library's Liked inventory and Rating retain their own read and write contracts.
 read. The next queued vote starts from that readback and the controls keep their focus. Discussion detail uses
 `settleWithRead: false` and the existing queue without invalidating the page on vote acknowledgement. A lost response can settle from one
 [current reaction read](../../threads/reactions.md). Inconclusive outcomes keep the original command for explicit retry.
-Home holds its commands at the page level across card replacements. A refused change restores the last projection and
+Home holds its commands at the page level across card replacements. If the first response is lost without a wait
+instruction, the unchanged visible session revisits the issuing batch once. Only a single matching occurrence,
+target and viewer choice with current advice and a sufficient watermark retire the retry. A missing occurrence,
+stale watermark or failed read leaves the original key intact. Each page read has a 20-second deadline.
+A refused change restores the last projection and
 announces the native failure. Commands run only on user activation. A replaced source, account or token retires
 its pending vote and share feedback.
 
@@ -269,8 +273,8 @@ requires a supplied projection watermark at least as recent as that baseline; an
 watermark retains explicit recovery rather than claiming convergence. Known receipts retry only the point read.
 Home supplies the admitted watermark from the generated feed response when present.
 
-`home-native-reactions` opens Home with one Discovery review and its supplied vote state. The three visits show
-the same review without counts, with a signed-in vote that can change, and with sign-in links for a guest.
+`home-native-reactions` opens Home with one Discovery review and its supplied vote state. Compare absent counts, a signed-in vote that can change and sign-in links for a guest. The two interrupted visits
+distinguish a lost response after application from a command that never landed.
 
 On Home, public profiles and search results, identify the reviewed work by its supplied medium and title.
 Use released labels first and the exact known medium when the directory is incomplete. Format standard votes

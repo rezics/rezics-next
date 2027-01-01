@@ -149,7 +149,14 @@ export function useHomeReactionCurrentness(
     };
   }, [binding]);
 
+  // Starting a command retires its action origin but a lost reply can still refresh
+  // the issuing batch under the unchanged session.
+  const sameSession = () =>
+    binding.browser === (observation?.getSnapshot() ?? noBrowserSnapshot) &&
+    session.snapshot() === binding.revision &&
+    sessionIdentity() === binding.identity;
   return {
+    sameSession,
     available,
     retired: binding.retired,
     retire: () => {
@@ -162,13 +169,7 @@ export function useHomeReactionCurrentness(
       reader,
       isCurrent: () => {
         const currentSession = session.read();
-        const currentBrowser = observation?.getSnapshot() ?? noBrowserSnapshot;
-        const currentIdentity = JSON.stringify([
-          session.healthy(),
-          currentSession?.state ?? null,
-          currentSession?.subject ?? null,
-          currentSession?.csrfToken ?? null,
-        ]);
+        const currentBrowser = binding.browser;
         return (
           current.current === binding &&
           !binding.retired &&
@@ -177,9 +178,7 @@ export function useHomeReactionCurrentness(
           binding.page === page &&
           binding.source === source &&
           binding.client === client &&
-          binding.browser === currentBrowser &&
-          session.snapshot() === binding.revision &&
-          currentIdentity === binding.identity &&
+          sameSession() &&
           (!signedIn ||
             !client ||
             (session.healthy() &&

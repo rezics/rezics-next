@@ -13,7 +13,7 @@ import type { createHomeFeedWindow, FeedBatch, FeedWindow } from './home-feed-wi
 import type { FeedInput, FeedItem, HomeFeedResult } from '../pages/home-feed-read';
 import { homeFeedItemPresentation } from './home-feed-item';
 import { HomeFeedActions, HomeFeedMenu } from './home-feed-actions';
-import { homeFeedReaction } from './home-feed-reaction';
+import { homeFeedReaction, observedHomeVote } from './home-feed-reaction';
 import { HomeWorkLibraryProvider } from './home-work-library/view';
 import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from './home-public-owner/follows';
 import type {
@@ -147,6 +147,7 @@ function BatchRows({
   locale,
   verification,
   recovery,
+  bindings,
   onRetry,
   open,
 }: BatchProps) {
@@ -183,6 +184,7 @@ function BatchRows({
         />
       ),
     });
+    const port = recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`);
     const card: FeedItemPresentation = {
       ...presentation,
       tabIndex: -1,
@@ -203,10 +205,34 @@ function BatchRows({
             key={item.id}
             item={item}
             commandRecovery={{
-              ...recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`),
+              ...port,
               start(command) {
-                recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`).start(command);
+                port.start(command);
                 reactions.retire();
+              },
+              async uncertain(key, wanted) {
+                const current = () =>
+                  currentMenuWindow.current === menuWindow &&
+                  reactions.sameSession() &&
+                  document.visibilityState !== 'hidden' &&
+                  window.navigator.onLine !== false;
+                if (
+                  bindings &&
+                  wanted?.expectedReader &&
+                  wanted.expectedReader === reactions.origin.reader &&
+                  current()
+                ) {
+                  try {
+                    const observed = await bindings.window.refreshBatch(batch, current);
+                    if (observed && reactions.sameSession() && observedHomeVote(item, page, observed, wanted)) {
+                      recovery.recovery.discard(key);
+                      return;
+                    }
+                  } catch {
+                    // A failed observation cannot replace the original command.
+                  }
+                }
+                port.uncertain(key);
               },
             }}
             reactionPending={recovery.pending(item.id)}
