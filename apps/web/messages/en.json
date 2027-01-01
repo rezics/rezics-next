@@ -5649,6 +5649,7 @@
   "economy_shop_projection": "Amounts for held orders can still change. Each settled order links to your payout when funds were distributed.",
   "economy_shop_net": "After refunds",
   "economy_shop_sharing_unavailable": "Gifting and household sharing are unavailable. Seat limits do not give another account download access.",
+  "economy_shop_order_details": "Order details",
   "economy_shop_withdraw_warning": "Withdraw this submission? Uploads and review will stop. The test shop keeps the staged files without an automatic deletion date. Existing listings and purchases stay unchanged.",
   "economy_side": "Side",
   "economy_source_confirmed": "Eligible source evidence confirmed the outcome.",

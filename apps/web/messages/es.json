@@ -5649,6 +5649,7 @@
   "economy_shop_projection": "Los importes de pedidos pendientes pueden cambiar. Cada pedido liquidado enlaza a tu pago tras el reparto.",
   "economy_shop_net": "Tras los reembolsos",
   "economy_shop_sharing_unavailable": "Los regalos y el uso compartido en familia no están disponibles. Las plazas no otorgan permiso de descarga a otra cuenta.",
+  "economy_shop_order_details": "Detalles del pedido",
   "economy_shop_withdraw_warning": "¿Retirar esta propuesta? Se detendrán las subidas y la revisión. La tienda de prueba conserva los archivos sin fecha de eliminación automática. Las ofertas y compras anteriores no cambian.",
   "economy_side": "Opción",
   "economy_source_confirmed": "Los datos válidos de la fuente confirmaron el resultado.",

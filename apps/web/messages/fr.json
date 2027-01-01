@@ -5649,6 +5649,7 @@
   "economy_shop_projection": "Les montants des commandes en attente peuvent changer. Chaque commande réglée renvoie à votre versement après répartition.",
   "economy_shop_net": "Après remboursements",
   "economy_shop_sharing_unavailable": "Les cadeaux et le partage familial sont indisponibles. Le nombre de places n’accorde aucun droit de téléchargement à un autre compte.",
+  "economy_shop_order_details": "Détails de la commande",
   "economy_shop_withdraw_warning": "Retirer cette proposition ? Les envois et la vérification prendront fin. La boutique de test conserve les fichiers déposés sans date de suppression automatique. Les offres et achats existants restent inchangés.",
   "economy_side": "Sens",
   "economy_source_confirmed": "Les données recevables de la source ont confirmé le résultat.",

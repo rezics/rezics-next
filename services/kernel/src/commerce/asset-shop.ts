@@ -5,6 +5,7 @@ import { withBoundedCommandConnection } from '../database/pool.ts';
 import { AssetSaleLedgerError, type AssetSaleLedger, type AssetSaleOrder } from '../economy/asset-sale-contract.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import orderHelp from './asset-order-help.sql';
+import orderReceipt from './asset-order-receipt.sql';
 import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type {
@@ -440,10 +441,16 @@ export function createAssetShopApplication(
       const row = await settledOrder(tx, buyerId, orderId);
       return row && mayDownload(row) ? row.capture.offer : null;
     },
-    page(request, seller, before) {
+    page(request, seller, before, orderId) {
       const account = request.accountId;
       return transact(request, seller, false, async (tx) => {
-        const rows = await orderWindow(tx, account, seller, before);
+        if (orderId && (seller || before)) throw new ProblemError('invalid_request');
+        const rows = orderId
+          ? await tx.query<Order>(
+              orderReceipt.sql,
+              nativeQueryValues(orderReceipt, { book: bookId, buyer: account, order_id: orderId }),
+            )
+          : await orderWindow(tx, account, seller, before);
         // Receipt pagination never determines which exact rights can still deliver a file.
         const sources = new Map<string, DeliverySource>();
         const catalogue = await items(tx, seller ? undefined : account, seller ? undefined : sources);

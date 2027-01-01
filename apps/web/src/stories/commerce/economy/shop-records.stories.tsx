@@ -160,7 +160,15 @@ const club = {
   downloadable: [studio.id],
 };
 
-function ShopRecords({ compare = false, pinned = false }: { compare?: boolean; pinned?: boolean }) {
+function ShopRecords({
+  compare = false,
+  pinned = false,
+  detail = false,
+}: {
+  compare?: boolean;
+  pinned?: boolean;
+  detail?: boolean;
+}) {
   const locale = getLocale();
   return (
     <PatternStory visitor="Signed In" path="/economy/wallet">
@@ -169,6 +177,7 @@ function ShopRecords({ compare = false, pinned = false }: { compare?: boolean; p
           <AssetShop
             AccountPicker={AccountPicker}
             subject={storyViewerId}
+            shopOrder={detail ? purchase.orderId : undefined}
             shopSubject={pinned ? studio.targetId : undefined}
             shopOffer={pinned ? studio.id : undefined}
             shopStamp={pinned ? offers[1]!.stamp : undefined}
@@ -191,6 +200,11 @@ function ShopRecords({ compare = false, pinned = false }: { compare?: boolean; p
             refreshWallet={() => {}}
             request={async (request) => {
               if (request.kind === 'page' && !request.seller) {
+                if (request.orderId)
+                  return {
+                    kind: 'page',
+                    page: { ...currency, offers, orders: request.orderId === purchase.orderId ? [purchase] : [] },
+                  };
                 if (request.before && request.before !== older[9]!.orderId) throw new Error('Unknown order cursor.');
                 const more = compare && !request.before;
                 return {
@@ -259,6 +273,8 @@ export const ReleaseLicences: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.economy_open_listings() }));
   },
 };
+
+export const ExactOrder: Story = { args: { detail: true } };
 
 export const SelectedStudioLicence: Story = {
   args: { compare: true, pinned: true },

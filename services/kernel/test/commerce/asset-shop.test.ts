@@ -448,6 +448,12 @@ test('a buyer can recover an older delivery even with a page full of refunds', a
   }
   const page = await shop.page(buyer(), false);
   expect(page.orders.some((row) => row.orderId === orderId)).toBe(false);
+  expect(await shop.page(buyer(), false, undefined, orderId)).toMatchObject({
+    next: null,
+    orders: [{ orderId, downloadable: true, transactions: [charge] }],
+  });
+  expect((await shop.page(other(), false, undefined, orderId)).orders).toEqual([]);
+  await expect(shop.page(buyer(), false, page.next!, orderId)).rejects.toMatchObject({ code: 'invalid_request' });
   expect(page.offers.find((row) => row.id === 'quay-chime')!.delivery).toEqual({
     kind: 'order',
     status: 'held',

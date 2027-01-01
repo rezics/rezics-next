@@ -54,7 +54,9 @@ bun --no-env-file examples/assets/shop.ts checkout --id festival-kit --quote "$Q
 bun --no-env-file examples/assets/shop.ts orders
 ```
 
-The receipt gives one order ID per newly charged offer. Match IDs to `orders[].offer` for the
+The receipt gives one order ID per newly charged offer. Use `orders --order "$ORDER"` for
+one exact purchase, including returned or old orders. A page cursor cannot be combined with
+an order ID. An empty result means there is no such order in the signed-in buyer account. Match IDs to `orders[].offer` for the
 captured license and files. The balance stays in escrow while the order is `held`. Repeat
 `orders`, `browse` or `sales` with `--before "$NEXT"` using that view's `next` until it is null.
 

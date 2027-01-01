@@ -241,7 +241,12 @@ export const shopRequest = v.union([
   }),
   v.strictObject({ kind: v.literal('submissions'), before: v.optional(submissionId) }),
   v.strictObject({ kind: v.literal('publish'), command: publication }),
-  v.strictObject({ kind: v.literal('page'), seller: v.boolean(), before: v.optional(orderId) }),
+  v.strictObject({
+    kind: v.literal('page'),
+    seller: v.boolean(),
+    before: v.optional(orderId),
+    orderId: v.optional(orderId),
+  }),
   v.strictObject({ kind: v.literal('quote'), ids, code }),
   v.strictObject({
     kind: v.literal('file'),

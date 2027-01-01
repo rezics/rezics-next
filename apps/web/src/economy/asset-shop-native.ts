@@ -95,8 +95,14 @@ export async function requestShop(
       return !result.error && result.data ? { kind: 'submission', submission: result.data } : failure(result.status);
     }
     if (request.kind === 'page') {
-      const route = request.seller ? shop.sales : shop;
-      const result = await route.get({ query: request.before ? { before: request.before } : {}, fetch });
+      if (request.orderId && (request.seller || request.before)) return { kind: 'rejected' };
+      const query = request.before ? { before: request.before } : {};
+      const result = request.seller
+        ? await shop.sales.get({ query, fetch })
+        : await shop.get({
+            query: request.orderId ? { orderId: request.orderId } : query,
+            fetch,
+          });
       if (result.error || !result.data) return failure(result.status);
       const terms = await currency(result.data.assetId);
       if (terms && 'kind' in terms) return terms;
