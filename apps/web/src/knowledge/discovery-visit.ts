@@ -1,4 +1,10 @@
-import { firstCursorPage, type CursorPage } from '../search/visited-pages';
+import {
+  firstCursorPage,
+  rememberCursor,
+  seenCursor,
+  type CursorHistory,
+  type CursorPage,
+} from '../search/visited-pages';
 import { knowledgeId, type KnowledgePublicDocument } from './public-read';
 import type { KnowledgeDiscoveryPage, KnowledgeDiscoveryRead, KnowledgeDiscoveryRequest } from './discovery';
 import { isPlatformClosedError } from '../kernel/platform-closed';
@@ -21,7 +27,9 @@ export type KnowledgeDiscoverySnapshot = Readonly<{
   cursor: string | null;
   page?: KnowledgeDiscoveryPage;
   positions?: readonly CursorPage[];
-  frontier?: string;
+  /** A null frontier requests a fresh first page after expiry. */
+  frontier?: string | null;
+  retryAt?: number;
   busy: boolean;
 }>;
 export type KnowledgeDiscoveryReader = (request: KnowledgeDiscoveryRequest) => Promise<KnowledgeDiscoveryRead>;
@@ -93,6 +101,8 @@ export class KnowledgeDiscoveryReading {
   private snapshot: KnowledgeDiscoverySnapshot = preparing(null);
   private listeners = new Set<() => void>();
   private sequence = 0;
+  private history: CursorHistory | undefined;
+  private renewed = false;
   private retired = false;
   constructor(
     private read: KnowledgeDiscoveryReader,
@@ -113,10 +123,17 @@ export class KnowledgeDiscoveryReading {
   private live(sequence: number) {
     return !this.retired && this.current() && this.sequence === sequence;
   }
-  async open(cursor: string | null, positions: readonly CursorPage[] = firstCursorPage(cursor ?? undefined)) {
+  async open(
+    cursor: string | null,
+    positions: readonly CursorPage[] = firstCursorPage(cursor ?? undefined),
+    advancing = false,
+  ) {
     if (this.retired || !this.current()) return;
     const sequence = ++this.sequence;
-    this.publish(preparing(cursor));
+    if (!advancing) this.renewed = false;
+    if (!advancing || !cursor) this.history = undefined;
+    if (cursor) this.history = rememberCursor(this.history, cursor);
+    this.publish(advancing ? { ...this.snapshot, busy: true } : { ...preparing(cursor), positions });
     let result: KnowledgeDiscoveryRead;
     try {
       result = await this.read({
@@ -130,18 +147,30 @@ export class KnowledgeDiscoveryReading {
       return;
     }
     if (!this.live(sequence)) return;
+    const wait = result.retryAt === undefined ? {} : { retryAt: result.retryAt };
+    const offered = result.state === 'preparing' ? result.next : result.state === 'ready' ? result.page.next : null;
+    if (offered && (seenCursor(this.history, offered) || positions.some((page) => page.cursor === offered))) {
+      this.publish({ state: 'restart', cursor, ...wait, busy: false });
+      return;
+    }
     if (result.state === 'ready') {
-      this.publish({ state: 'ready', cursor, positions, page: result.page, busy: false });
+      this.publish({ state: 'ready', cursor, positions, page: result.page, ...wait, busy: false });
       return;
     }
     if (result.state === 'preparing') {
-      this.publish({ state: 'preparing', cursor, positions, frontier: result.next, busy: false });
+      this.publish({ state: 'preparing', cursor, positions, frontier: result.next, ...wait, busy: false });
+      return;
+    }
+    if (result.state === 'restart' && !this.renewed && !positions.at(-1)?.cursor) {
+      this.renewed = true;
+      this.publish({ state: 'preparing', cursor, positions, frontier: null, ...wait, busy: false });
       return;
     }
     this.publish({
       state: result.state,
       status: result.status,
       ...(result.state === 'unavailable' ? { positions } : {}),
+      ...wait,
       cursor,
       busy: false,
     });
@@ -149,20 +178,50 @@ export class KnowledgeDiscoveryReading {
   /** A restored Subject must not reuse rows or a frontier from before the departure. */
   requireRestart() {
     if (this.retired) return;
+    const page = this.snapshot;
+    const wait = page.retryAt === undefined ? {} : { retryAt: page.retryAt };
+    const firstPage =
+      page.state === 'ready' &&
+      !page.busy &&
+      !page.positions?.at(-1)?.cursor &&
+      (!!page.page?.documents.length || !page.page?.next);
     this.sequence++;
-    this.publish({ state: 'restart', cursor: null, busy: false });
+    this.history = undefined;
+    this.publish({ state: 'restart', cursor: null, ...wait, busy: false });
+    if (!firstPage) return;
+    const retired = this.snapshot;
+    return () => {
+      if (this.snapshot !== retired || this.retired || !this.current()) return;
+      this.renewed = true;
+      this.publish({
+        state: 'preparing',
+        cursor: null,
+        positions: firstCursorPage(),
+        frontier: null,
+        ...wait,
+        busy: false,
+      });
+    };
   }
   /** Every action closes over its rendered snapshot so a replaced reading cannot be driven late. */
   actions(snapshot: KnowledgeDiscoverySnapshot) {
-    const current = () => !this.retired && this.current() && this.snapshot === snapshot && !snapshot.busy;
+    const current = () =>
+      !this.retired &&
+      this.current() &&
+      this.snapshot === snapshot &&
+      !snapshot.busy &&
+      (snapshot.retryAt ?? 0) <= Date.now();
     return {
       turnPage: (positions: CursorPage[]) => {
         if (current() && snapshot.state === 'ready') void this.open(positions.at(-1)?.cursor ?? null, positions);
       },
-      // A preparation frontier is part of the same result page. Keep the cursor that started that page.
-      continuePreparation: () => {
-        if (current() && snapshot.state === 'preparing' && snapshot.frontier)
-          void this.open(snapshot.frontier, snapshot.positions);
+      // Stay at this rank until it yields a contribution or a terminal result.
+      advance: () => {
+        if (!current()) return;
+        if (snapshot.state === 'preparing' && snapshot.frontier !== undefined)
+          void this.open(snapshot.frontier, snapshot.positions, true);
+        else if (snapshot.state === 'ready' && !snapshot.page?.documents.length && snapshot.page?.next)
+          void this.open(snapshot.page.next, snapshot.positions, true);
       },
       retry: () => {
         if (current() && (snapshot.state === 'denied' || snapshot.state === 'unavailable'))
