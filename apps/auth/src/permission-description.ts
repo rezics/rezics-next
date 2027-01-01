@@ -230,8 +230,18 @@ export function permissionDescription(scope: string): {
         detail: m.auth_device_rating_vote_detail(),
         alwaysShowDetail: true,
       };
+    case 'launcher:observe':
+      return {
+        label: m.auth_device_launcher_observe(),
+        detail: m.auth_device_launcher_observe_detail(),
+        alwaysShowDetail: true,
+      };
     case 'launcher:report':
-      return { label: m.auth_device_launcher_report(), detail: m.auth_device_scope_limit() };
+      return {
+        label: m.auth_device_launcher_report(),
+        detail: m.auth_device_launcher_report_detail(),
+        alwaysShowDetail: true,
+      };
     case 'subject:read':
       return {
         label: m.auth_permission_description_subject_read(),

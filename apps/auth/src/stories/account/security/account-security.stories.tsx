@@ -1,10 +1,15 @@
-import { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_NAME, type SecurityPageSession } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_NAME,
+  type SecurityPageSession,
+} from '@rezics/auth-contract';
 import { useRef } from 'react';
 import { SecurityPage } from '../../../routes/security';
 import { PasskeyEnrollmentView } from '../../../passkey-enrollment-view';
 import { m } from '../../../paraglide/messages.js';
 import { initial, otherSessionsInitial } from './fixtures';
-import { comparisonScopes } from './device-authorization.fixture';
+import { comparisonScopes, diagnosticsRequest, launcherName } from './device-authorization.fixture';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecuritySource } from '../../../security-reconciliation';
 import type { SocialTransport } from '../../../security-social';
@@ -59,21 +64,23 @@ export const Owner = {
     </AuthStory>
   ),
 };
-function PersonalConnectionsExample() {
+function DeviceConnectionsExample({ library = false }: { library?: boolean }) {
   const rows = useRef<SecurityPageSession[]>([
     otherSessionsInitial.page.sessions.rows[0]!,
-    ...['a', 'b'].map((letter): SecurityPageSession => ({
+    ...(library ? ['a'] : ['a', 'b']).map((letter): SecurityPageSession => ({
       id: `4ae9c813-6d9c-45b2-${letter}6e9-b5a16197990c`,
-      client_id: PERSONAL_AGENT_CLIENT_ID,
-      client_display_name: PERSONAL_AGENT_NAME,
+      client_id: library ? DEVICE_AUTHORIZATION_CLIENT_ID : PERSONAL_AGENT_CLIENT_ID,
+      client_display_name: library ? launcherName : PERSONAL_AGENT_NAME,
       current: false,
       created_at: '2026-10-30T09:30:00Z',
       expires_at: '2026-11-29T09:30:00Z',
-      device: {
-        name: 'Reading desk',
-        scopes: [...comparisonScopes],
-        lifetime: 'extended',
-      },
+      device: library
+        ? { name: diagnosticsRequest.deviceName, scopes: [...diagnosticsRequest.scopes] }
+        : {
+            name: 'Reading desk',
+            scopes: [...comparisonScopes],
+            lifetime: 'extended',
+          },
       user_agent: null,
       revoke: 'allowed',
     })),
@@ -117,7 +124,18 @@ function PersonalConnectionsExample() {
 }
 
 export const PersonalAgentConnections = {
-  render: () => <PersonalConnectionsExample />,
+  render: () => <DeviceConnectionsExample />,
+};
+
+export const GameDiagnosticsConnection = {
+  name: 'Manage game diagnostics and extension reports separately',
+  render: () => <DeviceConnectionsExample library />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const toggle = await waitFor(() => button(canvasElement, m.auth_inventory_permissions({ count: 2 })));
+    toggle.click();
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_device_launcher_observe_detail()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_device_launcher_report_detail()));
+  },
 };
 
 function ProviderRemovalExample() {

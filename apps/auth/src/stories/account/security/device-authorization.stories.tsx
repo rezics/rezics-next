@@ -174,6 +174,23 @@ export const SharedVotes = {
   play: PersonalAgent.play,
 };
 
+export const GameDiagnostics = {
+  name: 'Review game diagnostics and extension reports separately',
+  render: () => <DeviceEntry scenario="diagnostics" />,
+  play: async ({ canvasElement }: Interaction) => {
+    await PersonalAgent.play({ canvasElement });
+    const codes = [...canvasElement.querySelectorAll('li code')];
+    for (const [scope, detail] of [
+      ['launcher:observe', m.auth_device_launcher_observe_detail()],
+      ['launcher:report', m.auth_device_launcher_report_detail()],
+    ] as const) {
+      const item = codes.find((code) => code.textContent === scope)?.closest('li');
+      if (!item?.textContent?.includes(detail))
+        throw new Error(`The compact review must explain ${scope} beside its own scope.`);
+    }
+  },
+};
+
 export const GrantedApproval = {
   render: () => <DeviceEntry scenario="granted" />,
   play: async ({ canvasElement }: Interaction) => {
