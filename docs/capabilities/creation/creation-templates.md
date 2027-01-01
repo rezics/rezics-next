@@ -91,6 +91,11 @@ forked within its own home. Copying a visible template into a Post is an intenti
 author, who controls where the Post will appear.
 
 The head's `version` guards concurrent administrative changes. The immutable `revision` selects content.
+On a confirmed conflict, load the current head once for comparison. Keep the original draft and its fields.
+An editor can explicitly append a draft after that observed head only while home, owner, audience and kind
+still match, the template remains editable and the selected version is current. The command carries the
+displayed head's version. A further conflict needs a new comparison. A changed home or audience requires
+fresh review. Publication, retirement and restoration always need separate choices.
 Saving and using a template leave that version untouched. Retirement hides the resource and stops reuse.
 Restoration returns it to private management. Publication always needs a separate action. Readers never
 receive a future draft number, title or history. Personal participation records store a saved flag and a

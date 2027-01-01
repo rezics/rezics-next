@@ -24,6 +24,7 @@ import {
   type GalleryAddress,
 } from './address';
 import { readTemplate } from './api';
+import { CurrentVersion, changedTemplate } from './current-version';
 import { TemplateArchiveDownload } from './archive';
 import { Favorite, kindNames, SubjectName, TemplateInfo, visibilityNames } from './common';
 import { answerMessages, TemplateUse } from './insert';
@@ -175,6 +176,7 @@ function Publication({ card, enabled }: { card: TemplateDetail; enabled: boolean
       },
     );
   };
+  if (changedTemplate(write.failure)) return <CurrentVersion source={card} />;
   const note =
     review === 'retire'
       ? m.tpl_gallery_retire_note()

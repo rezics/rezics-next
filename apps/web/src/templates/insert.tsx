@@ -20,6 +20,7 @@ import { detailHref } from './address';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { readTemplate, TemplateError } from './api';
 import { TemplateInfo } from './common';
+import { useTemplateComparison } from './current-version';
 import { TemplatePicker } from './gallery';
 import { TemplateFill } from './insert-fill';
 import { transferAnswers } from './answer-transfer';
@@ -350,14 +351,7 @@ function CheckVersion({
 }) {
   const visit = useTemplateVisit();
   const panel = useRef<HTMLDivElement>(null);
-  const query = useQuery({
-    queryKey: [...templateReads, visit.key, 'compare', source.id],
-    queryFn: ({ signal }) => readTemplate({ id: source.id }, signal),
-    enabled: visit.current(),
-    retry: false,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  });
+  const query = useTemplateComparison(source.id, 'insert:' + source.revision);
   const next = query.data;
   useLayoutEffect(() => {
     const node = panel.current;

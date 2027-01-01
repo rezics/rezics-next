@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import {
+  changeJournalOnEdit,
   changeJournalOnUse,
   enableTemplateLibrary,
   journalId,
@@ -81,5 +82,21 @@ export const ChangedWhileWriting: Story = {
     await expect(start).toBeVisible();
     await expect(dialog.getByText(note)).toBeVisible();
     await expect(canvasElement.querySelector('.ProseMirror')).not.toHaveTextContent(note);
+  },
+};
+
+export const ChangedWhileEditing: Story = {
+  ...ReadingJournal,
+  beforeEach: changeJournalOnEdit,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_edit() }));
+    const title = await canvas.findByDisplayValue('Reading journal');
+    await userEvent.type(title, ' · East');
+    const save = await canvas.findByRole('button', { name: m.studio_workspace_save() });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await expect(await canvas.findByRole('button', { name: m.tpl_gallery_save_after({ revision: 4 }) })).toBeEnabled();
+    await expect(title).toHaveValue('Reading journal · East');
   },
 };

@@ -4,11 +4,13 @@ import { instantiateTemplate, templateInputSchema, type TemplateDefinition } fro
 import type { FakeRoute } from '../fake-modules';
 
 let active = false;
+let changeOnEdit = false;
 let updateOnUse = false;
 let updated = false;
 const saved = new Set<string>();
 export function enableTemplateLibrary() {
   saved.clear();
+  changeOnEdit = false;
   sparseGallery = false;
   updateOnUse = false;
   updated = false;
@@ -25,6 +27,11 @@ export function prepareSparseGallery() {
   return release;
 }
 
+export function changeJournalOnEdit() {
+  const release = enableTemplateLibrary();
+  changeOnEdit = true;
+  return release;
+}
 export function changeJournalOnUse() {
   const cleanup = enableTemplateLibrary();
   updateOnUse = true;
@@ -85,10 +92,10 @@ function library(): TemplateDetail[] {
       tags: index ? [] : ['reading', 'discussion'],
       subjectIds: [],
       revision,
-      published: revision,
+      published: changeOnEdit && changed ? 3 : revision,
       latest: revision,
       version: revision + 1,
-      editable: false,
+      editable: changeOnEdit && !index,
       visibility: 'public',
       retired: false,
       source: null,
@@ -157,6 +164,14 @@ export const routes: FakeRoute[] = [
         if (command.saved) saved.add(row.title);
         else saved.delete(row.title);
         return { status: 200, id: row.id, version: row.version, revision: row.revision };
+      }
+      if (row?.id === journalId && command.action === 'edit' && changeOnEdit) {
+        if (!updated) {
+          updated = true;
+          return { status: 409 };
+        }
+        if (command.version !== row.version) return { status: 409 };
+        return { status: 200, id: row.id, version: row.version + 1, revision: row.revision + 1 };
       }
       if (row?.id === journalId && command.action === 'use' && updateOnUse && !updated) {
         updated = true;
