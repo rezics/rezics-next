@@ -24,7 +24,13 @@ import { PatternStory } from '../../page';
 const reviewSubject = { id: '018f1234-5678-7000-8000-000000000022', label: 'Kokoro' };
 const rereadSubject = { id: reviewSubject.id, label: 'Kokoro (The Heart of Things)' };
 const resultsPath = '/my/contexts?query=Readers&cursor=opaque%2B%2Fpage%3D%3D';
-type WorkspaceScenario = Scenario | 'loading' | 'search-empty' | 'directory-deleted' | 'directory-multilingual';
+type WorkspaceScenario =
+  | Scenario
+  | 'directory-sparse'
+  | 'loading'
+  | 'search-empty'
+  | 'directory-deleted'
+  | 'directory-multilingual';
 
 function storyAddress(scenario: WorkspaceScenario): { fixture: Scenario; path?: string } {
   switch (scenario) {
@@ -34,6 +40,8 @@ function storyAddress(scenario: WorkspaceScenario): { fixture: Scenario; path?: 
       return { fixture: 'empty', path: '/my/contexts' };
     case 'loading':
       return { fixture: 'directory', path: '/my/contexts' };
+    case 'directory-sparse':
+      return { fixture: 'directory-review', path: '/my/contexts?query=Readers' };
     case 'unavailable':
     case 'directory-review':
       return { fixture: 'directory-review', path: resultsPath };
@@ -261,6 +269,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Directory: Story = { args: { scenario: 'directory' } };
+export const SparseDirectory: Story = {
+  args: { scenario: 'directory-sparse' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = await canvas.findByRole('list', { name: m.ctxw_title() });
+    await expect(within(list).getByRole('link')).toHaveAttribute('href', `/${getLocale()}/my/contexts/${fixtureId}`);
+    await expect(canvas.queryByText(m.ctxw_empty_page())).toBeNull();
+    expect(canvasElement.querySelector('nav a[rel="prev"]')).toBeNull();
+  },
+};
 export const ReviewFromResults: Story = {
   args: { scenario: 'directory-review' },
   play: async ({ canvasElement }) => {

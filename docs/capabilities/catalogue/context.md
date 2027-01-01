@@ -251,9 +251,9 @@ controls use current action availability and exact Context retention state.
 ## Editorial Context workspace
 
 `/{locale}/my/contexts` is the signed-in **Editorial Contexts** directory in the existing Web shell. It lists
-current readable Contexts, not Contexts owned by the reader. Search, active/deleted selection and cursor navigation
-consume one bounded native directory page; an unavailable producer renders unavailable rather than scanning a
-catalogue or substituting sample rows. `/{locale}/my/contexts/new` accepts multilingual names and,
+current readable Contexts. Search, active/deleted selection and cursor navigation follow the bounded
+[Context directory](../search/filtered-lists.md#context-directory-consumer) contract. An unavailable producer
+shows unavailable. `/{locale}/my/contexts/new` accepts multilingual names and,
 optionally, one currently released settings ID through
 the generated native Context creation method. No-setting creation remains the default. A chosen policy is captured
 by native create as `{id,release}` plus the released inherit/suppress defaults; the returned Context DTO is not an
@@ -262,8 +262,8 @@ Item.
 The mounted header searches the Active or Deleted directory by prefix. Keep a local form until the scoped
 field mounts. A new query keeps the selected list and starts on its first page. Recover an expired cursor
 with First page while keeping both query and list. Each row opens the named Context and identifies Global or
-community scope. Deleted rows show the supplied purge date when disclosed. Empty pages with continuation use
-page-local copy. Exhausted later pages offer restart with the same search and filter. Clearing an empty search
+community scope. Deleted rows show the supplied purge date when disclosed. Follow empty continuations automatically. At the read limit keep
+page-local copy and the available continuation. Exhausted later pages offer restart with the same search and filter. Clearing an empty search
 keeps the selected filter and drops the cursor. Only an exhausted first page can report an empty directory.
 
 An active Context leads with Subject review. Wide layouts place the picker beside the saved policy.

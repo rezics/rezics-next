@@ -305,8 +305,10 @@ required; typed schemas, immutable loaders and cursor-capacity helpers prove onl
 
 ## Context directory consumer
 
-The signed-in Context directory requests 20 native rows and keeps one current page, with an independent creation
-permission read. One mounted eligible visit retains at most eight admitted predecessor cursor coordinates,
+The signed-in Context directory requests 20 native rows and an independent creation permission per page.
+Keep one current page. When it has no readable rows, follow up to three continuations in the
+same filter, query, locale and admission. Pause when hidden or offline. Replace each empty
+address with the actual next address, retaining at most three skipped cursors for loop detection. One mounted eligible visit retains at most eight admitted predecessor cursor coordinates,
 its current coordinate and one staged exact target. Cursor input is bounded by the native 4,096-character
 contract and search by 256 characters; these finite consumer costs do not claim a response-byte bound.
 History contains no DTOs, labels, credentials, permissions or command operands. Query, Active/Deleted selection,
@@ -320,7 +322,7 @@ trail back to its exact directory history key, index and address under the same 
 authority cross this boundary.
 
 Failure retains the raw target for deliberate Retry and preserves predecessors. An ordinary reload cannot
-commit that staged movement. Empty pages retain backward controls and any native continuation. An expired
-cursor offers First page with the same query and filter. Never walk a chain, infer totals, retry silently or
-reorder. Keyboard movement hands focus to the committed heading only while still eligible. Failure,
+commit that staged movement. On a read limit retain backward controls and the native continuation.
+A repeated or expired cursor offers First page with the same query and filter. Never infer totals,
+retry silently or reorder. Keyboard movement hands focus to the committed heading only while still eligible. Failure,
 replacement, disposal or moved focus cancels it.

@@ -688,7 +688,10 @@ test('directory admits three exact windows, retains predecessors on failed Previ
   };
   try {
     navigation.accept(undefined, undefined);
-    admit('next', 'second+/=');
+    admit('next', 'skipped');
+    navigation.follow('second+/=');
+    navigation.accept('second+/=', navigation.request('second+/=', true));
+    expect(navigation.trail).toEqual({ page: 2, prior: [undefined] });
     await show('second+/=', 'terminal');
     expect(visibleText(panel.host)).toContain(m.ctxw_empty_page({}, o));
     admit('next', 'terminal');
