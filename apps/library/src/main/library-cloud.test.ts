@@ -89,7 +89,7 @@ test('the picker reads only owner metadata, restricts selection and never enumer
       response({ ...directory, collections: [], next: null }),
       response({ collection: header(dynamic, 'Renamed') }),
       response({
-        members: [{ subjectId, kind: 'dynamic', subject: { id: subjectId, label: { value: '遊戲' } } }],
+        members: [{ subjectId, kind: 'dynamic', subject: { id: subjectId, type: 'schema:VideoGame', label: { value: '遊戲' } } }],
         next: 'private-page',
       }),
       response({ collection: header(dynamic, 'Renamed') }),
@@ -224,6 +224,35 @@ test('closing a pending profile review stops further metadata requests', async (
   await expect(pending).rejects.toThrow('Could not load');
   expect(requests.length).toBe(4);
   expect(requests.every(({ init }) => init.signal?.aborted)).toBe(true);
+});
+
+test('mixed collections keep the private continuation through an empty game page and retain repeated games', async () => {
+  const selected = header(manual, 'Weekend');
+  const game = { subjectId, subject: { id: subjectId, type: 'schema:VideoGame', label: 'Harbor' } };
+  const hidden = { id: crypto.randomUUID(), subjectId: null, target: null, note: 'Private' };
+  const { api, requests } = fixture([collection(manual)], [
+    response({ collection: selected }),
+    response({ collection: selected }),
+    response({
+      members: [
+        { subjectId: null, target: { kind: 'post', id: crypto.randomUUID() } },
+        { subjectId, subject: { id: subjectId, type: 'schema:Book', label: 'Book' } },
+        hidden,
+      ],
+      next: 'private-cursor',
+    }),
+    response({ collection: selected }),
+    response({ members: [game, hidden, { ...game, note: 'Secret' }], next: null }),
+  ]);
+  const { handle } = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const first = await api.readLibrarySource(handle, manual);
+  expect(first.entries).toEqual([]);
+  expect(first.next).toBeTruthy();
+  expect(first.next).not.toBe('private-cursor');
+  const last = await api.readLibrarySource(handle, manual, first.next!);
+  expect(last.entries).toEqual(Array(2).fill({ subjectId, title: 'Harbor' }));
+  expect(last.next).toBeNull();
+  expect(requests.at(-1)?.url.searchParams.get('cursor')).toBe('private-cursor');
 });
 
 test('a sparse curated page keeps repeated occurrences and strips notes and unrelated metadata', async () => {

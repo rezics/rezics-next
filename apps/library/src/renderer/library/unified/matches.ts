@@ -6,7 +6,8 @@ import { gameTerms } from '../model/library-model';
 export type GameMatch = {
   subjectId: string;
   title: string | null;
-  occurrences: number;
+  position: number;
+  repeated: boolean;
   copies: Instance[];
 };
 
@@ -20,28 +21,28 @@ export function matchGames(
   query: string,
 ) {
   if (!entries.length) return [];
-  const subjects = new Map<string, GameMatch>();
-  for (const { subjectId, title } of entries) {
-    const id = subjectId.toLowerCase();
-    const existing = subjects.get(id);
-    if (existing) {
-      existing.occurrences++;
-      existing.title ??= title;
-    } else subjects.set(id, { subjectId: id, title, occurrences: 1, copies: [] });
-  }
-
   const needle = normalize(query);
-  const included = new Set(
-    [...subjects.values()]
-      .filter((row) => !needle || normalize(row.title ?? '').includes(needle) || row.subjectId.includes(needle))
-      .map((row) => row.subjectId),
-  );
-  for (const game of instances) {
-    const linked = game.subjectId && subjects.get(game.subjectId.toLowerCase());
-    if (!linked || (filter !== 'all' && !matchesInstallation(game, filter))) continue;
-    if (included.has(linked.subjectId) || gameTerms(game).includes(needle)) linked.copies.push(game);
+  const copies = new Map<string, Instance[]>();
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { subjectId } of entries) {
+    const id = subjectId.toLowerCase();
+    if (seen.has(id)) repeated.add(id);
+    seen.add(id);
   }
-  return [...subjects.values()].filter(
-    (row) => row.copies.length > 0 || (filter === 'all' && included.has(row.subjectId)),
-  );
+  for (const game of instances) {
+    const id = game.subjectId?.toLowerCase();
+    if (!id || !seen.has(id) || (filter !== 'all' && !matchesInstallation(game, filter))) continue;
+    const list = copies.get(id);
+    if (list) list.push(game);
+    else copies.set(id, [game]);
+  }
+  return entries.flatMap(({ subjectId, title }, index): GameMatch[] => {
+    const id = subjectId.toLowerCase();
+    const included = !needle || normalize(title ?? '').includes(needle) || id.includes(needle);
+    const linked = copies.get(id) ?? [];
+    const matches = included ? linked : linked.filter((game) => gameTerms(game).includes(needle));
+    if (!matches.length && (filter !== 'all' || !included)) return [];
+    return [{ subjectId: id, title, position: index + 1, repeated: repeated.has(id), copies: matches }];
+  });
 }

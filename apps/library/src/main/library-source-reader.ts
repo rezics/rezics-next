@@ -449,7 +449,17 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
         choice,
         next: nextCursor(data.next, auth.token),
         metadataUnavailable,
-        entries: data.members.map((row) => entry(row, auth.token)),
+        entries: data.members.flatMap((row) => {
+          // Curated occurrences can refer to posts, lists or unavailable resources.
+          if (row.subjectId === null || ('target' in row && row.target === null)) return [];
+          if (!metadataUnavailable) {
+            const subject = row.subject;
+            if (!subject || subject.id !== row.subjectId) return [];
+            const types = 'types' in subject && Array.isArray(subject.types) ? subject.types : [];
+            if (!gameTypes.has(subject.type) && !types.some((type) => gameTypes.has(type))) return [];
+          }
+          return [entry(row, auth.token)];
+        }),
       };
     } catch {
       return failed('unavailable');
