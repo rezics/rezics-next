@@ -299,9 +299,6 @@ async function checkToReady(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const copy = activationCopy[getLocale()];
   await userEvent.click(await canvas.findByRole('button', { name: copy.start }));
-  await userEvent.click(await canvas.findByRole('button', { name: copy.next }));
-  await expect(canvas.queryByRole('button', { name: copy.activate })).toBeNull();
-  await userEvent.click(await canvas.findByRole('button', { name: copy.next }));
   await expect(await canvas.findByRole('button', { name: copy.activate })).toBeEnabled();
   return { canvas, copy };
 }
@@ -337,6 +334,7 @@ export const CheckThenActivate: Story = {
     await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: copy.activate }));
     await expect(await canvas.findByText(copy.verified)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: copy.read })).toBeNull();
     await expect(
       await canvas.findByRole('link', {
         name: new RegExp(m.studio_hosted_view_published_book({}, { locale: getLocale() })),
@@ -363,7 +361,7 @@ export const AuthorityRestartRetainsCandidate: Story = {
     await expect(await updated.findByText(id(41), { exact: true })).toBeVisible();
     await expect(updated.getByText(id(31), { exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await expect(canvas.getByRole('button', { name: copy.remaining })).toBeEnabled();
+    await expect(await canvas.findByRole('button', { name: copy.activate })).toBeEnabled();
   },
 };
 export const LostReplySameIntentRecovery: Story = {
@@ -373,12 +371,10 @@ export const LostReplySameIntentRecovery: Story = {
     const { canvas, copy } = await checkToReady(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: copy.activate }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.unknown);
-    await userEvent.click(
-      canvas.getByRole('button', { name: m.studio_draft_point_refresh({}, { locale: getLocale() }) }),
-    );
     await expect(await canvas.findByText(copy.observed)).toBeVisible();
     await expect(canvas.getByRole('button', { name: copy.retry })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: copy.retry }));
     await expect(await canvas.findByText(copy.verified)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: copy.read })).toBeNull();
   },
 };

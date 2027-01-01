@@ -267,16 +267,7 @@ nativeTest(
       console.info(`08A compared sealed generation ${generation} with intact public release ${previous.revisionId}`);
 
       await panel.getByRole('button', { name: 'Check this sealed candidate', exact: true }).click();
-      const activationReady = panel.locator(':scope > div[aria-busy="false"]');
-      const next = panel.getByRole('button', { name: 'Check next targets', exact: true });
       const activate = panel.getByRole('button', { name: 'Activate this exact release', exact: true });
-      for (let check = 0; ; check++) {
-        await next.or(activate).first().waitFor({ state: 'visible' });
-        if (await activate.isVisible()) break;
-        expect(check).toBeLessThan(4);
-        await next.click();
-        await activationReady.waitFor({ state: 'visible' });
-      }
       await activate.click();
       await panel
         .getByText('Activation acknowledged for this exact release.', { exact: true })
@@ -284,7 +275,6 @@ nativeTest(
         .waitFor({ state: 'visible' });
       const current = (await readOwner()).item.publicationId;
       if (!current || current === previous.revisionId) throw new Error('The exact candidate did not become public');
-      await panel.getByRole('button', { name: 'Read current publication and verify reader', exact: true }).click();
       const publicReader = panel.getByRole('link', { name: /^View published Book/u });
       await publicReader.waitFor({ state: 'visible' });
       const publishedHref = await publicReader.getAttribute('href');

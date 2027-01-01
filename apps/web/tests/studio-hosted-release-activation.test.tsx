@@ -33,7 +33,7 @@ import { installPostReadingDom } from './post-reading-dom';
 const dom = installPostReadingDom();
 const { openResourceDetails, closeResourceDetails } = await import('./support/resource-details');
 const { createRoot } = await import('react-dom/client');
-const { getByRole, queryByRole, within } = await import('@testing-library/dom');
+const { getByRole, queryByRole, within, waitFor } = await import('@testing-library/dom');
 const { HostedReleaseActivationView } = await import('../src/studio/hosted-release-activation-view');
 const { HostedReleaseActivationEntry } = await import('../src/studio/hosted-release-activation-entry');
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
@@ -242,8 +242,6 @@ function fixture({
 }
 async function ready(visit: HostedReleaseActivationVisit) {
   await visit.start();
-  await visit.checkNext();
-  await visit.checkNext();
 }
 async function mounted(run: (container: HTMLDivElement, root: ReturnType<typeof createRoot>) => Promise<void>) {
   const container = document.createElement('div');
@@ -260,7 +258,7 @@ async function click(container: HTMLElement, name: string) {
   await act(async () => (getByRole(container, 'button', { name }) as HTMLButtonElement).click());
 }
 
-test('the preparation composition offers one page per action and requires explicit activation before exact reader admission', async () => {
+test('one authority check reaches the end of the pass and requires explicit activation before exact reader admission', async () => {
   const f = fixture();
   const preparation = new HostedReleasePreparationVisit({
     ...f.options,
@@ -282,12 +280,7 @@ test('the preparation composition offers one page per action and requires explic
     );
     const copy = activationCopy.en;
     await click(container, copy.start);
-    expect(f.calls.map((call) => call.kind)).toEqual(['start']);
-    expect(queryByRole(container, 'button', { name: copy.activate })).toBeNull();
-    await click(container, copy.next);
-    expect(queryByRole(container, 'button', { name: copy.remaining })).toBeTruthy();
-    expect(f.calls).toHaveLength(2);
-    await click(container, copy.next);
+    await waitFor(() => expect(queryByRole(container, 'button', { name: copy.activate })).toBeTruthy());
     expect(f.calls.map((call) => call.kind)).toEqual(['start', 'advance', 'advance']);
     expect(f.operations.readOwn).not.toHaveBeenCalled();
     expect(f.operations.admitPublic).not.toHaveBeenCalled();
@@ -296,6 +289,7 @@ test('the preparation composition offers one page per action and requires explic
     await click(container, copy.activate);
     expect(f.calls.at(-1)!.kind).toBe('activate');
     expect(container.textContent).toContain(copy.activated);
+    expect(queryByRole(container, 'button', { name: copy.read })).toBeNull();
     expect(container.textContent).not.toContain(releaseCopy.en.prepared);
     expect(f.operations.readMetadata).toHaveBeenCalledWith(
       { catalogueId: id(1), kind: 'publication', revisionId: id(60) },
@@ -329,15 +323,14 @@ test('authority restart preserves the candidate and uses a fresh explicit advanc
   });
   expect(f.operations.readOwn).not.toHaveBeenCalled();
   const before = f.calls.length;
-  await f.visit.checkNext();
+  await f.visit.start();
   await f.visit.activate();
   expect(f.calls).toHaveLength(before);
   await f.visit.restartAuthority();
   expect(f.visit.snapshot()).toMatchObject({
-    phase: 'checking',
-    progress: { passId: id(41), checkedTargetCount: '20', candidateGenerationId: id(31) },
+    phase: 'ready',
+    progress: { passId: id(41), checkedTargetCount: '22', candidateGenerationId: id(31) },
   });
-  await f.visit.checkNext();
   expect(f.visit.snapshot()).toMatchObject({ phase: 'ready', receipt: null });
   await f.visit.activate();
   expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(60) });
@@ -345,6 +338,7 @@ test('authority restart preserves the candidate and uses a fresh explicit advanc
   f.visit.dispose();
   let reply!: (value: StudioResult<unknown>) => void;
   const slow = fixture();
+  const entered = Promise.withResolvers<void>();
   const pending = new HostedReleaseActivationVisit({
     ...slow.options,
     native: createHostedReleaseActivationTransport({
@@ -353,20 +347,21 @@ test('authority restart preserves the candidate and uses a fresh explicit advanc
         () =>
           new Promise((resolve) => {
             reply = resolve;
+            entered.resolve();
           }),
       ),
     }),
   });
-  await pending.start();
-  const inFlight = pending.checkNext();
+  const inFlight = pending.start();
+  await entered.promise;
   pending.pause();
-  await pending.checkNext();
+  await pending.start();
   await pending.activate();
   expect(pending.snapshot()).toMatchObject({ busy: true, paused: true });
   reply({ ok: true, value: progress('checking', '20') });
   await inFlight;
   expect(pending.snapshot()).toMatchObject({ phase: 'checking', paused: true, busy: false });
-  await pending.checkNext();
+  await pending.start();
   expect(pending.snapshot()).toMatchObject({ paused: true });
   pending.dispose();
   slow.visit.dispose();
@@ -384,7 +379,7 @@ test('lost activation replay retains original body/key/credential; observations 
   });
   expect(lost.input.body).toEqual({});
   const pending = f.visit.snapshot();
-  await f.visit.readPublication();
+  expect(f.operations.readOwn).toHaveBeenCalledTimes(1);
   expect(f.visit.snapshot()).toMatchObject({
     phase: 'unknown',
     receipt: null,
@@ -1161,11 +1156,9 @@ test('a 513 chapter authority pass pauses after its in-flight page and never pub
       },
     }),
   });
-  await visit.start();
-  const run = visit.checkRemaining();
+  const run = visit.start();
   await entered.promise;
   visit.pause();
-  await visit.checkNext();
   finish.resolve();
   await run;
   expect(visit.snapshot()).toMatchObject({ paused: true, progress: { checkedTargetCount: '40' } });
@@ -1173,6 +1166,26 @@ test('a 513 chapter authority pass pauses after its in-flight page and never pub
   expect(keys.size).toBe(26);
   expect(visit.snapshot()).toMatchObject({ phase: 'ready', receipt: null, progress: { checkedTargetCount: '514' } });
   expect(f.calls).toHaveLength(0);
+  visit.dispose();
+  f.visit.dispose();
+});
+
+test('a stalled check cannot repeat a native page or publish the candidate', async () => {
+  const f = fixture();
+  let steps = 0;
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: {
+      ...f.native,
+      command: async (input) => {
+        if (input.kind === 'advance') steps++;
+        return { ok: true, value: progress('checking', '0') };
+      },
+    },
+  });
+  await visit.start();
+  expect(steps).toBe(1);
+  expect(visit.snapshot()).toMatchObject({ phase: 'checking', paused: true, receipt: null });
   visit.dispose();
   f.visit.dispose();
 });

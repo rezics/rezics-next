@@ -95,8 +95,7 @@ selection, include every parent part and choose **Freeze stored selection**. Whe
 choose **Seal private candidate**. The current release stays public. Choose **Review release
 changes** to compare part names, positions and chapter versions. Each position counts parts
 and chapters from the start of the book. Match repeated titles by placement ID.
-Choose **Check this
-sealed candidate** and **Check all remaining targets**. You can pause between batches.
+Choose **Check this sealed candidate** once. Studio checks the whole selection. You can pause between batches.
 After checking, choose **Activate this exact release** to publish.
 If you publish a chapter in the meantime, review the new release before preparing again.
 

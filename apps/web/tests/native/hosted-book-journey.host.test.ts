@@ -917,7 +917,6 @@ function preparedActivation(page: Page) {
 async function assertActivationRefusal(page: Page, message: string) {
   const activation = preparedActivation(page);
   await activation.getByRole('button', { name: 'Check this sealed candidate', exact: true }).click();
-  await activation.getByRole('button', { name: 'Check next targets', exact: true }).click();
   await activation.getByRole('alert').filter({ hasText: message }).waitFor({ state: 'visible' });
   expect(await activation.getByRole('button', { name: 'Activate this exact release', exact: true }).count()).toBe(0);
 }
@@ -926,13 +925,11 @@ async function checkPreparedBook(page: Page) {
   const activation = preparedActivation(page);
   await activation.getByRole('button', { name: 'Check this sealed candidate', exact: true }).click();
   const confirm = activation.getByRole('button', { name: 'Activate this exact release', exact: true });
-  const next = activation.getByRole('button', { name: 'Check next targets', exact: true });
   const restart = activation.getByRole('button', { name: 'Restart authority checks', exact: true });
   for (let step = 0; step < 4; step++) {
-    await confirm.or(next).or(restart).first().waitFor({ state: 'visible' });
+    await confirm.or(restart).first().waitFor({ state: 'visible' });
     if (await confirm.isVisible()) return confirm;
-    if (await restart.isVisible()) await restart.click();
-    else await next.click();
+    await restart.click();
     await activation.locator(':scope > div[aria-busy="false"]').waitFor({ state: 'visible' });
   }
   await confirm.waitFor({ state: 'visible' });
@@ -945,7 +942,6 @@ async function verifyActivatedBook(page: Page) {
     .getByText('Activation acknowledged for this exact release.', { exact: true })
     .first()
     .waitFor({ state: 'visible' });
-  await activation.getByRole('button', { name: 'Read current publication and verify reader', exact: true }).click();
   await activation
     .getByText('The current publication and anonymous exact reader are verified.', { exact: true })
     .waitFor({ state: 'visible' });
