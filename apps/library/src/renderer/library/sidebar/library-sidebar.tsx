@@ -89,7 +89,7 @@ function GameRows({
           ? (content) => (
               <button
                 type="button"
-                aria-label={'Open ' + row.title + ' collection'}
+                aria-label={t('Open ' + title + ' collection', '打开收藏集 ' + title, '開啟收藏集 ' + title)}
                 aria-current={current ? 'page' : undefined}
                 title={title}
                 onClick={() => openGroup(row.id)}
@@ -106,7 +106,7 @@ function GameRows({
             {from > 0 && (
               <li>
                 <Button variant="ghost" size="sm" onClick={() => setPage({ ...page, earlier: page.earlier + 1 })}>
-                  Show previous ({from})
+                  {t('Show previous', '显示前面的项目', '顯示前面的項目')} ({from})
                 </Button>
               </li>
             )}
@@ -141,7 +141,7 @@ function GameRows({
             {row.games.length > to && (
               <li>
                 <Button variant="ghost" size="sm" onClick={() => setPage({ ...page, later: page.later + 1 })}>
-                  Show more ({row.games.length - to})
+                  {t('Show more', '显示更多', '顯示更多')} ({row.games.length - to})
                 </Button>
               </li>
             )}

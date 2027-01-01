@@ -159,7 +159,7 @@ export function GameTile({
                   {t('Last played', '上次游玩', '上次遊玩')} {lastPlayedDate.format(played)}
                 </time>,
               ]
-            : (readingMetadata(instance, library.index.journals) ?? instanceMetadata(instance, !edition, t))
+            : (readingMetadata(instance, library.index.journals, t) ?? instanceMetadata(instance, !edition, t))
         }
       />
     </ShelfCard>
