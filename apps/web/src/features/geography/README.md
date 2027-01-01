@@ -39,15 +39,15 @@ A camera change, selecting a result or editing the radius selector leaves that q
 explicit search starts at page one. **Exit nearby search** restores the underlying map visit.
 See [finding the next place](../../../../../docs/research/product-visits/moreplaces.md).
 
-Ask for up to 30 results. Only the returned continuation says there is another page. A short page
+Ask for up to 30 results. Only the returned continuation invites another search step. A short page
 can still have one. Request one page per action and replace its pins and list together. Keep at most 32
 previous positions with exact selected version IDs in memory. Read the previous page again and restore
 focus to the selected row only if the same version is present and focus is still on the results heading.
 **First page** reaches the start even after older positions have dropped out of the trail.
 
-A failed read leaves the attempted position available for an explicit retry. In a sparse window the
-[Geo reader](../../../../../services/kernel/src/geo/reader.ts) can reach its scan limit before proving
-another readable result or exhaustion. Retrying can still fail. A rejected or repeated continuation
+A failed read leaves the attempted position available for an explicit retry. A smaller radius starts over at the same center with the same filters.
+In a sparse radius search, the [Geo reader](../../../../../services/kernel/src/geo/reader.ts) returns
+verified results with an opaque continuation when it reaches the scan limit. The next page may be empty. A rejected or repeated continuation
 offers a fresh first page at the same center. Denial retires the visit. Never infer a total from the
 number returned or automatically fetch until a page fills.
 

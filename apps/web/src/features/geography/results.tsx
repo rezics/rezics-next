@@ -10,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
-import type { Nearby, NearbyAction } from './nearby';
+import { smallerRadius, type Nearby, type NearbyAction } from './nearby';
 import { PointEvidence } from './point-evidence';
 import {
   externalGeoHref,
@@ -150,11 +150,17 @@ export function GeoResultList({
             ? m.geography_no_results({}, localized)
             : m.search_no_results({}, localized);
   const paged = center && (partial || center.number > 1);
+  const smaller = center && unavailable && smallerRadius(center);
   const nearbyControls = center && !busy && (paged || unavailable) && (
     <div className="flex flex-wrap items-center gap-2">
       {unavailable && !restart && (
         <Button className="ui-control" type="button" variant="outline" onClick={() => onNearbyPage('retry')}>
           {m.geography_retry({}, localized)}
+        </Button>
+      )}
+      {smaller && (
+        <Button className="ui-control" type="button" variant="outline" onClick={() => onNearbyPage('narrow')}>
+          {m.geography_near_narrow({ distance: smaller }, localized)}
         </Button>
       )}
       {(restart || center.number > 2) && (

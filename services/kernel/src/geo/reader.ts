@@ -136,8 +136,8 @@ function sealPosition(deps: GeoReaderDependencies, binding: ListCursorBinding, p
 }
 
 /**
- * Select the next disclosed feature before issuing a continuation. A raw candidate position by itself
- * cannot prove that any further readable feature exists. Clusters need the complete verified cohort.
+ * A radius continuation can also resume an unfinished scan. A viewport continuation requires
+ * a further disclosed feature. Clusters need the complete verified cohort.
  */
 export function createGeoReader(deps: GeoReaderDependencies): GeoReader {
   async function batchGet(actor: Actor, input: GeoBatchQuery, deadline: number): Promise<GeoBatchPage> {
@@ -219,8 +219,13 @@ export function createGeoReader(deps: GeoReaderDependencies): GeoReader {
         after = cursor;
       }
       if (next || candidates.next === null) break;
-      if (!candidates.next || candidates.next === rawCursor || page + 1 === CANDIDATE_PAGES)
-        throw new ProblemError('dependency_unavailable');
+      if (!candidates.next || candidates.next === rawCursor) throw new ProblemError('dependency_unavailable');
+      if (page + 1 === CANDIDATE_PAGES) {
+        if (mode !== 'features' || input.window.kind !== 'radius') throw new ProblemError('dependency_unavailable');
+        // Nothing was skipped. Resume after this whole, verified window, even on a short or empty page.
+        next = { projectionMarker: marker, rawCursor: candidates.next, admittedDigest: '' };
+        break;
+      }
       rawCursor = candidates.next;
     }
 
