@@ -474,7 +474,7 @@ test('An uncertain verification request or withdrawal retries the exact original
   const draft = { subject: input.subject, statement: input.statement, links: input.links.map((link) => ({ ...link })) };
   await controller.submit(draft);
   expect(controller.snapshot().phase).toBe('uncertain');
-  expect(controller.snapshot().current).toBeNull();
+  expect(controller.snapshot().current?.verificationRequest).toEqual(pending);
   const original = controller.snapshot().attempt;
   expect(Object.isFrozen(original?.input)).toBe(true);
   expect(Object.isFrozen(sent[0]!.links[0])).toBe(true);
@@ -486,7 +486,6 @@ test('An uncertain verification request or withdrawal retries the exact original
   );
   await controller.submit(draft);
   await controller.withdraw(true);
-  await controller.reload();
   // Matching latest status and evidence cannot identify which command created this request.
   expect(controller.snapshot().attempt).toBe(original);
   expect(controller.snapshot().phase).toBe('uncertain');
@@ -550,7 +549,6 @@ test('uncertain withdrawal keeps its original key until a matching receipt, then
   await controller.withdraw(false);
   expect(sent).toHaveLength(0);
   await controller.withdraw(true);
-  await controller.reload();
   expect(controller.snapshot().phase).toBe('uncertain');
   expect(controller.snapshot().current?.verificationRequest).toEqual(pending);
   expect(controller.snapshot().attempt?.requestId).toBe('request-1');
@@ -561,7 +559,7 @@ test('uncertain withdrawal keeps its original key until a matching receipt, then
     message: 'The verification request is no longer pending',
   });
   expect(controller.snapshot().attempt).not.toBeNull();
-  await controller.reload();
+  expect(controller.snapshot().current?.verificationRequest).toEqual(pending);
   await controller.retry();
   expect(controller.snapshot()).toMatchObject({
     phase: 'review',
@@ -743,7 +741,6 @@ test('Keep native verification recovery delays actionable without weakening nati
     draft.subject = 'later-subject';
     draft.statement = 'Later draft';
     draft.links[0]!.url = 'https://example.test/later';
-    await controller.reload();
     await controller.retry();
     expect(controller.snapshot()).toMatchObject({
       phase: 'uncertain',
@@ -840,7 +837,6 @@ test('a failed final native status read retains the withdrawal receipt and exact
     await controller.reload();
     await controller.withdraw(true);
     const original = controller.snapshot().attempt;
-    await controller.reload();
     await controller.retry();
     const receipted = controller.snapshot().attempt;
     expect(receipted?.input).toBe(original?.input);

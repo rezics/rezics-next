@@ -500,11 +500,9 @@ test('Verification original request remains immutable and a retired query cannot
     });
     const attempt = controller.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
-    // A lost response clears the grant. Only a fresh observation may admit the exact retry.
-    expect(controller.snapshot().current).toBeNull();
-    await controller.retry();
+    // The owner's current status read can admit a deliberate retry. It cannot resend the command.
+    expect(controller.snapshot().current).toEqual(empty);
     expect(sent).toHaveLength(1);
-    await controller.reload();
     expect(controller.snapshot().attempt).toBe(attempt);
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);
@@ -837,11 +835,9 @@ test('Verification withdrawal uses the original explicit token and keeps its exa
     await controller.withdraw(true);
     const attempt = controller.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
-    // A lost response clears the grant. Only a fresh observation may admit the exact retry.
-    expect(controller.snapshot().current).toBeNull();
-    await controller.retry();
+    // The owner's current status read can admit a deliberate retry. It cannot resend the command.
+    expect(controller.snapshot().current).toEqual(current);
     expect(sent).toHaveLength(1);
-    await controller.reload();
     expect(controller.snapshot().attempt).toBe(attempt);
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);
