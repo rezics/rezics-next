@@ -13,8 +13,7 @@ import type { MemberState, MembershipResult, RealmHome } from './realm-page-mode
 export type MembershipProblem = Exclude<MembershipResult, { outcome: 'accepted' }> | null;
 export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | null;
 
-const membershipActionClass =
-  'ui-control text-start';
+const membershipActionClass = 'ui-control text-start';
 
 export function RealmAdmissionAccount({
   accountId,
@@ -155,6 +154,7 @@ export function RealmParticipationView({
   ready = true,
   refresh = null,
   problem = null,
+  retryJoin,
   onChange,
   onRetry,
   memberLabel,
@@ -170,6 +170,7 @@ export function RealmParticipationView({
   ready?: boolean;
   refresh?: MembershipRefreshState;
   problem?: MembershipProblem;
+  retryJoin?: { retry: () => void; discard: () => void } | undefined;
   onChange: (action: 'join' | 'leave') => void;
   onRetry: () => void;
   memberLabel?: string | undefined;
@@ -242,9 +243,13 @@ export function RealmParticipationView({
               {m.realm_banned()}
             </p>
           ) : null}
-          {problem ? (
+          {problem && refresh !== 'checking' ? (
             <p role="alert" className="max-w-prose text-sm leading-relaxed text-destructive">
-              {problem.outcome === 'closed' ? m.realm_change_closed() : m.realm_change_failed()}
+              {retryJoin
+                ? m.realm_membership_command_uncertain()
+                : problem.outcome === 'closed'
+                  ? m.realm_change_closed()
+                  : m.realm_change_failed()}
             </p>
           ) : null}
         </div>
@@ -292,7 +297,27 @@ export function RealmParticipationView({
               {m.realm_join()}
             </Button>
           ) : null}
-          {!leaveRecovery && (problem || state === 'unavailable' || (pending && refresh !== 'checking')) ? (
+          {retryJoin ? (
+            <>
+              <Button
+                type="button"
+                disabled={!ready || busy}
+                className={membershipActionClass}
+                onClick={retryJoin.retry}
+              >
+                {m.realm_membership_command_retry()}
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                variant="outline"
+                className={membershipActionClass}
+                onClick={retryJoin.discard}
+              >
+                {m.realm_membership_command_discard()}
+              </Button>
+            </>
+          ) : !leaveRecovery && (problem || state === 'unavailable' || (pending && refresh !== 'checking')) ? (
             <Button
               key="retry"
               type="button"

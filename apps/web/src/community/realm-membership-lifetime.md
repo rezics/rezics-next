@@ -33,9 +33,13 @@ an obsolete accepted response cannot start a refresh cycle, and an obsolete fail
 success. Retirement cannot establish whether the remote command was applied.
 
 An accepted leave may use the current member/participation reader to display the latest standing while it remains
-pending; no workflow-status endpoint is available or used. A later standing of `none` does not prove that an uncertain
+pending; no workflow-status endpoint is available or used. A lost leave response checks standing once. A later standing of `none` does not prove that an uncertain
 original write succeeded and does not release its key. Only an accepted command followed by the existing current
 standing settlement can complete the accepted UI; uncertain retry reuses the same command, key and credential.
+
+A lost Join response checks personal standing before offering an exact retry or discard to a remaining
+nonmember. A definite refusal that requires ownership transfer, or a closed admission policy, leaves a
+deliberate check for after those circumstances change.
 
 The standalone personal membership reader checks an accepted command at delays 0, 500, 1500 and 3000 ms. An
 authority transition retires that cycle without restarting it. A fresh standing read is required before current
