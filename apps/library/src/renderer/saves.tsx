@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import { formatSize } from './file-size';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -144,7 +145,7 @@ export function useAutomaticBackup(
   return { status: observed ?? initial.data, error: observed ? undefined : initial.error, reload: initial.reload };
 }
 
-async function readRestorePreview(
+export async function readRestorePreview(
   api: Pick<DesktopApi, 'previewRestore'>,
   instanceId: string,
   snapshotId: string,
@@ -161,12 +162,14 @@ export function Saves({
   instance,
   edition,
   initialWorld,
+  initialRecoveryId,
   running,
   automatic,
 }: {
   instance: Instance;
   edition?: string | undefined;
   initialWorld?: string | undefined;
+  initialRecoveryId?: string | undefined;
   running: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
@@ -175,6 +178,7 @@ export function Saves({
   const api = window.library;
   const labelId = useId();
   const scopeId = useId();
+  const t = useGameText();
   const recoveryButtonId = useId();
   const [label, setLabel] = useState('');
   const [world, setWorld] = useState(initialWorld ?? allWorlds);
@@ -262,6 +266,16 @@ export function Saves({
       }
     });
   }
+
+  const target = useRef(initialRecoveryId);
+  useEffect(() => {
+    if (!target.current || !snapshots || history.pending || history.error || action.pending) return;
+    const id = target.current;
+    target.current = undefined;
+    const original = snapshots.find((snapshot) => snapshot.id === id);
+    if (original) openPreview(original, true);
+    else setFailedRestore({ id, message: 'The backup of your previous saves is unavailable.' });
+  }, [snapshots, history.pending, history.error, action.pending]);
 
   async function restore(from: LocalPreview) {
     if (!from.review) return;
@@ -484,7 +498,7 @@ export function Saves({
                         disabled={action.pending}
                         onClick={() => openPreview(recovery, true)}
                       >
-                        Preview replaced saves
+                        {t('Preview replaced saves', '预览被替换的存档', '預覽被取代的存檔')}
                       </Button>
                       {references.has(recovery.id) && (
                         <Identifier value={recovery.id} preview={references.get(recovery.id)} label="Replaced saves" />
@@ -694,6 +708,7 @@ export function RestoreReview({
     ],
   );
   const moved = preview.visualNovel?.sources.some((source) => source.changedLocation);
+  const t = useGameText();
   const [confirmed, setConfirmed] = useState<RestorePreview>();
   const confirmId = useId();
   const approved = shared && confirmed === preview;
@@ -708,7 +723,11 @@ export function RestoreReview({
       tabIndex={-1}
       ref={focusResult}
     >
-      <h3>{preview.fromReceipt ? 'Saves replaced by the last restore' : 'Restore destinations'}</h3>
+      <h3>
+        {preview.fromReceipt
+          ? t('Saves replaced by this restore', '本次恢复替换的存档', '本次還原取代的存檔')
+          : 'Restore destinations'}
+      </h3>
       <SnapshotDetails snapshot={preview.snapshot} reference={preview.reference} />
       {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">
@@ -937,11 +956,17 @@ function formatFileCount(files: number) {
 export function SaveUsageLine({ usage }: { usage: SaveUsage }) {
   const { usedBytes, chargedBytes, reservedBytes, quotaBytes } = usage;
   const discounted = chargedBytes !== usedBytes;
+  const { usedFiles, reservedFiles, quotaFiles, trashFiles, trashBytes } = usage;
+  const slots = usedFiles + reservedFiles;
+  const pending = reservedFiles - trashFiles;
   const facts = [
     formatSize(chargedBytes) + (discounted ? ' counted' : ' used'),
     ...(reservedBytes ? [formatSize(reservedBytes) + ' reserved'] : []),
     ...(quotaBytes === null ? [] : [formatSize(quotaBytes) + ' limit']),
     ...(discounted ? [formatSize(usedBytes) + ' in backups'] : []),
+    quotaFiles === null ? slots + ' slots used' : slots + ' of ' + quotaFiles + ' slots used',
+    ...(pending ? [pending + ' pending (' + formatSize(reservedBytes - trashBytes) + ')'] : []),
+    ...(trashFiles ? [trashFiles + ' in Trash (' + formatSize(trashBytes) + ')'] : []),
   ];
   return (
     <MetaLine

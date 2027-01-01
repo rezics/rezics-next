@@ -32,6 +32,7 @@ export interface LocalTask {
   kind: TaskKind;
   instanceId?: string;
   state: TaskState;
+  recoverySnapshotId?: string;
   updatedAt: number;
   /** Active transfers only. Never retained in history. */
   liveTitle?: string;

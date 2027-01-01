@@ -80,7 +80,9 @@ both the records and their issues.
 
 ## Review the saves replaced by a restore
 
-In **Save history**, choose **Preview replaced saves** on the current restore receipt to review the
+In **Save history** or **Cloud saves**, choose **Preview replaced saves** on the current restore receipt.
+After a restart, open **Task Hub → Recent tasks** and choose that action on the completed restore.
+Dismissing a task clears its receipt and leaves local backups in place. Review the
 **Before restore** copy for that operation. When backups look alike, match the short reference on
 the receipt, in the history and in the preview. Recheck the destinations and shared installations
 before confirming another restore. Cancel leaves the saves unchanged.
@@ -204,7 +206,15 @@ keep independent histories. Signing in and closing a game never transfer a save.
 3. On the receiving device, link the intended installation to the same profile. Choose the generation by
    world, date, size and checksum. When the world is missing from both local saves and history, its short
    identifier appears until the verified download supplies the folder name. Download each diverging
-   variant separately to keep both in Save history.
+   variant separately to keep both in Save history. Compare the device identifier, game version
+   when known and shared ancestor before restoring. **Backup made** is the client snapshot time.
+   **Upload started** is the server reservation time. An older offline backup can arrive later.
+
+   New uploads reserve one account slot and the entire archive size. Account storage separates
+   pending transfers from Trash. **Show all backups** includes missing games. To keep a copy before
+   removal, download the exact generation through its linked game and choose **Export**.
+   Trash reserves a slot and the full size even for a discounted backup. Clearing ends recovery
+   immediately. Slots and bytes return when permanent removal finishes.
 4. **Download to Save history** imports a new local backup labeled with the cloud generation. Live saves
    stay unchanged. Choose **Preview restore** to inspect the world, version risk, current saves and
    replacement, or map visual novel folders. The [local restore](#interrupted-restores) checks the

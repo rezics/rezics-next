@@ -13,7 +13,7 @@ export const saveKindNames = {
   'local-save': 'Local game',
 } satisfies Record<PrivateFileSnapshot['kind'], string>;
 
-export type StoredSave = PrivateFileSnapshot & { worldName?: string; diverged: boolean };
+export type StoredSave = PrivateFileSnapshot & { worldName?: string; diverged: boolean; commonGeneration?: number };
 export type SaveUsage = Omit<PrivateFileList, 'snapshots'>;
 export type SaveInventory = SaveUsage & {
   profileId: string;

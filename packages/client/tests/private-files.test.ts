@@ -15,6 +15,9 @@ const input: PrivateFileInput = {
   snapshotId: crypto.randomUUID(),
   profileId: 'edition-one',
   parentId: null,
+  savedAt: '2026-01-01T00:00:00.000Z',
+  sourceDevice: '123456789abc',
+  gameVersion: null,
   worldId: null,
   kind: 'vn-save',
   bytes: 3,
@@ -61,7 +64,17 @@ test('transport confines bytes to the account endpoint, verifies downloads and w
 test('reject path or metadata injection before sending, and reject a mismatched receipt or inconsistent inventory', async () => {
   const { client, requests } = fixture([
     { ...current, profileId: 'edition-two' },
-    { snapshots: [current], usedBytes: 0, chargedBytes: 0, reservedBytes: 0, next: null, quotaBytes: 8 * 1024 ** 3 },
+    {
+      snapshots: [current],
+      usedFiles: 1,
+      reservedFiles: 0,
+      quotaFiles: 128,
+      usedBytes: 0,
+      chargedBytes: 0,
+      reservedBytes: 0,
+      next: null,
+      quotaBytes: 8 * 1024 ** 3,
+    },
     Response.json({ note: 'never quote private metadata' }, { status: 403 }),
   ]);
   await expect(beginPrivateFile(client, account, { ...input, worldId: 'extra' })).rejects.toMatchObject({
@@ -87,6 +100,9 @@ test('local saves round-trip in mixed inventory and cannot carry a world ID', as
   const inventory = {
     snapshots: [copy, current],
     usedBytes: 6,
+    usedFiles: 2,
+    reservedFiles: 0,
+    quotaFiles: 128,
     chargedBytes: 4,
     reservedBytes: 0,
     quotaBytes: 8 * 1024 ** 3,
@@ -102,7 +118,7 @@ test('local saves round-trip in mixed inventory and cannot carry a world ID', as
   });
   expect(requests).toHaveLength(0);
   expect(await beginPrivateFile(client, account, local)).toEqual(copy);
-  expect(await listPrivateFiles(client, account)).toEqual(inventory);
+  expect(await listPrivateFiles(client, account)).toEqual({ ...inventory, trashFiles: 0, trashBytes: 0 });
   await expect(listPrivateFiles(client, account)).rejects.toMatchObject({ status: 502 });
   await expect(listPrivateFiles(client, account)).rejects.toMatchObject({ status: 502 });
 });
@@ -114,13 +130,26 @@ test('complete inventory spans pages without a hard cap, splitting active reserv
     generation: 130 - i,
   }));
   const pending = { ...current, state: 'uploading', nextChunk: 0 };
-  const usage = { usedBytes: 384, chargedBytes: 0, reservedBytes: 3, quotaBytes: null };
+  const usage = {
+    usedFiles: 128,
+    reservedFiles: 2,
+    quotaFiles: 130,
+    usedBytes: 384,
+    chargedBytes: 0,
+    reservedBytes: 8,
+    quotaBytes: null,
+  };
   const first = { ...usage, snapshots, next: 2 };
   const last = { ...usage, snapshots: [pending], next: null };
   const { client, requests } = fixture([first, last]);
-  expect(await listPrivateFiles(client, account)).toEqual({ ...usage, snapshots: [...snapshots, pending] });
+  expect(await listPrivateFiles(client, account)).toEqual({
+    ...usage,
+    trashFiles: 1,
+    trashBytes: 5,
+    snapshots: [...snapshots, pending],
+  });
   expect(new URL(requests[1]!.url).searchParams.get('before')).toBe('2');
-  for (const changed of [{ reservedBytes: 0 }, { chargedBytes: 1 }]) {
+  for (const changed of [{ reservedBytes: 0 }, { chargedBytes: 1 }, { quotaFiles: 129 }, { reservedFiles: 1 }]) {
     const stale = fixture([first, { ...last, ...changed }]);
     await expect(listPrivateFiles(stale.client, account)).rejects.toMatchObject({ status: 409 });
   }

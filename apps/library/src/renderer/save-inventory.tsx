@@ -16,7 +16,10 @@ import { ConfirmAction } from './confirm-action';
 function summary(row: PrivateFileSnapshot) {
   return [
     saveKindNames[row.kind],
-    new Date(row.createdAt).toLocaleString(),
+    'Backup made ' + new Date(row.savedAt).toLocaleString(),
+    'Upload started ' + new Date(row.createdAt).toLocaleString(),
+    'Device ' + row.sourceDevice,
+    row.gameVersion ? 'Game ' + row.gameVersion : 'Version unknown',
     'Generation ' + row.generation,
     row.state,
     row.bytes.toLocaleString() + ' bytes',
@@ -98,7 +101,7 @@ export function ProfileRecovery({
     select('');
     setQuery('');
     const { snapshots } = await inspect();
-    setBackups(snapshots.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    setBackups(snapshots.toSorted((a, b) => b.savedAt.localeCompare(a.savedAt)));
   }
   return (
     <NativeDisclosure label="Recover a profile from a cloud backup">
@@ -209,7 +212,7 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
     setInventory(await api.inspectAccountStorage());
   }
   return (
-    <section aria-label="Account storage" className="grid min-w-0 gap-3">
+    <section id="account-storage" aria-label="Account storage" className="grid min-w-0 gap-3">
       <div className="section-heading">
         <h2>Account storage</h2>
         <Button variant="outline" disabled={action.pending} onClick={() => void action.run(load)}>
@@ -221,6 +224,12 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
         Recover a profile from a cloud backup in Game profiles.
       </p>
       <Failure error={action.error} />
+      {inventory && (inventory.reservedFiles > 0 || inventory.usedFiles > 0) && (
+        <p className="muted">
+          To keep a copy, download it from the linked game and choose Export. Moving a backup to Trash or clearing it
+          releases no slots immediately. Clearing ends recovery. Space returns after permanent removal.
+        </p>
+      )}
       {inventory && (
         <>
           <p role="status" className="text-balance">
@@ -239,7 +248,7 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
                     summary(row).join(' · ') +
                     ' · ' +
                     shortenIdentifier(row.snapshotId, peers.get(row.snapshotId)) +
-                    ' will move to account Trash for 30 days. Trash reserves the full backup size. Local files stay on this computer.'
+                    ' will move to account Trash for 30 days. One slot and the full backup size stay reserved, even if the backup was discounted. Local files stay on this computer.'
                   }
                   confirm={async () => {
                     await api.removeAccountSave(inventory.review, row.snapshotId);

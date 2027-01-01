@@ -73,15 +73,34 @@ export function describeSaves(
   for (const { selection } of local) if (selection) names.set(cloudWorldId(selection.id), selection.id);
   const complete = snapshots.filter((s) => s.state === 'complete');
   const parents = new Set(complete.map((s) => s.parentId));
+  // Count descendants once per branch, including after a parent was retired.
+  // An ancestor shared by all visible tips must collect every tip for that world.
   const tips = complete.filter((s) => !parents.has(s.snapshotId));
+  const counts = new Map<string | null, number>();
+  const digests = new Map<string | null, Set<string>>();
+  const descendants = new Map<string, number>();
+  const common = new Map<string | null, number>();
+  for (const tip of tips) {
+    counts.set(tip.worldId, (counts.get(tip.worldId) ?? 0) + 1);
+    const versions = digests.get(tip.worldId) ?? new Set<string>();
+    versions.add(tip.sha256);
+    digests.set(tip.worldId, versions);
+    descendants.set(tip.snapshotId, 1);
+  }
+  for (const s of complete.toSorted((a, b) => b.generation - a.generation)) {
+    const n = descendants.get(s.snapshotId) ?? 0;
+    if (n === counts.get(s.worldId) && !common.has(s.worldId)) common.set(s.worldId, s.generation);
+    if (s.parentId) descendants.set(s.parentId, (descendants.get(s.parentId) ?? 0) + n);
+  }
   return snapshots.map((s) => {
     const worldName = s.worldId && names.get(s.worldId);
+    const diverged = s.state === 'complete' && !parents.has(s.snapshotId) && (digests.get(s.worldId)?.size ?? 0) > 1;
+    const ancestor = common.get(s.worldId);
     return {
       ...s,
       ...(worldName && { worldName }),
-      diverged:
-        tips.includes(s) &&
-        tips.some((other) => s !== other && s.worldId === other.worldId && s.sha256 !== other.sha256),
+      diverged,
+      ...(diverged && ancestor && { commonGeneration: ancestor }),
     };
   });
 }
@@ -137,7 +156,7 @@ export function createCloud(
     if (expected !== undefined && profileId !== expected) throw new SaveProblem(changed);
     const game = (await ctx.core.listInstances()).find((i) => i.id === instanceId);
     const kind = game && privateSaveKind(game);
-    if (!kind) throw new SaveProblem('Choose an imported game, a visual novel or a Minecraft installation.');
+    if (!game || !kind) throw new SaveProblem('Choose an imported game, a visual novel or a Minecraft installation.');
     signal.throwIfAborted();
     const cache = await cacheDirectory(ctx.dataDir, JSON.stringify([origin, accountId]));
     async function check() {
@@ -194,16 +213,14 @@ export function createCloud(
         kind === 'minecraft-world' ? Boolean(s.minecraft && s.selection) : !s.minecraft && !s.selection,
       );
       await check();
+      const { snapshots, ...usage } = all;
       const data: SaveInventory = {
         profileId,
         ...(history.folder && { folder: history.folder.path, excluded: history.excluded }),
-        usedBytes: all.usedBytes,
-        chargedBytes: all.chargedBytes,
-        reservedBytes: all.reservedBytes,
-        quotaBytes: all.quotaBytes,
+        ...usage,
         local,
         worlds,
-        remote: describeSaves(all.snapshots, worlds, local),
+        remote: describeSaves(snapshots, worlds, local),
       };
       return { data, folderRevision: history.folder?.revision };
     }
@@ -215,7 +232,7 @@ export function createCloud(
         : await ctx.core.exportSnapshot(instanceId, local.id, dir);
       return encodeCloudSave(folder, scope, request);
     }
-    return { signal, accountId, kind, profileVersion, check, client, cache, list, inventory, bundleFor };
+    return { game, signal, accountId, kind, profileVersion, check, client, cache, list, inventory, bundleFor };
   }
 
   const handlers: CloudApi = {
@@ -258,6 +275,10 @@ export function createCloud(
           const same = remote.filter((s) => s.worldId === worldId);
           const parents = same.filter((s) => s.state === 'complete');
           const matching = [...parents, ...same].find((s) => s.sha256 === result.sha256 && s.bytes === result.bytes);
+          if (!matching && data.quotaFiles !== null && data.usedFiles + data.reservedFiles >= data.quotaFiles)
+            throw new SaveProblem(
+              'No backup slots left. Review Account storage below. Pending uploads and Trash still occupy slots.',
+            );
           if (!matching && quotaBytes !== null && chargedBytes + reservedBytes + result.bytes > quotaBytes) {
             throw new SaveProblem('There is not enough space. Choose a smaller backup. Trash still reserves space.');
           }
@@ -332,6 +353,12 @@ export function createCloud(
               if (matching?.state === 'complete') throw new SaveProblem('This exact backup is already stored.');
               const input: PrivateFileInput = {
                 ...scopeOf(profileId, kind, local),
+                savedAt: local.createdAt,
+                sourceDevice:
+                  matching?.sourceDevice ?? digest(JSON.stringify([origin, accountId, instanceId])).slice(0, 12),
+                gameVersion: matching
+                  ? matching.gameVersion
+                  : (local.minecraft?.version ?? session.game.openSource?.version ?? null),
                 bytes,
                 sha256,
                 snapshotId: matching?.snapshotId ?? randomUUID(),

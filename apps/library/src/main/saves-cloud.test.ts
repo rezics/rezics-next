@@ -17,7 +17,7 @@ const profileId = randomUUID();
 function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
   const snapshots: PrivateFileSnapshot[] = [];
   const profile = { generation: 0, revision: 1 };
-  const capacity = { quotaBytes: 8 * 1024 ** 3, trashBytes: 0 };
+  const capacity = { quotaFiles: 128, quotaBytes: 8 * 1024 ** 3, trashBytes: 0 };
   const chunks: { sha256: string; base64: string }[] = [];
   const sent: number[] = [];
   const received: number[] = [];
@@ -50,6 +50,9 @@ function privateStorage(kind: 'local' | 'visual-novel' = 'visual-novel') {
               capacity.trashBytes,
             ),
             next: null,
+            usedFiles: snapshots.filter((s) => s.state === 'complete').length,
+            reservedFiles: snapshots.filter((s) => s.state === 'uploading').length + Number(capacity.trashBytes > 0),
+            quotaFiles: capacity.quotaFiles,
             quotaBytes: capacity.quotaBytes,
           });
         const body = (await request.json()) as PrivateFileInput;
@@ -149,6 +152,7 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     expect(storage.snapshots).toHaveLength(0);
     await expect(api.applyCloudSave((await upload()).ticket, null)).rejects.toThrow('interrupted');
     api = desktop();
+    storage.capacity.quotaFiles = 1;
     const resume = await upload();
     expect(resume).toMatchObject({ matching: { nextChunk: 1, state: 'uploading' } });
     await api.applyCloudSave(resume.ticket, null);
@@ -158,6 +162,7 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     expect(bytes.includes('Keep this label local')).toBeFalse();
     expect(bytes.includes('not part of the save')).toBeFalse();
     const remote = storage.snapshots[0]!;
+    expect(remote.savedAt).toBe(source.createdAt);
     expect(digest(bytes)).toBe(remote.sha256);
     // A different profile uses discounted space. A new backup still needs its entire reservation.
     storage.snapshots[0] = { ...remote, profileId: randomUUID() };
@@ -165,6 +170,9 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     storage.capacity.quotaBytes = chargedBytes + remote.bytes;
     storage.capacity.trashBytes = 1;
     expect(await api.listCloudSaves(id)).toMatchObject({ remote: [], usedBytes: remote.bytes, chargedBytes });
+    storage.capacity.quotaFiles = 2;
+    await expect(upload()).rejects.toThrow('No backup slots');
+    storage.capacity.quotaFiles++;
     await expect(upload()).rejects.toThrow('not enough space');
     storage.capacity.quotaBytes++;
     expect(await upload()).toMatchObject({ action: 'upload', bytes: remote.bytes });
@@ -235,6 +243,9 @@ test('a malformed resumed download never reaches import and the next attempt sta
     generation: 5,
     state: 'complete',
     parentId: null,
+    savedAt: '2026-01-01T00:00:00.000Z',
+    sourceDevice: '123456789abc',
+    gameVersion: null,
     createdAt: new Date().toISOString(),
     nextChunk: 2,
     bytes: bytes.length,
@@ -271,6 +282,19 @@ test('a malformed resumed download never reaches import and the next attempt sta
       sha256: digest('newer'),
     };
     expect(describeSaves([successor, record], [], []).some((s) => s.diverged)).toBeFalse();
+    const older = {
+      ...successor,
+      snapshotId: randomUUID(),
+      generation: 7,
+      sha256: digest('earlier'),
+      savedAt: '2025-12-25T00:00:00.000Z',
+      createdAt: '2026-12-26T00:00:00.000Z',
+    };
+    expect(describeSaves([older, successor, record], [], [])).toMatchObject([
+      { diverged: true, commonGeneration: 5, savedAt: older.savedAt },
+      { diverged: true, commonGeneration: 5 },
+      { diverged: false },
+    ]);
   } finally {
     await rm(cache, { recursive: true, force: true });
   }

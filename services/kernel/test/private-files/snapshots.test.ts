@@ -41,6 +41,9 @@ const vn = (bytes: Buffer): PrivateFileInput => ({
   kind: 'vn-save',
   worldId: null,
   parentId: null,
+  savedAt: '2026-01-01T00:00:00.000Z',
+  sourceDevice: '123456789abc',
+  gameVersion: null,
   bytes: bytes.length,
   sha256: sha256(bytes),
 });
@@ -387,8 +390,8 @@ test('account paging and reservations survive observing, warning and tightening 
       INSERT INTO access.private_file_identity(route,account_id,snapshot_id,generation)
       SELECT $1,$2,gen_random_uuid(),n FROM generate_series(1,128) n RETURNING *
     )
-    INSERT INTO access.private_file(route,account_id,snapshot_id,generation,profile_id,kind,size_bytes,sha256,created_at,state)
-    SELECT route,account_id,snapshot_id,generation,'test','vn-save',1,$3,now(),'uploading' FROM reserved`,
+    INSERT INTO access.private_file(route,account_id,snapshot_id,generation,profile_id,kind,size_bytes,sha256,created_at,saved_at,source_device,state)
+    SELECT route,account_id,snapshot_id,generation,'test','vn-save',1,$3,now(),now(),repeat('a',12),'uploading' FROM reserved`,
     [routeOf(owner), owner, sha256(Buffer.from('x'))],
   );
   // A discounted generation must still reconcile with its full archive size across pages.
@@ -403,7 +406,15 @@ test('account paging and reservations survive observing, warning and tightening 
   expect(page.snapshots).toHaveLength(129);
   expect(page.snapshots[0]).toEqual(first);
   expect(page.snapshots.at(-1)?.generation).toBe(1);
-  expect(page).toMatchObject({ usedBytes: 0, chargedBytes: 0, reservedBytes: 130, quotaBytes: null });
+  expect(page).toMatchObject({
+    usedBytes: 0,
+    chargedBytes: 0,
+    reservedBytes: 130,
+    quotaBytes: null,
+    usedFiles: 0,
+    reservedFiles: 129,
+    quotaFiles: null,
+  });
   const change = (mode: string) =>
     db.admin.query("UPDATE content.file_policy_rule SET mode=$2 WHERE category='save' AND account_id=$1", [
       owner,
@@ -420,6 +431,9 @@ test('account paging and reservations survive observing, warning and tightening 
     chargedBytes: 1,
     reservedBytes: 130,
     quotaBytes: 1,
+    usedFiles: 1,
+    reservedFiles: 129,
+    quotaFiles: 1,
   });
 }, 60_000);
 
@@ -450,20 +464,24 @@ test('irreversible expiry frees the whole reservation while bounded cleanup resu
   await expect(beginPrivateFile(client, owner, replacement)).rejects.toMatchObject({ status: 413 });
   const sweep = () => expireTransferPage(db.pool, () => new Date(), 0);
   const remaining = async () =>
-    (await db.admin.query(
-      `SELECT next_chunk FROM access.private_file WHERE route=$1 AND account_id=$2 AND state='expiring'
+    (
+      await db.admin.query(
+        `SELECT next_chunk FROM access.private_file WHERE route=$1 AND account_id=$2 AND state='expiring'
        ORDER BY next_chunk`,
-      [route, owner],
-    )).rows;
+        [route, owner],
+      )
+    ).rows;
   await sweep();
   expect(await remaining()).toEqual([{ next_chunk: 1 }, { next_chunk: 4032 }]);
   expect(await listPrivateFiles(client, owner)).toMatchObject({ snapshots: [], reservedBytes: 0 });
   const usage = async () =>
-    (await db.admin.query(
-      `SELECT physical_bytes,reserved_files FROM content.file_usage
+    (
+      await db.admin.query(
+        `SELECT physical_bytes,reserved_files FROM content.file_usage
        WHERE owner_kind='account' AND owner_id=$1 AND category='save' AND stripe=0`,
-      [owner],
-    )).rows[0];
+        [owner],
+      )
+    ).rows[0];
   expect(await usage()).toEqual({ physical_bytes: String(4033 * part.length), reserved_files: '0' });
   await beginPrivateFile(client, owner, replacement);
   await expect(beginPrivateFile(client, owner, small)).rejects.toMatchObject({ status: 409 });
@@ -475,8 +493,12 @@ test('irreversible expiry frees the whole reservation while bounded cleanup resu
   expect(await remaining()).toEqual([]);
   expect(await usage()).toEqual({ physical_bytes: '0', reserved_files: '1' });
   expect((await listPrivateFiles(client, owner)).reservedBytes).toBe(replacement.bytes);
-  expect((await db.admin.query(
-    "SELECT count(*)::int AS pending FROM content.file_object WHERE owner_id=$1 AND state='retired'",
-    [owner],
-  )).rows[0]).toEqual({ pending: 4161 });
+  expect(
+    (
+      await db.admin.query(
+        "SELECT count(*)::int AS pending FROM content.file_object WHERE owner_id=$1 AND state='retired'",
+        [owner],
+      )
+    ).rows[0],
+  ).toEqual({ pending: 4161 });
 }, 60_000);

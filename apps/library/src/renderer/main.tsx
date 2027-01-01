@@ -109,7 +109,7 @@ import './library/library.css';
 import './appearance.css';
 import './library/shelf/application-library.css';
 
-type GameNavigation = { panel: string; focusId?: string; world?: string };
+type GameNavigation = { recoveryId?: string; panel: string; focusId?: string; world?: string };
 
 type Origin = 'resource' | 'picker';
 
@@ -362,10 +362,13 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
   const releaseInstance = view.type === 'open-source' ? view.from : undefined;
   const contribution = view.type === 'create' ? collectionCreators.find((c) => c.id === view.kind) : undefined;
   const Creator = contribution?.Component;
-  const openPanel = (instance: Instance, panel: string, focusId?: string) => {
-    setView({ type: 'game', instance, navigation: { panel, ...(focusId && { focusId }) } }, () => {
-      if (library.current && !library.current.members.has(instance.id)) shelf.browse();
-    });
+  const openPanel = (instance: Instance, panel: string, focusId?: string, recoveryId?: string) => {
+    setView(
+      { type: 'game', instance, navigation: { panel, ...(focusId && { focusId }), ...(recoveryId && { recoveryId }) } },
+      () => {
+        if (library.current && !library.current.members.has(instance.id)) shelf.browse();
+      },
+    );
   };
 
   function includeImports(ids: string[]) {
@@ -1369,6 +1372,7 @@ function GameWorkspace({
           key={activeSession?.sessionId ?? 'closed'}
           edition={edition}
           initialWorld={initialNavigation?.world}
+          initialRecoveryId={initialNavigation?.recoveryId}
           instance={instance}
           running={activeSession !== null}
           automatic={automaticBackup}

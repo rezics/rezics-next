@@ -27,8 +27,8 @@ test('reprice pages opaque snapshot IDs once, rejects changed evidence and undoe
           INSERT INTO access.private_file_identity(route,account_id,snapshot_id,generation)
           SELECT $1,$2,gen_random_uuid(),n FROM generate_series(1,$3) n RETURNING *
         )
-        INSERT INTO access.private_file(route,account_id,snapshot_id,generation,profile_id,kind,size_bytes,sha256,created_at,state,next_chunk)
-        SELECT route,account_id,snapshot_id,generation,'test','vn-save',10,repeat('0',64),now(),
+        INSERT INTO access.private_file(route,account_id,snapshot_id,generation,profile_id,kind,size_bytes,sha256,created_at,saved_at,source_device,state,next_chunk)
+        SELECT route,account_id,snapshot_id,generation,'test','vn-save',10,repeat('0',64),now(),now(),repeat('a',12),
                CASE WHEN $4 THEN 'uploading' ELSE 'complete' END,CASE WHEN $4 THEN 0 ELSE 1 END
         FROM snapshots RETURNING storage_id`,
         [routeOf(accountId), accountId, count, pending],

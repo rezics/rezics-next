@@ -52,13 +52,13 @@ export class TaskHub {
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS tasks (
           id TEXT PRIMARY KEY, kind TEXT NOT NULL, instance TEXT, state TEXT NOT NULL,
-          updated INTEGER NOT NULL, completed INTEGER, total INTEGER
+          updated INTEGER NOT NULL, completed INTEGER, total INTEGER, recovery TEXT
         ) STRICT;
         UPDATE tasks SET state='interrupted' WHERE state IN ('queued','running','cancelling','committing');
       `);
       this.trim();
       const rows = this.db.prepare('SELECT * FROM tasks ORDER BY updated DESC, rowid DESC LIMIT ?').all(maxHistory);
-      for (const { id, kind, instance, state, updated, completed, total } of rows) {
+      for (const { id, kind, instance, state, updated, completed, total, recovery } of rows) {
         if (
           typeof id !== 'string' ||
           !/^[a-f0-9-]{36}$/u.test(id) ||
@@ -77,6 +77,10 @@ export class TaskHub {
           state,
           updatedAt: updated,
           ...(instance && { instanceId: instance }),
+          ...(kind === 'restore' &&
+            state === 'completed' &&
+            typeof recovery === 'string' &&
+            /^snapshot-[a-f0-9-]{36}$/u.test(recovery) && { recoverySnapshotId: recovery }),
           ...(typeof completed === 'number' &&
             typeof total === 'number' &&
             completed >= 0 &&
@@ -145,7 +149,7 @@ export class TaskHub {
         if (!keep) this.db?.prepare('DELETE FROM tasks WHERE id=?').run(task.id);
         else
           this.db
-            ?.prepare('INSERT OR REPLACE INTO tasks VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ?.prepare('INSERT OR REPLACE INTO tasks VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             .run(
               task.id,
               task.kind,
@@ -154,6 +158,7 @@ export class TaskHub {
               task.updatedAt,
               task.progress?.completed ?? null,
               task.progress?.total ?? null,
+              task.recoverySnapshotId ?? null,
             );
         if (done && keep) this.trim();
       } catch {
@@ -295,6 +300,14 @@ export class TaskHub {
         },
       });
       // If publication won a race with cancellation, preserve the successful result.
+      if (
+        task.kind === 'restore' &&
+        result &&
+        typeof result === 'object' &&
+        'recoverySnapshotId' in result &&
+        typeof result.recoverySnapshotId === 'string'
+      )
+        task.recoverySnapshotId = result.recoverySnapshotId;
       task.state = 'completed';
       return result;
     } catch (error) {

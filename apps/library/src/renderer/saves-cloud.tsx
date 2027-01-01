@@ -1,3 +1,4 @@
+import { useGameText, type GameText } from './game-text';
 import { formatSize } from './file-size';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -19,15 +20,22 @@ import {
 } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
-import { RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
+import { readRestorePreview, RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
 
-function details(save: StoredSave) {
+function details(save: StoredSave, t: GameText) {
   const scope = save.worldId
     ? 'World ' + (save.worldName ?? shortenIdentifier(save.worldId))
     : saveKindNames[save.kind];
   return [
     scope,
-    new Date(save.createdAt).toLocaleString(),
+    t('Backup made ', '备份时间 ', '備份時間 ') + new Date(save.savedAt).toLocaleString(),
+    t('Upload started ', '开始上传 ', '開始上傳 ') + new Date(save.createdAt).toLocaleString(),
+    t('Device ', '设备 ', '裝置 ') + save.sourceDevice,
+    save.gameVersion ? t('Game ', '游戏 ', '遊戲 ') + save.gameVersion : t('Version unknown', '版本未知', '版本未知'),
+    save.diverged &&
+      (save.commonGeneration
+        ? t('Shared ancestor #', '共同来源 #', '共同來源 #') + save.commonGeneration
+        : t('No shared backup visible', '未找到共同来源', '未找到共同來源')),
     <span key="bytes" className="inline-block">
       {formatSize(save.bytes)}
     </span>,
@@ -49,16 +57,17 @@ function TransferReview({
   apply(parentId: string | null, confirmedFolder: boolean): void;
   cancel(): void;
 }) {
+  const t = useGameText();
   const [parent, setParent] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const remove = review.action === 'delete';
   const upload = review.action === 'upload' ? review : undefined;
   const chooseBase = upload && !upload.matching && upload.parents.length > 0;
   const options = [
-    { value: 'separate', label: 'Keep as a separate variant' },
+    { value: 'separate', label: t('Keep as a separate variant', '保留为独立分支', '保留為獨立分支') },
     ...(upload?.parents ?? []).map((s) => ({
       value: s.snapshotId,
-      label: 'Continue #' + s.generation + ' · ' + new Date(s.createdAt).toLocaleString(),
+      label: 'Continue #' + s.generation + ' · ' + new Date(s.savedAt).toLocaleString() + ' · ' + s.sourceDevice,
     })),
   ];
   return (
@@ -143,10 +152,10 @@ function TransferReview({
         </>
       ) : (
         <>
-          <MetaLine items={['#' + review.remote.generation, ...details(review.remote)]} />
+          <MetaLine items={['#' + review.remote.generation, ...details(review.remote, t)]} />
           <p>
             {remove
-              ? 'You can restore this generation from account Trash for 30 days unless you clear it sooner. Trash reserves the full backup size. Other generations, local backups and live saves stay in place.'
+              ? 'You can restore this generation from account Trash for 30 days unless you clear it sooner. One slot and the full backup size stay reserved, even after clearing, until permanent removal. Other generations, local backups and live saves stay in place.'
               : 'Verify this copy and add it to local Save history. Preview the destinations separately before replacing live saves.'}
           </p>
         </>
@@ -184,6 +193,7 @@ function TransferReview({
 }
 
 function Backups({ api, instance, instances, openGame, refresh }: CloudProps & { instance: Instance }) {
+  const t = useGameText();
   const instanceId = instance.id;
   const edition = useMemo(() => editionNames(instances).get(instanceId), [instances, instanceId]);
   const inventory = useRemote(useCallback(() => api.listCloudSaves(instanceId), [api, instanceId]));
@@ -191,7 +201,8 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
   const [review, setReview] = useState<SaveReview>();
   const [status, setStatus] = useState('');
   const [imported, setImported] = useState<Snapshot>();
-  const [preview, setPreview] = useState<RestorePreview>();
+  const [preview, setPreview] = useState<RestorePreview & { fromReceipt?: boolean }>();
+  const [recoveryId, setRecoveryId] = useState<string>();
   const [world, setWorld] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
   const action = useAction();
@@ -206,6 +217,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
     void action.run(async () => {
       setStatus('');
       setPreview(undefined);
+      setRecoveryId(undefined);
       setReview(await api.previewCloudSave(instanceId, data.profileId, kind, id));
     });
   }
@@ -229,9 +241,17 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
 
   async function restore(from: RestorePreview) {
     if (!from.review) return;
-    await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
+    const receipt = await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
+    setRecoveryId(receipt.recoverySnapshotId ?? undefined);
+    setImported(undefined);
     setPreview(undefined);
-    setStatus('Backup restored. Any replaced saves are in Save history.');
+    setStatus(
+      t(
+        'Backup restored. Any replaced saves are in Save history.',
+        '已恢复备份。被替换的存档已保留在存档历史中。',
+        '已還原備份。已將被取代的存檔保留在存檔歷史中。',
+      ),
+    );
     inventory.reload();
     refresh();
   }
@@ -243,6 +263,35 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
       <Failure error={action.error} />
       {action.pending && <Pending>Working on this backup… Check Tasks for transfer progress.</Pending>}
       {status && <p role="status">{status}</p>}
+      {recoveryId && !preview && !review && (
+        <div className="actions">
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() =>
+              void action.run(async () => {
+                const { snapshots } = await api.readSnapshotHistory(instanceId);
+                if (!snapshots.some((row) => row.id === recoveryId)) {
+                  setRecoveryId(undefined);
+                  throw new Error(
+                    t(
+                      'The backup of your previous saves is unavailable.',
+                      '无法使用先前的存档备份。',
+                      '無法使用先前的存檔備份。',
+                    ),
+                  );
+                }
+                const original = await readRestorePreview(api, instanceId, recoveryId);
+                setImported(original.snapshot);
+                setPreview({ ...original, fromReceipt: true });
+              })
+            }
+          >
+            {t('Preview replaced saves', '预览被替换的存档', '預覽被取代的存檔')}
+          </Button>
+          <Identifier value={recoveryId} label="Replaced saves" />
+        </div>
+      )}
       {review ? (
         <TransferReview
           key={review.ticket}
@@ -256,7 +305,7 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
       ) : (
         imported && (
           <div className="stack">
-            <SnapshotDetails snapshot={imported} />
+            {!preview && <SnapshotDetails snapshot={imported} />}
             {preview ? (
               <RestoreReview
                 api={api}
@@ -265,7 +314,10 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                 preview={preview}
                 savesBusy={false}
                 action={action}
-                setPreview={setPreview}
+                setPreview={(next) => {
+                  if (!next && preview.fromReceipt) setImported(undefined);
+                  setPreview(next && { ...next, fromReceipt: !!preview.fromReceipt });
+                }}
                 restore={restore}
               />
             ) : (
@@ -273,10 +325,22 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
                 <Button
                   disabled={disabled}
                   onClick={() =>
-                    void action.run(async () => setPreview(await api.previewRestore(instanceId, imported.id)))
+                    void action.run(async () => setPreview(await readRestorePreview(api, instanceId, imported.id)))
                   }
                 >
                   Preview restore
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() =>
+                    void action.run(async () => {
+                      const folder = await api.exportSnapshot(instanceId, imported.id);
+                      if (folder) setStatus('Backup exported to ' + folder);
+                    })
+                  }
+                >
+                  Export
                 </Button>
                 <Button variant="ghost" disabled={disabled} onClick={() => setImported(undefined)}>
                   Keep in history
@@ -299,6 +363,18 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
               Refresh
             </Button>
           </div>
+          {((data.quotaFiles !== null && data.usedFiles + data.reservedFiles >= data.quotaFiles) ||
+            (data.quotaBytes !== null && data.chargedBytes + data.reservedBytes >= data.quotaBytes)) && (
+            <p role="status">
+              {data.quotaFiles !== null && data.usedFiles + data.reservedFiles >= data.quotaFiles
+                ? 'All backup slots are occupied. '
+                : 'No space for new uploads. '}
+              {data.reservedFiles > data.trashFiles && 'You can still resume a partial upload. '}
+              <a className="underline" href="#account-storage">
+                Review all backups
+              </a>
+            </p>
+          )}
           {localGame && (
             <div className="grid gap-2 wrap-anywhere">
               {data.folder ? (
@@ -330,19 +406,29 @@ function Backups({ api, instance, instances, openGame, refresh }: CloudProps & {
           {data.remote.length === 0 && <p className="muted">No cloud backups for this profile yet.</p>}
           {data.remote.some((s) => s.diverged) && (
             <p role="status">
-              These saves have diverged. Download each variant separately to compare before restoring.
+              {t(
+                'A later upload can contain older progress. Compare the devices and backup times. Download both variants to keep them before restoring.',
+                '存档出现分支。请比较备份时间和设备，后上传的进度可能更早。先分别下载再恢复。',
+                '存檔出現分支。請比較備份時間和裝置，後上傳的進度可能更早。先分別下載再還原。',
+              )}
             </p>
           )}
           <ul className="rows">
             {data.remote.map((save) => {
               const parent = data.remote.find((s) => s.snapshotId === save.parentId);
               return (
-                <li className="row-item" key={save.snapshotId}>
+                <li className="row-item py-2" key={save.snapshotId}>
                   <div className="section-heading">
                     <div className="row-text wrap-anywhere">
                       <strong>#{save.generation}</strong> {save.diverged && <Badge variant="secondary">Variant</Badge>}
                       {save.state !== 'complete' && <Badge variant="secondary">Partial upload</Badge>}
-                      <MetaLine className="muted" items={[...details(save), parent && 'From #' + parent.generation]} />
+                      <MetaLine
+                        className="muted"
+                        items={[
+                          ...details(save, t),
+                          parent && parent.generation !== save.commonGeneration && 'From #' + parent.generation,
+                        ]}
+                      />
                     </div>
                     <div className="actions">
                       {save.state === 'complete' && (

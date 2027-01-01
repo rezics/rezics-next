@@ -108,7 +108,7 @@ export function useTaskHub(api: TaskApi, open: () => void) {
 type Destinations = {
   api: TaskHubApi;
   instances: Instance[];
-  openGame(instance: Instance, panel: string, focusId?: string): void;
+  openGame(instance: Instance, panel: string, focusId?: string, recoveryId?: string): void;
   openExtensions(): void;
   openOnline: (() => void) | undefined;
   openCatalogue: (() => void) | undefined;
@@ -212,6 +212,15 @@ function TaskRow({
             }
           >
             {stopLabel}
+          </Button>
+        )}
+        {instance && task.recoverySnapshotId && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => openGame(instance, 'saves', 'saves-heading', task.recoverySnapshotId)}
+          >
+            Preview replaced saves
           </Button>
         )}
         {instance && retryableRepair(task, tasks) && (

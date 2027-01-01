@@ -3255,6 +3255,9 @@ CREATE TABLE access.principal_assignment (
 );
 
 CREATE TABLE access.private_file (
+    saved_at timestamp with time zone NOT NULL,
+    source_device text NOT NULL CHECK (source_device ~ '^[0-9a-f]{12}$'),
+    game_version text CHECK (length(game_version) BETWEEN 1 AND 128),
     resumed_at timestamp with time zone,
     trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,

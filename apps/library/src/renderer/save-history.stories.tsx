@@ -101,6 +101,7 @@ function interrupted(): Partial<DesktopApi> {
         instanceId,
         kind: 'restore',
         state: failed ? 'failed' : 'completed',
+        ...(!failed && { recoverySnapshotId: String(updatedAt) }),
         updatedAt,
       });
       publish();
@@ -125,6 +126,30 @@ function interrupted(): Partial<DesktopApi> {
     },
   };
 }
+
+export const CompletedRestore: StoryObj<typeof meta> = {
+  beforeEach: withDesktop('returning', () => {
+    const desktop = interrupted();
+    return {
+      ...desktop,
+      async readTasks() {
+        const hub = await desktop.readTasks!();
+        hub.tasks.unshift({
+          id: 'finished',
+          instanceId: 'game-river',
+          kind: 'restore',
+          state: 'completed',
+          recoverySnapshotId: 'recovery',
+          updatedAt: Date.UTC(2026, 4, 15, 14),
+        });
+        return hub;
+      },
+    };
+  }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+  },
+};
 
 export const InterruptedRestore: StoryObj<typeof meta> = {
   beforeEach: withDesktop('returning', interrupted),

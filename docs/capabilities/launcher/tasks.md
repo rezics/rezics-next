@@ -69,7 +69,7 @@ window leaves the host running. Reloading a window detaches its subscriptions. O
 renderer review or an account session can stop when that authority ends.
 
 The profile's `tasks.sqlite` stores generated task IDs, operation kinds, optional local instance IDs,
-states, update times and numeric progress. The active game's download title is shown only during the
+states, update times, numeric progress and the displaced snapshot ID of a completed restore. The active game's download title is shown only during the
 transfer. Saved download records are separate from task history. History keeps the latest 50 outcomes, excluding successful
 Thunderstore checks. Package titles, paths, user labels, payloads, credentials and raw exceptions stay
 out of the journal and task notifications. An unavailable journal shows a warning and allows local work with in-memory history.
