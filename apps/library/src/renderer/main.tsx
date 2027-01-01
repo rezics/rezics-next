@@ -99,6 +99,7 @@ import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifeti
 import { ProtectedPlay } from './protected-play';
 import { StopGame } from './stop-game';
 import { GameSections } from './game-sections';
+import { GameDiagnosticsSettings } from './game-diagnostics';
 import { RemotePlaySettings } from './remote-play/settings';
 import { GameSupport } from './game-support';
 import { WorkbenchExtensions } from './workbench-extensions';
@@ -916,6 +917,9 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
 
               <ControllerSettings controls={controller} api={api} />
               <AppearanceSettings />
+              {accountId && (
+                <GameDiagnosticsSettings key={JSON.stringify([accountId, offline])} api={api} accountId={accountId} />
+              )}
               {offline && accountId && (
                 <CloudWorkspace
                   key={accountId}
