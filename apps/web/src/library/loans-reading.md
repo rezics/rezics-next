@@ -17,8 +17,8 @@ Carry at most 20 selected rows keyed by loan ID across windows. The selection ho
 On review, use `readExactLoanCurrent` for one original ID and check the viewer, locale and loan/copy
 pair. An earlier selection grants no action. Use current native permissions, boundary and revisions
 through the existing return controls. A missing acknowledgement keeps those controls mounted and
-prevents switching selections. Return to the selection with the updated row, dropping a closed or
-acknowledged return. Reopen search from the first page so an earlier cursor cannot hide a return.
+prevents switching selections. A confirmed return starts a new point read without moving focus. Return to the selection with
+the updated row, dropping a closed or acknowledged return. Reopen search from the first page so an earlier cursor cannot hide a return.
 The regular list refreshes on close, restarting a later window with its original predicates.
 
 ## Finding a holding and reviewing a loan
@@ -99,9 +99,10 @@ one native first page. Preserve it through More and exact review. A cutoff on an
 suggest a draft date within the admitted extension range. It supplies no command authority.
 
 The first failure is a change to loan 21. The old continuation now refers to an obsolete generation.
-After a receipt, omit it from return links and replace More with a fresh read from the start. Retain the
-receipt until the reader leaves or refreshes. A rejected continuation also offers First page. Each
-step reads one bounded window, with no scan to recreate the old position or estimate totals. Keep
+After a receipt, omit that cursor from return links. Replace the address with the first page
+of the same filter. Hand the receipt across this one navigation in memory under the admitted
+reader and an opaque visit ID. A rejected continuation also offers First page. Read one bounded
+window, with no scan to recreate the old position or estimate totals. Keep
 a transport retry distinct from that restart and from retrying an uncertain command.
 
 ### Reviewing calendar events
@@ -125,16 +126,18 @@ freeze later changes. Never store the selection in a URL or send event title dra
 
 [Returning one of two copies](../../../../docs/capabilities/library/loans.md#returning-one-of-two-copies) starts failing
 when the reader closes the first receipt. Previously the old due day reappeared and changing rows
-discarded the result. Retain one receipt per changed row in this accepted page only. A mismatch in
+discarded the result. Retain the last receipt per changed loan in this accepted visit. A mismatch in
 owner state, Copy, Loan, next revision or requested result keeps the attempt uncertain. An extension
 shows its acknowledged due date, a return its return date and a void its void date. Reopening the row
 shows the receipt with the full dates and paired references. Only a fresh admitted read can supply
 new actions. A new page, address or authority retires all retained results.
 
-The Open list still requests 20 loans at a time. The receipt map contains at most one entry per supplied
-row, with no credentials or command keys. Closing or switching Review triggers no page refill or history
-search. Only the selected review may inspect a holding. Keep the native page order and the sibling’s
-original advice until refresh.
+The [list observer](loans-after-save.tsx) requests the first 20 open loans once after each
+acknowledgement. Keep at most 20 confirmations without credentials or command keys. Preserve the
+relative order of current loans and keep a receipt at its earlier position when a return or filter
+change removes that loan. A loan that remains in the window takes action advice only from its
+current row. A stale revision cannot authorize another action. Closing or switching Review triggers
+no list refill or history search. Only the selected review may inspect a holding.
 
 ### Exact holding and command lifetime
 
@@ -145,9 +148,12 @@ An attempted command snapshots its operation, exact copy or loan revision, dates
 and credential. Unavailable responses and thrown transport errors retain that snapshot. Retry dispatches exactly
 that command with its captured credential while the original visit remains current. A later refusal still leaves
 the earlier effect unknown. A definitive first refusal permits correction and a new key. No refresh, replacement
-request or observed row is treated as acknowledgement. A native receipt is displayed beside the selected loan;
-reading current state is a separate explicit action. Account, credential, route or source retirement clears controls
-and fences late responses. No polling, per-row reads, page refill or client date authority is added.
+request or observed row is treated as acknowledgement. Keep the [receipt](loan-receipt.tsx) beside its saved result while checking the
+current state. After a matching acknowledgement, an exact Loan or name review reads that loan once.
+The Copies editor and exact Copy read open loans for that one copy, preserving the draft and treating
+a newly created loan as open until the owner replies. Background reads wait for a visible online
+visit and never take focus. Unavailable results offer read recovery without repeating a write.
+Account, credential, route or source retirement clears controls and fences late responses.
 
 ## Acceptance
 
