@@ -2,7 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -10,9 +10,11 @@ import { AccountPicker, type AccountChoice } from '../accounts/account-picker';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { ReportTime } from '../report/submission';
+import { managedReadTimeout, reviewPageTimeout } from '../settings/managed-read-deadline';
+import { readWithin } from '../kernel/read-deadline';
 import { csrfHeaders } from '../session/browser-state';
 import type { PrivateReaderOrigin } from './private-reader-origin';
-import { updateTriage, type TriageChange } from './triage-action';
+import { updateTriage, type TriageChange, type TriageResult } from './triage-action';
 import { caseId, type Triage, type TriageCase } from './triage-model';
 
 export function Assignment({
@@ -68,7 +70,7 @@ export function Assignment({
 }
 
 type Command = { key: string; change: TriageChange };
-type Status = 'ready' | 'busy' | 'conflict' | 'denied' | 'uncertain' | 'unavailable' | 'saved';
+type Status = 'ready' | 'busy' | 'checking' | 'conflict' | 'denied' | 'uncertain' | 'saved';
 
 export function TriagePanel({
   report,
@@ -90,6 +92,15 @@ export function TriagePanel({
   const [note, setNote] = useState('');
   const retry = useRef<Command | null>(null);
   const sending = useRef(false);
+  const minimumRevision = useRef(0);
+  const [failedRead, setFailedRead] = useState(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const record = observation?.record ?? report;
   const state = record.triage;
   const peers = [
@@ -102,9 +113,8 @@ export function TriagePanel({
   const mine = state?.assigneeId === origin.subject;
   const incoming = state?.offeredTo === origin.subject;
   const writable = canWrite && (observation?.canWrite ?? true);
-  const disabled = status !== 'ready' && status !== 'saved';
-
-  const pending = status === 'busy' || status === 'uncertain';
+  const pending = status === 'busy' || status === 'checking' || status === 'uncertain';
+  const disabled = failedRead || pending;
   useAuthoringDeparture(
     pending || !!note.trim() || !!recipient || !!recipientDraft.trim(),
     pending,
@@ -117,23 +127,51 @@ export function TriagePanel({
   );
 
   async function send(command?: Command) {
-    if (!isCurrent() || sending.current || (command && !writable)) return;
+    const current = () => mounted.current && isCurrent();
+    if (!current() || sending.current || (command && !writable)) return;
     sending.current = true;
-    retry.current = command ?? null;
-    setStatus('busy');
+    setStatus(command ? 'busy' : 'checking');
+    const request = (intent?: Command): Promise<TriageResult> =>
+      readWithin(
+        (signal) =>
+          updateTriage({
+            signal,
+            headers: csrfHeaders(),
+            data: { reportId: report.id, origin, ...(intent ? { command: intent } : {}) },
+          }),
+        undefined,
+        intent ? reviewPageTimeout : 2 * managedReadTimeout,
+      ).catch(() => ({ state: intent ? ('uncertain' as const) : ('unavailable' as const) }));
     try {
-      const result = await updateTriage({
-        headers: csrfHeaders(),
-        data: { reportId: report.id, origin, ...(command ? { command } : {}) },
-      });
-      if (!isCurrent()) return;
-      if (result.state !== 'current') {
-        setStatus(result.state);
+      let result = await request(command);
+      if (!current()) return;
+      let outcome: Status = status;
+      if (command) {
+        if (result.state === 'current' || result.state === 'saved') {
+          minimumRevision.current = command.change.revision + 1;
+          if (command.change.action === 'note') setNote('');
+          outcome = 'saved';
+          retry.current = null;
+        } else if (result.state === 'conflict' || result.state === 'uncertain') {
+          // Another moderator's work can explain the current assignment, never this request's receipt.
+          outcome = status === 'uncertain' || result.state === 'uncertain' ? 'uncertain' : 'conflict';
+          retry.current = outcome === 'uncertain' ? command : null;
+          setStatus('checking');
+          result = await request();
+          if (!current()) return;
+        }
+      }
+      if (result.state === 'denied') return setStatus('denied');
+      setStatus(outcome);
+      if (
+        result.state !== 'current' ||
+        (result.record.triage?.revision ?? 0) < Math.max(revision, minimumRevision.current)
+      ) {
+        setFailedRead(true);
         return;
       }
-      retry.current = null;
+      setFailedRead(false);
       setObservation(result);
-      if (command?.change.action === 'note') setNote('');
       const confirmed = result.record.triage?.offeredTo;
       setOffered((previous) =>
         confirmed && confirmed === recipientChoice?.id ? recipientChoice : previous?.id === confirmed ? previous : null,
@@ -142,9 +180,6 @@ export function TriagePanel({
         setRecipientChoice(null);
         setRecipientDraft('');
       }
-      setStatus(command ? 'saved' : 'ready');
-    } catch {
-      if (isCurrent()) setStatus(command ? 'uncertain' : 'unavailable');
     } finally {
       sending.current = false;
     }
@@ -156,9 +191,9 @@ export function TriagePanel({
   return (
     <section className="min-w-0 space-y-3 border-y py-4 text-sm wrap-anywhere">
       <h2 className="font-semibold">{m.staff_triage_team()}</h2>
-      <Assignment state={state} viewer={origin.subject} peers={peers} offered={offered} />
+      {!failedRead && <Assignment state={state} viewer={origin.subject} peers={peers} offered={offered} />}
       {writable ? (
-        <fieldset disabled={disabled} className="flex min-w-0 flex-wrap items-center gap-2">
+        <fieldset hidden={failedRead} disabled={disabled} className="flex min-w-0 flex-wrap items-center gap-2">
           {!state?.assigneeId || incoming ? (
             <Button className="ui-control" onClick={() => change({ action: 'claim', revision })}>
               {incoming ? m.staff_triage_accept() : m.staff_triage_claim()}
@@ -224,7 +259,7 @@ export function TriagePanel({
           ) : null}
         </fieldset>
       ) : null}
-      {record.notes?.length ? (
+      {!failedRead && record.notes?.length ? (
         <ol className="space-y-3 border-s-2 ps-3">
           {record.notes.map((entry) => (
             <li key={entry.revision}>
@@ -241,7 +276,7 @@ export function TriagePanel({
           ))}
         </ol>
       ) : null}
-      {writable ? (
+      {writable || note ? (
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
@@ -255,34 +290,44 @@ export function TriagePanel({
               id={`note-${report.id}`}
               rows={2}
               maxLength={1000}
-              disabled={disabled}
+              readOnly={disabled || !writable}
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
           </Field>
-          <Button type="submit" className="ui-control" variant="outline" disabled={disabled || !note.trim()}>
-            {m.staff_triage_add_note()}
-          </Button>
+          {writable ? (
+            <Button type="submit" className="ui-control" variant="outline" disabled={disabled || !note.trim()}>
+              {m.staff_triage_add_note()}
+            </Button>
+          ) : null}
         </form>
       ) : null}
+      {status === 'checking' && <p role="status">{m.moderation_queue_loading()}</p>}
       {status === 'busy' || status === 'saved' ? (
         <p role="status">{status === 'busy' ? m.moderation_queue_pending() : m.staff_triage_saved()}</p>
       ) : null}
-      {status === 'uncertain' || status === 'unavailable' || status === 'conflict' ? (
+      {status === 'conflict' && !failedRead ? <p role="alert">{m.staff_triage_conflict()}</p> : null}
+      {status === 'uncertain' ? (
         <div role="alert" className="space-y-2">
-          <p>
-            {status === 'uncertain'
-              ? m.moderation_queue_uncertain()
-              : status === 'conflict'
-                ? m.moderation_queue_conflict()
-                : m.moderation_queue_error()}
-          </p>
-          <Button
-            className="ui-control"
-            variant="outline"
-            onClick={() => void send(status === 'uncertain' ? (retry.current ?? undefined) : undefined)}
-          >
-            {status === 'uncertain' ? m.moderation_queue_retry_action() : m.moderation_queue_refresh()}
+          <p>{m.moderation_queue_uncertain()}</p>
+          {writable && retry.current ? (
+            <Button
+              className="ui-control"
+              variant="outline"
+              onClick={() => {
+                if (retry.current) void send(retry.current);
+              }}
+            >
+              {m.moderation_queue_retry_action()}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {failedRead && status !== 'busy' && status !== 'checking' ? (
+        <div role="alert" className="space-y-2">
+          <p>{status === 'conflict' ? m.moderation_queue_conflict() : m.moderation_queue_error()}</p>
+          <Button className="ui-control" variant="outline" onClick={() => void send()}>
+            {m.moderation_queue_refresh()}
           </Button>
         </div>
       ) : null}

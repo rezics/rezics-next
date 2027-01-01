@@ -9,14 +9,14 @@ import { backToStaff, rememberStaffVisit, prepareStaffFixture, staffViewer } fro
 const meta = {
   title: 'Staff/Moderation/My Tasks',
   parameters: { layout: 'fullscreen' },
-  render: (_, { canvasElement }) => (
+  render: (_, { canvasElement, parameters }) => (
     <PageStory
       onReady={rememberStaffVisit(canvasElement)}
       path="/platform/staff?view=tasks"
       visitor="Signed In"
       accountId={staffViewer}
       credentialMode="session"
-      prepareFixture={() => prepareStaffFixture()}
+      prepareFixture={() => prepareStaffFixture('operator', { priorityChanged: parameters.priorityChanged === true })}
     />
   ),
 } satisfies Meta;
@@ -69,5 +69,22 @@ export const OfferHandoff: StoryObj<typeof meta> = {
     await expect(await view.findByRole('button', { name: m.staff_triage_cancel() })).toBeEnabled();
     await expect(view.getByText('@mira_atlas')).toBeVisible();
     await expect(view.queryByRole('textbox', { name: m.staff_triage_recipient() })).toBeNull();
+  },
+};
+
+export const ChangedAssignment: StoryObj<typeof meta> = {
+  tags: ['interaction'],
+  parameters: { priorityChanged: true },
+  play: async ({ canvasElement, userEvent }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByText(m.staff_triage_incoming()));
+    const field = await view.findByLabelText(m.staff_triage_note());
+    const note = 'Check the linked post with the other moderator.';
+    await userEvent.type(field, note);
+    await userEvent.click(view.getByRole('button', { name: m.staff_triage_add_note() }));
+    await expect(await view.findByText(m.staff_triage_conflict())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.staff_triage_normal() })).toBeEnabled();
+    await expect(field).toHaveValue(note);
+    await expect(view.queryByText(note, { selector: 'li p' })).toBeNull();
   },
 };

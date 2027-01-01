@@ -42,8 +42,11 @@ A publication, Realm or exact catalogue case displays the current assignment and
 notes from its admitted moderator read. Current dismissal advice gates edits. Claiming, releasing, offering a
 transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/moderation-contract.md#report-assignments-priority-and-internal-notes).
 Offers leave the original moderator responsible until the recipient accepts. An acknowledged command triggers
-a separate exact inspection. A missing response retains its key, revision and intent for retry. An intervening
-revision requires a new observation before the next command. The prepared reader origin must still match.
+a separate exact inspection. A conflict or an uncertain delivery also checks that report once, without a command.
+Show the current assignment and notes to the same prepared reader. Retain a note draft through conflicts and keep
+the original key, revision and intent for explicit retry after an uncertain response. Another moderator's changes
+cannot confirm this request. A failed inspection or a revision older than the last observation or confirmed write
+keeps new decisions locked and offers a read-only retry. Never clear a note on a read alone.
 
 ## Read and disclosure boundary
 

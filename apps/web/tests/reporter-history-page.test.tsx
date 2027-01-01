@@ -185,9 +185,7 @@ test('mounted history replaces one page, retries the exact cursor, links exact s
     await act(() => target.click());
     expect(reads).toEqual([]);
 
-    const continueButton = [...container.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Load more'),
-    );
+    const continueButton = container.querySelector<HTMLButtonElement>('button[data-page-direction="next"]');
     if (!continueButton) throw new Error('The first page should offer its sparse continuation');
     await act(async () => {
       continueButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));

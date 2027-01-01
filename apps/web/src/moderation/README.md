@@ -188,8 +188,9 @@ owns account, credential/session, locale and route retirement and async generati
 ### Cost: workbench queue and scope
 
 - Touches: unselected discovery reads one native page and up to three more for an empty page with continuation.
-  Each explicit continuation reads up to three pages. A directly selected board queue or catalogue reports
-  queue makes one exact native page read without directory, Realm membership or Realm board-list reads.
+  Each explicit directory continuation reads up to three pages. A selected Workbench queue reads its requested
+  page and follows at most three [empty windows](workbench-queue/README.md) without directory, Realm membership
+  or Realm board-list reads. A selected appeal keeps one exact captured page.
 - Bound: the mounted directory keeps up to five contributing pages of twenty records alongside the loader page.
   Each record has up to three queue choices, 128-character identifiers and two 1024-character labels. Each page has
   a 256-character source observation and 4096-character opaque cursors. The last twenty cursor addresses
@@ -347,8 +348,13 @@ an uncertain delivery never start a series. The first current terminal read can 
 an intermediate pending response. A refusal alone never confirms withdrawal. The status and history show
 the withdrawn outcome and keep the original submission available.
 
-Loading drops private rows and controls. Preparation, unavailable selection, sparse continuation, failed same-cursor
-retry and expiry keep their distinct notices and explicit recovery. Exact status loading, failure, closed platform
+Loading drops private rows and controls. While visible and online, an admitted empty preparation retries
+the same address. A ready, empty window can follow a fresh native cursor immediately unless an exact selected
+report or a status return must stay at this address. Share a budget of three follow-up reads across both cases,
+waiting 1.5, 3 or 6 seconds when preparing. Each follow-up needs the same browser visit and a server check of
+the original reader against the exact requested operands before the native read. Stop on a repeated cursor,
+expiry, failure, changed source or reader, meaningful rows, or a terminal empty window. A remaining delay or
+sparse continuation offers explicit recovery. A source or reader mismatch requires fresh history admission. Exact status loading, failure, closed platform
 and concealed report retain the history return without old submission fields. Journey, coordinates, private-reader,
 clipboard and cancellable keyboard-focus owners are unchanged: keyboard status entry or return orients only the
 current reader; pointer use and later focus movement do not request orientation. Source, account or locale replacement
@@ -368,12 +374,14 @@ starts its own first window. Only an admitted ready private page commits staged 
 Retry target. Forward movement after Previous abandons the old branch. The loader remains the sole served publisher.
 The fixed exact status return preserves coordinates, never the old reader. Browser incarnation, locale, source or
 independent navigation replacement clears them. Existing localized Previous and First page vocabulary is reused.
-Cost remains one replacing page (twenty ordinary rows plus one selected row), no page cache, replay or extra read;
-coordinate retention adds at most ten operand records, whose native opaque cursors have no declared byte bound.
+Keep one replacing page (twenty ordinary rows plus one selected row) without caching private rows. An automatic
+forward step replaces the blank address and keeps its displayed page number and predecessor. In addition to the
+ten navigation operands, track at most three visited cursor values during this handoff. None has a declared byte bound.
 
 ### Cost: own-history consumer read
 
-- Touches: one session preparation and one mounted own-history GET; one response validation and source hash.
+- Each attempt prepares a session, requests one mounted own-history GET and validates the response and source.
+  A user navigation can trigger at most four attempts, each with a ten-second browser read deadline.
 - Bound: one page with at most twenty ordinary rows and one exact selected row; no target or identity hydration,
   page search, total calculation or row accumulation. The wire validator does not establish a native materialization
   or serialization byte bound.
@@ -412,8 +420,11 @@ The review destination at `/moderation/publication-signals/{placeId}` is reachab
 `GET /v1/publication-places/{placeId}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
 10-item page. The normal entry opens Pending. Reviewed opens the same place's retained reviewed signals. Changing
 the queue starts at its first page, and pagination retains the current queue and opaque cursor. The route owns the
-signed-in visit, place, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,
-unavailability and completed emptiness have different presentations.
+signed-in visit, place, queue, cursor, locale and session replacement. The requested cursor anchors the displayed
+page. Only an empty native window with a new signed continuation allows another read. Follow up to three under
+the same authorization, place, publication kind, queue and ten-second deadline. Keep at most four visited
+cursors and one ten-signal window. Stop on any rows, terminal emptiness, a cycle, expiry, cancellation,
+denial or failure. A longer run of suppressed windows retains the explicit continuation at the last cursor.
 
 A rapid-posting signal shows its detection time and rule threshold with an exact Post and revision reference.
 The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded
@@ -424,4 +435,5 @@ Only the native mark-reviewed advice and a current private command owner present
 the exact publication place and signal IDs, the same-session CSRF token and one idempotency key. A lost response retains the
 original operands and sender for an explicit retry. A later refusal leaves the pending acknowledgement unresolved.
 The exact native confirmation replaces the button on that row, and keyboard activation hands focus to the receipt
-within the same visit. Refreshing Pending or navigating to Reviewed loads the current native disposition.
+within the same visit. A queue read cannot confirm an individual command. Never refresh away the current
+receipt or an unresolved retry. Opening Reviewed or refreshing Pending explicitly loads the chosen queue.

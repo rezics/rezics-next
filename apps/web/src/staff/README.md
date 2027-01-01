@@ -26,6 +26,12 @@ before taking over. Find a moderator by handle or exact account ID and check the
 after an automatic return on resolution. A direct visit keeps the scoped queue destination. Back rereads the selected window for the same session and history entry. Keep
 continuations in memory and return focus only if the original case is still available.
 
+The expanded My tasks list follows up to three additional credential-bound cursors when entire native windows
+lose all their assignments. Keep one displayed page with at most twenty tasks, use one ten-second deadline and
+stop on any rows, cancellation, failure, a repeated cursor or a missing continuation. A longer run of empty
+windows keeps explicit paging. The three-task preview, exact report lookup and first-page metrics each retain
+their original single-window scope.
+
 Press Control+K or Command+K to focus the shared search. The focus panel offers the exact account
 and report lookups admitted for this workspace. User accounts starts with the account scope and My tasks
 starts with report lookup. Remove that scope for a fresh public search. Switching lookups clears unsubmitted

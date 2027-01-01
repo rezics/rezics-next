@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import type { PageTrail } from '../../search/visited-pages';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,8 +45,16 @@ import { browserObservation, sessionQueryKey } from '../../reader/lifetime/index
 const idleSubscribe = () => () => {};
 const browserReady = () => true;
 const serverReady = () => false;
-const readCurrent: ReporterHistoryReader = async (query) =>
-  (await import('./server')).readReporterHistory({ data: query });
+const readCurrent: ReporterHistoryReader = (data, headers) =>
+  readWithin(
+    async (signal) => {
+      const { readReporterHistory } = await import('./server');
+      signal.throwIfAborted();
+      return readReporterHistory({ data, signal, ...(headers ? { headers } : {}) });
+    },
+    undefined,
+    10_000,
+  );
 
 type Access = { state: 'loading' | 'denied' | 'unavailable' | 'ready'; identity: string };
 
@@ -241,12 +250,16 @@ function ReporterHistoryVisit({
     return () => journey.retire();
   }, [journey, registerRetire, visitKey]);
   const result = useSyncExternalStore(journey.subscribe, journey.snapshot, journey.serverSnapshot);
+  const continuation = journey.continuation(result, returnId);
+  const cycle = continuation === 'cycle';
+  const following = cycle ? null : continuation;
+  useVisibleRead(result, following?.delay ?? null, () => void following?.run());
   const chapter = useChapterAction(journey, result);
   const boundary = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (result.state !== 'loading' && result.state !== 'retired' && boundary.current)
+    if (!following && result.state !== 'loading' && result.state !== 'retired' && boundary.current)
       focus?.arrive(boundary.current, journey.operands(), journey.isConnected, returnId);
-  }, [focus, journey, result, returnId]);
+  }, [focus, journey, result, returnId, following]);
   return (
     <div
       ref={boundary}
@@ -274,11 +287,11 @@ function ReporterHistoryVisit({
     >
       <ChapterContext.Provider value={chapter}>
         <ReporterHistoryPage
-          result={result}
+          result={cycle ? { state: 'unavailable' } : following?.delay === 0 ? { state: 'loading' } : result}
           query={journey.operands()}
           {...(navigation?.openStatus ? { onOpenStatus: journey.openStatus } : {})}
-          onRefresh={() => journey.refresh()}
-          onRetry={result.state === 'retired' ? openOwnHistory : journey.retry}
+          {...(!following ? { onRefresh: journey.refresh } : {})}
+          onRetry={cycle ? journey.refresh : result.state === 'retired' ? openOwnHistory : journey.retry}
           onContinue={() => journey.next()}
           trail={journey.trail()}
           onPrevious={journey.previous}

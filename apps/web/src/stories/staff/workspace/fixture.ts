@@ -40,7 +40,7 @@ const groups = [
 ];
 
 // Exercise the installed route, session and eligibility owners with synthetic kernel replies.
-export function prepareStaffFixture(access: Access = 'operator') {
+export function prepareStaffFixture(access: Access = 'operator', { priorityChanged = false } = {}) {
   const release = prepareStoryServerRequests();
   const fallback = globalThis.fetch;
   let managementReads = 0;
@@ -51,7 +51,7 @@ export function prepareStaffFixture(access: Access = 'operator') {
     staffViewer,
     grantor ? [...direct].map((group) => `gate:${group}`) : [],
   );
-  const moderationResponses = createModerationResponses(staffViewer);
+  const moderationResponses = createModerationResponses(staffViewer, priorityChanged);
   const operator = access === 'operator' || grantor;
   const moderator = operator || access === 'moderator';
   const resetVerification = operator ? selectVerificationStory('pending') : undefined;
