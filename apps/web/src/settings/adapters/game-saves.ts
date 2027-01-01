@@ -83,7 +83,8 @@ export async function requestGameSaves(
         });
         retryAt = preferenceRetryDeadline(response.headers.get('Retry-After') ?? undefined, ambient.now());
         if ([401, 403, 404].includes(response.status)) return { state: 'denied', retryAt };
-        if ([409, 422].includes(response.status)) return { state: 'conflict', retryAt };
+        if (request.op === 'clear' && [409, 422].includes(response.status)) return { state: 'conflict', retryAt };
+        if (response.status >= 400 && response.status < 500) return { state: 'failed', retryAt };
         if (response.status !== 200) throw new Error('Game saves unavailable');
         const data: unknown = await response.json();
         if (request.op === 'games') return { state: 'games', games: v.parse(registry, data).games };

@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { type Ref, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -73,14 +73,16 @@ function notice(result: SaveResult | null) {
   }
 }
 
-/** Mounted only in the admitted player's active Account section. One explicit read per selection. */
+/** Mounted only in the admitted player's active Account section. */
 export function GameSaveSettings({
   owner,
   disclosure,
+  trashLink,
   transport,
 }: {
   owner: SettingsSessionOwner;
   disclosure?: Ref<HTMLDetailsElement>;
+  trashLink?: ReactNode;
   transport?: SaveTransport;
 }) {
   const id = useId();
@@ -92,6 +94,9 @@ export function GameSaveSettings({
   const [result, setResult] = useState<SaveResult | null>(null);
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const expanded = useRef(false);
+  const recheck = useRef<{ target: RegisteredGame; generation: number; minimumRevision: number } | null>(null);
+  const [issue, setIssue] = useState<SaveResult | null>(null);
   useLayoutEffect(() => () => active.current?.abort(), []);
   const retryAt = result && 'retryAt' in result ? result.retryAt : 0;
   const waiting = usePreferenceRetry(undefined, retryAt);
@@ -104,14 +109,49 @@ export function GameSaveSettings({
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
+    if (!recheck.current) setIssue(null);
     if (request.op === 'list' && request.target !== target) {
       setTarget(request.target);
       setResult(null);
     }
-    const response = await requestGameSaves(request, token, ambient, controller.signal, transport);
+    let response = await requestGameSaves(request, token, ambient, controller.signal, transport);
     if (!current() || controller.signal.aborted) return;
+    if (
+      request.op === 'clear' &&
+      (response.state === 'conflict' || response.state === 'uncertain') &&
+      !response.retryAt
+    ) {
+      // Keep the outcome separate. A slot list can never acknowledge deletion.
+      setIssue(response);
+      setResult(null);
+      recheck.current = {
+        target: request.target,
+        generation: request.reviewed.generation,
+        minimumRevision: request.reviewed.revision + (response.state === 'conflict' ? 1 : 0),
+      };
+      if (!expanded.current) {
+        active.current = null;
+        setPending(false);
+        return;
+      }
+      response = await requestGameSaves(
+        { op: 'list', target: request.target },
+        token,
+        ambient,
+        controller.signal,
+        transport,
+      );
+      if (!current() || controller.signal.aborted) return;
+    }
+    const previous = recheck.current;
+    if (previous && response.state === 'listed') {
+      if (response.listing.generation !== previous.generation) response = { state: 'denied', retryAt: 0 };
+      else if (response.listing.revision < previous.minimumRevision) response = { state: 'failed', retryAt: 0 };
+    }
+    recheck.current = null;
     active.current = null;
     if (response.state === 'denied') {
+      setIssue(null);
       setGames([]);
       setTarget(null);
     } else if (response.state === 'games') {
@@ -130,7 +170,19 @@ export function GameSaveSettings({
       label={m.settings_game_save_heading()}
       className="border-t border-border pt-2"
       onToggle={(event) => {
-        if (event.currentTarget.open && !result && !pending) void run({ op: 'games' });
+        if (event.target !== event.currentTarget) return;
+        expanded.current = event.currentTarget.open;
+        if (!expanded.current) {
+          if (recheck.current) {
+            active.current?.abort();
+            active.current = null;
+            setPending(false);
+          }
+          return;
+        }
+        if (pending) return;
+        if (recheck.current) void run({ op: 'list', target: recheck.current.target });
+        else if (!result) void run({ op: 'games' });
       }}
     >
       <div className="grid min-w-0 gap-3 wrap-anywhere">
@@ -167,6 +219,7 @@ export function GameSaveSettings({
           </Field>
         )}
         <p role="status" className="text-muted-foreground empty:sr-only">
+          {!pending && issue && <span className="block">{notice(issue)}</span>}
           {pending ? m.settings_game_save_loading() : notice(result)}
           {waiting && ` ${m.settings_retry_wait()}`}
         </p>
@@ -184,6 +237,7 @@ export function GameSaveSettings({
         )}
         {(target || (result && !games.length)) && (
           <div className="flex min-w-0 flex-wrap items-center gap-3">
+            {result?.state === 'cleared' && !pending && trashLink}
             <Button
               type="button"
               variant="outline"

@@ -46,13 +46,14 @@ test('Account inspects only the chosen game and deletes only the reviewed versio
   expect(bodies[2]!.key).not.toBe(bodies[3]!.key);
 });
 
-test('refusals remove disclosure and conflicts or uncertain clears never trigger another request', async () => {
+test('the transport sends one operation and preserves refusals or retry deadlines for the review', async () => {
   for (const [status, state] of [
     [401, 'denied'],
     [403, 'denied'],
     [404, 'denied'],
     [409, 'conflict'],
     [422, 'conflict'],
+    [429, 'failed'],
     [503, 'uncertain'],
   ]) {
     let calls = 0;

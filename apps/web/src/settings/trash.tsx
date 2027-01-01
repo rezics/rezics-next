@@ -23,11 +23,11 @@ type Request = TrashRequest extends infer U
 export function TrashPanel({
   owner,
   retainedFor,
-  requested = false,
+  requested = 0,
 }: {
   owner: SettingsSessionOwner;
   retainedFor?: string;
-  requested?: boolean;
+  requested?: number;
 }) {
   const [open, setOpen] = useState(false);
   const staff = retainedFor !== undefined;
@@ -80,6 +80,7 @@ export function TrashPanel({
           viewer={owner.subject}
           accountId={retainedFor ?? owner.subject}
           staff={staff}
+          requested={requested}
           onInitialRead={() => {
             const element = panel.current;
             if (!requested || staff || !element || !element.open || !owner.isCurrent()) return;
@@ -104,12 +105,14 @@ function Contents({
   viewer,
   accountId,
   staff,
+  requested,
   onInitialRead,
 }: {
   owner: SettingsSessionOwner;
   viewer: string;
   accountId: string;
   staff: boolean;
+  requested: number;
   onInitialRead: () => void;
 }) {
   const current = useSettingsLiveness(owner.isCurrent);
@@ -126,6 +129,7 @@ function Contents({
   const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const positioned = useRef(false);
+  const visit = useRef(requested);
   useLayoutEffect(() => {
     if (positioned.current || busy || (!page && !message)) return;
     positioned.current = true;
@@ -231,6 +235,12 @@ function Contents({
       request.current = null;
     };
   }, []);
+  useLayoutEffect(() => {
+    if (visit.current === requested) return;
+    visit.current = requested;
+    // A receipt can point to a list already open on the page. Preserve any review the reader started there.
+    if (requested && !staff && !busy && !preview && !confirm && !selected.length) void run(pageRequest(null));
+  }, [requested]);
   useLayoutEffect(() => {
     if (confirm) dialog.current?.focus();
   }, [confirm]);
