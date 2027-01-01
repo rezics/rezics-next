@@ -1,3 +1,4 @@
+import { subjectViewHref } from '../subject/subject-href';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChapterStatus, useChapterStatus } from './chapter-status';
 import type { ChapterMark } from '../library/continue/chapter-marks';
@@ -414,6 +415,11 @@ function Entry({
         </a>
       )}
       <SourceContext source={source} followingOnly={followingOnly} />
+      {source.type === 'schema:VideoGame' && (item.event === 'releases' || item.event === 'updates') && (
+        <a className="ui-touch-target underline" href={subjectViewHref({ id: source.id, label: source.title }, getLocale(), 'editions')}>
+          {m.feeds_releases()}
+        </a>
+      )}
     </div>
   ));
   return (

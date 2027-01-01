@@ -150,3 +150,15 @@ the current plan applied both kinds of conditions before using its rows.
 The source receives the requested conditions. Keep the title, private feed ID and remaining
 interests in owner settings. A full list uses the ordinary Search or Zone URL containing
 the chosen filters. An editable saved feed remains manageable during a read failure.
+
+## Following a game
+
+Game updates walks the linked versions and add-ons independently. With both streams enabled,
+read up to three versions and two add-ons per game per batch. Otherwise read five versions.
+Advance even when all five are future, undated or outside the selected event type. Resume only
+after confirming the same game in the same Follow or Collection page. Hold that page until
+its active game and book cursors finish. Each resumed game requires at most one Subject read,
+two link reads and five detail reads. Keep only the hashed source key and two native cursors,
+never link metadata. Use the exact release identity for overlap and its publication day for order.
+The release link on a game activity leads to the underlying release directory. Studio credit
+feeds remain previews.

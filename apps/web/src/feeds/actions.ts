@@ -22,6 +22,11 @@ const subject = v.pipe(v.string(), v.uuid());
 const locale = v.picklist(locales);
 const step = v.optional(v.nullable(cursor));
 const bookKey = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
+const gameLink = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192)));
+const gamePosition = v.pipe(
+  v.strictObject({ source: bookKey, versions: gameLink, addons: gameLink }),
+  v.check(({ versions, addons }) => !!versions || !!addons),
+);
 const bookPosition = v.pipe(
   v.strictObject({
     source: bookKey,
@@ -63,6 +68,7 @@ export const loadFeed = createServerFn({ method: 'POST' })
           follows: step,
           organizations: step,
           members: step,
+          games: v.optional(v.pipe(v.array(gamePosition), v.minLength(1), v.maxLength(4))),
           books: v.optional(v.pipe(v.array(bookPosition), v.minLength(1), v.maxLength(4))),
         }),
       }),
@@ -73,7 +79,7 @@ export const loadFeed = createServerFn({ method: 'POST' })
     const reader = await context(data).catch(() => null);
     if (!reader) return null;
     const { readFeedPage, FeedAccessChanged } = await import('./read');
-    const { follows, organizations, members, books } = data.cursor;
+    const { follows, organizations, members, books, games } = data.cursor;
     return readFeedPage(
       reader,
       data.feed,
@@ -82,6 +88,7 @@ export const loadFeed = createServerFn({ method: 'POST' })
         ...(organizations !== undefined ? { organizations } : {}),
         ...(members !== undefined ? { members } : {}),
         ...(books ? { books } : {}),
+        ...(games ? { games } : {}),
       },
       data.preview,
     ).catch((error: unknown) => {

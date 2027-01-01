@@ -8,7 +8,7 @@ import { bestRank } from '../features/pages/reading-values';
 import { pageText, spoilerLevel } from '../features/pages/shared';
 import { StaleCursorError } from '../library/read-result';
 import { subjectHref } from '../subject/subject-href';
-import type { BookPosition, FeedDefinition, FeedEntry, FeedSource } from './model';
+import type { BookPosition, GamePosition, FeedDefinition, FeedEntry, FeedSource } from './model';
 import { authorPublications, chapterUpdates } from './works-hosted';
 
 type Subject = SubjectRead['subject'];
@@ -140,18 +140,21 @@ export async function readWorkEntries(
   locale: string,
   signal: AbortSignal,
   onPartial?: () => void,
-  position?: BookPosition,
-): Promise<{ entries: FeedEntry[]; next: BookPosition | null }> {
+  position?: BookPosition | GamePosition,
+): Promise<{ entries: FeedEntry[]; next: BookPosition | GamePosition | null }> {
   signal.throwIfAborted();
   const selection = workSelection(source, feed);
   if (
     position &&
-    (position.source !== positionKey(source.id) || selection?.kind !== 'books' || !feed.events.includes('updates'))
+    (position.source !== positionKey(source.id) ||
+      ('versions' in position
+        ? selection?.kind !== 'games'
+        : selection?.kind !== 'books' || !feed.events.includes('updates')))
   )
     throw new StaleCursorError();
   if (!selection) return { entries: [], next: null };
   const { id } = source;
-  let next: BookPosition | null = null;
+  let next: BookPosition | GamePosition | null = null;
   const fetch = { cache: 'no-store', credentials: 'omit', redirect: 'manual', signal } as const;
   const entries = new Map<string, FeedEntry>();
 
@@ -317,6 +320,7 @@ export async function readWorkEntries(
     const { subject } = read;
     if (!position) record(publication(read, locale), gameUpdate(subject));
     if (selection.kind === 'books') {
+      if (position && 'versions' in position) throw new StaleCursorError();
       const series = subject.type === 'schema:BookSeries' || source.types?.includes('schema:BookSeries');
       const instance = subject.type === 'bf:Instance' || source.types?.includes('bf:Instance');
       const updates = feed.events.includes('updates');
@@ -372,15 +376,24 @@ export async function readWorkEntries(
     } else {
       const property = subject.type === gameRelease ? replaces : editionProperty;
       const showAddons = feed.events.includes('updates') && subject.type !== gameAddon && subject.type !== gameRelease;
+      if (position && (!('versions' in position) || (!showAddons && position.addons))) throw new StaleCursorError();
+      // Page before filtering by date or supersession. Null means exhausted, undefined means first page.
+      const empty = { rows: [], next: null };
       const [versions, addons] = await Promise.all([
-        links(property, gameRelease),
-        showAddons ? links(expands, gameAddon) : [],
+        position?.versions === null
+          ? empty
+          : optional(associated(property, gameRelease, showAddons ? 3 : 5, position?.versions), empty),
+        !showAddons || position?.addons === null
+          ? empty
+          : optional(associated(expands, gameAddon, 2, position?.addons), empty),
       ]);
-      for (const addon of addons) record(addon, true);
-      // Leave room for a dated add-on whose relation summary lacks a publication day.
-      const missing = addons.filter((row) => !row.day);
-      const reserve = missing.length ? Math.min(missing.length, Math.max(1, 5 - versions.length)) : 0;
-      const pages = await Promise.all([details(versions, 5 - reserve, property), details(missing, reserve, expands)]);
+      for (const addon of addons.rows) record(addon, true);
+      const pages = await Promise.all([
+        details(versions.rows, 5, property),
+        details(addons.rows.filter((row) => !row.day), 2, expands),
+      ]);
+      if (versions.next || addons.next)
+        next = { source: positionKey(id), versions: versions.next, addons: addons.next };
       for (const version of pages.flat()) record(publication(version, locale), gameUpdate(version.subject));
     }
   }

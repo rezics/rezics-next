@@ -48,11 +48,17 @@ export type BookPosition = {
   links: string | null;
   catalogues: { subject: string; cursor: string }[];
 };
+export type GamePosition = {
+  source: string;
+  versions: string | null;
+  addons: string | null;
+};
 export type Frontier = {
   follows?: string | null;
   organizations?: string | null;
   members?: string | null;
   books?: BookPosition[];
+  games?: GamePosition[];
 };
 export type FeedPage = {
   sources: FeedSource[];
