@@ -11,10 +11,10 @@ WITH candidates AS MATERIALIZED (
   ORDER BY hit.document_id LIMIT :page_size::integer
 )
 SELECT candidate.document_id, current_page.notebook_id, current_page.notebook_title,
-       current_page.placement_id, current_page.revision_id, current_page.title
+       current_page.placement_id, current_page.revision_id, current_page.title, current_page.subject_ids
 FROM candidates candidate
 LEFT JOIN LATERAL (
-  SELECT d.notebook_id, n.title AS notebook_title, p.placement_id, r.revision_id, r.title
+  SELECT d.notebook_id, n.title AS notebook_title, p.placement_id, r.revision_id, r.title, r.subject_ids
   FROM content.knowledge_document d
   JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
   JOIN content.knowledge_placement p ON p.route=d.route AND p.notebook_id=d.notebook_id AND p.document_id=d.document_id

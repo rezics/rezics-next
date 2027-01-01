@@ -24,6 +24,7 @@ import { readSearchConfig } from '../../src/search/config.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { digest, release } from '../semantic/support/identity-epoch.ts';
+import { selectLinkedSubjectPages } from '../../src/content/knowledge-subject-window.ts';
 import { reviewKnowledgeSelection } from './support/knowledge-publication.ts';
 import { nativeOperator } from './support/native-system.ts';
 import { openUserCasesSystem, startUserCasesWorker } from './support/user-cases-fixtures.ts';
@@ -484,3 +485,44 @@ test('private Knowledge attachments stay on their originals through published me
     await system.close();
   }
 }, 600_000);
+
+test('a linked page belongs only to the first readable original across directory windows', async () => {
+  const id = (index: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(index).padStart(12, '0');
+  // The first window has the terminal followed by aliases 1 through 15.
+  const terminal = id(99);
+  const duplicateTerminal = { subject_ids: [id(16), terminal] };
+  const duplicateAlias = { subject_ids: [id(16), id(15)] };
+  const deniedEarlier = { subject_ids: [id(16), id(4)] };
+  const unrelated = { subject_ids: [id(2), id(16)] };
+  const later = { subject_ids: [id(16), id(17)] };
+  const earlier = [duplicateTerminal, duplicateAlias];
+  const first = await selectLinkedSubjectPages(earlier, terminal, undefined, async () => {
+    throw new Error('The first window has no earlier attachments');
+  });
+  const next = await selectLinkedSubjectPages(
+    [...earlier, deniedEarlier, unrelated, later],
+    terminal,
+    id(15),
+    async (ids) => {
+      expect(ids).toEqual([id(15), id(4), id(2)]);
+      return new Set([id(15)]);
+    },
+  );
+  expect([...first.rows, ...next.rows]).toEqual([...earlier, deniedEarlier, unrelated, later]);
+  expect(next.examined).toBe(5);
+});
+
+test('a duplicate-only prefix advances without consuming the first head beyond the check budget', async () => {
+  const terminal = 'z';
+  const rows = [
+    { subject_ids: ['x', ...Array.from({ length: 63 }, (_, i) => String(i))] },
+    { subject_ids: ['x', 'a', 'b'] },
+  ];
+  const first = await selectLinkedSubjectPages(rows, terminal, 'w', async (ids) => {
+    expect(ids).toHaveLength(63);
+    return new Set(['1']);
+  });
+  expect(first).toEqual({ examined: 1, rows: [] });
+  const next = await selectLinkedSubjectPages(rows.slice(first.examined), terminal, 'w', async () => new Set<string>());
+  expect(next).toEqual({ examined: 1, rows: [rows[1]] });
+});
