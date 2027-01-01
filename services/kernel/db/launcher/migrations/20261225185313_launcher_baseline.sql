@@ -45,6 +45,8 @@ CREATE TABLE launcher.release (
     revoked_at timestamp with time zone,
     reason text,
     artifact_mirrors jsonb,
+    channel text CHECK (channel IS NULL OR (channel IN ('stable','preview','test') AND artifacts IS NOT NULL)),
+    changes text CHECK (artifacts IS NOT NULL OR changes IS NULL),
     CONSTRAINT release_artifact_kind_check CHECK (
 CASE (compatibility ->> 'kind'::text)
     WHEN 'native-game'::text THEN ((artifact_url IS NULL) AND (artifact_size IS NULL) AND (artifact_sha256 IS NULL) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND
@@ -85,6 +87,23 @@ CREATE TABLE launcher.submission (
     submitted_at timestamp with time zone NOT NULL,
     CONSTRAINT submission_route_check CHECK ((route = 0)),
     CONSTRAINT submission_pkey PRIMARY KEY (account_id, package_id)
+);
+
+CREATE TABLE launcher.game_channel (
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    channel text NOT NULL CHECK (channel IN ('stable','preview','test')),
+    revision integer NOT NULL CHECK (revision > 0),
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    compatibility_notes text NOT NULL,
+    previous_release_id text COLLATE pg_catalog."C",
+    previous_notes text,
+    rollout integer NOT NULL CHECK (rollout BETWEEN 1 AND 100),
+    paused boolean NOT NULL,
+    changed_at timestamptz NOT NULL,
+    PRIMARY KEY (package_id, channel, revision),
+    FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id),
+    FOREIGN KEY (package_id, previous_release_id) REFERENCES launcher.release(package_id, id),
+    CHECK ((previous_release_id IS NULL) = (previous_notes IS NULL))
 );
 
 CREATE TABLE launcher.studio_member (

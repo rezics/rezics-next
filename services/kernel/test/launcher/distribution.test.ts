@@ -502,7 +502,10 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
   );
   expect(await subjectPackages(edition)).toEqual([]);
   expect(await subjectPackages(game)).toEqual([{ ...card, subjectId: game }]);
-  const proposal = { package: { ...card, subjectId: game }, release: { ...release, id: 'second' } };
+  const proposal = {
+    package: { ...card, subjectId: game },
+    release: { ...release, id: 'second', channel: 'test', changes: 'New saves require updated mods.' },
+  };
   const member = { subjectId: game, accountId: accounts.outsider, role: 'submitter', publisher: card.publisher };
   await status(await send('steward', 'POST', studio + 'members', member), 200);
   await status(
@@ -524,6 +527,46 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
   expect((await status(await send('steward', 'GET', audit), 200)).items).toMatchObject([
     { decision: 'approved', subjectId: game },
   ]);
+  const update = (input: Record<string, unknown>) =>
+    send('steward', 'POST', studio + 'channels', { packageId, channel: 'test', ...input });
+  const baseline = {
+    action: 'promote',
+    expectedRevision: 0,
+    releaseId: 'first',
+    compatibilityNotes: 'Original saves and mods.',
+    rollout: 100,
+  };
+  await status(await update({ ...baseline, channel: 'stable' }), 200);
+  await status(await update(baseline), 200);
+  await status(await update({ ...baseline, expectedRevision: 1, releaseId: 'absent' }), 404);
+  const gradual = {
+    ...baseline,
+    expectedRevision: 1,
+    releaseId: 'second',
+    compatibilityNotes: 'Back up saves and update mods.',
+    rollout: 10,
+  };
+  expect(await status(await update(gradual), 200)).toMatchObject({ rollout: 10, previousReleaseId: 'first' });
+  await status(await update(gradual), 409);
+  expect(await status(await update({ action: 'pause', expectedRevision: 2 }), 200)).toMatchObject({
+    paused: true,
+    previousReleaseId: 'first',
+  });
+  const readChannel = async (channel: string) =>
+    status(await send('anonymous', 'GET', collection + '/' + packageId + '/channels/' + channel), 200);
+  expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', revision: 1, paused: false });
+  await status(await update({ action: 'rollback', expectedRevision: 3 }), 200);
+  expect(await readChannel('test')).toMatchObject({
+    releaseId: 'first',
+    revision: 4,
+    rollout: 100,
+    paused: false,
+    compatibilityNotes: baseline.compatibilityNotes,
+  });
+  expect(await status(await send('anonymous', 'GET', path + '/second'), 200)).toEqual(proposal.release);
+  await status(await send('steward', 'POST', path + '/first:withdraw'), 200);
+  expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', paused: true });
+  await status(await update({ ...baseline, expectedRevision: 4 }), 404);
 }, 120_000);
 
 test('cursor pages use title order and exact release order and reject reuse under a different query', async () => {

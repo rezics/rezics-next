@@ -9,6 +9,7 @@ import { routeOf } from '../route/route.ts';
 import { AuthenticationError } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import {
+  getGameChannel,
   listGameReviews,
   getExtensionStatus,
   listExtensionHistory,
@@ -19,6 +20,7 @@ import {
   listLauncherReleases,
 } from './catalogue.ts';
 import {
+  changeGameChannel,
   bindStudioGame,
   submitGame,
   updateStudioMember,
@@ -30,6 +32,9 @@ import {
   withdrawLauncherRelease,
 } from './commands.ts';
 import {
+  gameChannel,
+  channelReference,
+  channelChange,
   studioMember,
   studioBinding,
   reviewRecord,
@@ -59,7 +64,14 @@ const releases = `${packagePath}/releases`;
 const release = `${releases}/:releaseId`;
 
 function readDetail(
-  verb: 'list_packages' | 'read_package' | 'list_releases' | 'read_release' | 'extension_status' | 'extension_history',
+  verb:
+    | 'read_game_channel'
+    | 'list_packages'
+    | 'read_package'
+    | 'list_releases'
+    | 'read_release'
+    | 'extension_status'
+    | 'extension_history',
 ) {
   return { operationId: `launcher.${verb}`, 'x-action': 'launcher:read', 'x-exposure': 'public', security: [{}] };
 }
@@ -132,6 +144,46 @@ export function launcherDistributionRoutes(
   };
   const reports = '/v1/launcher/reports';
   return app
+    .post(
+      '/v1/launcher/studio/channels',
+      {
+        headers,
+        body: channelChange,
+        response: { 200: gameChannel, ...failedWrite },
+        detail: {
+          ...writeDetail('publish'),
+          operationId: 'launcher.change_game_channel',
+          'x-private-response': true,
+          'x-body-limit': 4096,
+        },
+      },
+      async ({ actor, headers, body, job, session, set, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(PLATFORM_RESOURCE, () => new ProblemError('forbidden'));
+        const outcome = await admission.run('normal', job, () =>
+          changeGameChannel(config, { actor, deadline: job.deadline, key, authorization }, body),
+        );
+        session.record(outcome);
+        set.status = 200;
+        return outcome.value;
+      },
+    )
+    .get(
+      `${packagePath}/channels/:channel`,
+      {
+        params: channelReference,
+        response: { 200: gameChannel, ...failedRead },
+        detail: readDetail('read_game_channel'),
+      },
+      async ({ params, job, admission, set }) => {
+        set.headers['cache-control'] = 'no-store';
+        return admission.run('normal', job, () =>
+          getGameChannel(config, params.packageId, params.channel, job.deadline),
+        );
+      },
+    )
     .post(
       '/v1/launcher/studio/members',
       {

@@ -188,6 +188,33 @@ export const extensionHistoryEntry = t.Object(
   },
   closed,
 );
+export const channelName = t.Enum(['stable', 'preview', 'test'] as const);
+export const channelReference = t.Object({ packageId, channel: channelName }, closed);
+const channelTarget = {
+  releaseId,
+  rollout: t.Integer({ minimum: 1, maximum: 100 }),
+  compatibilityNotes: t.String({ minLength: 1, maxLength: 1000, pattern: printable }),
+};
+const channelExpected = {
+  ...channelReference.properties,
+  expectedRevision: t.Integer({ minimum: 0, maximum: 2147483646 }),
+};
+export const channelChange = t.Union([
+  t.Object({ ...channelExpected, action: t.Literal('promote'), ...channelTarget }, closed),
+  t.Object({ ...channelExpected, action: t.Enum(['pause', 'rollback'] as const) }, closed),
+]);
+export const gameChannel = t.Object(
+  {
+    ...channelReference.properties,
+    ...channelTarget,
+    revision: t.Integer({ minimum: 1 }),
+    paused: t.Boolean(),
+    previousReleaseId: t.Optional(releaseId),
+  },
+  closed,
+);
+export type ChannelChange = Static<typeof channelChange>;
+export type GameChannel = Static<typeof gameChannel>;
 export const studioMember = t.Object(
   {
     accountId: subjectId,
@@ -279,6 +306,8 @@ export function launcherRouteSchemas() {
       {
         ...releaseFields,
         compatibility: t.Object({ kind: t.Literal('native-game') }, closed),
+        channel: t.Optional(channelName),
+        changes: t.Optional(t.String({ minLength: 1, maxLength: 2048, pattern: printable })),
         requires: t.Tuple([]),
         provenance: t.Object(
           {

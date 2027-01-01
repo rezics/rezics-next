@@ -1,3 +1,6 @@
+import activeChannel from './channel-current.sql';
+import saveChannel from './channel-save.sql';
+import channelTarget from './channel-target.sql';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
 import { readSubjectPublicStates } from '../semantic/index.ts';
@@ -38,6 +41,8 @@ import {
   type LauncherReleaseReference,
   type PublishLauncherRelease,
   type StudioMember,
+  type ChannelChange,
+  type GameChannel,
   type StudioBinding,
   type StudioSubmission,
 } from './contract.ts';
@@ -225,6 +230,8 @@ export function publishLauncherRelease(
       provenance: native ? jsonParameter(native.provenance) : null,
       extension: approved ? jsonParameter(approved.release) : null,
       artifacts: native ? jsonParameter(native.artifacts) : null,
+      channel: native?.channel ?? null,
+      changes: native?.changes ?? null,
       requirements: JSON.stringify(release.requires),
       published_at: authoritativeTimeValue(time),
     });
@@ -448,6 +455,72 @@ export function bindStudioGame(config: CommandConfig, context: CommandContext, i
       const decisionId = newId(0);
       await gameReview.run(tx, { ...reference, id: decisionId, decision: 'bound', at: authoritativeTimeValue(time) });
       return { value: { decisionId }, events: [studioEvent(decisionId)] };
+    },
+  );
+}
+
+export function changeGameChannel(config: CommandConfig, context: CommandContext, input: ChannelChange) {
+  const { packageId, channel, expectedRevision } = input;
+  if (input.action === 'promote') requireReason(input.compatibilityNotes);
+  return runCommand<GameChannel>(
+    config.pool,
+    commandOptions(config, context, 'publish', input, 'launcher.studio.channel'),
+    async (tx, { time }) => {
+      const current = await activeChannel.run(tx, { package_id: packageId, channel });
+      if ((current?.revision ?? 0) !== expectedRevision)
+        throw new ProblemError('conflict', { detail: 'Review the current channel revision before changing it.' });
+      const rollback = input.action === 'rollback';
+      const target =
+        input.action === 'promote' ? input.releaseId : rollback ? current?.previous_release_id : current?.release_id;
+      const notes =
+        input.action === 'promote'
+          ? input.compatibilityNotes
+          : rollback
+            ? current?.previous_notes
+            : current?.compatibility_notes;
+      if (!target || !notes)
+        throw new ProblemError('conflict', { detail: 'No reviewed release is available for that action.' });
+      const live = await channelTarget.run(tx, { package_id: packageId, release_id: target });
+      if (!live) throw new ProblemError('not_found');
+      const replace = current && current.release_id !== target && !current.retired && !current.paused;
+      // Changing a percentage or pausing must preserve the same known-good fallback.
+      const previous = rollback
+        ? null
+        : replace
+          ? current.release_id
+          : current?.previous_live
+            ? current.previous_release_id
+            : null;
+      const previousNotes = previous ? (replace ? current.compatibility_notes : current?.previous_notes) : null;
+      const rollout = input.action === 'promote' ? input.rollout : rollback ? 100 : current!.rollout;
+      const paused = input.action === 'pause';
+      const revision = expectedRevision + 1;
+      const saved = await saveChannel.run(tx, {
+        package_id: packageId,
+        channel,
+        revision,
+        release_id: target,
+        compatibility_notes: notes,
+        previous_release_id: previous,
+        previous_notes: previousNotes ?? null,
+        rollout,
+        paused,
+        at: authoritativeTimeValue(time),
+      });
+      if (!saved) throw new ProblemError('conflict');
+      return {
+        value: {
+          packageId,
+          channel,
+          revision,
+          releaseId: target,
+          rollout,
+          paused,
+          compatibilityNotes: notes,
+          ...(previous ? { previousReleaseId: previous } : {}),
+        },
+        events: [studioEvent(newId(0))],
+      };
     },
   );
 }

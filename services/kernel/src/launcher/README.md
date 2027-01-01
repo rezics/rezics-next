@@ -88,6 +88,31 @@ for each write. Keep the body and key for uncertain retries. These operations us
    The change applies to the whole package. A stale expected binding fails. Metadata and installed bytes
    remain immutable. Re-read the package and the old and new Subject lists before issuing a new handoff.
 
+## Staged releases
+
+An immutable native release can declare its original `channel` (`stable`, `preview` or `test`) and up to
+2,048 characters of `changes`. An omitted original channel means stable. Curators can later recommend
+the same exact build on several channels. Public metadata is visible to all catalogue readers.
+Test and preview are voluntary update groups, unsuitable for confidential builds.
+
+Read `bun run studio channel PACKAGE_ID test` or `GET /v1/launcher/packages/{packageId}/channels/test`.
+A missing pointer returns 404. Before promotion inspect the exact build, note save and mod compatibility
+and check the current revision. With the Global publication grant run `bun run studio change CHANNEL_JSON`
+to POST to `/v1/launcher/studio/channels`. For example, after a good release at revision 1, stage 10%:
+
+```json
+{"packageId":"studio.game","channel":"test","action":"promote","expectedRevision":1,"releaseId":"build-27","rollout":10,"compatibilityNotes":"Back up saves. Update mods for map format 2."}
+```
+
+Start an unconfigured lane at revision 0. A percentage is an integer from 1 through 100. Clients compare
+a stable installation bucket against that percentage within the chosen lane. A failed rollout can be
+paused with `{"packageId":"studio.game","channel":"test","action":"pause","expectedRevision":2}`.
+Use `rollback` at revision 3 to restore the previous live build and its notes. Increasing the percentage
+for the same target and pausing both preserve that fallback. A retired current release reads as paused.
+Each change appends one revision, and a stale edit fails. Lookup seeks one revision and at most two
+exact releases. Rollback leaves the failed build available for inspection and never changes another
+lane or removes a local installation. Withdraw a broken download separately.
+
 ## Publish a workbench extension
 
 An author and a curator use the [registry CLI](../../../../packages/launcher-core/src/registry-cli.ts).
