@@ -24,6 +24,7 @@ test('served operands, exact own status and recovery form one fresh private rout
   );
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
+  const { waitFor } = await import('@testing-library/dom');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
@@ -51,12 +52,13 @@ test('served operands, exact own status and recovery form one fresh private rout
   const cursor = 'opaque/+%2F ?frontier=two';
   const third = 'native window three';
   let failNext = true;
-  let mode: 'ready' | 'preparing' | 'expired' = 'ready';
+  let mode: 'ready' | 'preparing' | 'expired' | 'sparse' = 'ready';
   let resolveLate: (() => void) | undefined;
   let gate: Promise<void> | undefined;
   const read = async ({ data: query }: { data: ReporterHistoryQuery }): Promise<ReporterHistoryRead> => {
     reads.push({ ...query });
-    const capturedMode = mode;
+    const sparse = mode === 'sparse' && query.cursor === cursor;
+    const capturedMode = mode === 'sparse' ? 'ready' : mode;
     if (gate) await gate;
     if (query.cursor === cursor && failNext) {
       failNext = false;
@@ -77,7 +79,7 @@ test('served operands, exact own status and recovery form one fresh private rout
             capturedMode === 'preparing' || query.cursor === third ? null : query.cursor === cursor ? third : cursor,
           viewer: { kind: 'reporter' },
           entries:
-            capturedMode === 'preparing'
+            capturedMode === 'preparing' || sparse
               ? []
               : [
                   {
@@ -166,9 +168,11 @@ test('served operands, exact own status and recovery form one fresh private rout
   setLocale('en', { reload: false });
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
-  const click = async (text: string) =>
+  const pageButton = (direction: 'next' | 'previous') =>
+    host.querySelector<HTMLButtonElement>(`button[data-page-direction="${direction}"]`);
+  const click = async (target: string | HTMLButtonElement) =>
     act(async () => {
-      const source = button(text);
+      const source = typeof target === 'string' ? button(target) : target;
       source.focus();
       source.click();
       await tick();
@@ -193,7 +197,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     expect(statuses).toEqual([]);
     expect(host.querySelector('a[data-reporter-status]')?.getAttribute('data-report-id')).toBe(reportId);
     expect(host.innerHTML).not.toContain(targetId);
-    await click('Load more');
+    await click(pageButton('next')!);
     expect(router.state.location.search).toEqual({ cursor });
     expect(host.textContent).toContain('next page could not be loaded');
     expect(window.document.activeElement === host.querySelector('h1')).toBe(true);
@@ -201,18 +205,18 @@ test('served operands, exact own status and recovery form one fresh private rout
     await click('Try again');
     expect(history.location.href).toBe(failedAddress);
     expect(reads.slice(1, 3)).toEqual([{ cursor }, { cursor }]);
-    await click('Load more');
+    await click(pageButton('next')!);
     expect(router.state.location.search).toEqual({ cursor: third });
     failNext = true;
-    await click('Previous');
+    await click(pageButton('previous')!);
     expect(host.textContent).toContain('next page could not be loaded');
     await click('Try again');
     expect(reads.slice(-2)).toEqual([{ cursor }, { cursor }]);
     expect(reads.at(-1)).toEqual({ cursor });
-    await click('First page');
+    await click(pageButton('previous')!);
     expect(reads.at(-1)).toEqual({});
-    expect(button('Previous')).toBeUndefined();
-    await click('Load more');
+    expect(pageButton('previous')).toBeNull();
+    await click(pageButton('next')!);
     expect(statuses).toEqual([]);
     const selectedAddress = `${history.location.href}#report-${otherId}`;
     const historyReadsBeforeStatus = reads.length;
@@ -230,7 +234,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     expect(history.location.href).toBe(selectedAddress);
     expect(reads.at(-1)).toEqual({ cursor });
     expect(window.document.activeElement === host.querySelector('a[data-reporter-status]')).toBe(true);
-    expect(button('Previous')).toBeDefined();
+    expect(pageButton('previous')).not.toBeNull();
     const beforeBack = statuses.length;
     await act(async () => {
       history.back();
@@ -308,18 +312,44 @@ test('served operands, exact own status and recovery form one fresh private rout
     expect(host.textContent).not.toContain('You have not submitted any reports');
     expect(router.state.location.search).toEqual({ cursor });
     mode = 'expired';
-    await click('Refresh');
-    expect(host.textContent).toContain('Start over');
+    const prepared = reads.length;
+    await waitFor(
+      async () => {
+        await act(tick);
+        expect(host.textContent).toContain('Start over');
+      },
+      { container: host, timeout: 4000 },
+    );
+    expect(reads.slice(prepared)).toEqual([{ cursor }]);
     mode = 'ready';
     await click('Start over');
     expect(router.state.location.search).toEqual({});
     expect(reads.at(-1)).toEqual({});
 
+    // Empty replacements never create a blank browser-history or page-number destination.
+    mode = 'sparse';
+    const length = history.length;
+    await click(pageButton('next')!);
+    await waitFor(
+      async () => {
+        await act(tick);
+        expect(router.state.location.search).toEqual({ cursor: third });
+        expect(host.querySelector('a[data-reporter-status]')?.getAttribute('data-report-id')).toBe(otherId);
+      },
+      { container: host },
+    );
+    expect(reads.slice(-2)).toEqual([{ cursor }, { cursor: third }]);
+    expect(history.length).toBe(length + 1);
+    expect(pageButton('previous')!.textContent).toBe('1');
+    await click(pageButton('previous')!);
+    expect(reads.at(-1)).toEqual({});
+    mode = 'ready';
+
     // Retire focus and private publication while the replacement loader is in flight.
     gate = new Promise<void>((resolve) => {
       resolveLate = resolve;
     });
-    await click('Load more');
+    await click(pageButton('next')!);
     await act(async () => {
       elsewhere.focus();
       cache

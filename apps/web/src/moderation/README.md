@@ -347,8 +347,13 @@ an uncertain delivery never start a series. The first current terminal read can 
 an intermediate pending response. A refusal alone never confirms withdrawal. The status and history show
 the withdrawn outcome and keep the original submission available.
 
-Loading drops private rows and controls. Preparation, unavailable selection, sparse continuation, failed same-cursor
-retry and expiry keep their distinct notices and explicit recovery. Exact status loading, failure, closed platform
+Loading drops private rows and controls. While visible and online, an admitted empty preparation retries
+the same address. A ready, empty window can follow a fresh native cursor immediately unless an exact selected
+report or a status return must stay at this address. Share a budget of three follow-up reads across both cases,
+waiting 1.5, 3 or 6 seconds when preparing. Each follow-up needs the same browser visit and a server check of
+the original reader against the exact requested operands before the native read. Stop on a repeated cursor,
+expiry, failure, changed source or reader, meaningful rows, or a terminal empty window. A remaining delay or
+sparse continuation offers explicit recovery. A source or reader mismatch requires fresh history admission. Exact status loading, failure, closed platform
 and concealed report retain the history return without old submission fields. Journey, coordinates, private-reader,
 clipboard and cancellable keyboard-focus owners are unchanged: keyboard status entry or return orients only the
 current reader; pointer use and later focus movement do not request orientation. Source, account or locale replacement
@@ -368,12 +373,14 @@ starts its own first window. Only an admitted ready private page commits staged 
 Retry target. Forward movement after Previous abandons the old branch. The loader remains the sole served publisher.
 The fixed exact status return preserves coordinates, never the old reader. Browser incarnation, locale, source or
 independent navigation replacement clears them. Existing localized Previous and First page vocabulary is reused.
-Cost remains one replacing page (twenty ordinary rows plus one selected row), no page cache, replay or extra read;
-coordinate retention adds at most ten operand records, whose native opaque cursors have no declared byte bound.
+Keep one replacing page (twenty ordinary rows plus one selected row) without caching private rows. An automatic
+forward step replaces the blank address and keeps its displayed page number and predecessor. In addition to the
+ten navigation operands, track at most three visited cursor values during this handoff. None has a declared byte bound.
 
 ### Cost: own-history consumer read
 
-- Touches: one session preparation and one mounted own-history GET; one response validation and source hash.
+- Each attempt prepares a session, requests one mounted own-history GET and validates the response and source.
+  A user navigation can trigger at most four attempts, each with a ten-second browser read deadline.
 - Bound: one page with at most twenty ordinary rows and one exact selected row; no target or identity hydration,
   page search, total calculation or row accumulation. The wire validator does not establish a native materialization
   or serialization byte bound.
