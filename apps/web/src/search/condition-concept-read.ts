@@ -12,7 +12,8 @@ const IN_SCHEME = 'skos:inScheme';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function statusForFailure(status: number, code: unknown): Exclude<ConditionConceptReference['status'], 'ready'> {
-  if (status === 202 || code === 'index_not_ready') return 'preparing';
+  if (status === 202 || (status === 503 && (code === 'index_not_ready' || code === 'semantic_not_ready')))
+    return 'preparing';
   if (status === 409 || code === 'search_restart_required') return 'restart';
   if (status === 401 || status === 403 || code === 'platform_closed' || code === 'forbidden') return 'refused';
   if (status === 404 || status === 422 || code === 'unsupported_query') return 'unsupported';
@@ -28,7 +29,7 @@ function failureReference(
   const result = statusForFailure(status, code);
   if (result !== 'preparing' && result !== 'unavailable') return { status: result, id };
   const retryAfter = conditionConceptRetryAdvice(new Headers(headers).get('retry-after'));
-  return { status: result, id, ...(retryAfter ? { retryAfter } : {}) };
+  return { status: result, id, ...(status === 202 ? { accepted: true } : {}), ...(retryAfter ? { retryAfter } : {}) };
 }
 
 function typeExtends(release: Awaited<ReturnType<typeof readRelease>>, type: string, base: string): boolean {

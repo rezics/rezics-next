@@ -234,17 +234,12 @@ function LoadedVisitResults({
 }) {
   const access = useAdvancedSearchAccess();
   const denied = access.search === 'denied' || (access.advanced === 'denied' && searchNeedsAdvanced(request));
-  const { data, readerOwner, retry, checkSpelling, readWindow } = useSearchQuery(
-    locale,
-    request,
-    session ?? undefined,
-    {
-      pathname,
-      standalone: true,
-      denied,
-      readLocation,
-    },
-  );
+  const { data, readerOwner, retry, readWindow } = useSearchQuery(locale, request, session ?? undefined, {
+    pathname,
+    standalone: true,
+    denied,
+    readLocation,
+  });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
   return (
     <SearchResultsView
@@ -258,7 +253,6 @@ function LoadedVisitResults({
       readerOwner={readerOwner}
       readWindow={readWindow}
       onRetry={retry}
-      onCheckSpelling={checkSpelling}
       {...(realms.data ? { realmDiscovery: realms.data } : {})}
       standalone
     />

@@ -7,9 +7,7 @@ import { useReaderAddress, useWorkspaceAdmission } from '../session/reader';
 import { parseSearch } from '../router-search';
 import { searchPreparing } from './search-recovery';
 import { readSearchResults, searchApplication, searchQueryOptions } from './search-query-options';
-import { isFilteredBookSearch } from './search-request';
 import { searchUsesSession } from './scoped-search-lifetime';
-import { bookZeroResultsHref } from './book-zero-results';
 import {
   discoverySearchHref,
   realmCatalogueSearchLoaderDeps,
@@ -55,26 +53,15 @@ function ownedSearchLocation(location: SearchLocation, routeOwner?: SearchQueryR
   return intake.kind === 'ready' ? intake.request : undefined;
 }
 
-function hasBookFamilyRecovery(state: SearchLoaderDeps, owner?: SearchQueryRouteOwner, locale = 'en') {
-  return Boolean(
-    owner?.standalone &&
-    isFilteredBookSearch(state) &&
-    bookZeroResultsHref(state, (next) => discoverySearchHref(locale, next)),
-  );
-}
-
 function observerKey(
   locale: string,
   params: SearchLoaderDeps,
   reader: string | undefined,
   routeOwner: SearchQueryRouteOwner | undefined,
-  bookFamilyRecovery: boolean,
 ) {
   const requestKey = searchApplication.queryKey(locale, params, reader);
   // An embedded catalogue and a Search page can execute the same predicate. Each observer retires its own request.
-  return routeOwner?.standalone
-    ? ([...requestKey, 'page', routeOwner.pathname, bookFamilyRecovery] as const)
-    : requestKey;
+  return routeOwner?.standalone ? ([...requestKey, 'page', routeOwner.pathname] as const) : requestKey;
 }
 
 /** Each window owns its query. A current window can keep its data during a refetch. */
@@ -113,12 +100,7 @@ export function useSearchQuery(
   );
   const [restart, setRestart] = useState<{ resume: typeof resume }>();
   const initial = resume && resume !== restart?.resume ? { ...params, cursor: resume.cursor ?? undefined } : params;
-  // The filtered Book fast path skips suggestions. A correction request reuses exactly the same predicate.
-  const [spellingFor, setSpellingFor] = useState<string>();
-  const addressKey = actual?.publicHref ?? discoverySearchHref(locale, params, routeOwner);
-  if (spellingFor !== undefined && spellingFor !== addressKey) setSpellingFor(undefined);
-  const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(initial, routeOwner, locale);
-  const queryKey = observerKey(locale, initial, reader, routeOwner, bookFamilyRecovery);
+  const queryKey = observerKey(locale, initial, reader, routeOwner);
   const visit = useCollectionVisit(
     router,
     routeOwner?.standalone && params.resourceScope?.kind === 'collection'
@@ -130,7 +112,6 @@ export function useSearchQuery(
   );
   const presentation = {
     ...(routeOwner?.standalone && { standalone: true as const, deferBookFacets: true as const }),
-    ...(bookFamilyRecovery && { bookFamilyRecovery: true as const }),
   };
   const options = searchQueryOptions(locale, initial, reader, queryKey, presentation, visit);
   // Re-selecting a filter is a new read, including within the same mounted Work.
@@ -184,18 +165,7 @@ export function useSearchQuery(
     if (!router) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
       const next = ownedSearchLocation(toLocation, routeOwner);
-      const target =
-        next && !next.invalidInput
-          ? JSON.stringify(
-              observerKey(
-                locale,
-                next,
-                reader,
-                routeOwner,
-                spellingFor !== toLocation.publicHref && hasBookFamilyRecovery(next, routeOwner, locale),
-              ),
-            )
-          : null;
+      const target = next && !next.invalidInput ? JSON.stringify(observerKey(locale, next, reader, routeOwner)) : null;
       if (target !== key) void client.cancelQueries({ queryKey, exact: true });
     });
   }, [
@@ -208,7 +178,6 @@ export function useSearchQuery(
     routeOwner?.realmId,
     routeOwner?.standalone,
     routeOwner?.readLocation,
-    spellingFor,
     key,
   ]);
   useEffect(() => {
@@ -288,7 +257,6 @@ export function useSearchQuery(
         if (lifetime.current === current && address.isCurrent()) setAccepted({ root, page });
       },
     },
-    checkSpelling: bookFamilyRecovery && matches ? () => setSpellingFor(addressKey) : undefined,
     retry: () => {
       if (!enabled || !matches || lifetime.current !== current || !address.isCurrent()) return;
       if (preparing) {

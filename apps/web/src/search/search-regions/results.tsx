@@ -23,7 +23,7 @@ import { SearchSort, searchSortLabel } from '../sort.tsx';
 import { discoveryKey, type CatalogueSearchPage } from '../discovery';
 import { searchPreparing } from '../search-recovery';
 import { SearchRecovery, searchRecoveryRestarts } from '../search-recovery-view';
-import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
+import { EmptySearchRecovery, missingSpellingProvider, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
 import {
   BookRecoveryAction,
@@ -78,7 +78,7 @@ export type SearchResultsRegionProps = {
   continuationAllowed?: boolean;
   invalid?: boolean;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
-  onCheckSpelling?: (() => void) | undefined;
+  optionProgress?: ReactNode;
   retryState?: SearchLoaderDeps | undefined;
   recoveryOwnerKey?: string | undefined;
   onNavigate?: ((href: string) => void) | undefined;
@@ -189,7 +189,7 @@ export function SearchResultsRegion({
   continuationAllowed = true,
   invalid = false,
   onRetry,
-  onCheckSpelling,
+  optionProgress,
   retryState = data?.queryState,
   recoveryOwnerKey,
   onNavigate,
@@ -292,7 +292,9 @@ export function SearchResultsRegion({
       : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
         ? bookClosedSearchHref(executedState, hrefFor)
         : undefined;
-  const nearby = observation?.emptyRecovery;
+  const nearby = missingSpellingProvider(executedState, observation?.emptyRecovery)
+    ? undefined
+    : observation?.emptyRecovery;
   const bookRecoveryAction =
     isbnAction ??
     (bookRecoveryHref ? (
@@ -316,11 +318,6 @@ export function SearchResultsRegion({
           </p>
         )}
         <div className="flex flex-wrap justify-center gap-2">
-          {missed && !nearby && onCheckSpelling && (
-            <Button type="button" variant="outline" className="ui-control" onClick={onCheckSpelling}>
-              {m.search_recover_spelling({}, options)}
-            </Button>
-          )}
           <BookRecoveryAction
             href={bookRecoveryHref}
             locale={locale}
@@ -528,6 +525,7 @@ export function SearchResultsRegion({
           {m.search_stale_cursor_restarted({}, options)}
         </p>
       )}
+      {optionProgress}
       {data?.facetRetry && (
         <p role="status" className="text-sm text-muted-foreground">
           {data.facetIndexNotReady

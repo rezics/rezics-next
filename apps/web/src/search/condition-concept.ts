@@ -18,12 +18,18 @@ export type ConditionConceptSuggestions = Readonly<
       status: 'preparing' | 'restart' | 'unsupported' | 'unavailable' | 'refused';
       choices: readonly [];
       retryAfter?: string | undefined;
+      accepted?: true;
     }
 >;
 
 function retryableResult(status: 'preparing' | 'unavailable', response: Response): ConditionConceptSuggestions {
   const retryAfter = conditionConceptRetryAdvice(response.headers.get('retry-after'));
-  return { status, choices: [], ...(retryAfter ? { retryAfter } : {}) };
+  return {
+    status,
+    choices: [],
+    ...(response.status === 202 ? { accepted: true } : {}),
+    ...(retryAfter ? { retryAfter } : {}),
+  };
 }
 
 async function responseCode(response: Response): Promise<unknown> {
@@ -125,12 +131,16 @@ export async function readConditionConceptReference(
   if (signal.aborted) return { status: 'unavailable', id };
   const retryAfter = conditionConceptRetryAdvice(response.headers.get('retry-after'));
   // Response.ok includes 202. Keep the native preparation advice visible to the reader.
-  if (response.status === 202) return { status: 'preparing', id, ...(retryAfter ? { retryAfter } : {}) };
+  if (response.status === 202)
+    return { status: 'preparing', id, accepted: true, ...(retryAfter ? { retryAfter } : {}) };
   if (!response.ok) {
     if (response.status === 403 || response.status === 401) return { status: 'refused', id };
     if (response.status === 404 || response.status === 422) return { status: 'unsupported', id };
     if (response.status === 409) return { status: 'restart', id };
-    if (response.status === 503 && (await responseCode(response)) === 'index_not_ready')
+    if (
+      response.status === 503 &&
+      ['index_not_ready', 'semantic_not_ready'].includes(String(await responseCode(response)))
+    )
       return { status: 'preparing', id, ...(retryAfter ? { retryAfter } : {}) };
     return { status: 'unavailable', id, ...(retryAfter ? { retryAfter } : {}) };
   }

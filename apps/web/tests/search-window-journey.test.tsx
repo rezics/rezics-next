@@ -55,7 +55,6 @@ mock.module('../src/search/refinement/server', () => ({
 const reads: {
   params: SearchLoaderDeps;
   signal?: AbortSignal;
-  bookFamilyRecovery?: true;
   finish: (status?: number, asOf?: string) => void;
 }[] = [];
 const secondHit = {
@@ -78,7 +77,6 @@ const searchQueryOptions = (
   params: SearchLoaderDeps,
   reader?: string,
   queryKey = ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
-  presentation: { bookFamilyRecovery?: true } = {},
 ) => ({
   queryKey,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -86,7 +84,6 @@ const searchQueryOptions = (
       reads.push({
         params,
         signal,
-        ...presentation,
         finish: async (status = 200, asOf?: string) => {
           try {
             const outcome = await readSearchOutcome(
@@ -117,13 +114,11 @@ const searchQueryOptions = (
                   next: emptyBook || params.cursor ? null : nativeNext,
                   ...(emptyBook && {
                     hits: [],
-                    ...(!presentation.bookFamilyRecovery && {
-                      emptyRecovery: {
-                        status: 'ready',
-                        alternatives: [{ label: 'Suggested title', query: 'Suggested title' }],
-                        actions: [{ kind: 'edit-query' }],
-                      },
-                    }),
+                    emptyRecovery: {
+                      status: 'ready',
+                      alternatives: [{ label: 'Suggested title', query: 'Suggested title' }],
+                      actions: [{ kind: 'edit-query' }],
+                    },
                   }),
                 },
                 error: status === 409 ? { code: 'search_restart_required' } : undefined,
@@ -190,8 +185,7 @@ mock.module('../src/search/search-query-options', () => ({
     reader: string | undefined,
     _client: unknown,
     signal: AbortSignal,
-    presentation: { bookFamilyRecovery?: true },
-  ) => searchQueryOptions(locale, params, reader, undefined, presentation).queryFn({ signal }),
+  ) => searchQueryOptions(locale, params, reader).queryFn({ signal }),
 }));
 
 const { Window } = await import('happy-dom');
@@ -802,7 +796,6 @@ test('the Book search page cancels replaced and abandoned searches and respects 
   await click('next');
   const abandoned = reads.at(-1)!;
   expect(abandoned.params.cursor).toBe('native-next');
-  expect(abandoned.bookFamilyRecovery).toBeUndefined();
   params.set('q', 'Atlas');
   await act(async () => {
     await router.navigate({ href: searchPageHref('en', params) });
@@ -843,7 +836,7 @@ test('the Book search page cancels replaced and abandoned searches and respects 
   expect(host.querySelector('[data-search-results]')).toBeNull();
 });
 
-test('the empty Book search page only delegates recovery when its encoded family link fits', async () => {
+test('an empty Book search offers native suggestions on its first read and a family link only if it fits', async () => {
   emptyBook = true;
   const params = new URLSearchParams({
     q: '海風航誌',
@@ -874,24 +867,17 @@ test('the empty Book search page only delegates recovery when its encoded family
 
   await show(discoverySearchHref('en', exact));
   expect(reads).toHaveLength(1);
-  expect(reads[0]).toMatchObject({ params: exact, bookFamilyRecovery: true });
+  expect(reads[0]!.params).toEqual(exact);
   const link = [...host.querySelectorAll('a')].find((anchor) => anchor.getAttribute('href') === linkAtLimit);
   expect(link).toBeDefined();
   expect(searchLoaderDeps(parseSearch(new URL(link!.href).search))).toEqual(family(exact));
-  expect(host.textContent).not.toContain('Suggested title');
-  const spelling = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Check spelling');
-  await act(async () => spelling!.click());
-  expect(reads[1]!.params).toEqual(exact);
-  expect(reads[1]!.bookFamilyRecovery).toBeUndefined();
-  await finish();
   expect(host.textContent).toContain('Suggested title');
 
   await act(async () => {
     await router.navigate({ href: over });
   });
-  expect(reads).toHaveLength(3);
-  expect(reads[2]!.params).toEqual(tooLong);
-  expect(reads[2]!.bookFamilyRecovery).toBeUndefined();
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.params).toEqual(tooLong);
   await finish();
   expect(host.textContent).toContain('Suggested title');
 });

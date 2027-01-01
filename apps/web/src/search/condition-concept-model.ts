@@ -9,7 +9,7 @@ export type ConditionConceptReference =
       label?: string | undefined;
       schemes: readonly ConditionConceptScheme[];
     }>
-  | Readonly<{ status: 'preparing' | 'unavailable'; id: string; retryAfter?: string | undefined }>
+  | Readonly<{ status: 'preparing' | 'unavailable'; id: string; retryAfter?: string | undefined; accepted?: true }>
   | Readonly<{ status: 'restart' | 'unsupported' | 'refused'; id: string }>;
 
 export type ConditionConceptLookup = Readonly<{
@@ -27,7 +27,7 @@ export type ConditionConceptReferenceState = Readonly<{
   value: ConditionConceptReference;
 }>;
 
-/** Keep a bounded Retry-After hint for the visitor; retries remain explicit. */
+/** Keep the producer’s bounded Retry-After hint across the reference read. */
 export function conditionConceptRetryAdvice(value: string | null | undefined): string | undefined {
   if (typeof value !== 'string') return;
   const advice = value.trim();
@@ -77,7 +77,12 @@ export function parseConditionConceptReference(input: unknown, requested: string
   if (value.id !== requested) return unavailable;
   if (value.status === 'preparing' || value.status === 'unavailable') {
     const retryAfter = conditionConceptRetryAdvice(typeof value.retryAfter === 'string' ? value.retryAfter : undefined);
-    return { status: value.status, id: requested, ...(retryAfter ? { retryAfter } : {}) };
+    return {
+      status: value.status,
+      id: requested,
+      ...(value.status === 'preparing' && value.accepted === true ? { accepted: true } : {}),
+      ...(retryAfter ? { retryAfter } : {}),
+    };
   }
   if (value.status === 'restart' || value.status === 'unsupported' || value.status === 'refused')
     return { status: value.status, id: requested };

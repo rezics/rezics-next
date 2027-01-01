@@ -209,8 +209,8 @@ export const IndexNotReady: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.search_reader_results_not_ready())).toBeVisible();
     await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeEnabled();
-    await waitFor(() => expect(canvas.queryByText(m.search_reader_results_not_ready())).toBeNull(), { timeout: 4000 });
-    await expect(canvasElement.querySelector('[data-slot="discovery-results"]')).not.toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-search-hit]')).not.toBeNull(), { timeout: 5000 });
+    await expect(canvas.queryByText(m.search_reader_results_not_ready())).toBeNull();
   },
 };
 export const SourceNotReady: Story = {
