@@ -1,9 +1,11 @@
+import { VndbLabels } from '../../../library/personal-list-import/labels';
+import { ImportPageContent } from '../../../library/personal-list-import/catalogue-target';
 import { VndbRemoved } from '../../../library/personal-list-import/states';
 import { vndbReceiptRows } from '../../../library/personal-list-import/result-export';
 import { VndbResultList } from '../../../library/personal-list-import/result-list';
 import type { VndbEffect } from '../../../library/personal-list-import/controller';
 import { VNDB_PAGE, type VndbOutcome } from '../../../library/personal-list-import/contract';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PersonalVndbImportPage } from '../../../library/personal-list-import/page';
@@ -95,6 +97,7 @@ function illustrativeLibraryPage(): ImportLibraryPage {
 }
 
 type Scenario =
+  | 'labels'
   | 'catalogue'
   | 'large-library'
   | 'upload'
@@ -234,6 +237,89 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       retire: () => controller.abort(),
     };
   }, []);
+  useEffect(() => {
+    if (scenario === 'labels')
+      return cataloguePreviews({
+        [VNDB_LIFECYCLE_TARGET]: {
+          id: VNDB_LIFECYCLE_TARGET,
+          type: 'schema:VideoGame',
+          labels: { en: 'The Last Ferry' },
+          description: 'A night crossing with one passenger left to find.',
+          color: '#234a59',
+        },
+      });
+  }, [scenario]);
+  if (scenario === 'labels') {
+    const row = { ...vndbLifecycleReviewedRow(), labels: ['Playing', 'Detective', 'Winter'] };
+    const labelId = reviewId(812);
+    return (
+      <PatternStory path="/library/import-vndb" visitor="Signed In" accountId={viewerId}>
+        <ImportPageContent upload={VNDB_LIFECYCLE_UPLOAD} className="mx-auto min-w-0 max-w-5xl p-4">
+          <VndbLabels
+            uploadId={VNDB_LIFECYCLE_UPLOAD}
+            rows={[row]}
+            visible={[row]}
+            visit={visit}
+            disabled={false}
+            onHold={() => {}}
+            send={async (command) =>
+              command.kind === 'page'
+                ? {
+                    kind: 'page',
+                    names: { [labelId]: 'Mystery' },
+                    page: {
+                      uploadId: VNDB_LIFECYCLE_UPLOAD,
+                      previewId: reviewId(814),
+                      expiresAt: '2027-01-02T00:00:00Z',
+                      state: 'reviewed',
+                      total: 2,
+                      next: null,
+                      limits: {
+                        rows: 8,
+                        mappings: 8,
+                        items: 64,
+                        page: 8,
+                        selectionBytes: 16384,
+                        sourceNameBytes: 1024,
+                        applyMs: 5000,
+                      },
+                      mappings: [
+                        {
+                          source: 'Detective',
+                          target: { labelId, revision: 2 },
+                          admission: 'ready',
+                          label: { id: labelId, revision: 2 },
+                          reason: null,
+                        },
+                        {
+                          source: 'Winter',
+                          target: { name: 'Snow season' },
+                          admission: 'ready',
+                          label: null,
+                          reason: null,
+                        },
+                      ],
+                      items: [0, 1].map((item) => ({
+                        item,
+                        ordinal: 0,
+                        reviewId: VNDB_LIFECYCLE_REVIEW,
+                        sourceDigest: 'source',
+                        subjectId: VNDB_LIFECYCLE_TARGET,
+                        source: 'explicit',
+                        mapping: item,
+                        assignment: null,
+                        status: 'ready' as const,
+                        result: null,
+                      })),
+                    },
+                  }
+                : { kind: 'refused' }
+            }
+          />
+        </ImportPageContent>
+      </PatternStory>
+    );
+  }
   if (scenario === 'catalogue' || scenario === 'large-library')
     return (
       <VndbImportPortContext.Provider value={port}>
@@ -419,6 +505,7 @@ export const DifferentMember: Story = {
 export const CatalogueReview: Story = {
   args: { scenario: 'catalogue' },
 };
+export const PrivateLabelReview: Story = { args: { scenario: 'labels' } };
 export const Upload: Story = { args: { scenario: 'upload' } };
 export const Review: Story = { args: { scenario: 'review' } };
 export const LargeLibrary: Story = { args: { scenario: 'large-library' } };

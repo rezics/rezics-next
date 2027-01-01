@@ -140,7 +140,8 @@ export function VndbRowReview({
       if (!targetId || !stateId || !states.some((item) => item.id === stateId)) return;
       onReview({ ordinal: row.ordinal, action, targetId, state: stateId, replace });
     } else if (action !== 'progress') {
-      onReview({ ordinal: row.ordinal, action });
+      const reviewed = targetId ?? (row.decision?.action === 'retain' ? row.decision.targetId : null);
+      onReview({ ordinal: row.ordinal, action, ...(action === 'retain' && reviewed ? { targetId: reviewed } : {}) });
     }
   }
 
