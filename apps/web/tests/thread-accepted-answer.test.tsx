@@ -86,7 +86,7 @@ type Fixture = {
   host: HTMLElement;
   commands: { data: Command; csrf: string | null }[];
   refreshes: () => number;
-  respond: (state: Result['state'], next: ThreadReadingPage) => void;
+  respond: (state: Result['state'], next: ThreadReadingPage, lost?: boolean) => void;
   button: (label: string, postId?: string) => HTMLButtonElement | undefined;
   click: (label: string, postId?: string) => Promise<void>;
   cardLink: () => string | null | undefined;
@@ -117,11 +117,12 @@ async function withReader(
   const client = new QueryClient();
   const commands: Fixture['commands'] = [];
   let state: Result['state'] = 'changed';
+  let lost = false;
   let next = initial;
   let refreshes = 0;
   const write = spyOn(server, 'changeAcceptedAnswer').mockImplementation(async ({ data, headers }) => {
     commands.push({ data, csrf: new Headers(headers).get('X-CSRF-Token') });
-    return { state };
+    return lost ? { state, responseLost: true as const } : { state };
   });
   const { ThreadReading: Reader } = await import('../src/threads/thread-reading');
   client.setQueryData(
@@ -183,7 +184,8 @@ async function withReader(
       host,
       commands,
       refreshes: () => refreshes,
-      respond: (result, updated) => {
+      respond: (result, updated, responseLost = false) => {
+        lost = responseLost;
         state = result;
         next = updated;
       },
@@ -192,6 +194,10 @@ async function withReader(
         const target = button(label, postId);
         expect(target?.disabled).toBe(false);
         await act(async () => target!.click());
+        // The visible page schedules a read after the command has settled.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
       },
       cardLink: () => host.querySelector('[data-slot="thread-accepted-answer"] a')?.getAttribute('href'),
     });
@@ -299,22 +305,20 @@ test('a current writer can clear a hidden selection only with native clear capab
   });
 });
 
-test('a stale reply needs a separate refresh and a new deliberate change of its current revision', async () => {
+test('a stale reply reads its new revision once and requires a new choice to change the answer', async () => {
   await withReader(page(firstSelection), async ({ button, cardLink, click, commands, host, refreshes, respond }) => {
     const edited = { ...other, revisionId: id(14) };
     respond('stale', page(firstSelection, [reply, edited]));
     await click(replace, other.id);
     expect(commands).toHaveLength(1);
     expect(commands[0]?.data.answer).toEqual(reference(other));
-    expect(refreshes()).toBe(0);
-    expect(button(replace, other.id)?.disabled).toBe(true);
-    expect(button(clear)?.disabled).toBe(true);
-    expect(host.textContent).toContain('The reply or accepted answer changed');
-    expect(cardLink()).toEndWith(`/posts/${reply.id}/revisions/${reply.revisionId}`);
-
-    await click(refresh);
     expect(refreshes()).toBe(1);
-    expect(commands).toHaveLength(1);
+    expect(button(replace, other.id)?.disabled).toBe(false);
+    expect(button(clear)?.disabled).toBe(false);
+    expect(host.querySelector('[data-slot="thread-answer-confirmation"]')?.textContent).toContain(
+      'The reply or accepted answer changed',
+    );
+    expect(cardLink()).toEndWith(`/posts/${reply.id}/revisions/${reply.revisionId}`);
 
     respond('changed', page({ selectionId: id(15), answer: reference(edited) }, [reply, edited]));
     await click(replace, edited.id);
@@ -323,6 +327,23 @@ test('a stale reply needs a separate refresh and a new deliberate change of its 
     expect(commands[1]?.data.expectedSelectionId).toBe(firstSelection.selectionId);
     expect(commands[1]?.data.idempotencyKey).not.toBe(commands[0]?.data.idempotencyKey);
     expect(cardLink()).toEndWith(`/posts/${edited.id}/revisions/${edited.revisionId}`);
+  });
+});
+
+test('a lost response reads the current answer without claiming a matching change or replaying it', async () => {
+  await withReader(page(firstSelection), async ({ button, cardLink, click, commands, host, refreshes, respond }) => {
+    respond('unavailable', page(otherSelection), true);
+    await click(replace, other.id);
+    expect(commands).toHaveLength(1);
+    expect(refreshes()).toBe(1);
+    expect(cardLink()).toEndWith(`/posts/${other.id}/revisions/${other.revisionId}`);
+    expect(host.querySelector('[data-slot="thread-answer-confirmation"]')?.textContent).toContain('couldn’t confirm');
+
+    respond('unavailable', page(firstSelection));
+    await click(clear);
+    expect(refreshes()).toBe(1);
+    expect(button(refresh)).toBeDefined();
+    expect(commands).toHaveLength(2);
   });
 });
 

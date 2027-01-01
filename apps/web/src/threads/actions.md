@@ -162,8 +162,10 @@ Each Realm and Global has an independent [answer policy](../../../../services/ke
 The signed-in reading page indicates whether this particular discussion allows answer selection. Only there does the client request a private
 selection witness. An opening author or moderator can select, replace or clear an answer only when that
 witness supplies `canChange` for the same opening revision, security revision and answer selection. The command uses the exact
-reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed
-selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
+reply revision and current selection. An acknowledgement, conflict or lost response triggers one visible read
+for that visit. Only an acknowledgement and a new matching selection confirm the change. A denied command,
+server wait or failed read leaves explicit recovery. A fresh choice always needs a new command. The
+confirmed selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
 defines admission and moderation.
 
 ## Publication slow mode

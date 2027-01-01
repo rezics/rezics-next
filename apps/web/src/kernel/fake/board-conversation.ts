@@ -262,6 +262,10 @@ type QuestionCommand = Parameters<AcceptedAnswerResource['put']>[0];
 
 const answerSelections = new Map<string, QuestionSelection>();
 const answerCommands = new Map<string, string>();
+let incomingSelection: QuestionSelection | undefined;
+export function changeAnswerBeforeCommand() {
+  incomingSelection = { selectionId: id(95), answer: answerReference(questionReplies[0]!) };
+}
 let questionConcealment:
   | { answer: NonNullable<QuestionSelection['answer']>; denyBoard: boolean; concealed: boolean }
   | undefined;
@@ -273,6 +277,7 @@ function answerReference(post: AvailablePost) {
 export function resetQuestionExamples() {
   answerSelections.clear();
   answerCommands.clear();
+  incomingSelection = undefined;
   questionConcealment = undefined;
   for (const value of questionThreads) accepted.delete(value.id);
   // Narrowing the policy hides this ordinary discussion's existing selection until it is eligible again.
@@ -937,6 +942,10 @@ async function changeDiscussionAnswer(request: Request, value: Thread): Promise<
   const intent = JSON.stringify([command.expectedSelectionId, command.answer?.postId, command.answer?.revisionId]);
   const replay = answerCommands.get(keyScope);
   if (replay !== undefined) return replay === intent ? { status: 204 } : { status: 422, code: 'idempotency_conflict' };
+  if (incomingSelection && value.id === questionThread.id) {
+    answerSelections.set(value.id, incomingSelection);
+    incomingSelection = undefined;
+  }
   if ((answerSelections.get(value.id)?.selectionId ?? null) !== command.expectedSelectionId)
     return { status: 412, code: 'precondition_failed' };
   const answer = command.answer;

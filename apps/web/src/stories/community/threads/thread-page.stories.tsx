@@ -37,6 +37,7 @@ import {
   resetConversationExamples,
   resetQuestionExamples,
   seedAcceptedQuestionAnswer,
+  changeAnswerBeforeCommand,
 } from '../../../kernel/fake/board-conversation';
 import { boardReturnHref, boardFragment } from '../../../threads/subject-boards/board-source';
 import { threadHref, threadLocation } from '../../../threads/thread-href';
@@ -904,6 +905,32 @@ export const QuestionAuthor: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('button', { name: m.thread_answer_clear() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.thread_answer_replace() })).toBeVisible();
+  },
+};
+
+export const ChangedAnswer: Story = {
+  args: {
+    path: threadHref(questionThread),
+    accountId: questionThread.authorId,
+    prepareFixture: () => {
+      answered();
+      changeAnswerBeforeCommand();
+      return resetQuestionExamples;
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const clear = await canvas.findByRole('button', { name: m.thread_answer_clear() });
+    clear.focus();
+    await userEvent.keyboard('{Enter}');
+    const result = await canvas.findByText(m.thread_answer_stale());
+    await waitFor(() => expect(result).toHaveFocus());
+    const replacement = questionReplies[0]!;
+    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"] a')).toHaveAttribute(
+      'href',
+      exactRevisionHref({ postId: replacement.id, revisionId: replacement.revisionId }, getLocale()),
+    );
+    await expect(canvas.getByRole('button', { name: m.thread_answer_clear() })).toBeEnabled();
   },
 };
 

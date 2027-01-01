@@ -112,8 +112,9 @@ when two clubs discuss the same book. Global moderators make their choice under
 
 When the discussion allows answers, its author or a moderator can choose **Accept as answer**
 on a reply. Use **Replace accepted answer** to choose a different reply or version.
-**Clear accepted answer** withdraws the choice. If someone else changed it, refresh the
-discussion and check the current choice before trying again.
+**Clear accepted answer** withdraws the choice. If the answer or reply changed, the discussion
+loads the current choice. Review it before trying again. If the connection broke,
+the current choice alone cannot confirm who changed it.
 
 Follow the answer link from the list, the book or the discussion to read the version that
 was chosen. Later edits leave that link on the same version. Spoilers stay out of previews.

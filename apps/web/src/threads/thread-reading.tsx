@@ -861,6 +861,7 @@ export function ThreadReading({
       : null;
   const answerCommand = useAcceptedAnswerCommand(
     answerOwner,
+    writeVisit,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
     async () => {
       const { updated, current } = await refreshReading();
@@ -889,7 +890,7 @@ export function ThreadReading({
         size="sm"
         className="ui-control-sm"
         disabled={answerCommand.disabled}
-        onClick={() => void answerCommand.send(null)}
+        onClick={(event) => void answerCommand.send(null, event.detail === 0 ? event.currentTarget : undefined)}
       >
         {m.thread_answer_clear()}
       </Button>
@@ -1227,6 +1228,8 @@ export function ThreadReading({
           <p
             role="status"
             data-slot="thread-answer-confirmation"
+            ref={answerCommand.confirmationRef}
+            tabIndex={-1}
             className={answerCommand.confirmation ? 'text-sm text-foreground' : 'sr-only'}
           >
             {answerCommand.confirmation}
@@ -1307,6 +1310,7 @@ export function ThreadReading({
               afterOpening={
                 answer ? (
                   <AcceptedAnswerCard
+                    card={answerCommand.card}
                     origin={originSubject && subjectReturn ? { threadId: thread.id, subjectReturn } : undefined}
                     answer={answer}
                     locale={getLocale()}
@@ -1483,7 +1487,9 @@ export function ThreadReading({
                           size="sm"
                           className="ui-control-sm"
                           disabled={answerCommand.disabled}
-                          onClick={() => void answerCommand.send(reply)}
+                          onClick={(event) =>
+                            void answerCommand.send(reply, event.detail === 0 ? event.currentTarget : undefined)
+                          }
                         >
                           {selected || selection?.canClear === true
                             ? m.thread_answer_replace()
