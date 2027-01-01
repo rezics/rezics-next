@@ -11,7 +11,7 @@ export const handoffNote = 'Compare the other links from this publication before
 const headers = { [SESSION_HEADER]: 'story-casework-source', 'cache-control': 'private, no-store' };
 
 /** One visit owns its own queue, assignments and case history. */
-export function createModerationResponses(viewer: string) {
+export function createModerationResponses(viewer: string, priorityChanged = false) {
   const reports = ['spam', 'off_topic', 'realm_rule', 'other', 'spam'].map((reason, index) => ({
     id: id(800 + index),
     target: { kind: index % 2 ? 'thread' : 'post', id: id(900 + index) },
@@ -108,6 +108,11 @@ export function createModerationResponses(viewer: string) {
       }
       return request.json().then((value) => {
         const change = value as TriageChange;
+        if (priorityChanged) {
+          priorityChanged = false;
+          report.triage.urgent = true;
+          report.triage.revision++;
+        }
         if (!changeAssignment(report, change, viewer, notes)) return new Response(null, { status: 409 });
         const state = report.triage;
         return Response.json({ reportId: report.id, revision: state.revision }, { headers });

@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "내가 담당 중",
   "staff_triage_cancel": "인계 취소",
   "staff_triage_claim": "신고 맡기",
+  "staff_triage_conflict": "사안이 변경되었습니다. 현재 담당자와 메모를 확인한 후 다시 결정하세요.",
   "staff_triage_continue": "결정 확정 후 목록으로 돌아가기",
   "staff_triage_empty": "이 페이지에 담당 신고나 인계 요청이 없습니다.",
   "staff_triage_incoming": "나에게 온 인계 요청",

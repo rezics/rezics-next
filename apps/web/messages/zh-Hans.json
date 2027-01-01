@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "由我负责",
   "staff_triage_cancel": "取消转交",
   "staff_triage_claim": "认领举报",
+  "staff_triage_conflict": "此案件已变更。请先查看当前分配情况和备注，再做决定。",
   "staff_triage_continue": "确认处理结果后返回队列",
   "staff_triage_empty": "本页没有分配给你的举报或转交请求。",
   "staff_triage_incoming": "待你接手",

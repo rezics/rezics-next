@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "由我負責",
   "staff_triage_cancel": "取消轉交",
   "staff_triage_claim": "認領檢舉",
+  "staff_triage_conflict": "此案件已變更。請先查看目前的指派情況和備註，再做決定。",
   "staff_triage_continue": "確認處理結果後返回佇列",
   "staff_triage_empty": "本頁沒有分配給你的檢舉或轉交請求。",
   "staff_triage_incoming": "待你接手",

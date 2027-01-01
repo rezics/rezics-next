@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "自分が担当",
   "staff_triage_cancel": "引き継ぎを取り消す",
   "staff_triage_claim": "この通報を担当する",
+  "staff_triage_conflict": "案件が変更されました。現在の担当者とメモを確認してから、改めて判断してください。",
   "staff_triage_continue": "判断の確定後に一覧に戻る",
   "staff_triage_empty": "このページに担当中の通報や引き継ぎ依頼はありません。",
   "staff_triage_incoming": "引き継ぎ依頼あり",

@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "Asignado a mí",
   "staff_triage_cancel": "Cancelar transferencia",
   "staff_triage_claim": "Hacerme cargo",
+  "staff_triage_conflict": "El caso ha cambiado. Revisa la asignación actual y las notas antes de volver a decidir.",
   "staff_triage_continue": "Volver a la cola tras confirmar la decisión",
   "staff_triage_empty": "No hay asignaciones ni solicitudes de transferencia en esta página.",
   "staff_triage_incoming": "Transferencia pendiente de tu aceptación",

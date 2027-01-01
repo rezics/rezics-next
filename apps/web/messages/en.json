@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "Assigned to me",
   "staff_triage_cancel": "Cancel transfer",
   "staff_triage_claim": "Claim report",
+  "staff_triage_conflict": "The case changed. Review its current assignment and notes before deciding again.",
   "staff_triage_continue": "Return to the queue after confirming a decision",
   "staff_triage_empty": "No assignments or transfer requests on this page.",
   "staff_triage_incoming": "Transfer offered to you",

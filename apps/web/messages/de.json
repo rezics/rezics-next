@@ -20760,6 +20760,7 @@
   "staff_triage_assigned_me": "Mir zugewiesen",
   "staff_triage_cancel": "Übergabe abbrechen",
   "staff_triage_claim": "Meldung übernehmen",
+  "staff_triage_conflict": "Der Fall hat sich geändert. Prüfe die aktuelle Zuweisung und die Notizen, bevor du erneut entscheidest.",
   "staff_triage_continue": "Nach der Entscheidung zur Warteschlange zurückkehren",
   "staff_triage_empty": "Auf dieser Seite gibt es keine Zuweisungen oder Übergabeanfragen.",
   "staff_triage_incoming": "Übergabe an dich angefragt",
