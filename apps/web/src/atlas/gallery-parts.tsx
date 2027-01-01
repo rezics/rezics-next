@@ -21,13 +21,14 @@ type Status = Remote<unknown>['status'];
 /** Gallery and embed visits already key the reader. Their eligible rows differ. */
 export function useGalleryWindow(
   query: AtlasQuery,
-  remote: Remote<AtlasList>,
+  remote: Remote<AtlasList> | null,
   empty: boolean,
   replace: (next: AtlasQuery) => void,
   visit?: string,
 ) {
-  const next = remote.data?.next ?? null;
-  const status = remote.status;
+  // A picker under its configuration step keeps addresses only. Reauthorize on return.
+  const next = remote?.data?.next ?? null;
+  const status = remote?.status ?? 'loading';
   const admission = useAdmittedWindow(
     JSON.stringify([visit, firstPage(query)]),
     query.cursor,

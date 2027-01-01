@@ -12,7 +12,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useGalleryWindow } from './gallery-parts';
 import { m } from '../paraglide/messages.js';
@@ -41,13 +41,39 @@ type Picker = {
   remove?: () => boolean;
 };
 
-function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; signedIn: boolean }) {
+function Browse({
+  active,
+  choose,
+  signedIn,
+}: {
+  active: boolean;
+  choose: (view: AtlasReference) => void;
+  signedIn: boolean;
+}) {
   const [link, paste] = useState('');
   const [draft, edit] = useState('');
   const [query, change] = useState<AtlasQuery>({ scope: 'public' });
-  const remote = useAtlasList(query);
+  const [returning, resume] = useState<AtlasReference | 'link'>();
+  const linkInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  const remote = useAtlasList(active ? query : null);
   const items = remote.data?.items.filter((card) => card.published && !card.retired && card.visibility !== 'private');
-  const { status, trail, offered } = useGalleryWindow(query, remote, items?.length === 0, change);
+  const { status, trail, offered } = useGalleryWindow(query, active ? remote : null, items?.length === 0, change);
+  useLayoutEffect(() => {
+    if (!active || !returning || (returning !== 'link' && status === 'loading')) return;
+    resume(undefined);
+    const focus = document.activeElement;
+    if (focus !== document.body && focus?.getAttribute('role') !== 'dialog') return;
+    const target = returning === 'link' ? linkInput.current : (row.current ?? searchInput.current);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [active, returning, status]);
+  if (!active) return null;
+  function configure(target: AtlasReference, pasted = false) {
+    resume(pasted ? 'link' : target);
+    choose(target);
+  }
   const address = link.trim()
     ? (parseAtlasLink(link, location.origin) ?? parseAtlasLink(link, browserPublicOrigin()))
     : null;
@@ -59,6 +85,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
       <div className="flex min-w-0 flex-wrap gap-2">
         <Input
           className="min-w-0 flex-1 basis-48"
+          ref={linkInput}
           aria-label={m.atlas_embed_link()}
           placeholder={m.atlas_embed_link()}
           value={link}
@@ -66,7 +93,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             event.preventDefault();
-            if (address) choose(address);
+            if (address) configure(address, true);
           }}
         />
         <Button
@@ -74,7 +101,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           type="button"
           variant="outline"
           disabled={!address}
-          onClick={() => address && choose(address)}
+          onClick={() => address && configure(address, true)}
         >
           {m.editor_formatting_open()}
         </Button>
@@ -93,6 +120,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           type="search"
           maxLength={200}
           className="min-w-0 flex-1 basis-48"
+          ref={searchInput}
           aria-label={m.atlas_embed_search()}
           placeholder={m.atlas_embed_search()}
           value={draft}
@@ -120,7 +148,12 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
                 type="button"
                 variant="ghost"
                 className="ui-control w-full justify-between gap-3 rounded-md text-start"
-                onClick={() => choose({ id: card.id, revision: card.published! })}
+                ref={
+                  returning !== 'link' && returning?.id === card.id && returning.revision === card.published
+                    ? row
+                    : undefined
+                }
+                onClick={() => configure({ id: card.id, revision: card.published! })}
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere">
                   {card.title}
@@ -432,9 +465,8 @@ function PickerSession({ initial, save, cancel, remove, signedIn }: Picker & { s
                 return applied;
               }}
             />
-          ) : (
-            <Browse signedIn={signedIn} choose={setView} />
-          )}
+          ) : null}
+          <Browse active={!view && !confirm} signedIn={signedIn} choose={setView} />
         </div>
       </DialogContent>
     </Dialog>
