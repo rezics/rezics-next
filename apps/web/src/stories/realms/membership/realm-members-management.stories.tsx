@@ -369,14 +369,44 @@ export const AdditionRejected: Story = {
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.realm_members_add_rejected());
   },
 };
+function AdditionStandingVisit() {
+  const source = useMemo<RealmMembersSource>(() => {
+    const current = fixture('addition-unknown');
+    let submitted = false;
+    return {
+      ...current,
+      addMember: (intent) => {
+        submitted = true;
+        return current.addMember!(intent);
+      },
+      readSelected: async (address) => {
+        const read = await current.readSelected(address);
+        if (!submitted || read.kind !== 'ready') return read;
+        return {
+          ...read,
+          membership: 'current',
+          membershipInterval: 'added-episode',
+          membershipEpisode: 'added-episode',
+          advice: { ...read.advice, add: 'unavailable' },
+        };
+      },
+    };
+  }, []);
+  return <RealmMembersPage realmId={realmId} source={source} />;
+}
+
 export const AdditionUnknown: Story = {
-  args: { source: fixture('addition-unknown') },
+  render: () => <AdditionStandingVisit />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await inspectEnteredAccount(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_add_member() }));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_members_add_confirm() }));
     await expect(await canvas.findByText(m.realm_members_unknown_command())).toBeVisible();
+    await expect(await canvas.findByText(m.my_realms_standing_label())).toBeVisible();
+    await expect(await canvas.findByText(m.realm_members_current())).toBeVisible();
+    await expect(canvas.queryByText(m.realm_members_nonmember())).toBeNull();
+    await expect(canvas.getByText(m.realm_members_unknown_command())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.realm_members_retry_command() })).toBeVisible();
   },
 };
@@ -558,6 +588,8 @@ export const RemovalRecovery: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_remove() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_remove() }));
     const retry = await canvas.findByRole('button', { name: m.realm_members_retry_command() });
+    await expect(await canvas.findByText(m.my_realms_standing_label())).toBeVisible();
+    await expect(await canvas.findByText(m.realm_members_current())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_members_back() }));
     await expect(await page.findByText(m.access_leave_pending())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.thread_authoring_stay() }));
