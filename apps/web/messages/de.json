@@ -23930,7 +23930,7 @@
   "zone_panel_right": "Inhalt oder Filter",
   "zone_panels": "Seitennavigation",
   "zone_preparing_heading": "Diese Zonenseite wird vorbereitet",
-  "zone_preparing_message": "Diese Seite wird gerade vorbereitet. Bitte versuchen Sie es gleich noch einmal.",
+  "zone_preparing_message": "Diese Seite wird vorbereitet.",
   "zone_reader_missing": "Die Seite wurde möglicherweise verschoben oder erfordert eine Berechtigung. Melde dich mit einem berechtigten Konto an, um den Link erneut aufzurufen.",
   "zone_recovery_composition": "Prüfe die Blöcke und die Darstellung dieser Seite im Seiteneditor. Achte auf Pflichtfelder, zulässige Werte und Seitenlimits.",
   "zone_recovery_correct": "Zu {field}",

@@ -23930,7 +23930,7 @@
   "zone_panel_right": "목차 또는 필터",
   "zone_panels": "페이지 탐색",
   "zone_preparing_heading": "Zone 페이지를 준비하고 있습니다",
-  "zone_preparing_message": "페이지를 준비하고 있습니다. 잠시 후 다시 시도해 주세요.",
+  "zone_preparing_message": "페이지를 준비하고 있습니다.",
   "zone_reader_missing": "페이지가 이동했거나 접근 권한이 필요할 수 있습니다. 권한이 있다면 로그인하여 링크를 다시 열어 보세요.",
   "zone_recovery_composition": "페이지 편집기에서 이 페이지의 블록과 모양을 검토하세요. 필수 항목, 허용된 값, 페이지 한도를 확인하세요.",
   "zone_recovery_correct": "{field}(으)로 이동",

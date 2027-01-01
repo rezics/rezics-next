@@ -23930,7 +23930,7 @@
   "zone_panel_right": "Índice o filtros",
   "zone_panels": "Navegación de página",
   "zone_preparing_heading": "Preparando esta página de la zona",
-  "zone_preparing_message": "Esta página se está preparando. Vuelve a intentarlo dentro de un momento.",
+  "zone_preparing_message": "Se está preparando esta página.",
   "zone_reader_missing": "Es posible que la página haya cambiado de ubicación o requiera permisos. Si tienes acceso, inicia sesión para volver a abrir el enlace.",
   "zone_recovery_composition": "Revisa los bloques y la apariencia de esta página en el editor de páginas. Comprueba los campos obligatorios, los valores permitidos y los límites de la página.",
   "zone_recovery_correct": "Ir a {field}",

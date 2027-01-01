@@ -23930,7 +23930,7 @@
   "zone_panel_right": "目录或筛选",
   "zone_panels": "本页导航",
   "zone_preparing_heading": "正在准备此专区页面",
-  "zone_preparing_message": "此页面正在准备中，请稍后重试。",
+  "zone_preparing_message": "此页面正在准备中。",
   "zone_reader_missing": "此页面可能已移动或需要访问权限。如果你有权限，请登录后重试此链接。",
   "zone_recovery_composition": "请在页面编辑器中查看此页的区块和外观。请检查必填字段、允许的值和页面限制。",
   "zone_recovery_correct": "前往{field}",

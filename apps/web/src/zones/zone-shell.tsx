@@ -1,5 +1,9 @@
 import { footprintTargetHref } from '../footprint/target-href';
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
+import { SearchProgress } from '../search/search-window/progress';
+import { rememberCursor, seenCursor, type CursorHistory } from '../search/visited-pages';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -36,6 +40,7 @@ import type { ReadCredentialMode } from '../session/reader';
 import { defaultReader, type Reader } from '../subject/reader';
 import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { PageHeading } from '../shell/page-heading';
 import { ErrorPage, RouteState } from '../shell/route-state';
 import { selectionRecovery, ZoneDirectoryRecovery, ZoneSubjectMissing, ZoneRouteNotFound } from './selection-recovery';
 import {
@@ -317,13 +322,6 @@ export function ZoneShell({
   );
 }
 
-function retryDelay(value: string): number {
-  const maxTimerDelay = 2_147_483_647;
-  if (/^\d+$/.test(value)) return Math.min(Number(value) * 1000, maxTimerDelay);
-  const at = Date.parse(value);
-  return Number.isNaN(at) ? 1000 : Math.min(Math.max(0, at - Date.now()), maxTimerDelay);
-}
-
 const maxAutomaticContinuations = 4;
 
 function continuationAfter(attempted: ZonePageInput, outcome: ZonePageRouteOutcome): ZonePageInput {
@@ -337,8 +335,18 @@ function continuationAfter(attempted: ZonePageInput, outcome: ZonePageRouteOutco
 
 // Never promote a preparation token to the address of the list a reader opened.
 function resumedRead(previous: ZoneReadBoundaryState, next: ZonePageRouteOutcome) {
-  const outcome: ZonePageRouteOutcome = previous.outcome.cursorRestarted ? { ...next, cursorRestarted: true } : next;
-  return { outcome, continuation: continuationAfter(previous.continuation, next) };
+  const attempted = previous.continuation.cursor;
+  const history = next.cursorRestarted
+    ? undefined
+    : attempted && previous.history?.recent.at(-1) !== attempted
+      ? rememberCursor(previous.history, attempted)
+      : previous.history;
+  const result: ZonePageRouteOutcome =
+    next.kind === 'preparing' && next.cursor && seenCursor(history, next.cursor) ? { kind: 'error' } : next;
+  const outcome: ZonePageRouteOutcome = previous.outcome.cursorRestarted
+    ? { ...result, cursorRestarted: true }
+    : result;
+  return { outcome, history, continuation: continuationAfter(previous.continuation, result) };
 }
 
 type ZoneRecoveryFocusCandidate = {
@@ -358,7 +366,7 @@ type ZoneReadBoundaryState = {
   visit: string;
   outcome: ZonePageRouteOutcome;
   continuation: ZonePageInput;
-  automaticContinuations: number;
+  history: CursorHistory | undefined;
   retrying: boolean;
 };
 
@@ -410,40 +418,27 @@ function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
     };
   }
   const visit = JSON.stringify([requestKey, visitRef.current.revision]);
-  const [state, setState] = useState<ZoneReadBoundaryState>(() => ({
+  const opening = (): ZoneReadBoundaryState => ({
     visit,
     outcome: initial,
     continuation: continuationAfter(request, initial),
-    automaticContinuations: 0,
+    history: request.cursor && !initial.cursorRestarted ? rememberCursor(undefined, request.cursor) : undefined,
     retrying: false,
-  }));
-  if (state.visit !== visit)
-    setState({
-      visit,
-      outcome: initial,
-      continuation: continuationAfter(request, initial),
-      automaticContinuations: 0,
-      retrying: false,
-    });
-  const current =
-    state.visit === visit
-      ? state
-      : {
-          visit,
-          outcome: initial,
-          continuation: continuationAfter(request, initial),
-          automaticContinuations: 0,
-          retrying: false,
-        };
+  });
+  const [state, setState] = useState<ZoneReadBoundaryState>(opening);
+  const current = state.visit === visit ? state : opening();
+  if (state !== current) setState(current);
   useLoadingFeedback(current.retrying);
   const outcome = current.outcome;
   const kind = outcome.kind;
   const continuation = current.continuation;
-  const cursor = continuation.cursor;
-  const retryAfter = outcome.kind === 'preparing' || outcome.kind === 'unavailable' ? outcome.retryAfter : undefined;
-  const retryKey = JSON.stringify([visit, kind, cursor ?? null, retryAfter ?? null, current.retrying]);
-  const [retryReadiness, setRetryReadiness] = useState({ key: '', ready: false });
-  const retryReady = retryReadiness.key === retryKey && retryReadiness.ready;
+  const retryAt = useMemo(() => {
+    if (outcome.kind !== 'preparing' && outcome.kind !== 'unavailable') return;
+    const now = Date.now();
+    return parseRetryAfterDeadline(outcome.retryAfter, now) ?? now + 1000;
+  }, [outcome]);
+  const waiting = useRetryWait(kind === 'unavailable' ? retryAt : undefined);
+  const automatic = useRef<AbortController | undefined>(undefined);
   const activeVisit = useRef(visit);
   activeVisit.current = visit;
   const retrySequence = useRef(0);
@@ -457,6 +452,8 @@ function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
     return () => {
       if (activeVisit.current === visit) activeVisit.current = '';
       retrySequence.current += 1;
+      automatic.current?.abort();
+      automatic.current = undefined;
       if (pendingManual.current?.visit === visit) pendingManual.current = undefined;
       const candidate = keyboardRecovery.current;
       if (candidate?.visit === visit) {
@@ -493,56 +490,24 @@ function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
     result.focus({ preventScroll: true });
   }, [recoveryResult, visit, outcome]);
 
-  useEffect(() => {
-    if (kind !== 'preparing' && kind !== 'unavailable') return;
-    setRetryReadiness({ key: retryKey, ready: false });
-    const timer = setTimeout(() => setRetryReadiness({ key: retryKey, ready: true }), retryDelay(retryAfter ?? '1'));
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [kind, retryAfter, retryKey, current.retrying]);
-
-  useEffect(() => {
-    if (kind !== 'preparing' || current.automaticContinuations >= maxAutomaticContinuations || current.retrying) return;
-    let active = true;
+  const advance = () => {
+    if (activeVisit.current !== visit || automatic.current) return;
     const sequence = retrySequence.current;
-    const timer = setTimeout(
-      () => {
-        void continueZonePageRequest({ data: continuation }).then(
-          (next) => {
-            if (!active || activeVisit.current !== visit || retrySequence.current !== sequence) return;
-            setState((previous) =>
-              previous.visit === visit
-                ? {
-                    ...previous,
-                    ...resumedRead(previous, next),
-                    automaticContinuations: previous.automaticContinuations + 1,
-                  }
-                : previous,
-            );
-          },
-          () => {
-            if (!active || activeVisit.current !== visit || retrySequence.current !== sequence) return;
-            setState((previous) =>
-              previous.visit === visit ? { ...previous, ...resumedRead(previous, { kind: 'error' }) } : previous,
-            );
-          },
-        );
-      },
-      retryDelay(retryAfter ?? '1'),
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
+    const controller = new AbortController();
+    automatic.current = controller;
+    const accept = (next: ZonePageRouteOutcome) => {
+      if (automatic.current !== controller || activeVisit.current !== visit || retrySequence.current !== sequence)
+        return;
+      automatic.current = undefined;
+      setState((previous) => (previous.visit === visit ? { ...previous, ...resumedRead(previous, next) } : previous));
     };
-  }, [visit, kind, cursor, continuation, retryAfter, current.automaticContinuations, current.retrying]);
+    void continueZonePageRequest({ data: continuation, signal: controller.signal }).then(accept, () =>
+      accept({ kind: 'error' }),
+    );
+  };
 
   const retry = (event?: { detail: number; currentTarget: Element | null }) => {
-    const retryAllowed =
-      kind === 'error' ||
-      ((kind === 'unavailable' || kind === 'preparing') &&
-        (kind !== 'preparing' || current.automaticContinuations >= maxAutomaticContinuations) &&
-        retryReady);
+    const retryAllowed = kind === 'error' || (kind === 'unavailable' && !waiting);
     if (!retryAllowed || current.retrying || activeVisit.current !== visit || pendingManual.current?.visit === visit)
       return;
     const sequence = ++retrySequence.current;
@@ -575,12 +540,7 @@ function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
       document.addEventListener('focusin', cancel, true);
       window.addEventListener('blur', cancel, true);
     }
-    setRetryReadiness({ key: '', ready: false });
-    setState((previous) =>
-      previous.visit === visit
-        ? { ...previous, retrying: true, automaticContinuations: maxAutomaticContinuations }
-        : previous,
-    );
+    setState((previous) => (previous.visit === visit ? { ...previous, retrying: true } : previous));
     void continueZonePageRequest({ data: continuation }).then(
       (next) => {
         if (
@@ -662,13 +622,23 @@ function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
   if (outcome.kind === 'preparing')
     return recoveryRegion(
       m.zone_preparing_heading(),
-      <RouteState
-        heading={m.zone_preparing_heading()}
-        message={m.zone_preparing_message()}
-        onRetry={current.automaticContinuations >= maxAutomaticContinuations ? retry : undefined}
-        retrying={current.retrying}
-        retryDisabled={!retryReady}
-      />,
+      <section className="flex min-h-56 flex-col items-center justify-center gap-4 py-8 text-center">
+        <PageHeading aria-live="polite" className="text-2xl sm:text-3xl">
+          {m.zone_preparing_heading()}
+        </PageHeading>
+        <SearchProgress
+          key={visit}
+          receipt={outcome}
+          retryAt={retryAt}
+          locale={request.locale}
+          limit={maxAutomaticContinuations + (initial.kind === 'preparing' ? (initial.deferred ?? 0) : 0)}
+          read={advance}
+          onStop={() => {
+            automatic.current?.abort();
+            automatic.current = undefined;
+          }}
+        />
+      </section>,
     );
   if (outcome.kind === 'unavailable')
     return recoveryRegion(
@@ -680,7 +650,7 @@ function ZoneWindowRead({ initial, request, children }: ZoneReadProps) {
         recovery={'route' in request.target ? <ZoneDirectoryRecovery /> : undefined}
         onRetry={retry}
         retrying={current.retrying}
-        retryDisabled={!retryReady}
+        retryDisabled={waiting}
       />,
     );
   const resetSelection = selectionRecovery(!!request.selection && 'route' in request.target);

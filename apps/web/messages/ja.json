@@ -23930,7 +23930,7 @@
   "zone_panel_right": "目次またはフィルター",
   "zone_panels": "ページ内のナビゲーション",
   "zone_preparing_heading": "ゾーンのページを準備しています",
-  "zone_preparing_message": "このページを準備しています。しばらくしてからもう一度お試しください。",
+  "zone_preparing_message": "このページを準備しています。",
   "zone_reader_missing": "ページが移動したか、アクセス権が必要な可能性があります。アクセス権がある場合はログインして、このリンクをもう一度開いてください。",
   "zone_recovery_composition": "ページ編集画面で、このページのブロックと外観を確認してください。必須項目、許可された値、ページの上限も確認してください。",
   "zone_recovery_correct": "{field}へ移動",

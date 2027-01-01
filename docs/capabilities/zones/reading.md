@@ -243,8 +243,12 @@ continuation across unfinished slots. `202 {next}` represents retained progress.
 `503` Problem with `Retry-After` means the service cannot produce a safe page or make progress.
 Neither outcome contains a partial document. Keep responses private and uncached.
 The [Web reader](../../../apps/web/src/zones/zone-read.ts) follows at most four preparation
-continuations per read before returning a preparing state. A changed target, revision or
-viewer must retire previous in-flight work.
+continuations on the server. A future `Retry-After` hands the wait and any unused steps
+to the browser. While visible and online, check one response at a time for at most four
+more steps plus those handed off. Stop and resume at the same address. A repeated
+preparation cursor is an error. An unavailable page remains a deliberate retry after
+its delay. If that retry reaches preparation, finish it under a fresh bounded allowance.
+A changed target, revision or viewer must retire previous in-flight work.
 
 Keep a TypeList on the same localized Zone route. Its `list` identity selects just that list.
 A sibling never inherits the cursor. A change of classification, tab or other selection clears
