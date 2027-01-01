@@ -1,3 +1,4 @@
+import { LIBRARY_PAGE_LIMIT } from '../../read-query';
 import { downloadLocalBlob } from '../../../shell/local-download';
 import { useLayoutEffect, useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -24,22 +25,35 @@ const nativeExportRequest: ExportRequest = async (capture, context, format) => {
   return readCollectionExport({ data: { capture, context, format } });
 };
 
-/** The public document controls require an admitted native request before browser delivery. */
+/** Public and owner controls require an admitted native request before browser delivery. */
 export function CollectionExport({
   page,
   publicPage = page,
   context,
   laterPage = false,
+  sessionViewer,
   request = nativeExportRequest,
 }: {
   page: CollectionPageResult;
   publicPage?: CollectionPageResult;
   context: CollectionPublicContext;
   laterPage?: boolean;
+  sessionViewer?: string;
   request?: ExportRequest;
 }) {
   const { origin, locale } = context;
-  const capture = collectionRenderPolicy(page, laterPage).completeItemList ? captureCollectionExport(page) : null;
+  const builtin =
+    'preparing' in page &&
+    !!page.builtinKind &&
+    !!sessionViewer &&
+    page.provenance?.mode === 'session' &&
+    page.provenance.viewerId === sessionViewer &&
+    page.curatorAccountId === sessionViewer &&
+    !page.cursorRestarted;
+  const capture =
+    (builtin && !laterPage) || collectionRenderPolicy(page, laterPage).completeItemList
+      ? captureCollectionExport(page)
+      : null;
   const captures: ExportCaptures = {
     'item-list': capture,
     markdown:
@@ -66,6 +80,14 @@ export function CollectionExport({
     setLifetime({ page, publicPage, origin, locale, laterPage, signature, key: lifetime.key + 1 });
   }
 
+  if (builtin && !capture)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {laterPage || page.next !== null || page.members.length > LIBRARY_PAGE_LIMIT
+          ? m.library_collection_export_dynamic_limit({}, { locale })
+          : m.library_collection_export_dynamic_changed({}, { locale })}
+      </p>
+    );
   if (!captures['item-list'] && !captures.markdown) return null;
   return <CollectionExportActions key={lifetime.key} captures={captures} context={context} request={request} />;
 }
@@ -92,6 +114,7 @@ function CollectionExportActions({
   const prepared = useRef<Partial<Record<CollectionExportFormat, CollectionExportFile>>>({});
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
+  const builtin = !!captures['item-list']?.dynamic;
   const messageOptions = { locale: context.locale };
   useLayoutEffect(
     () => () => {
@@ -145,7 +168,9 @@ function CollectionExportActions({
         const result = await attempt.run((captured) => request(captured, context, format));
         if (inFlight.current !== operation || result.state === 'cancelled') return;
         if (result.state !== 'complete') {
-          message = m.library_collection_export_unavailable({}, messageOptions);
+          message = builtin
+            ? m.library_collection_export_dynamic_changed({}, messageOptions)
+            : m.library_collection_export_unavailable({}, messageOptions);
           return;
         }
         // Keep the admitted bytes and file metadata for deliberate local retries in this lifetime.
@@ -165,6 +190,7 @@ function CollectionExportActions({
           ? m.library_collection_export_markdown_copied({}, messageOptions)
           : m.library_collection_export_copied({}, messageOptions);
       }
+      if (builtin && inFlight.current === operation) delete prepared.current[format];
     } catch {
       if (delivering && !markdown) message = m.library_collection_export_delivery_failed({}, messageOptions);
       if (delivering && markdown && kind === 'download') message = m.library_export_save_failed({}, messageOptions);
@@ -179,11 +205,21 @@ function CollectionExportActions({
 
   const buttonClass = 'ui-control';
   return (
-    <div role="group" aria-label={m.library_collection_export_label({}, messageOptions)} className="max-w-sm space-y-2">
+    <div
+      role="group"
+      aria-label={
+        builtin
+          ? m.library_collection_export_dynamic({}, messageOptions)
+          : m.library_collection_export_label({}, messageOptions)
+      }
+      className="max-w-sm space-y-2"
+    >
       <p className="text-sm text-muted-foreground">
         {attempts['item-list'] && (
           <span className="block" id={itemListDescription}>
-            {m.library_collection_export_note({}, messageOptions)}
+            {builtin
+              ? m.library_collection_export_dynamic_note({}, messageOptions)
+              : m.library_collection_export_note({}, messageOptions)}
           </span>
         )}
         {attempts.markdown && (

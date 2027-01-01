@@ -14,7 +14,9 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { CoverSources } from '../../../shell/cover-credit';
 import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynamic-collection';
-import type { DynamicMembersResult } from './collection-load';
+import { CollectionExport } from './collection-export';
+import { collectionPublicOrigin } from './collection-page-head';
+import type { CollectionPageResult, DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
 import { PinControlView, usePinControlActions } from '../../workspace/pin-control';
 import { LibraryWorkspace } from '../../workspace/panes';
@@ -58,6 +60,10 @@ type DynamicResultsWindowNavigation = {
   fail: (page: DynamicCollectionPageData) => boolean;
   retireReplacement: (next: DynamicCollectionPageData) => void;
 };
+
+function hasExportAddress(page: DynamicCollectionPageData): page is DynamicCollectionPageData & CollectionPageResult {
+  return !!page.provenance && 'request' in page.provenance && typeof page.provenance.request === 'string';
+}
 
 type DynamicCollectionPageProps = {
   page: DynamicCollectionPageData;
@@ -399,6 +405,24 @@ function DynamicCollectionPageLifetime({
               }}
             />
           )}
+        {viewerId &&
+        current.curatorAccountId === viewerId &&
+        current.builtinKind &&
+        membersReady &&
+        !retrying &&
+        !current.cursorRestarted &&
+        hasExportAddress(current) &&
+        current.provenance?.mode === 'session' &&
+        current.provenance.viewerId === viewerId ? (
+          <NativeDisclosure label={m.library_collection_export_dynamic()}>
+            <CollectionExport
+              page={current}
+              context={{ origin: collectionPublicOrigin(), locale }}
+              sessionViewer={viewerId}
+              laterPage={laterPage}
+            />
+          </NativeDisclosure>
+        ) : null}
         {canPublishBuiltin && readCurrent && current.revision !== undefined && current.visibility ? (
           <BuiltinCollectionMetadata
             collectionId={current.id}

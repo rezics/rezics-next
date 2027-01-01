@@ -6,6 +6,7 @@ import { sessionSubject, viewerCredential } from '../session/request';
 import { normalizeLibraryLabelName } from './subject-label-name';
 import { subjectLabelInputIssue } from './subject-label-input.ts';
 import {
+  assignReviewedLabel,
   refused,
   statusOf,
   type LibraryLabelSummary,
@@ -130,7 +131,7 @@ export async function prepareSubjectLabelStep(
     idempotencyKey: string;
   } & (
     | { intent: 'create-and-assign'; name: string; createKey?: string }
-    | { intent: 'capture-assign'; labelId: string }
+    | { intent: 'capture-assign'; labelId: string; expectedLabelRevision: number }
   ),
   client: KernelClient,
 ): Promise<SubjectLabelMutationResult> {
@@ -147,7 +148,7 @@ export async function prepareSubjectLabelStep(
     const search = await client.libraryLabels.get({ query: { q: input.name, limit: 20 }, headers: { authorization } });
     if (search.error || !search.data || (statusOf(search) ?? 500) >= 400) return refused(search, input.intent);
     label = search.data.labels.find((item) => normalizeLibraryLabelName(item.name) === name);
-  } else label = { id: input.labelId, name, revision: 1 };
+  } else label = { id: input.labelId, name, revision: input.expectedLabelRevision };
   const step = await seal(
     {
       kind: label ? 'assign' : 'create',
@@ -199,11 +200,8 @@ export async function executeSubjectLabelStep(
     return { ok: false, reason: 'continue', step };
   }
   if (!capture.label) return { ok: false, reason: 'unavailable' };
-  const result = await client
-    .libraryLabels({ id: capture.label.id })
-    .$assign.post({ subjectId: capture.subjectId }, { headers });
-  if (result.error || !result.data || (statusOf(result) ?? 500) >= 400) return refused(result, 'assign');
-  return { ok: true, label: { ...capture.label, name: capture.name }, assignment: result.data.assignment };
+  const result = await assignReviewedLabel(client, capture.subjectId, capture.label, headers);
+  return result.ok ? { ...result, label: { ...capture.label, name: capture.name } } : result;
 }
 
 /** Reveal continuation display only to the same currently admitted session, without a command or catalogue read. */

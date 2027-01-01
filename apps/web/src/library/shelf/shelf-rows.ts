@@ -961,7 +961,10 @@ export function useShelfRows(
         // A refusal during recovery cannot establish what happened to the original uncertain command.
         if (retry) return { status: 'unknown' };
         settled();
-        if (result.reason === 'conflict') return { status: 'conflicted' };
+        if (result.reason === 'conflict') return {
+          status: 'conflicted',
+          ...(result.currentLabelName && labelReadCurrent() ? { currentLabelName: result.currentLabelName } : {}),
+        };
         if (result.reason === 'capacity' || result.reason === 'closed' || result.reason === 'signed-out')
           return { status: 'failed', reason: result.reason };
       }
@@ -1062,7 +1065,7 @@ export function useShelfRows(
     const request = {
       id: operation.id,
       kind,
-      label: { id: label.id, name: label.name },
+      label: { ...label },
       ...(membership ? { membership } : {}),
       targets,
     };

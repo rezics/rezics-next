@@ -4,6 +4,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { executeSubjectLabelStep, prepareSubjectLabelStep } from './subject-label-step';
 import {
+  assignReviewedLabel,
   problemCode,
   refused,
   statusOf,
@@ -80,12 +81,7 @@ export async function applySubjectLabelMutation(
       return await prepareSubjectLabelStep(request, sessionEnv, input, client);
     const headers = { authorization, 'idempotency-key': JSON.stringify(input.idempotencyKey) };
     if (input.intent === 'assign') {
-      const assigned = await client
-        .libraryLabels({ id: input.labelId })
-        .$assign.post({ subjectId: input.subjectId }, { headers });
-      if (assigned.error || !assigned.data || (statusOf(assigned) ?? 500) >= 400)
-        return refused(assigned, input.intent);
-      return { ok: true, assignment: assigned.data.assignment };
+      return await assignReviewedLabel(client, input.subjectId, { id: input.labelId, revision: input.expectedLabelRevision }, headers);
     }
     if (!Number.isSafeInteger(input.revision) || input.revision < 1 || !input.assignmentId)
       return { ok: false, reason: 'unavailable' };

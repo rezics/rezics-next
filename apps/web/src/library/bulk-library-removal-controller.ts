@@ -18,6 +18,7 @@ import {
 
 export type BulkLibraryRemovalPhase =
   | 'previewing'
+  | 'stale'
   | 'preview-uncertain'
   | 'ready'
   | 'confirming'
@@ -67,7 +68,7 @@ export type BulkLibraryRemovalController = Readonly<{
 }>;
 
 const pageOwned = (phase: BulkLibraryRemovalPhase) =>
-  phase === 'previewing' || phase === 'preview-uncertain' || phase === 'ready';
+  phase === 'stale' || phase === 'previewing' || phase === 'preview-uncertain' || phase === 'ready';
 
 function selectedRows(options: BulkLibraryRemovalControllerOptions): ShelfRow[] {
   const selected = new Set(options.selected);
@@ -217,6 +218,10 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     try {
       const operation = await manifest.sender.preview(manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
+      if (!operation) {
+        updateReview({ ...review, phase: 'stale' });
+        return;
+      }
       updateReview({
         ...review,
         operation,
@@ -242,6 +247,10 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     try {
       const operation = await review.manifest.sender.preview(review.manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
+      if (!operation) {
+        updateReview({ ...review, phase: 'stale' });
+        return;
+      }
       updateReview({
         ...review,
         operation,

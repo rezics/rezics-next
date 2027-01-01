@@ -643,6 +643,9 @@ export function ShelfLabelOutcomes({ controls, inDialog = false }: { controls: C
               <span>{text(status)}</span>
               {outcome.reason && <span>{reasonLabels[outcome.reason]()}</span>}
               {status === 'conflicted' && <span>{m.library_selected_labels_conflict()}</span>}
+              {controls.canVisitLabel && outcome.currentLabelName && (
+                <span>{m.library_labels_current_name({ name: outcome.currentLabelName })}</span>
+              )}
               {status === 'removed' && undo && controls.canUndoLabel && (
                 <Button
                   className="ui-control"

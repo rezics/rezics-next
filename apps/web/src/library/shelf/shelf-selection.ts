@@ -22,6 +22,7 @@ export type ShelfLabelOutcome = {
   title: string;
   context?: ShelfWorkContext | null | undefined;
   undo?: ShelfLabelIntent;
+  currentLabelName?: string;
   status:
     | 'restored'
     | 'present'

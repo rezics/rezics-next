@@ -123,7 +123,7 @@ export async function assignLabel(ctx: ShelfContext, row: LabelRow): Promise<Lab
     if (read.full) return { ...row, status: 'capacity' };
     interrupted = 'unknown';
     const result = await mutateSubjectLabelAction({
-      data: { intent: 'assign', subjectId, labelId: label.id, idempotencyKey: key },
+      data: { intent: 'assign', subjectId, labelId: label.id, expectedLabelRevision: label.revision, idempotencyKey: key },
       headers: { 'x-csrf-token': visit.csrfToken },
       signal: visit.controller.signal,
     });
