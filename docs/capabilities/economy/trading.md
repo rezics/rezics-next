@@ -72,6 +72,11 @@ Under `market:read`, `GET /v1/economy/market/trades` lists receipts for the curr
 the configured book and item home. Return the same private receipt fields as the individual trade view, with the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
 first with a stable trade-ID tie break. Bind the bounded continuation to the requesting account and market.
+An opened trade in preparation, delivery or release follows only that receipt, on the same bounded schedule
+as [Spot settlement](#spot-orders-and-fills). A matching receipt updates its status in both the detail and the
+visible list. Keep the recorded item, asset, price, fee and proceeds. A different receipt or terms, conflicting
+delivery outcome or failed read stops the checks. A pending purchase without a receipt ID keeps its original
+explicit retry. Matching a listing or an amount cannot identify that purchase.
 
 The same copy can change hands repeatedly or return to auction. If the displayed item, status, amounts,
 times and other visible terms match, distinguish the rows and their links with a short trade, listing

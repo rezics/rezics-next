@@ -23,6 +23,7 @@ import {
   readEconomyFundingIntent,
   readEconomyPage,
   readEconomySpotSettlements,
+  readEconomyTradeStatus,
   readEconomyTransferRecipient,
 } from './server';
 import { SpotView } from './spot';
@@ -176,6 +177,28 @@ export function EconomyCurrent({
     // Retire the private render before any older read can complete.
     void client.cancelQueries({ queryKey, exact: true });
     client.setQueryData(queryKey, { kind: 'denied' });
+  }
+  async function observeReceipt<T extends { kind: string }>(
+    signal: AbortSignal,
+    read: () => Promise<T>,
+  ): Promise<T | { kind: 'changed' }> {
+    const active = () => {
+      const state = client.getQueryState(queryKey);
+      return (
+        !signal.aborted &&
+        stillOwns() &&
+        !!state &&
+        state.dataUpdatedAt === page.dataUpdatedAt &&
+        state.fetchStatus === 'idle' &&
+        state.data === data
+      );
+    };
+    if (!active()) return { kind: 'changed' };
+    const result = await read();
+    if (!active()) return { kind: 'changed' };
+    if (result.kind === 'denied') withdrawAccess();
+    if (result.kind === 'missing') client.setQueryData(queryKey, { kind: 'missing' });
+    return result;
   }
   const submit: SubmitEconomyCommand = async (command) => {
     if (!stillOwns() || !session.csrfToken) return { kind: 'denied' };
@@ -394,28 +417,10 @@ export function EconomyCurrent({
           readSettlements={
             page.isFetching
               ? undefined
-              : async (visit, signal) => {
-                  const active = () => {
-                    const state = client.getQueryState(queryKey);
-                    return (
-                      !signal.aborted &&
-                      stillOwns() &&
-                      !!state &&
-                      state.dataUpdatedAt === page.dataUpdatedAt &&
-                      state.fetchStatus === 'idle' &&
-                      state.data === data
-                    );
-                  };
-                  if (!active()) return { kind: 'changed' };
-                  const result = await readEconomySpotSettlements({
-                    data: { subject: observation.subject, locale, ...visit },
-                    signal,
-                  });
-                  if (!active()) return { kind: 'changed' };
-                  if (result.kind === 'denied') withdrawAccess();
-                  if (result.kind === 'missing') client.setQueryData(queryKey, { kind: 'missing' });
-                  return result;
-                }
+              : (visit, signal) =>
+                  observeReceipt(signal, () =>
+                    readEconomySpotSettlements({ data: { subject: observation.subject, locale, ...visit }, signal }),
+                  )
           }
           readAccepted={(instrument, order) => {
             if (stillOwns())
@@ -465,6 +470,15 @@ export function EconomyCurrent({
       )}
       {data.kind === 'items' && destination.kind === 'market' && (
         <ItemView
+          readAt={page.dataUpdatedAt}
+          readTrade={
+            page.isFetching
+              ? undefined
+              : (tradeId, signal) =>
+                  observeReceipt(signal, () =>
+                    readEconomyTradeStatus({ data: { subject: observation.subject, locale, tradeId }, signal }),
+                  )
+          }
           seller={
             data.seller &&
             navigateMarket && (

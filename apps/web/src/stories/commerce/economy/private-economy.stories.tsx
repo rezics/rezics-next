@@ -810,7 +810,9 @@ export const ItemPurchaseReview: Story = {
 
     const receipt = within(await canvas.findByRole('region', { name: m.economy_selected_trade() }));
     await expect(receipt.getByText(shortenIdentifier(sellerTradeId))).toBeVisible();
-    await expect(receipt.getByText(m.economy_completed_item())).toBeVisible();
+    await expect(receipt.getByText(m.economy_delivering_item())).toBeVisible();
+    await expect(await receipt.findByText(m.economy_completed_item(), {}, { timeout: 8000 })).toBeVisible();
+    await expect(canvas.getAllByText(m.economy_completed_item())).toHaveLength(2);
     await expect(itemPurchaseAttempts()).toEqual([
       { listingId: sellerListingId, key: expect.stringMatching(/^"[a-f0-9-]{36}"$/), body: { revision: '1' } },
     ]);
