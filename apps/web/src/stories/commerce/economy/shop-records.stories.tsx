@@ -50,6 +50,14 @@ const refund: ShopOrder = {
   proceeds: '0',
   ownShare: null,
   status: 'refunded',
+  support: {
+    issue: 'file',
+    diagnostic: 'none',
+    status: 'answered',
+    deliverable: false,
+    updatedAt: createdAt,
+    reply: 'This order was refunded. Check your newer purchase for access.',
+  },
   downloadable: false,
   transactions,
 };
@@ -126,6 +134,7 @@ const purchase: ShopOrder = {
   orderId: '01a1a000-0000-7000-8100-000000000203',
   createdAt: '2026-12-01T07:00:00Z',
   status: 'settled',
+  support: { issue: 'launch', diagnostic: 'launcher', status: 'pending', deliverable: true, updatedAt: createdAt },
   downloadable: true,
   refunded: '0',
   proceeds: offer.price,

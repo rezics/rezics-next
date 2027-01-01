@@ -63,6 +63,8 @@ async function run() {
       quote: text,
       key: text,
       order: text,
+      issue: text,
+      diagnostic: text,
       revision: text,
       accept: { type: 'boolean' },
       stamp: text,
@@ -138,6 +140,7 @@ async function run() {
         'pack',
         'settle',
         'refund',
+        'support',
         'listing',
         'credit',
         'submit',
@@ -214,6 +217,20 @@ async function run() {
       const quote = required(values.quote, digest, 'quote');
       // Re-send the exact reviewed intent even after an uncertain commit. Never quote again on retry.
       return result(await shop.checkout.post({ ids: offers(), quote, acceptTerms: true, ...promotion() }, command()));
+    }
+    case 'support': {
+      only('order', 'revision', 'key', 'issue', 'diagnostic');
+      const orderId = required(values.order, uuid, 'order');
+      const revision = Number(required(values.revision, /^[1-9][0-9]{0,9}$/, 'revision'));
+      const issue = values.issue;
+      const diagnostic = values.diagnostic ?? 'none';
+      if (
+        revision > 2147483647 ||
+        (issue !== 'file' && issue !== 'launch' && issue !== 'refund') ||
+        (diagnostic !== 'none' && diagnostic !== 'web' && diagnostic !== 'cli' && diagnostic !== 'launcher')
+      )
+        throw new ShopError('Choose an order issue and an optional delivery method.');
+      return result(await shop.orders.post({ kind: 'support', orderId, revision, issue, diagnostic }, command()));
     }
     case 'settle':
     case 'refund':

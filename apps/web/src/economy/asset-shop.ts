@@ -217,6 +217,14 @@ const command = v.variant('kind', [
     sale: v.optional(v.nullable(schedule)),
   }),
   v.strictObject({ kind: v.literal('credit'), key, orderId, revision, units: price }),
+  v.strictObject({
+    kind: v.literal('support'),
+    key,
+    orderId,
+    revision,
+    issue: v.picklist(['file', 'launch', 'refund']),
+    diagnostic: v.picklist(['none', 'web', 'cli', 'launcher']),
+  }),
   v.strictObject({ kind: v.literal('refund'), key, orderId, revision }),
   v.strictObject({ kind: v.literal('settle'), key, orderId, revision }),
 ]);

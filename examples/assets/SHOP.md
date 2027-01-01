@@ -151,6 +151,20 @@ The revision covers the receipt, destination, game version and file. For reinsta
 [local pack recovery](../../docs/capabilities/launcher/game-packs.md#limits-and-recovery).
 The launcher leaves save files untouched.
 
+## Ask about an order
+
+With buyer decision access, choose `--issue file`, `launch` or `refund`. The optional
+`--diagnostic` is one of `none`, `web`, `cli` or `launcher`. Share a delivery method only
+when requested by the buyer. No logs are sent. A case cannot trigger a refund.
+
+```sh
+bun --no-env-file examples/assets/shop.ts support --order "$ORDER" --revision "$REV" --issue file --key "$CASE_KEY"
+```
+
+Read `orders[].support` on that order. Wait while pending. Use the latest revision and a
+fresh key for a requested detail or follow-up on an answer. Use the original key only to retry
+the same uncertain request.
+
 ## Settle or refund one held order
 
 Read `orders` again. Check the order ID, current `revision`, original price, `discount`, `paid`, `refunded`,

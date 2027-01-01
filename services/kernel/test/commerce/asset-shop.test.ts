@@ -346,6 +346,38 @@ test('partner consent requires the same proposal and upload retries cannot mutat
   await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
 });
 
+test('one private support case follows the order through a credit and refund without moving funds itself', async () => {
+  const { shop, buyer, seller, other, balance } = await fixture();
+  const ids = ['quay-chime'];
+  const { quote } = await shop.quote(buyer(), ids);
+  const { orders } = await shop.commit(buyer(), 'purchase', { ids, quote, acceptTerms: true });
+  const orderId = orders[0]!;
+  const input = { kind: 'support', issue: 'file', diagnostic: 'cli', orderId, revision: 1 } as const;
+  const opened = await shop.commit(buyer(), 'case', input);
+  expect(await shop.commit(buyer(), 'case', input)).toEqual(opened);
+  await expect(shop.commit(other(), 'attempt', input)).rejects.toMatchObject({ code: 'not_found' });
+  await expect(shop.commit(buyer(), 'duplicate', { ...input, revision: 2 })).rejects.toMatchObject({
+    code: 'conflict',
+  });
+  expect((await shop.page(seller(), true)).orders[0]?.support).toBeUndefined();
+  await shop.commit(seller(), 'credit', { kind: 'credit', units: '20', revision: 2, orderId });
+  expect((await shop.page(buyer(), false)).orders[0]).toMatchObject({
+    revision: 3,
+    status: 'held',
+    refunded: '20',
+    downloadable: true,
+    support: { status: 'pending', issue: 'file', diagnostic: 'cli', deliverable: true },
+  });
+  await shop.commit(buyer(), 'return', { kind: 'refund', orderId, revision: 3 });
+  expect((await shop.page(buyer(), false)).orders[0]).toMatchObject({
+    status: 'refunded',
+    refunded: '80',
+    downloadable: false,
+    support: { status: 'pending' },
+  });
+  expect(await balance()).toMatchObject({ value: { available: '1000' } });
+});
+
 test('a buyer can recover an older delivery even with a page full of refunds', async () => {
   const { shop, buyer, seller, other } = await fixture();
   const buy = async (key: string, id: string) => {

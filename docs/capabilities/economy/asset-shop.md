@@ -326,6 +326,30 @@ The references cover documented behaviour and source only. The
 [Web example](../../../apps/web/src/stories/commerce/economy/shop-records.stories.tsx)
 uses synthetic reads with all command and file capabilities disabled.
 
+## Get order support
+
+**My purchases** → **Order support** keeps one case on the exact order. Choose a missing
+file, launch issue or refund question. The optional delivery method defaults to private. No logs
+or paths are collected. The development operator sees the captured offer and release, payment
+and return amounts, and whether delivery was eligible at the time of the request. This says
+nothing about successful download or installation. Sellers do not receive buyer support details.
+
+A pending case rejects another submission. A reply can ask for details or answer the question.
+Follow up on the same receipt to provide an updated category or delivery method, or request
+another review. The case shows the latest request and last reply. Use the current order revision
+after each change. A refund, credit or settlement is still a separate explicit decision. Support
+does not extend refund eligibility, guarantee a response time or automatically close a late case.
+
+On the provisioned development host from `services/kernel`, list at most 50 cases at a time.
+Continue with `--after "$NEXT"` for the same status. Read each response again before changing
+it. Use a short non-sensitive reply suitable for the buyer. There is no external delivery.
+
+```sh
+bun scripts/asset-shop-support.ts --status pending
+bun scripts/asset-shop-support.ts --order "$ORDER" --revision "$REV" --status details --reply "Which delivery method did you use?"
+bun scripts/asset-shop-support.ts --order "$ORDER" --revision "$REV" --status answered --reply "The file is available again. Retry from the order."
+```
+
 ## Review, receive and close an order
 
 The [shared solver](../../../packages/distribution/README.md) expands up to eight root offers into at most
