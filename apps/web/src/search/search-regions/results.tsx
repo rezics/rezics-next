@@ -23,7 +23,7 @@ import { SearchSort, searchSortLabel } from '../sort.tsx';
 import { discoveryKey, type CatalogueSearchPage } from '../discovery';
 import { searchPreparing } from '../search-recovery';
 import { SearchRecovery, searchRecoveryRestarts } from '../search-recovery-view';
-import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
+import { EmptySearchRecovery, missingSpellingProvider, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
 import {
   BookRecoveryAction,
@@ -79,7 +79,6 @@ export type SearchResultsRegionProps = {
   invalid?: boolean;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
   optionProgress?: ReactNode;
-  onCheckSpelling?: (() => void) | undefined;
   retryState?: SearchLoaderDeps | undefined;
   recoveryOwnerKey?: string | undefined;
   onNavigate?: ((href: string) => void) | undefined;
@@ -191,7 +190,6 @@ export function SearchResultsRegion({
   invalid = false,
   onRetry,
   optionProgress,
-  onCheckSpelling,
   retryState = data?.queryState,
   recoveryOwnerKey,
   onNavigate,
@@ -294,7 +292,9 @@ export function SearchResultsRegion({
       : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
         ? bookClosedSearchHref(executedState, hrefFor)
         : undefined;
-  const nearby = observation?.emptyRecovery;
+  const nearby = missingSpellingProvider(executedState, observation?.emptyRecovery)
+    ? undefined
+    : observation?.emptyRecovery;
   const bookRecoveryAction =
     isbnAction ??
     (bookRecoveryHref ? (
@@ -318,11 +318,6 @@ export function SearchResultsRegion({
           </p>
         )}
         <div className="flex flex-wrap justify-center gap-2">
-          {missed && !nearby && onCheckSpelling && (
-            <Button type="button" variant="outline" className="ui-control" onClick={onCheckSpelling}>
-              {m.search_recover_spelling({}, options)}
-            </Button>
-          )}
           <BookRecoveryAction
             href={bookRecoveryHref}
             locale={locale}

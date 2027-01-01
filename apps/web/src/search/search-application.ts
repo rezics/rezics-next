@@ -230,12 +230,7 @@ async function readSearch(
     }
   }
   const body = refinementRequests?.search;
-  const filteredBookRequest =
-    body && !reader?.authorization && isFilteredBookSearch(queryState)
-      ? data.bookFamilyRecovery && queryState.cursor === undefined && data.kindCursor === undefined
-        ? { ...body, emptyRecovery: false as const }
-        : body
-      : undefined;
+  const filteredBookRequest = body && !reader?.authorization && isFilteredBookSearch(queryState) ? body : undefined;
   // Preview uses the same producer and predicate, with no facet batch, continuation or recovery expansion.
   if (data.panel === 'preview') {
     const recovery = unsupportedOrder(queryState);

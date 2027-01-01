@@ -20,6 +20,12 @@ type ActionLink = { key: string; label: string; href: string };
 type RecoveryOwner = { key: string; observation: object; recovery: EmptyRecovery };
 type RecoveryVisit = { owner: RecoveryOwner; revision: number; retrying: boolean };
 
+// A Realm rating population has no spelling provider. Its native preparation placeholder
+// cannot finish by rereading this page, and a public suggestion would change authority.
+export function missingSpellingProvider(state: SearchLoaderDeps | undefined, recovery: EmptyRecovery | undefined) {
+  return state?.sort === 'rating' && !!state.ratingPopulation && recovery?.status === 'preparing';
+}
+
 function sameOwner(left: RecoveryOwner, right: RecoveryOwner): boolean {
   return left.key === right.key && left.observation === right.observation && left.recovery === right.recovery;
 }
@@ -222,6 +228,7 @@ export function EmptySearchRecovery({
   const currentVisit = sameOwner(visit.owner, currentOwner)
     ? visit
     : { owner: currentOwner, revision: visit.revision + 1, retrying: false };
+  const unsupported = missingSpellingProvider(state, recovery);
   const actions = emptyRecoveryActionLinks(locale, state, recovery.actions, labels, queryId, hrefForState);
   const follow = followRecoveryLink(hrefForState && onNavigate);
   function retry() {
@@ -254,7 +261,7 @@ export function EmptySearchRecovery({
           <EmptyTitle id={headingId} className="text-base font-medium">
             {m.search_empty_recovery_heading({}, options)}
           </EmptyTitle>
-          <EmptyDescription>{m.search_empty_recovery_help({}, options)}</EmptyDescription>
+          {!unsupported && <EmptyDescription>{m.search_empty_recovery_help({}, options)}</EmptyDescription>}
         </EmptyHeader>
         {actions.some((action) => action.key === 'edit-query') ? (
           onEditQuery ? (
@@ -289,7 +296,7 @@ export function EmptySearchRecovery({
               ))}
           </ul>
         ) : null}
-        {recovery.status !== 'ready' ? (
+        {unsupported ? null : recovery.status !== 'ready' ? (
           <p role="status" className="w-full text-sm text-muted-foreground">
             {recovery.status === 'preparing'
               ? m.search_empty_alternatives_preparing({}, options)
@@ -300,7 +307,7 @@ export function EmptySearchRecovery({
             <p className="w-full text-sm text-muted-foreground">{m.search_empty_no_alternatives({}, options)}</p>
           )
         )}
-        {recovery.status !== 'ready' && onRetry ? (
+        {!unsupported && recovery.status !== 'ready' && onRetry ? (
           <Button
             ref={retryRef}
             type="button"

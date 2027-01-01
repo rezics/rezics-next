@@ -153,6 +153,14 @@ function prepareBooks(changeDuringPreview = false, preparing = false) {
             next: null,
             kinds: { values: [], next: null },
             applicability: { type: 'all', statement: 'all' },
+            ...(body.text === 'The Lantern Fery' &&
+              body.emptyRecovery !== false && {
+                emptyRecovery: {
+                  status: 'ready',
+                  actions: [{ kind: 'edit-query' }],
+                  alternatives: [{ label: 'The Lantern Ferry', query: 'The Lantern Ferry' }],
+                },
+              }),
           });
         }
       }
@@ -188,6 +196,28 @@ function NamesakeResults({ prepare = prepareBooks }: { prepare?: PreparePageFixt
   );
 }
 
+const misspelled = new URLSearchParams({
+  q: 'The Lantern Fery',
+  type: 'schema:Book',
+  'f.schema:keywords': tags[0]!.id,
+  'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90000 }),
+});
+export const NearbyTitle: Story = {
+  globals: { visitor: 'guest' },
+  render: () => <PageStory path={'/search?' + misspelled} prepareFixture={prepareBooks} />,
+  play: async ({ canvasElement }) => {
+    const results = within(await searchStoryResults(canvasElement));
+    const correction = await results.findByRole('link', {
+      name: m.search_empty_try_query({ query: 'The Lantern Ferry' }),
+    });
+    const corrected = new URL(correction.getAttribute('href')!, location.origin).searchParams;
+    await expect(corrected.get('q')).toBe('The Lantern Ferry');
+    await expect(corrected.get('type')).toBe('schema:Book');
+    await expect(corrected.get('f.schema:keywords')).toBe(tags[0]!.id);
+    await expect(JSON.parse(corrected.get('r.schema:wordCount')!)).toMatchObject({ gte: 90000, unit: '1' });
+    await expect(results.getByRole('link', { name: m.search_empty_book_family() })).toBeVisible();
+  },
+};
 export const Namesakes: Story = {
   globals: { visitor: 'guest' },
   render: () => <NamesakeResults />,

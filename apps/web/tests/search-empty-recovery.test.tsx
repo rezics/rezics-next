@@ -107,7 +107,9 @@ test('a shared Book miss reaches the public catalogue and can narrow to an Editi
   });
   expect(publicCatalogueSearchRequest({ ...family, kinds: ['schema:Book'] }, [])).toBeNull();
   expect(publicCatalogueSearchRequest({ ...family, condition: book }, [])).toBeNull();
-  expect(publicCatalogueSearchRequest({ ...family, facets: { type: ['schema:Book', 'schema:Person'] } }, [])).toBeNull();
+  expect(
+    publicCatalogueSearchRequest({ ...family, facets: { type: ['schema:Book', 'schema:Person'] } }, []),
+  ).toBeNull();
   expect(publicCatalogueSearchRequest(state, [])).toBeNull();
 });
 
@@ -225,7 +227,7 @@ test('the mounted empty recovery panel renders its editable query and current ac
     const html = renderToStaticMarkup(
       createElement(EmptySearchRecovery, {
         recovery: { status, alternatives: [], actions },
-        state,
+        state: { ...state, ratingPopulation: undefined },
         locale: 'en',
         labels,
         onRetry() {},

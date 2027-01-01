@@ -1108,6 +1108,45 @@ function ConstructedRatingOutcome({ readiness }: { readiness: RealmRatingReadine
   );
 }
 
+export const EmptyRatingPopulation: Story = {
+  name: 'Edit a miss without waiting for unavailable spelling in a Realm rating population',
+  render: () => {
+    const state = searchLoaderDeps({ q: 'Midra', sort: 'rating', ratingPopulation: ratingPopulationId });
+    return (
+      <PatternStory path={discoverySearchHref(getLocale(), state)}>
+        <AppShell>
+          <SearchPage
+            standalone
+            query={state.query}
+            locale={getLocale()}
+            session='["signed-in","story-reader"]'
+            onRetry={() => {
+              throw new Error('No suggestion provider exists for this population');
+            }}
+            data={{
+              ...searchUnavailablePage(state),
+              recovery: { status: 'ready' },
+              ratingPopulation: ratingPopulationId,
+              result: {
+                subjects: [],
+                next: null,
+                as_of: discoveryExample.as_of,
+                freshness: { state: 'current' },
+                emptyRecovery: { status: 'preparing', alternatives: [], actions: [{ kind: 'edit-query' }] },
+              },
+            }}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('searchbox', { name: m.search_empty_edit_phrase() })).toHaveValue('Midra');
+    await expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
+    await expect(canvas.queryByText(m.search_empty_alternatives_preparing())).toBeNull();
+  },
+};
+
 export const ConstructedPreparingOrder: Story = {
   name: 'Constructed native preparing state',
   render: () => <ConstructedRatingOutcome readiness={{ status: 'preparing' }} />,

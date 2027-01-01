@@ -156,7 +156,6 @@ test.each([
         ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
         ...(cursor ? { cursor } : {}),
         deferBookFacets: true,
-        bookFamilyRecovery: true,
       }),
       { signal: new AbortController().signal, reader: guest },
     );
@@ -187,8 +186,7 @@ test.each([
       expect(shown.bookPresentation).toBeUndefined();
     }
     expect(submitted).toHaveLength(1);
-    if (cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
-    else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
+    expect(submitted[0]).not.toHaveProperty('emptyRecovery');
     expect(searches).toEqual(submitted);
   },
 );
@@ -242,7 +240,6 @@ test.each([
       ranges,
       ...(reply.cursor ? { cursor: reply.cursor } : {}),
       deferBookFacets: true,
-      bookFamilyRecovery: true,
     }),
     { signal: new AbortController().signal, reader: guest },
   );
@@ -272,8 +269,7 @@ test.each([
   expect(submitted).toHaveLength(1);
   expect(submitted[0]?.cursor).toBe(reply.cursor);
   expect(submitted[0]).toMatchObject({ text: 'Atlas' });
-  if (reply.cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
-  else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
+  expect(submitted[0]).not.toHaveProperty('emptyRecovery');
   expect(searches).toEqual(submitted);
   expect(options).toEqual([]);
 });

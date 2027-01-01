@@ -87,7 +87,7 @@ function readSearch({
 
 type SearchQueryKey = ReturnType<typeof searchApplication.queryKey>;
 
-type SearchPresentation = Pick<SearchRequestParams, 'standalone' | 'deferBookFacets' | 'bookFamilyRecovery' | 'panel'>;
+type SearchPresentation = Pick<SearchRequestParams, 'standalone' | 'deferBookFacets' | 'panel'>;
 
 export function searchQueryOptions(
   locale: string,
@@ -95,7 +95,7 @@ export function searchQueryOptions(
   reader?: string,
   queryKey:
     | SearchQueryKey
-    | readonly [...SearchQueryKey, 'page', string, boolean]
+    | readonly [...SearchQueryKey, 'page', string]
     | readonly [...SearchQueryKey, 'editor' | 'preview'] = searchApplication.queryKey(locale, params, reader),
   presentation: SearchPresentation = {},
   visit?: () => string,

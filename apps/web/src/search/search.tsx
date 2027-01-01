@@ -460,7 +460,6 @@ export function SearchPage({
   realmDiscovery,
   realmDiscoveryRead,
   onRetry,
-  onCheckSpelling,
   locale: localeProp,
   session = null,
   readerOwner,
@@ -489,7 +488,6 @@ export function SearchPage({
   realmDiscovery?: RealmDiscoveryState;
   realmDiscoveryRead?: RealmDiscoveryReader;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
-  onCheckSpelling?: (() => void) | undefined;
   locale?: string;
   session?: string | null;
   readerOwner?: string | undefined;
@@ -2941,7 +2939,6 @@ export function SearchPage({
           />
         )
       }
-      onCheckSpelling={onCheckSpelling}
       retryState={committedState}
       recoveryOwnerKey={recoveryOwnerKey}
       onNavigate={navigate}
