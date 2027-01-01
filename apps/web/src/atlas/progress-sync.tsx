@@ -1,8 +1,9 @@
 import { explorationBytes, isExploration, type Exploration } from '@rezics/document/atlas';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
 import { currentAtlasSession } from './session-snapshot';
@@ -168,8 +169,18 @@ function Resolution({
   );
 }
 
-function ReviewCopies({ session, review, close }: { session: ProgressSession; review: Review; close: () => void }) {
-  const { store, book } = session;
+function ReviewCopies({
+  session,
+  review,
+  close,
+  apply,
+}: {
+  session: ProgressSession;
+  review: Review;
+  close: () => void;
+  apply: (value: Exploration, enable?: boolean, clear?: boolean) => void;
+}) {
+  const { book } = session;
   const [choices, setChoices] = useState(new Map<number, Side>());
   const [index, setIndex] = useState(0);
   const result = reconcile(book, review, choices);
@@ -178,10 +189,6 @@ function ReviewCopies({ session, review, close }: { session: ProgressSession; re
   const writes = result && !sameExploration(result.merged, review.exploration);
   const clearsCloud = result && !result.merged.runs.length && review.exploration.runs.length > 0;
   const ready = result && choices.size === result.conflicts.length && valid;
-  function apply(value: Exploration, enable = false, clear = false) {
-    close();
-    void store.apply(review, value, enable, clear);
-  }
   return (
     <div className="min-w-0 space-y-2 border-t py-2 text-sm">
       <CopySummary title={m.editor_preferences_device()} value={book.local} />
@@ -280,10 +287,33 @@ export function SyncControls({ session, library = false }: { session: ProgressSe
   const { book, store, phase } = session;
   const [review, show] = useState<Review | null>(null);
   const [manual, setManual] = useState(false);
-  const busy = phase === 'busy';
+  const [conflict, check] = useState<{ book: Review['book']; current: Review | undefined }>();
+  const panel = useRef<HTMLDivElement>(null);
+  const refreshed = useRef<HTMLParagraphElement>(null);
+  const retry = conflict?.book === book && phase === 'conflict' && !review;
+  const busy = phase === 'busy' || retry;
+  useVisibleRead(conflict, retry ? 0 : null, () => {
+    const node = panel.current;
+    if (!conflict || store.snapshot().book !== conflict.book || !node || node.closest('details:not([open])')) {
+      check(undefined);
+      return;
+    }
+    if (conflict.current) show(conflict.current);
+    else void store.review().then(show);
+  });
+  useLayoutEffect(() => {
+    if (refreshed.current && document.activeElement === document.body) refreshed.current.focus();
+  }, [review]);
+  async function apply(value: Exploration, enable = false, clear = false) {
+    if (!review || busy) return;
+    show(null);
+    check(undefined);
+    const changed = await store.apply(review, value, enable, clear);
+    if (changed && store.snapshot().book === changed.book) check(changed);
+  }
   useLoadingFeedback(busy && (manual || !book.auto));
   return (
-    <div className="min-w-0 space-y-2 text-sm wrap-anywhere">
+    <div ref={panel} className="min-w-0 space-y-2 text-sm wrap-anywhere">
       <p className="text-xs text-muted-foreground">
         {store.account ? m.atlas_progress_consent() : m.atlas_progress_guest_help()}
       </p>
@@ -311,7 +341,7 @@ export function SyncControls({ session, library = false }: { session: ProgressSe
               {m.atlas_progress_disable()}
             </Button>
           </>
-        ) : store.account ? (
+        ) : store.account && review?.book !== book ? (
           <Button
             type="button"
             className={action}
@@ -319,6 +349,7 @@ export function SyncControls({ session, library = false }: { session: ProgressSe
             variant="outline"
             disabled={busy}
             onClick={async () => {
+              check(undefined);
               show(null);
               show(await store.review());
             }}
@@ -338,7 +369,22 @@ export function SyncControls({ session, library = false }: { session: ProgressSe
         <ExportJournal copy="device" value={book.local} session={session} />
       ) : null}
       {review?.book === book && !busy ? (
-        <ReviewCopies review={review} session={session} close={() => show(null)} />
+        <>
+          {conflict && phase !== 'conflict' && (
+            <p ref={refreshed} tabIndex={-1} role="status">
+              {m.atlas_progress_conflict()}
+            </p>
+          )}
+          <ReviewCopies
+            review={review}
+            session={session}
+            apply={apply}
+            close={() => {
+              check(undefined);
+              show(null);
+            }}
+          />
+        </>
       ) : null}
     </div>
   );

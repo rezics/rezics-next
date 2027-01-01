@@ -90,7 +90,9 @@ The last accepted copy is the common starting point. A change on only one device
 check or note. Different changes to one text field, or an edit competing with removal of the whole
 playthrough, pause automatic sync. Choose each competing value in the review. Independent edits survive
 those choices. A stale write, lost response or denial keeps local edits and stops automatic writes.
-Review fresh copies before retrying. A write uses the reviewed generation and revision, then reads the
+A conflict in an open manual review shows fresh copies for a new decision. It reuses a just-read cloud
+copy when a pull became stale. Background conflicts still require opening the private review. A write
+uses the reviewed generation and revision, then reads the
 current result before accepting it. Edits during an upload stay local for another review.
 
 To reset the cloud journal, stop automatic sync if enabled, review both copies, then confirm **Clear
