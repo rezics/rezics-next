@@ -163,6 +163,16 @@ export class MineCollectionsWindowsVisit {
     return true;
   }
 
+  /** A hidden forward window is still the pending movement, including its original focus owner. */
+  skipEmpty(authorityKey: string, cursor: MineCollectionsCoordinate, next: string): boolean {
+    if (this.disposed || this.authorityKey !== authorityKey || this.observedCursor !== cursor) return false;
+    const movement = this.snapshot.movement;
+    if (!movement) return true;
+    if (movement.target !== cursor || movement.action === 'previous' || movement.failed) return false;
+    this.replace({ ...this.snapshot, movement: { ...movement, target: next } });
+    return true;
+  }
+
   beginLayoutChange(
     authorityKey: string,
     cursor: MineCollectionsCoordinate,
@@ -250,7 +260,7 @@ export class MineCollectionsWindowsVisit {
       if (movement.action === 'next') coordinates = [...coordinates, requested].slice(-9);
       else if (movement.action === 'previous') coordinates = coordinates.slice(0, -1);
       else if (movement.action === 'jump') coordinates = [requested];
-      else coordinates = [null];
+      else coordinates = [requested];
       moved = true;
     } else if (!coordinates.length || this.snapshot.current !== requested) {
       coordinates = [requested];

@@ -7,7 +7,7 @@ import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon } from 'lucide-reac
 import { m } from '../../../paraglide/messages.js';
 
 type Cursor = string | null;
-type Trail = { scope: string; start: number | null; pages: Cursor[] };
+type Trail = { scope: string; start: number | null; pages: Cursor[]; shown: Cursor[] };
 // Separate the private directory from its destination. Retain addresses only in this tab.
 const pending = new WeakMap<object, { scope: string; source: Cursor; target: Cursor }>();
 const directory = new WeakMap<object, Trail>();
@@ -28,7 +28,22 @@ function arrive(prior: Trail | undefined, scope: string, current: Cursor, next: 
     pages.shift();
     if (start !== null) start++;
   }
-  return { scope, pages, start };
+  const shown = known ? prior.shown.filter((cursor) => pages.includes(cursor)) : [];
+  if (!shown.includes(current)) shown.push(current);
+  return { scope, pages, start, shown };
+}
+
+export function shownDirectoryPages(router: object, scope: string) {
+  const trail = directory.get(router);
+  return trail?.scope === scope ? trail.shown : [];
+}
+
+/** Keep the existing page number and only the last admitted address in this slot. */
+export function skipDirectoryPage(router: object, scope: string, current: Cursor, next: string) {
+  const trail = arrive(directory.get(router), scope, current, null);
+  trail.pages[trail.pages.length - 1] = next;
+  trail.shown = trail.shown.filter((cursor) => cursor !== current);
+  directory.set(router, trail);
 }
 
 type Args = { scope: string; current: Cursor; next: Cursor; ready: boolean; mine?: boolean; reset?: boolean };
@@ -129,7 +144,7 @@ export function CollectionPageTrail({ trail, link, jump, footer }: PageActions &
       );
     const from = start <= 2 ? 1 : start;
     const page = start + index;
-    const address = (number: number) => (number === 1 ? null : pages[number - start]!);
+    const address = (number: number) => (number === 1 && start !== 1 ? null : pages[number - start]!);
     return (
       <>
         {from > 1 && reset()}
