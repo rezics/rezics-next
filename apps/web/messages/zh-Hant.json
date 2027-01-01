@@ -14386,7 +14386,7 @@
   "moderation_manuscript_appeal_erasure": "撤銷處理決定不會還原作者已移除的稿件。",
   "moderation_queue_back": "返回社群",
   "moderation_queue_board": "Realm 或全站討論檢舉",
-  "moderation_queue_conflict": "檢舉或其內容已變更。請重新整理並檢視後，再作決定。",
+  "moderation_queue_conflict": "檢舉或相關內容已變更。你的決定未生效。",
   "moderation_queue_denied": "你目前沒有權限執行此審核操作。",
   "moderation_queue_details_reference": "參照資訊",
   "moderation_queue_details_report_id": "檢舉 ID",

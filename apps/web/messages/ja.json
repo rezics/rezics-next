@@ -14386,7 +14386,7 @@
   "moderation_manuscript_appeal_erasure": "判断を取り消しても、作者が削除した原稿は復元されません。",
   "moderation_queue_back": "コミュニティに戻る",
   "moderation_queue_board": "Realm または全体の議論の報告",
-  "moderation_queue_conflict": "通報またはそのコンテンツが変更されました。もう一度判断する前に、更新して確認してください。",
+  "moderation_queue_conflict": "通報またはその内容が変更されたため、判断は適用されませんでした。",
   "moderation_queue_denied": "現在、このモデレーション操作を実行する権限がありません。",
   "moderation_queue_details_reference": "参照情報",
   "moderation_queue_details_report_id": "通報 ID",

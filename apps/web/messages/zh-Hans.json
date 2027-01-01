@@ -14386,7 +14386,7 @@
   "moderation_manuscript_appeal_erasure": "撤销处理决定不会恢复作者已移除的稿件。",
   "moderation_queue_back": "返回社区",
   "moderation_queue_board": "Realm 或全站讨论举报",
-  "moderation_queue_conflict": "举报或其内容已更改。请刷新并查看后，再重新决定。",
+  "moderation_queue_conflict": "举报或相关内容已更改。你的决定未生效。",
   "moderation_queue_denied": "你目前没有权限执行此审核操作。",
   "moderation_queue_details_reference": "引用信息",
   "moderation_queue_details_report_id": "举报 ID",

@@ -14386,7 +14386,7 @@
   "moderation_manuscript_appeal_erasure": "Das Aufheben der Entscheidung stellt ein vom Autor entferntes Manuskript nicht wieder her.",
   "moderation_queue_back": "Zurück zur Community",
   "moderation_queue_board": "Diskussionsmeldung",
-  "moderation_queue_conflict": "Die Meldung oder ihr Inhalt hat sich geändert. Aktualisiere und prüfe den Stand, bevor du erneut entscheidest.",
+  "moderation_queue_conflict": "Die Meldung oder ihr Inhalt hat sich geändert. Deine Entscheidung wurde nicht angewendet.",
   "moderation_queue_denied": "Du hast derzeit keine Berechtigung für diese Moderationsaktion.",
   "moderation_queue_details_reference": "Referenz",
   "moderation_queue_details_report_id": "Meldungs-ID",

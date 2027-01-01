@@ -4,7 +4,8 @@ import { useCaseReturn } from '../case-visit';
 import { ArrowLeft } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import type { PrivateReaderOrigin } from '../private-reader-origin';
+import { privateReaderHeaders, type PrivateReaderOrigin } from '../private-reader-origin';
+import { readWithin } from '../../kernel/read-deadline';
 import { RestrictedOriginal } from '../restricted-original';
 import { TriagePanel } from '../triage-panel';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ export type WorkbenchCasePageProps = {
   navigation?: PrivateReaderNavigation & { visitId?: string };
   active?: boolean;
   onAction?: ReportQueueAction;
-  onRefresh?: () => Promise<void>;
+  read?: (input: ReportReadInput, options: { headers: HeadersInit; signal: AbortSignal }) => Promise<PrivateReportPage>;
   onRetry?: () => void;
   onRestart?: () => void;
   onReturnQueue?: (href: string) => void;
@@ -126,6 +127,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
     [browserClient],
   );
   const visit = useRef<WorkbenchVisit | null>(null);
+  const [fresh, setFresh] = useState<{ visit: WorkbenchVisit; page: PrivateReportPage }>();
   const previous = visit.current;
   if (!previous || previous.page.generation !== props.page.generation) {
     previous?.retire();
@@ -205,7 +207,8 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
       />
     );
 
-  const result = workbenchCaseFromPage(props.page, props.reportId, props.input.container);
+  const page = fresh?.visit === current ? fresh.page : props.page;
+  const result = workbenchCaseFromPage(page, props.reportId, props.input.container);
   if (result.state !== 'ready')
     return (
       <WorkbenchCaseStatus
@@ -218,14 +221,61 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
     );
 
   const currentPage = current;
+  const { read } = props;
+  const { owner } = currentPage;
+  const origin = page.readerOrigin;
+  const original = result.report;
+  const observe =
+    read && owner && origin
+      ? async () => {
+          if (!currentPage.isCurrent()) throw new Error('Retired case');
+          const ticket = owner.ticket();
+          const active = () => currentPage.isCurrent() && owner.owns(ticket);
+          const refused = () => {
+            currentPage.retire();
+            throw new Error('Case unavailable');
+          };
+          const input = currentPage.input;
+          const headers = await privateReaderHeaders(origin, reportReadKey(input));
+          if (!active()) throw new Error('Retired case');
+          const next = await readWithin((signal) => read(input, { headers, signal }), undefined, 10_000);
+          if (!active()) throw new Error('Retired case');
+          if (
+            next.readerBinding?.retired ||
+            !reportPageIsCurrent(next, input) ||
+            next.viewerId !== origin.subject ||
+            !(await owner.accepts(next))
+          )
+            return refused();
+          if (!active()) throw new Error('Retired case');
+          if (next.state === 'error') throw new Error('Case read failed');
+          const report = next.reports[0];
+          if (
+            next.state !== 'ready' ||
+            !next.inspection ||
+            next.reports.length !== 1 ||
+            !report ||
+            report.id !== original.id ||
+            report.target.kind !== original.target.kind ||
+            report.target.id !== original.target.id ||
+            report.revisionId !== original.revisionId ||
+            report.createdAt !== original.createdAt ||
+            (original.outcome !== null && report.outcome !== original.outcome)
+          )
+            return refused();
+          // Replace the admitted observations in place, retaining the decision receipt and independent note draft.
+          setFresh({ visit: currentPage, page: next });
+          return report.outcome;
+        }
+      : undefined;
   return (
     <WorkbenchCaseDetail
       key={current.page.generation}
       {...(props.search ? { search: props.search } : {})}
       report={result.report}
-      {...(currentPage.page.readerOrigin && currentPage.page.inspection
+      {...(origin && page.inspection
         ? {
-            origin: currentPage.page.readerOrigin,
+            origin,
             canTriage: () => currentPage.isCurrent() && currentPage.owner?.canCommand() === true,
           }
         : {})}
@@ -237,17 +287,17 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
       {...(currentPage.input.boardId ? { boardId: currentPage.input.boardId } : {})}
       target={result.target}
       revision={result.revision}
-      {...(current.page.inspection
+      {...(page.inspection
         ? {
-            reportedRevisionState: current.page.inspection.reportedRevisionState,
-            canInspectRestricted: current.page.inspection.canInspectRestricted === true,
+            reportedRevisionState: page.inspection.reportedRevisionState,
+            canInspectRestricted: page.inspection.canInspectRestricted === true,
             actionAdvice: {
-              dismiss: current.page.inspection.canDismiss,
-              takeDown: current.page.inspection.canTakeDown,
-              restrictRevision: current.page.inspection.canRestrictRevision === true,
+              dismiss: page.inspection.canDismiss,
+              takeDown: page.inspection.canTakeDown,
+              restrictRevision: page.inspection.canRestrictRevision === true,
             },
-            currentState: current.page.inspection.currentState,
-            destination: current.page.inspection.destination,
+            currentState: page.inspection.currentState,
+            destination: page.inspection.destination,
           }
         : {})}
       queueHref={queueHref}
@@ -259,7 +309,7 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
         if (currentPage.owner && !currentPage.owner.canCommand()) return { ok: false, state: 'forbidden' };
         return (props.onAction ?? nativeReportAction)(command);
       }}
-      {...(props.onRefresh ? { onRefresh: props.onRefresh } : {})}
+      {...(observe ? { observe } : {})}
     />
   );
 }
@@ -283,7 +333,7 @@ export function WorkbenchCaseDetail({
   isCurrent,
   register,
   onAction,
-  onRefresh,
+  observe,
 }: {
   search?: WorkbenchCaseSearch;
   origin?: PrivateReaderOrigin;
@@ -303,7 +353,7 @@ export function WorkbenchCaseDetail({
   isCurrent: () => boolean;
   register: (controller: ReportsBulkAction) => () => void;
   onAction: ReportQueueAction;
-  onRefresh?: () => Promise<void>;
+  observe?: () => Promise<Report['outcome']>;
 }) {
   const title = useDirectoryTitle(
     boardId && search?.directory ? workbenchSearch({ ...search, place: boardId }) : undefined,
@@ -415,7 +465,7 @@ export function WorkbenchCaseDetail({
           bulkBlocked={controller.individualBlocked(report.id)}
           {...(reportedRevisionState !== undefined ? { reportedRevisionState } : {})}
           {...(actionAdvice ? { actionAdvice } : {})}
-          {...(onRefresh ? { onRefresh } : {})}
+          {...(observe ? { observe } : {})}
         />
       </div>
     </AuthoringDepartureBoundary>

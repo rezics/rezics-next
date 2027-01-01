@@ -379,10 +379,15 @@ nativeTest(
         await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
         await expect(review).toContainText('Dismissed');
         await waitForReport(current, realmReports, reportId, 'dismissed');
-        await visitReportRoute(moderator, queueUrl, moderator.getByText('Queue access checked', { exact: true }), {
-          link: moderator.getByRole('link', { name: 'Return to this queue', exact: true }),
-          matches: matchesQueue,
-        });
+        await visitReportRoute(
+          moderator,
+          queueUrl,
+          moderator.getByRole('heading', { level: 1, name: 'Submitted reports', exact: true }),
+          {
+            link: moderator.getByRole('link', { name: 'Return to this queue', exact: true }),
+            matches: matchesQueue,
+          },
+        );
         bunExpect(await open.count()).toBe(0);
         await visitReportRoute(
           moderator,
@@ -769,18 +774,19 @@ nativeTest(
     const appealModeratorReportPage = pageFor(appealModerator);
     await visit(appealModeratorReportPage, caseUrl.href);
     const appealModeratorReport = reportCard(appealModeratorReportPage);
-    await appealModeratorReport.getByText('Submitted evidence', { exact: true }).click();
+    await expect(appealModeratorReport.getByRole('heading', { name: 'Submitted evidence', exact: true })).toBeVisible();
     await expect(appealModeratorReport).toContainText(reportEvidence);
     await appealModeratorReportPage.close();
 
     const moderatorReport = reportCard(moderatorPage);
     const evidence = moderatorReport.getByText('Submitted evidence', { exact: true });
     await visitReportRoute(moderatorPage, caseUrl.href, evidence, { link: openCase });
-    await evidence.click();
     await expect(moderatorReport).toContainText(reportEvidence);
     const review = moderatorReport.getByRole('form', { name: 'Review report', exact: true });
     await review.getByLabel('Reason', { exact: true }).fill(decisionReason);
-    const takeDown = review.getByRole('button', { name: 'Take down', exact: true });
+    const wholePost = 'Take down the entire post';
+    await review.getByRole('radio', { name: wholePost, exact: true }).click();
+    const takeDown = review.getByRole('button', { name: wholePost, exact: true });
     const nativeStart = (await current.stack.sampleKernelRequests()).length;
     const decisionReceipt = await submitModerationCommand(moderatorPage, takeDown, {
       action: 'take-down',
@@ -793,8 +799,9 @@ nativeTest(
     bunExpect(decisionReceipt).toEqual({ ok: true });
     await checkBrowserCommand(current, nativeStart, `${postPath}:takeDown`, 200);
     await waitForReport(current, reportPath, reportId, 'actioned');
-    await reload(moderatorPage);
-    await expect(moderatorReport).toContainText('Actioned');
+    await expect(moderatorReport).toContainText('Actioned', { timeout: 20_000 });
+    await expect(moderatorReport).toContainText('Takedown confirmed');
+    await expect(moderatorReport).toContainText(decisionReason);
     await moderatorPage.close();
     console.info('W32 actioned report', JSON.stringify({ reportId, postId: current.postId, place: current.realmId }));
 

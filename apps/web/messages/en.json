@@ -14386,7 +14386,7 @@
   "moderation_manuscript_appeal_erasure": "Reversing a decision does not restore a manuscript the author removed.",
   "moderation_queue_back": "Back to community",
   "moderation_queue_board": "Realm or Global discussion report",
-  "moderation_queue_conflict": "The report or its content has changed. Refresh and review before you decide again.",
+  "moderation_queue_conflict": "The report or its content changed. Your decision was not applied.",
   "moderation_queue_denied": "You do not currently have permission to perform this moderation action.",
   "moderation_queue_details_reference": "Reference",
   "moderation_queue_details_report_id": "Report ID",

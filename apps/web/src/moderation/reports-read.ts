@@ -173,10 +173,26 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
-    if (!authorization || !readerOrigin) throw notFound();
+    const checking = request.headers.has('X-Moderation-Visit');
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization, reportReadKey(data));
+    if (!authorization || !readerOrigin) {
+      if (!checking) throw notFound();
+      return {
+        readerOrigin: null,
+        viewerId: '',
+        readKey: reportReadKey(data),
+        generation: crypto.randomUUID(),
+        input: data,
+        reports: [],
+        targets: [],
+        revisions: [],
+        next: null,
+        state: 'denied' as const,
+      };
+    }
     return readModerationReportPage(kernelClient(), data, authorization, readerOrigin.subject, readerOrigin, {
       signal: request.signal,
+      checking,
     });
   });
 
@@ -187,7 +203,7 @@ export async function readModerationReportPage(
   authorization: string,
   viewerId: string,
   readerOrigin?: PrivateReaderOrigin | null,
-  options?: { includeRelatedCases?: true; signal: AbortSignal },
+  options?: { includeRelatedCases?: true; signal: AbortSignal; checking?: boolean },
 ) {
   const identity = {
     readerOrigin: readerOrigin ?? null,
@@ -208,7 +224,7 @@ export async function readModerationReportPage(
   try {
     const result = await client.reports({ id: data.reportId }).get({
       headers: { authorization },
-      fetch: { cache: 'no-store', ...(options ? { signal: options.signal } : {}) },
+      fetch: { cache: 'no-store', redirect: 'manual', ...(options ? { signal: options.signal } : {}) },
       ...(options?.includeRelatedCases ? { query: { includeRelatedCases: 'true' as const } } : {}),
     });
     if (result.error) {
@@ -228,7 +244,9 @@ export async function readModerationReportPage(
     return {
       ...identity,
       reports: [
-        options?.includeRelatedCases ? report : await withCitedRule(client, authorization, report, options?.signal),
+        options?.includeRelatedCases || options?.checking
+          ? report
+          : await withCitedRule(client, authorization, report, options?.signal),
       ],
       next: null,
       targets: [target],

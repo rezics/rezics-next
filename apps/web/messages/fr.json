@@ -14386,7 +14386,7 @@
   "moderation_manuscript_appeal_erasure": "Annuler la décision ne restaure pas un manuscrit retiré par son auteur.",
   "moderation_queue_back": "Revenir à la communauté",
   "moderation_queue_board": "Signalement de discussion",
-  "moderation_queue_conflict": "Le signalement ou son contenu a changé. Actualisez et examinez avant de décider à nouveau.",
+  "moderation_queue_conflict": "Le signalement ou son contenu a changé. Votre décision n’a pas été appliquée.",
   "moderation_queue_denied": "Vous n’avez actuellement pas l’autorisation d’effectuer cette action de modération.",
   "moderation_queue_details_reference": "Référence",
   "moderation_queue_details_report_id": "ID du signalement",
