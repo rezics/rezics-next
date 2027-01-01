@@ -10,12 +10,15 @@ import { AccountPicker, type AccountChoice } from '../accounts/account-picker';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { ReportTime } from '../report/submission';
-import { managedReadTimeout, reviewPageTimeout } from '../settings/managed-read-deadline';
 import { readWithin } from '../kernel/read-deadline';
 import { csrfHeaders } from '../session/browser-state';
 import type { PrivateReaderOrigin } from './private-reader-origin';
 import { updateTriage, type TriageChange, type TriageResult } from './triage-action';
 import { caseId, type Triage, type TriageCase } from './triage-model';
+
+// The command includes session preparation and delivery. A follow-up only reads the case.
+const commandTimeout = 35_000;
+const observationTimeout = 20_000;
 
 export function Assignment({
   state,
@@ -140,7 +143,7 @@ export function TriagePanel({
             data: { reportId: report.id, origin, ...(intent ? { command: intent } : {}) },
           }),
         undefined,
-        intent ? reviewPageTimeout : 2 * managedReadTimeout,
+        intent ? commandTimeout : observationTimeout,
       ).catch(() => ({ state: intent ? ('uncertain' as const) : ('unavailable' as const) }));
     try {
       let result = await request(command);

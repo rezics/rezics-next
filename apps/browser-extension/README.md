@@ -75,17 +75,17 @@ Keep the selection bar above rows and sets accessible. **Clear** focuses the hea
 
 ## Finding saved work
 
-**Web clipper → Subjects** finds saved conversations by title or source,
-clips and private notes. Temporary imports stay separate. **Look up** sends the query to REZICS.
+**Web clipper → Subjects** searches saved conversation titles and sources, clips and
+private notes. Temporary imports stay separate. **Look up** sends the query to REZICS.
+Editing cancels the old search. Local matches follow edits and other windows.
 
 In [Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey),
-search “Coast survey”. Open **Conversations** page two, then **Clips and notes**. Open the
-June 20 and 21 tide logs together and close one. Each loads on demand. Find June 1 on the next
-page. Return to **Conversations** page two, open **Old ferry steps** and return to manage selections.
+search “Coast survey”. On **Conversations** page two, switch to **Clips and notes**.
+Open the June 20 and 21 tide logs on demand. Close one. Find June 1 on the next
+page. Return to page two, open **Old ferry steps** and return to selections.
 
-[Related](src/capture/related.tsx) pages clips by cursor. It scans the [conversation index](src/library-store.ts)
-by descending save time and ID, yielding every 64 summaries and stopping at match 21.
-Editing cancels the previous search. Local results follow the query and changes from other windows.
+[Related](src/capture/related.tsx) pages clips by cursor. Scan the [conversation index](src/library-store.ts)
+by descending save time and ID. Yield every 64 summaries. Stop at match 21.
 
 [Message search](src/message-choice.tsx) shows eight per page by number (`#10`), speaker or phrase.
 Branch, comparison and context previews use the reviewed numbering. Trace answer nine in
@@ -141,23 +141,19 @@ background listener. Closing Connect leaves the file for manual removal.
 ## Local clip library
 
 Try [passage search and Read later](../../docs/products/applications/connect.md#resume-an-article-offline).
-The side panel and `index.html?clips` share [IndexedDB](src/capture/saved.ts).
-Create clips, sets, selections and all three clip indexes together. The tab opens saved
-material only. After a write commits, [Connect](src/device-changes.ts) broadcasts only the affected
-store name. A duplicate check without a write sends nothing. Other windows coalesce changes, wait
-while hidden and reread the current page with its filters. A clean open clip follows its saved
-revision. A competing edit leaves the draft intact and requires a decision. Account transfers,
-exports and searches on the Web still need a separate request.
+The panel and saved-only tab `index.html?clips` share [IndexedDB](src/capture/saved.ts).
+Create clips, sets, selections and three indexes together. [Connect](src/device-changes.ts)
+broadcasts only the store name after a commit. A duplicate check sends nothing.
+Visible windows coalesce changes and refresh the filtered page. Clean clips update.
+Keep competing drafts for review. Account transfers, exports and Web searches stay explicit.
 
-During capture, one index lookup compares the exact source address,
-mode and saved Markdown. Keep the original title searchable after a rename. No read
-fetches the source page.
+One capture lookup compares exact source URL, mode and saved Markdown.
+Keep original titles searchable. Reads never fetch the source.
 
-Resume the descending `[captured, id]` index at the last displayed key. Scan up to
-64 clips per cancellable read. Keep 20 summaries and one lookahead per page. A sparse
-search may scan the library once. Page sets by normalized name, ten plus one lookahead.
-Each set has a revision and up to 32 distinct IDs. Compare revisions on replacement or
-deletion. Removing a clip never scans sets.
+Resume the descending `[captured, id]` index at the last displayed key. Scan up to 64 clips
+per cancellable read, up to one library pass. Keep 20 summaries plus one lookahead.
+Page sets by normalized name, ten plus one lookahead. Each holds up to 32 distinct
+IDs. Check revisions on replacement or deletion. Removing a clip never scans sets.
 
 Read just those IDs in one transaction for review. Keep their order and unresolved
 positions. Reopening refreshes copies and resets export choices.

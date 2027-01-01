@@ -89,30 +89,22 @@ page, reload, sign out or lose access. Save each one you want to keep.
 
 ## Revisit a day
 
-Open **Journal** in Notes or go to `/knowledge?view=journal`.
-Sign in if asked. You start on today’s date in your device’s time zone.
-Tap a nearby day or enter a date and choose **Open day**.
-**Earlier entries** and **Later entries**
-skip days without memos. Imported entries use the original capture date when
-you keep it. A flomo export has no time zone, so look on the day you imported it.
-If you appended the original date as text, you can search for it there.
+Open **Journal** in Notes or visit `/knowledge?view=journal`. Sign in if asked.
+Start on today’s local date. Tap a day or enter a date and choose **Open day**.
+**Earlier entries** and **Later entries** skip empty days. If you kept capture dates,
+look for imports on those dates. For flomo, which omits time zones, check the
+import day or search for the original date if you appended it as text.
 
-**Search this day** stays within the selected local day. It skips empty
-results for up to eight groups at a time. When two entries
-start alike, choose **Show match** on each to compare passages while keeping
-your draft open. Save your writing or choose **Set aside** before opening a
-passage in the editor.
-Choosing a new day clears the search. **Exit journal** brings back your previous
-filters and page.
+**Search this day** skips up to eight empty groups within the local day.
+Use **Show match** to compare passages without closing your draft.
+Save or **Set aside** before editing a passage. Changing days clears search.
+**Exit journal** restores your filters and page.
 
-Choose **Month** to see counts by capture date in your device’s time zone.
-Use the month arrows to look around, or **Earlier with notes** and **Later
-with notes** to skip empty months. Browsing keeps your search until you
-choose another date to open its list. **20+**
-means more than twenty memos. The count includes all active memos on that
-day, even during a text search. The calendar checks a changed count again.
-If the two views still disagree, **Refresh list** starts the day again.
-Close **Review week** to return to the same calendar.
+**Month** counts all active memos by local capture date, even during search.
+**20+** means over twenty. Browse with arrows or skip empty months with
+**Earlier with notes** and **Later with notes**. Search stays until you open
+another day. Notes rechecks changed counts. If the list still differs, choose
+**Refresh list**. Close **Review week** to return to this calendar.
 
 Choose **Write today** to start a new memo or return to your current draft.
 To build on an older memo, open it and choose **Copy to new memo**. Edit the
@@ -227,20 +219,17 @@ Changing a link leaves your Library alone.
 
 ### Keep a search in the sidebar
 
-Open **Recent memos**. Choose a tag, add **Also tagged** in **Filters** and
-use **Tasks** → **With unfinished tasks**. Choose **Save view**, check the
-conditions, name it *Morning calls* and save. Find it under **Saved views** in
-the sidebar or phone menu. Each visit finds current matches. A date range
-keeps the original start and end times.
+In **Recent memos**, choose a tag, **Filters** → **Also tagged**, then
+**Tasks** → **With unfinished tasks**. Choose **Save view**, review the
+conditions and save as *Morning calls*. **Saved views** in the sidebar or
+phone menu finds current matches within the original date range.
 
-Choose **Saved views** above the list to reorder, rename or remove a shortcut.
-To change what it finds, adjust the filters, choose **Save view**, then
-**Update view** beside the old name and select **Use the current filters**.
-Removing a view leaves your writing intact. Views belong to your account.
-If another device changes a view, compare the current name and filters with
-your change in the same dialog. Apply the change or keep the current views.
-If both devices renamed it, **Keep editing** preserves the name you typed.
-An unconfirmed save checks the account before offering the same request again.
+Use **Saved views** above the list to reorder, rename or remove account
+shortcuts without affecting memos. To change a view, adjust filters and choose
+**Save view** → **Update view** beside its name → **Use the current filters**.
+After a competing edit, compare names and filters in the dialog. Apply yours
+or keep the current views. **Keep editing** preserves your proposed name.
+After a lost reply, Notes checks the account before offering the same retry.
 
 ### Link a correction to the right survey
 
@@ -523,25 +512,21 @@ references. Ambiguous links stay text. A cycle can put a return link on
 a **Links** child page. Keep exact Notion filenames and subfolders.
 Pages and folders with the same stem stay separate. CSV and media stay local.
 
-**Download transfer record** before and after each batch. Keep the newest
-file private. It lists even unselected paths, account and destination IDs,
-fingerprints and available confirmations. Keep your Markdown too.
-Check the notebook. **Create private pages** saves up to 32 pages including
-folders and links. Future readers with access can read them.
-If the selection needs another batch, the notebook and saved pages are checked
-automatically. Review the remaining selection before creating more pages.
-**Review remaining files** returns to files you left out. **Check again**
-compares a completed selection with changes in the notebook.
+**Download transfer record** before and after each batch. Keep your Markdown
+and the latest record private. It includes all paths, account and destination
+IDs, fingerprints and available confirmations. Check the notebook.
+**Create private pages** saves up to 32 pages including folders and links.
+Future readers with access can read them. Notes checks saved pages and the
+notebook between batches. Review before continuing. **Review remaining files**
+shows files you skipped. **Check again** compares a completed selection to the notebook.
 
-**After an interruption** resume or retry a missing reply before leaving
-the notebook. Leaving discards the retry. To return, open the same folder
-in **Import folder** in that notebook. Choose **Check a transfer record**
-and inspect **Verified pages**. A record from before the reply may help
-locate a matching page. Older records exclude later batches. The check follows
-up to three groups of 512 outline pages or 128 possible matches each.
-It pauses before the next read after 45 seconds of requests. You can also
-pause earlier and continue in place. Hidden or offline visits wait before
-reading again. If a read fails, retry at the last checked entry.
+**After an interruption**, retry any unanswered request before leaving the notebook.
+Leaving removes this option.
+On return, reopen the same folder in the notebook’s **Import folder**.
+**Check a transfer record** lists **Verified pages**. Earlier records may
+locate matches but omit later batches. Each check reads up to three groups
+of 512 outline pages or 128 matches. Pause anytime. Checks pause after
+45 seconds of requests or while hidden or offline. Retry at the last checked entry.
 
 Check the outline before duplicating an unconfirmed, moved, edited or
 trashed page. Missing files never delete pages. New files can link to

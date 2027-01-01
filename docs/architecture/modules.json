@@ -3097,6 +3097,10 @@
       "kind": "UI/transport library",
       "owner": "search",
       "paths": [
+        "apps/web/src/search/read-batches.ts",
+        "apps/web/src/search/read-sparse-windows.ts",
+        "apps/web/src/search/search-window/progress.tsx",
+        "apps/web/src/search/use-sparse-navigation.ts",
         "apps/web/src/search/catalogue-filter-form.tsx",
         "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
@@ -3108,6 +3112,10 @@
         "apps/web/src/search/visited-pages.ts"
       ],
       "publicEntries": [
+        "apps/web/src/search/read-batches.ts",
+        "apps/web/src/search/read-sparse-windows.ts",
+        "apps/web/src/search/search-window/progress.tsx",
+        "apps/web/src/search/use-sparse-navigation.ts",
         "apps/web/src/search/catalogue-filter-form.tsx",
         "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
@@ -3136,6 +3144,10 @@
         "apps/web/src/features/catalogue/source-concept-explorer/meaning.tsx"
       ],
       "excludes": [
+        "apps/web/src/search/read-batches.ts",
+        "apps/web/src/search/read-sparse-windows.ts",
+        "apps/web/src/search/search-window/progress.tsx",
+        "apps/web/src/search/use-sparse-navigation.ts",
         "apps/web/src/search/operator-preference.ts",
         "apps/web/src/search/personal-recovery/**",
         "apps/web/src/features/pages/curation-opening-read/**",
@@ -3177,6 +3189,10 @@
         "apps/web/src/features/pages/agent-reader.tsx"
       ],
       "publicEntries": [
+        "apps/web/src/features/pages/account-list-progress.tsx",
+        "apps/web/src/features/pages/catalogue-read.ts",
+        "apps/web/src/features/pages/rating-retry-admission.ts",
+        "apps/web/src/search/search-recovery.ts",
         "apps/web/src/features/pages/connect-choices.server.ts",
         "apps/web/src/features/pages/connect-discussions.server.ts",
         "apps/web/src/features/pages/script-release.server.ts",
@@ -3671,6 +3687,7 @@
         "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
+        "apps/web/src/settings/mounted-preferences.ts",
         "apps/web/src/inbox/index.ts",
         "apps/web/src/inbox/watched-replies.ts",
         "apps/web/src/settings/auth-management.ts",
@@ -3817,6 +3834,12 @@
         "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
+        "apps/web/src/community/realm-community/pin-refresh.ts",
+        "apps/web/src/moderation/reports-read.ts",
+        "apps/web/src/ratings/personal-questions/uncertain-answer.tsx",
+        "apps/web/src/threads/hosted-reading-body.tsx",
+        "apps/web/src/threads/own-drafts/inventory.ts",
+        "apps/web/src/threads/own-drafts/preparation.tsx",
         "apps/web/src/threads/thread-href.ts",
         "apps/web/src/threads/authoring-limits.ts",
         "apps/web/src/threads/post-link.ts",
@@ -4163,6 +4186,7 @@
         "apps/web/src/subject/introduction-choices.ts"
       ],
       "publicEntries": [
+        "apps/web/src/features/zones/manage/model.ts",
         "apps/web/src/features/catalogue/type-directory.ts",
         "apps/web/src/features/catalogue/collection-designation.tsx",
         "apps/web/src/features/catalogue/isbn-edition-facts.tsx",
@@ -4692,6 +4716,7 @@
         "apps/web/src/subject/introduction-choices.ts"
       ],
       "publicEntries": [
+        "apps/web/src/editor/localized-document-body.tsx",
         "apps/web/src/account-sync/dispatcher.ts",
         "apps/web/src/account-sync/index.tsx",
         "apps/web/src/account-sync/selection.tsx",
