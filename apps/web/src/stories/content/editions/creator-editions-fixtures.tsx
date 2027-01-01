@@ -166,7 +166,9 @@ export function CreatorEditionsExample({ state = 'editions' }: { state?: Creator
                   status: 200,
                   data: {
                     editions: last
-                      ? []
+                      ? state === 'sparse'
+                        ? [publishedEditionFixture]
+                        : []
                       : saved
                         ? [saved, ...editions.filter((e) => e.editionId !== saved.editionId)]
                         : editions,
