@@ -407,7 +407,11 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
             readKnowledgeOwnedNotebooks(
               deps,
               accountId,
-              { ...knowledgePageInput(query), ...(query.subjectId ? { subjectId: query.subjectId } : {}) },
+              {
+                ...knowledgePageInput(query),
+                ...(query.subjectId ? { subjectId: query.subjectId } : {}),
+                ...(query.view ? { view: query.view } : {}),
+              },
               { actor, deadline: job.deadline },
             ),
           ),
@@ -765,11 +769,13 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       },
       async ({ params: { id }, query, actor, admission, job, session }) => {
         const { revisionId, expectedPublicationId, expectedProjectionSha256 } = query;
-        const pin = expectedPublicationId && expectedProjectionSha256 && revisionId
-          ? { revisionId, expectedPublicationId, expectedProjectionSha256 }
-          : undefined;
+        const pin =
+          expectedPublicationId && expectedProjectionSha256 && revisionId
+            ? { revisionId, expectedPublicationId, expectedProjectionSha256 }
+            : undefined;
         if ((expectedPublicationId || expectedProjectionSha256) && !pin) throw new ProblemError('invalid_request');
-        const source = { representation: 'public' as const, documentId: id, ...(pin ?? (revisionId ? { revisionId } : {})) };
+        const address = { representation: 'public' as const, documentId: id };
+        const source = pin ? { ...address, ...pin } : revisionId ? { ...address, revisionId } : address;
         const result = await operation(() =>
           admission.run('normal', job, () => exportKnowledgeDocument(deps, source, { actor, deadline: job.deadline })),
         );

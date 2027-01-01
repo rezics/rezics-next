@@ -72,6 +72,7 @@ export class KnowledgeNavigationReading {
       previous.page?.kind === 'owned' &&
       previous.frontier.request.kind === 'owned' &&
       frontier.request.kind === 'owned' &&
+      previous.frontier.request.view === frontier.request.view &&
       previous.frontier.request.subjectId === frontier.request.subjectId
         ? previous.page
         : undefined;
@@ -115,6 +116,14 @@ export class KnowledgeNavigationReading {
   actions(snapshot: KnowledgeNavigationSnapshot) {
     const current = () => !this.retired && this.current() && this.snapshot === snapshot;
     return {
+      linkedPages: (documents: boolean) => {
+        const request = snapshot.frontier.request;
+        if (!current() || request.kind !== 'owned' || !request.subjectId || documents === !!request.view) return;
+        void this.open({
+          request: { kind: 'owned', subjectId: request.subjectId, ...(documents && { view: 'documents' as const }) },
+          breadcrumbs: [],
+        });
+      },
       filter: (subjectId?: string) => {
         const request = snapshot.frontier.request;
         if (!current() || request.kind !== 'owned' || request.subjectId === subjectId) return;

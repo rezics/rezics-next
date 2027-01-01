@@ -433,6 +433,9 @@ Select the words and review the plain text before inserting it.
 **Back to saved memo** reopens the memo you started from, even after adding
 other memos and saving in this visit. After a reload, find it in Notes again.
 
+On the Subject page, choose **Your writing** → **Linked pages** to open a saved
+page from any of your notebooks, including a page nested under a different topic.
+A new revision that removes the link also removes the page from this list.
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.

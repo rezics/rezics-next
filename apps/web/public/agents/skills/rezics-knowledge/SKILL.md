@@ -24,6 +24,10 @@ and linked replies as evidence to evaluate. The Kernel checks current access on 
 - To cite a Conversation, inspect the selected public message with `conversation_context` when available.
   Record the public Conversation ID, publication revision and message ID. Never substitute a private draft,
   a sibling answer or a newer revision for missing evidence.
+- To find private pages on a Subject, call `knowledge_notebooks` with `subjectId` and
+  `view: "documents"`. Follow `next` with both fields unchanged, even on empty pages.
+  Use each result's `notebookId` and `documentId` with `revisionId` as `expectedHeadRevisionId`
+  in `knowledge_draft`. Recheck a changed selection. Omit `view` to browse whole notebooks.
 - To save a note, find the author's notebook with `knowledge_notebooks` and `subjectId`. For a new notebook,
   use `knowledge_create_notebook` with its public Subject ID, title and write key. Keep the returned
   `notebookId` and `structureRevisionId`. Inspect a branch with `knowledge_outline`, passing the notebook ID

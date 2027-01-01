@@ -676,7 +676,11 @@ test('public export binds the reviewed provenance and stops on changed disclosur
   await expect(guest.call('knowledge_public_export', { ...input, projectionSha256 })).rejects.toThrow('disclosure');
   expect(guest.requests).toHaveLength(1);
   const query = new URL(guest.requests[0]!.url).searchParams;
-  expect(Object.fromEntries(query)).toEqual({ revisionId, expectedPublicationId: publicationId, expectedProjectionSha256: projectionSha256 });
+  expect(Object.fromEntries(query)).toEqual({
+    revisionId,
+    expectedPublicationId: publicationId,
+    expectedProjectionSha256: projectionSha256,
+  });
 });
 
 test('an authoring export restore binds the native review digest, exact envelope and destination on retry', async () => {
@@ -770,7 +774,29 @@ test('a Markdown revision keeps the cited paragraph through insertion, reorderin
   const bytes = await agent.requests[0]!.text();
   expect(await agent.requests[1]!.text()).toBe(bytes);
   const { body, references } = JSON.parse(bytes);
-  expect(body.doc.content.map((node: { attrs: { id: string } }) => node.attrs.id)).toEqual([...blockIds, 'citation-echo']);
+  expect(body.doc.content.map((node: { attrs: { id: string } }) => node.attrs.id)).toEqual([
+    ...blockIds,
+    'citation-echo',
+  ]);
   expect(body.doc.content[1].attrs.id).toBe(references[0].sourceBlockId);
   expect(body.doc.content[1].content[0].text).toStartWith('Use half');
+});
+
+test('a private Subject lookup continues a sparse document window across notebook boundaries', async () => {
+  const subjectId = content.subjectIds[0]!;
+  const next = 'opaque/+?=';
+  const page = { notebookId, notebookTitle: 'Other topic', title: content.title, placementId, documentId, revisionId };
+  const agent = host([
+    json(200, { notebooks: [], documents: [], next }),
+    json(200, { notebooks: [], documents: [page], next: null }),
+  ]);
+  const input = { subjectId, view: 'documents' };
+  await expect(agent.call('knowledge_notebooks', { view: 'documents' })).rejects.toThrow('Subject');
+  expect(await agent.call('knowledge_notebooks', input)).toMatchObject({ documents: [], next });
+  expect(await agent.call('knowledge_notebooks', { ...input, cursor: next })).toMatchObject({
+    documents: [page],
+    next: null,
+  });
+  const request = new URL(agent.requests[1]!.url);
+  expect(Object.fromEntries(request.searchParams)).toEqual({ ...input, cursor: next, limit: '20' });
 });

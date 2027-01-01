@@ -253,3 +253,41 @@ test('editor returns consume a bounded frontier once; expiry and identity replac
   returning.returnTo('new', address);
   expect(returning.take('new', notebookId)).toEqual({ expired: true });
 });
+
+test('a Subject can open a nested private page directly after a sparse window', async () => {
+  const subjectId = id(15);
+  const row = {
+    notebookId,
+    placementId,
+    documentId: id(22),
+    revisionId: id(23),
+    title: 'Scene',
+    notebookTitle: 'Drafts',
+  };
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      calls.push(new Request(input, init));
+      return Response.json(
+        calls.length === 1
+          ? { notebooks: [], documents: [], next: 'sparse/+' }
+          : { notebooks: [], documents: [row], next: null },
+      );
+    }) as typeof fetch,
+  });
+  const request = { kind: 'owned', subjectId, view: 'documents' } as const;
+  const read = (address: KnowledgeNavigationRequest) =>
+    readKnowledgeNavigation(client, { accountId, authorization: 'Bearer owner', request: address });
+  const reading = new KnowledgeNavigationReading(read, { request, breadcrumbs: [] });
+  await reading.open();
+  const page = reading.getSnapshot().page;
+  expect(page).toMatchObject({ documents: [], next: 'sparse/+' });
+  expect(await read({ ...request, cursor: page!.next! })).toMatchObject({ page: { documents: [row], next: null } });
+  expect(Object.fromEntries(new URL(calls[1]!.url).searchParams)).toEqual({
+    subjectId,
+    view: 'documents',
+    cursor: 'sparse/+',
+    limit: '20',
+  });
+  expect(parseKnowledgeNavigationRequest({ kind: 'owned', view: 'documents' })).toBeNull();
+});

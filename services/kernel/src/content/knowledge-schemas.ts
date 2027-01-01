@@ -149,7 +149,7 @@ export function KnowledgeBacklinksSchema() {
   );
 }
 export const KnowledgeOwnedNotebookPageQuerySchema = t.Object(
-  { ...KnowledgePageQuerySchema.properties, subjectId: t.Optional(UUID) },
+  { ...KnowledgePageQuerySchema.properties, subjectId: t.Optional(UUID), view: t.Optional(t.Literal('documents')) },
   { additionalProperties: false },
 );
 export const KnowledgeTitlePrefix = t.String({ minLength: 1, maxLength: 512 });
@@ -332,6 +332,22 @@ const nextSchema = t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null(
 const knowledgePosition = t.String({ pattern: '^(?:0|[1-9][0-9]{0,37})$' });
 export const KnowledgeOwnedNotebooksSchema = t.Object(
   {
+    documents: t.Optional(
+      t.Array(
+        t.Object(
+          {
+            documentId: UUID,
+            revisionId: UUID,
+            placementId: UUID,
+            notebookId: UUID,
+            title: t.String({ minLength: 1, maxLength: 512 }),
+            notebookTitle: t.String({ minLength: 1, maxLength: 256 }),
+          },
+          { additionalProperties: false },
+        ),
+        { maxItems: 50 },
+      ),
+    ),
     notebooks: t.Array(
       t.Object(
         {
