@@ -220,8 +220,6 @@ test('history finds exact saved backlinks without editing the draft and browses 
     await view.activate(savedRevisionBacklinks(revisionB));
     expect(requests).toEqual([]);
     await view.click(view.button('Find backlinks'));
-    await view.findText('No backlinks on this page. More may follow.');
-    await view.click(view.button('2'));
     await view.findText('Backlinks are unavailable.');
     await view.click(view.button('Retry this page'));
     await view.findText('Exact citing source');
@@ -231,8 +229,7 @@ test('history finds exact saved backlinks without editing the draft and browses 
     expect(requests).toEqual([first, { ...first, cursor: next }, { ...first, cursor: next }]);
 
     await view.click(view.button('Choose another notebook'));
-    await view.findText('No available rows on this page.');
-    await view.click(view.button('2'));
+    await view.findText('Second private notebook');
     await view.click(view.button('Second private notebook'));
     view.expectMissingText('Exact citing source');
     expect(notebookCursors).toEqual([null, 'notebooks +/= more']);
@@ -241,10 +238,8 @@ test('history finds exact saved backlinks without editing the draft and browses 
     await view.findText('Cites from the other notebook');
     view.expectLink(`/knowledge/notebooks/${otherNotebookId}/documents/${citingDocumentId}`);
     await view.click(view.button('2'));
-    await view.findText('This backlink page has changed.');
-    view.expectMissingText('Cites from the other notebook');
-    await view.click(view.button('Start over'));
     await view.findText('Cites from the other notebook');
+    view.expectMissingText('This backlink page has changed.');
     expect(requests.slice(3)).toEqual([
       { ...first, sourceNotebookId: otherNotebookId },
       { ...first, sourceNotebookId: otherNotebookId, cursor: 'changed continuation' },
@@ -311,7 +306,7 @@ test('saved backlinks accept late sibling results but discard requests from clos
   }
 });
 
-test('history reads one replacing page per action, preserves sparse continuation and retries the attempted opaque cursor', async () => {
+test('history crosses an empty position, retries the exact failure and retires a stale address once', async () => {
   const mount = await harness();
   const cursors: Array<string | null> = [];
   let attempt = 0;
@@ -338,19 +333,62 @@ test('history reads one replacing page per action, preserves sparse continuation
     await view.findInput('Document title');
     expect(cursors).toEqual([]);
     await view.click(view.button('Open revision history'));
-    await view.findText(english.knowledge_history_sparse);
-    expect(cursors).toEqual([null]);
-    await view.click(view.button('2'));
     await view.findText(english.knowledge_history_page_unavailable);
+    expect(cursors).toEqual([null, 'opaque +/= cursor']);
     await view.click(view.button(english.knowledge_private_retry));
-    await view.findText(english.knowledge_history_stale);
-    expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor']);
-    await view.click(view.button(english.knowledge_history_restart));
     await view.findText('No saved revisions are available on this page.');
     expect(cursors).toEqual([null, 'opaque +/= cursor', 'opaque +/= cursor', null]);
     expect(compareCalls).toBe(0);
     await view.activate(view.button('Return to draft'));
     expect(view.activeElement()).toBe(view.button('Open revision history'));
+  } finally {
+    await mount.close();
+  }
+});
+
+test('skipped history positions cannot reappear as Next or spend a fifth read on an expired address', async () => {
+  const mount = await harness();
+  const cursors: Array<string | null> = [];
+  const ops = operations({
+    history: {
+      read: async (_address, cursor) => {
+        cursors.push(cursor);
+        switch (cursors.length) {
+          case 1:
+            return page('a', []);
+          case 2:
+            return page('b', []);
+          case 3:
+            return page('a', [revisionB]);
+          case 4:
+            return page('c', []);
+          case 5:
+            return page('d', []);
+          case 6:
+            return page('e', []);
+          case 7:
+            return { state: 'stale', status: 409 };
+          default:
+            return page(null, [revisionC]);
+        }
+      },
+      compare: async () => ({ state: 'unavailable' }),
+    },
+  });
+  try {
+    const view = await mount.mount(address, ops);
+    await view.findInput('Document title');
+    await view.click(view.button('Open revision history'));
+    await view.findText(savedTitle(revisionB));
+    expect(cursors).toEqual([null, 'a', 'b']);
+    expect(view.queryButton('2')).toBeUndefined();
+    view.expectMissingText(english.knowledge_history_window_edge);
+    await view.click(view.button(english.settings_reload));
+    await view.findText(english.knowledge_history_stale);
+    expect(cursors.slice(3)).toEqual([null, 'c', 'd', 'e']);
+    await view.click(view.button(english.knowledge_history_restart));
+    await view.findText(savedTitle(revisionC));
+    expect(cursors.slice(7)).toEqual([null]);
   } finally {
     await mount.close();
   }

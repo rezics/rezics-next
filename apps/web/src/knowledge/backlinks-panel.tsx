@@ -1,4 +1,5 @@
 import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
+import { readHistoryWindow } from './history-turn';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -49,8 +50,13 @@ export type KnowledgeHistoryBacklinks = Readonly<{
     address: KnowledgePrivateAddress,
     request: KnowledgeBacklinksRequest,
     expected: KnowledgeHistoryBinding,
+    signal: AbortSignal,
   ): Promise<KnowledgeBacklinksRead>;
-  readNotebooks(cursor: string | null, expected: KnowledgeHistoryBinding): Promise<KnowledgeNavigationResult>;
+  readNotebooks(
+    cursor: string | null,
+    expected: KnowledgeHistoryBinding,
+    signal: AbortSignal,
+  ): Promise<KnowledgeNavigationResult>;
 }>;
 
 type Selection = Pick<KnowledgeNotebookRow, 'notebookId' | 'title'> & { detail?: string };
@@ -169,6 +175,7 @@ export function KnowledgeBacklinksPanel({
   const active = useRef(false);
   const running = useRef(false);
   const sequence = useRef(0);
+  const pageRead = useRef<AbortController | null>(null);
   const currentOwner = useRef(isCurrent);
   currentOwner.current = isCurrent;
 
@@ -177,6 +184,7 @@ export function KnowledgeBacklinksPanel({
     return () => {
       active.current = false;
       sequence.current++;
+      pageRead.current?.abort();
       running.current = false;
       focus.cancel();
       arrive.current = null;
@@ -195,16 +203,19 @@ export function KnowledgeBacklinksPanel({
   function begin(event?: KnowledgeActivation) {
     if (!current() || running.current) return null;
     const ticket = ++sequence.current;
+    const controller = new AbortController();
+    pageRead.current = controller;
     running.current = true;
     if (event) {
       const { trigger, keyboard } = navigationActivation(event);
       focus.request(trigger, keyboard, () => current() && sequence.current === ticket);
     } else focus.cancel();
-    return ticket;
+    return { ticket, signal: controller.signal, current: () => current() && sequence.current === ticket };
   }
   function complete(ticket: number, state: KnowledgeBacklinksRead['state'] | NotebookRead['state']) {
     if (ticket !== sequence.current || !current()) return false;
     running.current = false;
+    pageRead.current = null;
     if (state === 'retired' || state === 'signed-out') {
       setView({ state: 'idle' });
       setNotebooks(null);
@@ -216,8 +227,9 @@ export function KnowledgeBacklinksPanel({
     return true;
   }
   async function read(navigation: KnowledgeHistoryNavigation, event?: KnowledgeActivation, keep?: Filter) {
-    const ticket = begin(event);
-    if (ticket === null) return;
+    const started = begin(event);
+    if (!started) return;
+    const { ticket } = started;
     if (event && 'trigger' in event) focus.arrive(results.current);
     const request: KnowledgeBacklinksRequest = {
       ...(target ? { revisionId: target.revisionId, sha256: target.sha256 } : { scope: 'live' as const }),
@@ -225,18 +237,33 @@ export function KnowledgeBacklinksPanel({
       cursor: navigation.cursor,
     };
     setView({ state: 'loading' });
-    const result = await operations
-      .read(address, request, expected)
-      .catch((): KnowledgeBacklinksRead => ({ state: 'unavailable' }));
-    if (!complete(ticket, result.state)) return;
+    const turn = await readHistoryWindow<KnowledgeBacklinksRead>({
+      ...started,
+      request: navigation,
+      read: async (cursor, signal) => {
+        const result = await operations.read(address, { ...request, cursor }, expected, signal);
+        if (result.state === 'ready' && !!result.page.liveHead !== (target === null)) return { state: 'unavailable' };
+        return result;
+      },
+      describe: (result) =>
+        result.state === 'ready'
+          ? { empty: !result.page.items.length, next: result.page.next }
+          : result.state === 'stale'
+            ? 'stale'
+            : 'stop',
+      unavailable: { state: 'unavailable' },
+    });
+    if (!turn || !complete(ticket, turn.value.state)) return;
+    navigation = turn.request;
+    const result = turn.value;
     if (result.state === 'denied') setSelection(null);
     arrive.current = 'results';
     if (result.state === 'ready') {
-      if (!!result.page.liveHead !== (target === null))
-        return setView({ state: 'unavailable', navigation, filter: keep });
+      const page = turn.cycle ? { ...result.page, next: null } : result.page;
       setView({
         ...result,
-        navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
+        page,
+        navigation: retainKnowledgeHistoryNavigation(navigation, page.next),
         query: keep?.query ?? '',
         relationship:
           keep && sourceChoices(result.page.items, locale).some((choice) => choice.value === keep.relationship)
@@ -250,35 +277,40 @@ export function KnowledgeBacklinksPanel({
     }
   }
   async function readNotebooks(navigation: KnowledgeHistoryNavigation, event: KnowledgeActivation) {
-    const { cursor } = navigation;
-    const ticket = begin(event);
-    if (ticket === null) return;
+    const started = begin(event);
+    if (!started) return;
+    const { ticket } = started;
     if ('trigger' in event) focus.arrive(notebookHeading.current);
     setNotebooks({ state: 'loading', navigation });
-    const result = await operations
-      .readNotebooks(cursor, expected)
-      .catch((): KnowledgeNavigationResult => ({ state: 'unavailable' }));
-    if (!complete(ticket, result.state)) return;
+    const turn = await readHistoryWindow<KnowledgeNavigationResult>({
+      ...started,
+      request: navigation,
+      read: (cursor, signal) => operations.readNotebooks(cursor, expected, signal),
+      describe: (result) =>
+        result.state === 'ready' && result.page.kind === 'owned'
+          ? { empty: !result.page.notebooks.length, next: result.page.next }
+          : result.state === 'changed'
+            ? 'stale'
+            : 'stop',
+      unavailable: { state: 'unavailable' },
+    });
+    if (!turn || !complete(ticket, turn.value.state)) return;
+    navigation = turn.request;
+    const result = turn.value;
     if (result.state === 'denied') {
       setView({ state: 'idle' });
       setSelection(null);
     }
     arrive.current = 'notebooks';
-    setNotebooks(
-      result.state !== 'ready'
-        ? { ...result, navigation }
-        : result.page.kind === 'owned' && (cursor === null || result.page.next !== cursor)
-          ? {
-              state: 'ready',
-              page: result.page,
-              navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
-            }
-          : { state: 'unavailable', navigation },
-    );
+    if (result.state !== 'ready') return setNotebooks({ ...result, navigation });
+    if (result.page.kind !== 'owned') return setNotebooks({ state: 'unavailable', navigation });
+    const page = turn.cycle ? { ...result.page, next: null } : result.page;
+    setNotebooks({ state: 'ready', page, navigation: retainKnowledgeHistoryNavigation(navigation, page.next) });
   }
   function dismissNotebooks() {
     if (!current()) return;
     sequence.current++;
+    pageRead.current?.abort();
     running.current = false;
     focus.cancel();
     arrive.current = null;
@@ -820,10 +852,10 @@ export function KnowledgeBacklinksPanel({
                   {next !== null
                     ? m.knowledge_backlinks_sparse({}, options)
                     : !target
-                      ? navigation.cursor === null
+                      ? navigation.trail.page === 1
                         ? m.knowledge_backlinks_live_empty({}, options)
                         : m.knowledge_backlinks_live_end({}, options)
-                      : navigation.cursor === null
+                      : navigation.trail.page === 1
                         ? m.knowledge_backlinks_empty({}, options)
                         : m.knowledge_backlinks_end({}, options)}
                 </p>

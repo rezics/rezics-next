@@ -1,3 +1,4 @@
+import { expiredKnowledgePosition } from './continuation-error';
 import type { KernelClient } from '@rezics/client';
 import { parseKnowledgeHistoryCursor } from './history';
 import { isKnowledgeId, type KnowledgePrivateAddress } from './private-knowledge';
@@ -92,10 +93,9 @@ function admitItem(value: unknown): Backlink | null {
   };
 }
 
-function failure(status: number, cursor: string | null): KnowledgeBacklinksRead {
+function failure(status: number): KnowledgeBacklinksRead {
   if (status === 401 || status === 403) return { state: 'denied', status };
   if (status === 404) return { state: 'not-found', status };
-  if (status === 409 || (status === 400 && cursor !== null)) return { state: 'stale', status };
   return { state: 'unavailable', status: status >= 400 && status <= 599 ? status : 502 };
 }
 
@@ -118,14 +118,13 @@ export function admitKnowledgeBacklinks(
     value.items.length > KNOWLEDGE_BACKLINKS_LIMIT ||
     !(value.next === null || (text(value.next, 4096) && value.next !== request.cursor))
   )
-    return failure(502, request.cursor);
+    return failure(502);
 
   const items: Backlink[] = [];
   const seen = new Set<string>();
   for (const input of value.items) {
     const item = admitItem(input);
-    if (!item || seen.has(item.documentId) || (request.scope === 'live' && item.copiedFromTarget))
-      return failure(502, request.cursor);
+    if (!item || seen.has(item.documentId) || (request.scope === 'live' && item.copiedFromTarget)) return failure(502);
     seen.add(item.documentId);
     items.push(item);
   }
@@ -158,6 +157,11 @@ export async function readKnowledgeBacklinks(
       headers: { authorization: input.authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
-  if (!result.response || result.error || result.status !== 200) return failure(result.status, request.cursor);
+  if (!result.response || result.error || result.status !== 200) {
+    const { status } = result;
+    if (!result.response?.headers.has('Retry-After') && expiredKnowledgePosition(status, result.error, request.cursor))
+      return { state: 'stale', status };
+    return failure(status);
+  }
   return admitKnowledgeBacklinks(result.data, input, request);
 }

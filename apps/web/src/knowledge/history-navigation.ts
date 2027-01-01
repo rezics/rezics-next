@@ -2,7 +2,7 @@ import type { KnowledgeActivation } from './navigation-activation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 
 /** Coordinates only. Admitted metadata and comparison bodies stay in the mounted panel. */
-export type KnowledgeHistoryNavigation = Readonly<{ cursor: string | null; trail: PageTrail }>;
+export type KnowledgeHistoryNavigation = Readonly<{ cursor: string | null; trail: PageTrail; backward?: true }>;
 
 const CURSOR_WINDOW = 20;
 
@@ -23,7 +23,11 @@ export function knowledgeHistoryPages(
     offered,
     onSelect(target: string | undefined, movement: PageMove, trigger: HTMLButtonElement, keyboard: boolean) {
       select(
-        { cursor: target ?? null, trail: advanceTrail(trail, current, target, movement, CURSOR_WINDOW) },
+        {
+          cursor: target ?? null,
+          trail: advanceTrail(trail, current, target, movement, CURSOR_WINDOW),
+          ...(movement !== 'next' && { backward: true as const }),
+        },
         { trigger, keyboard },
       );
     },

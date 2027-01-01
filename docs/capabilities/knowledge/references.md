@@ -141,9 +141,9 @@ private save and shows its opening, which may differ from your draft or have cha
 copy tied to a particular version, use that version’s **Backlinks** even when it is the latest save.
 See [which survey follows the timetable](../../research/product-visits/liveuses.md).
 
-Both searches read one window at a time. Filters apply to the displayed page. Use **More** even after
-an empty window if offered. If the source changed, select its reference again after refresh. Restart
-a stale search to read the new saved page. A fresh search also catches links added behind the cursor.
+Both searches show one page at a time. Filters apply to the displayed page. The search can skip
+empty windows within four reads, including one automatic restart of a stale continuation. If the source
+changes, select its reference again after refresh. A fresh search also catches later additions behind the cursor.
 
 ### Backlinks to a saved revision
 
@@ -157,7 +157,7 @@ a page name and checking which claims still depend on an older passage.
 The page follows the native continuation even when its current window has no visible matches. An empty final
 continuation ends the search without discounting earlier matches. Previous rereads an earlier page using a bounded
 history of cursors. It retains no prior results. At the limit the author can start over. Retry preserves
-the exact request and a stale continuation requires a restart. The source editor checks its own permissions when opened.
+the exact failed request. A second stale response requires a deliberate restart. The source editor checks its own permissions when opened.
 
 Open **Backlinks** on several saved revisions to compare their sources in the list. Each row waits for
 **Find backlinks** and keeps its own source notebook, filters and page. Changing notebooks or closing a row clears

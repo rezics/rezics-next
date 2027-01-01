@@ -159,10 +159,13 @@ requests, the current request and native continuation. A writer can return to th
 position. The pager omits intervening positions once their addresses expire. The parent editor retains the draft and
 uncertain save intent throughout history actions.
 
-Each explicit traversal or Retry performs one read through `history.ts`. A numbered choice reads its retained cursor or
-uses the admitted continuation to reach the next page, including on sparse pages. Only a successful read commits its
-coordinates. Failure conceals the former page. A temporary failure offers the same request again. On a later
-page the writer can also go to the first history page. A stale request allows only the first page.
+A request for history, backlinks or the source notebook can follow empty positions through
+[one group of four serial reads](history-turn.ts). Only a successful result enters the page trail.
+Skip an empty forward page without adding a number. A previous position must not bounce forward.
+Failure conceals the former page. Retry uses the failing address, even after an empty page.
+A stale continuation can restart once in the same group under the same account, scope and target.
+A second rejection, a rejected first page or an exhausted allowance leaves recovery with the reader.
+A first-page action remains available after a failed later read.
 Oldest previous coordinates are dropped to keep at most twenty prior entries and twenty
 opaque cursors in total, each with the existing 4096-character admission cap. No previous page bodies are cached.
 
@@ -219,9 +222,9 @@ choosing the newest revision would answer a different question.
 
 A saved history row lets the owner find current saved documents that cite or copy that exact revision. Start with
 the current notebook or explicitly select one from the existing owned notebook inventory. The saved row supplies the
-revision ID and immutable digest. One explicit action reads at most twenty matches from the native operation. A sparse
-page still offers the next position. Failed reads can retry the same cursor. A stale search restarts with the same
-target and notebook.
+revision ID and immutable digest. A group stops at the first page containing matches, at most twenty.
+Only an unfinished empty group or another page after visible matches needs a further traversal.
+Changing notebooks remains a separate decision.
 
 Several saved rows can stay open together. Expanding a row reads nothing. **Find backlinks** starts a search for that
 row alone. Each row keeps its own source notebook, filters, results, request and cursor. Closing one discards its
@@ -229,7 +232,7 @@ search and ignores late results without moving focus out of another row. Replaci
 closing history or changing owner, access, document or locale clears all these searches. The draft stays in the editor.
 
 In [IndependentBacklinks](../stories/content/knowledge/knowledge-history.stories.tsx#IndependentBacklinks), filter the
-earlier revision by source title. Continue past an empty source page on the newer revision. Check that the title
+earlier revision by source title. Find the newer revision's source beyond its empty first page without any extra action. Check that the title
 filter survives and that closing the earlier search leaves the newer result in place.
 
 Each result shows the reference role or copy provenance and identifies the matched saved source revision in its details.

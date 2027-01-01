@@ -107,7 +107,8 @@ test('backlinks admit the exact observed digest and source and reject substitute
 test('backlinks distinguish access loss, concealed targets, stale continuations and transient failure', async () => {
   let status = 503;
   const client = createKernelClient('https://kernel.test', {
-    fetch: (async () => Response.json({}, { status })) as typeof fetch,
+    fetch: (async () =>
+      Response.json({ code: status === 400 ? 'invalid_cursor' : 'stale_cursor' }, { status })) as typeof fetch,
   });
   const input = { ...targetAddress, authorization: 'Bearer owner', request: { ...expected, cursor: dto.next } };
   for (const [next, state] of [

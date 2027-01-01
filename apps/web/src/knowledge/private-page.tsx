@@ -366,14 +366,16 @@ function operationSourceId(operations: KnowledgePrivateOperations): number {
 
 const nativeOperations: KnowledgePrivateOperations = {
   backlinks: {
-    read(address, request, expected) {
+    read(address, request, expected, signal) {
       return readKnowledgeBacklinksVisit({
+        signal,
         data: { address, request, expected },
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });
     },
-    readNotebooks(cursor, expected) {
+    readNotebooks(cursor, expected, signal) {
       return readKnowledgeNavigationVisit({
+        signal,
         data: { request: { kind: 'owned', ...(cursor === null ? {} : { cursor }) }, expected },
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });
@@ -409,8 +411,9 @@ const nativeOperations: KnowledgePrivateOperations = {
     },
   },
   history: {
-    read(address, cursor, expected) {
+    read(address, cursor, expected, signal) {
       return readKnowledgeHistoryVisit({
+        signal,
         data: { address, cursor, expected },
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });

@@ -89,6 +89,15 @@ test('HTTP boundary rejects malformed addresses, oversized pages and misaddresse
   expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { ...root, cursor: 'expired' })).toEqual({
     state: 'changed',
   });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { kind: 'owned', cursor: 'expired' })).toEqual({
+    state: 'changed',
+  });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_request' }, { kind: 'owned', cursor: 'expired' })).toEqual({
+    state: 'unavailable',
+  });
+  expect(admitKnowledgeNavigationPage(409, { code: 'media_unavailable' }, { ...root, cursor: 'current' })).toEqual({
+    state: 'unavailable',
+  });
   expect(admitKnowledgeNavigationPage(403, {}, root)).toEqual({ state: 'denied' });
 });
 

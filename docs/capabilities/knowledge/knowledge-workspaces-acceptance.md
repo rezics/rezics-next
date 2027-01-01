@@ -136,16 +136,16 @@ Each scenario includes native API observations first, then the browser where use
 ### Concurrency, identity and recovery
 
 From the private editor, open History and choose an older exact revision. In another owned notebook, find its
-current citation and copy, then open a result in the ordinary source editor. Continue a sparse page and retry an
-unavailable page with its original cursor. Check that another account and trashed source documents cannot
+current citation and copy, then open a result in the ordinary source editor. Reach the first visible row past an
+empty page automatically and retry an unavailable page with its original cursor. Check that another account and trashed source documents cannot
 disclose results. [Native backlink scenario](../../../services/kernel/test/content/knowledge-backlinks.test.ts) ·
 [Mounted history](../../../apps/web/tests/knowledge-history.test.tsx) · [Generated-client wire](../../../apps/web/tests/knowledge-backlinks-wire.test.ts)
 
 1. Two editors of A's account save from the same head. At most one stale-basis update commits; the other draft stays
    recoverable with comparison and retry. The interface never calls this automatic real-time merge.
-   Open history from the private editor without losing draft or publication selection. Each explicit action reads
-   one limit-20 metadata page; preserve native ordering and exact opaque continuations, including sparse pages.
-   Retry repeats the attempted cursor; changed cursors require explicit restart. Select two saved IDs, compare the
+   Open history from the private editor without losing draft or publication selection. Each traversal can read
+   up to four limit-20 metadata pages. Preserve order and exact addresses. Stop on the first visible result.
+   Retry repeats the failed address. A rejected continuation can restart once in that allowance. Select two saved IDs, compare the
    exact oriented pair once, and return with the draft intact and focus on its surviving initiating control.
    After a stale save, explicitly read the current head and compare it with the saved base beside the labeled local
    draft. Comparison does not adopt or save; only explicit head adoption enables a deliberate new save. Retire all

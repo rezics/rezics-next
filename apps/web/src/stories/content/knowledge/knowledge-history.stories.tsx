@@ -490,16 +490,15 @@ const historyPage = (page: number) => ({
     name.endsWith(m.knowledge_history_heading()) && name.split(' · ').includes(m.library_window_number({ page })),
 });
 
+export const EmptyHistoryWindow: Story = { args: { scenario: 'Sparse' } };
+export const BacklinkWindows: Story = { args: { scenario: 'Backlinks' } };
 export const Sparse: Story = {
   args: { scenario: 'Sparse' },
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
-    await expect(await canvas.findByText(m.knowledge_history_sparse())).toBeVisible();
-    await expect(canvas.getByRole('button', historyPage(2))).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', historyPage(2)));
     await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
-    await userEvent.click(canvas.getByRole('button', historyPage(1)));
-    await expect(await canvas.findByText(m.knowledge_history_sparse())).toBeVisible();
+    await expect(canvas.queryByRole('button', historyPage(2))).toBeNull();
+    await expect(canvas.queryByText(m.knowledge_history_sparse())).toBeNull();
   },
 };
 export const Unavailable: Story = {
@@ -684,9 +683,6 @@ export const IndependentBacklinks: Story = {
     await userEvent.click(await control(secondTitle));
     const revised = sources(secondTitle);
     await userEvent.click(revised.getByRole('button', { name: m.knowledge_backlinks_search() }));
-    await userEvent.click(
-      await revised.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
-    );
     const result = await revised.findByRole('link', { name: revisedSource });
     await expect(result).toBeVisible();
     await expect(filter).toHaveValue('Workshop');

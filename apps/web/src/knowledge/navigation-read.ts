@@ -1,3 +1,4 @@
+import { expiredKnowledgePosition } from './continuation-error';
 import type { KernelClient } from '@rezics/client';
 import { isKnowledgeId } from './private-knowledge';
 
@@ -74,13 +75,7 @@ export function admitKnowledgeNavigationPage(
   request: KnowledgeNavigationRequest,
 ): KnowledgeNavigationResult {
   if (status === 401 || status === 403) return { state: 'denied' };
-  if (
-    status === 409 ||
-    (status === 400 &&
-      request.cursor !== undefined &&
-      (request.kind === 'outline' || request.subjectId !== undefined)) ||
-    (status === 404 && request.kind === 'outline')
-  )
+  if (expiredKnowledgePosition(status, value, request.cursor) || (status === 404 && request.kind === 'outline'))
     return { state: 'changed' };
   if (status !== 200 || !record(value) || !cursor(value.next)) return { state: 'unavailable' };
   if (request.kind === 'owned') {
@@ -209,5 +204,7 @@ export async function readKnowledgeNavigation(
             ...(request.parentPlacementId === null ? {} : { parentPlacementId: request.parentPlacementId }),
           },
         });
-  return admitKnowledgeNavigationPage(result.status, result.data, request);
+  if ((result.status === 400 || result.status === 409) && result.response?.headers.has('Retry-After'))
+    return { state: 'unavailable' };
+  return admitKnowledgeNavigationPage(result.status, result.error ?? result.data, request);
 }

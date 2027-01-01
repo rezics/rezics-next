@@ -1,4 +1,5 @@
 import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
+import { readHistoryWindow } from './history-turn';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ResourceDetails } from '../resource-details';
@@ -21,6 +22,7 @@ import {
   type KnowledgeHistoryComparison,
   type KnowledgeHistoryFailure,
   type KnowledgeHistoryOperations,
+  type KnowledgeHistoryRead,
   type KnowledgeHistoryPage,
   type KnowledgeHistoryPair,
   type KnowledgeHistoryRevision,
@@ -66,7 +68,7 @@ function RevisionBacklinks({
   );
 }
 
-/** Editor-owned lifetime: no router navigation, query cache, persistence or automatic reads. */
+/** The open editor owns this disclosure, its reads and all comparison selections. */
 export function KnowledgeHistoryPanel({
   address,
   binding,
@@ -112,6 +114,7 @@ export function KnowledgeHistoryPanel({
   const live = useRef(false);
   const sequence = useRef(0);
   const busy = useRef(false);
+  const pageRead = useRef<AbortController | null>(null);
   const backlinksTrigger = useRef<HTMLButtonElement>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const conflictTrigger = useRef<HTMLButtonElement>(null);
@@ -143,6 +146,7 @@ export function KnowledgeHistoryPanel({
     live.current = true;
     return () => {
       live.current = false;
+      pageRead.current?.abort();
       sequence.current++;
       focus.cancel();
       focusTarget.current = null;
@@ -185,6 +189,7 @@ export function KnowledgeHistoryPanel({
   }
   function invalidate() {
     sequence.current++;
+    pageRead.current?.abort();
     busy.current = false;
     setPending(false);
     focus.cancel();
@@ -230,24 +235,40 @@ export function KnowledgeHistoryPanel({
     setPair(null);
     setAttempt(request);
     setPageState('preparing');
+    const controller = new AbortController();
+    pageRead.current = controller;
     try {
-      const result = await operations.read(address, request.cursor, expected);
-      if (!current(ticket)) return;
+      const turn = await readHistoryWindow<KnowledgeHistoryRead>({
+        request,
+        signal: controller.signal,
+        current: () => current(ticket),
+        read: (cursor, signal) => operations.read(address, cursor, expected, signal),
+        describe: (result) =>
+          result.state === 'ready'
+            ? { empty: !result.page.revisions.length, next: result.page.next }
+            : result.state === 'stale'
+              ? 'stale'
+              : 'stop',
+        unavailable: { state: 'unavailable' },
+      });
+      if (!turn || !current(ticket)) return;
+      request = turn.request;
+      const result = turn.value;
       if (result.state === 'ready') {
         const base = result.page.revisions.find((row) => row.revisionId === workingRevisionId);
-        if (base || !request.cursor) setWorkingRow(base ?? null);
-        setPage(result.page);
-        setNavigation(retainKnowledgeHistoryNavigation(request, result.page.next));
+        if (base || request.trail.page === 1) setWorkingRow(base ?? null);
+        const page = turn.cycle ? { ...result.page, next: null } : result.page;
+        setPage(page);
+        setNavigation(retainKnowledgeHistoryNavigation(request, page.next));
         setAttempt(null);
         setPageState('ready');
       } else {
+        setAttempt(request);
         setPageState(result.state);
         refused(result);
       }
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      if (current(ticket)) setPageState('unavailable');
     } finally {
+      if (pageRead.current === controller) pageRead.current = null;
       if (current(ticket)) {
         busy.current = false;
         setPending(false);
@@ -903,7 +924,7 @@ export function KnowledgeHistoryPanel({
             ) : null}
             {page && (
               <div className="flex min-w-0 flex-wrap items-center gap-3">
-                {!navigation.cursor && (
+                {navigation.trail.page === 1 && (
                   <Button
                     type="button"
                     variant="outline"
@@ -920,7 +941,7 @@ export function KnowledgeHistoryPanel({
                   busy={pending || !canRead}
                   {...knowledgeHistoryPages(navigation, page.next, load)}
                 />
-                {navigation.cursor && !navigation.trail.prior.length && (
+                {navigation.trail.page !== 1 && !navigation.trail.prior.length && (
                   <p role="status" className="max-w-prose text-sm text-muted-foreground">
                     {m.knowledge_history_window_edge({}, options)}
                   </p>
