@@ -41,3 +41,11 @@ test('a product block interleaves all seven classes and assigns actors before di
     }
   }
 });
+
+test('dispatch lag loses the scheduled budget even with fast service', async () => {
+  const { arrivalTiming, arrivalCounts } = await import('./arrival-budget.js');
+  expect(arrivalTiming(1000, 10, 3, 1360, 1430)).toEqual({ dispatchDelayMs: 60, serviceMs: 70, arrivalMs: 130 });
+  expect(arrivalCounts(4, 3, 1, 1, 1, 2)).toMatchObject({
+    unissued: 1, unfinished: 1, timedOut: 1, completed: 2, correctPerSecond: 0.5, allCorrect: false,
+  });
+});

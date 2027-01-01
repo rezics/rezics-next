@@ -34,11 +34,16 @@ export function scoreJourneys(rows: readonly Observation[]) {
     [...groups].map(([name, group]) => {
       const correct: number[] = [];
       const elapsed: number[] = [];
+      const dispatch: number[] = [];
+      let timedOut = 0;
       let unissued = 0;
       let unfinished = 0;
       let failed = 0;
       let late = 0;
       for (const row of group) {
+        if (row.dispatchedMs !== null) dispatch.push(row.dispatchedMs - row.dueMs);
+        if (row.error === 'timeout' || row.error === 'HTTP 503 deadline_exceeded' ||
+            row.error === 'HTTP 408' || row.error === 'HTTP 504') timedOut++;
         if (row.dispatchedMs === null) unissued++;
         else if (row.completedMs === null) unfinished++;
         else if (row.error !== undefined) failed++;
@@ -49,12 +54,17 @@ export function scoreJourneys(rows: readonly Observation[]) {
           if (total > row.budgetMs) late++;
         }
       }
+      dispatch.sort((a, b) => a - b);
       correct.sort((a, b) => a - b);
       elapsed.sort((a, b) => a - b);
       return [
         name,
         {
           offered: group.length,
+          dispatched: dispatch.length,
+          completed: dispatch.length - unfinished,
+          timedOut,
+          dispatchDelayMs: percentiles(dispatch, dispatch.length),
           unissued,
           unfinished,
           failed,
