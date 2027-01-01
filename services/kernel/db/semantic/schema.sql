@@ -20732,6 +20732,13 @@ CREATE INDEX subject_source_preparation_cut ON semantic.subject_source_preparati
 
 
 --
+-- Name: subject_type_seek; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX subject_type_seek ON semantic.subject USING btree (md5(type), subject_id);
+
+
+--
 -- Name: term_head_active; Type: INDEX; Schema: semantic; Owner: -
 --
 

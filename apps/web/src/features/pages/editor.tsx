@@ -213,6 +213,7 @@ function editorConfiguration(
   const base = editorConfig(registry, { locale, surface, ...(currentDocument ? { currentDocument } : {}) });
   const components: Record<string, unknown> = {};
   for (const definition of registry.components) {
+    if (definition.type === 'EventTimeline' && surface !== 'zone') continue;
     const baseComponent = (base.components as Record<string, Record<string, unknown>>)[definition.type]!;
     const layout = (layoutComponents as Record<string, ComponentType<RenderProps>>)[definition.type];
     // Keep insertion-time defaults live when installing the canvas renderer.

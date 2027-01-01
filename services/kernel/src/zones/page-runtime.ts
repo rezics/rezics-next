@@ -65,7 +65,13 @@ import {
 } from './membership.ts';
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneReplayPosition } from './union.ts';
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
-import { readZoneNativeList, zoneGameTypeList, zoneGeoTypeList, zoneNativeListCount } from './native-list.ts';
+import {
+  readZoneNativeList,
+  zoneEventTimeline,
+  zoneGameTypeList,
+  zoneGeoTypeList,
+  zoneNativeListCount,
+} from './native-list.ts';
 import {
   readBookClassifications,
   validateBookSelections,
@@ -113,7 +119,7 @@ function configuredPage(saved: SelectedZonePage['document'], selection: ZonePage
     const catalogue =
       works ?? lists.find(({ props }) => props.paged === true) ?? lists.find(({ props }) => discovery.has(props.id));
     const asset = nodes.filter((node) => Object.hasOwn(plan.nodes, node.props.id)).find(isAssetList);
-    if (selection && !catalogue && !selection.asset && !Object.keys(selection.tabs ?? {}).length)
+    if (selection && !catalogue && !selection.asset && !selection.events && !Object.keys(selection.tabs ?? {}).length)
       return invalidSelection();
     return { document, plan, catalogue, works, asset, statistic: zoneStatisticSource(nodes, plan) };
   } catch (error) {
@@ -242,7 +248,7 @@ async function composeZoneNativeListPage(input: {
   route: string;
   document: CompositionDocument;
   plan: PageReadPlan;
-  list: [key: string, descriptor: Extract<CompositionPageRead, { kind: 'search' }>];
+  list: [key: string, descriptor: Extract<CompositionPageRead, { kind: 'search' | 'eventTimeline' }>];
   game?: { filter: FilterDocument; release: NonNullable<Awaited<ReturnType<typeof readRelease>>> };
   languages: readonly string[] | undefined;
   expectedRevision: string | undefined;
@@ -259,6 +265,7 @@ async function composeZoneNativeListPage(input: {
     sources: selected.sources,
     descriptor,
     ...(input.game ? { key: listKey, selection: request.body.selection ?? null } : {}),
+    ...(descriptor.kind === 'eventTimeline' ? { key: listKey, events: request.body.selection?.events ?? {} } : {}),
   });
   const cursor = new URL(request.request.url).searchParams.get('cursor');
   const release = input.game?.release ?? (await readRelease(dependencies.pool, selected.sources.releaseDigest));
@@ -292,6 +299,7 @@ async function composeZoneNativeListPage(input: {
     release,
     descriptor,
     ...(input.game ? { gameFilter: input.game.filter } : {}),
+    ...(request.body.selection?.events ? { events: request.body.selection.events } : {}),
     consumer,
     ...(cursor ? { cursor } : {}),
     ...(geoClusters ? { geoClusters } : {}),
@@ -457,6 +465,22 @@ async function composeZonePage(
     });
   }
   if (route !== null && document && plan && !asset && !catalogue && !Object.values(plan.reads).some(zoneBookRead)) {
+    const timeline = zoneEventTimeline(plan);
+    if (timeline) {
+      if (zoneNativeListCount(plan) !== 1) return zoneUnavailable();
+      return composeZoneNativeListPage({
+        dependencies,
+        request: input,
+        selected,
+        profile: active.digest,
+        route,
+        document,
+        plan,
+        list: timeline,
+        languages,
+        expectedRevision,
+      });
+    }
     const game = await zoneGameTypeList(dependencies, plan, selected.sources);
     if (game)
       return composeZoneNativeListPage({

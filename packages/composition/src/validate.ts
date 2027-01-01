@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import canonicalize from 'canonicalize';
-import { FilterError } from '@rezics/filter';
+import { FilterError, eventCriteriaFor, type EventScope } from '@rezics/filter';
 import { isAssetList } from './asset-discovery.ts';
 import { isListTab, MAX_LIST_GROUPS } from './list-selection.ts';
 import { validateBookEditorial } from './book-editorial.ts';
@@ -305,6 +305,18 @@ function validateProps(
     add(join(pointer, 'discovery'), 'invalid');
   if (component.type === 'BookEditorial') validateBookEditorial(props, pointer, add, page.editorialDays);
   if (component.type === 'BookFeed') page.hasBookFeeds = true;
+  if (component.type === 'EventTimeline' && isRecord(props.scope)) {
+    try {
+      eventCriteriaFor(props.scope as EventScope, {});
+    } catch (error) {
+      if (!(error instanceof FilterError)) throw error;
+      for (const violation of error.errors)
+        add(
+          pointer + violation.pointer.replace(/^\/selection\/events/u, '/scope'),
+          violation.code === 'out_of_range' ? 'limit' : 'invalid',
+        );
+    }
+  }
   if (component.type === 'ListTabs' && Array.isArray(props.children)) {
     if (++page.listGroups > MAX_LIST_GROUPS) add(pointer, 'limit');
     const children = join(pointer, 'children');

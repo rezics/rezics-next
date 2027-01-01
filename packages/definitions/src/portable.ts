@@ -106,14 +106,15 @@ export type RelationDefinition = {
 /** Project these relationships in both graph directions, independently of their editorial slot. */
 export function isProjectedRelation(property: string, relation?: { group?: string }): boolean {
   if (relation?.group === 'classification')
-    return property === 'schema:genre' || property === 'schema:keywords' || property === 'wdt:P106';
+    return ['schema:genre', 'schema:keywords', 'wdt:P106', 'rezics:eventKind', 'wdt:P921'].includes(property);
   return targetGroups.some((group) => group === relation?.group);
 }
 
-/** An application release has one upstream parent. Correcting it replaces the same selection.
+/** A fictional occurrence has one story and progress scale. An application release has one upstream parent.
  * A game compilation has one independently selected link per represented work. */
 export function singleParentSlot(property: string, holder?: string): boolean {
   return (
+    property === 'rezics:storyWork' ||
     property === 'rezics:releaseOfSoftware' ||
     (property === 'schema:exampleOfWork' && holder !== undefined && !isGameReleaseWorkLink(holder, property))
   );

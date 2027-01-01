@@ -3181,6 +3181,9 @@
         "apps/web/src/features/pages/connect-discussions.server.ts",
         "apps/web/src/features/pages/script-release.server.ts",
         "apps/web/src/search/discovery-public-links.ts",
+        "apps/web/src/search/events/timeline.tsx",
+        "apps/web/src/search/events/relation-fields.tsx",
+        "apps/web/src/search/events/page.tsx",
         "apps/web/src/features/pages/subject-community-navigation.ts",
         "apps/web/src/features/pages/forward-credit-return.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
@@ -4885,6 +4888,7 @@
         "apps/web/src/shell/product-navigation.ts",
         "apps/web/src/shell/reviewed-text.ts",
         "apps/web/src/subject/choice-search.ts",
+        "apps/web/src/subject/event-time.ts",
         "apps/web/src/subject/pasted-reference.ts",
         "apps/web/src/subject/step-locator.ts",
         "apps/web/src/books/catalogue/empty-shelf.tsx",
@@ -5926,7 +5930,7 @@
         "@rezics/definitions/rating-target",
         "@rezics/definitions/vndb-work-tag-snapshot"
       ],
-      "allowedDependencies": ["document-schema"],
+      "allowedDependencies": ["calendar-contract", "document-schema"],
       "capabilities": ["definitions"]
     },
     {
@@ -6060,12 +6064,22 @@
       "capabilities": ["document-rendering"]
     },
     {
+      "id": "calendar-contract",
+      "kind": "contract",
+      "owner": "semantic",
+      "paths": ["packages/filter/src/calendar-date.ts"],
+      "publicEntries": ["@rezics/filter/calendar"],
+      "allowedDependencies": [],
+      "capabilities": ["calendar-intervals"]
+    },
+    {
       "id": "filter",
       "kind": "core",
       "owner": "semantic",
       "paths": ["packages/filter/src/**"],
+      "excludes": ["packages/filter/src/calendar-date.ts"],
       "publicEntries": ["@rezics/filter"],
-      "allowedDependencies": [],
+      "allowedDependencies": ["calendar-contract"],
       "capabilities": ["filtering"]
     },
     {
@@ -6165,6 +6179,7 @@
         "@rezics/client/music-library",
         "@rezics/client/subject-choice",
         "@rezics/client/about-search",
+        "@rezics/client/event-search",
         "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
         "@rezics/client/problem",

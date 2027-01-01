@@ -364,6 +364,31 @@ and no live handle remains, restart from the first page. Unfinished positions ex
 after five minutes idle and native cursors after 15 minutes at most. After expiry, eviction,
 denial or a lost session, discard the handle. Reopen without a cursor only under current access.
 
+## Read an event timeline
+
+The Subjects tool `subject_search_events` and [searchEvents](src/event-search.ts) use
+`subject.search` with `representation: 'events-v1'`. Pass `language` and optional `collectionId`
+to the agent, or `languages` and a Collection filter to the SDK.
+
+```ts
+import { searchEvents } from '@rezics/client/event-search';
+
+const page = await searchEvents(client, {
+  languages: ['en'],
+  filter: { collection: { id: collectionId } },
+  events: {
+    axis: 'calendar',
+    range: { gte: '1993', lte: '1995-05' },
+    relations: [{ property: 'wdt:P710', in: [participantId], role: authorRoleId }],
+  },
+});
+```
+
+Pass the same arguments and `cursor: page.next` for a continuation. A preparing page carries no
+results. An empty ready page can have a continuation. Only a null position ends the visit.
+Discard positions when the selection or reader changes. [Event criteria](../filter/README.md#event-timelines)
+describe the separate work clock and inclusive progress gate.
+
 ## Find Subjects by About text
 
 The Subjects agent tool `subject_search_about` and the [typed client](src/about-search.ts)

@@ -112,6 +112,24 @@ yield 200. Unready or impossible/no-progress work yields standard 503 with Retry
 An admitted source-free direct target is concealed 404. The separate mounted Collection GET is a finite summary
 list, not the Zone's UUID Subject union.
 
+## Event timelines
+
+[EventTimeline](../../../../packages/composition/reads.md#event-timelines) uses the existing
+configured page and `zone_sources` gates. [The adapter](event-timeline.ts) calls the
+[Search Event reader](../search/docs/events.md) under the same actor and deadline.
+Search owns order, disclosure, statements, relation checks and pagination.
+
+For saved filters, prepare the Zone membership reader with no mounts. Prove each candidate
+against the disjunction of the current saved predicates, including closing checks. For one
+Collection, pass only the admitted mount to Search for native Library selection and revalidation.
+Never merge the other source family into either result. The broader Zone membership rule still
+applies to direct Subject routes.
+
+Bind the Zone consumer to the revision, route, document, reader profile and selection. Revalidate
+the Zone before publishing a result or continuation. A retained preparation becomes the normal
+Zone `202 {next}`. An unproven source or invalid result withholds the page. Send only the
+[public event window](../../../../docs/capabilities/zones/reading.md#event-timelines) to the reader.
+
 ## Asset discovery
 
 The [configured TypeList contract](../../../../packages/composition/reads.md#asset-discovery)

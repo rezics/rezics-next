@@ -1,5 +1,5 @@
-import type { GeoTypeListRead, PageRead, PageReadPlan, TypeListGeoMatch } from '@rezics/composition';
-import type { FilterDocument } from '@rezics/filter';
+import type { EventTimelineRead, GeoTypeListRead, PageRead, PageReadPlan, TypeListGeoMatch } from '@rezics/composition';
+import type { EventSearchPage, EventSelection, FilterDocument } from '@rezics/filter';
 import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -14,6 +14,7 @@ import {
 } from '../semantic/summaries.ts';
 import { zoneUnavailable, type ZoneSourceDependencies, type ZoneSources } from './membership.ts';
 import { coveredGameList, gameListType } from './game-scope.ts';
+import { readZoneEvents } from './event-timeline.ts';
 
 type SearchList = Extract<PageRead, { kind: 'search' }>;
 
@@ -24,6 +25,10 @@ function isGeoTypeList(read: PageRead): read is GeoTypeListRead {
 /** Find the configured geographic native list without reading any source. */
 export function zoneGeoTypeList(plan: PageReadPlan): [key: string, descriptor: GeoTypeListRead] | undefined {
   for (const [key, read] of Object.entries(plan.reads)) if (isGeoTypeList(read)) return [key, read];
+}
+
+export function zoneEventTimeline(plan: PageReadPlan): [key: string, descriptor: EventTimelineRead] | undefined {
+  for (const [key, read] of Object.entries(plan.reads)) if (read.kind === 'eventTimeline') return [key, read];
 }
 
 export async function zoneGameTypeList(dependencies: ZoneSourceDependencies, plan: PageReadPlan, sources: ZoneSources) {
@@ -39,7 +44,9 @@ export async function zoneGameTypeList(dependencies: ZoneSourceDependencies, pla
 }
 
 export function zoneNativeListCount(plan: PageReadPlan): number {
-  return Object.values(plan.reads).filter((read) => read.kind === 'search' || read.kind === 'members').length;
+  return Object.values(plan.reads).filter(
+    (read) => read.kind === 'search' || read.kind === 'members' || read.kind === 'eventTimeline',
+  ).length;
 }
 
 /** Scope restrictions are a disjunction and the authored TypeList adds a conjunct. */
@@ -62,28 +69,34 @@ type ZoneNativeList = {
   next: string | null;
 };
 
+export type ZoneNativeListInput = {
+  actor: Actor;
+  at: AuthoritativeTime;
+  deadline: number;
+  sources: ZoneSources;
+  release: NonNullable<Awaited<ReturnType<typeof readRelease>>>;
+  descriptor: SearchList | EventTimelineRead;
+  events?: EventSelection;
+  gameFilter?: FilterDocument;
+  consumer: string;
+  cursor?: string;
+  geoClusters?: GeoScopedClusterRequest;
+  languages?: readonly string[];
+  revalidate(sources?: SummarySources): Promise<void>;
+};
+
 /** Search owns matching, page completeness and continuation. The consumer binds its otherwise
  * identical selection to this Zone, revision, route, profile and descriptor. */
 export async function readZoneNativeList(
   dependencies: ZoneSourceDependencies,
-  input: {
-    actor: Actor;
-    at: AuthoritativeTime;
-    deadline: number;
-    sources: ZoneSources;
-    release: NonNullable<Awaited<ReturnType<typeof readRelease>>>;
-    descriptor: SearchList;
-    gameFilter?: FilterDocument;
-    consumer: string;
-    cursor?: string;
-    geoClusters?: GeoScopedClusterRequest;
-    languages?: readonly string[];
-    revalidate(sources?: SummarySources): Promise<void>;
-  },
-): Promise<ZoneNativeList | GeoClusterPage | { status: 'preparing'; next: string }> {
+  input: ZoneNativeListInput,
+): Promise<
+  ZoneNativeList | GeoClusterPage | Extract<EventSearchPage, { state: 'ready' }> | { status: 'preparing'; next: string }
+> {
   const { access, clock, routeKey, search } = dependencies;
   if (!search) return zoneUnavailable();
   const { descriptor, actor, deadline, at, release, languages, cursor, geoClusters } = input;
+  if (descriptor.kind === 'eventTimeline') return readZoneEvents(dependencies, input, descriptor, input.events ?? {});
   const geographic = isGeoTypeList(descriptor);
   if (!geographic && (geoClusters || !input.gameFilter)) return zoneUnavailable();
   const request = {

@@ -211,7 +211,7 @@ const editorServer = {
       delayedPreview = undefined;
       return pending.promise;
     }
-    return { kind: 'preparing', retryAfter: '1', ownerObservation: observation };
+    return { kind: 'preparing', route: data.route, cursor: 'next', retryAfter: '1', ownerObservation: observation };
   },
   readMountChoices: async ({ data }: OwnedReadArgs<ReadChoicesData>) => {
     editorChoices.push(data);
@@ -787,7 +787,7 @@ test('ZoneEditorSession ignores delayed results after error, removal, replacemen
         else if (phase === 'preview')
           previewing.resolve(
             resultKind === 'success'
-              ? { kind: 'preparing', retryAfter: '1', ownerObservation: capture.observation }
+              ? { kind: 'preparing', route: '', cursor: 'next', retryAfter: '1', ownerObservation: capture.observation }
               : failure,
           );
         else
@@ -1455,7 +1455,9 @@ for (const phase of ['write', 'retry-read', 'preview', 'choices', 'read'] as con
           writing.resolve(result === 'success' ? { kind: 'ready', value: fixtureZone(), ownerObservation } : failure);
         else if (phase === 'preview')
           previewing.resolve(
-            result === 'success' ? { kind: 'preparing', retryAfter: 'private-old-delay', ownerObservation } : failure,
+            result === 'success'
+              ? { kind: 'preparing', route: '', cursor: 'old', retryAfter: 'private-old-delay', ownerObservation }
+              : failure,
           );
         else if (phase === 'choices')
           choosing.resolve(
@@ -1884,7 +1886,13 @@ for (const transition of ['route', 'search', 'locale', 'unmount'] as const) {
           } else if (phase === 'preview')
             previewing.resolve(
               result === 'success'
-                ? { kind: 'preparing', retryAfter: 'retired-preview', ownerObservation: observation }
+                ? {
+                    kind: 'preparing',
+                    route: '',
+                    cursor: 'old',
+                    retryAfter: 'retired-preview',
+                    ownerObservation: observation,
+                  }
                 : failure,
             );
           else

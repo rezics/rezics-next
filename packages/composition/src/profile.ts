@@ -5,6 +5,7 @@ import canonicalize from 'canonicalize';
 import type { FilterRelease } from '@rezics/filter';
 import { projectRelatedWorks } from './related-works.ts';
 import { documentFilterValidator } from './filter.ts';
+import { walkNodes } from './reads.ts';
 import type {
   CompositionDocument,
   CompositionRegistry,
@@ -173,6 +174,11 @@ function adopt(registry: CompositionRegistry, document: unknown, pointer: string
     return;
   }
   for (const violation of violations) add(pointer + violation.pointer, violation.code);
+  if (!violations.length) {
+    // Profiles have no Zone sources. A timeline must be owned by a configured route.
+    for (const node of walkNodes(registry, document as CompositionDocument))
+      if (node.type === 'EventTimeline') add(pointer, 'invalid');
+  }
 }
 
 /** The documents of `views`: only the closed view names, `overview` present, each a valid composition. */

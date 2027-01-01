@@ -42,6 +42,37 @@ A localized GET uses empty `sort` for Relevance, `rating` for Top rated and `dis
 Geo radius. [Realm population](rating-population.md) changes the ranking basis independently
 of resource membership. Changing either basis or order starts at the first window.
 
+## Browse events
+
+Open **Event timeline** from Search or Browse by type. [The route](../routes/search_.events.tsx)
+requires Search and advanced Search. It uses the same [reader](events/timeline.tsx) as
+[configured Zones](../../../../docs/capabilities/zones/configuration.md#add-an-event-timeline).
+Only the standalone view can change its source. The authority and sort contract are in
+[Kernel Search](../../../../services/kernel/src/search/docs/events.md).
+
+| Visit | Visible result |
+| --- | --- |
+| `/en/search/events?year=-300&estimates=1` | Events overlapping 300 BCE, including approximate dates. |
+| `/en/search/events?century=17` | Recorded dates overlapping 1601 through 1700. |
+| `/en/search/events?from=1993&to=1995-05` | Dates and spans touching any part of that interval. Leave either bound open. |
+| `/en/search/events?work=<id>&through=19&order=reveal` | One Work through episode 19 in first-disclosure order. Use a real Subject ID. |
+
+The [address](events/address.ts) uses historical years. There is no displayed year zero.
+[Date controls](events/bounds.ts) translate 1 BCE to the Search year `0000` and 300 BCE to
+`-0299`. Plain text is literal. Mixed axes, conflicting periods, duplicate choices and invalid IDs
+stop the read. Resetting the filters preserves the selected source, progress and order.
+Opening a different Work starts at the first unit. Lowering progress clears names and text from
+the previous cut. Full Subject pages and external sources may contain spoilers.
+
+Use **Timeline settings** to select a Collection, Work or editorial Context. **Related subjects**
+offers predicates from the active release and approved Context terms. Choose a participant and
+optionally a role together. In a Zone or story, suggestions come only from the page's visible
+relations. A linked name narrows the timeline and the title opens the Subject.
+
+A preparation receipt can advance up to four times in one Web request. Continue a pending
+visit from its receipt. Restart an expired cursor with the same criteria. Reopen the exact
+result on return only after the current reader has received a fresh page.
+
 ## Choose the owner
 
 | Change | Start here |

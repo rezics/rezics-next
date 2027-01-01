@@ -28,6 +28,7 @@ preserves the same meaning for every existing user of the term.
 | What is missing? | Where to change it |
 | --- | --- |
 | A value, credit, classification or citation about one Subject | [Statements and evidence](docs/evidence.md) and the [catalogue editor](../../docs/capabilities/catalogue/create.md) |
+| An occurrence on a historical or fictional timeline | [Events, dates and disclosure](docs/events.md) |
 | A place, role or relationship that already has a term | [Shared terms, direction and qualifiers](docs/relations.md). Check the target range and exact holder before adding a slot to another Type. |
 | A distinct work, edition, part, release or file | [Works and versions](docs/works.md) and [software, assets and distribution](docs/software.md). Reuse the Type if only the instance is new. |
 | An ordered set of members, such as tracks or chapters | [Choose a collection stream](docs/authoring.md#choose-a-collection-stream) on the existing Type. |

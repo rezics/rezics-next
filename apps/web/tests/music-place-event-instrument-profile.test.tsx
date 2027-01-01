@@ -221,7 +221,7 @@ test('every music window admits its native Context before reading Subject or rel
 test('released music context reads source-bearing partial event time and the exact instrument credit', async () => {
   expect(musicContextKind(bundledRelease, 'schema:Place')).toBe('place');
   expect(musicContextKind(bundledRelease, 'schema:MusicVenue')).toBe('place');
-  expect(musicContextKind(bundledRelease, 'schema:Event')).toBe('event');
+  expect(musicContextKind(bundledRelease, 'schema:Event')).toBe('unsupported');
   expect(musicContextKind(bundledRelease, 'schema:MusicEvent')).toBe('event');
   expect(musicContextKind(bundledRelease, 'schema:AdministrativeArea')).toBe('area');
   expect(musicContextKind(bundledRelease, 'wd:Q34379')).toBe('instrument');

@@ -135,6 +135,29 @@ language, a translated title and a credit qualifier cannot establish that match.
    `subject_inspect`. Restart an expired visit from the last completed checkpoint. If that
    position lost its binding, have the owner review the gap before taking a new baseline.
 
+### Trace events and cite dates
+
+Use `subject_search_events` for a timeline. For example, set
+`events` to `{"axis":"calendar","range":{"gte":"1993","lte":"1995-05"}}`.
+Both endpoints include their full precision. For BCE convert historical numbers to astronomical
+years, so 300 BCE is `-0299`. Report only the precision the source supplies. If the reader wants
+estimates in a bounded window set `includeApproximate` and mark them in the answer.
+
+Use `collectionId` for a curated list. Set `events.contextId` for a particular editorial Context.
+Resolve relation IDs before filtering. Each entry in `events.relations` must hold. For example
+`{"property":"wdt:P710","in":["<person UUID>"],"role":"<role UUID>"}` requires a role on that
+participant's own statement. For a topic use `wdt:P921` and add
+`concept: { scheme: "<scheme UUID>", includeChildren: true }` only for a verified scheme.
+
+For fictional events confirm the work and completed episode, chapter or part. Use
+`{"axis":"story","work":"<work UUID>","through":18,"order":"chronology"}` or `order: "reveal"`.
+Keep the same cut when following links. Unrestricted Subject pages and external references can
+contain spoilers. Do not infer a year from the publication date.
+
+Repeat with unchanged arguments and `next` as `cursor` through preparation and sparse pages.
+Stop at `next: null`. If access or a cursor fails, retain the criteria and explain the gap.
+Check each claim against the cited statement or source before presenting it as established.
+
 ### Find a scene or an open recording
 
 Use `subject_search_about` for descriptive phrases in selected About articles. Add
@@ -472,7 +495,31 @@ Call `subject_create_review` with that shape. Use the real name's language and a
 use `subject_search` with the same label as `text`, the same language and `matches.nextCursor`.
 A failed search leaves discovery unresolved. If an existing Subject fits, use its ID and stop.
 
-Show the proposed identity and any close matches. With explicit permission for this creation and the
+Include up to 16 cited initial assertions in `identity.facts` using the suggestion shape below.
+For a fictional Event, include its story work and disclosure point in the initial review so the new
+entry is never shown as undated history. Verify the work ID, release order and source before use.
+
+```json
+{
+  "identity": {
+    "typeId": "schema:Event",
+    "language": "en",
+    "label": "The return",
+    "facts": [{
+      "propertyId": "rezics:storyWork",
+      "value": "<work>",
+      "qualifiers": [
+        { "propertyId": "rezics:revealAt", "value": { "amount": "+19", "unit": "1" } },
+        { "propertyId": "rezics:storyPosition", "value": { "amount": "+7", "unit": "1" } }
+      ],
+      "sourceUrl": "https://example.org/episodes/19"
+    }]
+  }
+}
+```
+
+Show the proposed identity, initial facts, their linked targets and any close matches.
+With explicit permission for this creation and the
 host's publish grant, call `subject_create` with the unchanged `identity`, returned `reviewSha256`,
 `duplicatesReviewed: true`, `permissionConfirmed: true` and a fresh UUID `key`. Review again if the
 fields change. Inspect the returned ID directly. If the read is unavailable, retain the receipt.

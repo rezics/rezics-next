@@ -11,7 +11,7 @@ types:
   schema:AdministrativeArea: '行政区'
   schema:City: '城市'
   schema:Country: '国家'
-  schema:Event: '活动'
+  schema:Event: '事件'
 properties:
   rezics:spinOffOf: '外传原作'
   wdt:P361: 所属实体
@@ -21,7 +21,7 @@ properties:
   rezics:culturalImpact: '文化影响'
   wdt:P840: '故事发生地'
   wdt:P166: '所获奖项'
-  wdt:P585: '获奖日期'
+  wdt:P585: "发生时间"
   rezics:editorialNote: '编者注'
   schema:citation: '引用作品'
   schema:pagination: '引用页码'
@@ -94,7 +94,7 @@ properties:
   wdt:P725: '配音演员'
   schema:contributor: '创作作品或主题贡献者'
   wdt:P1932: '客体表述为'
-  wdt:P3831: '客体的角色'
+  wdt:P3831: "角色"
   wdt:P453: '人物角色'
   schema:character: '登场角色'
   wdt:P179: '系列'
@@ -185,7 +185,7 @@ propertyDescriptions:
   rezics:culturalImpact: '根据资料介绍各界反响及后续影响，并注明出处。'
   wdt:P840: '故事发生的真实或虚构地点。'
   wdt:P166: '本条目所指对象获得的奖项。已知获奖日期时请一并填写。'
-  wdt:P585: '按来源记载的精度填写获奖日期。'
+  wdt:P585: "按来源记载的精度填写事件发生的时间。"
   rezics:editorialNote: '用一种语言补充说明条目的细节，并附上支持这段说明的资料。'
   schema:citation: '所引用的作品或版本。个别事实的依据请放在该事实的参考资料中。'
   schema:pagination: '指定版本中的单页或页码范围，例如 38–39。'
@@ -254,7 +254,7 @@ propertyDescriptions:
   wdt:P725: '署名的配音者，可用角色限定词指出所配角色。'
   schema:contributor: '担任其他工作的署名个人或组织；具体职务用详细角色概念说明。'
   wdt:P1932: '来源中称呼陈述对象的原文写法，例如演职员表上的署名。'
-  wdt:P3831: '具体工作人员职务或登场身份的概念，不是自由填写的署名文本。'
+  wdt:P3831: "指明具体职务、登场身份或事件参与者身份的概念。"
   wdt:P453: '这次演出或配音所饰演的角色。'
   schema:character: '在此作品中登场的角色，可限定其身份、署名、剧透、篇章、年龄和参考文献。'
   wdt:P3629: '该登场陈述上的年龄，以非负年数（wd:Q577）记录；来源整体年龄不是此限定。'

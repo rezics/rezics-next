@@ -70,6 +70,7 @@ export type Preview =
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
   | {
       kind: 'preparing';
+      route?: string;
       cursor?: string;
       guestCursor?: string;
       retryAfter: string;
@@ -108,7 +109,10 @@ export function narrowsVisibility(current: Visibility, selected: Visibility | un
 
 /** Navigation is derived from sorted configured routes; it has no second editable store. */
 export function configurationErrors(draft: ZoneConfigureInput, filters: ReadonlySet<string>): CompositionViolation[] {
-  const errors = validateZoneConfiguration(platformRegistry, draft.configuration, { filters });
+  const errors = validateZoneConfiguration(platformRegistry, draft.configuration, {
+    filters,
+    mountCount: draft.mounts.length,
+  });
   if (draft.mounts.length > 16 || new Set(draft.mounts).size !== draft.mounts.length)
     errors.push({ pointer: '/mounts', code: 'limit' });
   return errors;
@@ -562,6 +566,12 @@ export class ZoneEditorSession {
     const saved = this.previewBasis();
     const page = saved?.configuration.pages.find((item) => item.route === route);
     if (!saved || !page || (previous && (previous !== this.state.preview || !previewProgress(previous)))) return;
+    if (previous?.kind === 'preparing' && previous.route !== undefined && previous.route !== route) return;
+    if (
+      previous?.kind === 'ready' &&
+      (previous.value.template.scope !== 'route' || previous.value.template.key !== route)
+    )
+      return;
     const controller = new AbortController();
     this.activeRead = controller;
     const guestChecks = new Map(this.state.guestChecks);

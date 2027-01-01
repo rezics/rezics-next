@@ -531,7 +531,12 @@ export async function selectedFollowsEdge(
 }
 
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
-type SelectedSlotView = SlotView & { basis: Candidate[] | Adoption | null; selection?: 'inherit' | 'replace' };
+type SelectedSlotView = SlotView & {
+  occupied?: true;
+  omitted?: true;
+  basis: Candidate[] | Adoption | null;
+  selection?: 'inherit' | 'replace';
+};
 
 type GlobalHeadRows = Awaited<ReturnType<typeof readGlobalHeads.run>>;
 type SlotAddresses = ReturnType<typeof globalSlotAddresses>;
@@ -665,6 +670,17 @@ export async function effectiveGlobalSlotFactsBatch(
   return selectedSlotFactsBatch(tx, slots, { kind: 'effective', prepared });
 }
 
+export function effectiveContextSlotFactsBatch(
+  tx: CommandTransaction,
+  subject: string,
+  slots: readonly GlobalSlot[],
+  context: string,
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+) {
+  if (slots.some((slot) => slot.subject !== subject)) throw new Error('Context slot batch spans holders');
+  return selectedSlotFactsBatch(tx, slots, { kind: 'effective', overlay: { subject, context, defaults } });
+}
+
 type DisplayOverlay = {
   subject: string;
   context: string;
@@ -672,7 +688,7 @@ type DisplayOverlay = {
 };
 
 /** Reject inherited candidates before visibility. A hidden survivor is distinct from rejecting every candidate. */
-async function filterInheritedDisplay(
+async function filterInheritedSelections(
   tx: CommandTransaction,
   overlay: DisplayOverlay,
   inherited: SlotAddresses,
@@ -702,10 +718,12 @@ async function filterInheritedDisplay(
 async function selectedSlotFactsBatch(
   tx: CommandTransaction,
   slots: readonly GlobalSlot[],
-  read: { kind: 'display'; overlay?: DisplayOverlay } | { kind: 'effective'; prepared: ListPageHeads | undefined },
+  read:
+    | { kind: 'display'; overlay?: DisplayOverlay }
+    | { kind: 'effective'; prepared?: ListPageHeads | undefined; overlay?: DisplayOverlay },
 ) {
   const prepared = read.kind === 'effective' ? read.prepared : undefined;
-  const overlay = read.kind === 'display' ? read.overlay : undefined;
+  const overlay = read.overlay;
   const views: SelectedSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
   for (let offset = 0; offset < slots.length; offset += 256) {
     const same =
@@ -739,6 +757,8 @@ async function selectedSlotFactsBatch(
     for (const head of heads) {
       const address = addresses[head.idx - offset]!;
       const mode = 'mode' in head ? head.mode : 'inherit';
+      if (head.operation !== null && read.kind === 'effective' && singleParentSlot(slots[head.idx]!.property))
+        views[head.idx]!.occupied = true;
       if (mode === 'suppress') {
         views[head.idx]!.resolution = 'suppressed';
         continue;
@@ -751,7 +771,7 @@ async function selectedSlotFactsBatch(
       }
       const adoption = head.adoption as Adoption | null;
       views[head.idx]!.basis = adoption;
-      if (read.kind === 'display' && mode === 'inherit') expanded.push(address);
+      if ((read.kind === 'display' || overlay) && mode === 'inherit') expanded.push(address);
       if (adoption?.mode === 'replace') {
         for (const [ordinal, entry] of adoption.selection.entries())
           candidates.push({ ...address, ordinal, candidate_id: entry.candidate, rank: entry.rank });
@@ -783,7 +803,7 @@ async function selectedSlotFactsBatch(
         );
       }
     }
-    if (expanded.length) {
+    if (read.kind === 'display' && expanded.length) {
       const remaining = expanded.flatMap((address) => {
         const { facts, basis } = views[address.idx]!;
         const limit = 32 - facts.length;
@@ -799,8 +819,8 @@ async function selectedSlotFactsBatch(
         for (const row of rejected)
           views[row.idx]!.facts.push(candidateFact(slots[row.idx]!.property, row as Candidate, 'deprecated'));
       }
-      if (overlay) await filterInheritedDisplay(tx, overlay, expanded, views);
     }
+    if (overlay && expanded.length) await filterInheritedSelections(tx, overlay, expanded, views);
     const entries = addresses.flatMap(({ idx, route, subject_id }) =>
       views[idx]!.facts.map((fact) => ({ route, subject_id, candidate_id: fact.statement_id! })),
     );
@@ -810,7 +830,11 @@ async function selectedSlotFactsBatch(
     }
     for (const { idx, subject_id } of addresses) {
       const view = views[idx]!;
-      if (hidden.size) view.facts = view.facts.filter((fact) => !hidden.has(`${subject_id}\n${fact.statement_id}`));
+      if (hidden.size) {
+        const count = view.facts.length;
+        view.facts = view.facts.filter((fact) => !hidden.has(`${subject_id}\n${fact.statement_id}`));
+        if (read.kind === 'effective' && view.facts.length !== count) view.omitted = true;
+      }
       await collectSemanticRecordFacts(tx, subject_id, view.facts);
     }
   }

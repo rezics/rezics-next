@@ -25,6 +25,7 @@ Context, review query, literary review preview, thread sort, node continuation o
 | `account`                                              | `GET /v1/accounts?handle=…` for the public identity of the page account.                                                                                                    |
 | `accountThreads`, `accountPosts`, `accountCollections` | `GET /v1/accounts/{id}/threads`, `/posts` or `/collections` with the configured limit. Threads select discussion or review. Collections use BASIC.                          |
 | `bookFeed`, `bookEditorial`                            | Zone page reads with [list tabs and Work filters](#list-tabs-and-work-filters).                                                                                             |
+| `eventTimeline`                                        | Zone page read with a fixed source and [calendar or story scope](#event-timelines).                                                                                         |
 
 Use the [Web continuation rules](../../apps/web/src/features/pages/lists.md#composed-member-continuation)
 for member identity and completion. Retain original statuses, opaque cursors and independent failure
@@ -66,6 +67,21 @@ Keep the configured type, predicate and ordering. AND the exact terms and one gr
 with the fixed predicate. The ranges within that group combine with OR in display order.
 Each range consumes one of the 32 leaves, including the mandatory type in the total.
 The caller must still enforce the current definition release and source access. See [Books discovery](../../docs/capabilities/catalogue/book-discovery-queries.md#a-bounded-native-page).
+
+### Event timelines
+
+Only a configured Zone can execute the [EventTimeline descriptor](src/event-timeline.ts).
+It occupies the page's only native list position, including inside structural slots. The
+descriptor contains `kind: "eventTimeline"`, `source`, `scope` and `limit` (1–20). Charge
+the requested limit. `source: "scope"` requires one or more saved filters. The alternative
+`"collection"` requires exactly one Zone mount. The descriptor carries no mount identifiers.
+
+The owner fixes a calendar or a story Work and progress ceiling, an optional Context and
+up to six required relations. Parse only `selection.events` on a timeline. Use
+`eventCriteriaFor(scope, selection)` to combine these constraints, enforce the axis and
+ceiling and validate each relation. Carry text separately in Search. A missing selection
+means the first story unit or an unbounded calendar. See [authoring](../../docs/capabilities/zones/configuration.md#add-an-event-timeline)
+and [continuations](../../docs/capabilities/zones/reading.md#event-timelines).
 
 ### Asset discovery
 

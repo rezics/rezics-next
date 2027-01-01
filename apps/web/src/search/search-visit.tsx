@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
-import { FileText, Music } from 'lucide-react';
+import { CalendarDays, FileText, Music } from 'lucide-react';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -162,6 +162,16 @@ function VisitResults(props: ResultsProps) {
   ] as const;
   const links = !props.readLocation && (
     <>
+      <Exposure operation="subject.facets">
+        <ShellPathLink
+          className="ui-touch-target flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted"
+          path="/search/events"
+          href={'/' + locale + '/search/events'}
+        >
+          <CalendarDays aria-hidden className="size-4 shrink-0" />
+          {m.event_title()}
+        </ShellPathLink>
+      </Exposure>
       <Exposure operation="subject.search_about">
         <ShellPathLink
           className="ui-touch-target flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted"

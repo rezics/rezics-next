@@ -11,7 +11,7 @@ types:
   schema:AdministrativeArea: '行政區'
   schema:City: '城市'
   schema:Country: '國家'
-  schema:Event: '活動'
+  schema:Event: '事件'
 properties:
   rezics:spinOffOf: '外傳原作'
   wdt:P361: 所屬實體
@@ -21,7 +21,7 @@ properties:
   rezics:culturalImpact: '文化影響'
   wdt:P840: '故事發生地'
   wdt:P166: '所獲獎項'
-  wdt:P585: '獲獎日期'
+  wdt:P585: "發生時間"
   rezics:editorialNote: '編者註'
   schema:citation: '引用作品'
   schema:pagination: '引用頁碼'
@@ -94,7 +94,7 @@ properties:
   wdt:P725: '配音員'
   schema:contributor: '創作作品或主題貢獻者'
   wdt:P1932: '客體表述為'
-  wdt:P3831: '客體角色'
+  wdt:P3831: "角色"
   wdt:P453: '人物角色'
   schema:character: '登場角色'
   wdt:P179: '所屬系列'
@@ -173,7 +173,7 @@ propertyDescriptions:
   rezics:culturalImpact: '根據資料介紹各界反響及後續影響，並註明出處。'
   wdt:P840: '故事發生的真實或虛構地點。'
   wdt:P166: '本條目所指對象獲得的獎項。已知獲獎日期時請一併填寫。'
-  wdt:P585: '按來源記載的精度填寫獲獎日期。'
+  wdt:P585: "依來源記載的精度填寫事件發生的時間。"
   rezics:editorialNote: '用一種語言補充說明條目的細節，並附上支持這段說明的資料。'
   schema:citation: '所引用的作品或版本。個別事實的依據請放在該事實的參考資料中。'
   schema:pagination: '指定版本中的單頁或頁碼範圍，例如 38–39。'
@@ -242,7 +242,7 @@ propertyDescriptions:
   wdt:P725: '具署名的配音者，可用角色限定詞指明所飾演的角色。'
   schema:contributor: '從事其他工作的署名個人或組織；以詳細角色概念說明具體職務。'
   wdt:P1932: '來源稱呼陳述對象時的原文寫法，例如演職員表上的署名。'
-  wdt:P3831: '表示具體工作職務或登場身分的概念，而非自由填寫的署名文字。'
+  wdt:P3831: "指明具體職務、登場身分或事件參與者身分的概念。"
   wdt:P453: '這次演出或配音所飾演的角色。'
   schema:character: '在這部作品登場的角色，可限定其身分、署名、劇透、篇章、年齡和參考文獻。'
   wdt:P3629: '該登場陳述上的年齡，以非負年數（wd:Q577）記錄；來源整體年齡不是此限定。'

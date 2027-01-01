@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResponse } from './appearance.ts';
-import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
+import { acceptsEventWindows, isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { validZoneCursor } from './visit.ts';
 
@@ -106,7 +106,8 @@ export async function readZonePage(
       return { kind: 'missing' };
     if (result.status === 200 && result.data) {
       const received = receiveZonePage(result.data);
-      if (!received || received.zone.id !== id) return { kind: 'error', ...windowState };
+      if (!received || received.zone.id !== id || !acceptsEventWindows(received, request.selection?.events, cursor))
+        return { kind: 'error', ...windowState };
       if (
         'route' in request.target
           ? received.subject !== undefined ||

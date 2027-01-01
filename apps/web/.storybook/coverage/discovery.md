@@ -96,6 +96,14 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Web `/books/$id/read`, direct publication selection and resuming an exact member checkpoint | apps/web/src/stories/book/reader/installed-reader.stories.tsx#PublicationSelection, apps/web/src/stories/book/reader/installed-reader.stories.tsx#ContinueReading | `pages-book-installed-reader--publication-selection`, `pages-book-installed-reader--continue-reading` |
 | Web `/knowledge/new`, Subject chooser and signed-out return with the exact Subject | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#ChooseSubject, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedOutHandoff | `pages-knowledge-create-entry--choose-subject`, `pages-knowledge-create-entry--signed-out-handoff` |
 
+### Event timelines
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/search_.events.tsx | Find a date, follow a participant or choose a story Work | member or guest | apps/web/src/stories/discover/search/events.stories.tsx#Calendar |
+| apps/web/src/routes/search_.events.tsx | Change an approved local relation within its Context | member or guest | apps/web/src/stories/discover/search/events.stories.tsx#ResearchProblem |
+| apps/web/src/routes/search_.events.tsx | Compare 1993 through 1995 inside a Collection | member or guest | apps/web/src/stories/discover/search/events.stories.tsx#Collection |
+
 ### Character, people and release searches
 
 | Route | Decision | Viewer | Story |

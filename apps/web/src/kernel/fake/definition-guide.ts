@@ -149,7 +149,11 @@ function recordedTypeDescriptor(typeId: string, url: URL, releaseDigest = defini
     description: description.text || null,
     descriptionLanguage: description.lang,
     definition,
-    properties: Object.fromEntries(definition.properties.map((id) => [id, activeRelease.properties[id]])),
+    properties: Object.fromEntries(
+      definition.properties.flatMap((id) =>
+        [id, ...(activeRelease.properties[id]?.qualifiers ?? [])].map((field) => [field, activeRelease.properties[field]]),
+      ),
+    ),
   };
 }
 

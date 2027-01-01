@@ -145,6 +145,7 @@ export {
   type BookEditorialRead,
 } from './book-editorial.ts';
 export { bookFeedFilter, validateBookFeedSources, type BookFeedProps, type BookFeedRead } from './book-feed.ts';
+export type { EventTimelineRead, EventTimelineProps } from './event-timeline.ts';
 export {
   MAX_BOOK_FILTERS,
   MAX_LIST_GROUPS,

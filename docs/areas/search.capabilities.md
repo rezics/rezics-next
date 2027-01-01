@@ -319,6 +319,12 @@ owner, such as [profile contributions](#profile-contribution-search), has its ow
 These cases require the corresponding grant, route and real owner evidence. Apply the
 [public scope](../products/scope.md#public-systems) before interpreting any passing case as available.
 
+### Follow an event across timelines
+
+Compare [Event Search](../../apps/web/src/stories/discover/search/events.stories.tsx) with
+[the same Events in two Zones](../capabilities/zones/examples.md#compare-the-readers).
+Check date overlap, participant roles, disclosure and return to the selected row.
+
 ### Guest Collection search
 
 Use the full [Subject search POST](../capabilities/search/sources.md#search-within-one-collection) with

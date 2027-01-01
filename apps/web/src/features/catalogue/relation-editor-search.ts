@@ -19,7 +19,7 @@ function bookDetail(subject: PickerPage['subjects'][number], title: string) {
   return note && note !== title ? note : undefined;
 }
 
-type Target = FilterDocument | 'work' | 'publicationBook';
+type Target = FilterDocument | { relationTargets: readonly string[] } | 'work' | 'publicationBook';
 
 /** Native proposal validation still owns targets. A chooser reads only the requested page. */
 async function relationChoices(
@@ -44,8 +44,11 @@ async function relationChoices(
       title,
       ...(detail && { detail }),
       types: [
-        subject.type,
-        ...coverSubject(subject.id, title, subject.summary, subject.type).types.filter((type) => type !== subject.type),
+        ...new Set([
+          subject.type,
+          ...(result.pickerTargets?.[subject.type] ?? []),
+          ...coverSubject(subject.id, title, subject.summary, subject.type).types,
+        ]),
       ],
       typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
       year: hitCalendarDate(subject.facts)?.year ?? null,
@@ -63,7 +66,7 @@ export function relationPicker(locale: string, target?: Target) {
 export function useCatalogueTargetSearch(locale: string) {
   return useMemo(() => {
     const field = (targets?: readonly string[]) =>
-      relationPicker(locale, targets?.length ? { type: { in: [...targets] } } : undefined);
+      relationPicker(locale, targets?.length ? { relationTargets: targets } : undefined);
     return Object.assign(
       (text: string, signal: AbortSignal, targets?: readonly string[]) => field(targets)(text, signal),
       {

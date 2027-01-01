@@ -4,7 +4,11 @@ import {
   BOOK_CHARACTER_BANDS,
   bookCharacterFilter,
   isBookCharacterBand,
+  eventCriteriaFor,
+  parseEventSelection,
   FilterError,
+  type EventScope,
+  type EventSelection,
   type BookCharacterBand,
   type FilterDocument,
 } from '@rezics/filter';
@@ -49,6 +53,7 @@ export type ListSelection = {
   filters?: BookFilter[];
   characterBands?: Record<string, BookCharacterBand[]>;
   asset?: AssetSelection;
+  events?: EventSelection;
 };
 
 export class ListSelectionError extends TypeError {
@@ -89,11 +94,23 @@ export function isBookList(node: unknown): node is BookTypeList {
 export function parseListSelection(value: unknown): ListSelection {
   if (
     !record(value) ||
-    Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters' && key !== 'characterBands' && key !== 'asset')
+    Object.keys(value).some(
+      (key) => key !== 'tabs' && key !== 'filters' && key !== 'characterBands' && key !== 'asset' && key !== 'events',
+    )
   )
     throw new ListSelectionError('selection');
 
   const result: ListSelection = {};
+  if (Object.hasOwn(value, 'events')) {
+    // One timeline consumes the route's only native continuation.
+    if (Object.keys(value).length !== 1) throw new ListSelectionError('selection');
+    try {
+      return { events: parseEventSelection(value.events) };
+    } catch (error) {
+      if (error instanceof FilterError) throw new ListSelectionError('selection');
+      throw error;
+    }
+  }
   if (Object.hasOwn(value, 'asset')) {
     const asset = assetSelection(value.asset);
     if (!asset) throw new ListSelectionError('selection');
@@ -188,7 +205,21 @@ function refine(node: BookTypeList, filters: BookFilter[], bands?: BookCharacter
 
 /** Resolve a request against a validated page. Keep the declarations for rendering and release admission. */
 export function selectListPage(document: CompositionDocument, selection: unknown = {}): CompositionDocument {
-  const { tabs, filters, characterBands, asset } = parseListSelection(selection);
+  const { tabs, filters, characterBands, asset, events } = parseListSelection(selection);
+  if (events) {
+    for (const node of walkNodes(platformRegistry, document)) {
+      if (node.type !== 'EventTimeline') continue;
+      try {
+        // Leave the immutable source and disclosure policy in the disclosed document.
+        eventCriteriaFor(node.props.scope as EventScope, events);
+        return structuredClone(document);
+      } catch (error) {
+        if (error instanceof FilterError) throw new ListSelectionError('selection');
+        throw error;
+      }
+    }
+    throw new ListSelectionError('selection');
+  }
   let resolvedAsset = !asset;
   const groups = new Map(Object.entries(tabs ?? {}));
   const bands = new Map(Object.entries(characterBands ?? {}));

@@ -29,7 +29,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ArrowUp, ExternalLink } from 'lucide-react';
 import { pathManagerHref } from '../../../paths/address';
 import { zoneHeadline, zonePageTitle } from '../../../zones/zone-title';
 import { ShareLinkField } from '../../../media/share-link-field';
@@ -56,6 +56,7 @@ import { guideConflict } from './guide-conflict';
 import { DraftText, GuideConflictReview } from './guide-conflict-review';
 import { guideTarget, isSimpleSite, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
+import { PageTimeline } from './event-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
 import { PagePanels } from './page-panels';
@@ -361,7 +362,9 @@ export function ZoneConfigurationEditor({
   const targetPage = guideTarget(pages);
   const fields = page && simplePageFields(page.document);
   const localized =
-    fields && !fields.plain && (writingLanguage || fields.next || targetPage || fields.heading || fields.body);
+    fields &&
+    !fields.plain &&
+    (writingLanguage || fields.next || targetPage || fields.heading || fields.body || fields.timeline);
   const preferred = draft?.configuration.primaryLanguage;
   const language = localized
     ? (writingLanguage ??
@@ -839,8 +842,10 @@ export function ZoneConfigurationEditor({
   const scopeOptions = loaded.options.scopes;
   const mountOptions = loaded.options.collections;
   // Keep each checkbox in its group until a new saved version arrives. Toggling must preserve focus.
-  const filterIds = saved?.configuration.scope ?? [];
   const available = scopeOptions.kind === 'ready' ? scopeOptions.value.ids : [];
+  const filterIds = [...(saved?.configuration.scope ?? [])];
+  if (fields?.timeline?.props.source === 'scope' && available.includes('event/all') && !filterIds.includes('event/all'))
+    filterIds.push('event/all');
   const otherFilters = available.filter((id) => !filterIds.includes(id));
   function filterLabel(id: string) {
     return scopeOptions.kind === 'ready'
@@ -1257,6 +1262,18 @@ export function ZoneConfigurationEditor({
                   onChange={changeDocument}
                 />
               )}
+              {!simple && !composing && page && fields && (
+                <PageTimeline
+                  key={'timeline:' + page.id}
+                  locale={locale}
+                  document={page.document}
+                  timeline={fields.timeline}
+                  metadata={scopeOptions.kind === 'ready' ? scopeOptions.value.metadata : undefined}
+                  disabled={editDisabled}
+                  draft={draft}
+                  onChange={changeDocument}
+                />
+              )}
               {!composing && page && fields?.next && targetPage && (
                 <p className="text-sm text-muted-foreground wrap-anywhere">
                   {m.zones_guide_link({ path: '/' + targetPage.route })}
@@ -1461,6 +1478,15 @@ export function ZoneConfigurationEditor({
                   >
                     {m.zone_editor_sources()}
                   </h2>
+                  {fields?.timeline && !composing && (
+                    <a
+                      href="#zone-timeline"
+                      className="ui-touch-target inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
+                    >
+                      <ArrowUp className="size-4" aria-hidden />
+                      {m.zone_event_title()}
+                    </a>
+                  )}
                   <fieldset
                     id="zone-scopes"
                     tabIndex={-1}
@@ -1468,7 +1494,7 @@ export function ZoneConfigurationEditor({
                     aria-invalid={invalid('zone-scopes')}
                     aria-describedby={descriptions['zone-scopes']}
                     disabled={editDisabled}
-                    className="space-y-3"
+                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3"
                   >
                     <legend className="font-semibold">{m.zone_editor_scopes()}</legend>
                     {scopeOptions.kind === 'failure' ? <EditorFailure failure={scopeOptions} locale={locale} /> : null}
@@ -1491,7 +1517,7 @@ export function ZoneConfigurationEditor({
                     aria-invalid={invalid('zone-mounts')}
                     aria-describedby={descriptions['zone-mounts']}
                     disabled={editDisabled}
-                    className="space-y-3"
+                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3"
                   >
                     <legend className="font-semibold">{m.zone_editor_mounts()}</legend>
                     {mountOptions.kind === 'failure' ? <EditorFailure failure={mountOptions} locale={locale} /> : null}

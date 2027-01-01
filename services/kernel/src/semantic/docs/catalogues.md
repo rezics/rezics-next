@@ -194,7 +194,9 @@ It returns `{types,next}`. Each Type identifies `typeId`, `releaseDigest`, the s
 when absent). Ordering is exact JavaScript label order followed by exact Type ID.
 `GET /v1/definitionTypes/{typeId}` returns that summary, the immutable released
 `definition`, and its effective `properties` dictionary, including value schemas,
-facets and presentation hints. Unknown exact Types return the ordinary 404.
+facets and presentation hints. Only IDs in `definition.properties` are primary fields.
+The dictionary also includes each direct qualifier definition, so an editor can validate
+its value and target on the same release. Unknown exact Types return the ordinary 404.
 Both operations use the same Global resource, Definitions read action and eligibility
 as `definitions.read_active`; each read checks authority and metadata in one RR snapshot.
 Feed/discovery Kind choices continue using Search's existing directory.
@@ -251,8 +253,10 @@ current or historical roots' directory entries.
   indexed seeks, each examining at most `q` candidate edges, with no catalogue-wide
   filtering or sort. Ordinary short label/ID tuples occupy one edge, so a page
   uses one range seek. Body fill uses at most 20 entry points; the cursor adds one.
-  Exact reads use one entry point and at most 104 property points, independent of
-  total Releases, Types and history. Transferred bodies are at most `(21 + 64)B`
+  A frame reads one entry and at most 104 primary property IDs. An exact descriptor
+  additionally resolves each distinct direct qualifier once in a second key batch on
+  the same immutable Release. The two batches together have at most 4,096 properties
+  from one bounded Release, independent of total Releases, Types and history. Transferred bodies are at most `(21 + 64)B`
   for these conservative composed bounds; summaries contain no property bodies.
 - Native directory continuation: one progress lock, one 65-row member range,
   at most 64 entry upserts and `64 × 8 × L` edge insert attempts, one checkpoint.

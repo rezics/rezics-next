@@ -8,6 +8,7 @@ import type {
 import { PROFILE_ROUTE_MAX_LENGTH, PROFILE_ROUTE_PATTERN } from './profile.ts';
 import { PLAIN_TEXT } from './string-patterns.ts';
 import { validateComposition } from './validate.ts';
+import { walkStructuralContent } from './reads.ts';
 
 import { ZONE_IMAGE_PURPOSES } from './zone-media.ts';
 import { UI_LOCALES, type ZoneLanguage } from './zone-language.ts';
@@ -67,7 +68,7 @@ export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
 export function validateZoneConfiguration(
   registry: CompositionRegistry,
   value: unknown,
-  options: { filters: ReadonlySet<string> },
+  options: { filters: ReadonlySet<string>; mountCount?: number },
 ): CompositionViolation[] {
   return validateZoneEnvelope(registry, value, options, true);
 }
@@ -137,7 +138,7 @@ export function validateZoneStarter(
 function validateZoneEnvelope(
   registry: CompositionRegistry,
   value: unknown,
-  options: { filters: ReadonlySet<string> },
+  options: { filters: ReadonlySet<string>; mountCount?: number },
   saved: boolean,
 ): CompositionViolation[] {
   try {
@@ -163,8 +164,7 @@ function validateZoneEnvelope(
     if (scopeOverLimit) add('/scope', 'limit');
 
     const primary = saved ? value.primaryLanguage : undefined;
-    if (saved && (typeof primary !== 'string' || !LOCALE_KEYS.has(primary)))
-      add('/primaryLanguage', 'invalid');
+    if (saved && (typeof primary !== 'string' || !LOCALE_KEYS.has(primary))) add('/primaryLanguage', 'invalid');
     if (saved && value.headerMode !== undefined && !isZoneHeaderMode(value.headerMode)) add('/headerMode', 'invalid');
     if (saved) {
       for (const field of zoneImageFields) {
@@ -262,6 +262,14 @@ function validateZoneEnvelope(
         for (const violation of documentViolations) {
           const pointer = violation.pointer === '' ? documentPointer : `${documentPointer}${violation.pointer}`;
           add(pointer, violation.code);
+        }
+        if (!documentViolations.length) {
+          const { content } = entry.document as CompositionDocument;
+          for (const { type, props } of walkStructuralContent(registry, content)) {
+            if (type !== 'EventTimeline') continue;
+            if (props.source === 'scope' && (!Array.isArray(scope) || !scope.length)) add('/scope', 'invalid');
+            if (props.source === 'collection' && options.mountCount !== 1) add(documentPointer, 'invalid');
+          }
         }
       }
       if (!hasHome) add('/pages', 'invalid');

@@ -190,7 +190,6 @@ export function SubjectExploreSlot({
       : undefined;
   const music =
     subjectType === 'schema:Place' ||
-    subjectType === 'schema:Event' ||
     subjectType === 'schema:MusicVenue' ||
     subjectType === 'schema:MusicEvent' ||
     subjectType === 'schema:AdministrativeArea' ||

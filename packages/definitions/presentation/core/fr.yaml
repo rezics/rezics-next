@@ -21,7 +21,7 @@ properties:
   rezics:culturalImpact: 'Impact culturel'
   wdt:P840: 'Lieu de l’action'
   wdt:P166: 'Distinction reçue'
-  wdt:P585: 'Date de remise'
+  wdt:P585: "Date de l’événement"
   rezics:editorialNote: 'Note de la rédaction'
   schema:citation: 'Œuvre citée'
   schema:pagination: 'Pages'
@@ -94,7 +94,7 @@ properties:
   wdt:P725: 'comédien ou comédienne de doublage'
   schema:contributor: 'collaborateur ou collaboratrice au travail de création'
   wdt:P1932: 'indiqué comme'
-  wdt:P3831: "rôle de l'objet de la déclaration"
+  wdt:P3831: "Rôle"
   wdt:P453: 'rôle'
   schema:character: 'personnages'
   wdt:P179: 'série'
@@ -185,7 +185,7 @@ propertyDescriptions:
   rezics:culturalImpact: 'Décrivez son accueil et son influence en citant vos sources.'
   wdt:P840: 'Lieu réel ou imaginaire où se déroule le récit.'
   wdt:P166: 'Distinction décernée à ce sujet. Indiquez la date si elle est connue.'
-  wdt:P585: 'Date de remise de la distinction, avec la précision donnée par la source.'
+  wdt:P585: "Date à laquelle l’événement s’est produit, avec la précision donnée par la source."
   rezics:editorialNote: 'Apportez une précision dans une seule langue et indiquez vos sources.'
   schema:citation: 'Œuvre ou édition citée. Pour justifier un fait précis, ajoutez une référence à ce fait.'
   schema:pagination: 'Page ou plage de pages de l’édition citée, par exemple 38–39.'
@@ -254,7 +254,7 @@ propertyDescriptions:
   wdt:P725: 'Un interprète vocal crédité ; le qualificatif de personnage indique le rôle interprété.'
   schema:contributor: 'Une personne ou organisation créditée pour une autre tâche, précisée par un concept de fonction détaillée.'
   wdt:P1932: 'Le libellé exact employé par la source pour nommer l’objet de l’énoncé, par exemple un nom au générique.'
-  wdt:P3831: 'Un concept précisant la fonction dans l’équipe ou le rôle d’une apparition ; pas un nom de crédit en texte libre.'
+  wdt:P3831: "Un concept indiquant une fonction, un rôle à l’écran ou un rôle dans un événement."
   wdt:P453: 'Le personnage incarné ou doublé dans cette prestation.'
   schema:character: 'Un personnage apparaissant dans cette œuvre ; son rôle, son nom crédité, son niveau de divulgâchage, sa partie, son âge et ses références peuvent être précisés.'
   wdt:P3629: 'L’âge du personnage sur cette apparition précise, en quantité non négative d’années (wd:Q577) ; un âge valable pour toute la source n’est pas ce qualificatif.'

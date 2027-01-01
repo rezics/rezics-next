@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, fn, mocked, userEvent, within } from 'storybook/test';
 import type { SubjectRead } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText, planReads, platformRegistry } from '@rezics/composition';
 import { RelationEditor } from '../../../features/catalogue/relation-editor';
 import {
   relationActor,
@@ -61,6 +61,7 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
             id={fixture.id}
             locale={locale}
             {...(scenario === 'translators' && { initialSlot: fixture.slot, initialProperty: fixture.slot.property })}
+            {...(scenario === 'story-event' && { initialProperty: fixture.slot.property, autoOpen: true })}
             {...(scenario === 'game-port' && {
               initialSlot: fixture.slot,
               initialProperty: fixture.slot.property,
@@ -76,13 +77,46 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
               ).flatMap(([id, related]) => {
                 const title = pickText(related.labels, locale).text;
                 return title.toLocaleLowerCase().includes(text.toLocaleLowerCase())
-                  ? [{ id, title, types: related.type ? [related.type] : [], typeLabel: '', cover: null }]
+                  ? [
+                      {
+                        id,
+                        title,
+                        types: related.type
+                          ? [related.type, ...(fixture.release.types[related.type]?.bases ?? [])]
+                          : [],
+                        typeLabel: '',
+                        cover: null,
+                      },
+                    ]
                   : [];
               })
             }
             onSelected={async () => {
               const read = await fixture.client.subjects({ id: fixture.id }).get();
               if (!read.data || read.status !== 200) return;
+              if (scenario === 'story-event') {
+                const subject = read.data.subject;
+                const document = { root: { props: {} }, content: [{ type: 'SubjectHeader', props: { id: 'event' } }] };
+                const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } } as const;
+                const key = planReads(platformRegistry, document, { subject: subject.id, context }).nodes.event!;
+                setReader({
+                  subject: subject.id,
+                  context,
+                  profile: 'event',
+                  template: { scope: 'type', key: subject.type },
+                  views: ['overview'],
+                  document,
+                  catalogue: {
+                    state: 'released',
+                    digest: subject.release,
+                    type: subject.type,
+                    definitions: fixture.release,
+                  },
+                  reads: { [key]: { status: 200, body: read.data } },
+                });
+                onPublicRead?.(read.data);
+                return;
+              }
               const page = structuredClone(recording) as unknown as SubjectPageData;
               for (const value of Object.values(page.reads)) {
                 if (value.body && typeof value.body === 'object' && 'subject' in value.body) value.body = read.data;
@@ -240,6 +274,22 @@ function fixturePropertyLabel(property: string) {
 export const Ready: Story = {
   play: async ({ canvasElement }) => {
     await draft(canvasElement);
+  },
+};
+export const StoryEvent: Story = {
+  args: { scenario: 'story-event' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.relation_edit_existing() }));
+    const progress = view.getByDisplayValue('19');
+    await expect(progress).toHaveAccessibleName(
+      fixturePropertyLabel('rezics:revealAt') + ' ' + m.catalogue_event_required(),
+    );
+    await userEvent.clear(progress);
+    await expect(view.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+    await userEvent.type(progress, '19');
+    await expect(view.getByDisplayValue('02-29')).toBeVisible();
+    await expect(view.getByRole('button', { name: m.relation_propose() })).toBeEnabled();
   },
 };
 export const GamePortCredit: Story = {
@@ -453,7 +503,17 @@ function IndependentRelationStory({
                 Object.entries(fixture.publicRead.related).flatMap(([id, related]) => {
                   const title = pickText(related.labels, locale).text;
                   return title.toLocaleLowerCase().includes(text.toLocaleLowerCase())
-                    ? [{ id, title, types: related.type ? [related.type] : [], typeLabel: '', cover: null }]
+                    ? [
+                        {
+                          id,
+                          title,
+                          types: related.type
+                            ? [related.type, ...(fixture.release.types[related.type]?.bases ?? [])]
+                            : [],
+                          typeLabel: '',
+                          cover: null,
+                        },
+                      ]
                     : [];
                 })
               }

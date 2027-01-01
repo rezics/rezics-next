@@ -54,7 +54,7 @@ test('place, area, event and instrument retain distinct released identity and di
   const place = musicLocationExample('admitted-place');
   expect(musicContextKind(place.release, 'schema:Place')).toBe('place');
   expect(musicContextKind(place.release, 'schema:AdministrativeArea')).toBe('area');
-  expect(musicContextKind(place.release, 'schema:Event')).toBe('event');
+  expect(musicContextKind(place.release, 'schema:Event')).toBe('unsupported');
   expect(musicContextKind(place.release, 'schema:MusicInstrument')).toBe('instrument');
 
   const area = await place.read({ ...place.address, stream: 'out:schema:containedInPlace' });

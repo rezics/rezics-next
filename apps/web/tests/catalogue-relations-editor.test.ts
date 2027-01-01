@@ -58,6 +58,34 @@ test('an edition correction keeps the proposed target on the statement and uses 
   expect(fixture.publicRead.subject.statements[property]?.map((item) => item.id)).toEqual([submitted.candidate]);
 });
 
+test('one Story work head reviews a complete cited assertion and rejects a missing disclosure point', async () => {
+  const fixture = relationFixture('story-event');
+  const { id, slot, draft, transport } = fixture;
+  const submit = () => transport.propose({ id, slot, statement: draft, key: crypto.randomUUID() });
+  draft.qualifiers = draft.qualifiers.filter(({ property }) => property.id !== 'rezics:revealAt');
+  expect((await submit()).ok).toBe(false);
+  expect(fixture.calls.some((call) => call.method === 'POST' && call.path.endsWith('/candidates'))).toBe(false);
+  draft.qualifiers.push({
+    property: { id: 'rezics:revealAt', data_type: 'quantity' },
+    value: { type: 'value', content: { amount: '+20', unit: '1' } },
+  });
+  const submitted = await submit();
+  if (!submitted.ok) throw new Error('Missing story work proposal');
+  const read = await transport.read(slot);
+  if (!read.ok || !read.page?.adoption) throw new Error('Missing the Story work head');
+  expect(read.fields.find((field) => field.id === slot.property)?.singleParent).toBe(true);
+  for (const call of fixture.calls.filter((call) => call.path.endsWith('/candidates') && call.method === 'GET'))
+    expect(call.query).not.toHaveProperty('target');
+  expect((await transport.confirm(confirmation(fixture, submitted.candidate, 'accept', null))).ok).toBe(true);
+  const adopted = await transport.confirm(confirmation(fixture, submitted.candidate, 'adopt', read.page.adoption.head));
+  expect(adopted.ok).toBe(true);
+  expect(fixture.calls.find((call) => call.path.endsWith(':adopt'))?.body).not.toHaveProperty('target');
+  const selected = fixture.publicRead.subject.statements[slot.property]!;
+  expect(selected).toHaveLength(1);
+  expect(selected[0]?.qualifiers).toEqual(draft.qualifiers);
+  expect(selected[0]?.references[0]?.parts).toEqual(draft.references[0]?.parts);
+});
+
 test('classification contribution and review use the released Concept target slot', () => {
   const fixture = relationFixture();
   const target = {

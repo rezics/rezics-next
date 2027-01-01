@@ -50,6 +50,7 @@ REZICS visual language.
 | `ListTabs`           | Localized `title` (120) and `active`, the ID of a direct non-geographic `TypeList` or [eligible `BookFeed`](reads.md#list-tabs-and-work-filters)                                                 | 2–8 `children` |
 | `BookFeed`           | Localized `title` (120), `source` work list ID, `order` and `limit` (1–12)                                                                                                               |                |
 | `BookEditorial`      | `section` and ordered `entries` with stable IDs, target IDs and localized notes                                                                                                          |                |
+| `EventTimeline`      | Optional localized `title` (120), `source` (`scope` or `collection`), fixed [calendar or story scope](reads.md#event-timelines) and `limit` (1–20). Configured Zones only.                    |                |
 | `TypeList`           | Localized `title` (120), 1–8 unique CURIEs in `types`, `sort` (`name`, `collections` or `distance`), `limit` 1–24, optional `geo`, `filter`, localized `statisticLabel` (40) and `paged` |                |
 
 A `Members` source selects `{ kind: 'collection', id }`, `{ kind: 'everything' }` or

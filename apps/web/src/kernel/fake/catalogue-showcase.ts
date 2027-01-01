@@ -149,6 +149,25 @@ export function catalogueSummary(item: Item, cover: CatalogueCover): NonNullable
   };
 }
 
+/** A Zone detail read must resolve the same terms and reference labels as a direct Subject visit. */
+export function catalogueSubjectRead(
+  subject: Item,
+  byId: ReadonlyMap<string, Item>,
+  summary: (item: Item) => NonNullable<SubjectRead['summary']>,
+): SubjectRead {
+  const related: SubjectRead['related'] = {};
+  for (const statements of Object.values(subject.statements))
+    for (const statement of statements) {
+      for (const part of [statement, ...statement.qualifiers]) {
+        related[part.property.id] = { labels: definitions.properties[part.property.id]!.labels };
+        const target =
+          part.value.type === 'value' && typeof part.value.content === 'string' && byId.get(part.value.content);
+        if (target) related[target.id] = { ...summary(target), labels: target.labels };
+      }
+    }
+  return { subject, summary: summary(subject), account: null, related };
+}
+
 /** Use one graph for the composed page, its membership pages and native detail requests. */
 function catalogueRoutes(
   { items, cover, conversation, id, active, listing }: CatalogueShowcase,
@@ -157,26 +176,7 @@ function catalogueRoutes(
   const byId = new Map(items.map((item) => [item.id, item]));
 
   const summary = (item: Item) => catalogueSummary(item, cover(item));
-  function relatedTo(rows: Statement[]) {
-    const related: SubjectRead['related'] = {};
-    for (const statement of rows) {
-      for (const part of [statement, ...statement.qualifiers]) {
-        related[part.property.id] = { labels: definitions.properties[part.property.id]!.labels };
-        const target =
-          part.value.type === 'value' && typeof part.value.content === 'string' && byId.get(part.value.content);
-        if (target) related[target.id] = { ...summary(target), labels: target.labels };
-      }
-    }
-    return related;
-  }
-  function subjectRead(subject: Item): SubjectRead {
-    return {
-      subject,
-      summary: summary(subject),
-      account: null,
-      related: relatedTo(Object.values(subject.statements).flat()),
-    };
-  }
+  const subjectRead = (subject: Item) => catalogueSubjectRead(subject, byId, summary);
   function pageRead(subject: Item) {
     const read = subjectRead(subject);
 
@@ -484,6 +484,22 @@ function catalogueRoutes(
             status: 200,
             ...cataloguePage(subject, request.headers.has('authorization'), target?.view, continuation, stream),
           };
+      },
+    },
+    {
+      method: 'GET',
+      path: /^\/v1\/subjects\/([^/]+)\/knowledgeDocuments$/,
+      story: ({ request, match }) => {
+        if ((active && !active()) || !byId.has(match![1]!)) return;
+        const query = new URL(request.url).searchParams;
+        if (query.size !== 1 || query.get('limit') !== '20') return;
+        return {
+          status: 200,
+          state: 'ready',
+          documents: [],
+          next: null,
+          headers: { 'cache-control': 'private, no-store' },
+        };
       },
     },
     {

@@ -326,6 +326,8 @@ export async function createZoneMembership(
     filter?: FilterDocument;
     pageSize?: number;
     collection?: string;
+    /** A native producer supplies its own bounded ID windows in output order. */
+    batchSavedScopes?: true;
   },
 ) {
   if (input.sources.scopes.length > 16 || input.sources.mounts.length > 16) throw new RangeError('Zone source bound');
@@ -369,14 +371,14 @@ export async function createZoneMembership(
     work.take(native.work(prepared));
     return prepared;
   }
-  async function evaluate(prepared: PreparedSearchScope, id: string, pending?: ZonePending): Promise<ZoneVerdict> {
+  async function evaluateBatch(prepared: PreparedSearchScope, ids: readonly string[], pending?: ZonePending) {
     const native = search(),
       r = work.allowance().remaining;
     if (
       [r.candidateKeys, r.nativePoints, r.witnessKeys, r.nativeRows, r.bytes, r.emptySeeks].some((value) => value < 1)
     )
-      return { value: 'not_proven' };
-    const result = await native.evaluate(prepared, [id], {
+      return;
+    const result = await native.evaluate(prepared, ids, {
       rawKeys: r.candidateKeys,
       native: {
         points: r.nativePoints,
@@ -389,6 +391,11 @@ export async function createZoneMembership(
       ...(pending?.scope ? { progress: pending.scope } : {}),
     });
     work.take(native.work(result));
+    return result;
+  }
+  async function evaluate(prepared: PreparedSearchScope, id: string, pending?: ZonePending): Promise<ZoneVerdict> {
+    const result = await evaluateBatch(prepared, [id], pending);
+    if (!result) return { value: 'not_proven' };
     return {
       value: result.values[0] ?? 'not_proven',
       ...(result.progress
@@ -399,8 +406,15 @@ export async function createZoneMembership(
     };
   }
   function scopeStream(prepared: PreparedSearchScope): ZoneStream {
+    const observe: NonNullable<ZoneStream['observe']> = async (ids, closing) => {
+      if (!ids.length && closing) await work.run((allowance) => search().confirmPublic(prepared, allowance));
+      const result = ids.length ? await evaluateBatch(prepared, ids) : undefined;
+      const matches = new Map(ids.map((id, index) => [id, result?.values[index]]));
+      return async (id) => ({ value: matches.get(id) ?? 'not_proven' });
+    };
     return {
       basis: prepared.basis,
+      ...(input.batchSavedScopes ? { observe } : {}),
       member: (id, pending) => evaluate(prepared, id, pending),
       async prefix(after, quota) {
         const native = search();
@@ -506,7 +520,11 @@ export async function createZoneMembership(
     );
   }
   const catalogue = list && (bookListScopeFilter(ordinary, list) ?? assetListScopeFilter(ordinary, list));
-  if (catalogue) streams.push(scopeStream(await prepareScope(catalogue, input.sources.releaseDigest)));
+  if (input.batchSavedScopes && !list && ordinary.length > 1) {
+    // Evaluate the pinned disjunction once for a whole window, including its closing observation.
+    const filter = { or: ordinary.map((saved) => ({ saved })) };
+    streams.push(scopeStream(await prepareScope(filter, input.sources.releaseDigest)));
+  } else if (catalogue) streams.push(scopeStream(await prepareScope(catalogue, input.sources.releaseDigest)));
   else
     for (const saved of ordinary) {
       if (selected && !game?.genreId) continue;

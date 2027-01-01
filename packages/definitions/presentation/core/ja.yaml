@@ -11,7 +11,7 @@ types:
   schema:AdministrativeArea: '行政区域'
   schema:City: '都市'
   schema:Country: '国'
-  schema:Event: 'イベント'
+  schema:Event: '出来事'
 properties:
   rezics:spinOffOf: 'スピンオフ元'
   wdt:P361: 以下の一部分
@@ -21,7 +21,7 @@ properties:
   rezics:culturalImpact: '文化的影響'
   wdt:P840: '物語の舞台'
   wdt:P166: '受賞歴'
-  wdt:P585: '受賞日'
+  wdt:P585: "発生時期"
   rezics:editorialNote: '編集者注'
   schema:citation: '引用作品'
   schema:pagination: '引用ページ'
@@ -94,7 +94,7 @@ properties:
   wdt:P725: '声優'
   schema:contributor: '作品あるいは主題の貢献者'
   wdt:P1932: '原文表記'
-  wdt:P3831: '当てはまる役割'
+  wdt:P3831: "役割"
   wdt:P453: '配役'
   schema:character: '登場キャラクター'
   wdt:P179: 'シリーズ'
@@ -173,7 +173,7 @@ propertyDescriptions:
   rezics:culturalImpact: 'どのように受け止められ、どんな影響を与えたかを、出典を示して説明します。'
   wdt:P840: '物語の舞台となる実在または架空の場所です。'
   wdt:P166: 'この項目の対象が受けた賞です。判明していれば受賞日も記載します。'
-  wdt:P585: '出典からわかる範囲で記載する受賞の時期です。'
+  wdt:P585: "出典からわかる範囲で出来事の発生時期を記入します。"
   rezics:editorialNote: 'この項目に関する補足説明を一つの言語で記し、出典を添えます。'
   schema:citation: '引用した作品または版です。個別の事実の根拠は、その事実の出典に追加します。'
   schema:pagination: '引用した版のページ番号または範囲です。例 38–39。'
@@ -242,7 +242,7 @@ propertyDescriptions:
   wdt:P725: '声の出演者。演じたキャラクターはキャラクター役の修飾子で示します。'
   schema:contributor: 'その他の仕事でクレジットされた人物または組織。具体的な職務は詳細役割の概念で指定します。'
   wdt:P1932: '出典で文の対象を呼んでいる表記。クレジット名などを原文どおりに記します。'
-  wdt:P3831: '具体的なスタッフの職務や登場時の役割を示す概念。自由記述のクレジット名とは区別します。'
+  wdt:P3831: "具体的な職務、出演時の役柄、出来事での役割を表す概念です。"
   wdt:P453: 'この出演または声の出演で演じたキャラクター。'
   schema:character: 'この作品に登場するキャラクター。役割、クレジット名、ネタバレ度、区間、年齢、典拠を修飾できます。'
   wdt:P3629: 'この登場に限った年齢を0以上の年数（wd:Q577）で示します。出典全体の年齢はこの修飾子ではありません。'

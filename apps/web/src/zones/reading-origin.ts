@@ -37,7 +37,9 @@ function memberId(link: HTMLAnchorElement, visit: ZoneVisit) {
 
 function currentLinks(section: HTMLElement) {
   const selector = section.matches(sectionSelector) ? sectionSelector : listSelector;
-  return [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(
+  // A citation can also point to a member. Return to its visible title, even with the citation closed.
+  const links = section.hasAttribute('data-zone-timeline') ? 'a[href][data-event-subject]' : 'a[href]';
+  return [...section.querySelectorAll<HTMLAnchorElement>(links)].filter(
     (link) =>
       link.tabIndex >= 0 &&
       !link.closest('[hidden], [inert], [aria-disabled="true"], [data-slot=book-interests]') &&
@@ -114,7 +116,10 @@ export function takeListOrigin(root: HTMLElement): ListOrigin | undefined {
     saveReadingEntry(host, 'replace', other);
     if (!isRecord(point) || point.address !== host.location.href) return;
     const { section, row, target, neighbors } = point;
-    const validNeighbors = row === null && Array.isArray(neighbors) && neighbors.length <= 2 &&
+    const validNeighbors =
+      row === null &&
+      Array.isArray(neighbors) &&
+      neighbors.length <= 2 &&
       neighbors.every((id) => typeof id === 'string' && isZoneSubjectId(id));
     if (typeof section === 'string' && (row === null || typeof row === 'string') && typeof target === 'string')
       return { section, row, target, ...(validNeighbors && { neighbors }) };
@@ -157,9 +162,8 @@ export function restoreZoneFocus(
   if (options?.move !== false && (section || subject || origin)) {
     const heading = (scope?.dataset.zoneList ? scope : ordinary)?.querySelector('h2');
     if (heading) heading.tabIndex = -1;
-    const neighbor = missing && origin?.neighbors
-      ? returnedLink(links, origin.neighbors, (item) => memberId(item, visit))
-      : undefined;
+    const neighbor =
+      missing && origin?.neighbors ? returnedLink(links, origin.neighbors, (item) => memberId(item, visit)) : undefined;
     const target = link ?? neighbor ?? heading ?? section ?? root;
     target.focus({ preventScroll: true });
     // A row aligned to the viewport edge can sit behind the phone's fixed navigation.

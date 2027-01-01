@@ -18,6 +18,7 @@ import { TypeListContext } from '../features/pages/type-list-context';
 import type { readingSections } from './reading-layout';
 export { readingSections, zoneReadingLayout } from './reading-layout';
 import { GuideFinder, GuideReading } from './guide-finder';
+import { ZoneEventTimeline } from './event-window';
 import { mountedReadingEntries, type ReadingEntry } from './reading-index';
 import {
   listNode,
@@ -191,6 +192,11 @@ function ListTabs(props: Record<string, unknown>) {
 // Section already supplies a heading ID. A stand-alone Heading needs an anchor of its own.
 export const readingComponents = {
   ListTabs,
+  EventTimeline(props: Record<string, unknown>) {
+    const source = useContext(MixedLists);
+    if (!source) return null;
+    return <ZoneEventTimeline page={source.page} visit={source.visit} node={String(props.id)} title={props.title} />;
+  },
   TypeList(props: Record<string, unknown>) {
     return <ZoneListWindow list={props} />;
   },

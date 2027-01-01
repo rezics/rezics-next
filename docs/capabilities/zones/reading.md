@@ -327,6 +327,39 @@ A [preview](../../../apps/web/src/zones/previews/README.md#navigation) can own a
 The sample encyclopedia links Entries to the directory's unique articles and timeline events. Its guides,
 categories and separate series record stay outside the count.
 
+## Event timelines
+
+On a [configured timeline](configuration.md#add-an-event-timeline), select a calendar interval
+or the last episode, chapter or part you completed. The story order can follow the events or
+their first disclosure. Only events revealed by your selected point are eligible. Suggestions
+come from the visible page. Opening a full Subject, citation or another Zone page can reveal
+additional information. Returning from an Event restores the selection, page and focus.
+
+Call `POST /v1/zones/{id}:readPage` with the configured path and optional `selection.events`.
+For example, include uncertain dates overlapping the seventeenth century.
+
+```json
+{
+  "target": { "route": "timeline" },
+  "selection": {
+    "events": { "range": { "gte": "1601", "lte": "1700" }, "includeApproximate": true, "direction": "asc" }
+  }
+}
+```
+
+For a story, use e.g. `{"through":4,"order":"reveal"}` as the events selection. The default
+progress is one and the default order is `chronology`. Both axes accept `text`, `direction`
+and `relations`. Each relation requires one of the targets in its `in` list. All relation
+conditions apply together, including the owner's. See [Event search](../../../services/kernel/src/search/docs/events.md)
+for date precision, roles and classification. A visitor cannot replace the source, Work,
+Context or axis, exceed the progress ceiling or combine this selection with another list.
+
+Find the timeline read by its node key, for example `reads.r0.body`. A ready `events-v1`
+page includes `events`, `as_of` and `next` (null at the end). A preparing response is
+`202 {next}` without partial results. To continue either, URL-encode `next` as the query
+parameter `cursor` and repeat the same request as the same reader. Start again when changing
+any filter or progress. A missing source or revoked permission cannot fall back to global results.
+
 ## Geographic TypeLists
 
 A configured route can set a shared Search geographic window and order on its TypeList. After current Zone

@@ -2,6 +2,8 @@ import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contra
 import type { RecoveryCut } from './recovery-cut.ts';
 import type {
   CollectionFilter,
+  EventSearchPage,
+  EventSearchRequest,
   DiscoveryFilterDocument,
   FilterDocument,
   FilterRelease,
@@ -154,6 +156,20 @@ export type PublicSearchReadContext = Readonly<{
 
 export type SearchPrincipal = 'anonymous' | `account:${string}`;
 
+/** A Zone may narrow an Event timeline to its saved Scope union. Mounted Collections use Library directly. */
+export type EventSearchContext = Readonly<{
+  deadline: number;
+  scope: LeafOptions;
+  zoneConsumer?: string;
+  eventMembership?: Readonly<{
+    basis: string;
+    match(ids: readonly string[], closing: boolean): Promise<readonly (boolean | 'not_proven')[]>;
+  }>;
+  /** An authenticated Collection owner can request canonical source preparation. */
+  workClient?(): Promise<WorkClient>;
+  authorizeEvents(): Promise<void>;
+}>;
+
 /** A saved Collection page request owned by Library and executed through the installed Search service. */
 export type SavedCatalogueMembersInput = Readonly<{
   actor: AccountActor;
@@ -177,6 +193,13 @@ export type SavedCatalogueMembers = (input: SavedCatalogueMembersInput) => Promi
 
 /** Installed Search API shared by native consumers without coupling them to the factory implementation. */
 export type SearchServiceContract = Readonly<{
+  events?: (
+    principal: SearchPrincipal,
+    request: EventSearchRequest<import('@rezics/search-text').SearchText>,
+    now: number,
+    active: { digest: string; release: FilterRelease; head?: number },
+    context: EventSearchContext,
+  ) => Promise<EventSearchPage>;
   releaseGroups: (
     principal: SearchPrincipal,
     submitted: GroupedReleaseSearchRequest,

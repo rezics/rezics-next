@@ -128,6 +128,11 @@ export function candidateSlotForStatement(
   if (slot && validRelationSlot({ property, ...slot })) return slot;
 }
 
+// A proposed parent needs a target in the editor. All story works still compete for one native head.
+export function editableRelation(id: string, relation?: { group?: string }) {
+  return id === 'rezics:storyWork' ? isProjectedRelation(id, relation) : relationHasTargetSlot(id, relation);
+}
+
 /** A relation draft always identifies a target, including a correction to a single parent. */
 export function relationFields(descriptor: RelationTypeDescriptor, locale: string): RelationField[];
 /** Profile-specific editors still consume their already selected full release. */
@@ -137,7 +142,7 @@ export function relationFields(
   typeOrLocale: string,
   selectedLocale?: string,
 ): RelationField[] {
-  return releasedFields(metadata, typeOrLocale, selectedLocale, relationHasTargetSlot);
+  return releasedFields(metadata, typeOrLocale, selectedLocale, editableRelation);
 }
 
 /** A release's single parent is a graph edge even though its editorial slot has no target key. */
@@ -200,7 +205,7 @@ function completeRelationDescriptor(descriptor: RelationTypeDescriptor, typeId: 
     const property = descriptor.properties[id];
     if (!property || !property.labels || typeof property.labels !== 'object' || !Object.keys(property.labels).length)
       return false;
-    if (relationHasTargetSlot(id, property.relation)) {
+    if (editableRelation(id, property.relation)) {
       if (!Array.isArray(property.qualifiers)) return false;
       for (const qualifier of property.qualifiers) {
         const definition = descriptor.properties[qualifier];
@@ -217,6 +222,8 @@ export function relationSlotMatches(
   field: RelationField,
 ): boolean {
   if (statement.property.id !== slot.property || !validRelationSlot(slot)) return false;
+  if (field.singleParent)
+    return !slot.key && !!slot.target && statement.value.type === 'value' && statement.value.content === slot.target;
   const address = statementRelationSlot(slot.property, field, statement, (id) => uuid.test(id));
   return !!address && address.target === slot.target && address.key === slot.key && address.sameAs === slot.sameAs;
 }

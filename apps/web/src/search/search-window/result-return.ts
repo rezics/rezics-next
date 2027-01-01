@@ -146,7 +146,7 @@ export function captureSearchResultReturn(
   const eligible = anchor.dataset.authorResult
     ? ['/search/realm-author', `/${locale}/search/realm-author`].includes(origin.pathname)
     : isGeneralSearchPath(origin.pathname) ||
-      ['/search/characters', '/search/releases'].some(
+      ['/search/characters', '/search/releases', '/search/events'].some(
         (path) => origin.pathname === path || origin.pathname === `/${locale}${path}`,
       ) ||
       (['/books', `/${locale}/books`].includes(origin.pathname.replace(/\/$/u, '')) &&

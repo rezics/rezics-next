@@ -100,7 +100,7 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
   // Count authored nodes rather than unique reads: two sibling nodes can share one native read.
   const listNodes = Object.entries(plan.nodes).filter(([, key]) => {
     const descriptor = plan.reads[key];
-    return descriptor?.kind === 'search' || descriptor?.kind === 'members';
+    return descriptor?.kind === 'search' || descriptor?.kind === 'members' || descriptor?.kind === 'eventTimeline';
   });
   const readableLists = new Set(listNodes.filter(([, key]) => reads[key]?.status === 200).map(([id]) => id));
   const route = visit.target.kind === 'route' ? visit.target.route : undefined;

@@ -27,6 +27,22 @@ function draft(session: ZoneEditorSession): ZoneConfigureInput {
   return structuredClone(value);
 }
 
+test('retry resumes only the saved preview that returned a preparation cursor', async () => {
+  const fixture = zoneEditorFixture();
+  const session = new ZoneEditorSession(fixture.transport, fixture.initial);
+  fixture.mode.previewStatus = 202;
+  await session.preview('');
+  fixture.mode.previewStatus = 200;
+  await session.preview('');
+  expect(session.snapshot().preview?.kind).toBe('ready');
+  await session.preview('');
+  const cursors = fixture.calls
+    .map(({ url }) => new URL(url))
+    .filter((url) => url.pathname.endsWith(':readPage'))
+    .map((url) => url.searchParams.get('cursor'));
+  expect(cursors).toEqual([null, 'opaque-continuation', null]);
+});
+
 test('plain pages defer choices and expanding settings keeps unsaved text before adding other layouts', async () => {
   const fixture = zoneEditorFixture();
   const local = new ZoneEditorSession(fixture.transport, fixture.initial);

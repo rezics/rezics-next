@@ -3,6 +3,30 @@
 [Choose a catalogue change](../../../../../docs/capabilities/catalogue/catalogue-editing.md) and check the
 [acceptance cases](../../../../../docs/areas/semantic.capabilities.md) for the same Subject and Context.
 
+## Create and correct an Event
+
+Under **Create subject**, choose Event (`schema:Event`) and check for an existing identity.
+Use Music Event for performances needing the music editor. Both appear in Event discovery.
+
+- For history, cite a point or a start with an optional end. Match the source’s year, month
+  or day precision. Enter `-300` for 300 BCE. Mark “around” as approximate. Add numerical
+  margins in the selected unit only when known. Leave an unknown date empty.
+- For fiction, cite the Story work and first completed episode, chapter or part disclosing the
+  event. Record story order separately from disclosure order. You can add a month and day
+  without a year. Time of day requires a day. Keep these qualifiers on the same statement.
+- Choose a released kind, topic, location, work, parent, predecessor or effect. Qualify each
+  participation with its role. A second role needs a separate selection.
+
+Review the draft before creation. Correct dates on the statement. For chronology, edit the
+existing Story work relation to retain its qualifiers and citations. Competing works share one
+review and selection head. Acceptance alone leaves the public selection unchanged.
+
+The [relation picker](relation-editor-search.ts) declares target types. The
+[suggestion adapter](../../search/suggestion-query.ts) expands bases before prefix, pasted and
+paged requests. It returns matched bases even without a cover summary. Unknown or overly broad
+targets stop the search. Writes recheck types and targets. [Agent creation](../../../public/agents/skills/rezics-subjects/SKILL.md)
+uses the same released facts.
+
 ## Returning to a recovered proposal
 
 [My withdrawn proposals](../../routes/my/withdrawn-proposals.tsx) opens from Encyclopedia, the withdrawal

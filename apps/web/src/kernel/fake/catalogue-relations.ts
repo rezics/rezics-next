@@ -1,4 +1,5 @@
 import { createKernelClient, type SubjectRead } from '@rezics/client';
+import { singleParentSlot } from '@rezics/definitions/contract';
 import type { Release } from '@rezics/definitions';
 import {
   readRelationEditor,
@@ -21,6 +22,7 @@ const otherRole = '00000000-0000-8000-8000-000000000103';
 const otherActor = '00000000-0000-8000-8000-000000000104';
 export type RelationScenario =
   | 'ready'
+  | 'story-event'
   | 'translators'
   | 'game-port'
   | 'consent'
@@ -79,6 +81,16 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       relationCounts: {},
     });
   }
+  if (scenario === 'story-event') {
+    Object.assign(publicRead.subject, {
+      type: 'schema:Event',
+      release: definitions.digest,
+      labels: { en: 'The tide gate opens', 'zh-Hans': '潮闸开启' },
+      descriptions: { en: 'An earlier incident revealed in a flashback.' },
+      aliases: {},
+      relationCounts: { 'rezics:storyWork': 1 },
+    });
+  }
   if (work) Object.assign(publicRead, structuredClone(work));
   publicRead.subject.context = candidateContext;
   let descriptor = exactDescriptor(release, publicRead.subject.type, publicRead.subject.release);
@@ -88,9 +100,11 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
   let concealedSubjects: string[] = [];
   const id = publicRead.subject.id;
   const slot: RelationSlot =
-    scenario === 'translators'
-      ? { property: 'schema:translator', target: relationActor }
-      : { property: relationProperty, target: relationActor, key: relationRole };
+    scenario === 'story-event'
+      ? { property: 'rezics:storyWork', target: relationActor }
+      : scenario === 'translators'
+        ? { property: 'schema:translator', target: relationActor }
+        : { property: relationProperty, target: relationActor, key: relationRole };
   const snak = (
     property: string,
     content: string,
@@ -159,6 +173,30 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       ],
     };
   }
+  if (scenario === 'story-event') {
+    publicRead.summary = null;
+    publicRead.related = {
+      [relationActor]: { labels: { en: 'The Lantern Ferry', 'zh-Hans': '灯火渡船' }, type: 'schema:Book' },
+      [otherActor]: { labels: { en: 'The Lantern Ferry series' }, type: 'schema:BookSeries' },
+    };
+    original.property.id = slot.property;
+    original.qualifiers = [
+      {
+        property: { id: 'rezics:revealAt', data_type: 'quantity' },
+        value: { type: 'value', content: { amount: '+19', unit: '1' } },
+      },
+      {
+        property: { id: 'rezics:storyPosition', data_type: 'quantity' },
+        value: { type: 'value', content: { amount: '+7', unit: '1' } },
+      },
+      snak('rezics:storyDate', '02-29', 'string'),
+      snak('rezics:storyPeriod', 'evening', 'string'),
+    ];
+    original.references = [{ hash: 'episode', parts: [snak('schema:url', 'https://example.org/lantern/19', 'url')] }];
+    publicRead.subject.statements = { [slot.property]: [original] };
+    for (const { property } of [original, ...original.qualifiers])
+      publicRead.related[property.id] = { labels: release.properties[property.id]!.labels };
+  }
   const candidate: Candidate = {
     id: '00000000-0000-8000-8000-000000000301',
     source: null,
@@ -171,7 +209,10 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     rank: null,
     statement: { ...structuredClone(original), id: '00000000-0000-8000-8000-000000000301' },
   };
-  const candidates = scenario === 'empty' || scenario === 'translators' || scenario === 'consent' ? [] : [candidate];
+  const candidates =
+    scenario === 'empty' || scenario === 'translators' || scenario === 'consent' || scenario === 'story-event'
+      ? []
+      : [candidate];
   let adoptionHead = 7;
   let revision = 2;
   let adopted = false;
@@ -197,7 +238,7 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       },
     });
   const matches = (item: Candidate['statement'], address: Record<string, unknown>) => {
-    if (item.property.id === 'schema:exampleOfWork' && publicRead.subject.type === 'bf:Instance')
+    if (singleParentSlot(item.property.id, publicRead.subject.type))
       return address.property === item.property.id && !address.target && !address.sameAs;
     const slotKey = release.properties[item.property.id]?.relation?.slotKey;
     const key = item.qualifiers.find((snak) => snak.property.id === slotKey);

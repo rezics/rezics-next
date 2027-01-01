@@ -1,5 +1,17 @@
-import type { BookFilter, CompositionDocument, View, ZoneImage } from '@rezics/composition';
-import { APPEARANCE, UI_LOCALES, VIEWS, isZoneHeaderMode, isZoneRoute, MAX_ZONE_PAGES } from '@rezics/composition';
+import type { BookFilter, CompositionDocument, EventTimelineRead, View, ZoneImage } from '@rezics/composition';
+import { eventCriteriaFor, isEventSearchPage, type EventSelection } from '@rezics/filter';
+import {
+  APPEARANCE,
+  UI_LOCALES,
+  VIEWS,
+  isZoneHeaderMode,
+  isZoneRoute,
+  MAX_ZONE_PAGES,
+  platformRegistry,
+  planReads,
+  validateComposition,
+  walkStructuralContent,
+} from '@rezics/composition';
 import type { ZonePublic } from './appearance.ts';
 import { readListSelection, validZoneCursor } from './visit.ts';
 
@@ -152,6 +164,47 @@ function documentOf(value: unknown): CompositionDocument | undefined {
 }
 
 export type ReceivedRead = { status: number; body: unknown; retryAt?: number };
+
+export function receiveEventWindow(body: unknown, read: EventTimelineRead, selection: EventSelection, cursor?: string) {
+  try {
+    if (
+      isEventSearchPage(body, eventCriteriaFor(read.scope, selection), read.limit, cursor) &&
+      body.state === 'ready' &&
+      (body.next === null || validZoneCursor(body.next))
+    )
+      return body;
+  } catch {
+    // A replaced or incomplete policy must never reveal a broader window.
+  }
+}
+
+/** Reject a mismatched window before either a reader or editor preview crosses the server boundary. */
+export function acceptsEventWindows(page: ReceivedZonePage, selection?: EventSelection, cursor?: string) {
+  const keys = Object.keys(page.reads).filter((key) => {
+    const body = page.reads[key]!.body;
+    return isRecord(body) && body.representation === 'events-v1';
+  });
+  const timeline = [...walkStructuralContent(platformRegistry, page.document.content)].find(
+    (node) => node.type === 'EventTimeline',
+  );
+  if (!timeline) return !selection && !keys.length;
+  if (
+    page.template.scope !== 'route' ||
+    keys.length !== 1 ||
+    validateComposition(platformRegistry, page.document).length
+  )
+    return false;
+  const plan = planReads(platformRegistry, page.document, { subject: null });
+  const key = plan.nodes[timeline.props.id];
+  if (!key || key !== keys[0]) return false;
+  const descriptor = plan.reads[key];
+  const read = page.reads[key];
+  return (
+    descriptor?.kind === 'eventTimeline' &&
+    read?.status === 200 &&
+    !!receiveEventWindow(read.body, descriptor, selection ?? {}, cursor)
+  );
+}
 
 function receiveRead(value: unknown): ReceivedRead | undefined {
   if (!isRecord(value) || typeof value.status !== 'number' || !Number.isInteger(value.status)) return;

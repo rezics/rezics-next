@@ -21,6 +21,8 @@ import { aboutSearchSchemas } from './about-search.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
+import { eventSchemas } from '../event-schema.ts';
+import { admitEventSearch } from '../event-admission.ts';
 import { facetPreviewProblem, facetSchemas, selectFacetPreview, type FacetPreviewResponse } from './facets.ts';
 import { suggestResponse } from './suggest.ts';
 import { prepareQueryShare, unavailableQueryShare } from '../query-share.ts';
@@ -120,6 +122,7 @@ function subjectSearchResponse() {
       DiscoveryKindDirectorySchema(),
       releaseGroupsResponse(),
       releaseChildrenResponse(),
+      eventSchemas().eventSearchPageSchema,
       QueryShareSchema,
     ]);
   });
@@ -443,7 +446,7 @@ export function searchRoutes<App>(
               name: 'Search-Visit',
               required: false,
               description:
-                'For one shared Collection search, generate 32 random bytes as lowercase hex. Send the same value on repeats and every Next. Keep it in this tab. It grants no access.',
+                'For one ordinary shared Collection search, generate 32 random bytes as lowercase hex. Send the same value on repeats and every Next. Keep it in this tab. It grants no access. Event timelines carry their own continuation.',
               schema: { type: 'string', pattern: '^[0-9a-f]{64}$' },
             },
           ],
@@ -473,15 +476,48 @@ export function searchRoutes<App>(
           'x-action': 'subject:read',
           'x-private-response': true,
           description:
-            'Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants. Use filter.saved visual-novel/all for Games with the reviewed genre, visual-novel/releases for Game Releases linked to those Games or visual-novel/before-2000 for linked releases published before 2000. A release list can request properties containing only schema:datePublished. These selectors can return short or empty windows. Follow next until it is null.',
+            'Exact Book, Book Series and Edition searches are public. For Book length, use filter.and with the Book type and a rezics:characterCount quantity range in unit 1. Use one fixed band or a flat OR of distinct bands. The bands start at zero, 100000, 200000, 500000 and 1000000 characters. Omit the first lower and last upper bounds. Use inclusive decimal strings ending one below the next start. Omit sort. Other requests use Search grants. Use filter.saved visual-novel/all for Games with the reviewed genre, visual-novel/releases for Game Releases linked to those Games or visual-novel/before-2000 for linked releases published before 2000. A release list can request properties containing only schema:datePublished. These selectors can return short or empty windows. Follow next until it is null. For an Event timeline set representation to events-v1. Use events.axis calendar for an inclusive overlap range or story with a fixed work and through value. Optionally select events.contextId and one filter.collection.id. Repeat the request with cursor set to next during preparation or to fetch the next chronological page.',
           security: [{ bearerAuth: [] }, {}],
         },
       },
       async ({ body: input, request: httpRequest, authorize, admission, job, actor, set }) => {
+        if (input.representation === 'events-v1') {
+          set.headers['cache-control'] = 'private, no-store';
+          return admission.run('normal', job, async (permit) => {
+            const current = routeAccess();
+            if (!current) throw new ProblemError('semantic_not_ready');
+            const deadline = job.deadline;
+            const authorizeEvents = () =>
+              admitEventSearch(
+                { pool, access: current, clock },
+                { actor, deadline, authorize: (target) => authorize(target, permit) },
+              );
+            await authorizeEvents();
+            checkSearchFields(input);
+            const events = search?.events;
+            if (!events) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+            const active = await activeRelease(pool, undefined, deadline);
+            if (!active) throw new ProblemError('semantic_not_ready');
+            return searchHttpExecute(input, () =>
+              events(searchHttpPrincipal(actor), input, clock().getTime(), active, {
+                deadline,
+                scope: { access: current, actor, deadline, routeKey },
+                authorizeEvents,
+                ...(actor.kind === 'account' && collectionWorkClient && { workClient: collectionWorkClient }),
+              }),
+            );
+          });
+        }
         const bookTopicPreview = actor.kind === 'anonymous' && isBookTopicSample(input);
         const hasSpareCapacity = () =>
           !job.signal?.aborted && admission.waiting === 0 && admission.running.normal < admission.normalConcurrency;
-        const { emptyRecovery: recoveryPreference, facetPreview, ...body }: SearchRequestFields = input;
+        const {
+          emptyRecovery: recoveryPreference,
+          facetPreview,
+          ...body
+        }: Omit<SearchRequestFields, 'representation'> & {
+          representation?: 'discovery-v1' | 'release-groups-v1';
+        } = input;
         const showBookDetails = body.descriptions && !body.properties && !body.prepareShare;
         const characterSearch = hasBookCharacterSearchShape(body);
         const collection = hasCollectionScope(body.filter);

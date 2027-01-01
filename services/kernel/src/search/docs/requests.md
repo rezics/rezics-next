@@ -30,7 +30,7 @@ admits and dispatches requests. Family changes belong in their module. Shared en
 an after dependency on their current owner.
 
 [Search request schemas](../http/search-request.ts) define the SDK and OpenAPI variants for Subject pages, mixed
-Discovery, grouped releases, release children and map clusters. The route validates field syntax at ingress
+Discovery, grouped releases, release children, [Event timelines](events.md) and map clusters. The route validates field syntax at ingress
 and checks the selected mode's fields after its access gate. A release group page takes `cursor`. A child page
 takes `work` and optionally `childCursor`. Sending either child field to a Subject or Discovery search fails.
 

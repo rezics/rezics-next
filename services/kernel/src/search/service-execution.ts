@@ -143,6 +143,7 @@ import { ownSubjectRequest } from './service-request.ts';
 import { readRealmPage } from './realm-rating-page.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
 import { readCollectionSearch } from './collection-search.ts';
+import { readEventSearch } from './event-search.ts';
 import { mandatorySuggestionTypes } from './public-suggestion-input.ts';
 import { prepareSuggestionResource, suggestionCollection, type SuggestionResource } from './suggestion-resource.ts';
 import { readScopedSuggestionPage } from './scoped-suggestion-page.ts';
@@ -169,6 +170,7 @@ import type {
   SearchRequest,
   SearchResult as Result,
   SearchServiceOptions,
+  SearchServiceContract,
 } from './service-contract.ts';
 import type { SearchCursorPlanner } from './service-cursor.ts';
 import type { SearchResultAssembler } from './service-results.ts';
@@ -969,7 +971,49 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   // Library reads saved catalogue members through its injected Search service; this closure is that same service.
   const savedCatalogueMembers: SavedCatalogueMembers = (input) => readSavedCatalogueMembers(service, input);
 
+  const events: NonNullable<SearchServiceContract['events']> = (principal, request, now, active, context) =>
+    executeRequest(context, async (reader) => {
+      if (!reader) throw indexNotReady();
+      return readEventSearch(
+        {
+          pool,
+          client,
+          prefix,
+          cursors,
+          clock,
+          ...(library && { library }),
+          observeRelease: readActiveRelease,
+          identity: () => executedIdentity(reader.deadline, true),
+          index: () =>
+            indexRequest(async () => {
+              const generation = await freshAliasGeneration();
+              const indexUuid = await readSubjectIndexUuid(client, prefix, generation);
+              if (!(await readSubjectMapping(client, prefix, generation)).eventIndex) throw indexNotReady();
+              return { generation, indexUuid };
+            }),
+          async publication(generation) {
+            // A lagging generation cannot supply a gap-free chronological seek. Fall back to
+            // native inventory. A clean frontier still needs the independent privacy closure.
+            const current = await readRecoveryFreshness(
+              pool,
+              subjectConsumer(prefix, generation),
+              subjectIndexName(prefix, generation),
+              reader.deadline,
+            );
+            if (recoveryCut(current)) return current.asOf.toISOString();
+          },
+          runSearch: indexRequest,
+        },
+        principal,
+        request,
+        now,
+        active,
+        reader,
+      );
+    });
+
   const service = {
+    events,
     releaseGroups: groupedReleaseSearch,
     savedCatalogueMembers,
     readEditionTitleCandidates(title: string, deadline: number) {
