@@ -171,6 +171,11 @@ Inspect `ownShare` for the seller's part of the proceeds and `transactions` for 
 
 ## Submit and sign a release
 
+A review with `changes` gives the reason for revision. Read this as plain text. Submit a fresh
+proposal with `--replaces "$PREVIOUS_SUBMISSION"` and a new submission ID. Upload and collect
+consent on that new ID. An approved export has a review time and null changes. It still needs
+separate listing activation on the host.
+
 Use `sales` to read the settlement unit and fee in basis points. Choose a new submission UUIDv4.
 Prepare a private JSON file up to 64 KiB using the [approved offer shape](../../services/kernel/src/commerce/asset-shop-contract.ts).
 The [campaign demo](../../docs/capabilities/economy/asset-shop.md#try-a-creator-submission-and-two-discounts) includes an

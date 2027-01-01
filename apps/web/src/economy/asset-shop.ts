@@ -110,6 +110,7 @@ export const shopProposal = v.pipe(
 const publication = v.variant('kind', [
   v.strictObject({
     kind: v.literal('submit'),
+    replaces: v.optional(submissionId),
     submissionId,
     proposal: shopProposal,
     expectedAssetId: v.pipe(v.string(), v.regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/)),

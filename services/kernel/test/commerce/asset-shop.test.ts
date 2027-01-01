@@ -6,6 +6,7 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAssetShop } from '../../src/composition/asset-shop.ts';
 import { periodEnds } from '../../src/commerce/subscription-period.ts';
 import { readAssetShopConfig } from '../../src/composition/asset-shop.ts';
+import { requestAssetChanges, reviewPage } from '../../src/commerce/asset-review.ts';
 import { prepareStock } from '../../scripts/asset-shop-catalogue.ts';
 import { assetSaleFixture } from '../economy/fixtures/asset-sale-native.ts';
 
@@ -296,6 +297,39 @@ test('partner consent requires the same proposal and upload retries cannot mutat
     code: 'conflict',
   });
   expect((await shop.publish(other(), { kind: 'consent', submissionId, stamp })).ready).toBeTrue();
+  // Other sellers' incomplete submissions can fill an entire operator window.
+  await pool.query(
+    `INSERT INTO commerce.test_asset_submission(book_id,submission_id,owner_id,proposal,stamp,creators,accepted,capacity)
+     SELECT book_id,gen_random_uuid(),gen_random_uuid(),proposal,stamp,ARRAY[]::uuid[],ARRAY[]::uuid[],capacity
+     FROM commerce.test_asset_submission CROSS JOIN generate_series(1,101)
+     WHERE book_id=$1 AND submission_id=$2`,
+    [bookId, submissionId],
+  );
+  const drafts = await reviewPage(pool, bookId, 'incomplete');
+  expect(drafts.submissions).toHaveLength(100);
+  expect((await reviewPage(pool, bookId, 'incomplete', drafts.next)).submissions).toHaveLength(1);
+  const ready = await reviewPage(pool, bookId, 'ready');
+  expect(ready.submissions.map((row) => row.submission_id)).toEqual([submissionId]);
+  await requestAssetChanges(pool, bookId, submissionId, stamp, 'Correct the credit line.');
+  expect((await reviewPage(pool, bookId, 'ready')).submissions).toEqual([]);
+  expect((await shop.submissions(other())).submissions[0]).toMatchObject({
+    ready: false,
+    review: { changes: 'Correct the credit line.' },
+  });
+  await expect(shop.publish(seller(), upload)).rejects.toMatchObject({ code: 'conflict' });
+  const revised = {
+    ...command,
+    submissionId: crypto.randomUUID(),
+    replaces: submissionId,
+    proposal: { ...proposal, title: 'Corrected credits' },
+  };
+  const second = await shop.publish(seller(), revised);
+  expect(second.replaces).toBe(submissionId);
+  expect(second.accepted).toEqual([seller().accountId]);
+  await expect(shop.publish(seller(), { ...revised, submissionId: crypto.randomUUID() })).rejects.toMatchObject({
+    code: 'conflict',
+  });
+  await shop.publish(seller(), { kind: 'withdraw', submissionId: second.submissionId, stamp: second.stamp });
   await shop.publish(seller(), { kind: 'withdraw', submissionId, stamp });
   expect((await shop.submissions(other())).submissions).toEqual([]);
   expect(

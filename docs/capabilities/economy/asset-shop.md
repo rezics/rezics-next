@@ -175,14 +175,26 @@ integer amounts, shares and evidence.
    beneficiary reviews the usage terms, participants, shares, initial price, fee and the primary
    seller's discretion to change pricing. Each collaborator consents to that stamp. A ready draft
    has all bytes and approvals. The operator still verifies the bytes and authority to sell.
-3. From `services/kernel` on the configured development host, list up to 100 recent proposals.
+3. From `services/kernel` on the configured development host, list up to 100 ready proposals by stable submission ID.
    Review the selected ID, creator identities, dependencies, licenses, release and destination.
    Export to a new private path and inspect its contents before enabling it.
 
 ```sh
 bun scripts/asset-shop-review.ts
+bun scripts/asset-shop-review.ts --queue ready --after "$NEXT"
+bun scripts/asset-shop-review.ts --queue incomplete
+bun scripts/asset-shop-review.ts --queue changes
+bun scripts/asset-shop-review.ts --queue approved
+bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --changes "Include the attribution line."
 bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --output "$NEW_STOCK"
 ```
+
+Each queue has its own continuation. Reuse its `next` with the same queue until null.
+Restart the scan for newly eligible IDs. Change requests are visible to all creators. Use one
+short, non-sensitive reason. A reviewed submission cannot receive uploads or change decisions.
+In Wallet, choose **Prepare a revision** on the returned proposal. Verify the carried fields,
+select the files again and collect new consent. A fresh proposal links to its predecessor
+and consumes its own quota. Only one open replacement can refer to a given predecessor.
 
 The exporter verifies all consents, lengths and file digests. It copies the current stock and adds
 one **inactive** offer. Point `KERNEL_TEST_ASSET_SHOP` at the reviewed directory, restart the host

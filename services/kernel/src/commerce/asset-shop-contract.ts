@@ -259,6 +259,7 @@ export function assetShopSchemas() {
         {
           kind: t.Literal('submit'),
           submissionId,
+          replaces: t.Optional(submissionId),
           proposal: approved,
           expectedAssetId: inventorySchema.properties.assetId,
           expectedFeeBps: inventorySchema.properties.feeBps,
@@ -290,6 +291,8 @@ export function assetShopSchemas() {
         files: t.Array(t.Object({ sha256: hash, received: minor }, closed)),
         ready: t.Boolean(),
         withdrawn: t.Boolean(),
+        replaces: t.Optional(submissionId),
+        review: t.Optional(t.Object({ at: t.String(), changes: t.Union([t.String(), t.Null()]) }, closed)),
       },
       closed,
     );

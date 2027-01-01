@@ -78,6 +78,7 @@ async function run() {
       bps: text,
       clear: { type: 'boolean' },
       submission: text,
+      replaces: text,
       subscription: text,
       review: text,
       renewal: text,
@@ -286,7 +287,7 @@ async function run() {
       return result(await shop.submissions.get({ query }));
     }
     case 'submit': {
-      only('submission', 'proposal', 'accept', 'fee', 'asset');
+      only('submission', 'proposal', 'accept', 'fee', 'asset', 'replaces');
       if (!values.accept || !values.proposal)
         throw new ShopError('Review the proposal and creator agreement before using --accept.');
       const submissionId = required(values.submission, draft, 'submission');
@@ -298,7 +299,14 @@ async function run() {
         if (!info.isFile() || info.size > 65536) throw new ShopError('Choose a proposal JSON file up to 64 KiB.');
         const proposal: ShopProposal = JSON.parse(await file.readFile('utf8'));
         return result(
-          await shop.submissions.post({ kind: 'submit', proposal, submissionId, expectedAssetId, expectedFeeBps }),
+          await shop.submissions.post({
+            kind: 'submit',
+            proposal,
+            submissionId,
+            expectedAssetId,
+            expectedFeeBps,
+            ...(values.replaces ? { replaces: required(values.replaces, draft, 'replaces') } : {}),
+          }),
         );
       } finally {
         await file.close();
