@@ -239,8 +239,7 @@ export const SellerLifecycle: Story = {
     await expect(pending.getByText(m.economy_cancelled(), { exact: true })).toBeVisible();
     await expect(pending.getByText(shortenIdentifier(sellerAuctionId))).toBeInTheDocument();
 
-    await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
-    await expect(await canvas.findByText(m.economy_auction_item_released())).toBeVisible();
+    await expect(await canvas.findByText(m.economy_auction_item_released(), {}, { timeout: 7000 })).toBeVisible();
     const released = within(canvas.getByRole('region', { name: m.economy_auction_detail() }));
     await expect(released.getByText(shortenIdentifier(sellerAuctionId))).toBeInTheDocument();
     await expect(released.queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull();
@@ -257,7 +256,7 @@ export const SellerCancellationRejected: Story = {
     docs: {
       description: {
         story:
-          'A valid sealed bid arrives while the seller has an earlier view. The cancellation is rejected. Refreshing shows the same open test-points auction without a cancellation action or private bid details.',
+          'A valid sealed bid arrives while the seller has an earlier view. The cancellation is rejected. The receipt check removes the cancellation action without revealing private bid details.',
       },
     },
   },
@@ -270,9 +269,7 @@ export const SellerCancellationRejected: Story = {
     const cancel = detail.getByRole('button', { name: m.economy_cancel_listing() });
     await expect(cancel).toBeEnabled();
     await userEvent.click(cancel);
-    await expect(await canvas.findByText(m.economy_command_conflict())).toBeVisible();
-
-    await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
+    await expect(await canvas.findByText(m.economy_auction_cancel_conflict())).toBeVisible();
     await waitFor(() => expect(canvas.queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull());
     const current = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
     await expect(current.getByText(shortenIdentifier(sellerAuctionId))).toBeInTheDocument();

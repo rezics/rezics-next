@@ -23,6 +23,7 @@ import {
   readEconomyFundingIntent,
   readEconomyPage,
   readEconomySpotSettlements,
+  readEconomyAuctionStatus,
   readEconomyTradeStatus,
   readEconomyTransferRecipient,
 } from './server';
@@ -440,6 +441,15 @@ export function EconomyCurrent({
       )}
       {data.kind === 'auctions' && destination.kind === 'market' && navigateMarket && (
         <AuctionView
+          readAt={page.dataUpdatedAt}
+          readAuction={
+            page.isFetching || !data.admission.readAuction
+              ? undefined
+              : (auctionId, signal) =>
+                  observeReceipt(signal, () =>
+                    readEconomyAuctionStatus({ data: { subject: observation.subject, locale, auctionId }, signal }),
+                  )
+          }
           key={`${observation.subject}:${href}`}
           data={data.data}
           search={destination.search}

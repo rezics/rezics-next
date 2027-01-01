@@ -9,6 +9,7 @@ import {
   type MarketSearch,
   type WalletSearch,
 } from './address';
+import { auctionStatusOf, type AuctionStatus } from './auction-terms';
 import { tradeTermsDigest, type TradeStatus } from './trade-terms';
 import type { ShopAdmission } from './asset-shop';
 import type { CommandOutcome, EconomyCommand } from './commands';
@@ -383,6 +384,16 @@ async function seller(client: KernelClient, search: MarketSearch, allowed: Econo
 
 async function prediction(client: KernelClient, marketId: string) {
   return resultData(await client.economy.prediction({ marketId }).get({ fetch }));
+}
+
+export async function readAuctionStatus(client: KernelClient, auctionId: string): Promise<AuctionStatus> {
+  try {
+    const auction = resultData(await client.economy.market.auctions({ auctionId }).get({ fetch }));
+    if (auction.auctionId !== auctionId) return { kind: 'changed' };
+    return await auctionStatusOf(auction);
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
 }
 
 async function auctions(client: KernelClient, search: MarketSearch, allowed: EconomyAdmission) {

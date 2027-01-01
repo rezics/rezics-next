@@ -214,6 +214,12 @@ Release losing and unused protection using bounded, replay-safe owner work. Reco
 after a lost response or worker interruption. Participant receipts distinguish the retained decision from completed
 effects and apply current request authorization on each read.
 
+The selected seller or winning bidder follows an existing auction settlement on the [Spot schedule](#spot-orders-and-fills).
+A seller also follows a pending return of the same canceled or unsold item. Check only the selected auction,
+match the original generation, bid, settlement, fees and participant, and advance only their status in the
+detail and matching private receipt. A refused seller cancellation checks once for a withdrawn cancel action.
+No check discovers a new winning amount, updates offers or retries a command.
+
 The internal Market handoff accepts a retained trade in a test book. Item custody keeps an owner-managed
 reservation on the same exclusive item-generation row until authenticated work prepares or releases it. Market
 records the settlement-only trade and its preparation work together. Before handoff, the trusted source retains

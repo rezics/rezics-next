@@ -5,7 +5,7 @@ import { useReceiptStatus } from './receipt-status';
 type Trade = NonNullable<ItemViewData['selected']>;
 export type TradeReader = (tradeId: string, signal: AbortSignal) => Promise<TradeStatus>;
 
-function advances(from: Trade['status'], to: Trade['status']) {
+export function advancesSettlement(from: Trade['status'], to: Trade['status']) {
   if (from === to) return true;
   if (from === 'preparing') return ['committing', 'completed', 'aborting', 'aborted'].includes(to);
   return (from === 'committing' && to === 'completed') || (from === 'aborting' && to === 'aborted');
@@ -27,7 +27,7 @@ export function useTradeStatus(
         if (
           result.kind !== 'current' ||
           result.tradeId !== trade.tradeId ||
-          !advances(trade.status, result.status) ||
+          !advancesSettlement(trade.status, result.status) ||
           result.terms !== (await tradeTermsDigest(trade))
         )
           return null;
@@ -38,7 +38,7 @@ export function useTradeStatus(
   const trades = data.trades.trades.map((row) =>
     row.tradeId === selected.tradeId &&
     recordedTradeTerms(row) === recordedTradeTerms(selected) &&
-    advances(row.status, selected.status)
+    advancesSettlement(row.status, selected.status)
       ? { ...row, status: selected.status }
       : row,
   );

@@ -19,8 +19,12 @@ export function recordedTradeTerms(trade: Trade) {
 }
 
 /** Compare a private receipt without transporting its amounts again. */
-export async function tradeTermsDigest(trade: Trade) {
-  const bytes = new TextEncoder().encode(recordedTradeTerms(trade));
+export function tradeTermsDigest(trade: Trade) {
+  return receiptDigest(recordedTradeTerms(trade));
+}
+
+export async function receiptDigest(terms: string) {
+  const bytes = new TextEncoder().encode(terms);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
