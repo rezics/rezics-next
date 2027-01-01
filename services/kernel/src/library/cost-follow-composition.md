@@ -20,8 +20,11 @@ owns account/action/group and original/current disclosure through its accounting
 engine requests alongside explicit eight-axis translation. Current account state/fence/authentication epoch/scopes
 precede receipt replay; deferred target failure preserves original authorized recovery. Stored originals never move.
 
-Create/refollow/removal bind exact upsert/readback/event. Stored removal reads no target home; absent removal uses
-the ordinary resolver. Unchanged mutation rolls back, emits no receipt/event and reads the current own edge.
+Create, refollow and removal bind the exact upsert, readback and event. Stored removal reads no target home.
+An untyped removal without a stored edge uses the ordinary resolver. A [typed Page removal](cost-follows.md#page-follows)
+without a stored edge acknowledges only the supplied ID, skips target resolution and writes no edge.
+Typed Page requests and guarded removals retain a no-effect receipt on unchanged choices. Other unchanged
+mutations roll back and read the current own edge. None of these no-ops emits an event.
 Membership preserves trusted original account/space/step and implied intent. Explicit negatives survive implied calls.
 
 Private reads retain mounted Authentication admission. First fetch is `min(100,size+1)` with a separate one-row probe

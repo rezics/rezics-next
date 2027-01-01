@@ -15,13 +15,14 @@ function followingTargetKind(follow: MineFollow, destination: FollowingDestinati
     if (destination.category === 'works') return m.subject_works({}, options);
     return m.rwcatfollow_concepts({}, options);
   }
-  return follow.targetType === 'subject'
-    ? m.library_follow_count_context_subject()
-    : follow.targetType === 'collection'
-      ? m.library_following_kind_collection()
-      : follow.targetType === 'zone'
-        ? m.library_following_kind_zone()
-        : m.library_following_kind_realm();
+  const label = {
+    subject: m.library_follow_count_context_subject,
+    collection: m.library_following_kind_collection,
+    zone: m.library_following_kind_zone,
+    realm: m.library_following_kind_realm,
+    page: m.blog_admin_page,
+  }[follow.targetType];
+  return label({}, { locale });
 }
 
 function followingKind(follow: MineFollow, targetKind: string, filter: FollowingKind): string {
@@ -55,7 +56,7 @@ export function prepareFollowing(page: MineFollowingPage, locale: string, filter
               : displayLibraryTitle(target.label, locale);
           const destination = suppliedDestination(follow, label.text, locale);
           const targetKind = followingTargetKind(follow, destination, language);
-          const concealed = follow.targetType === 'realm_category' && !destination;
+          const concealed = (follow.targetType === 'realm_category' || follow.targetType === 'page') && !destination;
           const title = concealed
             ? { text: m.library_subject_unavailable({}, { locale: language }), lang: undefined }
             : label;

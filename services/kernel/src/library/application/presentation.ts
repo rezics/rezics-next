@@ -22,6 +22,7 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
       withholdChangedSource?: boolean;
       nativeFollowTargets?: Readonly<{
         adapters: readonly NativeFollowTargetAdapter[];
+        publicRecords?: boolean;
         actor: LibraryActor;
         deadline: number;
       }>;
@@ -73,6 +74,7 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
           options.nativeFollowTargets!.actor,
           resource.id,
           options.nativeFollowTargets!.deadline,
+          options.nativeFollowTargets!.publicRecords ? 'public-records' : undefined,
         ),
       }),
     );

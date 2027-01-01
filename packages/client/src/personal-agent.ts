@@ -10,7 +10,12 @@ import { calculateJwkThumbprint, decodeJwt } from 'jose';
 import { createPersonalAgentClient, deviceAccess, validPersonalAgentGrant, type DeviceGrant } from './device.ts';
 
 export { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_SCOPES, personalAgentAllows };
-export { personalAgentActions, type PersonalAgentScope } from '@rezics/auth-contract';
+export {
+  personalAgentActions,
+  personalAgentPageCommandAllowed,
+  personalAgentPageQueryAllowed,
+  type PersonalAgentScope,
+} from '@rezics/auth-contract';
 
 /** A dedicated private record with durable compare-and-swap, owned by the trusted host. */
 export type PersonalSessionStore = {
@@ -134,6 +139,11 @@ export async function connectPersonalAgent(
     throw new PersonalSessionError('Choose a printable host name and at least one distinct supported permission.');
   if (input.scopes.includes('agent_feeds:write') && !input.scopes.includes('agent_feeds:read'))
     throw new PersonalSessionError('Changing the sidebar also needs permission to read your current preferences.');
+  if (
+    (input.scopes.includes('agent_blog:publish') || input.scopes.includes('agent_blog:manage')) &&
+    !input.scopes.includes('agent_blog:draft')
+  )
+    throw new PersonalSessionError('Publishing or managing a Blog also requires agent_blog:draft.');
   const { version, value } = read(store);
   if (value !== null) throw new PersonalSessionError('Disconnect the saved host first or choose another session file.');
   const client = createPersonalAgentClient(input.issuer, input.origin, input.fetch, input.timing);

@@ -243,6 +243,11 @@ export const RealmCategories: Story = {
   },
 };
 
+export const PublisherPages: Story = {
+  name: 'Followed Pages with the same name and a withheld Page',
+  render: () => FollowingStory('publisher-pages', '/library/following?kind=page'),
+};
+
 export const NativeZoneInspection: Story = {
   render: () => FollowingStory('native-zone'),
   play: async ({ canvasElement }) => {

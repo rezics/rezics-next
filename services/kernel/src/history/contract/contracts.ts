@@ -312,6 +312,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.edition.unpublished.v1': personal('creator'),
   'com.rezics.content.edition.creator-indexed.v1': personal('creator'),
   'com.rezics.content.conversation.changed.v1': personal('owner'),
+  'com.rezics.content.page.changed.v1': personal('owner', 'actor'),
   'com.rezics.content.benchmark.changed.v1': personal('owner'),
   'com.rezics.content.benchmark.reconciled.v1': nonPersonal,
   'com.rezics.content.knowledge.notebook.created.v1': personal('owner'),

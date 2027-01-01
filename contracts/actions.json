@@ -8,6 +8,7 @@
   ["manuscript:manage_editors",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
   ["manuscript:reorder_chapters",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
   ["manuscript:edit_title",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
+  ["page:read",{"anonymous":true}],
   ["content_favorite:list",{"anonymous":false,"authority":"own-account"}],
   ["content_favorite:manage",{"anonymous":false,"authority":"own-account"}],
   ["post:sell",{"anonymous":false,"x-resource-types":["content.post"]}],

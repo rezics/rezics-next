@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { getBlogLinks } from '../src/blog/bridge';
 import type { SessionEnv } from '../src/session/client';
 import {
   LOGIN_COOKIE,
@@ -258,6 +259,22 @@ test('password recovery resumes only the Website pathname through a new interact
   expect(setCookie(completed, SESSION_COOKIE)).toBeDefined();
   expect(setCookie(completed, RECOVERY_RETURN_COOKIE)).toMatch(/Max-Age=0$/);
   expect(web.sessions.size).toBe(1);
+});
+
+test('signing in from an article returns to the selected reply without carrying an arbitrary fragment', async () => {
+  const web = website();
+  const article = getBlogLinks('ja').entry('018fbadc-231a-7489-8b5c-0001a80f3996', 'reading-diary');
+  const target = article + '#reply-018fbadc-231a-7489-8b5c-0001a80f3997';
+  expect(websiteEntryReturn(article + '#private-handoff')).toBe(article);
+  const login = await web.get(websiteSignInHref(websiteEntryReturn(target)));
+  const params = authorization(login).searchParams;
+  const code = 'article-return';
+  grants.set(code, { challenge: params.get('code_challenge')!, nonce: params.get('nonce')! });
+  const callback = new URLSearchParams({ code, state: params.get('state')! });
+  const completed = await web.get('/auth/callback?' + callback, cookiePair(login, LOGIN_COOKIE));
+  expect(completed.status).toBe(303);
+  expect(completed.headers.get('location')).toBe(target);
+  expect(setCookie(completed, SESSION_COOKIE)).toBeDefined();
 });
 
 test('a product switches accounts on its own origin and returns to its localized document', async () => {

@@ -95,6 +95,7 @@ const destination = t.Object(
       t.Literal('realm'),
       t.Literal('collection'),
       t.Literal('zone'),
+      t.Literal('page'),
       t.Literal('realm_category'),
     ]),
     resourceId: id,

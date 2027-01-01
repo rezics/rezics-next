@@ -102,10 +102,24 @@ controls in place. Search and ordering never issue a read, refill a page, change
 the sources in the Realm reading and encyclopedia review panels. An unsettled removal keeps the search
 field and Clear filters disabled so the reader can still reach recovery.
 
-Inspect an openable row with matching target identity to find its shared sidebar actions, except for Realm
-categories. Favorites and sidebar placement are independent of following and membership. For People
+Inspect an openable row with matching target identity to find its shared sidebar actions, except for Pages and
+Realm categories. Favorites and sidebar placement are independent of following and membership. For People
 and Organizations the action uses the disclosed account kind with the original followed Subject ID.
 Withdrawing Collection access, suspending opening or losing the destination removes the shortcuts.
+
+## Following a Page
+
+Open **Following → Pages** to inspect a publisher. The FULL row links to `/{locale}/pages/{pageId}`
+only when the target and supplied Page destination match the follow. This stays valid when the
+publisher disables its Blog. **Manage Page subscriptions** opens the list of article previews.
+Unfollowing a Page also stops its previews. Following again creates a private follow without
+resuming a subscription.
+
+The visibility editor reads the BASIC edge for the audience and transaction. Public profiles use
+the public records projection, which omits private and unlisted Pages. An owner can still open
+a followed unlisted Page. A withheld Page keeps its private reference and removal action.
+Try the [same-name and unavailable Pages](../../stories/library/following/library-following.stories.tsx)
+in the **PublisherPages** story. Select **Next** to reach After Hours Review on the second page.
 
 ## Reading across Realms
 

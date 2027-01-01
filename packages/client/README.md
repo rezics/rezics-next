@@ -36,6 +36,9 @@ The CLI and MCP expose this projection under `error`. Private details and extens
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
+The [Pages and Blogs client](blog.md) uses the same viewer for a publisher’s desk, article revisions,
+publication, classification, comments and subscriptions. Use an anonymous client for a public build.
+
 Use the [Drive client](src/drive.ts) to resume an upload after verifying the local file, stream a selected
 version or inspect ownership totals. [Drive commands](../../services/kernel/src/content/files/README.md)
 cover storage policy, transfer, review, synchronization and guest downloads.

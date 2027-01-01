@@ -98,7 +98,7 @@ function advice(problem: KernelProblem) {
   }
 }
 
-function agentFailure(failure: KernelFailure) {
+export function agentFailure(failure: KernelFailure) {
   const status = failure.status === null ? '' : ' (HTTP ' + failure.status + ')';
   const now = Date.now();
   const deadline = parseRetryAfterDeadline(failure.retryAfter, now);

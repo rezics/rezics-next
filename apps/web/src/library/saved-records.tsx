@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { getBlogLinks } from '../blog/bridge/links';
 import { useFavoritesReader } from '../favorites/reader';
 import { SavedItem, SavedItemVisual } from '../favorites/saved-item';
 import { savedIdentities } from '../favorites/saved-source';
@@ -22,6 +23,11 @@ type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience
 function savedLink(target: SavedTarget) {
   if ('resourceKind' in target) {
     const locale = getLocale();
+    if (target.resourceKind === 'page')
+      return {
+        href: getBlogLinks(locale).page(target.resourceId),
+        title: m.blog_admin_page() + ' · ' + (target.title || m.subject_value_unlabelled()),
+      };
     return {
       href: `/${locale}/realms/${encodeURIComponent(target.realmId)}?node=${target.category}#realm-${target.category}-heading`,
       title: m.rwcatfollow_name({
@@ -254,7 +260,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           const link = links[index];
           const reference = references[index];
           const item = items[index]!;
-          const category = target && 'resourceKind' in target;
+          const directLink = target && 'resourceKind' in target;
           const identity = identityFor?.(item);
           const title = identity?.label ?? link?.title ?? m.favorites_content_unavailable();
           const name = reference ? title + ' · ' + reference : title;
@@ -270,7 +276,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               data-record-key={key}
               className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3 focus-within:bg-muted/60"
             >
-              {!category ? (
+              {!directLink ? (
                 <SavedItem
                   identity={identity ?? { title: withheld ? title : name, label: name }}
                   target={item.target}
@@ -320,7 +326,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                 <RecordVisibility
                   id={id}
                   title={name}
-                  visual={!category && <SavedItemVisual target={item.target} />}
+                  visual={!directLink && <SavedItemVisual target={item.target} />}
                   detail={recordKindLabel(kind)}
                   value={value}
                   disabled={

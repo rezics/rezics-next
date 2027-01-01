@@ -6,6 +6,7 @@ Changing one relationship should preserve independent choices in the other two.
 | Product or task | Entry and outcome | Decision or limit |
 | --- | --- | --- |
 | [Zones and topic sites](../knowledge/zones.md) | Publish localized pages, curate navigation and link a collection. | [Zone configuration](../../capabilities/zones/configuration.md) controls presentation. [Source reads](../../capabilities/zones/README.md#public-exposure-boundary) need separate admission. |
+| [Pages](pages.md) | Give a person, project or team a publishing identity. Invite contributors and organize releases at `/my/pages`. | Each Page owns its classification, team and audience. See [Spaces](../model.md#spaces) to choose a product. |
 | [Realms](realms.md) | Find a group, join, set rules, review membership and host discussions. | [Community ownership](../../areas/content.md) controls participation. A directory entry grants no membership. |
 | [Posts, questions and discussions](posts.md) | Open `/discussions`, start a thread, quote a reply, ask a question or return to a draft. | [Classification](../../capabilities/community/realm-classification.md) depends on the posting context. |
 | [Interactive Posts](posts.md#read-or-publish-an-interactive-post) | Read the text or run an approved interactive version. Review submissions at `/studio/interactive`. | [Separate invitations](../../../services/kernel/src/access/gates/README.md#interactive-posts) govern reading, execution, authoring and review. |

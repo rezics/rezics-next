@@ -109,6 +109,12 @@ function tasks(locale: Locale) {
       }),
       task('/knowledge/series', m.knowledge_series_title({}, o), Files, { terms: 'published notes series' }),
       task('/drafts', m.own_drafts_title({}, o), FilePenLine),
+      task('/my/pages', m.blog_bridge_desk({}, o), Newspaper, { terms: 'publisher team articles categories' }),
+      task('/my/pages/new', m.blog_bridge_create({}, o), FilePenLine, {
+        search: { blog: '1' },
+        terms: 'publish posts',
+      }),
+      task('/my/pages/new', m.blog_bridge_page({}, o), FileText, { terms: 'publisher' }),
     ],
     reading: [
       task('/books', m.rw_home_books({}, o), BookOpen),

@@ -93,6 +93,12 @@
       "href": "/agents/skills/rezics-studio/SKILL.md"
     },
     {
+      "topic": "blog",
+      "name": "rezics-blog",
+      "description": "Read a publisher’s Page, manage Blog classifications, save a draft, publish an exact revision or review an article comment.",
+      "href": "/agents/skills/rezics-blog/SKILL.md"
+    },
+    {
       "topic": "changes",
       "name": "rezics-changes",
       "description": "Check account-wide completions or one Library entry, progress session, Collection, Subject, related Book arrival, published Book, Studio draft or Knowledge reference and resume from a private checkpoint.",

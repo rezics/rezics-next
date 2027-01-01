@@ -562,13 +562,26 @@ export type ManuscriptImageUploadOptions = DocumentImageUploadOptions;
 
 function documentReservation(
   containerId: string,
-  purpose: 'knowledge-image' | 'manuscript-image',
+  purpose: 'knowledge-image' | 'manuscript-image' | 'blog-image',
   options: DocumentImageUploadOptions,
 ) {
   const intent = options.reservation;
   if (intent.body.purpose !== purpose || !('containerId' in intent.body) || intent.body.containerId !== containerId)
     throw new UploadRefusal('unavailable');
   return intent;
+}
+
+export function uploadBlogImage(
+  articleId: string,
+  file: File,
+  signal: AbortSignal,
+  options: DocumentImageUploadOptions,
+  mediaId?: string,
+): Promise<UploadedImage> {
+  const intent = documentReservation(articleId, 'blog-image', options);
+  return mediaId
+    ? resumeImageUpload(mediaId, file, signal, options.onStage, intent)
+    : uploadImage({ containerId: articleId }, file, signal, 'blog-image', intent, options.onStage);
 }
 
 /** The book is selected before upload. Saving binds the returned UUID to one document. */

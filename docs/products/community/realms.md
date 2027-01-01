@@ -6,6 +6,9 @@ description: "Find a community, join its discussions or set up a home for your o
 A Realm is a community with its own home, members and rules. Two book clubs can discuss
 the same novel, maintain different reading lists and make independent moderation decisions.
 
+Use a [Page](pages.md) to speak as a publisher and a [Zone](../knowledge/zones.md) to curate a site.
+[Spaces](../model.md#spaces) explains how these products differ.
+
 ## Find and join a group
 
 Open **Realms** or search for a community. A private group can show its name and
