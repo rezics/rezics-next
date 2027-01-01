@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "Este fotograma no está disponible.",
   "video_comment_insert_time": "Insertar tiempo de reproducción",
   "video_comment_seek": "Ir a {time}",
+  "video_comment_view_sent": "Ver tu comentario",
   "video_comment_write": "Escribe un comentario",
   "video_comments_empty": "Todavía no hay comentarios",
   "video_comments_heading": "Comentarios",

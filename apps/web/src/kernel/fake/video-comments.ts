@@ -18,6 +18,7 @@ type Visit = {
   discussions: Map<string, Discussion>;
   authors: Map<string, Author>;
   sent: Map<string, Post>;
+  unlisted?: string;
 };
 const trailer = gameId(930);
 let visit: Visit | undefined;
@@ -212,7 +213,10 @@ async function publish(request: Request, target?: Discussion) {
   if (!previous) {
     visit.sent.set(key, posted);
     if (target) target.replies.push(posted);
-    else visit.discussions.set(posted.threadId, { subject, opening: posted, replies: [] });
+    else {
+      visit.discussions.set(posted.threadId, { subject, opening: posted, replies: [] });
+      visit.unlisted = posted.threadId;
+    }
   }
   return target
     ? { status: 201, post: posted }
@@ -229,7 +233,12 @@ export const routes: FakeRoute[] = [
       if (!visit || !id || gameSubjectMap.get(id)?.type !== 'rezics:VideoWork' || query.get('comments') !== '1') return;
       if (query.get('place') !== PAGE_GLOBAL_CONTEXT || query.get('kind') !== 'discussion') return invalid;
       const reader = participant(request);
-      const all = [...visit.discussions.values()].filter((item) => item.subject === id);
+      // The first range read lags a confirmed opening. The direct discussion is already available.
+      const unlisted = visit.unlisted;
+      if (unlisted && visit.discussions.get(unlisted)?.subject === id) delete visit.unlisted;
+      const all = [...visit.discussions.values()].filter(
+        (item) => item.subject === id && item.opening.threadId !== unlisted,
+      );
       const order = query.get('sort') === 'oldest' ? 1 : -1;
       all.sort((a, b) => order * a.opening.createdAt.localeCompare(b.opening.createdAt));
       const cursor = query.get('cursor');

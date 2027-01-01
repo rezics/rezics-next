@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "Dieses Bild ist nicht verfügbar.",
   "video_comment_insert_time": "Wiedergabezeit einfügen",
   "video_comment_seek": "Zu {time} springen",
+  "video_comment_view_sent": "Eigenen Kommentar ansehen",
   "video_comment_write": "Kommentar schreiben",
   "video_comments_empty": "Noch keine Kommentare",
   "video_comments_heading": "Kommentare",

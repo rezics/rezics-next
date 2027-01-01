@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "현재 프레임을 캡처할 수 없습니다.",
   "video_comment_insert_time": "재생 시간 삽입",
   "video_comment_seek": "{time}(으)로 이동",
+  "video_comment_view_sent": "내 댓글 보기",
   "video_comment_write": "댓글 작성",
   "video_comments_empty": "아직 댓글이 없습니다",
   "video_comments_heading": "댓글",

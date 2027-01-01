@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "現在のフレームは取得できません。",
   "video_comment_insert_time": "再生位置を挿入",
   "video_comment_seek": "{time} に移動",
+  "video_comment_view_sent": "投稿したコメントを見る",
   "video_comment_write": "コメントを書く",
   "video_comments_empty": "コメントはまだありません",
   "video_comments_heading": "コメント",

@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useQueryClient } from '@tanstack/react-query';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -68,6 +69,7 @@ export function VideoCommentList(props: Props) {
   );
 }
 
+const receiptReadLimit = 5;
 type Selection = { id: string; reply: boolean };
 type Position = { cursor: string | undefined; trail: PageTrail; order: 'new' | 'oldest' };
 const start = (order: Position['order']): Position => ({ order, cursor: undefined, trail: startTrail(undefined) });
@@ -82,6 +84,8 @@ function Comments(props: Visit) {
   const [selected, select] = useState<Selection>();
   const stale = useRef(false);
   const [published, receipt] = useState<string>();
+  const [checks, setChecks] = useState<number>();
+  const observation = useRef<AbortController | null>(null);
   const [generation, replace] = useState(0);
   const [writing, setWriting] = useState(false);
   const [locked, lock] = useState(false);
@@ -114,24 +118,68 @@ function Comments(props: Visit) {
     return () => register(null);
   }, [phone, register, replyBar, guest, allowed]);
 
+  function read(target: Position, signal: AbortSignal) {
+    return readVideoComments({
+      data: {
+        subjectId,
+        placeId,
+        viewerId,
+        sort: target.order === 'new' ? 'newest' : 'oldest',
+        ...(target.cursor ? { cursor: target.cursor } : {}),
+      },
+      signal,
+    });
+  }
+
+  function stopFollowing() {
+    observation.current?.abort();
+    observation.current = null;
+    setChecks(undefined);
+  }
+
+  // A receipt can outlive the newest range. A background read never opens, closes or remounts a branch.
+  const following = !!published && checks !== undefined && checks < receiptReadLimit && !failed && !writing;
+  useVisibleRead(checks, following && !busy ? 1_000 * 2 ** (checks ?? 0) : null, () => {
+    if (
+      !published ||
+      checks === undefined ||
+      !current() ||
+      stale.current ||
+      position.cursor ||
+      position.order !== 'new'
+    )
+      return;
+    const attempt = new AbortController();
+    observation.current = attempt;
+    const valid = () => !attempt.signal.aborted && current() && !stale.current;
+    void read(position, attempt.signal).then(
+      (result) => {
+        if (!valid()) return;
+        if (result.viewerId !== viewerId) return stopFollowing();
+        if (!result.threads.some((thread) => thread.id === published)) {
+          setChecks(checks + 1);
+          return;
+        }
+        setPage(result);
+        receipt(undefined);
+        stopFollowing();
+      },
+      () => {
+        if (valid()) setChecks(receiptReadLimit);
+      },
+    );
+  });
+
   async function load(target: Position, move = false, selection?: Selection) {
     if (!current()) return;
+    stopFollowing();
     request.current?.abort();
     const attempt = new AbortController();
     request.current = attempt;
     setBusy(true);
     setFailed(false);
     try {
-      const result = await readVideoComments({
-        data: {
-          subjectId,
-          placeId,
-          viewerId,
-          sort: target.order === 'new' ? 'newest' : 'oldest',
-          ...(target.cursor ? { cursor: target.cursor } : {}),
-        },
-        signal: attempt.signal,
-      });
+      const result = await read(target, attempt.signal);
       if (attempt.signal.aborted || !current() || result.viewerId !== viewerId) return;
       stale.current = false;
       setPage(result);
@@ -166,6 +214,7 @@ function Comments(props: Visit) {
     void load(position);
     return () => {
       mounted.current = false;
+      observation.current?.abort();
       request.current?.abort();
     };
   }, []);
@@ -178,6 +227,7 @@ function Comments(props: Visit) {
     setIntent(crypto.randomUUID());
   }
   function leave(next: () => void) {
+    stopFollowing();
     requestNavigation(() => {
       if (!current()) return;
       resetEditor();
@@ -198,6 +248,7 @@ function Comments(props: Visit) {
           ? undefined
           : () => {
               if (!current()) return;
+              stopFollowing();
               requestFocus((previous) => previous + 1);
               setWriting(true);
             }
@@ -272,7 +323,10 @@ function Comments(props: Visit) {
               requestAnimationFrame(() => {
                 if (!current()) return;
                 trigger.current?.focus({ preventScroll: true });
-                leave(() => void load(start('new')));
+                leave(() => {
+                  void load(start('new'));
+                  setChecks(0);
+                });
               });
             }}
           />
@@ -301,13 +355,16 @@ function Comments(props: Visit) {
         <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
           <a
             href={threadLocation(props.locale, { id: published, title: null })}
+            onFocus={stopFollowing}
             className="ui-control inline-flex items-center text-destination"
           >
-            {m.thread_reply_view_sent()}
+            {m.video_comment_view_sent()}
           </a>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => leave(() => void load(start('new')))}>
-            {m.thread_saved_discussions_refresh()}
-          </Button>
+          {checks === receiptReadLimit && !failed && !busy && !writing && (
+            <Button type="button" variant="outline" onClick={() => leave(() => void load(start('new')))}>
+              {m.thread_saved_discussions_refresh()}
+            </Button>
+          )}
         </div>
       )}
       {failed && (
@@ -321,7 +378,14 @@ function Comments(props: Visit) {
       {page && !failed && (
         <>
           <PhoneBarRef.Provider value={setReplyBar}>
-            <ol key={generation} aria-busy={busy} inert={busy}>
+            <ol
+              key={generation}
+              aria-busy={busy}
+              inert={busy}
+              onFocusCapture={stopFollowing}
+              onPointerDownCapture={stopFollowing}
+              onKeyDownCapture={stopFollowing}
+            >
               {page.threads.map((thread) => {
                 const row = {
                   thread,
@@ -330,9 +394,11 @@ function Comments(props: Visit) {
                   returnTo,
                   current,
                   markStale: () => {
+                    stopFollowing();
                     stale.current = true;
                   },
                   onMutation: async () => {
+                    stopFollowing();
                     stale.current = true;
                     if (current()) await client.invalidateQueries({ queryKey: ['thread-page', thread.id] });
                     if (current()) await client.invalidateQueries({ queryKey: ['thread-personal', thread.id] });

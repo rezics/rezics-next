@@ -942,6 +942,27 @@ export const VideoWork: Story = {
     ).toBeNull();
   },
 };
+export const VideoCommentArrival: Story = {
+  parameters: memberVideo,
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'trailer' },
+  async play({ canvasElement, globals }) {
+    if (storyVisitor(globals) !== 'Signed In') return;
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('button', { name: m.video_comment_write() }, { timeout: 15_000 }));
+    const editor = await body.findByRole('textbox', { name: m.video_comment_write() });
+    const note = 'The lantern is already lit here.';
+    await userEvent.type(editor, note);
+    const send = body.getByRole('button', { name: m.thread_write_send() });
+    await waitFor(() => expect(send).toBeEnabled(), { timeout: 6_000 });
+    await userEvent.click(send);
+    await expect(await body.findByRole('link', { name: m.video_comment_view_sent() })).toBeVisible();
+    await expect(body.queryByRole('button', { name: m.thread_saved_discussions_refresh() })).toBeNull();
+    await expect(await body.findByText(note, {}, { timeout: 6_000 })).toBeVisible();
+    await expect(body.queryByRole('link', { name: m.video_comment_view_sent() })).toBeNull();
+  },
+};
+
 export const VideoGuest: Story = { globals: { visitor: 'guest' }, args: { entry: 'videoGuest' } };
 export const VideoRating: Story = {
   parameters: memberVideo,

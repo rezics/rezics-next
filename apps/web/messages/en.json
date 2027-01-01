@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "This frame is unavailable.",
   "video_comment_insert_time": "Insert playback time",
   "video_comment_seek": "Seek to {time}",
+  "video_comment_view_sent": "View your comment",
   "video_comment_write": "Write a comment",
   "video_comments_empty": "No comments yet",
   "video_comments_heading": "Comments",

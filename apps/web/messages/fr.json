@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "Cette image est indisponible.",
   "video_comment_insert_time": "Insérer la position de lecture",
   "video_comment_seek": "Aller à {time}",
+  "video_comment_view_sent": "Voir votre commentaire",
   "video_comment_write": "Écrire un commentaire",
   "video_comments_empty": "Aucun commentaire pour le moment",
   "video_comments_heading": "Commentaires",

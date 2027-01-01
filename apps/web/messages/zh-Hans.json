@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "暂时无法截取当前画面。",
   "video_comment_insert_time": "插入播放时间",
   "video_comment_seek": "跳转到 {time}",
+  "video_comment_view_sent": "查看刚发的评论",
   "video_comment_write": "写下评论",
   "video_comments_empty": "还没有评论",
   "video_comments_heading": "评论",

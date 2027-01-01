@@ -23236,6 +23236,7 @@
   "video_capture_unavailable": "目前無法擷取此畫面。",
   "video_comment_insert_time": "插入播放時間",
   "video_comment_seek": "跳至 {time}",
+  "video_comment_view_sent": "查看剛發表的留言",
   "video_comment_write": "撰寫留言",
   "video_comments_empty": "暫無留言",
   "video_comments_heading": "留言",
