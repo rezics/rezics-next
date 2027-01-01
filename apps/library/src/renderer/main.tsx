@@ -1427,7 +1427,7 @@ function GameWorkspace({
       : []),
     {
       id: 'saves',
-      label: 'Saves',
+      label: t('Saves', '存档', '存檔'),
       content: (
         <Saves
           key={activeSession?.sessionId ?? 'closed'}

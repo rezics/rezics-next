@@ -1,4 +1,5 @@
 import { useLocale } from '@rezics/ui/locale';
+import { saveMessages } from './save-messages';
 
 import { gameText, type GameText } from '../shared/game-text';
 export { gameText, type GameText };
@@ -9,6 +10,7 @@ export function useGameText() {
 
 // Translate known host diagnostics only. Preserve unknown provider and operating-system wording verbatim.
 const recovery = new Map<string, [string, string]>([
+  ...saveMessages,
   [
     'Could not save Overlay settings. Try again.',
     ['无法保存 Overlay 设置，请重试。', '無法儲存 Overlay 設定，請再試一次。'],

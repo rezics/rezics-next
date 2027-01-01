@@ -43,6 +43,19 @@ function interrupted(): Partial<DesktopApi> {
     { ...river, id: 'snapshot-22a78fa9-775d-4717-afcb-f8740d11cb22' },
     { id: 'all', createdAt: '2026-05-13T08:00:00Z', files: 190, bytes: 35500000, minecraft },
   ];
+  const worlds = [{ id: world, name: world }];
+  function addSnapshot(label?: string, selection?: Snapshot['selection']) {
+    const snapshot = {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      minecraft,
+      ...current,
+      ...(label && { label }),
+      ...(selection && { selection }),
+    };
+    snapshots.unshift(snapshot);
+    return snapshot;
+  }
   const hub: TaskSnapshot = {
     revision: 1,
     transfers: defaultTransfers,
@@ -74,7 +87,26 @@ function interrupted(): Partial<DesktopApi> {
       hub.tasks = hub.tasks.filter((task) => task.id !== id);
       publish();
     },
-    listMinecraftWorlds: async (id) => (id === instanceId ? [{ id: world, name: world }] : []),
+    listMinecraftWorlds: async (id) => (id === instanceId ? structuredClone(worlds) : []),
+    previewMinecraftWorld: async () => ({
+      token: 'world-preview',
+      world: { name: 'Summit Ridge', files: 142, bytes: 27000000, minecraftVersion: '1.21.5' },
+      versionRisk: { worldVersion: '1.21.5', targetVersion: minecraft.version },
+    }),
+    discardMinecraftWorldPreview: async () => {},
+    async importMinecraftWorld(_, name, confirmed) {
+      if (!confirmed)
+        throw new Error('This world was saved by a newer Minecraft release. Open the preview and confirm the import.');
+      if (worlds.some((item) => item.id === name))
+        throw new Error('This instance already has a folder or file with that world name. Choose another name.');
+      const imported = { id: name, name };
+      worlds.push(imported);
+      return imported;
+    },
+    exportMinecraftWorldArchive: async (_, name) => 'D:/Backups/' + name + '.zip',
+    createSnapshot: async (_, label, selection) => addSnapshot(label, selection),
+    importSnapshot: async () => addSnapshot('North Ridge', river.selection),
+    exportSnapshot: async (_, id) => 'D:/Backups/' + id,
     readSnapshotHistory: async (id) =>
       id === instanceId
         ? structuredClone({ snapshots, issues: [{ id: '2026-05-12-0900', reason: 'invalid-metadata' as const }] })
@@ -87,7 +119,7 @@ function interrupted(): Partial<DesktopApi> {
     },
     async previewRestore(_, id) {
       const snapshot = find(id);
-      const path = snapshot.selection ? root + '/' + world : root;
+      const path = snapshot.selection ? root + '/' + snapshot.selection.id : root;
       return {
         snapshot,
         targets: [{ path, files: snapshot.files, bytes: snapshot.bytes }],
@@ -161,6 +193,18 @@ export const InterruptedRestore: StoryObj<typeof meta> = {
   beforeEach: withDesktop('returning', interrupted),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /^(Task Hub|任务中心|工作中心)$/ }));
+  },
+};
+
+export const NewerWorld: StoryObj<typeof meta> = {
+  beforeEach: withDesktop('returning', interrupted),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Task Hub|任务中心|工作中心)$/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Save history|存档历史|存檔紀錄)$/ }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^(Preview world ZIP|预览世界 ZIP 文件|預覽世界 ZIP 檔案)$/ }),
+    );
+    await expect(await canvas.findByRole('button', { name: /^(Import world|导入世界|匯入世界)$/ })).toBeDisabled();
   },
 };
 

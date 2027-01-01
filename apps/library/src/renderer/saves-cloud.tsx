@@ -24,7 +24,7 @@ import {
   trashForecast,
   readRestorePreview,
   RestoreReview,
-  saveFolderNames,
+  saveFolderName,
   SaveUsageLine,
   SnapshotDetails,
 } from './saves';
@@ -127,7 +127,9 @@ function TransferReview({
           <ul>
             {review.roots.map((root) => (
               <li key={root.id}>
-                {isVisualNovelSaveRoot(root.id) ? saveFolderNames[root.id] : 'World ' + review.local.selection?.id}
+                {isVisualNovelSaveRoot(root.id)
+                  ? saveFolderName(root.id, t)
+                  : t('World ', '世界 ', '世界 ') + review.local.selection?.id}
                 {' · '}
                 {root.files} files · {formatSize(root.bytes)}
               </li>
