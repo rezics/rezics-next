@@ -28,6 +28,11 @@ version label as the venue. “IMAX 15/70” and “IMAX digital” describe dif
 If you already saved that version in the region, choose **Review request** to open the
 existing request in a new tab. Compare dates and price before editing. Your draft stays open.
 
+If the terms change during a save, compare the current details with your retained draft.
+When the target and units still match, you can keep editing your draft. You can also
+discard it and start from the current details. Review the form before saving. If a result
+is unknown, only a retry of the original request can confirm what happened.
+
 Return to the saved request to see compatible listings. A venue may be gathering interest
 before posting dates. Review the proposed destination, price and version. Moving the
 request enters **one** venue's pool and removes that private saved request. A stale match

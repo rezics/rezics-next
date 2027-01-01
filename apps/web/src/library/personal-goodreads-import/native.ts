@@ -12,7 +12,9 @@ export type GoodreadsReview = Data<Native['$review']['post']>;
 export type GoodreadsOutcome = Data<Native['$apply']['post']>['rows'][number];
 export type GoodreadsRow = GoodreadsPreview['rows'][number];
 export type GoodreadsCandidate = GoodreadsRow['candidates'][number];
+export type GoodreadsStatus = { targetId: string; state: string | null };
 export type GoodreadsRequest =
+  | { kind: 'status'; body: { targetId: string } }
   | { kind: 'preview'; body: Parameters<Native['$preview']['post']>[0] }
   | { kind: 'review'; body: Parameters<Native['$review']['post']>[0] }
   | { kind: 'apply'; body: Parameters<Native['$apply']['post']>[0] };
@@ -50,6 +52,27 @@ export async function goodreadsNative(
       return receive(() => native.$preview.post(command.body, options));
     case 'review':
       return receive(() => native.$review.post(command.body, options));
+    case 'status': {
+      const { targetId } = command.body;
+      const result = await receive(() =>
+        client
+          .libraryEntries({ subjectId: targetId })
+          .get({ ...options, fetch: { ...options.fetch, redirect: 'manual' } }),
+      );
+      if (result.kind === 'refused' && result.status === 404)
+        return { kind: 'ok' as const, value: { targetId, state: null } };
+      if (result.kind !== 'ok') return result;
+      const entry = result.value?.libraryEntry;
+      if (
+        entry?.subjectId !== targetId ||
+        !Number.isSafeInteger(entry.revision) ||
+        entry.revision < 1 ||
+        typeof entry.state !== 'string' ||
+        !entry.state.trim()
+      )
+        return { kind: 'uncertain' as const };
+      return { kind: 'ok' as const, value: { targetId, state: entry.state } };
+    }
     case 'apply':
       return receive(() => native.$apply.post(command.body, options));
   }

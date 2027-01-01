@@ -135,6 +135,7 @@ export function transferFixture(interrupt: boolean, shelves = false): GoodreadsP
     };
   }
   return {
+    status: async ({ targetId }) => ({ kind: 'ok', value: { targetId, state: entries.get(targetId) ?? null } }),
     async preview({ csv, after = -1 }) {
       if (csv.trim() === 'Title') return { kind: 'ok', value: { after, next: null, total: 0, rows: [] } };
       if (shelves ? csv !== shelfCsv && csv !== changedShelves : csv !== transferCsv && csv !== revisedCsv)

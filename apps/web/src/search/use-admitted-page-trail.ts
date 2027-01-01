@@ -21,6 +21,7 @@ type Destination =
   | 'creator-editions'
   | 'footprint-timeline'
   | 'footprint-providers'
+  | 'template-gallery'
   | 'moderation-appeals'
   | 'workbench-queue'
   | 'game-packages'

@@ -22,6 +22,11 @@ function token(value: unknown): string {
   return value;
 }
 
+function edition(id: unknown): string {
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(id)) return invalid();
+  return id;
+}
+
 function validate(input: unknown): GoodreadsRequest & ExpectedReader {
   if (!validExpectedReader(input) || !('kind' in input) || !('body' in input) || !record(input.body)) return invalid();
   const { body, expectedReader, expectedCredential } = input;
@@ -42,15 +47,12 @@ function validate(input: unknown): GoodreadsRequest & ExpectedReader {
         return invalid();
       return { ...reader, kind: 'preview', body: { csv, after } };
     }
+    case 'status':
+      return { ...reader, kind: 'status', body: { targetId: edition(body.targetId) } };
     case 'review': {
-      const { rowToken, targetId, state } = body;
-      if (
-        typeof targetId !== 'string' ||
-        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(targetId) ||
-        typeof state !== 'string' ||
-        !/^[a-z][a-z0-9_.-]{0,63}$/u.test(state)
-      )
-        return invalid();
+      const { rowToken, state } = body;
+      const targetId = edition(body.targetId);
+      if (typeof state !== 'string' || !/^[a-z][a-z0-9_.-]{0,63}$/u.test(state)) return invalid();
       return { ...reader, kind: 'review', body: { rowToken: token(rowToken), targetId, state } };
     }
     case 'apply': {

@@ -3,6 +3,7 @@ import {
   isOpeningIntent,
   openingPrice,
   type OpeningDetail,
+  type OpeningIntent,
   type OpeningParticipation,
 } from '@rezics/openings';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -43,7 +44,7 @@ function terms(data: FormData, exponent: number) {
   };
 }
 
-function Totals({
+export function Totals({
   detail,
   offer,
   showPrices,
@@ -83,11 +84,11 @@ function Totals({
     });
 }
 
-export function RequestEditor({ detail, send, locked }: Props) {
+export function RequestEditor({ detail, send, locked, draft }: Props & { draft?: OpeningIntent | undefined }) {
   const { id, version, title, timezone, mine } = detail;
-  const initial = mine?.intent;
+  const initial = draft ?? mine?.intent;
   const [offer, setOffer] = useState<ReturnType<typeof terms> | undefined>(initial);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!draft);
   const [error, setError] = useState('');
   const departure = useAuthoringDeparture(dirty, false, 'opening-request');
   function submit(event: FormEvent<HTMLFormElement>) {

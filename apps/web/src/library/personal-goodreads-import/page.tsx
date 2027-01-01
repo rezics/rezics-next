@@ -799,6 +799,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           <TransferBatch
             items={confirmation.items}
             outcomes={outcomes}
+            visit={visit}
             dateReview={dateReview}
             busy={busy}
             onLocate={null}
