@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnonymousSessionContext } from '../../../session/query';
 import { sampleStream } from '../../support/video-stream';
 import { visitedPageName } from '../../support/visited-page-name';
+import { PassageFields } from '../../../video/passage-fields';
+import type { Passage } from '../../../video/passage';
+import { m } from '../../../paraglide/messages.js';
 import { VideoView } from '../../../video/view';
 import { VideoReaderContext, type VideoReader } from '../../../video/sources';
 import type { Release } from '@rezics/definitions';
@@ -387,5 +390,43 @@ export const TimedWatchLink: Story = {
     );
     await expect(canvas.getByText('On YouTube, playback continues past the end of this clip.')).toBeVisible();
     await expect(canvasElement.querySelector('iframe')).toBeNull();
+  },
+};
+
+function PassageExample() {
+  const [value, change] = useState<Passage | undefined>({ timelineId, exact: false, start: '00:08', end: '00:09' });
+  const reader = useMemo<VideoReader>(
+    () => ({
+      ...fixture('mixed'),
+      async resolve({ reference, cursor }) {
+        if (reference.subjectId !== selectedVideo || reference.startMs !== undefined || reference.endMs !== undefined)
+          throw new Error('Unexpected passage');
+        if (!cursor) return { sources: [], watch: [], nextCursor: 'later-cut', blocked: false };
+        if (cursor !== 'later-cut') throw new Error('Unexpected cut cursor');
+        return { sources: [stream.source], watch: [], nextCursor: null, blocked: false };
+      },
+    }),
+    [],
+  );
+  return (
+    <VideoReaderContext.Provider value={reader}>
+      <div className="mx-auto max-w-lg p-4">
+        <PassageFields subjectId={selectedVideo} use="embed" value={value} change={change} />
+      </div>
+    </VideoReaderContext.Provider>
+  );
+}
+export const SavedVideoTimes: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PassageExample />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.document_video_check_time() }));
+    const start = await canvas.findByRole('textbox', { name: m.document_video_start() });
+    expect(start).toHaveValue('00:08');
+    expect(start).toHaveFocus();
+    expect(canvas.getByRole('textbox', { name: m.document_video_end() })).toHaveValue('00:09');
+    await userEvent.click(canvas.getByRole('button', { name: m.document_video_choose() }));
+    expect(await canvas.findByText(stream.source.label)).toBeVisible();
   },
 };

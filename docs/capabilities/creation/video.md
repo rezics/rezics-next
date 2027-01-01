@@ -24,7 +24,8 @@ on the series or [curated playlist](../library/collection-editor.md#introduce-a-
 Paste a public REZICS video link into the Post picker or Cite to retain its selections. Review the
 cut, time and any fixed source before saving. Removing the source can keep the cut. Choosing the
 whole work clears those restrictions. To adjust a pasted or saved interval, choose **Check source
-to edit times**. The check sends the selected IDs without your draft times. You can leave the
+to edit times**. The check sends the selected IDs without your draft times. It follows up to four
+source pages to find the exact cut. Retry resumes at an interrupted page. You can leave the
 citation intact even when its source no longer plays. A time link lets a viewer navigate within a work. To license
 only an excerpt, publish a separately cleared excerpt.
 
@@ -40,7 +41,8 @@ Open the work or select its gallery entry. A preferred, admissible external dest
 Without a preference the player favors eligible REZICS delivery, then an official supported player.
 Select a named source to override that order. A YouTube frame loads only after choosing it.
 If embedding fails, the separately checked link can still work. Other public HTTPS destinations
-open as links. A device file stays in the current visit.
+open as links. The selected link is checked automatically before it appears. A changed destination
+or failed check requires a fresh check. A device file stays in the current visit.
 
 After a stream failure the player can try an equivalent authorized encode on the same cut with the
 same selected audio and caption settings. It stops when that match is uncertain. A provider change
