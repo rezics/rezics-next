@@ -300,8 +300,10 @@ test('partner consent requires the same proposal and upload retries cannot mutat
   // Other sellers' incomplete submissions can fill an entire operator window.
   await pool.query(
     `INSERT INTO commerce.test_asset_submission(book_id,submission_id,owner_id,proposal,stamp,creators,accepted,capacity)
-     SELECT book_id,gen_random_uuid(),gen_random_uuid(),proposal,stamp,ARRAY[]::uuid[],ARRAY[]::uuid[],capacity
-     FROM commerce.test_asset_submission CROSS JOIN generate_series(1,101)
+     SELECT book_id,gen_random_uuid(),owner,proposal,stamp,ARRAY[owner],ARRAY[owner],capacity
+     FROM commerce.test_asset_submission CROSS JOIN (
+       SELECT ('01a10000-0000-7000-8000-' || lpad(n::text,12,'0'))::uuid AS owner FROM generate_series(1,101) n
+     ) owners
      WHERE book_id=$1 AND submission_id=$2`,
     [bookId, submissionId],
   );
