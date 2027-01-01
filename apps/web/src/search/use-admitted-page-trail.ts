@@ -10,6 +10,7 @@ type Page = {
   next: string | null;
   trail: PageTrail;
   following: boolean;
+  returned: boolean;
   turn: SparseTurn;
 };
 type Destination =
@@ -77,18 +78,22 @@ export function useAdmittedWindow(
               : advanceTrail(prior.trail, prior.cursor, cursor, 'next')
             : startTrail(cursor);
 
+  // A previously visible page may have been withdrawn. Respect Previous and Back:
+  // following the empty page forward again would trap the reader on the page they left.
+  const returned = !!prior && (prior.cursor === cursor ? prior.returned : prior.trail.prior.includes(cursor));
   const turn: SparseTurn =
     prior && (prior.cursor === cursor || (prior.following && prior.next === cursor)) ? prior.turn : {};
   const sparse = useSparseNavigation({
     turn,
     cursor: cursor ?? null,
-    next: status === 'ready' && replaceEmpty ? next : null,
+    next: status === 'ready' && replaceEmpty && !returned ? next : null,
     prior: trail.prior,
     replace: (target) => replaceEmpty?.(target),
   });
   useLayoutEffect(() => {
     if (status === 'pending') return;
-    const page = status === 'ready' ? { scope, cursor, next, trail, turn, following: sparse.pending } : undefined;
+    const page =
+      status === 'ready' ? { scope, cursor, next, trail, turn, returned, following: sparse.pending } : undefined;
     if (destination && router) {
       const paths: Partial<Record<Destination, Page>> = routed.get(router) ?? {};
       if (page) paths[destination] = page;
@@ -96,5 +101,6 @@ export function useAdmittedWindow(
       routed.set(router, paths);
     } else accepted.current = page;
   });
-  return { trail, ...sparse };
+  const repeated = !!next && turn.target === cursor && !!turn.skipped?.includes(next);
+  return { trail, pending: sparse.pending, cycle: sparse.cycle || repeated };
 }

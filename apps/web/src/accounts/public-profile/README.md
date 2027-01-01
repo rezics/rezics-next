@@ -131,10 +131,11 @@ statement and book on the same page, or continue from the updated list if it dis
 A public catalogue credit neither proves account authorship nor guarantees a published edition.
 
 **Cost.** The twelfth credit can already fall outside the mixed preview. The profile entry
-adds no request. Opening or continuing the [book directory](book-credits-read.ts) adds one
+adds no request. Opening or continuing the [book directory](book-credits-read.ts) reads an
 anonymous inverse `schema:author` window filtered to `schema:Book`, at most 20 rows,
-after the ordinary account read. No per-book hydration or scan to fill gaps. Keep a supplied
-continuation on sparse pages. Offer retry after an interrupted read and restart after expiry.
+after the ordinary account read. No per-book hydration. When a window has no visible
+books, the route checks up to three more admitted pages under the same author.
+Previous and Back keep the selected page even if its last visible book has gone. Offer retry after an interrupted read and restart after expiry.
 A live book page makes its own access decision.
 
 ## Find an author's work
