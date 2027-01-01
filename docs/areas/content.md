@@ -13,7 +13,7 @@ author withdraws access, following the citation cannot reopen the withdrawn chap
 ## Done when
 
 - **A publisher controls its Page.** Editors release selected articles under the Page’s classification
-  rules. Readers can follow, sign in to reply and use a standalone Blog. [Review both delivery paths](content.capabilities.md#pages-and-blogs).
+  rules. Readers can follow, sign in to reply and use a standalone Blog. [Review both delivery paths](content/pages.md).
 - **An author controls publication.** A private manuscript can start without a Post. A Book
   may also use an existing Post with its own author and permissions. The reader sees the
   reviewed outline, languages and exact revisions. A move, later draft or interrupted release

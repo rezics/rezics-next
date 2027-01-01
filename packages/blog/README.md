@@ -1,7 +1,7 @@
 # Publisher Page and Blog contract
 
 Use [Page](../../docs/products/community/pages.md) for publisher identity and [Blog](../../docs/products/creation/blog.md)
-for writing, appearance and site delivery. The [acceptance cases](../../docs/areas/content.capabilities.md#pages-and-blogs)
+for writing, appearance and site delivery. The [acceptance cases](../../docs/areas/content/pages.md)
 cover Web, standalone readers, agents and the author CLI.
 
 This package provides the shared types, schemas and pure rules. The [Kernel owner](../../services/kernel/src/content/pages/README.md)

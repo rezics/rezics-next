@@ -80,5 +80,5 @@ preview, push a draft and select a release. Pull before editing on a second devi
 | [Static output](../../../apps/blog/README.md#connected-or-static) | Rebuild and replace the deployment. Invalidate any caches you control. Copies already downloaded can persist. |
 
 Check RSS and Atom from the Blog footer. Each feed lists public articles. Site pages, drafts and
-unlisted articles stay out of connected public exports. See [acceptance cases](../../areas/content.capabilities.md#pages-and-blogs)
+unlisted articles stay out of connected public exports. See [acceptance cases](../../areas/content/pages.md)
 for how to review a release.

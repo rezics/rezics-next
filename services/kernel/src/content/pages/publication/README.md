@@ -39,16 +39,41 @@ disclosure independently.
 
 ## Add an image
 
-Save the draft once to obtain its article ID, then upload a cover or insert
-an image in the editor. Save again to attach the upload. Each revision
-can use up to 32 distinct native images across the cover and body. Multiple
-uses of the same upload count once. Images can also use HTTPS URLs. Linked
-audio and files require HTTPS.
+Save the draft once. Reserve a `blog-image` through `POST /v1/media` using its ID as
+`containerId`. Both articles and site pages use this flow. The
+[Web uploader](../../../../../../apps/web/src/threads/blog-image-upload.ts) reuses one
+reservation per editor attachment and original file. Reservation and completion
+require current account update authority and permission to edit that article.
+Only the uploader with that permission can inspect a processed, unsaved image.
 
-The [Media contract](../../media-contract.md#page-articles) describes upload,
-preview and release access. Native paths resolve on REZICS Web. Independent
-sites need a reachable Web origin even after static export. Correcting or
-withdrawing a release changes access to its native images immediately.
+Use `/media/{mediaId}/blog` for the cover or a document image source. At save,
+[claim validation](media-claim.sql) locks up to 32 distinct IDs
+in order. Each upload must be processed, available and either owned by the
+writer or already claimed by this exact article. Only that article can reuse
+its images. Publication checks every reference again before selecting a revision.
+External images, linked audio and files require HTTPS.
+
+The Web path asks Kernel to authorize `variant=blog` and serves the largest
+stored WebP derivative with private, no-store caching. Originals and explicit
+widths are unavailable through this flow. Every request checks the current
+Page, owner, article and image. [Live selection](media-live.sql)
+checks at most two release slots against the request time and reads the
+selected revision's bounded image list. A direct link can display a public or
+unlisted release. Private Pages require current membership. Writers can preview
+claimed images from revisions they can edit. Trash closes access for everyone.
+
+Native paths resolve on REZICS Web, including for [independent sites](../../../../../../apps/blog/README.md).
+Even static exports need the Web origin to display uploaded images. Withdrawing a release
+changes access to its native images immediately.
+
+The Page owner retains the [storage charge](../../media-contract.md#storage-attribution) for drafts, historical revisions and
+recoverable Trash. An uploader may remove unclaimed uploads from their own
+inventory. Contributor erasure detaches their identity from claimed images.
+Terminal Page owner erasure [retires one image](media-erase.sql)
+per step, including unfinished transfers, and confirms prefix deletion before
+removing the article. A failed provider call leaves the same article and media
+key available for retry. [HTTP coverage](../../../../test/content/page-media.test.ts)
+exercises team uploads, scheduled selection, corrections, withdrawal and revocation.
 
 ## Work per request
 

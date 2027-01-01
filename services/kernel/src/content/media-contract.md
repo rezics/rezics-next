@@ -10,17 +10,17 @@ staged physical storage. Publication adds the actual bytes of at most twelve der
 claim records one file and its original length against the owning resource. An image that appears in successive
 revisions of the same resource still occupies one binding.
 
-| Native action                                      | Storage owner        | Resource                      |
-| -------------------------------------------------- | -------------------- | ----------------------------- |
-| Claim a post image                                 | Current post author  | Post                          |
-| Claim a manuscript image                           | Book author          | Catalogue, including chapters |
-| Claim a Knowledge image                            | Notebook owner       | Document                      |
-| Claim a Blog image                                 | Page owner           | Article or site page          |
-| Select a profile image                             | Account              | Profile                       |
-| Claim a Realm icon or banner                       | Realm                | Realm                         |
-| Claim a Zone avatar or header                      | Zone                 | Zone                          |
-| Select a game work image in Global                 | The eligible Subject | Native image                  |
-| Adopt a Wiki image for any other Subject in Global | Platform             | Subject                       |
+| Native action | Storage owner | Resource |
+| --- | --- | --- |
+| Claim a post image | Current post author | Post |
+| Claim a manuscript image | Book author | Catalogue, including chapters |
+| Claim a Knowledge image | Notebook owner | Document |
+| Claim a [Blog image](pages/publication/README.md#add-an-image) | Page owner | Article or site page |
+| Select a profile image | Account | Profile |
+| Claim a Realm icon or banner | Realm | Realm |
+| Claim a Zone avatar or header | Zone | Zone |
+| Select a game work image in Global | The eligible Subject | Native image |
+| Adopt a Wiki image for any other Subject in Global | Platform | Subject |
 
 The [native projection](../../db/content/schema.sql) updates each image binding, resource total and owner
 total in the same transaction. The independent post and book counts include text-only resources, including
@@ -181,39 +181,6 @@ Realm participation is not substituted for Realm reading.
 A post image belongs to the first post that claims it; that post's later revisions may name it again, any other reference is `media_unavailable`, and erasing the post erases it.
 
 A malformed media ID list is a 400 `invalid_request`. Any well-formed reference that cannot be claimed returns the same 409 `media_unavailable` response, whether its ID is unknown, belongs to another route, container or uploader, or its media is reserved, uploaded, rejected, erased or claimed by another post. This response does not identify which case applied; uploaders can read their own media state through the media routes. A 422 `idempotency_conflict` is reserved for reusing an idempotency key with a different request.
-
-### Page articles
-
-Reserve a `blog-image` through `POST /v1/media` using a saved article's ID as
-`containerId`. Both articles and site pages use this flow. The
-[Web uploader](../../../../apps/web/src/threads/blog-image-upload.ts) reuses one
-reservation per editor attachment and original file. Reservation and completion
-require current account update authority and permission to edit that article.
-Only the uploader with that permission can inspect a processed, unsaved image.
-
-Use `/media/{mediaId}/blog` for the cover or a document image source. At save,
-[claim validation](pages/publication/media-claim.sql) locks up to 32 distinct IDs
-in order. Each upload must be processed, available and either owned by the
-writer or already claimed by this exact article. Only that article can reuse
-its images. Publication checks every reference again before selecting a revision.
-
-The Web path asks Kernel to authorize `variant=blog` and serves the largest
-stored WebP derivative with private, no-store caching. Originals and explicit
-widths are unavailable through this flow. Every request checks the current
-Page, owner, article and image. [Live selection](pages/publication/media-live.sql)
-checks at most two release slots against the request time and reads the
-selected revision's bounded image list. A direct link can display a public or
-unlisted release. Private Pages require current membership. Writers can preview
-claimed images from revisions they can edit. Trash closes access for everyone.
-
-The Page owner retains the storage charge for drafts, historical revisions and
-recoverable Trash. An uploader may remove unclaimed uploads from their own
-inventory. Contributor erasure detaches their identity from claimed images.
-Terminal Page owner erasure [retires one image](pages/publication/media-erase.sql)
-per step, including unfinished transfers, and confirms prefix deletion before
-removing the article. A failed provider call leaves the same article and media
-key available for retry. [HTTP coverage](../../test/content/page-media.test.ts)
-exercises team uploads, scheduled selection, corrections, withdrawal and revocation.
 
 ### Knowledge destinations
 
