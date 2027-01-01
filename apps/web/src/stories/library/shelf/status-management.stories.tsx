@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { changeReviewedBookState, prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { book, bookShowcaseDefinitions } from '../../../kernel/fixtures/book-showcase';
 import { game } from '../../../kernel/fixtures/game-showcase';
@@ -98,5 +98,28 @@ export const RestoreReadingStatus: Story = {
     await userEvent.click(confirm);
     await waitFor(() => expect(current()).toHaveTextContent(label('paused')));
     await expect(await history.findByText(m.library_entry_history_recorded_success())).toBeVisible();
+  },
+};
+
+export const ChangedBeforeRestore: Story = {
+  ...Book,
+  name: 'Review again after the saved status changes',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const history = within(await canvas.findByRole('region', { name: m.library_entry_management_history() }));
+    await userEvent.click((await history.findAllByRole('button', { name: m.library_entry_history_review() }))[0]!);
+    const restore = await history.findByRole('button', { name: m.library_entry_history_restore() });
+    changeReviewedBookState();
+    await userEvent.click(restore);
+    await expect(await history.findByText(m.library_entry_history_reloaded())).toBeVisible();
+    await waitFor(() => expect(history.getAllByRole('listitem')).toHaveLength(3));
+    await expect(history.queryByRole('button', { name: m.library_entry_history_restore() })).toBeNull();
+    const label = libraryStateLabel(
+      bookShowcaseDefinitions.release,
+      'schema:Book',
+      recordedBookState('planned')!,
+      getLocale(),
+    )!.text;
+    await expect(canvasElement.querySelector('[data-library-entry-state]')).toHaveTextContent(label);
   },
 };

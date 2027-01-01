@@ -229,6 +229,15 @@ function createBookVisit(scenario: BookScenario) {
 type BookVisit = ReturnType<typeof createBookVisit>;
 let selected = createBookVisit('rich');
 
+/** A different visit changes the Entry after this reader opens a restore review. */
+export function changeReviewedBookState() {
+  const current = selected.libraryEntries.get(book.id);
+  if (!selected.history || !current) throw new Error('Expected a current book with Entry history');
+  const state = recordedBookState('planned')!;
+  selected.history.record(state, new Date().toISOString());
+  selected.libraryEntries.set(book.id, { ...current, state, revision: current.revision + 1 });
+}
+
 /** State belongs to a mounted story; navigation does not reset it. */
 export function selectBookShowcase(next: BookScenario = 'rich') {
   selected = createBookVisit(next);

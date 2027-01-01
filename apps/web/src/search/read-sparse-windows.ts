@@ -1,0 +1,53 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { RECENT_CURSOR_LIMIT, rememberCursor, seenCursor, type CursorHistory } from './visited-pages';
+
+type Request<T> = {
+  cursor: string | null;
+  signal: AbortSignal;
+  read: (cursor: string | null, signal: AbortSignal) => Promise<T>;
+  /** Offer another address only for an admitted window with no useful result. */
+  next: (value: T) => string | null | undefined;
+  current?: () => boolean;
+  prior?: readonly (string | null | undefined)[];
+  history?: CursorHistory | undefined;
+  limit?: number;
+};
+
+type Result<T> = {
+  value: T;
+  cursor: string | null;
+  reads: number;
+  reason: 'ready' | 'limit' | 'cycle';
+  history: CursorHistory | undefined;
+};
+
+/**
+ * One user-requested read and its empty continuations share a bounded turn.
+ * Give Back only the previous visible positions. Commit the returned address,
+ * including for a typed failure or limit. Discard a cyclic continuation.
+ * Forward-only callers can carry history across turns in the same scope.
+ */
+export async function readSparseWindows<T>(request: Request<T>): Promise<Result<T>> {
+  const { read, next, signal, current, prior, limit = 4 } = request;
+  if (!Number.isInteger(limit) || limit < 1 || limit > RECENT_CURSOR_LIMIT)
+    throw new RangeError('Invalid window read limit');
+  let { cursor, history } = request;
+  function check() {
+    signal.throwIfAborted();
+    if (current && !current()) throw new DOMException('Read retired', 'AbortError');
+  }
+
+  for (let reads = 1; ; reads++) {
+    if (reads > 1) await nextVisibleRead(signal);
+    check();
+    const value = await read(cursor, signal);
+    check();
+    if (cursor !== null) history = rememberCursor(history, cursor);
+    const offered = next(value);
+    if (!offered) return { value, cursor, reads, reason: 'ready', history };
+    if (seenCursor(history, offered) || prior?.includes(offered))
+      return { value, cursor, reads, reason: 'cycle', history };
+    if (reads === limit) return { value, cursor, reads, reason: 'limit', history };
+    cursor = offered;
+  }
+}
