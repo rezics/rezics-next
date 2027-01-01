@@ -85,7 +85,7 @@ export function useDiscoveryNavigation(
       // Only the initiating activation may move focus when an asynchronous list replaces its controls.
       const intent: PendingFocus = { owner, href, target, dispose };
       const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-        if (toLocation.publicHref !== href) return dispose();
+        if (toLocation.publicHref !== intent.href) return dispose();
         const entry = toLocation.state.__TSR_key;
         // Realm readback can invalidate the route while its classification query is pending.
         // Only a refresh of that same history entry belongs to this activation.
@@ -124,8 +124,27 @@ export function useDiscoveryNavigation(
     navigate(href, target, trigger.ownerDocument);
     return true;
   }
+  // An admitted empty address can be replaced before the requested page settles.
+  // Extend only a still-live focus request. A new gesture or different address retires it.
+  async function follow(href: string) {
+    if (!router || !current()) return;
+    const intent = transfer ? subjectArrivals.get(router) : pending.current;
+    const { publicHref, state } = router.state.location;
+    if (
+      intent &&
+      intent.owner === owner &&
+      intent.href === publicHref &&
+      (!intent.entry || intent.entry === state.__TSR_key)
+    ) {
+      intent.href = href;
+      delete intent.entry;
+    }
+    await router.navigate({ href, replace: true, resetScroll: false });
+  }
+
   return {
     root,
+    follow,
     guard,
     visit,
     turn,
