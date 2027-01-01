@@ -24,11 +24,12 @@ the actual native failure states. There is no batch endpoint, grant, queue engin
 Retry sends only the original uncertain command with its immutable sender, credentials, key and operands. It never
 starts remaining unattempted reports. Pending and uncertain commands block a queue refresh.
 
-After a confirmed dismissal, the completed batch requests a fresh queue once all attempted commands have a
-definite outcome. If the first command fails definitively, the reviewer can request that read from the results.
-Both paths release the completed selection before the queue checks for unfinished work. If the read fails while
-the visit is still current, each row's outcome stays visible, including refusals and unattempted rows. Refreshing
-again repeats only the read.
+After a confirmed dismissal, conflict or missing report, check the same queue once all attempted commands
+have a definite outcome. This includes a conflict on the first report. Keep other first refusals explicit.
+Release the completed selection before the read. Verify the original reader and queue address before dispatch
+and on return. Keep only previous row positions and public outcomes above the new queue. Its own rows,
+continuation and selection start from the fresh response. A failed read keeps the outcomes and repeats only
+the read on request. A different reader hides the results. No check submits an unattempted command.
 
 ## Retirement and departure
 

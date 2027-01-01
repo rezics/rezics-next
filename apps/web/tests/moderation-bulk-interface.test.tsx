@@ -5,7 +5,7 @@ import { act, useSyncExternalStore, type ComponentProps, type ReactNode } from '
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { userEvent } from '@testing-library/user-event';
 import * as start from '../.storybook/react-start';
-import { ReportsBulkControls, ReportsBulkRefreshFailure } from '../src/moderation/reports-bulk-controls';
+import { ReportsBulkControls, ReportsBulkReceipt } from '../src/moderation/reports-bulk-controls';
 import { createReportsBulkAction, type BulkItemState } from '../src/moderation/reports-bulk-action';
 import type { ReportQueueAction } from '../src/moderation/reports-view-action';
 import { m } from '../src/paraglide/messages.js';
@@ -329,15 +329,13 @@ test('All public receipt states retain their supplied positions and localized ou
     }));
     for (const locale of ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(locale, { reload: false });
-      await render(<ReportsBulkRefreshFailure items={items} />);
+      await render(<ReportsBulkReceipt stale items={items} />);
       const receipt = host.querySelector<HTMLElement>('[role="alert"]')!;
       expect(host.ownerDocument.getElementById(receipt.getAttribute('aria-labelledby')!)?.textContent).toBe(
         m.moderation_bulk_stale(),
       );
       expect([...receipt.querySelectorAll('li')].map((node) => node.textContent)).toEqual(
-        outcomes.map(
-          ([, label], index) => `${m.moderation_bulk_item({ number: items[index]!.position })} ${label()}`,
-        ),
+        outcomes.map(([, label], index) => `${m.moderation_bulk_item({ number: items[index]!.position })} ${label()}`),
       );
       expect(receipt.querySelector('button')).toBeNull();
       expect(receipt.innerHTML).not.toContain('PRIVATE_');

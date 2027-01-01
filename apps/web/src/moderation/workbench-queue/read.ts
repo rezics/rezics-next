@@ -86,7 +86,11 @@ export type WorkbenchRead = PrivateReaderRead & {
   unavailableReason?: 'native-appeal-inspect';
   history?: HistoryRead | undefined;
 };
-export type WorkbenchReader = (search: WorkbenchSearch, signal?: AbortSignal) => Promise<WorkbenchRead>;
+export type WorkbenchReader = (
+  search: WorkbenchSearch,
+  signal?: AbortSignal,
+  headers?: HeadersInit,
+) => Promise<WorkbenchRead>;
 
 type ScopedReportPage = {
   reports: Report[];
@@ -516,7 +520,7 @@ export const loadWorkbench = createServerFn({ method: 'GET' })
     await prepareSession(request, env as Partial<SessionEnv>);
     request.signal.throwIfAborted();
     const authorization = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization, workbenchReadKey(data));
     request.signal.throwIfAborted();
     if (!authorization || !readerOrigin) return emptyRead(data, null, 'denied');
     return readWorkbenchPage(kernelClient(), data, authorization, readerOrigin, request.signal);

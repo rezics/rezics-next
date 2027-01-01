@@ -17,8 +17,7 @@ const { act } = React;
 const { createRoot } = await import('react-dom/client');
 const { workbenchSearch } = await import('../src/moderation/workbench-queue/scope');
 const { readWorkbench } = await import('../src/moderation/workbench-queue/read');
-const { createWorkbenchSelection, WorkbenchSelection } =
-  await import('../src/moderation/workbench-selection');
+const { createWorkbenchSelection, WorkbenchSelection } = await import('../src/moderation/workbench-selection');
 const { WorkbenchView } = await import('../src/moderation/workbench-queue/view');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 
@@ -217,4 +216,73 @@ test('replacing the workbench reading retires selection, and locales keep interp
   } finally {
     await setLocale(locale, { reload: false });
   }
+});
+
+test('a first conflict checks the same visit and retains only previous positions and outcomes above the fresh queue', async () => {
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { WorkbenchPage } = await import('../src/moderation/workbench-queue/page');
+  const { prepareWorkbenchRead } = await import('../src/moderation/workbench-queue/read');
+  const { privateReaderFingerprint, privateReaderHeaders } = await import('../src/moderation/private-reader-origin');
+  const { workbenchReadKey } = await import('../src/moderation/workbench-queue/scope');
+  const cache = new QueryClient();
+  const session = { state: 'signed-in', subject: 'moderator', csrfToken: 'original-session' };
+  cache.setQueryData(['session'], session);
+  const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
+  const headers: (HeadersInit | undefined)[] = [];
+  const read: import('../src/moderation/workbench-queue/read').WorkbenchReader = async (address, signal, check) => {
+    headers.push(check);
+    const reports =
+      headers.length === 1
+        ? [pending('r1', { evidence: 'original-private-evidence' }), pending('r2')]
+        : [pending('r2', { evidence: 'new-private-evidence' })];
+    const data = await readWorkbench(
+      {
+        boardReports: async () => ({ reports, next: null }),
+        boardAppeals: async () => ({ appeals: [], next: null }),
+        catalogueReports: async () => ({ reports: [], next: null }),
+      },
+      address,
+      signal,
+    );
+    return { ...data, readerOrigin, generation: crypto.randomUUID() };
+  };
+  const page = await prepareWorkbenchRead(cache, search, read, new AbortController().signal);
+  const onAction = mock(async () => ({ ok: false as const, state: 'conflict' as const }));
+  const reload = mock(async () => {});
+  const host = await mount(
+    <QueryClientProvider client={cache}>
+      <WorkbenchPage
+        page={page}
+        search={search}
+        read={read}
+        onSearch={() => {}}
+        onRefresh={reload}
+        onAction={onAction}
+      />
+    </QueryClientProvider>,
+  );
+  for (const label of [
+    m.moderation_bulk_select_loaded(),
+    m.moderation_bulk_review(),
+    m.moderation_bulk_confirm({ count: 2 }),
+  ]) {
+    await act(async () => {
+      [...host.querySelectorAll('button')].find((node) => node.textContent === label)!.click();
+    });
+  }
+  const { waitFor } = await import('@testing-library/dom');
+  await waitFor(() => expect(host.textContent).toContain('new-private-evidence'), { container: host });
+  expect(onAction).toHaveBeenCalledTimes(1);
+  expect(reload).not.toHaveBeenCalled();
+  expect(headers).toEqual([undefined, await privateReaderHeaders(readerOrigin, workbenchReadKey(search))]);
+  const result = host.querySelector('[data-bulk-receipt]')!;
+  expect(result.textContent).toContain(m.moderation_bulk_conflict());
+  expect(result.textContent).toContain(m.moderation_bulk_unattempted());
+  expect(result.textContent).not.toContain('private-evidence');
+  expect(host.textContent).not.toContain('original-private-evidence');
+  await act(async () => {
+    cache.setQueryData(['session'], { ...session });
+  });
+  expect(host.querySelector('[data-bulk-receipt]')).toBeNull();
+  expect(host.textContent).not.toContain('private-evidence');
 });
