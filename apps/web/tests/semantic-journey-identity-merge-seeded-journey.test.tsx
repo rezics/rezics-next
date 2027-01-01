@@ -139,11 +139,14 @@ test('Person review admits merge through keyboard use and follows independent pu
       'compare:bangumi_cross_media:vndb_cross_media',
       'merge',
     ]);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_check_publication() })));
-    await waitFor(() => expect(canvas().getByText(m.person_review_publication_pending())).toBeDefined());
+    await waitFor(() => expect(canvas().getByText(m.person_review_publication_pending())).toBeDefined(), {
+      timeout: 5000,
+    });
     published = true;
-    await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_check_publication() })));
-    await waitFor(() => expect(canvas().getByRole('link', { name: 'Same credited name' })).toBeDefined());
+    await waitFor(() => expect(canvas().getByRole('link', { name: 'Same credited name' })).toBeDefined(), {
+      timeout: 6000,
+    });
+    expect(seen.slice(2)).toEqual(['merge', 'publication', 'publication']);
 
     const web = process.env.REZICS_LOCAL_STACK_WEB_ORIGIN;
     const kernel = process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN;

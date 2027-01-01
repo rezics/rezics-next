@@ -62,6 +62,7 @@ export function ProviderQueueJourney({
     takeProviderQueueReturn(source, admission, restored.visit.id);
   }, [source, admission, restored]);
   const owner = useMemo(() => () => !!admission && source.current(admission), [source, admission]);
+  const [peopleVisit, setPeopleVisit] = useState<string>();
   const [refused, setRefused] = useState(false);
   const [recovery, setRecovery] = useState(0);
   const identity = useMemo(() => ({}), [adapters, recovery]);
@@ -104,9 +105,10 @@ export function ProviderQueueJourney({
           },
         }
       : {
-          read: (scope, cursor, nativeSession) =>
+          read: (scope, cursor, nativeSession, signal) =>
             admitted(() =>
               readProviderScopeAction({
+                ...(signal ? { signal } : {}),
                 data: {
                   scope,
                   ...(cursor !== undefined ? { cursor } : {}),
@@ -135,7 +137,8 @@ export function ProviderQueueJourney({
           resolve: (id) => admitted(() => resolveProviderContextAction({ data: { id }, headers })),
         };
     const persons: PersonReviewTransport = installed?.persons ?? {
-      publication: (data) => admitted(() => readPersonPublicationAction({ data, headers })),
+      publication: (data, signal) =>
+        admitted(() => readPersonPublicationAction({ data, headers, ...(signal ? { signal } : {}) })),
       compare: (data) => admitted(() => compareProviderPersonsAction({ data, headers })),
       merge: (data) => admitted(() => mergeProviderPersonsAction({ data, headers })),
     };
@@ -182,7 +185,12 @@ export function ProviderQueueJourney({
   return (
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-5">
       <PageHeading>{m.prq_title()}</PageHeading>
-      <Tabs key={visit.id} defaultValue="queue" className="min-w-0 gap-5">
+      <Tabs
+        key={visit.id}
+        value={peopleVisit === visit.id ? 'people' : 'queue'}
+        onValueChange={(value) => setPeopleVisit(value === 'people' ? visit.id : undefined)}
+        className="min-w-0 gap-5"
+      >
         <TabsList aria-label={m.prq_title()} variant="line" className="group-data-horizontal/tabs:h-auto max-w-full">
           <TabsTrigger value="queue" className="h-auto min-h-11 whitespace-normal wrap-anywhere sm:flex-auto">
             {m.provider_title()}
@@ -194,6 +202,7 @@ export function ProviderQueueJourney({
         <TabsContent keepMounted value="queue" className="min-w-0">
           <ProviderQueue
             key={`${admission.id}:${visit.id}`}
+            activeTab={peopleVisit !== visit.id}
             hideHeading
             transport={bound.transport}
             contexts={bound.contexts}
@@ -208,6 +217,7 @@ export function ProviderQueueJourney({
         <TabsContent keepMounted value="people" className="min-w-0">
           <ProviderPersonReview
             key={`persons:${admission.id}:${visit.id}`}
+            activeTab={peopleVisit === visit.id}
             transport={bound.persons}
             current={visit.live}
             canWrite={!!admission.csrfToken}

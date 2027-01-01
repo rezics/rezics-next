@@ -59,7 +59,7 @@ async function waitForRows(page: Page): Promise<void> {
   const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
     if ((await page.getByRole('checkbox').count()) > 0) return;
-    for (const label of [m.prq_prepare(), m.prq_continue(), m.prq_retry()]) {
+    for (const label of [m.prq_prepare(), m.search_collection_check_start(), m.prq_retry()]) {
       const button = page.getByRole('button', { name: label, exact: true });
       if ((await button.count()) && (await button.isEnabled())) {
         await button.click();

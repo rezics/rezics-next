@@ -4,7 +4,10 @@ import { SubjectField } from '../../subject/choice-field';
 import { pastedReference } from '../../subject/pasted-reference';
 import { ImportComparison, ImportComparisonSide } from './comparison';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { SearchProgress, preparationDelay } from '../../search/search-window/progress';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -73,11 +76,13 @@ function OriginalPerson({ name, disabled, onChange }: { name: string; disabled: 
 /** A deliberate identity action has separate consent and never accepts or adopts catalogue statements. */
 export function ProviderPersonReview({
   transport,
+  activeTab = true,
   current,
   canWrite,
   locale,
 }: {
   transport: PersonReviewTransport;
+  activeTab?: boolean;
   current: () => boolean;
   canWrite: boolean;
   locale: string;
@@ -91,10 +96,36 @@ export function ProviderPersonReview({
   const [result, setResult] = useState<PersonReviewResult>();
   const [publication, setPublication] = useState<PersonPublication>();
   const [busy, setBusy] = useState(false);
+  const checking = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => checking.current?.abort(), [visit]);
+  const retryAt = useMemo(
+    () =>
+      publication && !publication.ok ? parseRetryAfterDeadline(publication.retryAfter ?? null, Date.now()) : undefined,
+    [publication],
+  );
+  const waiting = useRetryWait(retryAt);
   const held = useRef(false);
   const generation = useRef(0);
   const comparisonArea = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const receipt = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!result?.ok || !visit.live() || !receipt.current || document.activeElement !== document.body) return;
+    receipt.current.focus({ preventScroll: true });
+    receipt.current.scrollIntoView?.({ block: 'nearest' });
+  }, [result, visit]);
+  useEffect(() => {
+    const target = receipt.current;
+    if (
+      publication?.ok &&
+      publication.state === 'published' &&
+      target &&
+      document.activeElement === target &&
+      target.getBoundingClientRect().top > 0
+    ) {
+      target.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [publication]);
   const o = { locale: locale as never };
   // Uncertain delivery retains the original body, endpoints, key and transport until exact replay resolves it.
   const uncertain = !!intent && (!result || (!result.ok && result.reason === 'unavailable'));
@@ -108,6 +139,41 @@ export function ProviderPersonReview({
     setConsent(false);
     setResult(undefined);
     setIntent(undefined);
+  }
+  function edit() {
+    if (!visit.live() || held.current) return;
+    changed();
+    requestAnimationFrame(() => {
+      if (visit.live()) form.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+    });
+  }
+  async function checkPublication() {
+    if (!visit.live() || held.current || waiting || !activeTab || !intent || !result?.ok) return;
+    const version = generation.current;
+    const controller = new AbortController();
+    checking.current = controller;
+    held.current = true;
+    setBusy(true);
+    try {
+      const next = await transport.publication(
+        {
+          command: intent,
+          operation: result.admission.operation.id,
+          location: result.location,
+        },
+        controller.signal,
+      );
+      if (visit.live() && version === generation.current && !controller.signal.aborted) setPublication(next);
+    } catch {
+      if (visit.live() && version === generation.current && !controller.signal.aborted)
+        setPublication({ ok: false, reason: 'unavailable' });
+    } finally {
+      if (checking.current === controller) {
+        checking.current = undefined;
+        held.current = false;
+        if (visit.live()) setBusy(false);
+      }
+    }
   }
   async function merge(command: PersonReviewCommand) {
     if (!visit.live() || held.current) return;
@@ -238,15 +304,7 @@ export function ProviderPersonReview({
               className="scroll-mt-20 space-y-3 outline-none"
             >
               {!locked && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control"
-                  onClick={() => {
-                    changed();
-                    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus());
-                  }}
-                >
+                <Button type="button" variant="outline" className="ui-control" onClick={edit}>
                   {m.person_review_edit({}, o)}
                 </Button>
               )}
@@ -303,27 +361,29 @@ export function ProviderPersonReview({
               </ImportComparison>
             </div>
             {!comparison.merge && <p role="status">{m.person_review_unavailable({}, o)}</p>}
-            <Field>
-              <FieldLabel htmlFor={`${id}-citation`}>{m.person_review_citation({}, o)}</FieldLabel>
-              <Input
-                id={`${id}-citation`}
-                type="url"
-                aria-describedby={`${id}-citation-help`}
-                aria-invalid={!!citation && !hasCitation}
-                value={citation}
-                disabled={locked}
-                onChange={(event) => {
-                  if (visit.live()) {
-                    setCitation(event.target.value);
-                    setConsent(false);
-                  }
-                }}
-              />
-              <p id={`${id}-citation-help`} className="text-sm text-muted-foreground">
-                {m.person_review_citation_local({}, o)}
-              </p>
-              {!!citation && !hasCitation && <p role="alert">{m.correction_error_url({}, o)}</p>}
-            </Field>
+            {!result?.ok && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-citation`}>{m.person_review_citation({}, o)}</FieldLabel>
+                <Input
+                  id={`${id}-citation`}
+                  type="url"
+                  aria-describedby={`${id}-citation-help`}
+                  aria-invalid={!!citation && !hasCitation}
+                  value={citation}
+                  disabled={locked}
+                  onChange={(event) => {
+                    if (visit.live()) {
+                      setCitation(event.target.value);
+                      setConsent(false);
+                    }
+                  }}
+                />
+                <p id={`${id}-citation-help`} className="text-sm text-muted-foreground">
+                  {m.person_review_citation_local({}, o)}
+                </p>
+                {!!citation && !hasCitation && <p role="alert">{m.correction_error_url({}, o)}</p>}
+              </Field>
+            )}
             {hasCitation && (
               <a
                 className="inline-flex ui-touch-target min-h-9 items-center underline underline-offset-4"
@@ -334,64 +394,66 @@ export function ProviderPersonReview({
                 {m.person_review_open_evidence({}, o)}
               </a>
             )}
-            <Field orientation="horizontal" className="w-fit">
-              <FieldLabel>
-                <Checkbox
-                  checked={consent}
-                  disabled={locked || !comparison.merge || !canWrite || !hasCitation}
-                  onCheckedChange={(value) => {
-                    if (visit.live()) setConsent(value === true);
+            {!result?.ok && (
+              <>
+                <Field orientation="horizontal" className="w-fit">
+                  <FieldLabel>
+                    <Checkbox
+                      checked={consent}
+                      disabled={locked || !comparison.merge || !canWrite || !hasCitation}
+                      onCheckedChange={(value) => {
+                        if (visit.live()) setConsent(value === true);
+                      }}
+                    />
+                    <span>{m.person_review_consent({}, o)}</span>
+                  </FieldLabel>
+                </Field>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  disabled={locked || !comparison.merge || !canWrite || !hasCitation || !consent}
+                  onClick={() => {
+                    if (!visit.live() || !comparison.merge || !canWrite || !hasCitation || !consent || locked) return;
+                    const command = { body: structuredClone(comparison.merge), key: crypto.randomUUID() };
+                    setIntent(command);
+                    void merge(command);
                   }}
-                />
-                <span>{m.person_review_consent({}, o)}</span>
-              </FieldLabel>
-            </Field>
+                >
+                  {m.person_review_confirm({}, o)}
+                </Button>
+              </>
+            )}
+          </>
+        ))}
+      {busy && !result?.ok && <p role="status">{m.candidate_loading({}, o)}</p>}
+      {result && !result.ok && <p role="status">{providerOutcomeText(result, locale)}</p>}
+      {result?.ok && intent && (
+        <div ref={receipt} tabIndex={-1} className="scroll-my-24 space-y-3 outline-none">
+          {!(publication?.ok && publication.state === 'published') && (
+            <p role="status">{m.person_review_admitted({}, o)}</p>
+          )}
+          {!publication || (publication.ok && publication.state === 'pending') ? (
+            <SearchProgress
+              receipt={publication ?? result}
+              limit={8}
+              suspended={!activeTab || busy}
+              locale={locale}
+              delay={(count) => (count === 0 ? 250 : preparationDelay(count - 1))}
+              retryAt={publication?.retryAt ?? result.retryAt}
+              canRead={() => visit.live() && !held.current}
+              read={() => void checkPublication()}
+              onStop={() => checking.current?.abort()}
+            />
+          ) : !publication.ok || publication.state === 'unconfirmed' ? (
             <Button
               className="ui-control"
               type="button"
-              disabled={locked || !comparison.merge || !canWrite || !hasCitation || !consent}
-              onClick={() => {
-                if (!visit.live() || !comparison.merge || !canWrite || !hasCitation || !consent || locked) return;
-                const command = { body: structuredClone(comparison.merge), key: crypto.randomUUID() };
-                setIntent(command);
-                void merge(command);
-              }}
+              disabled={busy || waiting}
+              onClick={() => void checkPublication()}
             >
-              {m.person_review_confirm({}, o)}
+              {m.person_review_check_publication({}, o)}
             </Button>
-          </>
-        ))}
-      {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
-      {result && (
-        <p role="status">{result.ok ? m.person_review_admitted({}, o) : providerOutcomeText(result, locale)}</p>
-      )}
-      {result?.ok && intent && (
-        <div className="space-y-3">
-          <Button
-            className="ui-control"
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              if (!visit.live() || held.current) return;
-              held.current = true;
-              setBusy(true);
-              try {
-                const next = await transport.publication({
-                  command: intent,
-                  operation: result.admission.operation.id,
-                  location: result.location,
-                });
-                if (visit.live()) setPublication(next);
-              } catch {
-                if (visit.live()) setPublication({ ok: false, reason: 'unavailable' });
-              } finally {
-                held.current = false;
-                if (visit.live()) setBusy(false);
-              }
-            }}
-          >
-            {m.person_review_check_publication({}, o)}
-          </Button>
+          ) : null}
           {publication &&
             (!publication.ok ? (
               <p role="status">{providerOutcomeText(publication, locale)}</p>
@@ -421,6 +483,11 @@ export function ProviderPersonReview({
                   : m.person_review_unconfirmed({}, o)}
               </p>
             ))}
+          {publication?.ok && publication.state === 'published' && (
+            <Button className="ui-control" variant="outline" type="button" onClick={edit}>
+              {m.person_review_edit({}, o)}
+            </Button>
+          )}
         </div>
       )}
       {uncertain && !busy && (
