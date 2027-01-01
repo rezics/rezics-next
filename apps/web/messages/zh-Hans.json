@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "查找物品",
   "economy_first_page": "第一页",
   "economy_funding_awaiting_hold": "正在准备冻结提款金额",
+  "economy_funding_check": "查询测试请求",
+  "economy_funding_check_reversal": "查询是否已冲正",
   "economy_funding_confirm": "提交测试请求",
   "economy_funding_confirmed": "已确认",
   "economy_funding_conflict": "无法执行测试请求。请刷新钱包后重试。",

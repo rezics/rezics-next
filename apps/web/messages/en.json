@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "Find item",
   "economy_first_page": "First page",
   "economy_funding_awaiting_hold": "Preparing a withdrawal hold",
+  "economy_funding_check": "Check test request",
+  "economy_funding_check_reversal": "Check for reversals",
   "economy_funding_confirm": "Submit test request",
   "economy_funding_confirmed": "Confirmed",
   "economy_funding_conflict": "The test request could not be applied. Refresh your wallet before trying again.",

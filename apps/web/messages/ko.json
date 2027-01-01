@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "아이템 찾기",
   "economy_first_page": "첫 페이지",
   "economy_funding_awaiting_hold": "출금액을 보류하는 중",
+  "economy_funding_check": "테스트 요청 확인",
+  "economy_funding_check_reversal": "거래 취소 여부 확인",
   "economy_funding_confirm": "테스트 요청 제출",
   "economy_funding_confirmed": "확정됨",
   "economy_funding_conflict": "테스트 요청을 처리하지 못했습니다. 지갑을 새로고침한 후 다시 시도해 주세요.",

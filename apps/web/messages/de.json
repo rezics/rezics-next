@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "Artikel suchen",
   "economy_first_page": "Erste Seite",
   "economy_funding_awaiting_hold": "Reservierung des Auszahlungsbetrags wird vorbereitet",
+  "economy_funding_check": "Testanfrage prüfen",
+  "economy_funding_check_reversal": "Auf Rückbuchungen prüfen",
   "economy_funding_confirm": "Testanfrage absenden",
   "economy_funding_confirmed": "Bestätigt",
   "economy_funding_conflict": "Die Testanfrage konnte nicht ausgeführt werden. Aktualisiere deine Wallet und versuche es erneut.",

@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "Rechercher un objet",
   "economy_first_page": "Première page",
   "economy_funding_awaiting_hold": "Préparation de la réservation du montant du retrait",
+  "economy_funding_check": "Vérifier la demande de test",
+  "economy_funding_check_reversal": "Vérifier les annulations",
   "economy_funding_confirm": "Envoyer la demande de test",
   "economy_funding_confirmed": "Confirmée",
   "economy_funding_conflict": "La demande de test n’a pas pu être traitée. Actualisez votre portefeuille avant de réessayer.",

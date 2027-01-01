@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "Buscar artículo",
   "economy_first_page": "Primera página",
   "economy_funding_awaiting_hold": "Preparando la retención del importe de la retirada",
+  "economy_funding_check": "Comprobar la solicitud de prueba",
+  "economy_funding_check_reversal": "Comprobar reversiones",
   "economy_funding_confirm": "Enviar solicitud de prueba",
   "economy_funding_confirmed": "Confirmada",
   "economy_funding_conflict": "No se pudo tramitar la solicitud de prueba. Actualiza tu cartera antes de volver a intentarlo.",

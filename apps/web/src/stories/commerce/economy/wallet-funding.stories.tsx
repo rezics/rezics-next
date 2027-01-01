@@ -105,8 +105,9 @@ export const DepositReviewAndRetry: Story = {
 
     await expect(await canvas.findByText(m.economy_funding_submitted())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.economy_funding_receipt() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
-    await expect(await canvas.findByText(m.economy_funding_confirmed())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.economy_funding_check() })).toBeNull();
+    await expect(await canvas.findByText(m.economy_funding_confirmed(), {}, { timeout: 8000 })).toBeVisible();
+    await expect(args.submitted).toHaveBeenCalledTimes(2);
     await expect(canvas.getByRole('link', { name: m.economy_funding_receipt() })).toHaveAttribute(
       'href',
       `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=${transactionId}#wallet-statement`,

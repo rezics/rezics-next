@@ -5522,6 +5522,8 @@
   "economy_find_owned_item": "アイテムを検索",
   "economy_first_page": "最初のページ",
   "economy_funding_awaiting_hold": "出金額を確保中",
+  "economy_funding_check": "テスト申請を確認",
+  "economy_funding_check_reversal": "取り消しの有無を確認",
   "economy_funding_confirm": "テスト申請を送信",
   "economy_funding_confirmed": "確定済み",
   "economy_funding_conflict": "テスト申請を処理できませんでした。ウォレットを再読み込みしてから、もう一度お試しください。",
