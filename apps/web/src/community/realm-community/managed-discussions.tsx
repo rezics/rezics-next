@@ -1,3 +1,4 @@
+import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import type { ManagedPage } from './classification-labels';
@@ -40,7 +41,6 @@ import {
 import { ClassificationName } from './classification-name';
 import { useClassificationVisit, type PrivateSelection } from './classification-visit';
 import { useDiscussionRowReturn } from './discussion-row-return';
-import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
 import type { DiscussionStarters } from './discussion-starters';
 import { RealmDiscussionSubjects } from './discussion-subjects';
@@ -252,19 +252,21 @@ function Directory({
                 const href = managedHref(path, next);
                 const descriptionId = item.description ? prefix + item.id : undefined;
                 return (
-                  <li key={item.id}>
-                    <a
-                      className={cn(textLink, 'group/option py-1 font-normal hover:no-underline')}
+                  <ListRow
+                    key={item.id}
+                    forceOverlay={href === address}
+                    className="flex ui-control min-w-0 items-center py-1 text-sm"
+                  >
+                    <ListRowLink
                       data-history-return-key={'select-' + item.id}
                       data-discovery-focus="results"
                       aria-label={fullLabel(item)}
                       aria-describedby={descriptionId}
                       aria-current={href === address ? 'page' : undefined}
                       href={href}
-                    >
-                      {optionPath(item, descriptionId)}
-                    </a>
-                  </li>
+                    />
+                    {optionPath(item, descriptionId)}
+                  </ListRow>
                 );
               })}
             </ul>
@@ -539,7 +541,6 @@ function Results({
         {...paging}
         section={m.board_threads_heading()}
         current={cursor}
-        offered={page.nextCursor}
         href={(target) => managedHref(path, target ? { ...first, cursor: target } : first)}
       />
       {canConfigure && 'canManage' in page && page.canManage ? (
@@ -630,8 +631,6 @@ function ManagedDiscussions({
     origin: query?.replyStatus === 'no-replies' ? undefined : replySearch,
     loading: updating || !settled,
   });
-  const navigation = useDiscoveryNavigation(owner, request ? resultCurrent : current, settled, 'classification');
-  useDiscussionRowReturn(navigation.root, !!listing);
   const trail = useSubjectTrail({
     client,
     router,
@@ -642,12 +641,18 @@ function ManagedDiscussions({
     address: {},
     page: null,
     fieldDirectory: !!directory,
-    managed: listing && query ? { query, nextCursor: listing.page.nextCursor } : undefined,
+    managed:
+      listing && query
+        ? { query, nextCursor: listing.page.nextCursor, empty: !listing.page.discussions.length }
+        : undefined,
     retired: closed || stale || result?.kind === 'denied',
     current: resultCurrent,
-    visit: navigation.visit,
-    turn: navigation.turn,
+    settled,
+    navigationCurrent: request ? resultCurrent : current,
   });
+  const { navigation } = trail;
+  useDiscussionRowReturn(navigation.root, !!listing && !trail.pending);
+  if (trail.pending) return <p role="status">{m.realm_shelf_loading()}</p>;
   const reload = () => {
     if (resultCurrent()) void loaded.refetch();
   };

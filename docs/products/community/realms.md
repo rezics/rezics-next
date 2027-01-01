@@ -109,7 +109,9 @@ and separate permission to browse. A shared address always uses your own access.
 
 Counts are minimums. Search and title order here apply to the current page. **Find subjects
 across REZICS** looks beyond it. A suggestion still needs a matching discussion in this Realm.
-Continue past empty pages when offered. If coverage is incomplete, retry later.
+The active list skips up to three empty pages. Moving through discussions keeps
+your place in the subject directory. Use **Next page** to look farther if offered.
+If coverage is incomplete, retry later.
 
 ### Correct a link in your opening post
 
@@ -188,8 +190,9 @@ appears. Check the edition, Realm and section in the editor. **Discussion filter
 returns to this page of your search. If you had to sign in, the same search starts
 at your first available page.
 
-If the page is empty but offers **Next page**, keep looking. Retry an incomplete
-list. When no visible discussions match, you may still see **Ask about** for the
+Discussion lists keep your filters and look ahead up to three times when a page
+has no visible discussions. Use **Next page** to look farther if offered.
+Retry an incomplete list. When no visible discussions match, you may still see **Ask about** for the
 selected Subject. With a section alone, **Draft a discussion** lets you review
 the available choices.
 

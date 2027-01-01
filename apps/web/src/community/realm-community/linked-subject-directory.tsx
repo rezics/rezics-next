@@ -261,7 +261,6 @@ function DirectoryWindow({ page, typeLabels, path, address, locale, paging, curr
         {...paging}
         section={m.realm_linked_subjects()}
         current={directoryCursor}
-        offered={page.nextDirectoryCursor}
         href={(target) => classificationHref(path, target ? { ...selection, directoryCursor: target } : selection)}
       />
     </section>

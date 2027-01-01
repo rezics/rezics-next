@@ -541,8 +541,6 @@ export const SearchWithinSection: Story = {
     await userEvent.type(field, 'side  by side');
     await expect(view.getByRole('link', { name: first.title! })).toBeVisible();
     await userEvent.keyboard('{Enter}');
-    await expect(await view.findByText(m.board_discussion_search_sparse())).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: visitedPageName('next') }));
     const result = await view.findByRole('link', { name: comparison.title! });
     await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
     const destination = new URL(result.getAttribute('href')!, 'https://rezics.invalid');
@@ -681,7 +679,6 @@ export const UnreadAfterSparsePage: Story = {
     await pageReady(context);
     const view = within(context.canvasElement);
     const body = within(context.canvasElement.ownerDocument.body);
-    await userEvent.click(await view.findByRole('link', { name: visitedPageName('next') }));
     const result = await view.findByRole('link', { name: first.title! });
     const origin = new URL(result.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn')!;
     await expect(origin).toContain('cursor=past_hidden_rows');

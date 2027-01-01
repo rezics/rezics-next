@@ -1,9 +1,11 @@
+import { useSparseNavigation, type SparseTurn } from '../../search/use-sparse-navigation';
+import { useDiscoveryNavigation } from './discovery-navigation';
 import type { PageActivation } from '../../search/visited-page-navigation';
-import { startTrail, advanceTrail, type PageTrail } from '../../search/visited-pages';
+import { startTrail, advanceTrail, type PageTrail, type PageMove } from '../../search/visited-pages';
 import type { LinkedDiscussionPage } from './linked-subject-address';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
-import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { operationIsAdmitted, publicDiscussionExposureKey, publicDiscussionOpen } from '../../kernel/exposure';
 import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
 import { browserObservation, type BrowserReader, type BrowserObservationSnapshot } from '../../reader/lifetime/index';
@@ -18,7 +20,11 @@ import { linkedSubjectAddress, type LinkedSubjectAddress } from './linked-subjec
 
 const depth = 8;
 export type SubjectView = { order: 'original' | 'title'; query: string };
+type Pane = 'directory' | 'results';
 type Trail = {
+  pane?: Pane;
+  hold?: boolean;
+  automatic?: SparseTurn;
   directory?: string;
   view?: SubjectView;
   windows?: PageTrail | undefined;
@@ -127,7 +133,11 @@ function move(
   if (target === next) return advanceTrail(trail, cursor, target, 'next', depth);
 }
 
-export type SubjectPaging = { trail: PageTrail | undefined; onMove: (activation: PageActivation) => void | false };
+export type SubjectPaging = {
+  trail: PageTrail | undefined;
+  offered: string | null;
+  onMove: (activation: PageActivation, target: string | undefined, movement: PageMove) => void | false;
+};
 
 export function useSubjectTrail(options: {
   client: QueryClient;
@@ -139,13 +149,13 @@ export function useSubjectTrail(options: {
   address: LinkedSubjectAddress;
   page: LinkedDiscussionPage | null;
   fieldDirectory?: boolean;
-  managed?: { query: ManagedFilters; nextCursor: string | null } | undefined;
+  managed?: { query: ManagedFilters; nextCursor: string | null; empty?: boolean; start?: PageTrail } | undefined;
   retired: boolean;
   current: () => boolean;
-  visit: (event: MouseEvent<HTMLElement>) => void;
-  turn: (href: string, target: string, trigger: HTMLElement) => boolean;
+  settled: boolean;
+  navigationCurrent?: () => boolean;
 }) {
-  const { client, router, reader, publicRead, owner, path, address, page, managed, retired, current, visit } = options;
+  const { client, router, reader, publicRead, owner, path, address, page, managed, retired, current } = options;
   const operation =
     managed || options.fieldDirectory ? 'realm.discussion_classifications' : 'realm.discussion_subjects';
   const location = router.state.location;
@@ -174,7 +184,42 @@ export function useSubjectTrail(options: {
     refresh();
   }
 
-  function stage(href: string, localSelection: boolean) {
+  // Only the list the reader opened may progress. In particular, a sparse directory beside
+  // a selected subject cannot move that subject's timeline or choose another subject.
+  const resultTrail = trail?.results ?? managed?.start;
+  const pane: Pane = managed ? 'results' : (trail?.pane ?? (address.subjectId ? 'results' : 'directory'));
+  const directory = pane === 'directory';
+  const cursor = directory ? address.directoryCursor : (managed?.query.cursor ?? address.threadCursor);
+  const next = directory ? page?.nextDirectoryCursor : (managed?.nextCursor ?? page?.nextThreadCursor);
+  const emptyPage = managed
+    ? managed.empty
+    : page && (directory ? !(address.subjectType ? page.subjects : page.types).length : !page.discussions.length);
+  const local = useMemo<SparseTurn>(() => ({}), [owner, key]);
+  const automatic = trail?.automatic ?? local;
+  const { pending, cycle } = useSparseNavigation({
+    turn: automatic,
+    cursor: cursor ?? null,
+    next: key && emptyPage && !trail?.hold ? next : null,
+    prior: (directory ? trail?.windows : resultTrail)?.prior,
+    replace: (target) => {
+      const href = managed
+        ? managedHref(path, { ...managed.query, cursor: target })
+        : classificationHref(
+            path,
+            directory ? { ...address, directoryCursor: target } : { ...address, threadCursor: target },
+          );
+      cancellation.current?.();
+      if (stage(href, false, { pane, automatic })) void navigation.follow(href);
+    },
+  });
+  const navigation = useDiscoveryNavigation(
+    owner,
+    options.navigationCurrent ?? current,
+    options.settled && !pending,
+    'classification',
+  );
+
+  function stage(href: string, localSelection: boolean, movement?: Pick<Trail, 'pane' | 'hold' | 'automatic'>) {
     if ((!page && !managed) || !key || !current()) return;
     const params = new URL(href, 'https://rezics.invalid').searchParams;
     const target = linkedSubjectAddress(params);
@@ -190,7 +235,7 @@ export function useSubjectTrail(options: {
         sharedManagedHref(path, next) !== sharedManagedHref(path, managed.query)
       )
         return;
-      results = move(trail?.results, managed.query.cursor, next.cursor, managed.nextCursor);
+      results = move(resultTrail, managed.query.cursor, next.cursor, managed.nextCursor);
     } else if (page) {
       if (target.expired || target.subjectType !== address.subjectType || href !== classificationHref(path, target))
         return;
@@ -207,7 +252,12 @@ export function useSubjectTrail(options: {
           ? trail?.directory
           : undefined;
     }
-    if (!windows && !results && !view && !directory) return;
+    if (movement?.automatic) {
+      // An empty intermediate address replaces the current slot. It is never a previous page.
+      if (movement.pane === 'directory') windows = trail?.windows ?? startTrail(address.directoryCursor);
+      else results = trail?.results ?? startTrail(cursor);
+    }
+    if (!movement && !windows && !results && !view && !directory) return;
 
     // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -216,7 +266,7 @@ export function useSubjectTrail(options: {
       const observed = browserObservation(client).getSnapshot();
       if (
         !destination ||
-        destination === key ||
+        (destination === key && !movement?.automatic) ||
         histories.get(client) !== saved ||
         observed !== reader ||
         !(publicRead
@@ -229,7 +279,7 @@ export function useSubjectTrail(options: {
       )
         return;
       const active = history ?? start(client, router, reader, owner, publicRead);
-      const next: Trail = { windows, results };
+      const next: Trail = { windows, results, ...movement };
       if (directory) next.directory = directory;
       if (view) next.view = address.threadCursor === target.threadCursor ? view : { ...view, query: '' };
       storeEntry(active, destination, href, next, operation);
@@ -250,18 +300,25 @@ export function useSubjectTrail(options: {
     const href = link?.getAttribute('href');
     const dispose =
       href && link ? stage(href, !address.subjectId && link.hasAttribute('data-discovery-heading')) : undefined;
-    visit(event);
+    navigation.visit(event);
     if (!event.defaultPrevented) dispose?.();
   }
 
-  function paging(target: string, path: PageTrail | undefined): SubjectPaging {
+  function paging(target: Pane, path: PageTrail | undefined, offered: string | null | undefined): SubjectPaging {
     return {
       trail: path,
-      onMove({ href, trigger }) {
+      offered:
+        pane === target && (cycle || (offered && automatic.target === cursor && automatic.skipped?.includes(offered)))
+          ? null
+          : (offered ?? null),
+      onMove({ href, trigger }, _cursor, action) {
         if (!current() || (trail && histories.get(client) !== history)) return;
         cancellation.current?.();
-        const dispose = stage(href, false);
-        if (!options.turn(href, target, trigger)) {
+        const dispose = stage(href, false, {
+          pane: target,
+          hold: action === 'previous' || (action === 'first' && !!path?.prior.length),
+        });
+        if (!navigation.turn(href, target === 'directory' ? 'classification' : 'results', trigger)) {
           dispose?.();
           return false;
         }
@@ -274,8 +331,10 @@ export function useSubjectTrail(options: {
     remember: (view: SubjectView) => remember({ view }),
     directory: trail?.directory ?? '',
     rememberDirectory: (directory: string) => remember({ directory }),
-    directoryPaging: paging('classification', trail?.windows),
-    resultsPaging: paging('results', trail?.results),
+    navigation,
+    pending,
+    directoryPaging: paging('directory', trail?.windows, page?.nextDirectoryCursor),
+    resultsPaging: paging('results', resultTrail, managed?.nextCursor ?? page?.nextThreadCursor),
     follow,
   };
 }

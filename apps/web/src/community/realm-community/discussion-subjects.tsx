@@ -20,7 +20,6 @@ import { websiteSignInHref } from '../../session/return-target';
 import { subjectHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
-import { useDiscoveryNavigation } from './discovery-navigation';
 import { readPublicDiscussionSubjects } from './public-discussion-transport';
 import { readDiscussionSubjects } from './linked-subject-transport';
 import { useSubjectFilter } from './linked-subject-filter';
@@ -165,7 +164,6 @@ function LinkedDiscussions({
         {...paging}
         section={selected?.name ?? m.board_threads_heading()}
         current={threadCursor}
-        offered={page.nextThreadCursor}
         href={(target) => classificationHref(path, target ? { ...first, threadCursor: target } : first)}
       />
     </section>
@@ -208,12 +206,6 @@ export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelecti
       readDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
   });
   const page = enabled && loaded.isSuccess && resultCurrent() && result?.kind === 'ready' ? result.page : null;
-  const navigation = useDiscoveryNavigation(
-    owner,
-    address.expired ? current : resultCurrent,
-    settled,
-    'classification',
-  );
   const trail = useSubjectTrail({
     client,
     router,
@@ -225,9 +217,11 @@ export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelecti
     page,
     retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
     current: resultCurrent,
-    visit: navigation.visit,
-    turn: navigation.turn,
+    settled,
+    navigationCurrent: address.expired ? current : resultCurrent,
   });
+  const { navigation } = trail;
+  if (trail.pending) return <p role="status">{m.realm_shelf_loading()}</p>;
   if (page && result?.kind === 'ready') {
     const typeLabels = result.typeLabels;
     const { threadCursor, subjectId, ...directory } = address;
