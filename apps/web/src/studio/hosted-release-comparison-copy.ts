@@ -1,7 +1,8 @@
 import type { Locale } from '../paraglide/runtime.js';
 
 const en = {
-  heading: 'Chapter and language changes',
+  heading: 'Outline, chapter and language changes',
+  order: 'Outline positions include parts',
   first: 'Review release changes',
   back: 'Return to the first page',
   retry: 'Retry this page',
@@ -25,7 +26,8 @@ const en = {
 export const comparisonCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hant': {
-    heading: '章節與語言變更',
+    heading: '目錄、章節與語言變更',
+    order: '目錄位置包含分卷',
     first: '檢視版本變更',
     back: '返回第一頁',
     retry: '重試此頁',
@@ -46,7 +48,8 @@ export const comparisonCopy: Record<Locale, typeof en> = {
     alternative: '其他語言版本',
   },
   'zh-Hans': {
-    heading: '章节与语言变更',
+    heading: '目录、章节与语言变更',
+    order: '目录位置包含分卷',
     first: '查看版本变更',
     back: '返回第一页',
     retry: '重试此页',
@@ -67,7 +70,8 @@ export const comparisonCopy: Record<Locale, typeof en> = {
     alternative: '其他语言版本',
   },
   ja: {
-    heading: '章と言語の変更',
+    heading: '目次、章と言語の変更',
+    order: '目次の位置には部も含みます',
     first: 'リリースの変更を確認',
     back: '最初のページへ戻る',
     retry: 'このページを再試行',
@@ -88,7 +92,8 @@ export const comparisonCopy: Record<Locale, typeof en> = {
     alternative: '別言語の本文',
   },
   ko: {
-    heading: '장 및 언어 변경 사항',
+    heading: '목차, 장 및 언어 변경 사항',
+    order: '목차 순서에 부가 포함됩니다',
     first: '릴리스 변경 사항 확인',
     back: '첫 페이지로 돌아가기',
     retry: '이 페이지 다시 시도',
@@ -109,7 +114,8 @@ export const comparisonCopy: Record<Locale, typeof en> = {
     alternative: '다른 언어 본문',
   },
   de: {
-    heading: 'Kapitel- und Sprachänderungen',
+    heading: 'Änderungen an Gliederung, Kapiteln und Sprachen',
+    order: 'Die Positionen zählen Teile mit',
     first: 'Änderungen der Ausgabe prüfen',
     back: 'Zurück zur ersten Seite',
     retry: 'Diese Seite erneut laden',
@@ -131,7 +137,8 @@ export const comparisonCopy: Record<Locale, typeof en> = {
     alternative: 'Alternative Sprachfassung',
   },
   fr: {
-    heading: 'Modifications des chapitres et des langues',
+    heading: 'Modifications du sommaire, des chapitres et des langues',
+    order: 'Les positions incluent les parties',
     first: 'Examiner les modifications de la version',
     back: 'Revenir à la première page',
     retry: 'Réessayer cette page',
@@ -153,7 +160,8 @@ export const comparisonCopy: Record<Locale, typeof en> = {
     alternative: 'Autre version linguistique',
   },
   es: {
-    heading: 'Cambios en capítulos e idiomas',
+    heading: 'Cambios en el índice, capítulos e idiomas',
+    order: 'Las posiciones incluyen las partes',
     first: 'Revisar los cambios de la edición',
     back: 'Volver a la primera página',
     retry: 'Reintentar esta página',

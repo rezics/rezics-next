@@ -221,7 +221,7 @@ nativeTest(
       await stack.syncKernelRequests();
       const beforeReview = stack.kernelRequests().length;
       await review.click();
-      const changes = panel.getByRole('region', { name: 'Chapter and language changes', exact: true });
+      const changes = panel.getByRole('region', { name: 'Outline, chapter and language changes', exact: true });
       const replaced = changes
         .getByRole('listitem')
         .filter({ has: page.getByRole('heading').filter({ hasText: 'Details changed' }) });

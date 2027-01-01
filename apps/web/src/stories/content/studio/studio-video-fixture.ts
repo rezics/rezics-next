@@ -314,7 +314,13 @@ export function videoExample({
         nextCursor: rows.length > offset + 12 ? String(offset + 12) : null,
       };
     },
-    read: async ({ id }) => present(get(id)),
+    read: async ({ id }) => {
+      if (interrupt && id === first.id && get(id).revision > 7) {
+        interrupt = false;
+        return unavailable();
+      }
+      return present(get(id));
+    },
     create: async (draft) => {
       checkOffer(draft);
       const id = videoId(101 + drafts.size);
@@ -412,7 +418,11 @@ export function videoExample({
           if (item.publications.some((p) => p.id === replaced))
             update(item.id, {
               publications: item.publications.map((p) =>
-                p.id === replaced ? { ...p, state: 'withdrawn', revision: p.revision + 1 } : p,
+                p.id !== replaced
+                  ? p
+                  : request.startsAt && Date.parse(request.startsAt) > Date.parse(p.startsAt)
+                    ? { ...p, endsAt: request.startsAt, revision: p.revision + 1 }
+                    : { ...p, state: 'withdrawn', revision: p.revision + 1 },
               ),
             });
       }

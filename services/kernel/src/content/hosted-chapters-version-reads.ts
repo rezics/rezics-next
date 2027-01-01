@@ -9,7 +9,7 @@ import {
 } from './hosted-chapters-model.ts';
 import { HostedVersionReadAnchorError, type HostedVersionReadIndex } from './hosted-version-read-pages-model.ts';
 import {
-  readHostedChapterRanks,
+  readHostedSequenceRanks,
   readHostedVersionChapterPage,
   readHostedVersionChildrenPage,
   readHostedVersionOutlinePage,
@@ -378,7 +378,7 @@ export async function readChapterWindow(
         ? Math.max(1, input.throughChapter - width + 1)
         : (input.fromChapter ?? 1);
   const lastChapter = input.throughChapter ?? Math.min(chapterCount, firstChapter + width - 1);
-  const candidates = await readHostedChapterRanks(
+  const candidates = await readHostedSequenceRanks(
     chapters,
     BigInt(firstChapter - 1),
     lastChapter - firstChapter + 1,

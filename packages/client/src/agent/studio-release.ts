@@ -24,6 +24,23 @@ const binding = {
   candidateGenerationId: hostedId,
 };
 const review = t.Object({ ...binding, reviewSha256: digest }, closed);
+const outlinePosition = t.Union([
+  t.Null(),
+  t.Object(
+    {
+      kind: t.Union([t.Literal('chapter'), t.Literal('part')]),
+      title: t.String(),
+      parentTitle: t.Union([t.String(), t.Null()]),
+      parentId: nullableId,
+      ordinal: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER - 1 }),
+    },
+    closed,
+  ),
+]);
+const outlineChange = t.Object(
+  { occurrenceId: hostedId, unavailable: t.Boolean(), before: outlinePosition, after: outlinePosition },
+  closed,
+);
 const check = t.Object({ key: id, review }, closed);
 const count = t.String({ pattern: '^(0|[1-9][0-9]*)$', maxLength: 20 });
 const stopped = new Set(['expired', 'failed', 'cancelled']);
@@ -261,7 +278,7 @@ export function studioReleaseTools(context: AgentContext) {
     ),
     tool(
       'studio_release_review',
-      'Compare one page of the sealed selection with the expected release. Inspect every change and follow nextCursor even on empty pages. Review order separately on the pinned outline. A paired host stops at the final review. Release checks require separate authority.',
+      'Compare one page of the sealed selection with the expected release. Inspect every change and follow nextCursor even on empty pages. Compare outline positions, parts and parent placements by occurrence ID. Positions start at zero and include parts. A paired host stops at the final review. Release checks require separate authority.',
       t.Object({ ...binding, cursor: t.Optional(t.String({ minLength: 1, maxLength: 2048 })) }, closed),
       async ({ cursor, ...selection }) => {
         const { catalogueId, sourceRevisionId, expectedPublicationId, candidateGenerationId } = selection;
@@ -279,6 +296,12 @@ export function studioReleaseTools(context: AgentContext) {
             page.sourceRevisionId === sourceRevisionId &&
             page.expectedPublicationId === expectedPublicationId &&
             (page.nextCursor === null || page.nextCursor.length <= 2048) &&
+            Value.Check(t.Array(outlineChange, { maxItems: 20 }), page.outline) &&
+            page.outline.every(
+              ({ before, after, unavailable }) =>
+                unavailable === (!before && !after) &&
+                [before, after].every((side) => !side || (side.parentId === null) === (side.parentTitle === null)),
+            ) &&
             page.items.every(
               ({ occurrenceId, language, change, before, after }) =>
                 Value.Check(hostedId, occurrenceId) &&
@@ -294,7 +317,7 @@ export function studioReleaseTools(context: AgentContext) {
                       : change === 'unavailable' && !before && !after),
             ),
         );
-        if (page.items.some((item) => item.change === 'unavailable'))
+        if (page.outline.some((row) => row.unavailable) || page.items.some((item) => item.change === 'unavailable'))
           throw new AgentError('A release change is unavailable. Check access and retry this comparison page.', {
             code: 'review_incomplete',
             next: 'check_access',

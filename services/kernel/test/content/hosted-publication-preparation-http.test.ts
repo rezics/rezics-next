@@ -21,7 +21,7 @@ afterAll(async () => {
   await f?.close();
 });
 
-async function newBook(additionalRootChapters = 0) {
+async function newBook(additionalRootChapters = 0, repeatedTitle?: string) {
   const thread = await f.native.thread();
   const route = routeOf(thread.firstPost.id);
   if (route === null) throw new Error('Preparation fixture has no catalogue route');
@@ -58,7 +58,7 @@ async function newBook(additionalRootChapters = 0) {
       occurrenceId: book.newId(),
       parentId: null,
       position: index + 2,
-      title: `Additional chapter ${index + 1}`,
+      title: repeatedTitle ?? `Additional chapter ${index + 1}`,
       kind: 'chapter' as const,
       target,
     })),
@@ -1549,8 +1549,8 @@ test('Cancel emits only for a persisted transition and preserves the selected ed
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 });
 
-test('comparison crosses an unchanged rank window and finds a removal at the previous release tail', async () => {
-  const { path, placements, published, created, newId } = await newBook(100);
+test('comparison tracks part names, moved namesakes and one omitted chapter across sparse windows', async () => {
+  const { path, placements, published, created, newId } = await newBook(100, 'Night ferry');
   const previous = await f.native.command(
     `${path}:publish`,
     {
@@ -1560,9 +1560,15 @@ test('comparison crosses an unchanged rank window and finds a removal at the pre
     },
     200,
   );
+  const selected = placements.slice(0, -1);
+  const first = selected[100]!;
+  const second = selected[101]!;
+  selected[100] = { ...second, position: first.position };
+  selected[101] = { ...first, position: second.position };
+  selected[0] = { ...selected[0]!, title: 'Winter crossings' };
   const draft = await f.native.command(
     `${path}:revise`,
-    { expectedRevisionId: created.revisionId, placements: placements.slice(0, -1) },
+    { expectedRevisionId: created.revisionId, placements: selected },
     200,
   );
   const stageId = newId();
@@ -1586,10 +1592,27 @@ test('comparison crosses an unchanged rank window and finds a removal at the pre
     const response = await compare();
     expect(response.status).toBe(200);
     expect(response.value.items).toEqual([]);
+    expect(response.value.outline).toMatchObject(
+      page === 0
+        ? [
+            {
+              occurrenceId: selected[0]!.occurrenceId,
+              before: { title: 'Part one' },
+              after: { title: 'Winter crossings' },
+            },
+          ]
+        : [
+            { occurrenceId: second.occurrenceId, before: { ordinal: 101 }, after: { ordinal: 100 } },
+            { occurrenceId: first.occurrenceId, before: { ordinal: 100 }, after: { ordinal: 101 } },
+          ],
+    );
     expect(response.value.nextCursor).toEqual(expect.any(String));
     query.set('cursor', response.value.nextCursor);
   }
   const tail = await compare();
+  expect(tail.value.outline).toMatchObject([
+    { occurrenceId: placements.at(-1)!.occurrenceId, before: { ordinal: 103 }, after: null },
+  ]);
   expect(tail.value.items).toMatchObject([{ occurrenceId: placements.at(-1)!.occurrenceId, change: 'removed' }]);
   expect(tail.value.nextCursor).toBeNull();
   await f.native.command(`${path}:revise`, { expectedRevisionId: draft.revisionId, placements: [] }, 200);

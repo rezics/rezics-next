@@ -50,6 +50,7 @@ export function ManuscriptRecovery({
   const edits = chapterEditsCopy(locale);
   const chapter = visit.selection.kind === 'chapter';
   const [stage, setStage] = useState<'ready' | 'reading' | 'expired'>('ready');
+  const priorOutline = useRef(state.outlineConflict);
   const trigger = useRef<HTMLButtonElement>(null);
   const copyDesk = writingDeskCopy[locale];
   const conflict = state.error?.kind === 'stale';
@@ -58,6 +59,8 @@ export function ManuscriptRecovery({
   const latest = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
   useLayoutEffect(() => {
+    if (state.outlineConflict && state.outlineConflict !== priorOutline.current) trigger.current?.focus();
+    priorOutline.current = state.outlineConflict;
     setStage('ready');
     setComparison(undefined);
     setPreview(false);
@@ -131,7 +134,7 @@ export function ManuscriptRecovery({
   const disabled = result?.kind === 'pending' || snapshot === 'pending';
   return (
     <div className="studio-stack" aria-busy={result?.kind === 'pending'}>
-      {comparison && comparison !== 'loading' && comparison.changes ? null : conflict ? (
+      {state.outlineConflict || (comparison && comparison !== 'loading' && comparison.changes) ? null : conflict ? (
         <p role="alert">{manuscriptCopy[locale].conflict}</p>
       ) : (
         <p className="studio-help">{copyDesk.backup}</p>
@@ -140,7 +143,16 @@ export function ManuscriptRecovery({
         state.saved &&
         !state.uploading &&
         snapshot === 'ready' &&
-        (comparison && comparison !== 'loading' ? (
+        (state.outlineConflict === 'changed' ? (
+          <Button
+            type="button"
+            className="ui-control w-fit"
+            ref={trigger}
+            onClick={() => visit.continuePrivately(state)}
+          >
+            {edits.detach}
+          </Button>
+        ) : comparison && comparison !== 'loading' ? (
           <div
             tabIndex={-1}
             ref={latest}
@@ -151,7 +163,9 @@ export function ManuscriptRecovery({
               <ChapterChanges
                 changes={comparison.changes}
                 chapterNumber={chapterNumber}
-                placement={visit.selection.kind === 'chapter' ? visit.selection.placement : undefined}
+                placement={
+                  !state.outlineConflict && visit.selection.kind === 'chapter' ? visit.selection.placement : undefined
+                }
                 base={state.saved}
                 latest={comparison.latest}
                 locale={locale}
@@ -247,7 +261,13 @@ export function ManuscriptRecovery({
         </>
       ) : (
         <div className="studio-action-row">
-          <Button type="button" className={writingActionClass} disabled={disabled} onClick={() => void copy('text')}>
+          <Button
+            type="button"
+            className={writingActionClass}
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void copy('text')}
+          >
             {m.arc_author_recover_text({}, options)}
           </Button>
           <Dialog>

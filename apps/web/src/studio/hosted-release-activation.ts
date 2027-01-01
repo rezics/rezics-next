@@ -100,6 +100,7 @@ export type ActivationState =
       receipt: ActivationProgress | null;
       pending: ActivationRequest | null;
       paused: boolean;
+      continuous: boolean;
       busy: boolean;
       readback: ActivationReadback;
       observedPublicationId: string | null | undefined;
@@ -125,6 +126,7 @@ export class HostedReleaseActivationVisit {
   private readonly comparisonPosition;
   private comparisonRequest: AbortController | null = null;
   private retired = false;
+  private run: symbol | undefined;
   private selectionChanged: boolean;
   readonly readerLink: HostedReleaseReaderLinkProjection;
 
@@ -143,6 +145,7 @@ export class HostedReleaseActivationVisit {
       receipt: null,
       pending: null,
       paused: false,
+      continuous: false,
       busy: false,
       readback: 'idle',
       observedPublicationId:
@@ -195,6 +198,7 @@ export class HostedReleaseActivationVisit {
   private retire(reason: 'session' | 'denied' = 'session') {
     if (this.retired) return;
     this.retired = true;
+    this.run = undefined;
     this.request?.abort();
     this.request = null;
     this.stopComparison();
@@ -293,7 +297,7 @@ export class HostedReleaseActivationVisit {
         // Every successful native window has an address, including automatically
         // traversed empty ones. An explicit return stops on the selected page.
         navigation = admitVersionAddress(navigation, target);
-        if (exact || page.items.length || !page.nextCursor) {
+        if (exact || page.outline.length || page.items.length || !page.nextCursor) {
           // Reopening must show this page again until the writer explicitly moves past it.
           this.comparisonPosition.remember(cursor || exact ? { cursor, exact: true } : null);
           this.update({ ...this.state, comparison: { kind: 'ready', navigation, cursor, page } });
@@ -366,8 +370,39 @@ export class HostedReleaseActivationVisit {
     await this.perform(pass === 'checking' || pass === 'restart' ? 'advance' : 'start');
   };
   checkNext = async () => {
-    if (this.state.kind === 'active' && this.state.phase === 'checking' && !this.state.paused)
+    if (this.state.kind === 'active' && this.state.phase === 'checking' && !this.state.paused && !this.run)
       await this.perform('advance');
+  };
+  /** Opt in for this pass only. A pause lets the one issued request settle. */
+  checkRemaining = async () => {
+    if (!this.idle() || this.run || this.state.kind !== 'active' || this.state.phase !== 'checking') return;
+    const run = Symbol();
+    this.run = run;
+    this.update({ ...this.state, paused: false, continuous: true });
+    try {
+      while (this.run === run && this.idle()) {
+        const before = this.snapshot();
+        if (before.kind !== 'active' || before.phase !== 'checking' || before.paused || !before.progress) break;
+        await this.perform('advance');
+        const after = this.snapshot();
+        if (
+          this.run !== run ||
+          after.kind !== 'active' ||
+          after.phase !== 'checking' ||
+          !after.progress ||
+          after.progress.passId !== before.progress.passId ||
+          BigInt(after.progress.checkedTargetCount) <= BigInt(before.progress.checkedTargetCount)
+        )
+          break;
+        // Yield to the pause control even with a local or cached reply.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      if (this.run === run) {
+        this.run = undefined;
+        if (this.state.kind === 'active' && this.state.continuous) this.update({ ...this.state, continuous: false });
+      }
+    }
   };
   restartAuthority = async () => {
     // Content's advance resets a restart pass and checks one page. The candidate is never rebuilt.
@@ -380,12 +415,15 @@ export class HostedReleaseActivationVisit {
     if (this.state.kind === 'active' && this.state.phase === 'unknown') await this.perform('retry');
   };
   pause = () => {
-    if (this.current() && this.state.kind === 'active' && this.state.phase === 'checking')
+    if (this.current() && this.state.kind === 'active' && this.state.phase === 'checking') {
+      this.run = undefined;
       this.update({ ...this.state, paused: true });
+    }
   };
   resume = () => {
-    if (this.idle() && this.state.kind === 'active' && this.state.phase === 'checking')
-      this.update({ ...this.state, paused: false });
+    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'checking' || !this.state.paused) return;
+    if (this.state.continuous) return this.checkRemaining();
+    this.update({ ...this.state, paused: false });
   };
 
   private async perform(kind: ActivationKind | 'retry') {
@@ -427,6 +465,8 @@ export class HostedReleaseActivationVisit {
         this.update({
           ...active,
           phase: uncertain ? 'unknown' : 'blocked',
+          continuous: false,
+          paused: false,
           busy: false,
           pending: uncertain ? command : null,
           error: result.error,
@@ -451,6 +491,7 @@ export class HostedReleaseActivationVisit {
         pending: null,
         busy: false,
         paused: active.paused && progress.state === 'checking',
+        continuous: active.continuous && progress.state === 'checking',
         receipt: acknowledged ? progress : null,
         readback: 'idle',
         error: null,
