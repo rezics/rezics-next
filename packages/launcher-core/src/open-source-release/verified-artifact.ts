@@ -1,6 +1,5 @@
 import { gameChannels, launcherBuildPin, type GameUpdateChannel, type GameChannel } from '@rezics/launcher-contract';
 import type {
-  CatalogRelease,
   InstalledOpenSourceRelease,
   LauncherReleaseActivation,
   LauncherReleaseActivationResult,
@@ -12,6 +11,7 @@ import type {
   ReleaseRef,
 } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
+import { nativeBuildIdentity as artifactIdentity, sameNativeBuild as matchesBuild } from '@rezics/launcher-contract';
 import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -23,6 +23,8 @@ import { reportPackageInstall } from '../installed.ts';
 import { managedHome, instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
 import { verifiedGameFile } from './downloads.ts';
+import { gameIndex, matchesGameFile, replaceGameFiles, stageGameArchive, verifyGameEntry } from './game-files.ts';
+import type { GameSource } from './reuse.ts';
 
 const repairFolder = '.open-source-repair';
 const releasePageSize = 25;
@@ -43,19 +45,6 @@ function buildForThisHost<Artifact extends OpenSourceArtifactIdentity>(artifacts
   const match = hostBuild(artifacts);
   if (!match) throw new Error(`This release has no build for ${process.platform} ${process.arch}.`);
   return match;
-}
-
-function artifactIdentity({ platform, arch, size, sha256 }: OpenSourceArtifact): OpenSourceArtifactIdentity {
-  return { platform, arch, size, sha256 };
-}
-
-function matchesBuild(actual: OpenSourceArtifactIdentity, expected: OpenSourceArtifactIdentity) {
-  return (
-    actual.platform === expected.platform &&
-    actual.arch === expected.arch &&
-    actual.size === expected.size &&
-    actual.sha256 === expected.sha256
-  );
 }
 
 type ActivationBuild = { version: string; artifact: OpenSourceArtifactIdentity };
@@ -329,7 +318,8 @@ export class OpenSourceGames {
     if (review.local === 'archived') throw new Error('Restore this game from Archived instances.');
     if (review.local === 'cleanup') throw new Error('Finish storage cleanup before reinstalling.');
     const { artifact, release, package: pkg } = review;
-    return this.instances.installOpenSourceGame(
+    const previous = await this.previousSource(review, signal);
+    const installed = await this.instances.installOpenSourceGame(
       instanceId(ref, artifact),
       pkg.title,
       pkg.subjectId,
@@ -340,14 +330,46 @@ export class OpenSourceGames {
           this.fetcher,
           async (verified) => {
             reportPackageInstall(control, { phase: 'staging' });
-            await this.stageExecutable(verified, file, artifact, signal);
+            if (artifact.payload) {
+              const home = dirname(dirname(file));
+              await copyFile(
+                verified + '.index',
+                join(home, gameIndex),
+                constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
+              );
+              await stageGameArchive(verified, home, artifact, signal);
+            } else await this.stageExecutable(verified, file, artifact, signal);
             return publish(verified);
           },
           control,
+          undefined,
+          previous,
         ),
       control,
       activation?.subjectId,
     );
+    // A missing reuse hint must never turn a successful publication into an installation failure.
+    await this.instances.gameDownloads.remember(review, installed.id).catch(() => {});
+    return installed;
+  }
+
+  private async previousSource(review: OpenSourceReleaseReview, signal?: AbortSignal): Promise<GameSource | undefined> {
+    try {
+      const id = await this.instances.gameDownloads.previous(review);
+      if (!id) return;
+      const instance = await this.instances.findActiveInstallation(id, signal);
+      if (
+        instance?.kind !== 'local' ||
+        instance.openSource?.packageId !== review.release.packageId ||
+        !instance.openSource.artifact.payload
+      )
+        return;
+      const { artifact, workingDirectory } = this.executable(instance);
+      return { home: dirname(workingDirectory), artifact };
+    } catch {
+      signal?.throwIfAborted();
+      return;
+    }
   }
 
   private executable(instance: StoredInstance) {
@@ -363,7 +385,12 @@ export class OpenSourceGames {
 
   async verify(instance: StoredInstance) {
     const { artifact, executable, workingDirectory } = this.executable(instance);
-    if (!(await instanceFolder(workingDirectory)) || !(await this.matches(executable, artifact))) {
+    if (
+      !(await instanceFolder(workingDirectory)) ||
+      !(artifact.payload
+        ? await verifyGameEntry(dirname(workingDirectory), artifact)
+        : await this.matches(executable, artifact))
+    ) {
       throw new Error('The installed game executable is missing or damaged.');
     }
   }
@@ -379,37 +406,50 @@ export class OpenSourceGames {
     const pending = join(staging, 'play');
     const installRepair = async (replacement?: string) => {
       reportPackageInstall(control, { phase: 'staging' });
-      await this.stageExecutable(replacement ?? verified, pending, artifact, signal);
+      if (artifact.payload) {
+        await copyFile(
+          replacement ? replacement + '.index' : join(root, gameIndex),
+          join(staging, gameIndex),
+          constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
+        );
+        await stageGameArchive(replacement ?? verified, staging, artifact, signal);
+      } else await this.stageExecutable(replacement ?? verified, pending, artifact, signal);
       signal?.throwIfAborted();
       await instanceFolder(workingDirectory, true);
+      let recovery = replacement ?? verified;
+      if (replacement && (await fileInfo(replacement))?.dev !== (await fileInfo(staging))?.dev) {
+        recovery = join(staging, verifiedGameFile);
+        await copyFile(replacement, recovery, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
+        if (!(await this.matches(recovery, artifact, signal)))
+          throw new Error('The copied recovery file does not match the installed release.');
+      }
       signal?.throwIfAborted();
       control?.beginCommit?.();
       reportPackageInstall(control, { phase: 'publishing' });
-      if (replacement) {
-        const recovery = join(staging, verifiedGameFile);
-        await copyFile(replacement, recovery, constants.COPYFILE_EXCL);
-        if (!(await this.matches(recovery, artifact, signal)))
-          throw new Error('The copied recovery file does not match the installed release.');
-        await rename(recovery, verified);
-        await rm(replacement);
-      }
-      await rename(pending, executable);
+      if (replacement) await rename(recovery, verified);
+      if (artifact.payload) {
+        await replaceGameFiles(root, staging, artifact);
+        await rename(join(staging, gameIndex), join(root, gameIndex));
+      } else await rename(pending, executable);
+      if (replacement && recovery !== replacement) await rm(replacement);
       return instanceView(instance);
     };
     await reclaimLocalTree(staging);
     await mkdir(staging);
     try {
-      if (!(await this.matches(verified, artifact, signal))) {
+      if (
+        !(await this.matches(verified, artifact, signal)) ||
+        (artifact.payload && !(await matchesGameFile(join(root, gameIndex), artifact.payload, signal)))
+      ) {
         const review = await this.offer(instance.openSource, signal);
         const { artifact: published, release } = review;
-        if (
-          published.size !== artifact.size ||
-          published.sha256.toLowerCase() !== artifact.sha256.toLowerCase() ||
-          release.version !== instance.openSource.version
-        ) {
+        if (!matchesBuild(published, artifact) || release.version !== instance.openSource.version) {
           throw new Error('The published build differs from the installed release.');
         }
-        return await this.instances.gameDownloads.transfer(review, this.fetcher, installRepair, control, instance.id);
+        return await this.instances.gameDownloads.transfer(review, this.fetcher, installRepair, control, instance.id, {
+          home: root,
+          artifact,
+        });
       }
       return await installRepair();
     } finally {

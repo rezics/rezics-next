@@ -336,10 +336,20 @@ export const releaseQuery = t.Object({ cursor }, closed);
 const handoffReferenceFields = { packageId, releaseId, subjectId };
 const handoffSelectionFields = {
   version,
-  artifacts: t.Array(t.Object({ ...nativeBuildFields, ...artifactIdentityFields }, closed), {
-    minItems: 1,
-    maxItems: 4,
-  }),
+  artifacts: t.Array(
+    t.Object(
+      {
+        ...nativeBuildFields,
+        ...artifactIdentityFields,
+        payload: t.Optional(t.Object(artifactIdentityFields, closed)),
+      },
+      closed,
+    ),
+    {
+      minItems: 1,
+      maxItems: 4,
+    },
+  ),
 };
 export const handoffCreateInput = t.Object({ subjectId, version }, closed);
 export const handoffSelection = t.Object(handoffSelectionFields, closed);
@@ -395,6 +405,8 @@ export function launcherRouteSchemas() {
                   closed,
                 ),
               ),
+
+              payload: t.Optional(t.Object(downloadFields, closed)),
             },
             closed,
           ),

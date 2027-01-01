@@ -43,6 +43,7 @@ import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
 import { managedHome, restoreGameFiles, applyStorage } from './open-source-release/storage.ts';
 export { managedHome } from './open-source-release/storage.ts';
 import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
+import { sameNativeBuild } from '@rezics/launcher-contract';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
 import { fileInfo, humanText, Locks, pathnameId, reclaimLocalTree, storagePath, writeJson } from './storage.ts';
 import type { SaveRoot } from './saves.ts';
@@ -967,8 +968,7 @@ export class Instances {
           active.openSource.releaseId === openSource.releaseId
         ) {
           if (
-            active.openSource.artifact.sha256 !== openSource.artifact.sha256 ||
-            active.openSource.artifact.size !== openSource.artifact.size ||
+            !sameNativeBuild(active.openSource.artifact, openSource.artifact) ||
             active.openSource.artifact.saves?.directory !== openSource.artifact.saves?.directory ||
             active.openSource.artifact.saves?.format !== openSource.artifact.saves?.format ||
             active.openSource.artifact.saves?.portable !== openSource.artifact.saves?.portable ||

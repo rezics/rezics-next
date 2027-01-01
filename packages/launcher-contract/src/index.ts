@@ -462,6 +462,9 @@ export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   platform: 'linux' | 'win32';
   arch: 'x64' | 'arm64';
   saves?: NativeSaveDeclaration;
+
+  /** When present, the build is a stored ZIP and this file indexes its members and reusable byte ranges. */
+  payload?: PublishedArtifact;
 };
 export const gameChannels = ['stable', 'preview', 'test'] as const;
 export type GameChannel = (typeof gameChannels)[number];
@@ -487,7 +490,30 @@ export type OpenSourceReleaseReview = {
   space: PackageInstallSpace;
 };
 
-export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'>;
+export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'> & {
+  payload?: Pick<PublishedArtifact, 'size' | 'sha256'>;
+};
+
+export function nativeBuildIdentity({
+  platform,
+  arch,
+  size,
+  sha256,
+  payload,
+}: OpenSourceArtifactIdentity): OpenSourceArtifactIdentity {
+  return { platform, arch, size, sha256, ...(payload && { payload: { size: payload.size, sha256: payload.sha256 } }) };
+}
+
+export function sameNativeBuild(left: OpenSourceArtifactIdentity, right: OpenSourceArtifactIdentity) {
+  return (
+    left.platform === right.platform &&
+    left.arch === right.arch &&
+    left.size === right.size &&
+    left.sha256 === right.sha256 &&
+    left.payload?.size === right.payload?.size &&
+    left.payload?.sha256 === right.payload?.sha256
+  );
+}
 /** A local partial has no download location, activation ticket or authority to publish. */
 export type OpenSourceDownload = OpenSourceInstallation & {
   key: string;
@@ -521,6 +547,7 @@ export type PackageInstallProgress =
       bytes: number;
       totalBytes: number;
       sourceOrigin?: string;
+      reusedBytes?: number;
     };
 export type PackageInstallControl = {
   /** Host backpressure for bytes from game download responses, before writing or comparing them. */

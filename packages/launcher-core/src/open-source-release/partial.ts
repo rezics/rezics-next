@@ -1,5 +1,9 @@
-import { resumeArtifact, type ArtifactSource, type ResumableArtifactFile } from '@rezics/distribution/artifacts';
-import type { OpenSourceArtifact } from '@rezics/launcher-contract';
+import {
+  resumeArtifact,
+  type PublishedArtifact,
+  type ArtifactSource,
+  type ResumableArtifactFile,
+} from '@rezics/distribution/artifacts';
 import { constants } from 'node:fs';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
 import { hashArtifactFile } from '../artifact.ts';
@@ -20,7 +24,7 @@ type PartialInfo = Awaited<ReturnType<typeof partialInfo>>;
 
 // A source can answer a range request with the entire file. Keep matching bytes on disk
 // if that response breaks off before catching up with the retained prefix.
-class PartialGame implements ResumableArtifactFile {
+export class PartialGame implements ResumableArtifactFile {
   private compare?: Buffer;
   private origin?: string;
   private lastReport = -Infinity;
@@ -28,7 +32,7 @@ class PartialGame implements ResumableArtifactFile {
   constructor(
     private readonly handle: FileHandle,
     private readonly path: string,
-    private readonly artifact: OpenSourceArtifact,
+    private readonly artifact: PublishedArtifact,
     public bytes: number,
     private readonly signal?: AbortSignal,
     private readonly report?: TransferProgress,
@@ -54,6 +58,12 @@ class PartialGame implements ResumableArtifactFile {
       position += bytesRead;
       offset += bytesRead;
     }
+    await this.append(data, offset, source);
+  }
+
+  async append(data: Uint8Array, offset = 0, source?: ArtifactSource) {
+    if (data.byteLength - offset > this.artifact.size - this.bytes)
+      throw new Error('The game download exceeds the reviewed size.');
     while (offset < data.byteLength) {
       this.signal?.throwIfAborted();
       const { bytesWritten } = await this.handle.write(data, offset, data.byteLength - offset, this.bytes);
@@ -64,7 +74,7 @@ class PartialGame implements ResumableArtifactFile {
     const now = performance.now();
     if (this.report && (now - this.lastReport >= 125 || this.bytes === this.artifact.size)) {
       this.lastReport = now;
-      this.origin = new URL(source.url).origin;
+      this.origin = source && new URL(source.url).origin;
       this.report('downloading', this.bytes, this.origin);
     }
   }
@@ -86,11 +96,13 @@ class PartialGame implements ResumableArtifactFile {
 export async function downloadGame(
   path: string,
   previous: PartialInfo,
-  artifact: OpenSourceArtifact,
+  artifact: PublishedArtifact,
   fetcher: typeof fetch,
   signal?: AbortSignal,
   report?: TransferProgress,
   receiveBytes?: (bytes: number) => Promise<void>,
+
+  reuse?: (file: PartialGame) => Promise<void>,
 ) {
   signal?.throwIfAborted();
   const flags = constants.O_RDWR | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
@@ -105,6 +117,7 @@ export async function downloadGame(
       throw new Error('The saved game download changed.');
     const file = new PartialGame(handle, path, artifact, Number(info.size), signal, report, receiveBytes);
     report?.('downloading', file.bytes);
+    if (file.bytes < artifact.size) await reuse?.(file);
     await resumeArtifact(artifact, { fetcher, signal }, file);
     signal?.throwIfAborted();
   } finally {
