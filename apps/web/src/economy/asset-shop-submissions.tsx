@@ -201,6 +201,7 @@ export function ShopSubmissions({
   const [formRevision, setFormRevision] = useState(0);
   const [featured, setFeatured] = useState<ShopSubmission>();
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [status, setStatus] = useState('');
   const task = useRef<AbortController | null>(null);
   const statusMessage = useRef<HTMLDivElement>(null);
@@ -213,7 +214,11 @@ export function ShopSubmissions({
   );
   const { data, isError, isPending, refetch } = useQuery({
     queryKey: ['economy-asset-submissions', visit, subject, before],
-    queryFn: ({ signal }) => request({ kind: 'submissions', ...(before ? { before } : {}) }, signal),
+    queryFn: ({ signal }) =>
+      request(
+        { kind: 'submissions', ...(before ? { before } : {}) },
+        AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      ),
     retry: false,
     gcTime: 0,
     staleTime: 0,
@@ -238,7 +243,7 @@ export function ShopSubmissions({
     setStatus('');
   }
   async function run(work: Task) {
-    if (task.current || !admission.publish) return;
+    if (task.current || checking || !admission.publish) return;
     const controller = new AbortController();
     task.current = controller;
     const { signal } = controller;
@@ -270,12 +275,17 @@ export function ShopSubmissions({
       if (task.current === controller) setStatus(sent ? m.economy_command_accepted() : '');
     } catch {
       if (task.current === controller)
-        setStatus(sent || signal.aborted ? m.economy_shop_resume_help() : m.economy_shop_draft_invalid());
+        setStatus(
+          sent ? m.economy_shop_resume_help() : signal.aborted ? m.economy_cancelled() : m.economy_shop_draft_invalid(),
+        );
     } finally {
       if (task.current === controller) {
         task.current = null;
         if (latest) setFeatured(latest.withdrawn ? undefined : latest);
-        if (sent) void refetch();
+        if (sent) {
+          setChecking(true);
+          void refetch().finally(() => setChecking(false));
+        }
         setBusy(false);
         statusMessage.current?.focus();
       }
@@ -312,7 +322,13 @@ export function ShopSubmissions({
     });
   }
   if (isPending) return <p role="status">{m.economy_loading()}</p>;
-  if (!page) return <EconomyNotice kind="unavailable" retry={() => void refetch()} />;
+  if (!page)
+    return (
+      <>
+        {status && !busy && <p role="status">{status}</p>}
+        <EconomyNotice kind="unavailable" retry={() => void refetch()} />
+      </>
+    );
   const proposal = (
     <div className="space-y-3">
       <div hidden={!!draft}>
@@ -357,7 +373,9 @@ export function ShopSubmissions({
         <div ref={statusMessage} tabIndex={-1} role="status" className="text-sm">
           {status}
         </div>
-        {busy ? (
+        {checking ? (
+          <p role="status">{m.economy_loading()}</p>
+        ) : busy ? (
           <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => task.current?.abort()}>
             {m.action_cancel()}
           </Button>
@@ -375,7 +393,7 @@ export function ShopSubmissions({
           </Button>
         )}
       </div>
-      <div className="space-y-4" inert={busy}>
+      <div className="space-y-4" inert={busy || checking}>
         {admission.sales &&
           admission.publish &&
           (revision ? (
@@ -432,7 +450,7 @@ export function ShopSubmissions({
           {...cursorPageNavigation(pages, page.next, navigate)}
           locale={locale}
           section={m.economy_shop_submissions()}
-          busy={busy}
+          busy={busy || checking}
         />
       </div>
     </div>
