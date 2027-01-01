@@ -229,8 +229,13 @@ export const CompareModels: Story = {
 };
 
 const splitPages = () => prepareAssetSearch({ inspect: true, splitModels: true });
+export const SplitModels: Story = {
+  name: 'Model comparison across two pages',
+  render: () => browse(splitPages, modelLimits('46080')),
+};
 export const CompareAcrossPages: Story = {
   name: 'Keep a model across pages and review a changed revision',
+  tags: ['!dev', 'interaction'],
   render: () => browse(splitPages, modelLimits('46080')),
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', specs(earlier)));

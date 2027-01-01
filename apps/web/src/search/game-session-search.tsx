@@ -72,7 +72,7 @@ export function GameSessionSearch({
       {expanded && (
         <div className="grid gap-3 pb-3">
           <p className="max-w-prose text-muted-foreground">{m.search_game_hint()}</p>
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_7rem_9rem_1fr]">
+          <div className="grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_7rem_9rem_1fr]">
             <ChoiceField label={m.search_game_mode()} value={mode} onValueChange={setMode} items={modes} wrap />
             <Minutes label={m.search_game_people()} value={players} change={setPlayers} />
             <Minutes label={m.library_backlog_budget()} value={minutes} change={setMinutes} />
