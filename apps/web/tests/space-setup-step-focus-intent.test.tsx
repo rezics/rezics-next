@@ -80,7 +80,9 @@ async function mount() {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(reference, context.id);
     reference.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
-  await step(() => control(m.realm_setup_resolve()).click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 230));
+  });
   expect(host.textContent).toContain(context.label);
   return { caller, request, command, summary };
 }

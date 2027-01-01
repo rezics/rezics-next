@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useId,
@@ -25,7 +26,6 @@ function preventPickerSubmit(event: KeyboardEvent<HTMLInputElement>) {
 }
 
 export function ContextIdentity({ value, peers }: { value: ContextResolution; peers: string[] }) {
-  const labelId = useId();
   const [expanded, setExpanded] = useState(false);
   const label = value.phase === 'ready' ? value.choice?.label : null;
   const showLabel = label && label !== value.id;
@@ -37,13 +37,9 @@ export function ContextIdentity({ value, peers }: { value: ContextResolution; pe
             type="button"
             className="grid min-h-11 w-full min-w-0 gap-1 rounded-sm text-start text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
             aria-expanded={expanded}
-            aria-label={expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
-            aria-describedby={labelId}
             onClick={() => setExpanded(!expanded)}
           >
-            <bdi id={labelId} className={expanded ? undefined : 'line-clamp-2'}>
-              {label}
-            </bdi>
+            <bdi className={expanded ? undefined : 'line-clamp-2'}>{label}</bdi>
             <span className="text-primary underline underline-offset-4">
               {expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
             </span>
@@ -88,6 +84,12 @@ export function SetupContextPickerField({
   const state = useSyncExternalStore(picker.subscribe, picker.getSnapshot, picker.getSnapshot);
   const id = useId();
   const [referenceOpen, setReferenceOpen] = useState(!state.selected && (!savedId || state.edited));
+  const [typed, setTyped] = useState<{
+    picker: SetupContextPicker;
+    reference: number;
+    selection: number;
+    search: number;
+  }>();
   const queryInput = useRef<HTMLInputElement>(null);
   const resultRegion = useRef<HTMLDivElement>(null);
   const selectedRegion = useRef<HTMLDivElement>(null);
@@ -114,6 +116,24 @@ export function SetupContextPickerField({
   const selectionVersion = picker.selectionVersion();
   const referenceVersion = picker.referenceVersion();
   const referenceDraft = reference.trim();
+  const complete = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referenceDraft);
+  const checkingReference =
+    complete &&
+    !selected &&
+    typed?.picker === picker &&
+    typed.reference === referenceVersion &&
+    typed.selection === selectionVersion &&
+    typed.search === searchVersion;
+  useVisibleRead(typed, checkingReference && !disabled && referenceOpen ? 200 : null, () => {
+    if (
+      !caller.active ||
+      !checkingReference ||
+      picker.selectionVersion() !== selectionVersion ||
+      picker.searchVersion() !== searchVersion
+    )
+      return;
+    void picker.chooseReference(referenceDraft, referenceVersion);
+  });
   const hasReferenceDraft = referenceDraft !== '' && reference !== current?.id && referenceDraft !== selected?.id;
   const peers = [current?.id, selected?.id, ...page.contexts.map((item) => item.id)].filter(
     (value): value is string => !!value,
@@ -122,10 +142,14 @@ export function SetupContextPickerField({
     caller.active = true;
     return () => {
       caller.active = false;
+      const version = picker.searchVersion();
+      queueMicrotask(() => {
+        if (!caller.active) picker.pauseSearch(version);
+      });
       keyboardPosition.current?.cancel();
       selectionPosition.current?.cancel();
     };
-  }, [caller]);
+  }, [caller, picker]);
   useLayoutEffect(() => {
     const pending = keyboardPosition.current;
     if (!pending) return;
@@ -134,7 +158,7 @@ export function SetupContextPickerField({
       pending.picker !== picker ||
       pending.version !== picker.searchVersion() ||
       pending.query !== state.query ||
-      pending.cursor !== page.cursor ||
+      (page.phase === 'loading' && pending.cursor !== page.cursor) ||
       !pending.ownsFocus()
     ) {
       pending.cancel();
@@ -437,8 +461,7 @@ export function SetupContextPickerField({
                         type="button"
                         variant="ghost"
                         disabled={disabled}
-                        aria-label={choice.label === choice.id ? choice.id : `${choice.label} ${choice.id}`}
-                        aria-describedby={`${id}-results-reading`}
+                        aria-describedby={`${id}-results-reading ${id}-result-${choice.id}`}
                         onClick={(event) =>
                           selectionAction(event, choice.id, 'selected', () =>
                             picker.choosePage(choice.id, {
@@ -457,6 +480,9 @@ export function SetupContextPickerField({
                           <bdi dir="ltr">{shortenIdentifier(choice.id, peers)}</bdi>
                         </span>
                       </Button>
+                      <bdi id={`${id}-result-${choice.id}`} dir="ltr" className="sr-only">
+                        {choice.id}
+                      </bdi>
                     </li>
                   ))}
                 </ul>
@@ -466,8 +492,8 @@ export function SetupContextPickerField({
               {/* Empty-string continuations are distinct from the native first page. */}
               <VisitedPageNavigation
                 allowEmptyCursor
-                current={page.cursor}
-                trail={page.cursor === undefined ? undefined : { page: null, prior: [] }}
+                current={page.first ? undefined : page.cursor}
+                trail={page.first || page.cursor === undefined ? undefined : { page: null, prior: [] }}
                 offered={page.next}
                 section={m.setup_context_results_label()}
                 busy={disabled}
@@ -573,29 +599,37 @@ export function SetupContextPickerField({
               value={reference}
               onKeyDown={preventPickerSubmit}
               maxLength={36}
-              disabled={disabled || selected?.phase === 'loading'}
+              disabled={disabled}
+              aria-busy={checkingReference || selected?.phase === 'loading'}
               aria-describedby={`${id}-reference-hint`}
               className="min-w-0 flex-1 basis-64 font-mono text-sm"
-              onChange={(event) => picker.reference(event.target.value, reference, referenceVersion)}
+              onChange={(event) => {
+                picker.reference(event.target.value, reference, referenceVersion);
+                if (picker.referenceVersion() === referenceVersion + 1)
+                  setTyped({
+                    picker,
+                    reference: picker.referenceVersion(),
+                    selection: picker.selectionVersion(),
+                    search: picker.searchVersion(),
+                  });
+              }}
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              aria-describedby={`${id}-reference-hint`}
-              disabled={
-                disabled ||
-                selected?.phase === 'loading' ||
-                !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference.trim())
-              }
-              onClick={(event) =>
-                selectionAction(event, reference.trim(), 'selected', () =>
-                  picker.chooseReference(reference.trim(), referenceVersion),
-                )
-              }
-            >
-              {selected?.phase === 'loading' ? m.realm_setup_loading() : m.realm_setup_resolve()}
-            </Button>
+            {complete && !selected && !checkingReference && (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control text-start"
+                aria-describedby={`${id}-reference-hint`}
+                disabled={disabled}
+                onClick={(event) =>
+                  selectionAction(event, referenceDraft, 'selected', () =>
+                    picker.chooseReference(referenceDraft, referenceVersion),
+                  )
+                }
+              >
+                {m.realm_setup_resolve()}
+              </Button>
+            )}
           </div>
         </div>
       </details>

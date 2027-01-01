@@ -140,7 +140,7 @@ test('complete supplied current, selected and reference identities remain readab
   expect(host.querySelector('details')!.open).toBe(true);
 });
 
-test('manual reference validation, loading disablement and exact resolution retain existing recovery guidance', async () => {
+test('a newly typed full reference resolves once and stays editable while pending', async () => {
   const resolution = deferred<SetupChoice | null>();
   const calls: string[] = [];
   await mount(
@@ -152,16 +152,15 @@ test('manual reference validation, loading disablement and exact resolution reta
     }),
   );
   expect(host.querySelector('details')!.open).toBe(true);
-  expect(button(m.realm_setup_resolve()).disabled).toBe(true);
   expect(host.textContent).toContain(m.realm_setup_reference_hint());
   await edit(referenceInput(), 'not-a-reference');
-  expect(button(m.realm_setup_resolve()).disabled).toBe(true);
+  await tick(230);
+  expect(calls).toEqual([]);
   await edit(referenceInput(), chosen.id);
-  expect(button(m.realm_setup_resolve()).disabled).toBe(false);
-  await click(button(m.realm_setup_resolve()));
+  await tick(230);
   expect(calls).toEqual([chosen.id]);
-  expect(referenceInput().disabled).toBe(true);
-  expect(button(m.realm_setup_loading()).disabled).toBe(true);
+  expect(referenceInput().disabled).toBe(false);
+  expect(referenceInput().getAttribute('aria-busy')).toBe('true');
   await act(async () => {
     resolution.resolve(chosen);
   });
@@ -193,7 +192,7 @@ test('directory display labels do not resolve rows; choosing resolves only the e
   expect(host.textContent).not.toContain(directory.label);
 });
 
-test('sparse Next preserves an empty-string cursor distinctly from terminal null', async () => {
+test('automatic sparse reading preserves an empty-string cursor distinctly from terminal null', async () => {
   const requests: { query: string; cursor?: string }[] = [];
   await mount(
     source({
@@ -204,9 +203,7 @@ test('sparse Next preserves an empty-string cursor distinctly from terminal null
     }),
   );
   await browse();
-  expect(host.textContent).toContain(m.setup_context_empty());
-  await click(pageButton(host, 'next')!);
-  await tick(10);
+  await tick(20);
   expect(requests).toEqual([{ query: '' }, { query: '', cursor: '' }]);
   expect(host.textContent).toContain(directory.label);
   expect(pageButton(host, 'next')).toBeUndefined();
@@ -230,7 +227,7 @@ for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavail
       chosen.id,
     );
     await browse();
-    if (continuation) await click(pageButton(host, 'next')!);
+    if (continuation) await tick(20);
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(
       reason === 'denied' ? m.setup_context_denied() : m.setup_context_unavailable(),
     );
@@ -288,7 +285,7 @@ test('current check, use-current, clear and selected retry keep saved and chosen
   expect(picker.getSnapshot().current?.id).toBe(saved.id);
   deny = true;
   await edit(referenceInput(), chosen.id);
-  await click(button(m.realm_setup_resolve()));
+  await tick(230);
   expect(picker.getSnapshot().selected?.phase).toBe('denied');
   expect(host.querySelector('details')!.open).toBe(true);
   deny = false;
@@ -363,7 +360,7 @@ test('disabled controls retain supplied selection and reference while manual gui
     expect(control.disabled).toBe(true);
     await click(control);
   }
-  expect(button(m.realm_setup_resolve()).disabled).toBe(true);
+  expect(host.textContent).not.toContain(m.realm_setup_resolve());
   expect(calls).toEqual([saved.id, chosen.id]);
   expect(picker.getSnapshot().selected?.id).toBe(chosen.id);
   expect(referenceInput().value).toBe(chosen.id);

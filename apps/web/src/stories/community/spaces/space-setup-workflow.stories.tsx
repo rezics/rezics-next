@@ -144,7 +144,6 @@ export const ConfigureLater: Story = {
     await expect(save).toBeDisabled();
     await userEvent.click(toggle);
     await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_reference() }), recorded.contextId);
-    await userEvent.click(view.getByRole('button', { name: m.realm_setup_resolve() }));
     await view.findByText('Reading');
     await userEvent.click(save);
     await expect(await view.findByText(m.setup_context_configured())).toBeVisible();
@@ -280,7 +279,6 @@ export const CatalogueConflict: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByText(m.setup_context_optional()));
     await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_reference() }), globalContext);
-    await userEvent.click(view.getByRole('button', { name: m.realm_setup_resolve() }));
     await view.findByText('Global');
     const save = view.getByRole('button', { name: m.realm_setup_save_settings() });
     await userEvent.click(save);

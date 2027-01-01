@@ -18,6 +18,8 @@ type Request<T> = {
   prior?: readonly (string | null | undefined)[];
   history?: CursorHistory | undefined;
   limit?: number;
+  /** Some native directories use null alone to mark the end. */
+  allowEmptyCursor?: boolean;
 };
 
 type Result<T> = {
@@ -51,7 +53,8 @@ export async function readSparseWindows<T>(request: Request<T>): Promise<Result<
     check();
     if (cursor !== null) history = rememberCursor(history, cursor);
     const offered = next(value);
-    if (!offered) return { value, cursor, reads, reason: 'ready', history };
+    if (offered == null || (!request.allowEmptyCursor && offered === ''))
+      return { value, cursor, reads, reason: 'ready', history };
     if (seenCursor(history, offered) || prior?.includes(offered))
       return { value, cursor, reads, reason: 'cycle', history };
     if (reads === limit) return { value, cursor, reads, reason: 'limit', history };
