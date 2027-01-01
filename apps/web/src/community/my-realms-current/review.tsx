@@ -22,7 +22,7 @@ export function MyRealmsLeaveReview({
   };
   const review = controller.review;
   if (!review) return null;
-  const showStanding = review.phase === 'pending';
+  const showStanding = review.phase === 'pending' || review.phase === 'uncertain';
 
   const status =
     review.phase === 'uncertain'
@@ -34,7 +34,11 @@ export function MyRealmsLeaveReview({
         : review.phase === 'blocked'
           ? m.my_realms_leave_blocked()
           : review.phase === 'pending'
-            ? m.realm_membership_checking()
+            ? review.standing === 'loading'
+              ? m.realm_membership_checking()
+              : review.standing === 'member' || review.standing === 'pending'
+                ? m.realm_membership_still_pending()
+                : null
             : review.phase === 'submitting'
               ? m.realm_leave_recovery_label()
               : null;
@@ -81,7 +85,13 @@ export function MyRealmsLeaveReview({
       ) : null}
       {review.phase === 'review' ? (
         <div className="flex min-w-0 flex-wrap gap-2">
-          <Button className="ui-control" type="button" variant="destructive" disabled={!controller.ready} onClick={controller.confirm}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="destructive"
+            disabled={!controller.ready}
+            onClick={controller.confirm}
+          >
             {m.my_realms_leave_confirm_button()}
           </Button>
           <Button className="ui-control" type="button" variant="outline" onClick={() => dismiss(controller.cancel)}>
@@ -89,7 +99,7 @@ export function MyRealmsLeaveReview({
           </Button>
         </div>
       ) : null}
-      {review.phase === 'uncertain' && review.retryAllowed ? (
+      {review.phase === 'uncertain' && review.retryAllowed && review.standing !== 'loading' ? (
         <div className="flex min-w-0 flex-wrap gap-2">
           <Button className="ui-control" type="button" disabled={!controller.ready} onClick={controller.retry}>
             {m.realm_leave_retry_same()}
@@ -99,8 +109,14 @@ export function MyRealmsLeaveReview({
           </Button>
         </div>
       ) : null}
-      {review.phase === 'pending' ? (
-        <Button className="ui-control" type="button" variant="outline" disabled={!controller.ready} onClick={controller.refresh}>
+      {review.phase === 'pending' && review.standing !== 'loading' && review.standing !== 'none' ? (
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={!controller.ready}
+          onClick={controller.refresh}
+        >
           {m.realm_membership_retry()}
         </Button>
       ) : null}

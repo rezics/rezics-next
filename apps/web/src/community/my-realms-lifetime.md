@@ -45,12 +45,11 @@ Decision: Keep `/realms` on its existing bounded page and caller; project the in
 
 Unavailable entry means this page has no admitted current destination. It does not establish that the Realm is
 deleted, unreadable elsewhere or no longer joined. Ordinary continuation and same-cursor error retry keep their
-existing caller ownership; sparse pages retain their opaque continuation and first-page recovery stays explicit.
+existing caller ownership. Empty pages can advance through the supplied opaque continuation. First-page recovery stays explicit.
 
 ## Expanded entry and selected leave admission
 
-Admit presentation and media only from that current page. Concealment retires prior labels and media; it never
-refills a sparse window. Image `none` and `unavailable` are independent of action admission. Membership does not
+Admit presentation and media only from that current page. Concealment retires prior labels and media. Image `none` and `unavailable` are independent of action admission. Membership does not
 admit a readable destination, manager status or leave authority. Supplied Realm actions go to the canonical Realm
 owner, which rereads its viewer and exposure. An unavailable owner-leave predicate remains unavailable; no inferred
 last-holder check or browser preflight substitutes for it.
@@ -63,7 +62,8 @@ Null CSRF keeps the page read-only, and the existing native membership command a
 
 Only the initial review asks for confirmation. Submission identifies the Realm and action. Report acceptance
 and current standing only after the command returns. Accepted execution stays pending until
-supported readback confirms the original operation's transition. Unknown
+supported readback confirms the original operation's transition. An interrupted reply reads the selected
+Realm's current standing once. A pending standing can finish within the same four-read allowance. Unknown
 and rejected outcomes stay distinct. Current member and participation reads may reconcile an accepted pending UI;
 no workflow-status API is used. A later matching membership observation alone cannot establish that an uncertain
 original write succeeded. Readback and exact retry remain attached to the original operation and episode, never a
@@ -83,7 +83,8 @@ still applies.
   once, without per-row membership, Account, Access or media reads. One explicit leave selection uses the existing
   current-standing reader; accepted reconciliation stays within that one selected Realm.
 - Bound: native page size 20, raw scan budget 80, one current page and its opaque continuation; zero selected actions
-  unless supplied advice admits them. No sparse-page refill or private-page storage is introduced.
+  unless supplied advice admits them. One movement follows up to three empty pages while visible
+  and online. No private page bodies are stored for navigation.
 - Growth: the current projection covers 0/1/10/20 rows with one page read. Explicit accepted leave settlement uses
   the existing four-read sequence, without a workflow-status request or per-row standing read. Content owns native
   raw80 traversal and growth256/1024/4096 evidence. Ordinary native/browser/root and growth acceptance remain with
@@ -96,10 +97,12 @@ Show page numbers along that path when the list began at the first page. A numbe
 cursor and discards the later positions on admission. Page one clears the trail. Direct visits, reloads and new
 tabs at a cursor offer First without guessing the page number. No previous page bodies are retained.
 
-Each explicit movement makes one existing native page read through the signed-in route guard and a fresh caller.
+Each page uses its own native read through the signed-in route guard and a fresh caller.
+An empty window with a new cursor advances using URL replacement and carries the keyboard focus
+request forward. A repeated cursor stops the move. Skipped windows add no previous address.
 Only exact-target loader admission commits the staged history change. Failure retains the accepted chain and exact
 target for existing route Retry; denial, closed, restartable failure and native waits keep their separate handling.
-Sparse and empty terminal windows keep their return links. Coordinates stay opaque within the native 4096-character
+The final window keeps its return links. Coordinates stay opaque within the native 4096-character
 ceiling; no offset or predecessor is inferred. Only the current native window of at most 20 rows is displayed.
 
 The source transfers coordinates across the movement's caller-host remount while retiring each old address and

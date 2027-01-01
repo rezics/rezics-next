@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type MouseEvent } from 'react';
+import { useSparseNavigation } from '../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useRouter } from '@tanstack/react-router';
 import { CalendarCheck } from 'lucide-react';
@@ -51,7 +52,17 @@ export function MyRealmsPageView({
     row: MyRealmsCurrentRow;
   } | null>(null);
   const review = currentController?.review;
-  const next = page.next;
+  const { pending, cycle } = useSparseNavigation({
+    turn: navigation?.turn,
+    cursor: navigation?.current ?? null,
+    prior: navigation?.trail.prior,
+    next: onMove && navigation?.turn && !page.realms.length && !review ? page.next : null,
+    replace: (cursor) => {
+      if (!onMove?.('replace', cursor)) return;
+      void router.navigate({ to: '/realms', search: { cursor }, replace: true, resetScroll: false });
+    },
+  });
+  const next = cycle ? null : page.next;
   const format = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' });
 
   useEffect(() => {
@@ -60,10 +71,10 @@ export function MyRealmsPageView({
   }, [page, review]);
 
   useEffect(() => {
-    if (attemptedFocus.current || !focusContinuation) return;
+    if (pending || attemptedFocus.current || !focusContinuation) return;
     attemptedFocus.current = true;
     if (focusContinuation()) heading.current?.focus();
-  }, [focusContinuation]);
+  }, [focusContinuation, pending]);
 
   return (
     <article data-slot="my-realms-page" className="w-full min-w-0 max-w-4xl text-foreground [overflow-wrap:anywhere]">
@@ -111,20 +122,28 @@ export function MyRealmsPageView({
           </ul>
         ) : (
           <p role="status" className="border-t border-border py-6 leading-relaxed text-muted-foreground">
-            {page.next ? m.realm_list_details_sparse_page_empty() : m.realms_empty()}
+            {pending
+              ? m.thread_review_realms_loading()
+              : cycle
+                ? m.realm_shelf_unavailable()
+                : page.next
+                  ? m.realm_list_details_sparse_page_empty()
+                  : m.realms_empty()}
           </p>
         )}
-        <VisitedPageNavigation
-          section={m.realms_heading()}
-          current={navigation?.current}
-          offered={next}
-          trail={navigation?.trail}
-          href={(cursor) => router.buildLocation({ to: '/realms', search: cursor ? { cursor } : {} }).publicHref}
-          onMove={({ trigger, keyboard }, cursor, kind) => {
-            if (onMove && !onMove(kind, cursor ?? null, keyboard ? trigger : undefined)) return;
-            void router.navigate({ to: '/realms', search: cursor ? { cursor } : {} });
-          }}
-        />
+        {!pending && (
+          <VisitedPageNavigation
+            section={m.realms_heading()}
+            current={navigation?.current}
+            offered={next}
+            trail={navigation?.trail}
+            href={(cursor) => router.buildLocation({ to: '/realms', search: cursor ? { cursor } : {} }).publicHref}
+            onMove={({ trigger, keyboard }, cursor, kind) => {
+              if (onMove && !onMove(kind, cursor ?? null, keyboard ? trigger : undefined)) return;
+              void router.navigate({ to: '/realms', search: cursor ? { cursor } : {} });
+            }}
+          />
+        )}
       </section>
     </article>
   );
