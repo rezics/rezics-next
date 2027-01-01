@@ -1,7 +1,6 @@
 import {
   minecraftLoaderVersion,
   parseInstallSource,
-  sameNativeBuild,
   rezicsSubjectIdPattern,
   type ArchivedInstance,
   type ArchivedMinecraftInstance,
@@ -15,8 +14,6 @@ import {
   type MinecraftSettings,
   type MinecraftWorldVersionRisk,
   type ModrinthPackInstallControl,
-  nativeSaveDirectory,
-  nativeSaveFormat,
   type OpenSourceArtifact,
   type OpenSourceInstallation,
   type PackageInstallControl,
@@ -41,6 +38,7 @@ import { libraryExecutableKey } from './library-import.ts';
 import { readBounded } from './extensions/registry.ts';
 import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
+import { managedSaveDirectory, sameManagedBuild } from './open-source-release/receipt.ts';
 import { managedHome, restoreGameFiles, applyStorage } from './open-source-release/storage.ts';
 export { managedHome } from './open-source-release/storage.ts';
 import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
@@ -51,18 +49,6 @@ import { isRenpySaveName, renpySaveDirectory } from './visual-novel.ts';
 import { inspectVisualNovelInstallation } from './visual-novel-engines.ts';
 import { scanVisualNovelFolders, visualNovelInstallationKey } from './visual-novel-discovery.ts';
 import type { LocalVisualNovelInspection } from './visual-novel-metadata.ts';
-
-export function managedSaveDirectory(game: LocalInstance) {
-  const saves = game.openSource?.artifact.saves;
-  if (!saves) return;
-  if (
-    !nativeSaveDirectory.test(saves.directory) ||
-    !nativeSaveFormat.test(saves.format) ||
-    typeof saves.portable !== 'boolean'
-  )
-    throw new Error('The installed game has an invalid save declaration.');
-  return saves.directory;
-}
 
 export type ManagedGameRelease = OpenSourceInstallation & { artifact: OpenSourceArtifact };
 
@@ -968,12 +954,9 @@ export class Instances {
           active.openSource.releaseId === openSource.releaseId
         ) {
           if (
-            !sameNativeBuild(active.openSource.artifact, openSource.artifact) ||
-            active.openSource.artifact.saves?.directory !== openSource.artifact.saves?.directory ||
-            active.openSource.artifact.saves?.format !== openSource.artifact.saves?.format ||
-            active.openSource.artifact.saves?.portable !== openSource.artifact.saves?.portable ||
-            (expectedSubject !== undefined &&
-              (active.subjectId !== expectedSubject || active.openSource.version !== openSource.version))
+            !sameManagedBuild(active.openSource.artifact, openSource.artifact) ||
+            active.openSource.version !== openSource.version ||
+            (expectedSubject !== undefined && active.subjectId !== expectedSubject)
           ) {
             throw new Error('The published build differs from the installed release.');
           }
@@ -999,7 +982,7 @@ export class Instances {
         try {
           const game = join(staging, 'game');
           await mkdir(game);
-          const declared = managedSaveDirectory(record);
+          const declared = managedSaveDirectory(openSource.artifact);
           if (declared) await mkdir(join(game, declared), { recursive: true });
           return await populate(join(game, executableName), async (recovery) => {
             await writeRecord(staging, record);
@@ -1075,7 +1058,7 @@ export class Instances {
     if (instance.kind === 'minecraft')
       return [{ id: minecraftWorldsSaveRoot, path: join(this.gamePath(instance.id), 'saves') }];
     if (instance.kind === 'local' && instance.openSource) {
-      const directory = managedSaveDirectory(instance);
+      const directory = managedSaveDirectory(instance.openSource.artifact);
       if (directory)
         return [{ id: 'selected', path: join(managedHome(instance, this.directory(instance.id)), 'game', directory) }];
     }

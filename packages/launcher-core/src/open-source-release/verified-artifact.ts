@@ -29,6 +29,8 @@ import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall } from '../installed.ts';
 import { managedHome, instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
+import { ensureManagedSaves } from './storage.ts';
+import { sameManagedBuild } from './receipt.ts';
 import { verifiedGameFile } from './downloads.ts';
 import { gameIndex, matchesGameFile, replaceGameFiles, stageGameArchive, verifyGameEntry } from './game-files.ts';
 import type { GameSource } from './reuse.ts';
@@ -94,15 +96,21 @@ export class OpenSourceGames {
     const instance = await this.instances.find(id);
     if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
     const { packageId, releaseId, version, artifact } = instance.openSource;
-    const pinned = nativeBuildIdentity(v.parse(openSourceArtifactSchema, artifact));
-    const installed = { packageId, releaseId, version, artifact: pinned };
+    const pinned = v.parse(openSourceArtifactSchema, artifact);
+    const installed = {
+      packageId,
+      releaseId,
+      version,
+      artifact: nativeBuildIdentity(pinned),
+      ...(pinned.saves && { saves: pinned.saves }),
+    };
     const updateChannel = instance.updateChannel ?? 'stable';
     const signal = AbortSignal.timeout(20_000);
     const exact = await this.catalog
       .exact({ packageId, releaseId }, signal)
       .catch(catalogueNotFound)
       .catch(() => null);
-    const published = exact && 'artifacts' in exact && exact.artifacts.find((build) => sameNativeBuild(build, pinned));
+    const published = exact && 'artifacts' in exact && exact.artifacts.find((build) => sameManagedBuild(build, pinned));
     const status =
       exact === null
         ? 'unknown'
@@ -440,6 +448,7 @@ export class OpenSourceGames {
       signal?.throwIfAborted();
       control?.beginCommit?.();
       reportPackageInstall(control, { phase: 'publishing' });
+      await ensureManagedSaves(root, artifact);
       if (replacement) await rename(recovery, verified);
       if (artifact.payload) {
         await replaceGameFiles(root, staging, artifact);
@@ -457,7 +466,7 @@ export class OpenSourceGames {
       ) {
         const review = await this.offer(instance.openSource, signal);
         const { artifact: published, release } = review;
-        if (!sameNativeBuild(published, artifact) || release.version !== instance.openSource.version) {
+        if (!sameManagedBuild(published, artifact) || release.version !== instance.openSource.version) {
           throw new Error('The published build differs from the installed release.');
         }
         return await this.instances.gameDownloads.transfer(review, this.fetcher, installRepair, control, instance.id, {

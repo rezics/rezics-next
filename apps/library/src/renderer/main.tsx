@@ -1427,7 +1427,10 @@ function GameWorkspace({
           key={activeSession?.sessionId ?? 'closed'}
           edition={edition}
           initialWorld={initialNavigation?.world}
-          initialRecoveryId={initialNavigation?.recoveryId}
+          initialRecoveryId={navigation?.recoveryId}
+          onRecoveryOpened={(id) =>
+            setNavigation((current) => (current?.recoveryId === id ? { panel: 'saves' } : current))
+          }
           instance={instance}
           running={activeSession !== null}
           automatic={automaticBackup}

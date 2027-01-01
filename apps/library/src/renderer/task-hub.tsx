@@ -320,7 +320,7 @@ function TaskRow({
             size="sm"
             onClick={() => openGame(instance, 'saves', 'saves-heading', task.recoverySnapshotId)}
           >
-            Preview replaced saves
+            {t('Preview replaced saves', '预览被替换的存档', '預覽被取代的存檔')}
           </Button>
         )}
         {instance && retryableRepair(task, tasks) && (

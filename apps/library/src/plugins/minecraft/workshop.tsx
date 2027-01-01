@@ -312,7 +312,10 @@ function WorkshopControls({
         Pin the whole installation with its worlds before changing mods. Recovery makes another copy from that point,
         even if a dependency leaves the catalogue. Changes since then stay in the current installation.
       </p>
-      {!!items.length && (
+      {items.length > 512 && (
+        <p role="status">This setup exceeds the 512-mod pin limit. Your current installation remains available.</p>
+      )}
+      {!!items.length && items.length <= 512 && (
         <NativeDisclosure label={'Review ' + items.length + ' installed mods'}>
           <ol className="max-h-64 overflow-auto">
             {items.map((item) => (
@@ -345,7 +348,7 @@ function WorkshopControls({
             name +
             ' locally. This needs space for a second installation. Previous copies stay in Library.'
           }
-          disabled={busy || !folder || !items.length}
+          disabled={busy || !folder || !items.length || items.length > 512}
           confirm={() => action.run(() => copy(false))}
         />
         {pin && (

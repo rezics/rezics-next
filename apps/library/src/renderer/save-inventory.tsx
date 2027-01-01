@@ -3,14 +3,15 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import type { PrivateFileSnapshot } from '@rezics/client';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ProfileIndex, ProfileSelection } from '../shared/profiles-cloud';
-import { privateSaveKind } from '../shared/saves-cloud';
+import { useGameText } from './game-text';
+import { trashProjection, privateSaveKind } from '../shared/saves-cloud';
 import { Identifier } from './identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { saveKindNames } from '../shared/saves-cloud';
 import { Failure, useAction } from './actions';
 import type { CloudProps } from './cloud-props';
-import { SaveUsageLine } from './saves';
+import { SaveUsageLine, trashForecast } from './saves';
 import { ConfirmAction } from './confirm-action';
 
 function summary(row: PrivateFileSnapshot) {
@@ -204,6 +205,7 @@ export function ProfileRecovery({
 }
 
 export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
+  const t = useGameText();
   const [inventory, setInventory] = useState<Awaited<ReturnType<typeof api.inspectAccountStorage>>>();
   const action = useAction();
   const peers = backupPeers(inventory?.snapshots ?? []);
@@ -248,7 +250,8 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
                     summary(row).join(' · ') +
                     ' · ' +
                     shortenIdentifier(row.snapshotId, peers.get(row.snapshotId)) +
-                    ' will move to account Trash for 30 days. One slot and the full backup size stay reserved, even if the backup was discounted. Local files stay on this computer.'
+                    ' will move to account Trash for 30 days. Local files stay on this computer. ' +
+                    trashForecast(trashProjection(inventory, row.bytes), row.bytes, t)
                   }
                   confirm={async () => {
                     await api.removeAccountSave(inventory.review, row.snapshotId);

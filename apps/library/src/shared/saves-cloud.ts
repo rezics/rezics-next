@@ -20,6 +20,14 @@ export type StoredSave = PrivateFileSnapshot & {
   commonGeneration?: number;
 };
 export type SaveUsage = Omit<PrivateFileList, 'snapshots'>;
+export function trashProjection(usage: SaveUsage, bytes: number) {
+  return {
+    slots: usage.usedFiles + usage.reservedFiles,
+    trashFiles: usage.trashFiles + 1,
+    trashBytes: usage.trashBytes + bytes,
+  };
+}
+
 export type SaveInventory = SaveUsage & {
   profileId: string;
   folder?: string;
@@ -40,7 +48,8 @@ export type SaveReview = { ticket: string; profileId: string; folder?: string } 
       parents: StoredSave[];
       matching?: StoredSave;
     }
-  | { action: 'download' | 'delete'; remote: StoredSave }
+  | { action: 'download'; remote: StoredSave }
+  | { action: 'delete'; remote: StoredSave; after: ReturnType<typeof trashProjection> }
 );
 
 export interface CloudApi {

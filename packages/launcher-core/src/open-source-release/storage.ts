@@ -7,6 +7,7 @@ import type { LocalInstance } from '../instances.ts';
 import { fileInfo } from '../storage.ts';
 import { verifiedGameFile } from './downloads.ts';
 import { gameFiles, gameIndex } from './game-files.ts';
+import { managedSaveDirectory } from './receipt.ts';
 
 type FileIdentity = { path: string; size: number; sha256: string };
 const changed = 'Game files changed. Review storage again.';
@@ -118,8 +119,14 @@ async function copyVerified(source: string, target: string, file: FileIdentity) 
   }
 }
 
+export async function ensureManagedSaves(home: string, artifact: OpenSourceArtifact) {
+  const directory = managedSaveDirectory(artifact);
+  if (directory) await ensureFolder(home, join(home, 'game', directory));
+}
+
 export async function restoreGameFiles(staging: string, target: string, artifact: OpenSourceArtifact) {
   await ordinaryDirectory(target);
+  await ensureManagedSaves(target, artifact);
   for await (const file of owned(staging, artifact)) {
     if (!(await unchanged(staging, file))) throw new Error(changed);
     await copyVerified(staging, target, file);

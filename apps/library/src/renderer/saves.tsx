@@ -1,4 +1,5 @@
-import { useGameText } from './game-text';
+import type { trashProjection } from '../shared/saves-cloud';
+import { useGameText, type GameText } from './game-text';
 import { formatSize } from './file-size';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -163,6 +164,7 @@ export function Saves({
   edition,
   initialWorld,
   initialRecoveryId,
+  onRecoveryOpened,
   running,
   automatic,
 }: {
@@ -170,6 +172,7 @@ export function Saves({
   edition?: string | undefined;
   initialWorld?: string | undefined;
   initialRecoveryId?: string | undefined;
+  onRecoveryOpened?(id: string): void;
   running: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
@@ -242,8 +245,16 @@ export function Saves({
     setFailedRestore({
       id: preview.snapshot.id,
       message: preview.fromReceipt
-        ? 'The backup of your previous saves is unavailable. Choose another backup.'
-        : 'This backup is no longer available. Choose another backup.',
+        ? t(
+            'The backup of your previous saves is unavailable. Choose another backup.',
+            '无法使用先前的存档备份。请选择其他备份。',
+            '無法使用先前的存檔備份。請選擇其他備份。',
+          )
+        : t(
+            'This backup is no longer available. Choose another backup.',
+            '此备份已不可用。请选择其他备份。',
+            '此備份已無法使用。請選擇其他備份。',
+          ),
     });
   }, [preview, previewMissing, action.pending]);
 
@@ -267,15 +278,25 @@ export function Saves({
     });
   }
 
-  const target = useRef(initialRecoveryId);
+  const openedRecovery = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!target.current || !snapshots || history.pending || history.error || action.pending) return;
-    const id = target.current;
-    target.current = undefined;
+    const id = initialRecoveryId;
+    if (!id || openedRecovery.current === id || !snapshots || history.pending || history.error || action.pending)
+      return;
+    openedRecovery.current = id;
+    onRecoveryOpened?.(id);
     const original = snapshots.find((snapshot) => snapshot.id === id);
     if (original) openPreview(original, true);
-    else setFailedRestore({ id, message: 'The backup of your previous saves is unavailable.' });
-  }, [snapshots, history.pending, history.error, action.pending]);
+    else
+      setFailedRestore({
+        id,
+        message: t(
+          'The backup of your previous saves is unavailable.',
+          '无法使用先前的存档备份。',
+          '無法使用先前的存檔備份。',
+        ),
+      });
+  }, [initialRecoveryId, onRecoveryOpened, snapshots, history.pending, history.error, action.pending]);
 
   async function restore(from: LocalPreview) {
     if (!from.review) return;
@@ -315,7 +336,7 @@ export function Saves({
     <section className="stack" aria-labelledby="saves-heading">
       <div className="section-heading">
         <h2 id="saves-heading" tabIndex={-1}>
-          Save history
+          {t('Save history', '存档历史', '存檔歷史')}
         </h2>
         <div className="actions">
           <Button
@@ -415,14 +436,20 @@ export function Saves({
           {backupState === 'idle' && snapshots && (
             <p>
               {snapshots[0]
-                ? 'Last local backup · ' + new Date(snapshots[0].createdAt).toLocaleString()
-                : 'No local backups yet.'}
+                ? t('Last local backup', '上次本地备份', '上次本機備份') +
+                  ' · ' +
+                  new Date(snapshots[0].createdAt).toLocaleString()
+                : t('No local backups yet.', '尚无本地备份。', '尚無本機備份。')}
             </p>
           )}
           <p className="muted">
             {instance.openSource.saves.portable
-              ? 'Play offline or review Cloud saves before playing and after closing the game. Uploads always need your approval.'
-              : 'This publisher supports local saves only.'}
+              ? t(
+                  'Play offline or review Cloud saves before playing and after closing the game. Uploads always need your approval.',
+                  '你可以离线游玩，或在启动游戏前和退出后检查云存档。每次上传都需要确认。',
+                  '你可以離線遊玩，或在啟動遊戲前和結束後檢查雲端存檔。每次上傳都需要確認。',
+                )
+              : t('This publisher supports local saves only.', '发行商仅支持本地存档。', '發行商僅支援本機存檔。')}
           </p>
         </div>
       )}
@@ -463,7 +490,7 @@ export function Saves({
               status
             ) : (
               <>
-                <strong className="text-foreground">Backup restored.</strong>
+                <strong className="text-foreground">{t('Backup restored.', '已恢复备份。', '已還原備份。')}</strong>
                 <p>
                   <bdi>{instanceName}</bdi>
                   {edition && (
@@ -504,9 +531,21 @@ export function Saves({
                 )}
                 {recoveryId &&
                   (history.pending ? (
-                    <p>Checking the backup of your previous saves…</p>
+                    <p>
+                      {t(
+                        'Checking the backup of your previous saves…',
+                        '正在检查先前的存档备份…',
+                        '正在檢查先前的存檔備份…',
+                      )}
+                    </p>
                   ) : history.error ? (
-                    <p>Refresh save history to check the backup of your previous saves.</p>
+                    <p>
+                      {t(
+                        'Refresh save history to check the backup of your previous saves.',
+                        '请刷新存档历史，检查先前的存档备份。',
+                        '請重新整理存檔歷史，檢查先前的存檔備份。',
+                      )}
+                    </p>
                   ) : recovery ? (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <Button
@@ -520,11 +559,21 @@ export function Saves({
                         {t('Preview replaced saves', '预览被替换的存档', '預覽被取代的存檔')}
                       </Button>
                       {references.has(recovery.id) && (
-                        <Identifier value={recovery.id} preview={references.get(recovery.id)} label="Replaced saves" />
+                        <Identifier
+                          value={recovery.id}
+                          preview={references.get(recovery.id)}
+                          label={t('Replaced saves', '被替换的存档', '被取代的存檔')}
+                        />
                       )}
                     </div>
                   ) : (
-                    <p>The backup of your previous saves is unavailable.</p>
+                    <p>
+                      {t(
+                        'The backup of your previous saves is unavailable.',
+                        '无法使用先前的存档备份。',
+                        '無法使用先前的存檔備份。',
+                      )}
+                    </p>
                   ))}
               </>
             )}
@@ -565,8 +614,13 @@ export function Saves({
           setPreview={(value) => {
             setPreview(value && { ...value, reference: preview.reference, fromReceipt: !!preview.fromReceipt });
             if (!value) {
-              const trigger = preview.fromReceipt ? recoveryButtonId : labelId + preview.snapshot.id;
-              requestAnimationFrame(() => document.getElementById(trigger)?.focus());
+              const trigger =
+                preview.fromReceipt && recoveryId === preview.snapshot.id
+                  ? recoveryButtonId
+                  : labelId + preview.snapshot.id;
+              requestAnimationFrame(() =>
+                (document.getElementById(trigger) ?? document.getElementById('saves-heading'))?.focus(),
+              );
             }
           }}
           restore={(from) => (from.minecraftVersionRisk ? action.run(() => restore(from)) : restore(from))}
@@ -588,10 +642,10 @@ export function Saves({
                     variant="outline"
                     disabled={action.pending}
                     id={labelId + snapshot.id}
-                    aria-label={backupAction('Preview restore', snapshot.id)}
+                    aria-label={backupAction(t('Preview restore', '预览恢复', '預覽還原'), snapshot.id)}
                     onClick={() => openPreview(snapshot)}
                   >
-                    Preview restore
+                    {t('Preview restore', '预览恢复', '預覽還原')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -745,12 +799,12 @@ export function RestoreReview({
       <h3>
         {preview.fromReceipt
           ? t('Saves replaced by this restore', '本次恢复替换的存档', '本次還原取代的存檔')
-          : 'Restore destinations'}
+          : t('Restore destinations', '恢复位置', '還原位置')}
       </h3>
       <SnapshotDetails snapshot={preview.snapshot} reference={preview.reference} />
       {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">
-        Restore to{' '}
+        {t('Restore to', '恢复至', '還原至')}{' '}
         <strong>
           <bdi>{instanceName}</bdi>
         </strong>
@@ -813,7 +867,9 @@ export function RestoreReview({
               <strong>{path}</strong>
               {!!sharedWith?.length && (
                 <div className="grid gap-2 rounded-lg bg-muted/60 p-3 text-sm">
-                  <strong>Other installations using these saves</strong>
+                  <strong>
+                    {t('Other installations using these saves', '其他使用这些存档的安装', '其他使用這些存檔的安裝')}
+                  </strong>
                   <ul className="grid gap-2">
                     {sharedWith.map((other) => (
                       <li key={JSON.stringify([other.id, other.path])} className="grid min-w-0 gap-1">
@@ -842,17 +898,17 @@ export function RestoreReview({
               )}
               <dl className="grid gap-2 sm:grid-cols-2">
                 <div>
-                  <dt className="font-medium">Current save</dt>
+                  <dt className="font-medium">{t('Current save', '当前存档', '目前存檔')}</dt>
                   <dd>
                     {current ? (
                       <MetaLine items={[formatFileCount(current.files), formatSize(current.bytes)]} />
                     ) : (
-                      'No save at this location'
+                      t('No save at this location', '此处没有存档', '此處沒有存檔')
                     )}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-medium">After restore</dt>
+                  <dt className="font-medium">{t('After restore', '恢复后', '還原後')}</dt>
                   <dd>
                     <MetaLine items={[formatFileCount(files), formatSize(bytes)]} />
                   </dd>
@@ -863,7 +919,13 @@ export function RestoreReview({
         })}
       </ul>
       {preview.targets.some(({ path }) => preview.currentSaves[path]) && (
-        <p>Launcher will keep the saves it replaces in a separate “Before restore” backup.</p>
+        <p>
+          {t(
+            'Launcher will keep the saves it replaces in a separate “Before restore” backup.',
+            '启动器会先将被替换的存档另存为“恢复前”备份。',
+            '啟動器會先將被取代的存檔另存為「還原前」備份。',
+          )}
+        </p>
       )}
       {preview.visualNovel && !preview.review && (
         <p className="muted" role="status">
@@ -882,16 +944,38 @@ export function RestoreReview({
             disabled={savesBusy || action.pending}
             onCheckedChange={(value) => setConfirmed(value ? preview : undefined)}
           />
-          <FieldLabel htmlFor={confirmId}>I understand this changes saves for the listed installations.</FieldLabel>
+          <FieldLabel htmlFor={confirmId}>
+            {t(
+              'I understand this changes saves for the listed installations.',
+              '我明白此操作会更改上述安装的存档。',
+              '我瞭解此操作會變更上述安裝的存檔。',
+            )}
+          </FieldLabel>
         </Field>
       )}
       <div className="actions">
         {versionRisk ? (
           <ConfirmAction
             key={versionRisk.targetVersion}
-            label="Restore this backup"
-            title="Restore to an older Minecraft version?"
-            description={`${preview.reference ? 'Backup ' + preview.reference.text + '. ' : ''}Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`}
+            label={t('Restore this backup', '恢复此备份', '還原此備份')}
+            title={t(
+              'Restore to an older Minecraft version?',
+              '恢复到较旧的 Minecraft 版本？',
+              '還原至較舊的 Minecraft 版本？',
+            )}
+            description={t(
+              `${preview.reference ? 'Backup ' + preview.reference.text + '. ' : ''}Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`,
+              '在 ' +
+                versionRisk.targetVersion +
+                ' 中打开来自 Minecraft ' +
+                versionRisk.backupVersion +
+                ' 的世界可能损坏该世界。启动器会先备份被替换的存档。',
+              '在 ' +
+                versionRisk.targetVersion +
+                ' 中開啟來自 Minecraft ' +
+                versionRisk.backupVersion +
+                ' 的世界可能損壞該世界。啟動器會先備份被取代的存檔。',
+            )}
             disabled={!preview.review || savesBusy || action.pending || (shared && !approved)}
             destructive
             confirm={submit}
@@ -903,14 +987,14 @@ export function RestoreReview({
             onClick={() => void action.run(submit)}
           >
             {shared
-              ? 'Restore shared saves'
+              ? t('Restore shared saves', '恢复共享存档', '還原共用存檔')
               : preview.visualNovel?.choices.some(({ targetId }) => targetId === null)
-                ? 'Restore selected folders'
-                : 'Restore this backup'}
+                ? t('Restore selected folders', '恢复所选文件夹', '還原所選資料夾')
+                : t('Restore this backup', '恢复此备份', '還原此備份')}
           </Button>
         )}
         <Button variant="ghost" disabled={action.pending} onClick={() => setPreview(undefined)}>
-          Cancel
+          {t('Cancel', '取消', '取消')}
         </Button>
       </div>
     </div>
@@ -970,6 +1054,40 @@ export function SnapshotDetails({
 
 function formatFileCount(files: number) {
   return `${integers.format(files)} ${files === 1 ? 'file' : 'files'}`;
+}
+
+export function trashForecast(after: ReturnType<typeof trashProjection>, bytes: number, t: GameText) {
+  const amount = after.trashBytes.toLocaleString();
+  const freed = bytes.toLocaleString();
+  return t(
+    'Occupied slots after moving · ' +
+      after.slots +
+      '. Backups in Trash · ' +
+      after.trashFiles +
+      ' (' +
+      amount +
+      ' bytes). Clearing ends recovery. Permanent removal releases one slot and ' +
+      freed +
+      ' reserved bytes.',
+    '移动后仍占 ' +
+      after.slots +
+      ' 个名额，回收站中有 ' +
+      after.trashFiles +
+      ' 个备份（' +
+      amount +
+      ' 字节）。清空后无法恢复。永久删除完成后释放一个名额和 ' +
+      freed +
+      ' 字节。',
+    '移動後仍佔 ' +
+      after.slots +
+      ' 個名額，資源回收筒中有 ' +
+      after.trashFiles +
+      ' 個備份（' +
+      amount +
+      ' 位元組）。清空後無法還原。永久刪除完成後釋出一個名額和 ' +
+      freed +
+      ' 位元組。',
+  );
 }
 
 export function SaveUsageLine({ usage }: { usage: SaveUsage }) {

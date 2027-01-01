@@ -12,6 +12,7 @@ import { fileInfo, storagePath, writeJson } from './storage.ts';
 export type SnapshotRecord = Snapshot & {
   roots: SnapshotRoot[];
   newestWorldVersion?: string | null;
+  nativeScope?: string;
   localSave?: { source: string; imported: boolean };
 };
 
@@ -48,6 +49,7 @@ const snapshotFields = {
 const manifestSchema = v.strictObject({
   format: v.literal('rezics-save-backup'),
   version: v.literal(1),
+  nativeScope: v.exactOptional(digest),
   snapshot: v.strictObject({ ...snapshotFields, ...portableCounts }),
   roots: v.pipe(
     v.array(v.strictObject({ id: rootId, ...portableCounts, sha256: digest })),
@@ -77,6 +79,7 @@ const localSnapshotSchema = v.object({
   ...snapshotFields,
   ...localCounts,
   id: v.string(),
+  nativeScope: v.exactOptional(digest),
   localSave: v.exactOptional(v.strictObject({ source: digest, imported: v.boolean() })),
   newestWorldVersion: v.exactOptional(v.nullable(v.string())),
   roots: v.pipe(
@@ -179,7 +182,13 @@ export async function exportSaveBundle(
       ...(record.minecraft && { minecraft: record.minecraft }),
       ...(record.selection && { selection: record.selection }),
     };
-    const manifest = validateManifest({ format: 'rezics-save-backup', version: 1, snapshot, roots });
+    const manifest = validateManifest({
+      format: 'rezics-save-backup',
+      version: 1,
+      ...(record.nativeScope && { nativeScope: record.nativeScope }),
+      snapshot,
+      roots,
+    });
     if (Buffer.byteLength(JSON.stringify(manifest)) > maxManifestBytes) {
       throw new Error('The backup metadata is larger than the supported portable size.');
     }

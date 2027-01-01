@@ -231,7 +231,7 @@ export { createRezicsLibraryReader, type DeviceAccess } from './rezics-library.t
 export { searchCatalogueSubjects } from './catalogue-subjects.ts';
 export { parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 export { minecraftWorldImportName } from './world-transfer.ts';
-export { LocalSaveProblem, localSaveChanged } from './local-cloud-save.ts';
+export { LocalSaveProblem, localSaveChanged, nativeSaveScope } from './local-cloud-save.ts';
 export { cloudWorldId, encodeCloudSave, decodeCloudSave } from './cloud-save.ts';
 
 const preparationInProgress = 'Wait for Minecraft preparation to finish before playing.';

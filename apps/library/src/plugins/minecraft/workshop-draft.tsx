@@ -1,3 +1,4 @@
+import { classifyArtifactSource } from '@rezics/distribution/artifacts';
 import type { InstalledPackage, ReleaseRef } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -16,30 +17,32 @@ export function WorkshopDraft({ items, gameVersion }: { items: InstalledPackage[
       </p>
       {!authors.length && <p>No verified local JARs in this installation.</p>}
       {authors.map((item) => (
-        <NativeDisclosure label={item.title + ' · ' + item.version} key={item.id + item.modDetails!.integrity.digest}>
-          <Draft item={item} items={items} gameVersion={gameVersion} />
-        </NativeDisclosure>
+        <JarDraft
+          key={item.id + item.modDetails!.integrity.digest}
+          item={item}
+          items={items}
+          gameVersion={gameVersion}
+        />
       ))}
     </NativeDisclosure>
   );
 }
 
-function publicArtifact(value: string) {
-  try {
-    const url = new URL(value);
-    return (
-      value === value.trim() &&
-      url.protocol === 'https:' &&
-      !url.username &&
-      !url.password &&
-      !url.hash &&
-      !!url.hostname &&
-      url.pathname !== '/'
-    );
-  } catch {
-    return false;
-  }
+function JarDraft(props: Parameters<typeof Draft>[0]) {
+  // Preserve user input after closing a draft without creating a full dependency picker for every installed JAR.
+  const [started, setStarted] = useState(false);
+  return (
+    <NativeDisclosure
+      label={props.item.title + ' · ' + props.item.version}
+      onToggle={(e) => {
+        if (e.currentTarget.open) setStarted(true);
+      }}
+    >
+      {started && <Draft {...props} />}
+    </NativeDisclosure>
+  );
 }
+
 function Draft({
   item,
   items,
@@ -75,7 +78,7 @@ function Draft({
     !!publisher.trim() &&
     !!license.trim() &&
     !!changes.trim() &&
-    publicArtifact(url) &&
+    !!classifyArtifactSource(url) &&
     requires.every(
       (need) =>
         need.packageId !== packageId &&
