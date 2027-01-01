@@ -675,15 +675,19 @@ async function unconfirmedJourney(canvasElement: HTMLElement, context = false) {
   await userEvent.click(
     within(canvas.getByRole('region', { name: title })).getByRole('button', { name: m.candidate_reject() }),
   );
-  await canvas.findByText(context ? m.context_read_unavailable() : m.candidate_public_unconfirmed());
+  await canvas.findByText(context ? m.context_rejected() : m.candidate_rejected());
+  await expect(canvas.getByRole('button', { name: m.candidate_review() })).toBeEnabled();
+  await expect(canvas.queryByRole('button', { name: m.candidate_reload() })).toBeNull();
   await expect(canvas.queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
-  if (context) await expect(canvasElement.querySelector('[data-candidate-panel]')).toBeNull();
+  await expect(canvas.queryByText(m.context_read_unavailable())).toBeNull();
 }
 export const PublicReadUnconfirmed: Story = {
+  name: 'Recover the public comparison after a decision',
   render: () => <UnconfirmedReview />,
   play: async ({ canvasElement }) => unconfirmedJourney(canvasElement),
 };
 export const CommittedContextRefreshFailed: Story = {
+  name: 'Recover the Context comparison after a decision',
   render: () => <UnconfirmedReview context />,
   play: async ({ canvasElement }) => unconfirmedJourney(canvasElement, true),
 };

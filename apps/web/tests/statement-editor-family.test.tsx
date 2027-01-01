@@ -674,7 +674,6 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await confirm(m.candidate_accept());
     await until(() => review.textContent!.includes(m.candidate_accepted()));
     expect(publicHeading().parentElement!.textContent).toContain('1943');
-    await click(review, m.candidate_reload());
     await until(() => buttons(review, m.candidate_reject()).some((node) => !node.disabled));
     const choices = [...review.querySelectorAll<HTMLElement>('[role="checkbox"]')];
     for (const choice of choices)
@@ -684,7 +683,6 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await until(() => review.textContent!.includes(m.candidate_selection_confirmed()));
     expect(publicHeading().parentElement!.textContent).toContain('1946');
     expect(review.querySelector(`a[href*="/subjects/"]`)).not.toBeNull();
-    await click(review, m.candidate_reload());
     await until(() => buttons(review, m.candidate_close()).some((node) => !node.disabled));
     expect(publicHeading().parentElement!.textContent).toContain('1946');
     expect(

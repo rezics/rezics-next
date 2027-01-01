@@ -95,7 +95,6 @@ async function applyMode(page: Page, mode: 'replace' | 'inherit' | 'suppress', c
   }
   await confirmNamed(page, 'Apply to this Context');
   await page.getByText(m.context_saved(), { exact: true }).waitFor();
-  await reloadContext(page);
 }
 
 function values(read: SubjectRead, property: string): unknown[] {
@@ -131,7 +130,6 @@ test('community Context review compares Global independently and replace inherit
   expect(accepted).toHaveLength(1);
   expect(accepted[0]!.url).toContain(journey.languageCandidate);
 
-  await reloadContext(page);
   await applyMode(page, 'replace', journey.languageCandidate);
   await page.getByText(m.context_replaced(), { exact: true }).waitFor();
   const replacement = await kernelJson<SubjectRead>(`/v1/subjects/${journey.id}?context=${journey.contextId}`, 'alice');
@@ -209,7 +207,6 @@ test('stale comparison keeps draft and mode; uncertain confirmation preserves th
   expect(stale.some((request) => request.method === 'GET' && request.url.includes('/candidates'))).toBe(true);
   expect(stale.filter((request) => request.method === 'POST' && request.url === adoptPath)).toHaveLength(0);
   expect(await page.getByLabel(m.context_mode()).innerText()).toBe(m.context_suppress());
-  await reloadContext(page);
   expect(await page.getByLabel(m.context_mode()).innerText()).toBe(m.context_suppress());
 
   const uncertainStart = stack.kernelRequests().length;

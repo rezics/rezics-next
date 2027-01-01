@@ -871,7 +871,6 @@ test('Editorial Context family retains supplied comparison, independent controls
       );
       if (scenario === 'adopt-denied') expect(host.querySelector('#context-mode')).toBeNull();
       else {
-        await click(m.candidate_reload({}, o));
         await until(() => !!host.querySelector('#context-mode'));
         expect([...host.querySelectorAll('[role="checkbox"]')].at(-1)!.getAttribute('aria-checked')).toBe('true');
         await click(m.context_adopt({}, o));

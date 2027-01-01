@@ -119,8 +119,11 @@ authorship, subject, source and ancestry checks. The consumer adds no backend or
 
 Creation and publication have separate stable intent keys. Uncertain responses retain the original request, source
 preview and selection; explicit retry replays the same operation, payload, key and CAS. A draft has no published reader
-link and is not sellable. A definite conflict requires a fresh current source/edition read and explicit review before a
-new intent can use a new edition version. Refresh conceals previous source bytes immediately; an older pending command
+link and is not sellable. A definite command conflict starts one same-source
+review. A parsed command receipt followed by a temporary metadata failure
+can also start one fresh read. This never issues a create or publish request.
+A newer version of the same immutable edition appears beside the confirmed
+revision. Only explicit acceptance can continue from that newer version. Refresh conceals previous source bytes immediately; an older pending command
 cannot replace the fresh read. Source denial retains the pointer, subject and unresolved intent, while concealing the
 preview. An unknown create result cannot be discarded by a refresh. An uncertain mounted request keeps its original key and version even after a current read; only explicit retry
 settles it. A full route reload reads native state and never automatically replays a command. Only the confirmed published section links to the

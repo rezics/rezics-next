@@ -340,10 +340,30 @@ test('a contributor previews, edits, submits and explicitly selects the exact au
       initialStatementId,
     ]);
 
+    const decisionGrant = await stack.kernel(
+      '/v1/grants',
+      {
+        method: 'POST',
+        headers: grantHeaders(),
+        body: JSON.stringify({
+          resource: { route: 0, id: globalContext },
+          subject: { kind: 'account', id: aliceIdentity.accountId },
+          actions: ['context:accept', 'context:adopt'],
+          valid: '(,)',
+        }),
+      },
+      'governor',
+    );
+    expect([201, 409]).toContain(decisionGrant.status);
     await page.getByRole('button', { name: m.correction_review() }).click();
-    const candidateReview = page.getByRole('region', { name: m.candidate_review() });
+    const candidateReview = page.getByRole('region', { name: m.candidate_title(), exact: true });
     await expect(candidateReview).toContainText(untrustedText);
-    await candidateReview.getByRole('button', { name: m.candidate_reload() }).click();
+    await candidateReview.getByRole('button', { name: m.candidate_accept(), exact: true }).click();
+    const confirmation = candidateReview.getByRole('region', {
+      name: m.candidate_confirm_title({ action: m.candidate_accept() }),
+    });
+    await confirmation.getByRole('button', { name: m.candidate_accept(), exact: true }).click();
+    await expect(candidateReview.getByText(m.candidate_unselected(), { exact: true })).toBeVisible();
     const originalChoice = candidateReview.locator('[data-candidate-choice]').filter({ hasText: currentText });
     const submittedChoice = candidateReview.locator('[data-candidate-choice]').filter({ hasText: untrustedText });
     const originalCheckbox = originalChoice.getByRole('checkbox');

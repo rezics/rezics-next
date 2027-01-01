@@ -123,8 +123,9 @@ test('publication hands keyboard focus to admitted results and cancels supersede
       expect(canvas.queryByRole('button', { name: label })).toBeNull();
     }
     expect(canvas.queryByRole('heading', { name: m.edition_publication_published_heading() })).toBeNull();
+    await ready(m.edition_publication_refresh());
+    expect(saved.controller.snapshot().failure).not.toBe(retained.failure);
     expect(canvas.getByRole('alert').textContent).toBe(m.edition_identity_recorded());
-    await press(m.edition_publication_refresh());
     expect(saved.controller.snapshot().intent).toBe(retained.intent);
     expect(saved.controller.snapshot().failure?.receipt).toEqual(retained.failure?.receipt);
     saved.restoreRead();
@@ -151,6 +152,19 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     expect(canvas.getByRole('link', { name: m.edition_publication_create_offer() }).getAttribute('href')).toBe(
       `/en/creator/offers/new?editionId=${editionId}`,
     );
+
+    const newer = await mount('draft');
+    newer.failPublicationRead();
+    await act(async () => newer.controller.publish());
+    expect(newer.controller.snapshot().failure?.receipt?.editionRevision).toBe('2');
+    newer.staleVersion();
+    newer.restoreRead();
+    await until(() => newer.controller.snapshot().review?.edition?.editionRevision === '3');
+    expect(canvas.getByRole('alert').textContent).toBe(m.edition_identity_changed({ revision: '2' }));
+    expect(canvas.queryByRole('link', { name: m.edition_publication_create_offer() })).toBeNull();
+    await press(m.edition_publication_accept_review());
+    expect(newer.controller.snapshot().edition?.editionRevision).toBe('3');
+    expect(newer.calls.filter((call) => call.method === 'POST' && call.path.endsWith(':publish'))).toHaveLength(1);
 
     for (const cancel of ['focus', 'pointer', 'refresh', 'retire', 'unmount']) {
       const current = await mount();

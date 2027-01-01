@@ -523,9 +523,6 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     expect(accept.authorization).toBe('Bearer contributor');
     expect(action.holder.subject.statements[action.property]![0]).toEqual(original);
     const editor = host.querySelector(`section[aria-label="${m.relation_title()}"]`)!;
-    await click(m.candidate_reload(), editor);
-    await until(() => !!button(m.candidate_review(), editor));
-    await click(m.candidate_review(), editor);
     await click(m.candidate_adopt(), editor);
     expect(action.calls.filter((call) => call.path.endsWith(':adopt'))).toHaveLength(0);
     await click(m.candidate_adopt(), editor);

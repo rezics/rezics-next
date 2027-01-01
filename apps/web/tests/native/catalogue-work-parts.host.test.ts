@@ -181,7 +181,6 @@ describe('native catalogue work-parts correction', () => {
       await review.getByRole('button', { name: m.candidate_accept(), exact: true }).waitFor({ state: 'visible' });
       await confirm(page, m.candidate_accept());
       await playExpect(page.getByText(m.candidate_accepted(), { exact: true })).toBeVisible();
-      await review.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
       await review.getByRole('button', { name: m.candidate_adopt(), exact: true }).waitFor({ state: 'visible' });
       const streamReadsBeforeSelection = requests(`/v1/subjects/${fixture.series.id}/members`, 'GET').length;
       await confirm(page, m.candidate_adopt());

@@ -499,7 +499,11 @@ test('original-reader candidate admission, late replies, queued ABA, exact retri
         await ui.field(candidateProperty);
         await compare();
         await confirm();
-        await ui.until(() => ui.buttons(m.candidate_reload()).length > 0);
+        await ui.until(() =>
+          [m.candidate_accepted(), m.candidate_rejected(), m.candidate_selection_confirmed()].some((label) =>
+            ui.host.textContent?.includes(label),
+          ),
+        );
         const current = envelopes.slice(before).filter((entry) => entry.data.expectedReader === replacement);
         expect(current.some((entry) => entry.data.operation === 'accept' || entry.data.operation === 'reject')).toBe(
           true,
@@ -539,7 +543,11 @@ test('original-reader candidate admission, late replies, queued ABA, exact retri
     await ui.until(() => ui.buttons(m.candidate_review()).length > 0);
     await compare();
     await confirm();
-    await ui.until(() => ui.buttons(m.candidate_reload()).length > 0);
+    await ui.until(() =>
+      [m.candidate_accepted(), m.candidate_rejected(), m.candidate_selection_confirmed()].some((label) =>
+        ui.host.textContent?.includes(label),
+      ),
+    );
 
     // Admission loss retires a private page before it arrives. Returning the same account
     // starts closed and cannot revive old pages, drafts, outcomes or continuity.

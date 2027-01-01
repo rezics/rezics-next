@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { act, createElement, useState, type ReactNode } from 'react';
@@ -199,9 +200,9 @@ test('candidate family preserves comparison, private whole selection, independen
     await confirm(host, m.candidate_accept());
     await until(() => host.textContent!.includes(m.candidate_accepted()));
     expect(posts(fixture)).toHaveLength(1);
-    expect(host.querySelector('[data-candidate-panel="current"]')!.textContent).toContain('1943');
+    expect(host.querySelector('[data-candidate-draft]')!.textContent).toContain('1943');
+    expect(buttons(host, m.candidate_reload())).toHaveLength(0);
     expect(host.querySelector(`a[href*="/subjects/"]`)).toBeNull();
-    await click(host, m.candidate_reload());
     await until(() => buttons(host, m.candidate_review()).length > 0);
     for (const choice of host.querySelectorAll<HTMLElement>('[role="checkbox"]'))
       if (choice.getAttribute('aria-checked') === 'true') await act(async () => choice.click());
@@ -214,7 +215,6 @@ test('candidate family preserves comparison, private whole selection, independen
       expected_head: 1,
     });
     expect(host.querySelector('a[href*="/subjects/"]')).not.toBeNull();
-    await click(host, m.candidate_reload());
     await until(() => buttons(host, m.candidate_review()).length > 0);
     expect(include(host, fixture.candidate.id).getAttribute('aria-checked')).toBe('true');
     expect(selectValue(rank(host, fixture.candidate.id))).toBe('preferred');
@@ -450,6 +450,33 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(buttons(host, m.contribution_retry())).toHaveLength(0);
     expect(review.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(2);
 
+    // An exact handoff follows only disclosed continuations. It pauses after four reads,
+    // keeps unrelated actions hidden and rechecks the page that actually contained the target.
+    await render(null);
+    const late = candidateFixture();
+    const addresses: (string | undefined)[] = [];
+    const continued: CandidateTransport = {
+      ...late.transport,
+      read: async (field, cursor, session, work, slot) => {
+        addresses.push(cursor);
+        const next = await late.transport.read(field, cursor, session, work, slot);
+        if (!next.ok || !next.page || cursor === 'p5') return next;
+        return { ...next, page: { ...next.page, candidates: [], next: `p${addresses.length + 1}` } };
+      },
+    };
+    await render(
+      view(late, { transport: continued, initialProperty: late.property, exactCandidate: late.candidate.id }),
+    );
+    await until(() => buttons(host, m.candidate_more()).length === 1);
+    expect(addresses).toEqual([undefined, 'p2', 'p3', 'p4']);
+    expect(buttons(host, m.candidate_accept())).toHaveLength(0);
+    await click(host, m.candidate_more());
+    await until(() => buttons(host, m.candidate_accept()).length === 1);
+    await confirm(host, m.candidate_accept());
+    await until(() => host.textContent!.includes(m.candidate_accepted()));
+    expect(addresses.slice(4)).toEqual(['p5', 'p5']);
+    expect(posts(late)).toHaveLength(1);
+
     // Retraction and exact-target absence never produce an actionable comparison.
     for (const kind of ['retracted', 'missing'] as const) {
       await render(null);
@@ -486,10 +513,10 @@ test('candidate family preserves comparison, private whole selection, independen
       );
       expect(posts(failed)).toHaveLength(1);
       expect(buttons(host, m.candidate_retry())).toHaveLength(0);
-      if (scenario === 'denied')
+      if (scenario === 'denied') {
         expect(host.querySelector('[data-candidate-draft], [data-candidate-panel]')).toBeNull();
-      else expect(button(host, m.candidate_reject()).disabled).toBe(true);
-      await click(host, m.candidate_reload());
+        await click(host, m.candidate_reload());
+      } else expect(buttons(host, m.candidate_reload())).toHaveLength(0);
       await until(() => buttons(host, m.candidate_review()).length > 0);
       expect(posts(failed)).toHaveLength(1);
     }
@@ -514,9 +541,19 @@ test('candidate family preserves comparison, private whole selection, independen
     for (const choice of host.querySelectorAll<HTMLElement>('[role="checkbox"]'))
       if (choice.getAttribute('aria-checked') === 'true') await act(async () => choice.click());
     await toggle(host, pending.candidate.id);
-    await confirm(host, m.candidate_adopt());
-    await until(() => host.textContent!.includes(m.candidate_pending()));
-    expect(host.querySelector('a[href*="/subjects/"]')).toBeNull();
+    const checking = controlledReadTimers(450);
+    try {
+      await confirm(host, m.candidate_adopt());
+      await until(() => checking.timers.size === 1);
+      await checking.fireNext();
+      await until(() => host.textContent!.includes(m.candidate_pending()));
+      expect(host.querySelector('a[href*="/subjects/"]')).toBeNull();
+      expect(button(host, m.candidate_reload()).disabled).toBe(false);
+      expect(posts(pending)).toHaveLength(1);
+      expect(checking.timers.size).toBe(0);
+    } finally {
+      checking.restore();
+    }
 
     // Source attribution and independent licence destinations stay visible outside
     // the technical disclosure, including long values, qualifiers and all citation parts.
@@ -695,7 +732,6 @@ test('candidate family preserves comparison, private whole selection, independen
         mode,
         selection: mode === 'replace' ? [{ candidate: context.candidate.id, rank: 'normal' }] : [],
       });
-      await click(host, m.candidate_reload());
       await until(() => !!host.querySelector('#context-mode'));
       expect(selectValue(host.querySelector('#context-mode'))).toBe(mode);
     }
@@ -845,17 +881,24 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(slotWrites).toHaveLength(2);
     expect(slotWrites[1]).toEqual(slotWrites[0]);
 
-    // A committed result with no current public read is honestly unconfirmed; a
-    // failed Context refresh stays separately committed, and withdraws stale comparison.
+    // A committed result without current values checks the same scope once.
+    // A failed check keeps the receipt, and a deliberate read recovery cannot repeat the decision.
     for (const kind of ['public', 'context'] as const) {
       await render(null);
       const context = contextFixture();
       const base = kind === 'context' ? context : candidateFixture();
+      let decided = false;
+      let checks = 0;
       const transport: CandidateTransport = {
         ...base.transport,
+        read: async (...args) => {
+          if (decided && ++checks === 1) return { ok: false, reason: 'unavailable' };
+          return base.transport.read(...args);
+        },
         confirm: async (command, work) => {
           const result = await base.transport.confirm(command, work);
           if (!result.ok) return result;
+          decided = true;
           const committed = { ...result, public: null };
           if (kind === 'context') {
             delete committed.contextReview;
@@ -877,13 +920,14 @@ test('candidate family preserves comparison, private whole selection, independen
       await until(() => buttons(host, m.candidate_review()).length > 0);
       await click(host, m.candidate_review());
       await confirm(host, m.candidate_reject());
-      await until(() =>
-        host.textContent!.includes(
-          kind === 'context' ? m.context_read_unavailable() : m.candidate_public_unconfirmed(),
-        ),
-      );
-      expect(host.querySelector('a[href*="/subjects/"]')).toBeNull();
-      if (kind === 'context') expect(host.querySelector('[data-candidate-panel]')).toBeNull();
+      await until(() => host.textContent!.includes(m.candidate_current_unavailable()));
+      expect(host.textContent).toContain(kind === 'context' ? m.context_rejected() : m.candidate_rejected());
+      expect(host.querySelector('a[href*="/subjects/"], [data-candidate-panel]')).toBeNull();
+      expect(checks).toBe(1);
+      await click(host, m.candidate_reload());
+      await until(() => buttons(host, m.candidate_review()).length > 0);
+      expect(checks).toBe(2);
+      expect(base.calls.filter(isWrite)).toHaveLength(1);
     }
 
     // Retired real-component reads and writes cannot revive private content, focus,
