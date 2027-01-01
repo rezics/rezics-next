@@ -70,6 +70,9 @@ a withdrawal. Publication history at `/studio?section=history` opens the [exact 
 a selected inventory row on demand. Closing it or changing pages retires its read. Insights opens
 `/insights/studio`, optionally with the selected catalogue ID. The destination rechecks access.
 
+**Game sandbox** at `/studio?section=game` opens the [local game SDK and playable example](../../../../docs/capabilities/launcher/game-sandbox.md).
+Its test scores stay with the signed-in account on this device. It uses no publisher credentials or production game data.
+
 The Drafts section at `/studio?section=drafts` groups eligible account openings and explains device-only recovery separately.
 Choose by title and destination. Select a save age for the exact time. When two choices look alike,
 compare their save times to the second. A short Post reference distinguishes exact ties. The [discussion
