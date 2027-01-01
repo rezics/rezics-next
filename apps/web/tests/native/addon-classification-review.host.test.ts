@@ -67,7 +67,6 @@ test('Add-on classification correction reviews two changed fields, copies eviden
   ]);
 
   await acceptAndSelect(fixture, addon, source, 'schema:gamePlatform');
-  await source.getByRole('button', { name: 'Load current selection', exact: true }).click();
   await readClassificationResults(scope, 'game platform', 'genre');
   expect(await readPublicStatements(fixture.stack, addon.id, 'schema:genre')).toEqual([]);
   expect(await candidatePosts(fixture.stack, addon.id)).toHaveLength(2);

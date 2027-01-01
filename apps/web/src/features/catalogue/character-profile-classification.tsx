@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Check, LockKeyhole, Plus, Tag, Pencil, Trash2 } from 'lucide-react';
 import { mapPicker } from '../../search/picker-suggestions';
@@ -877,12 +878,23 @@ function CharacterClassificationLive({
     ? pageText(definition.labels, locale)
     : (rememberedLabel.current ?? { text: property, lang: undefined });
   const current = selected.find((statement) => statement.id === draft?.source);
-  const locator = useRef<{ source: string; cursor: string | null } | undefined>(undefined);
+  const locator = useRef<{ subject: string; source: string; cursor: string | null } | undefined>(undefined);
   useLayoutEffect(() => {
     if (!current || !browser.result || !browser.page || !lifetime.active()) return;
-    locator.current = { source: current.id, cursor: browser.page.cursor };
+    locator.current = { subject: supplied.public.subject.id, source: current.id, cursor: browser.page.cursor };
     onWindow?.(property, browser.result);
-  }, [property, current, browser.page, browser.result, lifetime, onWindow]);
+  }, [property, current, browser.page, browser.result, lifetime, onWindow, supplied.public.subject.id]);
+  const origin = locator.current;
+  const returnToSource =
+    origin && origin.subject === supplied.public.subject.id && origin.source === draft?.source && !current;
+  useVisibleRead(
+    windowSource,
+    visible && admitted && returnToSource && !browser.page && !busy && !result?.ok ? 0 : null,
+    () => {
+      if (origin && usable() && lifetime.active() && currentDraft.current?.source === origin.source)
+        browser.first(property, origin.cursor);
+    },
+  );
   const moveSource = (action: () => void) => {
     if (!usable() || busy || draft) return;
     setSource('');
@@ -1174,12 +1186,12 @@ function CharacterClassificationLive({
             {admitted && !result?.ok && (
               <fieldset ref={editor} disabled={busy || factLocked(draft)} className="min-w-0 space-y-4">
                 {browser.notice}
-                {!current && !browser.notice && draft.source && locator.current?.source === draft.source && (
+                {returnToSource && browser.result && (
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => {
-                      if (usable() && locator.current) browser.first(property, locator.current.cursor);
+                      if (origin && usable()) browser.first(property, origin.cursor);
                     }}
                   >
                     {m.classification_read_current({}, o)}

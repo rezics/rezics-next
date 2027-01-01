@@ -63,7 +63,6 @@ test('StoryArc corrections review admitted holders, copy evidence independently,
   }
 
   await acceptAndSelect(fixture, storyArc, source, 'schema:genre');
-  await source.getByRole('button', { name: 'Load current selection', exact: true }).click();
   await readClassificationResults(scope, 'genre', 'keywords');
   expect(await readPublicStatements(fixture.stack, storyArc.id, 'schema:keywords')).toEqual([]);
   expect(await candidatePosts(fixture.stack, storyArc.id)).toHaveLength(2);
