@@ -64,8 +64,11 @@ exhaustion. Confirm the rendered announcement and focus in the served page.
 ## Platform Home
 
 The anonymous catalogue reads the active native `/` composition once and renders its supplied `TypeList`
-windows with the existing Search owner, limits and total read budget. A 404 is missing, rejected native
-requests remain rejected, and 5xx or fetch dependency failures remain unavailable with deliberate reload.
+windows with the existing Search owner, limits and total read budget. If the public plan or its individual
+lists are preparing, issue one shared read for the waiting slots, up to eight checks with backoff.
+Wait for the latest required deadline. Preserve the working lists in place and never mix profiles,
+templates or changed documents. A 404 is missing and a refusal stays refused. An outage or throttling
+without named readiness keeps the original retry.
 The active profile supplies four populations. The Visual novels section uses a `schema:VideoGame` selector with the saved
 `visual-novel/all` genre filter. The Visual novels Zone reuses that selector and lists `wd:Q20631656` releases
 with `visual-novel/releases`. A read for all games cannot fill a genre list. When a bounded release window
