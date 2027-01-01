@@ -47,12 +47,14 @@ A direct proof link has no such origin and opens the full Inbox on return.
 ## Download my data
 
 Open **Settings → Account → Download my data** on your personal account. Choose any combination of
-profile, saved preferences and watches, then choose **Download selected data**. Keep every JSON file private.
+profile, saved preferences and watches, then choose **Prepare selected data** and save the named file. Keep every JSON file private.
 Managed accounts do not offer this action.
 
 Without watches, the file is `rezics-account.json`. A download with watches starts at
-`rezics-account-part-1.json`. If more watches remain, choose **Download watches, part 2** and continue
-one file at a time until the page identifies the last part. Keep the files in the same set together.
+`rezics-account-part-1.json`. If more watches remain, choose **Prepare watches, part 2** and continue
+one file at a time until the page identifies the last part. Check that the current file arrived before preparing another.
+If you cancel Save or the file is missing, choose Save again to retry with identical bytes.
+Only the current prepared file stays in memory. Preparing another releases it. Keep the files in the same set together.
 Closing the download section, changing categories, leaving Account or replacing the session clears the
 position. **Start over** returns to the first part. A failed continuation offers the same part again.
 If the position is invalid or has expired, restart with a new set of files.
@@ -68,7 +70,7 @@ audience and `fullExport: false`. The `categories` field lists only the data in 
   and `publication`. Later parts contain only the unfinished kinds. A concealed target remains null.
   These pages reflect the current inventory at each read. Changes during the download can affect later parts.
 
-One deliberate download sends one private, uncached POST. The server checks the origin, CSRF token and
+Preparing one file sends one private, uncached POST. The server checks the origin, CSRF token and
 expected account against the session. It uses one native read for each selected profile or preferences
 category and up to five pages of 20 watches per unfinished kind, including empty continuation pages.
 All reads share one ten-second deadline. The server checks the current session again before returning
