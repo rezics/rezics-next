@@ -45,6 +45,15 @@ const compatibility = t.Union([
       kind: t.Literal('minecraft-mod'),
       gameVersion: version,
       loader: t.Literal('fabric'),
+      workshop: t.Optional(
+        t.Object(
+          {
+            license: t.String({ minLength: 1, maxLength: 128, pattern: printable }),
+            changes: t.String({ minLength: 1, maxLength: 2048, pattern: printable }),
+          },
+          closed,
+        ),
+      ),
     },
     closed,
   ),

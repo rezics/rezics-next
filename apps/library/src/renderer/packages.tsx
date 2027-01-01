@@ -32,6 +32,7 @@ import { ConfirmAction } from './confirm-action';
 import { FabricRequirements } from '../plugins/minecraft/fabric-requirements';
 import { allMods, modInventory, ModDetails, ModFilters } from '../plugins/minecraft/mod-inventory';
 import { MinecraftJarImport } from '../plugins/minecraft/jar-review';
+import { Workshop, WorkshopProvider, Subscribe } from '../plugins/minecraft/workshop';
 import { ModUpdates } from '../plugins/minecraft/mod-updates';
 import { MinecraftModFolderPanel } from '../plugins/minecraft/mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
@@ -39,6 +40,8 @@ import { CatalogInstallReview, ModrinthInstallReview } from './package-install-r
 
 export type PackagesApi = Pick<
   DesktopApi,
+  | 'duplicateMinecraft'
+  | 'listInstances'
   | 'listInstalled'
   | 'setPackageEnabled'
   | 'uninstallPackage'
@@ -75,6 +78,7 @@ type PackagesProps = { api: PackagesApi } & (
       running?: boolean;
       target?: string;
       instanceName: string;
+      openCopy?: ((instance: Instance) => void) | undefined;
       resolveLaunchIssue?: ((kind: 'mods') => Promise<void>) | undefined;
       minecraft: Exclude<MinecraftSelection, { loader: 'vanilla' }> & { prepared: boolean };
     }
@@ -84,7 +88,14 @@ type ListedPackage = InstalledPackage &
 
 export function Packages(props: PackagesProps) {
   const { instanceId, minecraft } = props;
-  return <PackageList key={JSON.stringify([instanceId, minecraft?.version, minecraft?.loader])} {...props} />;
+  const list = <PackageList key={JSON.stringify([instanceId, minecraft?.version, minecraft?.loader])} {...props} />;
+  if (instanceId && minecraft?.loader === 'fabric')
+    return (
+      <WorkshopProvider key={instanceId} instanceId={instanceId}>
+        {list}
+      </WorkshopProvider>
+    );
+  return list;
 }
 
 function PackageList(props: PackagesProps) {
@@ -317,6 +328,20 @@ function PackageList(props: PackagesProps) {
             Overlay shows the first {overlayPanelLimit} usable enabled panels. Move a panel up to show it earlier.
           </p>
         )}
+        {instanceId && minecraft?.loader === 'fabric' && (
+          <Workshop
+            api={api}
+            instanceId={instanceId}
+            name={props.instanceName}
+            game={minecraft}
+            items={loaded}
+            folder={folder.pending || folder.error ? undefined : folder.data}
+            locked={locked}
+            open={props.openCopy}
+            done={installedMod}
+            online={online.visible}
+          />
+        )}
         {instanceId && inventory.total > 0 && <ModFilters inventory={inventory} filter={filter} change={setFilter} />}
         {instanceId && minecraft && target && online.visible && !installed.pending && !installed.error && (
           <ModUpdates
@@ -541,6 +566,7 @@ function InstalledRow({
                 </DialogTitle>
                 {item.source === 'rezics' && (
                   <ReleaseVersions
+                    title={item.title}
                     packageId={item.id}
                     browser={{
                       kind: instanceId ? 'minecraft-mod' : 'overlay-panel',
@@ -886,7 +912,7 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                 </div>
               </div>
               <VersionGroup pending={packages.pending} label={item.title}>
-                <ReleaseVersions browser={props} packageId={item.id} />
+                <ReleaseVersions browser={props} packageId={item.id} title={item.title} />
               </VersionGroup>
             </li>
           ))}
@@ -901,7 +927,15 @@ function CatalogBrowser(props: CatalogBrowserProps) {
   );
 }
 
-function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps; packageId: string }) {
+function ReleaseVersions({
+  browser,
+  packageId,
+  title,
+}: {
+  browser: CatalogBrowserProps;
+  packageId: string;
+  title: string;
+}) {
   const { api } = browser;
   const locked = browser.kind === 'native-game' ? false : browser.locked;
   const installedReleaseIds = new Set(
@@ -952,6 +986,23 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                     <span className="muted">{requirements(release)}</span>
                     {peers.has(release.id) && (
                       <Identifier value={release.id} label="Release" peers={peers.get(release.id)} />
+                    )}
+                    {browser.kind === 'minecraft-mod' && release.compatibility.kind === 'minecraft-mod' && (
+                      <>
+                        {release.compatibility.workshop ? (
+                          <>
+                            <span className="muted">
+                              Licence · <bdi>{release.compatibility.workshop.license}</bdi>
+                            </span>
+                            <span>
+                              Changes · <bdi>{release.compatibility.workshop.changes}</bdi>
+                            </span>
+                          </>
+                        ) : (
+                          <span className="muted">Licence and changes not provided</span>
+                        )}
+                        {!incompatible && <Subscribe title={title} release={release} />}
+                      </>
                     )}
                     {browser.kind === 'minecraft-mod' && release.requires.length > 0 && (
                       <span className="muted">Required releases · {release.requires.length}</span>

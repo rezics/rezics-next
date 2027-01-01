@@ -490,6 +490,102 @@ test('update suggestions exclude previews and unrelated projects and always open
     expect(props.calls.installMod).not.toHaveBeenCalled();
   }));
 
+test('an offline pinned setup verifies exact requirements, enabled state and bytes before recovery', async () => {
+  const { setIdentity } = await import('./workshop');
+  const game = island.minecraft!;
+  const oak = installed[0]!;
+  const core: InstalledPackage = {
+    ...installed[1]!,
+    modDetails: { ...oak.modDetails!, fileName: 'core.jar', jarIds: ['tree_core'], requires: [] },
+  };
+  const files: MinecraftModFolder = {
+    exists: true,
+    duplicates: [],
+    files: [
+      folder.files[0]!,
+      {
+        name: 'core.jar',
+        owner: 'launcher',
+        state: 'active',
+        status: 'identified',
+        title: core.title,
+        version: core.version,
+        ids: ['tree_core'],
+      },
+    ],
+  };
+  const expected = setIdentity(game, [oak, core], files);
+  expect(setIdentity(game, [core, oak], files)).toEqual(expected);
+  expect(() => setIdentity(game, [oak, { ...core, enabled: false }], files)).toThrow('Missing dependency');
+  expect(() => setIdentity(game, [oak, { ...core, releaseId: 'core-4' }], files)).toThrow('Missing dependency');
+  expect(() => setIdentity(game, [oak, { ...core, fileIssue: 'damaged' }], files)).toThrow('Repair');
+  expect(setIdentity(game, [{ ...oak, enabled: false }, core], files)).not.toBe(expected);
+  expect(
+    setIdentity(
+      game,
+      [
+        oak,
+        {
+          ...core,
+          modDetails: { ...core.modDetails!, integrity: { ...core.modDetails!.integrity, digest: 'a'.repeat(128) } },
+        },
+      ],
+      files,
+    ),
+  ).not.toBe(expected);
+});
+
+test('unsubscribing from a withdrawn release leaves installed creations alone', () =>
+  withDesktop(async ({ root, click, text }) => {
+    const { Subscribe, WorkshopProvider, Workshop } = await import('./workshop');
+    const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
+    const uninstallPackage = mock(async () => {});
+    const previewCatalogInstall = mock(async () => {
+      throw new Error('The required release studio.core (v4) is unavailable.');
+    });
+    const props = fixture({ uninstallPackage, previewCatalogInstall });
+    const release: CatalogRelease = {
+      packageId: 'studio.oak',
+      id: 'oak-1',
+      version: '1.0',
+      compatibility: { kind: 'minecraft-mod', loader: 'fabric', gameVersion: '1.21.1' },
+      artifact: { url: 'https://example.invalid/oak.jar', sha256: 'a'.repeat(64), size: 13 },
+      requires: [{ packageId: 'studio.core', releaseId: 'v4' }],
+    };
+    const render = () =>
+      act(async () =>
+        root.render(
+          <LoadingFeedbackProvider label="Loading">
+            <WorkshopProvider instanceId={island.id}>
+              <Subscribe title="Oak tools" release={release} />
+              <Workshop
+                api={props.api}
+                instanceId={island.id}
+                name={island.name}
+                game={island.minecraft!}
+                items={installed}
+                folder={folder}
+                locked={false}
+                online
+                done={() => {}}
+              />
+            </WorkshopProvider>
+          </LoadingFeedbackProvider>,
+        ),
+      );
+    await render();
+    await click('Subscribe');
+    await act(async () => root.render(null));
+    await render();
+    expect(text()).toContain('Subscriptions · 1');
+    await click('Review subscribed release');
+    expect(text()).toContain('studio.core (v4) is unavailable');
+    await click('Cancel');
+    await click('Unsubscribe');
+    expect(text()).toContain('Subscriptions · 0');
+    expect(uninstallPackage).not.toHaveBeenCalled();
+  }));
+
 test('a compatible REZICS release after page one survives a partial update check', () =>
   withDesktop(async ({ root, click, text }) => {
     const item: InstalledPackage = {

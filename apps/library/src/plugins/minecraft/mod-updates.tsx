@@ -65,6 +65,7 @@ export function ModUpdates({
   target,
   gameVersion,
   items,
+  subscribed,
   locked,
   done,
 }: {
@@ -73,6 +74,7 @@ export function ModUpdates({
   target: string;
   gameVersion: string;
   items: InstalledPackage[];
+  subscribed?: boolean;
   locked: boolean;
   done: () => void;
 }) {
@@ -129,7 +131,7 @@ export function ModUpdates({
         ) : (
           <Button variant="outline" size="sm" disabled={!!review} onClick={check}>
             <RefreshCw aria-hidden="true" />
-            {more ? 'Continue checking' : 'Check for updates'}
+            {more ? 'Continue checking' : subscribed ? 'Check subscriptions' : 'Check for updates'}
           </Button>
         )}
         {!action.pending && count > 0 && (
