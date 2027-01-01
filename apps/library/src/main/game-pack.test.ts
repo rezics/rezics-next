@@ -69,6 +69,7 @@ test('a private shop pack stays bound to the selected installation, receipt and 
       detail = text;
       return accepted;
     },
+    (english) => english,
   );
   const { chooseGamePack, finishGamePack } = desktop.handlers;
   const choose = () => {

@@ -1,4 +1,5 @@
 import { gameInsights } from './game-insights';
+import type { GameText } from '../shared/game-text';
 import { manualModDesktop } from './manual-mods';
 import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
@@ -80,6 +81,7 @@ export function createDesktopRpc(
   }: Pick<LibraryHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels' | 'resources'>,
   getWindow: () => BrowserWindow | null,
   shelfOptions: DeviceOptions,
+  t: GameText,
 ) {
   const selected = new Map<Picker, string>();
   const packageInstalls = createPackageInstallations(tasks, (attemptId, progress) => {
@@ -122,7 +124,11 @@ export function createDesktopRpc(
     if (fromTransfer === undefined || fromTransfer === false) return undefined;
     if (fromTransfer !== true) throw new Error('Choose a game transfer source.');
     return pick({
-      title: 'Choose the exported game folder inside REZICS Transfers',
+      title: t(
+        'Choose the exported game folder inside REZICS Transfers',
+        '选择 REZICS Transfers 内导出的游戏目录',
+        '選取 REZICS Transfers 內匯出的遊戲資料夾',
+      ),
       properties: ['openDirectory', 'noResolveAliases'],
     });
   }
@@ -172,7 +178,7 @@ export function createDesktopRpc(
     },
     device.authorize,
   );
-  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal, approve);
+  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal, approve, t);
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
   const steam = steamShortcutDesktop(
     core.steamShortcuts,
@@ -206,7 +212,7 @@ export function createDesktopRpc(
     if (!window || window.isDestroyed() || !window.isVisible()) return false;
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',
-      buttons: ['Cancel', accept],
+      buttons: [t('Cancel', '取消', '取消'), accept],
       defaultId: 0,
       cancelId: 0,
       message,
@@ -277,7 +283,14 @@ export function createDesktopRpc(
       const folder =
         action === 'move' || action === 'export'
           ? await pick({
-              title: action === 'export' ? 'Choose a shared folder or removable drive' : 'Choose a folder for the game',
+              title:
+                action === 'export'
+                  ? t(
+                      'Choose a shared folder or removable drive',
+                      '选择共享文件夹或移动硬盘',
+                      '選取共用資料夾或卸除式磁碟',
+                    )
+                  : t('Choose a folder for the game', '选择游戏存放目录', '選取遊戲存放資料夾'),
               properties: ['openDirectory', 'noResolveAliases'],
             })
           : undefined;

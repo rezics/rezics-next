@@ -196,18 +196,24 @@ async function start() {
   let closing = false;
   let quitting = false;
   let quitRequest: { confirmed: boolean } | undefined;
-  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => libraryWindow, {
-    catalogUrl,
-    dataDir,
-    secretStorage,
-    issuer: process.env.REZICS_AUTH_URL,
-    locale: app.getLocale(),
-    ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
-    openExternal: async (url) => {
-      if (hiddenCheck) refuseTestNetwork();
-      await shell.openExternal(url);
+  let pickerText = gameText(app.getLocale());
+  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(
+    host,
+    () => libraryWindow,
+    {
+      catalogUrl,
+      dataDir,
+      secretStorage,
+      issuer: process.env.REZICS_AUTH_URL,
+      locale: app.getLocale(),
+      ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
+      openExternal: async (url) => {
+        if (hiddenCheck) refuseTestNetwork();
+        await shell.openExternal(url);
+      },
     },
-  });
+    (...labels) => pickerText(...labels),
+  );
   const stopSession = core.subscribe((value) => {
     if (libraryWindow && !libraryWindow.webContents.isDestroyed())
       libraryWindow.webContents.send(sessionChannel, value);
@@ -252,7 +258,6 @@ async function start() {
   });
 
   registerRendererRoutes();
-  let pickerText = gameText(app.getLocale());
   ipcMain.on(windowPickerLocaleChannel, (event, language: unknown) => {
     if (launcherFrame(event) && (language === 'en' || language === 'zh-Hans' || language === 'zh-Hant'))
       pickerText = gameText(language);

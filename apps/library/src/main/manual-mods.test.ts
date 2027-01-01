@@ -37,6 +37,7 @@ test('a mod collection opens only its pinned publisher and exports only the curr
     async () => output,
     open,
     async () => false,
+    (english) => english,
   );
   const { handlers } = desktop;
   try {

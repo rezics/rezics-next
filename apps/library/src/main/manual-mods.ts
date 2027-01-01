@@ -2,6 +2,7 @@ import { ManualModError, type Launcher } from '@rezics/launcher-core';
 import { manualJobPageSize, modSourceSite, type ManualModApi, type ModExportReview } from '../shared/manual-mods';
 import type { DesktopRpcHandlers, PickOpenPath, PickSavePath } from './rpc-types';
 import { gamePackDesktop, type ApprovePack } from './game-pack';
+import type { GameText } from '../shared/game-text';
 import { portableModDesktop } from './portable-mod-list';
 import { reviewRevision, text } from './rpc-values';
 
@@ -11,6 +12,7 @@ export function manualModDesktop(
   save: PickSavePath,
   openExternal: (url: string) => Promise<void>,
   approve: ApprovePack,
+  t: GameText,
 ) {
   const queue = core.manualMods;
   let lifetime = new AbortController();
@@ -65,7 +67,7 @@ export function manualModDesktop(
         const item = await requested(job, id);
         signal.throwIfAborted();
         const file = await pick({
-          title: 'Choose the original mod file',
+          title: t('Choose the original mod file', '选择原始模组文件', '選取原始模組檔案'),
           properties: ['openFile', 'noResolveAliases'],
         });
         if (!file || signal.aborted) return null;
@@ -78,7 +80,11 @@ export function manualModDesktop(
         const item = await requested(job, id);
         signal.throwIfAborted();
         const file = await save({
-          title: 'Choose a new file outside the game folder',
+          title: t(
+            'Choose a new file outside the game folder',
+            '选择游戏目录以外的新文件',
+            '選取遊戲資料夾以外的新檔案',
+          ),
           ...(item.filename && { defaultPath: item.filename }),
         });
         if (!file || signal.aborted) return null;
@@ -102,7 +108,7 @@ export function manualModDesktop(
       }),
   };
 
-  const packs = gamePackDesktop(core, pick, approve, run);
+  const packs = gamePackDesktop(core, pick, approve, run, t);
   const lists = portableModDesktop(core, pick, save, run);
   return {
     handlers: { ...handlers, ...lists.handlers, ...packs.handlers },
