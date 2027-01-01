@@ -330,6 +330,7 @@ export const minecraftPreparationChannel = 'rezics-library:minecraft-preparation
 export const packageInstallProgressChannel = 'rezics-library:package-install-progress';
 export const automaticBackupChannel = 'rezics-library:automatic-backup';
 export const launchReportChangedChannel = 'rezics-library:launch-report-changed';
+export const windowPickerLocaleChannel = 'rezics-library:window-picker-locale';
 export const releaseActivationChannel = 'rezics-library:release-activation';
 export const installedChangedChannel = 'rezics-library:installed-changed';
 export const saveHistoryChangedChannel = 'rezics-library:save-history-changed';

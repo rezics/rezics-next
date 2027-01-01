@@ -22,6 +22,7 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron';
+import { gameText } from '../shared/game-text';
 import { installWindowPicker } from './window-picker';
 import type { RpcResult } from '../shared/desktop';
 import {
@@ -36,6 +37,7 @@ import {
   modFolderChangedChannel,
   overlayPreferencesChannel,
   overlayStatusChannel,
+  windowPickerLocaleChannel,
   releaseActivationChannel,
   rpcChannel,
   saveHistoryChangedChannel,
@@ -250,7 +252,17 @@ async function start() {
   });
 
   registerRendererRoutes();
-  installWindowPicker(session.defaultSession, () => (hiddenCheck || closing ? null : libraryWindow), rendererUrl);
+  let pickerText = gameText(app.getLocale());
+  ipcMain.on(windowPickerLocaleChannel, (event, language: unknown) => {
+    if (launcherFrame(event) && (language === 'en' || language === 'zh-Hans' || language === 'zh-Hant'))
+      pickerText = gameText(language);
+  });
+  installWindowPicker(
+    session.defaultSession,
+    () => (hiddenCheck || closing ? null : libraryWindow),
+    rendererUrl,
+    () => pickerText,
+  );
   ipcMain.on(releaseActivationChannel, (event, acknowledged: unknown) => {
     const frame = launcherFrame(event);
     if (!frame || closing) return;

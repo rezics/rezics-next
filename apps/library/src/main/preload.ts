@@ -14,6 +14,7 @@ import {
   overlayPreferencesChannel,
   overlayStatusChannel,
   packageInstallProgressChannel,
+  windowPickerLocaleChannel,
   releaseActivationChannel,
   rezicsDeviceChannel,
   rpcChannel,
@@ -139,3 +140,15 @@ const api: DesktopApi = {
   },
 };
 contextBridge.exposeInMainWorld('library', api);
+
+// The isolated renderer owns the active UI language, including temporary overrides.
+window.addEventListener(
+  'DOMContentLoaded',
+  () => {
+    const root = document.documentElement;
+    const changed = () => ipcRenderer.send(windowPickerLocaleChannel, root.lang);
+    new MutationObserver(changed).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    changed();
+  },
+  { once: true },
+);
