@@ -80,6 +80,11 @@ reading the index, Library counts the disk blocks needed for individual files an
 directories. For a repair on another drive it checks both volumes. A game can still
 run out of space if storage usage changes while the transfer is in progress.
 
+After uninstalling with saves retained, Library reinstalls in the original location.
+Reconnect that drive before starting the download. A reinstall keeps the complete
+stage while copying verified files back. Review the space for both copies, including
+the original game volume when you moved the installation to another drive.
+
 Pause or reopen the [download](tasks.md#resume-a-game-download) to reuse its retained
 prefix. If the complete archive fails verification, Library compares ranges with
 the pinned index, requests adjacent damaged ranges together, and repeats the full

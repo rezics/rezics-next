@@ -118,3 +118,33 @@ export const LimitedSpace: StoryObj<typeof meta> = {
     ).toBeVisible();
   },
 };
+
+export const ReconnectGameDrive: StoryObj<typeof meta> = {
+  beforeEach: withDesktop('returning', () => {
+    let attempts = 0;
+    return {
+      ...interruptedGames(),
+      async reviewOpenSourceRelease() {
+        const review = voyageReview(voyage.bytes);
+        review.local = 'uninstalled';
+        review.restoreDirectory = 'E:/Games/REZICS Games/game-1b235c2b-a4b9-4094-81aa-7c4481ab6d37';
+        if (attempts++ === 0) review.space = { status: 'disconnected' };
+        else
+          review.space = {
+            status: attempts === 2 ? 'insufficient' : 'ready',
+            requiredBytes: String(29 * 1024 ** 3),
+            availableBytes: String(78 * 1024 ** 3),
+            destination: {
+              requiredBytes: String(36 * 1024 ** 3),
+              availableBytes: String((attempts === 2 ? 8 : 48) * 1024 ** 3),
+            },
+          };
+        return review;
+      },
+    };
+  }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /Task Hub|任务中心|工作中心/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /(Resume|继续下载|繼續下載) Voyage.*voyage-may/ }));
+  },
+};

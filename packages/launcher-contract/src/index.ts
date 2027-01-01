@@ -514,6 +514,8 @@ export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
 export type OpenSourceInstallation = ReleaseRef & { version: string; saves?: NativeSaveDeclaration };
 export type OpenSourceReleaseReview = {
   local?: 'archived' | 'uninstalled' | 'cleanup';
+  /** The original managed location for a reinstall with retained saves. */
+  restoreDirectory?: string;
   revision: string;
   package: CatalogPackage;
   release: OpenSourceRelease;
@@ -596,8 +598,13 @@ export type PackageInstallControl = {
 };
 export type CatalogInstallReview = PackageInstallControl & { revision: string };
 export type PackageInstallSpace =
-  | { status: 'ready' | 'insufficient'; requiredBytes: string; availableBytes: string }
-  | { status: 'unavailable' | 'different-volume' };
+  | {
+      status: 'ready' | 'insufficient';
+      requiredBytes: string;
+      availableBytes: string;
+      destination?: { requiredBytes: string; availableBytes: string };
+    }
+  | { status: 'unavailable' | 'different-volume' | 'disconnected' };
 export type CatalogInstallPreview = ReleaseRef & {
   instanceId?: string;
   space?: PackageInstallSpace;

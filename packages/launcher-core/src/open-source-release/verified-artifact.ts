@@ -258,13 +258,14 @@ export class OpenSourceGames {
 
   async review(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview> {
     const review = await this.offer(ref, signal);
-    const local = await this.instances.gameInstallState(instanceId(ref, review.artifact));
-    const revision = local
+    const state = await this.instances.gameInstallState(instanceId(ref, review.artifact));
+    const revision = state
       ? createHash('sha256')
-          .update(JSON.stringify([review.revision, local]))
+          .update(JSON.stringify([review.revision, state]))
           .digest('hex')
       : review.revision;
-    return { ...review, revision, ...(local && { local }), ...(await this.instances.gameDownloads.preview(review)) };
+    const offer = { ...review, ...state };
+    return { ...offer, revision, ...(await this.instances.gameDownloads.preview(offer)) };
   }
 
   async confirm(ref: ReleaseRef & { revision: string }, signal?: AbortSignal) {
@@ -346,8 +347,10 @@ export class OpenSourceGames {
       pkg.title,
       pkg.subjectId,
       { packageId: release.packageId, releaseId: release.id, version: release.version, artifact },
-      (file, publish) =>
-        this.instances.gameDownloads.transfer(
+      (file, publish, restoreDirectory) => {
+        if (restoreDirectory !== review.restoreDirectory)
+          throw new Error('The original game folder changed. Review the installation again.');
+        return this.instances.gameDownloads.transfer(
           review,
           this.fetcher,
           async (verified) => {
@@ -366,7 +369,8 @@ export class OpenSourceGames {
           control,
           undefined,
           previous,
-        ),
+        );
+      },
       control,
       activation?.subjectId,
     );

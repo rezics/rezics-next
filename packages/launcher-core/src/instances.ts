@@ -267,9 +267,11 @@ export class Instances {
 
   async gameInstallState(id: string) {
     const local = await this.read(this.directory(id), id);
-    if (local?.removed === 'uninstalled')
-      return local.kind === 'local' && local.cleanupDirectory ? ('cleanup' as const) : ('uninstalled' as const);
-    if (await this.readArchive(id)) return 'archived' as const;
+    if (local?.kind === 'local' && local.removed === 'uninstalled')
+      return local.cleanupDirectory
+        ? { local: 'cleanup' as const }
+        : { local: 'uninstalled' as const, restoreDirectory: managedHome(local, this.directory(id)) };
+    if (await this.readArchive(id)) return { local: 'archived' as const };
     return;
   }
 
@@ -938,7 +940,11 @@ export class Instances {
     name: string,
     subjectId: string | undefined,
     openSource: ManagedGameRelease,
-    populate: (executable: string, publish: (recovery: string) => Promise<Instance>) => Promise<Instance>,
+    populate: (
+      executable: string,
+      publish: (recovery: string) => Promise<Instance>,
+      restoreDirectory?: string,
+    ) => Promise<Instance>,
     control?: PackageInstallControl,
     expectedSubject?: string,
   ) {
@@ -965,6 +971,9 @@ export class Instances {
             throw new Error('Finish storage cleanup before reinstalling.');
         } else if (active) throw new Error('An instance already uses this ID.');
         if (await this.readArchive(id)) throw new Error('Restore this game from Archived instances.');
+        const restoreDirectory = active ? managedHome(active, this.directory(id)) : undefined;
+        if (restoreDirectory && !(await instanceFolder(restoreDirectory)))
+          throw new Error('Reconnect the drive that contains the original game folder before reinstalling.');
         signal?.throwIfAborted();
         const executableName = openSource.artifact.platform === 'win32' ? 'play.exe' : 'play';
         const workingDirectory = this.gamePath(id);
@@ -984,22 +993,26 @@ export class Instances {
           await mkdir(game);
           const declared = managedSaveDirectory(openSource.artifact);
           if (declared) await mkdir(join(game, declared), { recursive: true });
-          return await populate(join(game, executableName), async (recovery) => {
-            await writeRecord(staging, record);
-            signal?.throwIfAborted();
-            control?.beginCommit?.();
-            reportPackageInstall(control, { phase: 'publishing' });
-            await rename(recovery, join(staging, verifiedGameFile));
-            if (active) {
-              await restoreGameFiles(staging, managedHome(active, this.directory(id)), openSource.artifact);
-              delete active.removed;
-              const restored = await this.write({ ...active, openSource });
-              await rm(join(staging, verifiedGameFile), { force: true });
-              return restored;
-            }
-            await this.move(staging, this.directory(id));
-            return instanceView(record);
-          });
+          return await populate(
+            join(game, executableName),
+            async (recovery) => {
+              await writeRecord(staging, record);
+              signal?.throwIfAborted();
+              control?.beginCommit?.();
+              reportPackageInstall(control, { phase: 'publishing' });
+              await rename(recovery, join(staging, verifiedGameFile));
+              if (active && restoreDirectory) {
+                await restoreGameFiles(staging, restoreDirectory, openSource.artifact);
+                delete active.removed;
+                const restored = await this.write({ ...active, openSource });
+                await rm(join(staging, verifiedGameFile), { force: true });
+                return restored;
+              }
+              await this.move(staging, this.directory(id));
+              return instanceView(record);
+            },
+            restoreDirectory,
+          );
         } finally {
           await this.gameDownloads.releaseStage(staging);
         }

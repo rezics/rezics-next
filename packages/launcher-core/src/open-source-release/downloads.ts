@@ -38,7 +38,7 @@ const descriptor = v.strictObject({
 });
 type Descriptor = v.InferOutput<typeof descriptor>;
 type PartialInfo = NonNullable<Awaited<ReturnType<typeof partialInfo>>>;
-type Offer = Pick<OpenSourceReleaseReview, 'package' | 'release' | 'artifact'>;
+type Offer = Pick<OpenSourceReleaseReview, 'package' | 'release' | 'artifact' | 'restoreDirectory'>;
 
 function describe({ release, artifact, package: pkg }: Offer, repairInstanceId?: string): Descriptor {
   return v.parse(descriptor, {
@@ -180,6 +180,7 @@ export class GameDownloads {
       space: await gameSpace({
         download: this.directory,
         target: this.stages,
+        restoreDirectory: review.restoreDirectory,
         artifact: review.artifact,
         retained: info?.size ?? 0n,
         retainedIndex: index?.size ?? 0n,
@@ -296,6 +297,7 @@ export class GameDownloads {
         target: repairInstanceId ? (source?.home ?? join(this.root, repairInstanceId)) : this.stages,
         artifact: review.artifact,
         repair: !!repairInstanceId,
+        restoreDirectory: review.restoreDirectory,
         retained: info?.size ?? 0n,
         retainedIndex: manifest?.size ?? 0n,
         signal,

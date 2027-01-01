@@ -234,6 +234,12 @@ export function OpenSourceReleaseReviewView({
         </dl>
       )}
       <Failure error={source.error} />
+      {reviewed?.restoreDirectory && (
+        <p className="min-w-0 text-sm wrap-anywhere">
+          {t('Original installation', '原安装位置', '原安裝位置')} ·{' '}
+          <bdi className="select-text">{reviewed.restoreDirectory}</bdi>
+        </p>
+      )}
       {reviewed?.local && (
         <p role="status">
           {reviewed.local === 'archived'

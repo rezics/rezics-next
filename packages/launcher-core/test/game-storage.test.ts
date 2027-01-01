@@ -91,7 +91,7 @@ test('uninstall rechecks file identities and keeps modified files through an exa
   const fresh = await storageReview(record, home, 'uninstall');
   expect(fresh.allocatedBytes).toBeLessThan(stale.allocatedBytes);
   await applyStorage(record, home, fresh, (next) => instances.write(next));
-  expect(await instances.gameInstallState(id)).toBe('uninstalled');
+  expect(await instances.gameInstallState(id)).toEqual({ local: 'uninstalled', restoreDirectory: home });
   expect(await instances.list()).toEqual([]);
   await expect(
     instances.installOpenSourceGame(id, record.name, undefined, receipt, async (file, publish) => {

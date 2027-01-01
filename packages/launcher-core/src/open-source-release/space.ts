@@ -1,6 +1,7 @@
 import type { OpenSourceArtifact, PackageInstallSpace } from '@rezics/launcher-contract';
 import { statfs } from 'node:fs/promises';
 import { volumeDirectory } from '../installed.ts';
+import { instanceFolder } from '../instance-files.ts';
 import { gameAllocation } from './game-files.ts';
 
 type Volume = { device: number; unit: bigint; available: bigint };
@@ -31,6 +32,7 @@ type SpaceRequest = {
   retained: bigint;
   retainedIndex: bigint;
   repair?: boolean;
+  restoreDirectory?: string;
   verifiedIndex?: string;
   signal?: AbortSignal;
 };
@@ -50,12 +52,38 @@ export async function gameSpace(request: SpaceRequest): Promise<PackageInstallSp
   const archive = allocation(artifact.size, to.unit);
   const playable = verifiedIndex ? await gameAllocation(verifiedIndex, artifact, to.unit, signal) : archive;
   const staging = playable + allocation(artifact.payload?.size ?? 0, to.unit);
+  if (request.restoreDirectory) {
+    // Restore retained files in place. The full unpublished stage must survive
+    // until the last destination member has been checked and the receipt is saved.
+    if (!(await instanceFolder(request.restoreDirectory))) return { status: 'disconnected' };
+    const destination = await volume(request.restoreDirectory).catch(() => undefined);
+    if (!destination) return { status: 'unavailable' };
+    const destinationTree =
+      destination.unit === to.unit
+        ? playable
+        : verifiedIndex
+          ? await gameAllocation(verifiedIndex, artifact, destination.unit, signal)
+          : allocation(artifact.size, destination.unit);
+    const restore =
+      destinationTree +
+      allocation(artifact.size, destination.unit) +
+      allocation(artifact.payload?.size ?? 0, destination.unit);
+    if (destination.device === from.device) return estimate(from.available, transfer + staging + restore);
+    return {
+      status: from.available < transfer + staging || destination.available < restore ? 'insufficient' : 'ready',
+      requiredBytes: String(transfer + staging),
+      availableBytes: String(from.available),
+      destination: { requiredBytes: String(restore), availableBytes: String(destination.available) },
+    };
+  }
   if (shared) return estimate(from.available, transfer + staging);
   if (from.available < transfer) return estimate(from.available, transfer);
   return estimate(to.available, archive + staging);
 }
 
 export function requireGameSpace(space: PackageInstallSpace) {
+  if (space.status === 'disconnected')
+    throw new Error('Reconnect the drive that contains the original game folder before reinstalling.');
   if (space.status === 'different-volume') throw new Error('The game and its download must be on the same volume.');
   if (space.status === 'insufficient')
     throw new Error('Free more space for the game and its recovery copy, then resume the download.');
