@@ -119,8 +119,8 @@ provider revision. Positive payloads show provider, alias, record, as-of date, o
 attribution and any supplied figures without filling missing bins or deriving a rank denominator. Public statistics,
 classification ballots and native enjoyment remain independent.
 
-History is an explicit one-page action. An empty page with a cursor is continuing, including a page whose candidate
-was concealed; it does not refill locally or claim exhaustion. A page with no cursor is exhausted. Selecting a row
+Opening **Saved history** requests the first visible observation. A concealed candidate can leave the page
+empty with a continuation. Follow that address automatically within four pages, then offer the next turn. A page with no cursor is exhausted. Selecting a row
 retains one selected observation beside the page's current head. Continuing replaces the page and retains that
 selection. Exact or current concealment stays indistinguishable from missing, and failures show no provider identifiers.
 A `409` retains the original request and cursor for explicit retry. Protected responses use private no-store delivery and stay in the
@@ -137,14 +137,14 @@ checks the head, selection, history, payload version, legacy marker and unversio
 Keep `nativeOrder` separate from the provider’s `asOf` date. A missing operation, malformed
 response or transport error leaves inspection unavailable. The server returns `private, no-store`.
 
-- **Touches:** One exact selected read returns the current head and selection. One explicit history action reads the
-  current head and at most one native row. Every continuation is one further explicit request with the same opaque
-  cursor on retry. No row hydration or importer recovery command is added.
+- **Touches:** One exact selected read returns the current head and selection. Each history request reads the
+  current head and at most one native row. Opening or continuing history costs at most four serial requests.
+  Retry uses the exact failed cursor. No row hydration or importer recovery command is added.
 - **Bound:** One mounted reader retains one head, one selected payload and one history page of at most one row. The
   Web admission matches the native limits: each payload at 32,768 bytes, the response at 68,000 bytes, the cursor at 512 characters and
   figures at ten bins. The current public provider array remains at most two rows.
 - **Growth:** Projection and display are O(rows + admitted bytes), with rows at most one per history page. There is no
-  accumulated history, local refill or per-row request. `apps/web/tests/subject-source-observation.test.tsx` pins
+  accumulated history or per-row request. `apps/web/tests/subject-source-observation.test.tsx` pins
   ten-bin payloads, the native one-row page, withheld continuation, retained selection, exact 404, retry inputs and
   retired late results. The Sources examples cover response handling. They do not prove live authorization.
 
