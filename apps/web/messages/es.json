@@ -4056,7 +4056,7 @@
   "container_lifecycle_confirm": "Confirmar",
   "container_lifecycle_confirm_remove": "¿Eliminar «{title}» con este motivo registrado?",
   "container_lifecycle_confirm_restore": "¿Restaurar «{title}» con los permisos actuales?",
-  "container_lifecycle_conflict": "Esta solicitud entra en conflicto con el estado actual. Actualiza y revisa antes de volver a intentarlo.",
+  "container_lifecycle_conflict": "La solicitud entra en conflicto con el estado actual. Revísalo antes de volver a intentarlo.",
   "container_lifecycle_leave_pending": "La solicitud aún puede completarse. Al salir pierdes la posibilidad de reintentarla aquí, pero eso no cancela ni deshace la solicitud.",
   "container_lifecycle_leave_title": "¿Salir de estos controles?",
   "container_lifecycle_leave_unsaved": "El motivo de eliminación o la confirmación revisada no se ha guardado. Al salir, se descartará.",

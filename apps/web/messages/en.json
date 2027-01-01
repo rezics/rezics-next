@@ -4056,7 +4056,7 @@
   "container_lifecycle_confirm": "Confirm",
   "container_lifecycle_confirm_remove": "Remove “{title}” with this recorded reason?",
   "container_lifecycle_confirm_restore": "Restore “{title}” under current permissions?",
-  "container_lifecycle_conflict": "This request conflicts with the current state. Refresh and review before trying again.",
+  "container_lifecycle_conflict": "This request conflicts with the current state. Review it before trying again.",
   "container_lifecycle_leave_pending": "The request may still complete. Leaving removes the chance to retry it here, but does not cancel or undo the request.",
   "container_lifecycle_leave_title": "Leave these controls?",
   "container_lifecycle_leave_unsaved": "A removal reason or reviewed confirmation is not saved. Leaving discards it.",

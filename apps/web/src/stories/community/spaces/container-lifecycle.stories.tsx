@@ -157,7 +157,6 @@ export const ConflictNeedsReview: Story = {
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_remove() }));
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_confirm() }));
     await view.findByText(m.container_lifecycle_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_refresh() }));
     await userEvent.click(await view.findByRole('button', { name: m.container_lifecycle_review() }));
     await expect(view.getByRole('textbox', { name: m.container_lifecycle_reason() })).toHaveValue(
       'Repeated disruption',
@@ -232,7 +231,7 @@ export const UncertainExactRetry: Story = {
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_remove() }));
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_confirm() }));
     await view.findByText(m.container_lifecycle_uncertain());
-    await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_retry() }));
+    await userEvent.click(await view.findByRole('button', { name: m.container_lifecycle_retry() }));
     await expect(await view.findByText(m.container_lifecycle_removed())).toBeVisible();
     await expect(await view.findByRole('button', { name: m.container_lifecycle_restore() })).toBeEnabled();
     await checkSavedReason(view, 'Repeated disruption');

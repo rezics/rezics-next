@@ -4056,7 +4056,7 @@
   "container_lifecycle_confirm": "确认",
   "container_lifecycle_confirm_remove": "要以此记录原因移除“{title}”吗？",
   "container_lifecycle_confirm_restore": "要依当前权限恢复“{title}”吗？",
-  "container_lifecycle_conflict": "此请求与当前状态冲突。请先刷新并审阅，然后再试。",
+  "container_lifecycle_conflict": "此请求与当前状态冲突。请先核对当前状态，再决定是否重试。",
   "container_lifecycle_leave_pending": "请求仍可能完成。离开会失去在此重试的机会，但不会取消或撤销该请求。",
   "container_lifecycle_leave_title": "要离开这些控件吗？",
   "container_lifecycle_leave_unsaved": "移除原因或已查看的确认尚未保存。离开后会将其丢弃。",

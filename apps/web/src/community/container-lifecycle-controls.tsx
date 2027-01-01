@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ArrowRight, History } from 'lucide-react';
 import { ManagementReference } from './members/management-ui';
@@ -217,8 +218,11 @@ function LifecycleControlsView({
         setSettlementRevision((revision) => revision + 1);
     });
   }
-  const canRetry = mayRetryLifecycle(state);
+  const canRetry = !state.followUp && mayRetryLifecycle(state);
   const visible = useCommunityManagementAdmission('realm-lifecycle', caller.ready && caller.lifetime.current());
+  useVisibleRead(state, visible && state.followUp && !state.busy ? 0 : null, () => {
+    if (caller.ready && caller.lifetime.current() && control.getSnapshot() === state) void control.refresh();
+  });
   const actions = offeredActions(state);
   useEffect(() => {
     setConfirmation(null);
@@ -732,13 +736,13 @@ function LifecycleControlsView({
             <Button
               className="ui-control"
               variant={unconfirmedRestore ? 'default' : 'outline'}
-              disabled={state.busy}
+              disabled={state.busy || state.followUp}
               onClick={() => {
                 setConfirmation(null);
                 void control.refresh();
               }}
             >
-              {state.busy ? m.container_lifecycle_working() : m.container_lifecycle_refresh()}
+              {state.busy || state.followUp ? m.container_lifecycle_working() : m.container_lifecycle_refresh()}
             </Button>
             {recovery && retry}
           </div>

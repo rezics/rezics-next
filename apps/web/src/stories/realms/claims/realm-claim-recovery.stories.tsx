@@ -104,7 +104,6 @@ export const Unconfirmed: Story = {
     const page = within(canvasElement);
     await restore(canvasElement, secondRealm);
     await expect(await page.findByText(m.container_lifecycle_restore_unconfirmed())).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: m.container_lifecycle_refresh() }));
     await expect(await page.findByText(m.container_lifecycle_active())).toBeVisible();
     await expect(page.getByRole('alert')).toHaveTextContent(m.container_lifecycle_restore_unconfirmed());
     await expect(page.queryByRole('link', { name: m.container_lifecycle_open() })).toBeNull();

@@ -4056,7 +4056,7 @@
   "container_lifecycle_confirm": "確認",
   "container_lifecycle_confirm_remove": "この理由を記録して「{title}」を削除しますか？",
   "container_lifecycle_confirm_restore": "現在の権限で「{title}」を復元しますか？",
-  "container_lifecycle_conflict": "このリクエストは、現在の状態と競合しています。再試行する前に、再読み込みして確認してください。",
+  "container_lifecycle_conflict": "現在の状態とリクエストが競合しています。再試行する前に状態を確認してください。",
   "container_lifecycle_leave_pending": "リクエストは、まだ完了する可能性があります。離れると、ここで再試行できなくなりますが、リクエストのキャンセルや取り消しにはなりません。",
   "container_lifecycle_leave_title": "これらの操作を離れますか？",
   "container_lifecycle_leave_unsaved": "削除理由、または確認した内容は保存されていません。離れると破棄されます。",

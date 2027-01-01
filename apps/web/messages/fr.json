@@ -4056,7 +4056,7 @@
   "container_lifecycle_confirm": "Confirmer",
   "container_lifecycle_confirm_remove": "Supprimer « {title} » avec ce motif enregistré ?",
   "container_lifecycle_confirm_restore": "Restaurer « {title} » selon les autorisations actuelles ?",
-  "container_lifecycle_conflict": "Cette demande entre en conflit avec l’état actuel. Actualisez et vérifiez avant de réessayer.",
+  "container_lifecycle_conflict": "Cette demande entre en conflit avec l’état actuel. Vérifiez-le avant de réessayer.",
   "container_lifecycle_leave_pending": "La demande peut encore aboutir. Quitter retire la possibilité de la réessayer ici, mais n’annule pas la demande et ne la défait pas.",
   "container_lifecycle_leave_title": "Quitter ces commandes ?",
   "container_lifecycle_leave_unsaved": "Le motif de suppression ou la confirmation examinée n’est pas enregistré. Quitter abandonne cette saisie.",
