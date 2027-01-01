@@ -230,7 +230,18 @@ function IndependentUnbanRecovery() {
     let original: BanWriteInput | null = null;
     let applied = false;
     return {
-      read: async (): Promise<BanReadState> => (applied ? { state: 'unavailable' } : page),
+      read: async (_cursor?: string, selected?: string): Promise<BanReadState> => {
+        if (applied) return { state: 'unavailable' };
+        if (!selected) return page;
+        return {
+          state: 'ready',
+          page: {
+            ...page.page,
+            items: page.page.items.filter((item) => item.accountId !== selected),
+            selected: { state: 'absent', accountId: selected, account: identity(selected, 'river') },
+          },
+        };
+      },
       write: async (input: BanWriteInput): Promise<BanWriteResult> => {
         if (!original) {
           original = input;
@@ -259,6 +270,10 @@ export const UncertainUnbanThenUnavailableList: Story = {
     const review = canvas.getByRole('group', { name: m.realm_bans_unban_confirm() });
     await userEvent.click(within(review).getByRole('button', { name: m.realm_bans_confirm() }));
     await expect(canvas.getByRole('button', { name: m.realm_bans_refresh() })).toBeDisabled();
+    await expect(await canvas.findByText(m.my_realms_standing_label())).toBeVisible();
+    await expect(canvas.getByText(m.realm_bans_inspect_absent())).toBeVisible();
+    await expect(canvas.getByText(m.realm_bans_write_unavailable())).toBeVisible();
+    await expect(canvas.queryByRole('status', { name: m.realm_bans_details_lifted_heading() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_retry() }));
     await expect(await canvas.findByRole('status', { name: m.realm_bans_details_lifted_heading() })).toBeVisible();
     await expect(await canvas.findByRole('button', { name: m.realm_bans_read_retry() })).toBeEnabled();

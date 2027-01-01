@@ -55,10 +55,12 @@ receipt into an uncertain result.
 
 Only an explicit uncertain retry resends the frozen command's exact Realm, target, action, reason, optional UTC expiry and
 idempotency key. It does not perform a speculative new target lookup or invent a new intent. Refresh and other
-commands remain excluded until that uncertain result is resolved or its caller retires. A current success
-refreshes the list; a recoverable refresh failure preserves its definitive receipt. Native forbidden, closed,
-signed-out and role-required responses retain their existing meanings. Sparse empty pages retain `next`;
-invalid cursors require explicit first-page Restart. Ban acceptance remains distinct from Accounts' membership
+commands remain excluded until that uncertain result is resolved or its caller retires. The installed
+manager checks the active cursor once with the exact target. Only the selected-account observation
+can show a current or absent ban. This check never settles the lost command. Retry cancels a pending
+observation and uses the original key. A current success refreshes the list. A recoverable refresh
+failure preserves its definitive receipt. Native forbidden, closed, signed-out and role-required
+responses retain their existing meanings. Invalid cursors require explicit first-page Restart. Ban acceptance remains distinct from Accounts' membership
 removal completion, and unban does not promise membership restoration or follow changes.
 
 ## Departure
@@ -87,11 +89,12 @@ Decision: retain eight preceding Realm/visit-bound opaque addresses, commit dire
 and distinguish current-window Refresh from deliberate first-page Restart through the shared departure owner.
 
 A successful continuation retains the address it came from. Choosing an earlier page rereads its cursor and
-removes later positions only after success. A failed direction retains its requested cursor and direction for exact Retry. Empty sparse
-pages remain continuable. Refresh rereads the active address without pushing; Restart clears preceding addresses
+removes later positions only after success. A failed direction retains its requested cursor and direction for exact Retry. An empty page can follow up to
+three distinct continuations while visible and online. The next choice after that limit stays explicit.
+Refresh rereads the active address without pushing. Restart clears preceding addresses
 and omits the cursor. Expiration requires Restart. After eight preceding addresses, older addresses are discarded;
 reaching that boundary explains first-page recovery. There is one replacing body, never cached page bodies,
-forward history, inferred offsets, prefetch, refill, persistence or hidden traversal.
+forward history, inferred offsets, prefetch, persistence or hidden traversal.
 
 The departure owner's local-leave hook retires drafts and reviews before a page read while preserving this
 admitted visit's addresses and independent receipts. Stay preserves the page and reviewed confirmation. Route
