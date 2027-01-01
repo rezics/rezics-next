@@ -1,9 +1,10 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useOperationAdmission } from '../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useRouter, useRouterState } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
@@ -61,8 +62,17 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   const currentPage = !cursor ? 1 : previous.length && previous[0] === undefined ? previous.length + 1 : null;
 
   const [editing, setEditing] = useState(false);
-  const [removalConflict, setRemovalConflict] = useState<string>();
+  const [removalConflict, setRemovalConflict] = useState<{ id: string }>();
   const [noteConflict, setNoteConflict] = useState<{ id: string; phase: 'reload' | 'compare' } | null>(null);
+  const conflict = removalConflict ?? (noteConflict?.phase === 'reload' ? noteConflict : undefined);
+  const checked = useRef<object | undefined>(undefined);
+  const [interrupted, setInterrupted] = useState<object>();
+  const blocked = !!conflict && interrupted === conflict;
+  useLayoutEffect(() => {
+    setRemovalConflict(undefined);
+    setNoteConflict(null);
+    setInterrupted(undefined);
+  }, [historyKey]);
   const trackEditing = useCallback((open: boolean) => {
     setEditing(open);
     if (!open) setNoteConflict(null);
@@ -131,7 +141,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   });
   useLoadingFeedback(query.isPending && query.isFetching);
   // Back can beat cache eviction. Keep rows through a refresh only after this visit has read them.
-  const page = query.isFetchedAfterMount && query.isSuccess ? query.data : undefined;
+  const page = query.isFetchedAfterMount && query.isSuccess && !blocked ? query.data : undefined;
   const trackFilters = useCallback(
     (filters: FavoriteFilters) => {
       const location = router.history.location;
@@ -161,7 +171,10 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       const entry = page.entries.find((item) => item.id === action.id);
       if (!entry) return false;
       if (action.kind === 'move') return manual;
-      if (action.kind === 'remove' && (editing || removalConflict === entry.id || action.expectedNote !== entry.note))
+      if (
+        action.kind === 'remove' &&
+        (editing || removalConflict?.id === entry.id || action.expectedNote !== entry.note)
+      )
         return false;
       if (action.kind === 'visibility' && (editing || (!entry.target && action.audience !== 'private'))) return false;
       if (
@@ -173,7 +186,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     },
     visit,
     (id, kind) => {
-      if (kind === 'remove') setRemovalConflict(id);
+      if (kind === 'remove') setRemovalConflict({ id });
       else setNoteConflict({ id, phase: 'reload' });
     },
   );
@@ -181,41 +194,47 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     if (!linkVisit() || refreshing) return;
     try {
       const next = await query.refetch({ throwOnError: true });
-      if (removalConflict && linkVisit() && next.isSuccess)
-        setRemovalConflict((id) => (id === removalConflict ? undefined : id));
+      if (!linkVisit() || !next.isSuccess) return;
+      setInterrupted(undefined);
+      if (removalConflict) setRemovalConflict((current) => (current === removalConflict ? undefined : current));
       // A background read, failed read or missing row cannot unlock a rejected edit.
-      if (
-        noteConflict?.phase === 'reload' &&
-        linkVisit() &&
-        next.isSuccess &&
-        next.data.entries.some((entry) => entry.id === noteConflict.id)
-      ) {
-        setNoteConflict((current) => (current === noteConflict ? { ...noteConflict, phase: 'compare' } : current));
+      if (noteConflict?.phase === 'reload') {
+        if (next.data.entries.some((entry) => entry.id === noteConflict.id))
+          setNoteConflict((current) => (current === noteConflict ? { ...noteConflict, phase: 'compare' } : current));
+        else setInterrupted(noteConflict);
       }
     } catch {
-      // The query owns the retry surface. Preserve the draft and the explicit reload requirement.
+      // A passive focus read cannot unlock the draft after a failed comparison.
+      if (conflict && linkVisit()) setInterrupted(conflict);
     }
   }
+  // Only the admitted owner list already showing these notes can compare without another disclosure.
+  useVisibleRead(conflict, conflict && !refreshing && !command.busy ? 0 : null, () => {
+    if (!conflict || checked.current === conflict || !linkVisit()) return;
+    checked.current = conflict;
+    void refresh();
+  });
   function forward() {
     if (refreshing || command.busy || command.batch || !page?.nextCursor) return;
     change(favoriteAddress({ sort, cursor: page.nextCursor }), [...previous, cursor].slice(-previousLimit), true);
   }
   if (!reader.current() || failure === 'closed') return <RouteState kind="closed" />;
-  const recovery = query.isError ? (
-    <RouteState
-      kind="unavailable"
-      heading={m.favorites_heading()}
-      onRetry={() => void refresh()}
-      retrying={refreshing}
-      recovery={
-        cursor && !editing ? (
-          <Button className="ui-control" type="button" variant="link" onClick={() => first(true)}>
-            {m.footprint_first()}
-          </Button>
-        ) : undefined
-      }
-    />
-  ) : null;
+  const recovery =
+    query.isError || blocked ? (
+      <RouteState
+        kind="unavailable"
+        heading={m.favorites_heading()}
+        onRetry={() => void refresh()}
+        retrying={refreshing}
+        recovery={
+          cursor && !editing ? (
+            <Button className="ui-control" type="button" variant="link" onClick={() => first(true)}>
+              {m.footprint_first()}
+            </Button>
+          ) : undefined
+        }
+      />
+    ) : null;
 
   return (
     <FavoritesList
@@ -224,7 +243,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       recovery={recovery}
       refresh={() => void refresh()}
       noteConflict={noteConflict}
-      removalConflict={removalConflict}
+      removalConflict={removalConflict?.id}
       initialFilters={arrival?.filters}
       returnEntry={arrival?.entryId}
       pageTurn={arrival?.pageTurn && resolved?.state.__TSR_key === historyKey ? historyKey : undefined}
@@ -257,7 +276,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       }}
       entries={page?.entries ?? []}
       sort={sort}
-      loading={refreshing || !page}
+      loading={refreshing || !page || (!!conflict && checked.current !== conflict)}
       updating={command.busy || !!command.batch}
       moves={
         manual && page

@@ -107,18 +107,37 @@ export const ChangedNote: StoryObj = {
     const row = canvasElement.querySelectorAll<HTMLElement>('[data-favorite-id]')[2]!;
     const item = within(row);
     await userEvent.click(item.getByRole('button', { name: new RegExp(m.library_copy_more_actions()) }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('button', { name: m.favorites_remove() }));
+    const dialog = () => body.findByRole('dialog', { name: (name) => name.startsWith(m.favorites_remove() + ' · ') });
     for (const note of ['Compare the translations.', 'Check the revised chapter.']) {
-      await userEvent.click(item.getByRole('button', { name: m.favorites_remove() }));
       changeSavedNoteElsewhere(row.dataset.favoriteId!, note);
-      await userEvent.click(item.getByRole('button', { name: m.rw_personal_confirm() }));
-      const reload = await item.findByRole('button', { name: m.favorites_reload_note() });
-      expect(item.queryByRole('button', { name: m.rw_personal_confirm() })).toBeNull();
-      await userEvent.click(reload);
-      await expect(await item.findByText(note)).toBeVisible();
+      await userEvent.click(within(await dialog()).getByRole('button', { name: m.rw_personal_confirm() }));
+      await waitFor(async () => expect(within(await dialog()).getByText(note)).toBeVisible());
     }
-    await userEvent.click(item.getByRole('button', { name: m.favorites_remove() }));
-    await userEvent.click(item.getByRole('button', { name: m.rw_personal_confirm() }));
+    await userEvent.click(within(await dialog()).getByRole('button', { name: m.rw_personal_confirm() }));
     await waitFor(() => expect(row).not.toBeInTheDocument());
+  },
+};
+
+export const CompareChangedNote: StoryObj = {
+  ...UnavailableSaves,
+  name: 'Compare a changed private note with your draft',
+  async play({ canvasElement }) {
+    const body = within(canvasElement.ownerDocument.body);
+    await within(canvasElement).findAllByText(m.favorites_content_unavailable());
+    const row = canvasElement.querySelectorAll<HTMLElement>('[data-favorite-id]')[2]!;
+    await userEvent.click(within(row).getByRole('button', { name: new RegExp(m.library_copy_more_actions()) }));
+    await userEvent.click(await body.findByRole('button', { name: m.favorites_add_note() }));
+    const field = await body.findByRole('textbox', { name: m.favorites_private_note() });
+    await userEvent.type(field, 'Look up the first edition.');
+    changeSavedNoteElsewhere(row.dataset.favoriteId!, 'Compare the translations.');
+    await userEvent.click(body.getByRole('button', { name: m.favorites_save_note() }));
+    await expect(await body.findByRole('button', { name: m.favorites_replace_note() })).toBeEnabled();
+    await expect(field).toHaveValue('Look up the first edition.');
+    await expect(
+      within(field.closest<HTMLElement>('[role="dialog"]')!).getByText('Compare the translations.'),
+    ).toBeVisible();
   },
 };
 
