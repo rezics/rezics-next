@@ -2229,7 +2229,6 @@
   "book_catalogue_bind_hint": "Collez le lien copié dans le lecteur REZICS. La proposition citera cette version.",
   "book_catalogue_earlier": "Chapitres précédents",
   "book_catalogue_empty": "Aucun chapitre répertorié pour le moment.",
-  "book_catalogue_find": "Trouver les chapitres voisins",
   "book_catalogue_jump": "Aller au chapitre",
   "book_catalogue_missing": "L’entrée d’origine du sommaire est indisponible.",
   "book_catalogue_next": "Fiche suivante",

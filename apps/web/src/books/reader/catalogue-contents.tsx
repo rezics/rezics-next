@@ -30,6 +30,7 @@ import {
   PlacementLabel,
   useChapterReturnFocus,
 } from './chapter-contents-list';
+import { ContentsProgress } from './contents-progress';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 import { readCatalogueChapterWindow, readLinkedChapter } from './subject-contents-read';
 
@@ -86,6 +87,7 @@ function usePlacements(
   seek?: ChapterSeek,
   before = false,
   enabled = true,
+  adjacent = false,
 ) {
   const { viewer, generation, ready, unavailable } = useChapterViewer();
   const input = { id, context, locale: locale as Locale, inverse, spoiler, viewer, seek, before };
@@ -105,18 +107,26 @@ function usePlacements(
   });
   if (!enabled) return { items: [] as ChapterPlacement[], pending: false, status: null, more: undefined };
   const seen = new Set<string>();
+  let added = 0;
   const items =
-    result.data?.pages
-      .flatMap((page) => page.items)
-      .filter((row) => {
+    result.data?.pages.flatMap((page) => {
+      const rows = page.items.filter((row) => {
         if (seen.has(row.statement)) return false;
         seen.add(row.statement);
         return true;
-      }) ?? [];
+      });
+      added = rows.length;
+      return rows;
+    }) ?? [];
   const options = { locale: locale as Locale };
-  const pending = result.isFetching || (result.isPending && !unavailable);
-  const more = result.hasNextPage ? () => void result.fetchNextPage() : undefined;
-  const stalled = !result.hasNextPage && !!result.data?.pages.at(-1)?.next;
+  const more = result.hasNextPage ? () => void result.fetchNextPage({ cancelRefetch: false }) : undefined;
+  const next = result.data?.pages.at(-1)?.next;
+  const stalled = !more && !!next;
+  const first = items[0];
+  const needNext =
+    adjacent && items.length === 1 && first && seek && first.statement === seek.statement && first.id === seek.subject;
+  const scanning = ready && !result.isError && more && (!added || needNext) ? next : undefined;
+  const pending = !!scanning || result.isFetching || (result.isPending && !unavailable);
   const status =
     unavailable || result.isError || stalled ? (
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
@@ -127,17 +137,25 @@ function usePlacements(
           </Button>
         )}
       </div>
+    ) : scanning && more ? (
+      <ContentsProgress
+        key={JSON.stringify([input, generation])}
+        cursor={scanning}
+        locale={locale}
+        pending={result.isFetching || result.isPaused}
+        read={more}
+      />
     ) : pending && !items.length ? (
       <p role="status" className="py-2 text-sm text-muted-foreground">
         {m.subject_relation_loading({}, options)}
       </p>
     ) : null;
-  return { items, pending, status, more };
+  return { items, pending, status, more, scanning };
 }
 
 /** Start each side at the same key. A missing assertion never authorizes its successor as a replacement. */
-function useChapterRange(scope: Scope, seek?: ChapterSeek) {
-  const forward = usePlacements(scope, false, seek);
+function useChapterRange(scope: Scope, seek?: ChapterSeek, adjacent = false) {
+  const forward = usePlacements(scope, false, seek, false, true, adjacent);
   const previous = usePlacements(scope, false, seek, true, !!seek);
   const first = forward.items[0];
   const found =
@@ -284,7 +302,12 @@ export function CatalogueContents({
   const ordinals = placementOrdinals(rows);
   const hasEarlier = leading < previous.items.length || !!previous.more;
   const hasLater = trailing < forward.items.length || !!forward.more;
-  const status = forward.status ?? previous.status;
+  const status = (forward.status || previous.status) && (
+    <>
+      {forward.status}
+      {previous.status}
+    </>
+  );
   const missing = !pending && !status && target && !found;
   useEffect(() => {
     if (pending || !anchor || !selected.current) return;
@@ -339,7 +362,7 @@ export function CatalogueContents({
         {online && <h4 className="px-2 text-sm font-medium">{m.book_catalogue_records({}, o)}</h4>}
         <ChapterSearch entry={discovery} jump={jumpControl} actions={(rows.length > 0 || plan.active) && plan.toggle}>
           {missing && target.statement && <MissingChapterEntry locale={o.locale} />}
-          {hasEarlier && (
+          {hasEarlier && !previous.scanning && (
             <Button
               type="button"
               variant="ghost"
@@ -387,7 +410,7 @@ export function CatalogueContents({
             locale={locale}
             pending={pending}
             onMore={
-              hasLater
+              hasLater && !forward.scanning
                 ? () => {
                     if (trailing + contentsPreviewSize > forward.items.length) forward.more?.();
                     setLater(Math.min(trailing, forward.items.length) + initial);
@@ -409,9 +432,16 @@ function Neighbours({ scope, parent }: { scope: Scope; parent: ChapterPlacement 
   const { forward, previous, found, pending } = useChapterRange(
     { ...scope, id: parent.id },
     coordinate(parent, scope.id),
+    true,
   );
   const o = { locale: scope.locale as Locale };
-  if (forward.status || previous.status) return forward.status ?? previous.status;
+  if (forward.status || previous.status)
+    return (
+      <>
+        {forward.status}
+        {previous.status}
+      </>
+    );
   if (!found)
     return pending ? null : (
       <p role="status" className="text-sm text-muted-foreground">
@@ -439,19 +469,6 @@ function Neighbours({ scope, parent }: { scope: Scope; parent: ChapterPlacement 
     <div className="grid max-w-lg grid-cols-2 gap-4">
       {earlier && link(earlier, true)}
       {next && link(next, false)}
-      {((!earlier && previous.more) || (!next && forward.more)) && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={pending}
-          onClick={() => {
-            if (!earlier) previous.more?.();
-            if (!next) forward.more?.();
-          }}
-        >
-          {m.book_catalogue_find({}, o)}
-        </Button>
-      )}
     </div>
   );
 }
@@ -496,7 +513,12 @@ function ParentContents({
   const items = extra ? [...parents.items, extra] : parents.items;
   const parent = selected ? items.find((row) => row.statement === selected) : from ? items.find(original) : items[0];
   const pending = parents.pending || focused.pending;
-  const status = parents.status ?? focused.status;
+  const status = (parents.status || focused.status) && (
+    <>
+      {parents.status}
+      {focused.status}
+    </>
+  );
   const o = { locale: scope.locale as Locale };
   const missing = (selected || from) && !parent && !pending && !status;
   const choose = items.length > (parent ? 1 : 0);
@@ -576,7 +598,7 @@ function ParentContents({
                 </span>
               </a>
             )}
-            {parents.more && (
+            {parents.more && !parents.scanning && (
               <Button size="sm" variant="ghost" disabled={pending} onClick={parents.more}>
                 {m.disclosure_show_more({}, o)}
               </Button>

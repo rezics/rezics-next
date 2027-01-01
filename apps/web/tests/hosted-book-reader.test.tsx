@@ -578,7 +578,7 @@ test('closing the chapter drawer cancels pending levels and ignores their late r
   unsubscribe();
 });
 
-test('duplicate-only and sparse branch pages append without refill or losing each occurrence origin', async () => {
+test('duplicate-only branch pages continue automatically while retaining each occurrence origin', async () => {
   const book = createIllustrativeHostedBook('multiple-pages');
   const initial = await book.source.read(
     { address: book.contents(ids.nested), locale: 'en', limit: 40, ancestorLimit: 24 },
@@ -625,8 +625,7 @@ test('duplicate-only and sparse branch pages append without refill or losing eac
   expect(host.textContent).not.toContain('Dawn, an echo / 再読');
   const late = deferred<BookReadResult>();
   source.read.mockImplementationOnce(() => late.promise);
-  await click(button(m.book_reader_more()));
-  const attempt = source.read.mock.calls.at(-1)!;
+  const attempt = await waitForReader(() => source.read.mock.calls[2], 'the next distinct branch window');
   const outside = document.createElement('button');
   document.body.append(outside);
   outside.focus();
@@ -702,9 +701,9 @@ test('sparse continuation, failure and retry retain the opaque cursor and the se
   const source = observed(book.source);
   const address = { ...book.contents(ids.nested), selection: chapter.selection };
   await mount(source, address);
-  expect(host.textContent).toContain(m.book_reader_empty());
+  await waitForReaderButton(m.book_reader_retry());
+  expect(host.textContent).not.toContain(m.book_reader_empty());
   expect(host.textContent).not.toContain(m.book_reader_level_end());
-  await click(button(m.book_reader_more()));
   expect(source.read).toHaveBeenCalledTimes(2);
   expect(host.textContent).toContain(m.book_reader_unavailable());
   expect(host.textContent).not.toContain('Dawn, an echo / 再読');
@@ -1704,7 +1703,7 @@ test('the default production route reads native contents and exact chapters, the
     expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     await click(button(`${m.book_reader_contents()} · Part I · The journey`));
     await click(button(`${m.book_reader_contents()} · The observatory`));
-    await click(button(m.book_reader_more()));
+    await waitForReaderButton(m.book_reader_retry());
     expect(host.querySelector('article')).toBeNull();
     expect(host.textContent).toContain(m.book_reader_unavailable());
     await click(button(m.book_reader_retry()));
@@ -3201,29 +3200,28 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     await act(async () => link('next').dispatchEvent(modified));
     expect(modified.defaultPrevented).toBe(false);
     expect(cursors).toEqual([null]);
+    failedCursor = illustrativeBookLastCursor;
     await click(link('next'));
-    expect(cursors).toEqual([null, illustrativeBookCursor]);
-    expect(host.textContent).toContain(m.book_reader_catalogues_empty());
-    expect(document.activeElement).toBe(host.querySelector('h1'));
+    await waitForReaderButton(m.book_reader_retry());
+    expect(cursors).toEqual([null, illustrativeBookCursor, illustrativeBookLastCursor]);
+    expect(host.textContent).toContain(m.book_reader_unavailable());
+    expect(new URL(history.location.href, 'https://reader.test').searchParams.get('cursor')).toBe(
+      illustrativeBookLastCursor,
+    );
+    await click(button(m.book_reader_retry()));
+    expect(cursors.slice(-2)).toEqual([illustrativeBookLastCursor, illustrativeBookLastCursor]);
+    await waitForHeadingFocus();
     expect(new URL(link('prev').href).searchParams.has('cursor')).toBe(false);
+    await click(link('prev'));
+    expect(cursors.at(-1)).toBeNull();
     const more = link('next');
     await act(async () => {
       more.focus();
       more.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
     });
-    await settle();
-    expect(cursors).toEqual([null, illustrativeBookCursor, illustrativeBookLastCursor]);
+    await waitForReader(() => find('prev') && host.querySelector('li a'), 'the next publication');
+    expect(cursors.slice(-2)).toEqual([illustrativeBookCursor, illustrativeBookLastCursor]);
     expect(document.activeElement).not.toBe(host.querySelector('h1'));
-    failedCursor = illustrativeBookCursor;
-    await click(link('prev'));
-    expect(host.textContent).toContain(m.book_reader_unavailable());
-    expect(new URL(history.location.href, 'https://reader.test').searchParams.get('cursor')).toBe(
-      illustrativeBookCursor,
-    );
-    await click(button(m.book_reader_retry()));
-    expect(cursors.slice(-2)).toEqual([illustrativeBookCursor, illustrativeBookCursor]);
-    expect(host.textContent).toContain(m.book_reader_catalogues_empty());
-    await click(link('next'));
     const selected = host.querySelector<HTMLAnchorElement>('li a')!;
     const selectedUrl = new URL(selected.href);
     expect(selectedUrl.searchParams.get('release')).toBe(ids.release);
@@ -3238,7 +3236,7 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     expect(cursors).toHaveLength(beforeReturn + 1);
     expect(cursors.at(-1)).toBe(illustrativeBookLastCursor);
     expect(document.activeElement).toBe(host.querySelector('li a'));
-    expect(new URL(link('prev').href).searchParams.get('cursor')).toBe(illustrativeBookCursor);
+    expect(new URL(link('prev').href).searchParams.has('cursor')).toBe(false);
     await act(async () => {
       history.back();
     });
@@ -3671,9 +3669,9 @@ test('Book language metadata pages replace sparsely and retired requests cannot 
       'chapter language disclosure',
     ),
   );
-  expect(host.textContent).toContain(m.book_reader_language_empty());
+  await waitForReaderButton(m.book_reader_language_retry());
+  expect(host.textContent).not.toContain(m.book_reader_language_empty());
   const panel = host.querySelector('[data-slot="book-language-controls"]')!;
-  await click(panel.querySelector<HTMLButtonElement>('[data-page-direction="next"]')!);
   expect(panel.querySelector('[aria-current="page"]')).toBeNull();
   await click(button(m.book_reader_language_retry()));
   expect(list.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'language-page-2', 'language-page-2']);
