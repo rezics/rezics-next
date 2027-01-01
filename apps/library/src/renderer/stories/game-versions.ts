@@ -30,6 +30,27 @@ export function installedVoyage(): Partial<DesktopApi> {
   };
   return {
     readGameLibrary: async () => structuredClone(library),
+    async reviewGameStorage(instanceId, action) {
+      return {
+        instanceId,
+        title: installation.name,
+        action,
+        revision: '5'.repeat(64),
+        source: '/Games/Voyage',
+        allocatedBytes: artifact.size * 2,
+        ...(action === 'move' && {
+          destination: '/Volumes/Arcade/REZICS Games/' + instanceId,
+          copyBytes: artifact.size * 2 + 123456,
+        }),
+      };
+    },
+    async applyGameStorage() {
+      installation.removed = 'uninstalled';
+      library.instances = library.instances.filter((i) => i.id !== installation.id);
+    },
+    async listArchivedInstances() {
+      return installation.removed ? [{ ...installation, kind: 'local' as const }] : [];
+    },
     async readInstalledOpenSourceRelease() {
       const recommended = updateChannel === 'test' ? test : stable;
       return {
@@ -46,6 +67,7 @@ export function installedVoyage(): Partial<DesktopApi> {
       updateChannel = lane;
     },
     async reviewOpenSourceRelease(ref) {
+      if (ref.releaseId === releaseId) return { ...voyageReview(0), local: 'uninstalled' };
       const candidate = ref.releaseId === stable.id ? stable : test;
       const review = voyageReview(0, {
         ...voyage,

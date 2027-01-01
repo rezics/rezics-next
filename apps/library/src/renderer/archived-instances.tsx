@@ -3,21 +3,26 @@ import { EmptyState } from '@rezics/ui/empty-state';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useGameText } from './game-text';
+import { GameStorage, type StorageApi } from './game-storage';
+import { OpenSourceReleaseReview, type OpenSourceReviewApi } from './open-source-release-review';
+import { useEffect, useMemo, useState } from 'react';
 import { editionNames } from './library/model/library-model';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 import { installationMetadata } from './library/shelf/installed-games';
 
-type ArchivedApi = Pick<
-  DesktopApi,
-  | 'listArchivedInstances'
-  | 'setLocalGameArchived'
-  | 'restoreArchivedMinecraft'
-  | 'deleteArchivedMinecraft'
-  | 'onInstalledChanged'
->;
+type ArchivedApi = OpenSourceReviewApi &
+  StorageApi &
+  Pick<
+    DesktopApi,
+    | 'listArchivedInstances'
+    | 'setLocalGameArchived'
+    | 'restoreArchivedMinecraft'
+    | 'deleteArchivedMinecraft'
+    | 'onInstalledChanged'
+  >;
 
 export function ArchivedInstances({
   api,
@@ -28,6 +33,8 @@ export function ArchivedInstances({
   back: () => void;
   openInstance: (value: Instance) => void;
 }) {
+  const t = useGameText();
+  const [install, setInstall] = useState<Instance['openSource']>();
   const instances = useRemote(api.listArchivedInstances);
   const editions = useMemo(() => editionNames(instances.data ?? []), [instances.data]);
   const reload = instances.reload;
@@ -38,10 +45,19 @@ export function ArchivedInstances({
       <div>
         <Button variant="ghost" onClick={back}>
           <ArrowLeft aria-hidden="true" data-icon="inline-start" />
-          Installed
+          {t('Installed', '已安装', '已安裝')}
         </Button>
       </div>
-      <h1>Archived instances</h1>
+      <h1>{t('Archived instances', '归档实例', '封存的執行個體')}</h1>
+      {install && (
+        <OpenSourceReleaseReview
+          api={api}
+          packageId={install.packageId}
+          releaseId={install.releaseId}
+          cancel={() => setInstall(undefined)}
+          done={openInstance}
+        />
+      )}
       <Failure error={instances.error} retry={instances.reload} />
       <Failure error={action.error} />
       {instances.pending && <Pending>Reading archive…</Pending>}
@@ -58,27 +74,37 @@ export function ArchivedInstances({
                 <MetaLine className="muted" items={installationMetadata(instance, editions.get(instance.id))} />
               </p>
               <div className="actions">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={
-                    editions.has(instance.id)
-                      ? 'Restore instance · ' + instance.name + ' · ' + editions.get(instance.id)
-                      : undefined
-                  }
-                  disabled={action.pending}
-                  onClick={() =>
-                    void action.run(async () => {
-                      const restored =
-                        instance.kind === 'minecraft'
-                          ? await api.restoreArchivedMinecraft(instance.id)
-                          : (await api.setLocalGameArchived(instance.id, false)).instance;
-                      openInstance(restored);
-                    })
-                  }
-                >
-                  Restore instance
-                </Button>
+                {instance.storageCleanup ? (
+                  <GameStorage instance={instance} api={api} disabled={action.pending} done={reload} />
+                ) : instance.removed === 'uninstalled' && instance.openSource ? (
+                  <Button size="sm" variant="outline" onClick={() => setInstall(instance.openSource)}>
+                    {t('Reinstall', '重新安装', '重新安裝')} · <bdi>{instance.openSource.releaseId}</bdi>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={
+                      editions.has(instance.id)
+                        ? 'Restore instance · ' + instance.name + ' · ' + editions.get(instance.id)
+                        : undefined
+                    }
+                    disabled={action.pending}
+                    onClick={() =>
+                      void action.run(async () => {
+                        const restored =
+                          instance.kind === 'minecraft'
+                            ? await api.restoreArchivedMinecraft(instance.id)
+                            : (await api.setLocalGameArchived(instance.id, false)).instance;
+                        openInstance(restored);
+                      })
+                    }
+                  >
+                    {instance.removed === 'unlinked'
+                      ? t('Relink game', '重新关联游戏', '重新連結遊戲')
+                      : t('Restore instance', '恢复实例', '復原執行個體')}
+                  </Button>
+                )}
                 {instance.kind === 'minecraft' && (
                   <ConfirmAction
                     label="Delete permanently"

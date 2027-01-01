@@ -315,7 +315,21 @@ export type ModrinthPackPreview = {
   update?: ModrinthPackUpdatePreview;
 };
 
+export type GameStorageAction = 'unlink' | 'move' | 'uninstall' | 'cleanup';
+export type GameStorageReview = {
+  instanceId: string;
+  title: string;
+  action: GameStorageAction;
+  source: string;
+  destination?: string;
+  copyBytes?: number;
+  allocatedBytes: number;
+  revision: string;
+};
+
 export type Instance = {
+  storageCleanup?: boolean;
+  removed?: 'unlinked' | 'uninstalled';
   updateChannel?: GameUpdateChannel;
   modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
@@ -442,6 +456,7 @@ export type OpenSourceRelease = CatalogReleaseIdentity & {
 export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
 export type OpenSourceInstallation = ReleaseRef & { version: string };
 export type OpenSourceReleaseReview = {
+  local?: 'archived' | 'uninstalled' | 'cleanup';
   revision: string;
   package: CatalogPackage;
   release: OpenSourceRelease;
@@ -670,6 +685,8 @@ export interface LauncherApi
   listInstances(): Promise<Instance[]>;
   restoreInstallationRecord(instanceId: string, revision: string): Promise<Instance>;
   listArchivedInstances(): Promise<ArchivedInstance[]>;
+  reviewGameStorage(id: string, action: GameStorageAction, directory?: string): Promise<GameStorageReview>;
+  applyGameStorage(review: GameStorageReview): Promise<void>;
   setLocalGameArchived(instanceId: string, archived: boolean): Promise<LocalGameArchiveChange>;
   importInstance(input: LocalInstanceInput): Promise<Instance>;
   inspectVisualNovel(input: VisualNovelInspectionInput): Promise<VisualNovelInspection>;

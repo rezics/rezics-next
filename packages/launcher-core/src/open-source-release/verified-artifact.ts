@@ -20,7 +20,7 @@ import { hashArtifactFile } from '../artifact.ts';
 import { CatalogRequestError, openSourceArtifactSchema, type Catalog } from '../catalog.ts';
 import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall } from '../installed.ts';
-import { instanceView, type Instances, type StoredInstance } from '../instances.ts';
+import { managedHome, instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
 import { verifiedGameFile } from './downloads.ts';
 
@@ -117,7 +117,9 @@ export class OpenSourceGames {
     const page =
       exact === null
         ? null
-        : await this.replacementPage(installed, id, updateChannel, cursor, signal).catch(() => null);
+        : await this.replacementPage(installed, instance.channelSeed ?? id, updateChannel, cursor, signal).catch(
+            () => null,
+          );
     return {
       installed,
       status,
@@ -236,7 +238,13 @@ export class OpenSourceGames {
 
   async review(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview> {
     const review = await this.offer(ref, signal);
-    return { ...review, ...(await this.instances.gameDownloads.preview(review)) };
+    const local = await this.instances.gameInstallState(instanceId(ref, review.artifact));
+    const revision = local
+      ? createHash('sha256')
+          .update(JSON.stringify([review.revision, local]))
+          .digest('hex')
+      : review.revision;
+    return { ...review, revision, ...(local && { local }), ...(await this.instances.gameDownloads.preview(review)) };
   }
 
   async confirm(ref: ReleaseRef & { revision: string }, signal?: AbortSignal) {
@@ -301,6 +309,8 @@ export class OpenSourceGames {
       ? await this.currentActivationReview(ref, signal, ref.revision)
       : await this.confirm(ref, signal);
     if (activation && expected) requireActivationReview(activation, review, expected);
+    if (review.local === 'archived') throw new Error('Restore this game from Archived instances.');
+    if (review.local === 'cleanup') throw new Error('Finish storage cleanup before reinstalling.');
     const { artifact, release, package: pkg } = review;
     return this.instances.installOpenSourceGame(
       instanceId(ref, artifact),
@@ -326,7 +336,7 @@ export class OpenSourceGames {
   private executable(instance: StoredInstance) {
     if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
     const artifact = buildForThisHost([v.parse(openSourceArtifactSchema, instance.openSource.artifact)]);
-    const workingDirectory = this.instances.gamePath(instance.id);
+    const workingDirectory = join(managedHome(instance, this.instances.directory(instance.id)), 'game');
     const executable = join(workingDirectory, artifact.platform === 'win32' ? 'play.exe' : 'play');
     if (instance.workingDirectory !== workingDirectory || instance.executable !== executable) {
       throw new Error('The installed game location changed.');
@@ -358,7 +368,14 @@ export class OpenSourceGames {
       signal?.throwIfAborted();
       control?.beginCommit?.();
       reportPackageInstall(control, { phase: 'publishing' });
-      if (replacement) await rename(replacement, verified);
+      if (replacement) {
+        const recovery = join(staging, verifiedGameFile);
+        await copyFile(replacement, recovery, constants.COPYFILE_EXCL);
+        if (!(await this.matches(recovery, artifact, signal)))
+          throw new Error('The copied recovery file does not match the installed release.');
+        await rename(recovery, verified);
+        await rm(replacement);
+      }
       await rename(pending, executable);
       return instanceView(instance);
     };

@@ -136,6 +136,8 @@ export type DesktopApi = GameServerApi &
   VisualNovelCatalogDesktopApi &
   Omit<
     LauncherApi,
+    | 'reviewGameStorage'
+    | 'applyGameStorage'
     | 'searchVisualNovelCatalog'
     | 'importMod'
     | 'installMod'
@@ -189,6 +191,11 @@ export type DesktopApi = GameServerApi &
     reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
     repairOverlayExtension(packageId: string, revision: string): Promise<void>;
     exportFootprints(): Promise<boolean>;
+    reviewGameStorage(
+      id: string,
+      action: import('@rezics/launcher-contract').GameStorageAction,
+    ): Promise<import('@rezics/launcher-contract').GameStorageReview | null>;
+    applyGameStorage(revision: string): Promise<void>;
     importInstance(input: LocalInstanceInput): Promise<Awaited<ReturnType<LauncherApi['importInstance']>>>;
     reviewLocalGameLocations(id: string, patch: LocalGameSettingsPatch, revision: string): Promise<LocationReview>;
     updateLocalGameSettings(

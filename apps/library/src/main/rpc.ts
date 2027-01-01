@@ -93,6 +93,7 @@ export function createDesktopRpc(
     return result.canceled || window !== getWindow() || window.isDestroyed() ? [] : result.filePaths;
   }
 
+  let storage: import('@rezics/launcher-contract').GameStorageReview | undefined;
   async function pick(options: Electron.OpenDialogOptions) {
     return (await choose(options))[0] ?? null;
   }
@@ -260,6 +261,26 @@ export function createDesktopRpc(
       return game;
     },
     listArchivedInstances: () => core.listArchivedInstances(),
+    async reviewGameStorage(id, action) {
+      storage = undefined;
+      const folder =
+        action === 'move'
+          ? await pick({ title: 'Choose a folder for the game', properties: ['openDirectory', 'noResolveAliases'] })
+          : undefined;
+      if (folder === null) return null;
+      return (storage = await core.reviewGameStorage(text(id), action, folder));
+    },
+    async applyGameStorage(revision) {
+      const review = storage;
+      if (!review || review.revision !== reviewRevision(revision, 'game storage'))
+        throw new Error('Review game storage again.');
+      storage = undefined;
+      try {
+        await core.applyGameStorage(review);
+      } finally {
+        publishInstalled();
+      }
+    },
     setLocalGameArchived(id, archived) {
       if (typeof archived !== 'boolean') throw new Error('Choose whether to archive or restore the local game.');
       return core.setLocalGameArchived(text(id), archived);

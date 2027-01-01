@@ -69,6 +69,7 @@ import { existingModFolder, inspectModFolder, setManualModEnabled } from './mine
 import { hasUnmanagedMinecraftMods, parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 import type { MinecraftModTarget } from './modrinth.ts';
 import { ModrinthRequests } from './modrinth-requests.ts';
+import { storageReview } from './open-source-release/storage.ts';
 import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
 import { atlasDestinations, gameAtlases } from './game-atlas.ts';
@@ -1560,6 +1561,19 @@ export function createLauncher(options: LauncherOptions): Launcher {
       return [active.kind, info.dev, info.ino, info.birthtimeNs].join('/');
     },
     listArchivedInstances: () => instances.listArchivedInstances(),
+    reviewGameStorage: (id, action, folder) =>
+      locks.run(instanceLock(id), async () => {
+        closed(id);
+        return storageReview(await instances.storageRecord(id), instances.directory(id), action, folder);
+      }),
+    applyGameStorage: (review) =>
+      locks.run(instanceLock(review.instanceId), () =>
+        instances.applyGameStorage(review, async (record, work) => {
+          closed(record.id);
+          await profiles.requireRecovered(record);
+          await withSaveFolders(savesFor(record), record, true, work);
+        }),
+      ),
     setLocalGameArchived: (id, archived) =>
       locks.run(instanceLock(id), () =>
         instances.setLocalGameArchived(id, archived, async (instance) => {

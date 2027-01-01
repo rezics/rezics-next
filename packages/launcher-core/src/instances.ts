@@ -5,6 +5,7 @@ import {
   type ArchivedInstance,
   type ArchivedMinecraftInstance,
   type Instance,
+  type GameStorageReview,
   type InstallationIssue,
   type LocalGameArchiveChange,
   type LocalInstanceInput,
@@ -37,6 +38,8 @@ import { libraryExecutableKey } from './library-import.ts';
 import { readBounded } from './extensions/registry.ts';
 import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
+import { managedHome, restoreGameFiles, applyStorage } from './open-source-release/storage.ts';
+export { managedHome } from './open-source-release/storage.ts';
 import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
 import { fileInfo, humanText, Locks, pathnameId, reclaimLocalTree, storagePath, writeJson } from './storage.ts';
@@ -56,6 +59,10 @@ export type LocalInstance = Omit<Instance, 'kind' | 'openSource'> & {
   modChoices?: Record<string, string[]>;
   workingDirectory: string;
   saveDirectory?: string;
+  channelSeed?: string;
+  managedDirectory?: string;
+  transferDirectory?: string;
+  cleanupDirectory?: string;
   renpySaveName?: string;
   openSource?: ManagedGameRelease;
 };
@@ -99,6 +106,8 @@ export function instanceView(record: StoredInstance): Instance {
     id,
     name,
     kind,
+    ...(record.removed && { removed: record.removed }),
+    ...(record.kind !== 'minecraft' && record.cleanupDirectory && { storageCleanup: true }),
     ...(subjectId && { subjectId }),
     ...(kind !== 'minecraft' && record.installSource && { installSource: record.installSource }),
     ...(kind === 'local' && !openSource && record.modProfile && { modProfile: record.modProfile }),
@@ -233,12 +242,46 @@ export class Instances {
   async find(id: string): Promise<StoredInstance> {
     await instanceFolder(this.root);
     const stored = await this.read(this.directory(id), id);
-    if (!stored) throw new Error('That game instance does not exist.');
+    if (!stored || stored.removed) throw new Error('That game instance does not exist.');
     return stored;
   }
 
   findActiveInstallation(id: string, signal?: AbortSignal) {
-    return this.mutate(id, () => this.read(this.directory(id), id), signal);
+    return this.mutate(
+      id,
+      async () => {
+        const instance = await this.read(this.directory(id), id);
+        return instance?.removed ? undefined : instance;
+      },
+      signal,
+    );
+  }
+
+  async gameInstallState(id: string) {
+    const local = await this.read(this.directory(id), id);
+    if (local?.removed === 'uninstalled')
+      return local.kind === 'local' && local.cleanupDirectory ? ('cleanup' as const) : ('uninstalled' as const);
+    if (await this.readArchive(id)) return 'archived' as const;
+    return;
+  }
+
+  async storageRecord(id: string) {
+    const record = await this.read(this.directory(id), id);
+    if (record?.kind !== 'local' || (record.removed && !record.cleanupDirectory))
+      throw new Error('Choose an installed game.');
+    return record;
+  }
+
+  applyGameStorage(
+    review: GameStorageReview,
+    guard: (record: LocalInstance, work: () => Promise<void>) => Promise<void>,
+  ) {
+    return this.mutate(review.instanceId, async () => {
+      const current = await this.storageRecord(review.instanceId);
+      return guard(current, () =>
+        applyStorage(current, this.directory(review.instanceId), review, (next) => this.write(next)),
+      );
+    });
   }
 
   async write(record: StoredInstance) {
@@ -459,7 +502,8 @@ export class Instances {
   async listArchivedInstances(): Promise<ArchivedInstance[]> {
     await this.recoverLifecycle();
     await instanceFolder(this.root);
-    return (await this.recordsAt(this.archive))
+    const removed = (await this.recordsAt(this.root, undefined, undefined, true)).filter((record) => record.removed);
+    return [...(await this.recordsAt(this.archive)), ...removed]
       .map((record): ArchivedInstance =>
         record.kind === 'minecraft'
           ? { ...instanceView(record), kind: record.kind, revision: archiveRevision(record) }
@@ -487,6 +531,13 @@ export class Instances {
       if (active && stored) throw new Error('This ID is present in both Installed and the archive.');
       const record = active ?? stored;
       if (!record || record.kind === 'minecraft') throw new Error('Choose an imported local game.');
+      if (record.cleanupDirectory) throw new Error('Finish storage cleanup before archiving.');
+      if (record.removed) {
+        if (archived || record.removed !== 'unlinked')
+          throw new Error('Reinstall this release from Archived instances.');
+        delete record.removed;
+        return { status: 'restored' as const, instance: await this.registerLocalGame(record) };
+      }
       const instance = instanceView(record);
       if (archived === Boolean(stored)) return { status: 'unchanged', instance };
       // Play already holds the save-folder lock when it checks registrations. Never wait for
@@ -549,7 +600,7 @@ export class Instances {
     });
   }
 
-  private async recordsAt(root: string, signal?: AbortSignal, issues?: InstallationIssue[]) {
+  private async recordsAt(root: string, signal?: AbortSignal, issues?: InstallationIssue[], includeRemoved = false) {
     signal?.throwIfAborted();
     if (!(await instanceFolder(root))) return [];
     const homes = await readdir(root, { withFileTypes: true });
@@ -561,7 +612,7 @@ export class Instances {
       try {
         const record = await this.read(home, entry.name);
         if (record) {
-          games.push(record);
+          if (!record.removed || includeRemoved) games.push(record);
           continue;
         }
       } catch {
@@ -901,9 +952,10 @@ export class Instances {
           ) {
             throw new Error('The published build differs from the installed release.');
           }
-          return instanceView(active);
-        }
-        if (active) throw new Error('An instance already uses this ID.');
+          if (!active.removed) return instanceView(active);
+          if (active.removed !== 'uninstalled' || active.cleanupDirectory)
+            throw new Error('Finish storage cleanup before reinstalling.');
+        } else if (active) throw new Error('An instance already uses this ID.');
         if (await this.readArchive(id)) throw new Error('Restore this game from Archived instances.');
         signal?.throwIfAborted();
         const executableName = openSource.artifact.platform === 'win32' ? 'play.exe' : 'play';
@@ -914,6 +966,7 @@ export class Instances {
           kind: 'local',
           ...(subjectId && { subjectId: parseSubjectId(subjectId) }),
           openSource,
+          channelSeed: randomUUID(),
           workingDirectory,
           executable: join(workingDirectory, executableName),
         };
@@ -927,6 +980,13 @@ export class Instances {
             control?.beginCommit?.();
             reportPackageInstall(control, { phase: 'publishing' });
             await rename(recovery, join(staging, verifiedGameFile));
+            if (active) {
+              await restoreGameFiles(staging, managedHome(active, this.directory(id)), openSource.artifact);
+              delete active.removed;
+              const restored = await this.write({ ...active, openSource });
+              await rm(join(staging, verifiedGameFile), { force: true });
+              return restored;
+            }
             await this.move(staging, this.directory(id));
             return instanceView(record);
           });
