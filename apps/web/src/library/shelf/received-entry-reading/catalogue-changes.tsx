@@ -2,7 +2,9 @@ import { useContext, useId, useLayoutEffect, useRef, useState, type MouseEvent }
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { loadRecordChanges } from '../../../features/catalogue/recent-subject-changes';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../../search/read-sparse-windows';
+import { loadRecordChanges, type RecordChanges } from '../../../features/catalogue/recent-subject-changes';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
@@ -50,6 +52,7 @@ export function EntryCatalogueChanges({ row, locale, isCurrent }: Visit & { row:
       </LibraryDisclosureSummary>
       {open && (
         <Revisions
+          key={JSON.stringify([viewer, entry.subjectId, entry.incarnationId, locale])}
           id={entry.subjectId}
           locale={locale}
           origin={origin}
@@ -103,6 +106,8 @@ function Revisions({
   const options = { locale };
   const field = useId();
   const request = useRef<AbortController | null>(null);
+  const recent = useRef<RecordChanges[]>([]);
+  const [automatic, setAutomatic] = useState(true);
   const [input, setInput] = useState('');
   const [result, setResult] = useState<Result>();
   const state = result?.state;
@@ -117,32 +122,68 @@ function Revisions({
       focus.settle(state === 'ready' ? (first.current ?? boundary.current) : boundary.current);
   }, [result]);
 
+  useVisibleRead(input, automatic && !result ? (input ? 350 : 0) : null, () => void check(undefined, undefined, true));
+
   function reset() {
     request.current?.abort();
     request.current = null;
     focus.settle(null);
     setResult(undefined);
   }
-  async function check(opener?: HTMLElement, previous?: RevisionWindow) {
+  async function check(opener?: HTMLElement, previous?: RevisionWindow, reuse = false) {
     if (request.current || !isCurrent()) return;
     if (opener) focus.capture(opener);
     const after = revisionAfter(input);
     if (after === undefined) return setResult({ state: 'invalid' });
-    const headers = origin.headers();
-    if (!headers.get('X-CSRF-Token')) return setResult({ state: 'denied' });
     const control = new AbortController();
     request.current = control;
     setResult({ state: 'loading', page: previous });
-    const cursor = previous?.next;
-    const read = await loadRecordChanges({
-      data: { id, locale, expectedReader: viewer, ...(cursor ? { cursor } : {}) },
-      signal: control.signal,
-      headers,
-    }).catch(() => ({ kind: 'unavailable' }) as const);
-    if (control.signal.aborted || !isCurrent()) return;
-    request.current = null;
-    const next = revisionWindow(read, id, locale, after, previous);
-    setResult(next.state === 'retry' ? { state: 'retry', page: previous } : next);
+    const current = () => request.current === control && isCurrent();
+    // Only the first turn is needed when changing the local lower bound.
+    const cache = reuse && !previous ? recent.current : [];
+    const fresh: RecordChanges[] = [];
+    let retained = previous;
+    try {
+      const turn = await readSparseWindows<ReturnType<typeof revisionWindow>>({
+        cursor: previous?.next ?? null,
+        signal: control.signal,
+        current,
+        read: async (cursor, signal) => {
+          const headers = origin.headers();
+          if (!headers.get('X-CSRF-Token')) return { state: 'denied' };
+          const read =
+            cache[fresh.length] ??
+            (await loadRecordChanges({
+              data: { id, locale, expectedReader: viewer, ...(cursor ? { cursor } : {}) },
+              signal,
+              headers,
+            }).catch(() => ({ kind: 'unavailable' }) as const));
+          fresh.push(read);
+          const value = revisionWindow(read, id, locale, after, retained);
+          if (value.state === 'ready') retained = value.page;
+          return value;
+        },
+        next: (value) => (value.state === 'ready' && !value.page.added ? value.page.next : null),
+      });
+      if (!current()) return;
+      const next = turn.value;
+      if (next.state === 'ready' || next.state === 'ahead') {
+        if (!previous) recent.current = fresh;
+        if (next.state === 'ready' && next.page.latest > next.page.through) recent.current = [];
+        setAutomatic(true);
+      } else {
+        recent.current = [];
+        setAutomatic(false);
+      }
+      setResult(next.state === 'retry' ? { state: 'retry', page: retained } : next);
+    } catch {
+      if (!current()) return;
+      recent.current = [];
+      setAutomatic(false);
+      setResult({ state: 'retry', page: retained });
+    } finally {
+      if (request.current === control) request.current = null;
+    }
   }
 
   function guard(event: MouseEvent<HTMLAnchorElement>) {
@@ -174,7 +215,7 @@ function Revisions({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              void check(event.currentTarget);
+              void check(event.currentTarget, undefined, !result);
             }
           }}
         />

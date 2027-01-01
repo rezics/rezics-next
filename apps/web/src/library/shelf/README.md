@@ -194,8 +194,9 @@ empty text and later cleared values. Retirement applies to the session and remai
 ### Check chapter releases from a shelf record
 
 For a disclosed `bf:Instance`, the reader can expand **Chapters since I added this edition** in the
-tracked shelf record. Check only the exact Subject on the current entry. Ask for one page of two
-associated publications per action. Keep the continuation even on a page without a qualifying chapter.
+tracked shelf record. Check only the exact Subject on the current entry. Read up to four pages of two
+associated publications per action. Continue until a page has a qualifying chapter or the list ends.
+Keep the last cursor and offer another turn if all four pages are empty.
 Retry the interrupted page with its original cursor. A refused read clears its links.
 
 Show at most the latest disclosed chapter per publication. Compare its
@@ -220,8 +221,9 @@ The [Catalogue reader](../../features/catalogue/recent-subject-changes.ts) autho
 window on each request. Use its current public Subject to reconstruct each exact revision link.
 Keep the upper bound from the first page. A later head offers a fresh check.
 
-Follow the opaque continuation through empty pages and keep the most recent 15 loaded rows in this
-disclosure. A temporary failure retains the same cursor. A repeated cursor, changed identity, regressing
+Opening this disclosure reads the latest revisions. Reapply local lower-bound edits to that first turn.
+A fresh check discards it. Follow the opaque continuation through empty pages, up to four pages per
+turn, and keep the most recent 15 loaded rows in this disclosure. A temporary failure retains the same cursor. A repeated cursor, changed identity, regressing
 head or refused read retires the result. Opening an exact revision preserves the shelf tab.
 In the [shelf example](../../stories/library/shelf/entry-chapters.stories.tsx), choose the 2023 edition,
 enter 6 and retry the interrupted page. Revision 9 is missing. The 1998 edition has no available history.

@@ -166,9 +166,11 @@ eligibility and matching count continue to constrain the distribution. No bucket
 
 For a multi-community comparison in **Source details**, a reader opens the installed
 `GET /v1/subjects/:id/ratings/populations` directory for the exact Subject
-and question. One native page examines at most twenty candidates. It may be sparse or empty while carrying `next`;
-the consumer preserves that cursor opaquely and offers explicit Next, Start again and Retry, with no automatic
-refill, text search, membership enumeration or history accumulation. Global is explicit and read separately.
+and question. One native page examines at most twenty candidates. The mounted directory follows
+opaque continuations through empty pages, with four reads per turn. Stop at a disclosed result, a
+partial or refused reading, a wait, an error or a repeated cursor. Next continues after the limit.
+Retry uses the last attempted position, and Previous returns to the preceding visible group.
+Global is explicit and read separately. Avoid membership enumeration and unbounded history.
 A pending or failed transport read, including an explicit first-page restart, keeps the currently disclosed directory
 window. A current refusal removes it. Keep bounded evidence of recent cursors and cycles. A repeated
 cursor offers a fresh traversal. Successful forward progress has no page ceiling. Directory moves and
@@ -203,8 +205,9 @@ notifications preserve current work. Ownership is checked before reads, completi
 retry; late responses or queued callbacks cannot revive the old visit. Private payloads/provenance never enter
 public aggregate caches, loader head operands or JSON-LD.
 
-Cost: four independent anonymous source reads, one per requested source; targeted retry touches one. A private page
-uses one native directory call and at most twenty exact Realm reads. A selected batch uses at most twenty aggregate
+Use four independent anonymous source reads, one per requested source. Targeted retry touches one.
+A private turn uses at most four native directory calls and twenty exact Realm reads in total,
+because only windows with no candidates can advance automatically. A selected batch uses at most twenty aggregate
 operands and twenty exact Realm reads concurrently, with no per-render requests or hidden page loop. Global has its
 own call. Mounted metadata retains only current/selected keys; unrelated members, votes or imported history do not
 increase the request count. Native examined-work and physical cost remain the producer's verification obligation.

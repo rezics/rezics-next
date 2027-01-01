@@ -1,5 +1,6 @@
+import { readSparseWindows, resolvedCursorPages } from '../../../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
-import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
+import { cursorPageNavigation, firstCursorPage, seenCursor, type CursorPage } from '../../../search/visited-pages';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpenIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -94,13 +95,36 @@ function ChapterDisclosure({
     if (!disclosure.current?.open || !isCurrent() || request.current) return;
     const control = new AbortController();
     request.current = control;
-    const cursor = pages.at(-1)?.cursor;
-    setResult({ ...result, status: 'loading' });
-    const response = await readEntryChapters({
-      headers: headers(),
-      data: { viewer, locale, subjectId, ...(cursor ? { cursor } : {}) },
-      signal: control.signal,
-    }).catch(() => ({ state: 'unavailable' }) as const);
+    const current = () => request.current === control && !!disclosure.current?.open && isCurrent();
+    const prior = pages.slice(0, -1).map((page) => page.cursor);
+    let response: ChapterPage;
+    try {
+      const turn = await readSparseWindows<ChapterPage>({
+        cursor: pages.at(-1)?.cursor ?? null,
+        prior,
+        current,
+        signal: control.signal,
+        read: async (cursor, signal) => {
+          pages = resolvedCursorPages(pages, cursor);
+          const read = await readEntryChapters({
+            headers: headers(),
+            data: { viewer, locale, subjectId, ...(cursor ? { cursor } : {}) },
+            signal,
+          });
+          return read.state === 'loaded' ? chaptersSinceEntry(read, created) : read;
+        },
+        next: (value) => (value.state === 'loaded' && !value.items.length ? value.nextCursor : null),
+      });
+      const value = turn.value;
+      response =
+        value.state === 'loaded' &&
+        value.nextCursor &&
+        (seenCursor(turn.history, value.nextCursor) || prior.includes(value.nextCursor))
+          ? { state: 'stale' }
+          : value;
+    } catch {
+      response = { state: 'unavailable' };
+    }
     if (control.signal.aborted || !disclosure.current?.open || !isCurrent()) return;
     request.current = null;
     if (
@@ -109,7 +133,7 @@ function ChapterDisclosure({
     )
       disclosure.current.querySelector('summary')?.focus({ preventScroll: true });
     if (response.state === 'loaded') {
-      setResult({ status: 'loaded', pages, page: chaptersSinceEntry(response, created) });
+      setResult({ status: 'loaded', pages, page: response });
     } else if (response.state === 'unavailable') {
       setResult({ ...result, retry: pages, status: 'unavailable' });
     } else {

@@ -160,7 +160,7 @@ export async function readPreparedRatingPopulations(
       });
     }
 
-    // No hidden refill: sparse/empty pages retain the exact opaque continuation from this one native page.
+    // A native window preserves its exact continuation. The mounted directory owns bounded follow-up.
     const result = await readRatingPopulationWindow(client, input, authorization, signal);
     if (result.kind !== 'ready') return envelope(result);
     const { ids, next } = result.value;

@@ -262,6 +262,7 @@ test('the complete Subject history family keeps independent headings, bounded su
 
     // A failed continuation replays exactly its original opaque cursor and continuity.
     listFailure = true;
+    const oldMore = queued(button(a, m.changes_more()));
     await press(a, m.changes_more());
     expect(document.activeElement).toBe(button(a, m.changes_retry()));
     expect(revisions(a).textContent).toContain(m.changes_more_unavailable());
@@ -272,18 +273,13 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(revisions(a).querySelectorAll('li')).toHaveLength(2);
     listFailure = false;
     await press(a, m.changes_retry());
-    expect(calls.at(-1)).toEqual({ operation: 'list', operand: changesCursor, session: 'changes-session' });
-    expect(document.activeElement?.textContent).toBe(
-      m.subject_relation_completed_more({ label: m.changes_revisions(), count: '0' }),
-    );
-    expect(revisions(a).querySelectorAll('li')).toHaveLength(2);
+    await until(() => revisions(a).querySelectorAll('li').length === 3);
+    expect(calls.at(-2)).toEqual({ operation: 'list', operand: changesCursor, session: 'changes-session' });
     expect(a.textContent).not.toContain(m.changes_empty());
     const afterRetry = calls.length;
     retry();
     await settle();
     expect(calls).toHaveLength(afterRetry);
-    const oldMore = queued(button(a, m.changes_more()));
-    await press(a, m.changes_more());
     expect(calls.at(-1)).toEqual({ operation: 'list', operand: changesLastCursor, session: 'changes-session' });
     expect(revisions(a).querySelectorAll('li')).toHaveLength(3);
     expect(document.activeElement).toBe(

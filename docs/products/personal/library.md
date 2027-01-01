@@ -48,8 +48,9 @@ Use [Continue](progress.md) to resume actual reading. Adding an edition creates 
 ## Check what changed in the catalogue
 
 In **My Library**, open the **Shelf record** for the exact item or edition. Expand **Catalogue changes**.
-Leave **After revision** blank for recent edits, or enter a revision number from that item’s History.
-Choose **Check changes**. Entering 6 shows only revisions newer than 6, newest first.
+Recent edits appear automatically. Enter a revision number from that item’s History in **After revision**
+to narrow the list. Entering 6 shows only revisions newer than 6, newest first. Choose **Check again**
+for a new snapshot.
 
 A [personal watch](../../../examples/agents/watch.md#read-a-digest) for this Subject can give you
 both numbers. Enter `subjectHead.afterRevision` to start from the previous completed check, when available.
@@ -57,7 +58,8 @@ both numbers. Enter `subjectHead.afterRevision` to start from the previous compl
 your first check to use next time. The shelf reads the catalogue again, so it can show newer edits.
 A Library status revision and the date you added an item cannot tell you which catalogue edits you’ve seen.
 
-Choose **More revisions** even if a page has no visible edits. **Retry** repeats the interrupted page.
+The shelf follows empty pages automatically, up to four pages at a time. **More revisions** looks further
+back. **Retry** repeats the interrupted page.
 Missing revisions mean the visible list may be incomplete. Checking the shelf leaves your watch unchanged.
 Review and acknowledge pages in the watch itself. A check with `end: false` still has more pages,
 and accepting a gap leaves that part of the history incomplete.

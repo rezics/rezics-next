@@ -689,15 +689,11 @@ export const SparsePopulationPage: Story = {
   play: async (context) => {
     await exploreRatings(context);
     const view = within(context.canvasElement);
-    await waitFor(() => expect(view.getByText(m.rating_population_empty_page())).toBeVisible());
-    const next = view.getByRole('button', { name: visitedPageName(2) });
-
-    next.focus();
-    await userEvent.keyboard('{Enter}');
     const first = await view.findByRole('checkbox', { name: 'The Quiet Novel Club' });
-    await expect(first).toHaveFocus();
-    await userEvent.click(view.getByRole('button', { name: visitedPageName('first') }));
-    await waitFor(() => expect(view.getByText(m.rating_population_empty_page())).toBeVisible());
+    await expect(first).toBeVisible();
+    await expect(view.queryByText(m.rating_population_empty_page())).toBeNull();
+    const directory = context.canvasElement.querySelector<HTMLElement>('[data-slot="rating-populations"]')!;
+    await expect(within(directory).queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 export const IndependentSources: Story = {

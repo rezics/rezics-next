@@ -14,6 +14,8 @@ export type PopulationPageRequest = { cursor: string | undefined; revision: numb
 export type PopulationProgress = {
   request: PopulationPageRequest;
   accepted?: PopulationPageRequest | undefined;
+  /** The effective address may follow undisclosed windows within the requested group. */
+  position?: string | undefined;
   successfulReads: number;
   cursors?: CursorHistory | undefined;
   trail: PageTrail;
@@ -35,16 +37,33 @@ export function populationRequestKey(request: PopulationPageRequest): string {
   return JSON.stringify([request.revision, request.cursor]);
 }
 
+export type PopulationPosition = { cursor: string | null; history: CursorHistory | undefined };
+
+/** Moving back discards the forward branch. Revalidating or retrying continues from the exact position. */
+export function populationHistory(progress: PopulationProgress, request: PopulationPageRequest) {
+  const index = request.cursor === undefined ? -1 : progress.trail.prior.lastIndexOf(request.cursor);
+  return index < 0
+    ? progress.cursors
+    : progress.trail.prior
+        .slice(0, index)
+        .reduce<CursorHistory | undefined>(
+          (history, cursor) => (cursor === undefined ? history : rememberCursor(history, cursor)),
+          undefined,
+        );
+}
+
 /** Keep identities of issued pages, never rows or an unbounded query history. */
 export function acceptPopulationPage(
   progress: PopulationProgress,
   request: PopulationPageRequest,
   next: string | null,
+  position?: PopulationPosition,
 ): PopulationProgress {
   if (progress.stopped) return progress;
   const active = request.revision === progress.request.revision;
   // A retained page may be revalidated, but a page from an old traversal cannot advance this one.
   if (!active && (request.revision !== progress.accepted?.revision || progress.successfulReads === 0)) return progress;
+  const cursor = position?.cursor ?? request.cursor;
   const successfulReads = progress.successfulReads + 1;
   const moving = active && request.revision !== progress.accepted?.revision;
   const earlier = moving && request.cursor !== undefined && progress.trail.prior.includes(request.cursor);
@@ -52,20 +71,14 @@ export function acceptPopulationPage(
     ? progress.trail
     : request.cursor === undefined
       ? startTrail(undefined)
-      : advanceTrail(progress.trail, progress.accepted?.cursor, request.cursor, earlier ? 'previous' : 'next');
-  // A previous page can legitimately offer the branch we just left. Check cycles on its retained path.
-  let cursors = earlier
-    ? trail.prior.reduce<CursorHistory | undefined>(
-        (history, cursor) => (cursor === undefined ? history : rememberCursor(history, cursor)),
-        undefined,
-      )
-    : progress.cursors;
-  if (request.cursor !== undefined && !seenCursor(cursors, request.cursor))
-    cursors = rememberCursor(cursors, request.cursor);
+      : advanceTrail(progress.trail, progress.position, request.cursor, earlier ? 'previous' : 'next');
+  let cursors = position?.history ?? populationHistory(progress, request);
+  if (cursor !== undefined && !seenCursor(cursors, cursor)) cursors = rememberCursor(cursors, cursor);
   const stopped = next !== null && seenCursor(cursors, next) ? 'cycle' : undefined;
   return {
     ...progress,
     accepted: active ? request : progress.accepted,
+    position: active ? cursor : progress.position,
     successfulReads,
     trail,
     cursors,
@@ -104,6 +117,7 @@ export function restartPopulationProgress(progress: PopulationProgress): Populat
   return {
     ...startPopulationProgress(progress.request.revision + 1, progress.accepted),
     trail: progress.trail,
+    position: progress.position,
     unusableContinuation: progress.unusableContinuation,
   };
 }
