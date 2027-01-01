@@ -165,7 +165,10 @@ function failure(operation: Request['operation'], status: number): Result {
     case 'pin-advice':
       return { operation, value: { state: denied ? 'denied' : 'unavailable' } };
     case 'set-pin':
-      return { operation, value: { state: denied ? 'denied' : status === 409 ? 'conflict' : 'unknown' } };
+      return {
+        operation,
+        value: { state: denied ? 'denied' : status === 409 || status === 412 ? 'conflict' : 'unknown' },
+      };
   }
 }
 

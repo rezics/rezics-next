@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
-import { BoardPinPageStatus, BoardPinThreadControls } from '../src/threads/board-pins/controller';
+import { BoardPinThreadControls } from '../src/threads/board-pins/controller';
 import {
   BoardPinCommandCaller,
   joinBoardPinPage,
@@ -48,39 +48,36 @@ test('pin page requires a complete identity match and keeps the producer state a
   ).toEqual({ state: 'unavailable' });
 });
 
-test('unavailable pin reads expose a retry state without presenting a pin action', () => {
-  const html = renderToStaticMarkup(
-    createElement(BoardPinPageStatus, { state: { state: 'unavailable' }, onRetry: () => {} }),
-  );
-  expect(html).toContain(m.board_pin_unavailable());
-  expect(html).toContain(m.board_community_retry());
-  expect(html).not.toContain(m.board_pin_pin());
-});
-
-test('a conflict requires a current-state refresh before another pin command', () => {
-  const html = renderToStaticMarkup(
-    createElement(BoardPinThreadControls, {
-      discussionTitle: 'A readable discussion',
-      row: { threadId, pinned: false, actions: ['pin'] },
-      management: 'allowed',
-      sender,
-      status: { state: 'conflict', action: 'pin' },
-      onChange: () => {},
-      onRetry: () => {},
-      onRefresh: () => {},
-    }),
-  );
-  expect(html).toContain(m.board_pin_conflict());
-  expect(html).toContain(m.board_pin_refresh());
-  expect(html).not.toContain(m.board_pin_pin());
-  expect(html).not.toContain(threadId);
+test('conflicting pins expose recovery only if the automatic read fails', () => {
+  const controls = (checking: boolean, current = false) =>
+    renderToStaticMarkup(
+      createElement(BoardPinThreadControls, {
+        discussionTitle: 'A readable discussion',
+        checking,
+        ...(current ? { row: { threadId, pinned: true, actions: ['unpin' as const] } } : {}),
+        management: current ? 'allowed' : null,
+        sender,
+        status: { state: 'conflict', action: 'pin' },
+        onChange: () => {},
+        onRetry: () => {},
+        onRefresh: () => {},
+      }),
+    );
+  expect(controls(true)).toContain(m.board_pin_preparing());
+  expect(controls(true)).not.toContain(m.board_pin_refresh());
+  expect(controls(false)).toContain(m.board_pin_unavailable());
+  expect(controls(false)).toContain(m.board_pin_refresh());
+  expect(controls(false)).not.toContain(m.board_pin_pin());
+  const fresh = controls(false, true);
+  expect(fresh).toContain(m.board_pin_unpin());
+  expect(fresh).not.toContain(m.board_pin_refresh());
+  expect(fresh).not.toContain(threadId);
 });
 
 test('an unknown outcome retries the same sender, credential, key and operands', async () => {
   const calls: BoardPinCommand[] = [];
   const statuses: BoardPinRowStatus[] = [];
   const producer: BoardPinProducer = {
-    readPage: async () => ({ state: 'unavailable' }),
     change: async (command) => {
       calls.push(command);
       return calls.length === 1
@@ -119,7 +116,6 @@ test('retiring a board visit hides late command results and drops its recovery',
   const calls: BoardPinCommand[] = [];
   const statuses: BoardPinRowStatus[] = [];
   const producer: BoardPinProducer = {
-    readPage: async () => ({ state: 'unavailable' }),
     change: async (command) => {
       calls.push(command);
       return pending;

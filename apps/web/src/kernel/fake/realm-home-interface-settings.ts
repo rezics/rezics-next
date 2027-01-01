@@ -23,11 +23,14 @@ const realmPath = `/v1/realms/${interfaceRealmId}`;
 const publicationPath = `/v1/publication-places/${interfaceRealmId}`;
 const pinnedThreads = new Set<string>();
 let pinRevision = 0;
+let concurrentPin = false;
 
-export function prepareRealmModerationFixture() {
+export function prepareRealmModerationFixture(changed = false) {
+  concurrentPin = changed;
   pinnedThreads.clear();
   pinRevision = 0;
   return () => {
+    concurrentPin = false;
     pinnedThreads.clear();
     pinRevision = 0;
   };
@@ -156,6 +159,12 @@ export const routes: FakeRoute[] = [
       if (!threadId || !home.discussions.threads.some(({ thread }) => thread.id === threadId)) return;
       const body = (await request.json()) as { pinned?: boolean };
       if (typeof body.pinned !== 'boolean') return { status: 422 };
+      if (concurrentPin) {
+        concurrentPin = false;
+        pinnedThreads.add(threadId);
+        pinRevision++;
+        return { status: 409 };
+      }
       if (body.pinned !== pinnedThreads.has(threadId)) {
         if (body.pinned) pinnedThreads.add(threadId);
         else pinnedThreads.delete(threadId);

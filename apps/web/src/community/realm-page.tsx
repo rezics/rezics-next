@@ -12,6 +12,7 @@ import { DiscussionReturn } from './realm-discussion-return';
 import { RealmMembership, useRealmMembershipCheck, type RealmMembershipCheck } from './realm-membership';
 import { realmDiscussionAccess, RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
+import type { usePinRefresh } from './realm-community/pin-refresh';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
@@ -455,7 +456,7 @@ export function RealmPage(props: {
   realmClaimAdapter?: RealmClaimAdapter;
   membershipCheck?: RealmMembershipCheck | null;
   onCheckMembership?: () => Promise<unknown>;
-  onDiscussionPinsChanged?: () => void;
+  pinRead?: ReturnType<typeof usePinRefresh>;
 }) {
   const { application } = props;
   const { state, subject, csrfToken } = application.session;
@@ -534,6 +535,9 @@ export function RealmPage(props: {
     lifetime?.current ?? currentWithoutLifetime,
     lifetime?.current ?? currentWithoutLifetime,
   );
+  useEffect(() => {
+    if (currentReader && pageRoot.current) props.pinRead?.arrive(pageRoot.current);
+  }, [currentReader, props.page, props.pinRead]);
   const membershipStatus = useRealmMembershipCheck({
     check: props.membershipCheck,
     scope: JSON.stringify([props.page.realm.id, source.current.revision, lifetime?.admission.sessionRevision]),
@@ -594,7 +598,7 @@ function RealmHome({
   page,
   realmClaimAdapter,
   onCheckMembership,
-  onDiscussionPinsChanged,
+  pinRead,
   viewer,
   followSession,
   shelfGeneration,
@@ -1006,7 +1010,7 @@ function RealmHome({
                 publicRealm,
               }}
               {...(verification ? { verification } : {})}
-              {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
+              {...(pinRead ? { onPinsChanged: () => pinRead.refresh(pageRoot.current) } : {})}
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
               {!publicRealm &&

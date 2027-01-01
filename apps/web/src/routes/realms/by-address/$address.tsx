@@ -7,6 +7,7 @@ import { realmCataloguePageSearch } from '../../../community/realm-catalogue-ent
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { usePinRefresh } from '../../../community/realm-community/pin-refresh';
 import { useCurrentCommunityRoutePage } from '../../../community/current-route-page';
 import { personalRead } from '../../../session/reading-policy';
 import { useSession } from '../../../session/index';
@@ -69,6 +70,9 @@ function Home({ initial }: { initial: CommunityRoutePage }) {
     refetch: sessionPage.refetch,
   });
 
+  const pinRead = usePinRefresh(current.admission, () =>
+    personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate({ sync: true }),
+  );
   return (
     <RealmPageLifetimeHost
       page={current.page}
@@ -82,7 +86,7 @@ function Home({ initial }: { initial: CommunityRoutePage }) {
         realmTabs
         membershipCheck={current.membershipCheck}
         onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
-        onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
+        pinRead={pinRead}
       />
     </RealmPageLifetimeHost>
   );

@@ -115,7 +115,7 @@ export function RealmDiscussionFeed({
   path: string;
   discovery: ReactNode;
   origin: RealmDiscussionOrigin;
-  onPinsChanged?: () => void;
+  onPinsChanged?: () => Promise<unknown>;
   verification?: VerificationConfig;
 }) {
   const instance = useId();
@@ -146,7 +146,7 @@ export function RealmDiscussionFeed({
     producer: realmDiscussionPinProducer,
     visit: pinVisit,
     sourceCurrent: sourceOrigin.isCurrent,
-    ...(onPinsChanged ? { onApplied: onPinsChanged } : {}),
+    ...(onPinsChanged ? { refreshSource: onPinsChanged } : {}),
   });
   const rows = preview?.threads ?? [];
   const unavailable = discussion?.state !== 'current';
@@ -179,7 +179,8 @@ export function RealmDiscussionFeed({
             sender={pins.sender}
             onChange={(action) => pins.start(thread.id, action)}
             onRetry={() => pins.retry(thread.id)}
-            onRefresh={() => onPinsChanged?.()}
+            onRefresh={pins.refresh}
+            checking={pins.checking}
           />
         ) : null,
       context: (

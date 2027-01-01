@@ -1,6 +1,8 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { Menu } from '@rezics/ui/menu';
 import { ShieldIcon } from 'lucide-react';
 import {
@@ -8,6 +10,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,17 +22,14 @@ import { browserObservation, readerSessionSource, type BrowserSession } from '..
 import type { BoardPinAdviceSelection } from './advice';
 import {
   BoardPinCommandCaller,
-  unavailableBoardPinProducer,
   joinBoardPinPage,
   type BoardPinAction,
-  type BoardPinBoardRead,
   type BoardPinFeedState,
   type BoardPinProducer,
   type BoardPinRowStatus,
   type BoardPinSender,
   type BoardPinThread,
 } from './contract';
-import type { BoardReplyStatus } from '../board-question-status';
 
 type SessionValue = BrowserSession;
 
@@ -127,30 +127,11 @@ export function useBoardPinVisit(senderOverride?: BoardPinSender): BoardPinVisit
   };
 }
 
-export function boardPinVisitKey(input: {
-  boardId: string;
-  sort?: 'active' | 'hot' | 'new';
-  cursor?: string;
-  replyStatus?: BoardReplyStatus;
-  producer: BoardPinProducer;
-  visit: BoardPinVisit;
-}): string {
-  return JSON.stringify([
-    input.visit.key,
-    input.boardId,
-    input.sort ?? null,
-    input.cursor ?? null,
-    input.replyStatus ?? null,
-    producerId(input.producer),
-  ]);
-}
-
 export type BoardPinPageController = {
   state: BoardPinFeedState;
   rowStatuses: Readonly<Record<string, BoardPinRowStatus | undefined>>;
   sender: BoardPinSender | null;
-  needsRestart: boolean;
-  malformed: boolean;
+  checking: boolean;
   refresh(): void;
   start(threadId: string, action: BoardPinAction): boolean;
   retry(threadId: string): boolean;
@@ -163,18 +144,14 @@ function unresolvedCommand(status: BoardPinRowStatus | undefined) {
 export function useBoardPinPage(input: {
   boardId: string;
   threadIds: readonly string[];
-  sort?: 'active' | 'hot' | 'new';
-  cursor?: string;
-  replyStatus?: BoardReplyStatus;
   adviceSelection?: BoardPinAdviceSelection;
   adviceGeneration?: number;
-  producer?: BoardPinProducer;
+  producer: BoardPinProducer;
   visit: BoardPinVisit;
   sourceCurrent?: () => boolean;
-  onApplied?: () => void;
-  onBoardRead?: (result: Extract<BoardPinBoardRead, { state: 'ready' }>) => BoardPinAdviceSelection | undefined;
+  refreshSource?: () => Promise<unknown>;
 }): BoardPinPageController {
-  const producer = input.producer ?? unavailableBoardPinProducer;
+  const producer = input.producer;
   const threadKey = JSON.stringify(input.threadIds);
   const threadIds = useMemo(() => [...input.threadIds], [threadKey]);
   const snapshot = (): BoardPinFeedState => {
@@ -183,15 +160,9 @@ export function useBoardPinPage(input: {
   };
   const [state, setState] = useState<BoardPinFeedState>(snapshot);
   const [rowStatuses, setRowStatuses] = useState<Record<string, BoardPinRowStatus | undefined>>({});
-  const [needsRestart, setNeedsRestart] = useState(false);
-  const [malformed, setMalformed] = useState(false);
+  const [follow, setFollow] = useState<{ advice: string }>();
   const [adviceRefreshNonce, setAdviceRefreshNonce] = useState(0);
-  const [freshSelection, setFreshSelection] = useState<{
-    serial: number;
-    selection?: BoardPinAdviceSelection;
-  } | null>(null);
   const live = useRef(false);
-  const readController = useRef<AbortController | null>(null);
   const adviceController = useRef<AbortController | null>(null);
   const adviceGeneration = useRef(0);
   // Every displayed row shares one pin generation and one capacity decision.
@@ -201,68 +172,10 @@ export function useBoardPinPage(input: {
   const callerCommandScope = useRef('');
   const desiredAdviceKey = useRef('');
   const activeAdviceKey = useRef('');
-  const restartAfterCommand = useRef(false);
-  const refreshRef = useRef(async () => {});
   const sourceCurrent = useRef(input.sourceCurrent);
   sourceCurrent.current = input.sourceCurrent;
 
-  const keepRetry = (current: Record<string, BoardPinRowStatus | undefined>) =>
-    Object.fromEntries(Object.entries(current).filter(([, status]) => unresolvedCommand(status)));
-
-  const refresh = async () => {
-    if (!isAdviceCurrent()) return;
-    actionablePage.current = null;
-    adviceController.current?.abort();
-    adviceGeneration.current += 1;
-    if (!producer.readBoard) {
-      setState({ state: 'preparing' });
-      setAdviceRefreshNonce((current) => current + 1);
-      return;
-    }
-    readController.current?.abort();
-    const controller = new AbortController();
-    readController.current = controller;
-    setState({ state: 'preparing' });
-    try {
-      const omitCursor = restartAfterCommand.current || !input.cursor;
-      const result = await producer.readBoard({
-        boardId: input.boardId,
-        ...(input.sort ? { sort: input.sort } : {}),
-        ...(!omitCursor && input.cursor ? { cursor: input.cursor } : {}),
-        ...(input.replyStatus === undefined ? {} : { replyStatus: input.replyStatus }),
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted || !isAdviceCurrent()) return;
-      if (result.state === 'restart') {
-        setNeedsRestart(true);
-        setMalformed(false);
-        setState({ state: 'stale' });
-        return;
-      }
-      if (result.state === 'malformed') {
-        setMalformed(true);
-        setState({ state: 'unavailable' });
-        return;
-      }
-      if (result.state !== 'ready' || result.boardId !== input.boardId) {
-        setState(result.state === 'denied' ? result : { state: 'unavailable' });
-        return;
-      }
-      restartAfterCommand.current = false;
-      setNeedsRestart(false);
-      setMalformed(false);
-      const selection = input.onBoardRead?.(result);
-      const serial = adviceRefreshNonce + 1;
-      setFreshSelection({ serial, ...(selection ? { selection } : {}) });
-      setAdviceRefreshNonce(serial);
-    } catch {
-      if (!controller.signal.aborted && isAdviceCurrent()) setState({ state: 'unavailable' });
-    }
-  };
-  refreshRef.current = refresh;
-
-  const selectedForInspection =
-    freshSelection?.serial === adviceRefreshNonce ? freshSelection.selection : input.adviceSelection;
+  const selectedForInspection = input.adviceSelection;
   const adviceKey = JSON.stringify([
     input.boardId,
     input.visit.key,
@@ -288,32 +201,46 @@ export function useBoardPinPage(input: {
     commandScopeKey === desiredCommandScope.current &&
     callerCommandScope.current === commandScopeKey;
   const isAdviceCurrent = () => isCommandCurrent() && activeAdviceKey.current === desiredAdviceKey.current;
+
+  // Home owns row order and the pin revision. A discussion already has its
+  // exact opening and can ask for fresh advice without fetching another page.
+  const refresh = async () => {
+    if (!isAdviceCurrent() || adviceKey !== desiredAdviceKey.current) return;
+    actionablePage.current = null;
+    adviceController.current?.abort();
+    const generation = ++adviceGeneration.current;
+    setState({ state: 'preparing' });
+    const current = () =>
+      generation === adviceGeneration.current && isAdviceCurrent() && adviceKey === desiredAdviceKey.current;
+    try {
+      if (selectedForInspection?.pinRevision !== undefined) {
+        if (!input.refreshSource) {
+          setState({ state: 'unavailable' });
+          return;
+        }
+        await input.refreshSource();
+      }
+      // A new Home generation will already request its own advice.
+      if (current()) setAdviceRefreshNonce((value) => value + 1);
+    } catch {
+      if (current()) setState({ state: 'unavailable' });
+    }
+  };
+  useVisibleRead(follow, follow?.advice === adviceKey ? 0 : null, () => {
+    setFollow(undefined);
+    void refresh();
+  });
+
   const makeCaller = () =>
-    new BoardPinCommandCaller(producer, isCommandCurrent, (threadId, status, result) => {
+    new BoardPinCommandCaller(producer, isCommandCurrent, (threadId, status) => {
       if (!isCommandCurrent()) return;
-      setRowStatuses((current) => ({ ...current, [threadId]: status }));
-      if (status.state === 'submitting' || status.state === 'conflict' || status.state === 'denied') {
-        // Consume this page before a second confirmation can run, even before the next render.
-        actionablePage.current = null;
-        setState({ state: 'stale' });
-        return;
-      }
-      if (result?.state !== 'applied' || result.boardId !== input.boardId) return;
-      if (!producer.readBoard) {
-        input.onApplied?.();
-        if (selectedForInspection?.pinRevision === undefined) {
-          if (isAdviceCurrent()) queueMicrotask(() => void refreshRef.current());
-        } else if (isAdviceCurrent()) setState({ state: 'unavailable' });
-        return;
-      }
-      if (input.cursor) {
-        restartAfterCommand.current = true;
-        setNeedsRestart(true);
-        if (isAdviceCurrent()) setState({ state: 'stale' });
-        return;
-      }
-      if (isAdviceCurrent()) setState({ state: 'preparing' });
-      queueMicrotask(() => void refreshRef.current());
+      // A single change consumes the capacity and confirmation of every row.
+      actionablePage.current = null;
+      setRowStatuses({ [threadId]: status });
+      if (status.state === 'conflict' || status.state === 'applied') {
+        setState({ state: 'preparing' });
+        setFollow({ advice: desiredAdviceKey.current });
+      } else setState({ state: 'stale' });
     });
 
   useEffect(() => {
@@ -321,8 +248,6 @@ export function useBoardPinPage(input: {
     caller.current = makeCaller();
     return () => {
       live.current = false;
-      readController.current?.abort();
-      readController.current = null;
       adviceController.current?.abort();
       adviceController.current = null;
       adviceGeneration.current += 1;
@@ -336,17 +261,15 @@ export function useBoardPinPage(input: {
   useEffect(() => {
     if (activeAdviceKey.current === adviceKey && callerCommandScope.current === commandScopeKey) return;
     adviceController.current?.abort();
-    readController.current?.abort();
     adviceGeneration.current += 1;
     if (callerCommandScope.current !== commandScopeKey) {
       caller.current?.retire();
       caller.current = makeCaller();
       callerCommandScope.current = commandScopeKey;
       setRowStatuses({});
-    } else setRowStatuses(keepRetry);
+    }
+    setFollow(undefined);
     activeAdviceKey.current = adviceKey;
-    setNeedsRestart(false);
-    setMalformed(false);
     setState(snapshot());
     // Cohort identity owns command recovery; pin generation also invalidates advice and refresh work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -380,8 +303,6 @@ export function useBoardPinPage(input: {
         );
         if (controller.signal.aborted || generation !== adviceGeneration.current || !isAdviceCurrent()) return;
         if (result.state === 'stale') {
-          restartAfterCommand.current = true;
-          setNeedsRestart(true);
           setState({ state: 'stale' });
           return;
         }
@@ -401,7 +322,13 @@ export function useBoardPinPage(input: {
         const next = joinBoardPinPage(input.boardId, selectedIds, result);
         actionablePage.current = next;
         setState(next);
-        if (next.state === 'ready') setRowStatuses(keepRetry);
+        if (next.state === 'ready') {
+          setRowStatuses((current) =>
+            Object.fromEntries(
+              Object.entries(current).filter(([, status]) => unresolvedCommand(status) || status?.state === 'conflict'),
+            ),
+          );
+        }
       } catch {
         if (!controller.signal.aborted && generation === adviceGeneration.current && isAdviceCurrent())
           setState({ state: 'unavailable' });
@@ -444,49 +371,37 @@ export function useBoardPinPage(input: {
   const matchesCurrentAdvice = activeAdviceKey.current === adviceKey && callerCommandScope.current === commandScopeKey;
   return {
     state: !matchesCurrentAdvice ? { state: 'preparing' } : unresolved ? { state: 'stale' } : state,
-    rowStatuses: matchesCurrentAdvice ? rowStatuses : {},
+    rowStatuses: callerCommandScope.current === commandScopeKey ? rowStatuses : {},
     sender: input.visit.sender,
-    needsRestart: matchesCurrentAdvice && needsRestart,
-    malformed: matchesCurrentAdvice && malformed,
+    checking: !matchesCurrentAdvice || state.state === 'preparing',
     refresh: () => void refresh(),
     start,
     retry,
   };
 }
 
-export function BoardPinPageStatus({ state, onRetry }: { state: BoardPinFeedState; onRetry(): void }): ReactNode {
-  let message: string | null = null;
-  if (state.state === 'preparing') message = m.board_pin_preparing();
-  else if (state.state === 'denied') message = m.board_pin_read_denied();
-  else if (state.state === 'unavailable') message = m.board_pin_unavailable();
-  else if (state.state === 'ready' && state.management === 'denied') message = m.board_pin_read_only();
-  else if (state.state === 'ready' && state.capacityFull) message = m.board_pin_full();
-  if (!message) return null;
-  return createElement(
-    'div',
-    { className: 'flex min-w-0 flex-wrap items-center gap-2', 'data-slot': 'board-pin-status' },
-    createElement('p', { role: 'status', className: 'min-w-0 text-sm text-muted-foreground' }, message),
-    state.state === 'preparing' || state.state === 'empty'
-      ? null
-      : createElement(
-          Button,
-          {
-            type: 'button',
-            variant: 'outline',
-            onClick: onRetry,
-          },
-          m.board_community_retry(),
-        ),
-  );
-}
-
 export function BoardPinBadge({ pinned }: { pinned: boolean }): ReactNode {
   return pinned ? createElement(Badge, { variant: 'secondary' }, m.board_pin_badge()) : null;
+}
+
+function pinNotice(status: BoardPinRowStatus | undefined, checking: boolean, retryRead: boolean) {
+  if (!status) return null;
+  if (checking && !unresolvedCommand(status)) return m.board_pin_preparing();
+  if (retryRead && status.state !== 'denied') return m.board_pin_unavailable();
+  if (status.state === 'applied') return status.action === 'pin' ? m.board_pin_pinned() : m.board_pin_unpinned();
+  return {
+    submitting: m.board_pin_saving,
+    denied: m.board_pin_action_denied,
+    conflict: m.board_pin_conflict,
+    unknown: m.board_pin_unknown,
+    unavailable: m.board_pin_action_unavailable,
+  }[status.state]();
 }
 
 export function BoardPinThreadControls({
   discussionTitle,
   menu = false,
+  checking = false,
   row,
   management,
   sender,
@@ -497,6 +412,7 @@ export function BoardPinThreadControls({
 }: {
   discussionTitle: string;
   menu?: boolean;
+  checking?: boolean;
   row?: BoardPinThread;
   management: 'allowed' | 'denied' | null;
   sender: BoardPinSender | null;
@@ -513,10 +429,13 @@ export function BoardPinThreadControls({
   } | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLSpanElement>(null);
+  const resultFocus = usePageResultFocus(discussionTitle);
   const previousPending = useRef<BoardPinAction | null>(null);
   const action: BoardPinAction | null = row ? (row.pinned ? 'unpin' : 'pin') : null;
   const actionable = Boolean(row && action && management === 'allowed' && sender && row.actions.includes(action));
-  const blocked = status !== undefined && status.state !== 'applied';
+  const blocked = checking || (status !== undefined && status.state !== 'applied' && status.state !== 'conflict');
+  const retryRead =
+    !checking && !row && (status?.state === 'conflict' || status?.state === 'applied' || status?.state === 'denied');
   const pending =
     actionable &&
     !blocked &&
@@ -532,32 +451,20 @@ export function BoardPinThreadControls({
   useEffect(() => {
     if (proposal && !pending) setProposal(null);
   }, [proposal, pending]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousPending.current && !pending) {
       (statusRef.current ?? toggleRef.current)?.focus();
+      if (statusRef.current && status?.state === 'submitting') resultFocus.capture(statusRef.current);
     }
+    if (!status && toggleRef.current) resultFocus.settle(toggleRef.current);
     previousPending.current = pending;
-  }, [pending]);
+  }, [pending, status]);
   const confirmTitle = pending === 'unpin' ? m.board_pin_confirm_title_unpin() : m.board_pin_confirm_title_pin();
   const describe = (change: BoardPinAction) =>
     change === 'unpin'
       ? m.board_pin_confirm_unpin({ title: discussionTitle })
       : m.board_pin_confirm_pin({ title: discussionTitle });
-  const statusText = status
-    ? status.state === 'submitting'
-      ? m.board_pin_saving()
-      : status.state === 'applied'
-        ? status.action === 'pin'
-          ? m.board_pin_pinned()
-          : m.board_pin_unpinned()
-        : status.state === 'denied'
-          ? m.board_pin_action_denied()
-          : status.state === 'conflict'
-            ? m.board_pin_conflict()
-            : status.state === 'unknown'
-              ? m.board_pin_unknown()
-              : m.board_pin_action_unavailable()
-    : null;
+  const statusText = pinNotice(status, checking, retryRead);
   const label = m.board_pin_controls({ title: discussionTitle });
   const actionLabel = action === 'pin' ? m.board_pin_pin() : m.board_pin_unpin();
   return createElement(
@@ -566,7 +473,7 @@ export function BoardPinThreadControls({
       className: 'flex min-w-0 max-w-full flex-wrap items-center gap-2',
       role: 'group',
       'aria-label': label,
-      'aria-busy': status?.state === 'submitting',
+      'aria-busy': checking || status?.state === 'submitting',
     },
     actionable && !blocked && action && menu
       ? createElement(Menu, {
@@ -675,7 +582,7 @@ export function BoardPinThreadControls({
           },
           m.editorial_retry(),
         )
-      : status?.state === 'conflict' || status?.state === 'denied'
+      : retryRead
         ? createElement(
             Button,
             {
