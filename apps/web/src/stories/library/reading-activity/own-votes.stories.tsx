@@ -43,7 +43,7 @@ type Mode =
   | 'empty'
   | 'sparse'
   | 'retired'
-  | 'stale-clear'
+  | 'stale-answers'
   | 'merged'
   | 'uncertain'
   | 'denied'
@@ -363,11 +363,10 @@ function StoryScreen() {
   const execute = async ({ data }: { data: OwnVoteIntent }) => {
     commandCount.current += 1;
     if (
-      mode === 'stale-clear' &&
-      data.method === 'DELETE' &&
+      mode === 'stale-answers' &&
       data.targetId === targetA &&
       data.questionId === questionA &&
-      data.query.expectedRevision !== 5
+      (data.method === 'DELETE' ? data.query.expectedRevision : data.body.expectedRevision) !== 5
     )
       return { kind: 'conflict' as const };
     if (
@@ -389,7 +388,7 @@ function StoryScreen() {
         };
   };
   const review = async ({ data }: { data: { intent: OwnVoteIntent; after: 'REVIEW' } }): Promise<OwnVoteReadback> =>
-    mode === 'stale-clear'
+    mode === 'stale-answers'
       ? { kind: 'current', ...entry(targetA, questionA).own, audience: 'public', revision: 5 }
       : mode === 'uncertain'
         ? { kind: 'unavailable' }
@@ -843,9 +842,28 @@ export const RetiredQuestion: StoryType = {
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
   },
 };
+export const EditAfterVisibilityChange: StoryType = {
+  render: () => <Story mode="stale-answers" />,
+  play: async ({ canvasElement }) => {
+    const canvas = await inspectFirst(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
+    await userEvent.clear(canvas.getByRole('spinbutton'));
+    await userEvent.type(canvas.getByRole('spinbutton'), '2');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
+    await expect(
+      await canvas.findByText(
+        m.library_my_ratings_review_current({ value: new Intl.NumberFormat(getLocale()).format(0) }),
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByText(m.rating_conflict_notice())).toBeVisible();
+    await expect(canvas.getByRole('spinbutton')).toHaveValue(2);
+    await expect(canvas.getByRole('button', { name: m.library_my_ratings_save() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.subject_rating_control_retry_save() })).toBeNull();
+  },
+};
 export const ClearAfterVisibilityChange: StoryType = {
   name: 'A public zero replaced the private rating before confirmation',
-  render: () => <Story mode="stale-clear" />,
+  render: () => <Story mode="stale-answers" />,
   play: async ({ canvasElement }) => {
     const canvas = await inspectFirst(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear() }));

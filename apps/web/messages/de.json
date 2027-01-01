@@ -12078,7 +12078,7 @@
   "library_my_ratings_read_only": "Du kannst diese Antwort lesen, aber sie lässt sich derzeit weder ändern noch prüfen. Das Werk kannst du weiterhin öffnen.",
   "library_my_ratings_read_only_label": "Schreibgeschützt",
   "library_my_ratings_readback_unavailable": "Die Anfrage wurde angenommen, aber die genaue Antwort konnte nicht bestätigt werden. Prüfe die ursprüngliche Antwort vor weiteren Aktionen.",
-  "library_my_ratings_rejected": "Die Antwort wurde abgelehnt. Aktualisiere diese Seite, bevor du es erneut versuchst.",
+  "library_my_ratings_rejected": "Die Antwort wurde abgelehnt.",
   "library_my_ratings_retired": "Diese Frage ist zurückgezogen. Du kannst die Antwort löschen, aber nicht ändern.",
   "library_my_ratings_retired_label": "Frage nicht mehr aktiv",
   "library_my_ratings_retry_page": "Diese Seite erneut versuchen",

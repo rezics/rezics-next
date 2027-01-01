@@ -12078,7 +12078,7 @@
   "library_my_ratings_read_only": "この回答は読めますが、変更や確認は現在できません。作品は引き続き開けます。",
   "library_my_ratings_read_only_label": "読み取り専用",
   "library_my_ratings_readback_unavailable": "リクエストは受け付けられましたが、正確な回答は確認できませんでした。再度操作する前に、元の回答を確認してください。",
-  "library_my_ratings_rejected": "回答は受理されませんでした。再試行する前にページを更新してください。",
+  "library_my_ratings_rejected": "回答は受理されませんでした。",
   "library_my_ratings_retired": "この質問は終了しています。回答を消去できますが、変更はできません。",
   "library_my_ratings_retired_label": "終了した質問",
   "library_my_ratings_retry_page": "ページを再試行",

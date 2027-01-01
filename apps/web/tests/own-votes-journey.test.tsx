@@ -587,6 +587,34 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
   }
 });
 
+test('a conflicting edit retains the draft when its original answer disappeared', async () => {
+  const view = await setup(pageOf(row()), async () => ({ kind: 'conflict' }), {
+    review: async () => ({ kind: 'missing' }),
+  });
+  try {
+    await click(view, button(view, m.library_my_ratings_inspect()));
+    await click(view, button(view, m.library_my_ratings_edit()));
+    await changeDraft(view, view.host.querySelector('input')!, '2');
+    const clock = controlledReadTimers(75);
+    try {
+      await click(view, button(view, m.library_my_ratings_save()));
+      await clock.fireNext();
+    } finally {
+      clock.restore();
+    }
+    expect(view.reviewCalls).toEqual([view.calls[0]!]);
+    expect(view.host.textContent).toContain(m.library_my_ratings_review_missing());
+    expect(view.host.textContent).toContain(m.library_my_ratings_unsaved() + ' · 2');
+    expect(button(view, m.library_my_ratings_save())).toBeUndefined();
+    await click(view, button(view, m.library_my_ratings_cancel()));
+    expect(view.host.querySelector('[data-own-vote-target]')).toBeNull();
+    expect(view.calls).toHaveLength(1);
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_cleared());
+  } finally {
+    await view.close();
+  }
+});
+
 test('a stale clear reloads only the selected vote and needs fresh confirmation before removal', async () => {
   const newer = { ...row().own, revision: 8, audience: 'public' as const };
   const view = await setup(

@@ -12078,7 +12078,7 @@
   "library_my_ratings_read_only": "이 답변은 볼 수 있지만, 지금은 변경하거나 확인할 수 없습니다. 작품은 계속 열 수 있습니다.",
   "library_my_ratings_read_only_label": "읽기 전용",
   "library_my_ratings_readback_unavailable": "요청은 수락됐지만 정확한 답변을 확인하지 못했습니다. 다시 작업하기 전에 원래 답변을 확인하세요.",
-  "library_my_ratings_rejected": "답변이 수락되지 않았습니다. 다시 시도하기 전에 페이지를 새로 고치세요.",
+  "library_my_ratings_rejected": "답변이 수락되지 않았습니다.",
   "library_my_ratings_retired": "이 질문은 종료되었습니다. 답변을 지울 수 있지만 수정할 수는 없습니다.",
   "library_my_ratings_retired_label": "종료된 질문",
   "library_my_ratings_retry_page": "이 페이지 다시 시도",

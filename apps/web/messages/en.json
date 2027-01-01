@@ -12078,7 +12078,7 @@
   "library_my_ratings_read_only": "You can read this answer, but changing or checking it is currently unavailable. You can still open the Subject.",
   "library_my_ratings_read_only_label": "Read only",
   "library_my_ratings_readback_unavailable": "The request was accepted, but the exact answer could not be confirmed. Review the original answer before acting again.",
-  "library_my_ratings_rejected": "The answer was not accepted. Refresh this page before trying again.",
+  "library_my_ratings_rejected": "The answer was not accepted.",
   "library_my_ratings_retired": "This question is retired. You can clear your answer, but cannot change it.",
   "library_my_ratings_retired_label": "Retired question",
   "library_my_ratings_retry_page": "Retry this page",

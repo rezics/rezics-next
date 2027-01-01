@@ -12078,7 +12078,7 @@
   "library_my_ratings_read_only": "Puedes leer esta respuesta, pero cambiarla o comprobarla no está disponible en este momento. Aun así, puedes abrir la obra.",
   "library_my_ratings_read_only_label": "Solo lectura",
   "library_my_ratings_readback_unavailable": "La solicitud se aceptó, pero no se pudo confirmar la respuesta exacta. Revisa la respuesta original antes de actuar de nuevo.",
-  "library_my_ratings_rejected": "No se aceptó la respuesta. Actualiza esta página antes de volver a intentarlo.",
+  "library_my_ratings_rejected": "No se aceptó la respuesta.",
   "library_my_ratings_retired": "Esta pregunta está retirada. Puedes borrar tu respuesta, pero no cambiarla.",
   "library_my_ratings_retired_label": "Pregunta retirada",
   "library_my_ratings_retry_page": "Reintentar esta página",

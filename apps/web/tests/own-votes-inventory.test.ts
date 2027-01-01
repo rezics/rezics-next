@@ -204,6 +204,10 @@ test('native denied/admitted responses keep strict page admission and the origin
   const clear = createOwnVoteIntent(accountId, vote, 'DELETE');
   calls.length = 0;
   status = 409;
+  const edit = createOwnVoteIntent(accountId, vote, 'PUT', 4, undefined, 'private');
+  expect(await actions.executeOwnVoteIntent({ data: edit })).toEqual({ kind: 'conflict' });
+  expect(calls.map((call) => call.method)).toEqual(['PUT']);
+  calls.length = 0;
   expect(await actions.executeOwnVoteIntent({ data: clear })).toEqual({ kind: 'conflict' });
   expect(calls).toHaveLength(1);
   expect(calls[0]!.method).toBe('DELETE');
