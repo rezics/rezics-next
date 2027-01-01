@@ -22230,7 +22230,7 @@
   "subject_rating_control_original_clear": "尝试清除评分。",
   "subject_rating_control_original_save": "尝试保存 {score} / {max}",
   "subject_rating_control_preparing": "正在准备你的评分…",
-  "subject_rating_control_read_current": "查看当前评分",
+  "subject_rating_control_read_current": "再次查看评分",
   "subject_rating_control_read_failed": "无法加载当前评分。已保留原请求。",
   "subject_rating_control_read_separate": "当前评分无法证明之前的请求是否成功。",
   "subject_rating_control_reading": "正在加载当前评分…",

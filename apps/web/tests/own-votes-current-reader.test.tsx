@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { subjectSummary } from './factories/subjects';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -813,6 +814,7 @@ test('pending and uncertain commands lock staged movement; source and A/B/A repl
     pendingCommand.resolve({ kind: 'uncertain' });
     await act(async () => pendingCommand.promise);
     expect(await waitForText(view.host, m.subject_rating_control_retry_save())).toBe(true);
+    await awaitVisibleRead(() => view.host.textContent?.includes(m.subject_rating_control_read_failed()) === true);
 
     await view.click(findLink(ratingsPage(2)));
     expect(await waitForBodyText(view, m.library_my_ratings_departure_locked())).toBe(true);

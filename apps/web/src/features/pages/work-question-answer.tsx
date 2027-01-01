@@ -199,6 +199,14 @@ function AnswerEditor({
     });
   }
 
+  function confirmClear() {
+    if (!answer || answer.units === null) return;
+    void send({
+      ...address,
+      change: { key: crypto.randomUUID(), units: null, expectedRevision: answer.revision },
+    });
+  }
+
   async function send(request: WorkQuestionRequest) {
     if (active.current || !binding.isCurrent()) return;
     const controller = new AbortController();
@@ -341,10 +349,8 @@ function AnswerEditor({
             if (conflict.reading === 'changed') (selection?.changed ?? refreshSource)();
           }}
           onSave={() => {
-            if (conflict.draft.units === null) {
-              setConflict(undefined);
-              setConfirm(true);
-            } else if (conflict.draft.audience) save(conflict.draft.units, conflict.draft.audience);
+            if (conflict.draft.units === null) confirmClear();
+            else if (conflict.draft.audience) save(conflict.draft.units, conflict.draft.audience);
           }}
         />
       ) : confirm && answer && answer.units !== null ? (
@@ -361,16 +367,7 @@ function AnswerEditor({
             >
               {m.action_cancel({}, options)}
             </Button>
-            <Button
-              type="button"
-              className="ui-control"
-              onClick={() =>
-                void send({
-                  ...address,
-                  change: { key: crypto.randomUUID(), units: null, expectedRevision: answer.revision },
-                })
-              }
-            >
+            <Button type="button" className="ui-control" onClick={confirmClear}>
               {m.library_my_ratings_confirm_clear({}, options)}
             </Button>
           </div>

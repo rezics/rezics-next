@@ -22230,7 +22230,7 @@
   "subject_rating_control_original_clear": "評価の削除を試みました。",
   "subject_rating_control_original_save": "保存しようとした評価 {score} / {max}",
   "subject_rating_control_preparing": "あなたの評価を準備しています…",
-  "subject_rating_control_read_current": "現在の評価を確認",
+  "subject_rating_control_read_current": "評価を再確認",
   "subject_rating_control_read_failed": "現在の評価を読み込めません。元のリクエストは保持されています。",
   "subject_rating_control_read_separate": "現在の評価だけでは、先ほどのリクエストが成功したかどうかは確認できません。",
   "subject_rating_control_reading": "現在の回答を読み込み中…",

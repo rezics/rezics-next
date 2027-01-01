@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { RecordAudience } from '../library/record-audience';
@@ -31,7 +32,10 @@ export function RatingRecoveryView({
   const options = { locale: locale as never };
   const originalDisplay = voteDisplayNumber(locale, original.question);
   const currentDisplay = voteDisplayNumber(locale, { id: original.question.id, scale: currentScale });
-  const busy = pending || reading.kind === 'loading';
+  // A fresh uncertain result gets one independent observation. Only the owner can retry a write.
+  useVisibleRead(reading, !pending && reading.kind === 'idle' ? 0 : null, onRead);
+  const checking = reading.kind === 'loading' || (!pending && reading.kind === 'idle');
+  const busy = pending || checking;
   const notice = useId();
   const check = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -61,7 +65,7 @@ export function RatingRecoveryView({
         </p>
       </div>
       <div aria-live="polite" className="space-y-1 empty:hidden" data-slot="rating-current-answer">
-        {reading.kind === 'loading' && m.subject_rating_control_reading({}, options)}
+        {checking && m.subject_rating_control_reading({}, options)}
         {reading.kind === 'unavailable' && m.subject_rating_control_read_failed({}, options)}
         {reading.kind === 'ready' && (
           <>
@@ -81,6 +85,7 @@ export function RatingRecoveryView({
       <div className="flex flex-wrap gap-2">
         <Button
           ref={check}
+          variant={reading.kind === 'unavailable' ? 'default' : 'ghost'}
           className={actionClassName}
           data-slot="rating-read-current"
           aria-describedby={notice}

@@ -93,19 +93,20 @@ Return to the same edition or release, community and question to reopen the answ
 never transfers a vote between versions.
 
 The question under **Filters** in Reviews selects published citations. It grants no permission to vote.
-If a save conflicts with another edit, reload the question and your own rating. Reloading sends no vote.
+After a conflict, the editor checks the exact question and your own rating once automatically.
 Compare the score and visibility, then keep the current answer or explicitly save your choice against
-the refreshed revision. A changed question or scale requires a fresh choice. If another tab changes
-an answer before you clear it, check the latest score and visibility. Clearing that answer needs a new
-confirmation, even if only its visibility changed.
+the refreshed revision. A changed question or scale requires a fresh choice. When another tab changes
+an answer before you clear it, the comparison includes the latest score and visibility. Confirming
+the clear there applies only to that reviewed revision, even if only its visibility changed.
 
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer
-observations change; a new choice creates a new intent. Reloading the current answer preserves the unresolved request
-and useful private draft, labels the reading separately and never confirms the command. Reader retirement releases
-private intent and callbacks, including account/credential replacement and A-to-B-to-A. Each explicit action sends
-one original command with only its existing exact readback, or one current-answer read; there is no polling,
-persistence, per-row hydration or shared private intent cache.
+observations change. A new choice creates a new intent. After an uncertain command, check the current answer
+once automatically while the same authorized reader and exact question remain active. Label that observation
+separately and preserve the unresolved request and private draft even on an exact match. Offer a deliberate
+recheck and explicit replay of the original command. Reader retirement releases private intent and callbacks,
+including account/credential replacement and A-to-B-to-A. Avoid polling, persistence, per-row hydration and
+shared private intent caches.
 
 The compact headline uses the standard question's eligible Global figure. Show the public 0–10 value to two
 decimal places. The accessible name includes the

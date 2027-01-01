@@ -22230,7 +22230,7 @@
   "subject_rating_control_original_clear": "Du wolltest deine Bewertung löschen.",
   "subject_rating_control_original_save": "Speicherversuch mit {score} / {max}",
   "subject_rating_control_preparing": "Deine persönliche Bewertung wird vorbereitet…",
-  "subject_rating_control_read_current": "Aktuelle Bewertung prüfen",
+  "subject_rating_control_read_current": "Bewertung erneut prüfen",
   "subject_rating_control_read_failed": "Die aktuelle Bewertung konnte nicht geladen werden. Die ursprüngliche Anfrage bleibt erhalten.",
   "subject_rating_control_read_separate": "Diese Abfrage bestätigt nicht, ob deine ursprüngliche Anfrage erfolgreich war.",
   "subject_rating_control_reading": "Deine aktuelle Antwort wird geladen…",

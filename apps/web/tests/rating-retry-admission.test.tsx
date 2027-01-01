@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installLayoutGlobals, installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
@@ -330,7 +331,10 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         });
         expect(Object.isFrozen(original)).toBe(true);
         expect(Object.isFrozen(original.question.scale)).toBe(true);
+        read.mockResolvedValueOnce({ reader: 'reader-a', kind: 'unavailable' });
         await flush(() => deliveries[0]!.reject(new Error('response lost')));
+        await awaitVisibleRead(() => host.textContent?.includes(m.subject_rating_control_read_failed()) === true);
+        expect(read).toHaveBeenCalledTimes(1);
         expect(host.textContent).toContain(m.subject_rating_control_uncertain());
         const request = host.querySelector('[data-slot="rating-original-request"]')!;
         if (units !== null) {
@@ -345,9 +349,6 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         await flush(render);
         const draft = host.querySelector('[data-slot="rating-control-value"]')!.textContent;
         expect(draft).toContain(units === null ? m.subject_rating_control_unrated() : '0 / 10');
-        read.mockResolvedValueOnce({ reader: 'reader-a', kind: 'unavailable' });
-        await flush(() => button(m.subject_rating_control_read_current()).click());
-        expect(host.textContent).toContain(m.subject_rating_control_read_failed());
         expect(host.querySelector('[data-slot="rating-control-value"]')!.textContent).toBe(draft);
         // A concurrent writer can supersede the read with an optimistic value from the cache.
         read.mockResolvedValueOnce({ reader: 'reader-a', kind: 'ready', units, provisional: true });
@@ -399,7 +400,8 @@ test('lost score save and clear replay the original envelope and sender; fresh a
         await flush(() => replacements[1]!.resolve('uncertain'));
         await flush(() => replacements[0]!.resolve('successful'));
         expect(host.textContent).toContain(m.subject_rating_control_uncertain());
-        expect(button(m.subject_rating_control_retry_clear()).disabled).toBe(false);
+        await awaitVisibleRead(() => read.mock.calls.length === 4);
+        expect(button(m.subject_rating_control_retry_clear()).getAttribute('aria-disabled')).not.toBe('true');
       } finally {
         read.mockRestore();
         await act(async () => root.unmount());

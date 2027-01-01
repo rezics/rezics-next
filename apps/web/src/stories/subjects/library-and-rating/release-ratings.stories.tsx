@@ -87,7 +87,7 @@ function journey(pair: typeof editions, interrupt = false): Story {
         await userEvent.click(editor.getByText(score));
         await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
         if (interrupt && index === 0) {
-          await userEvent.click(await editor.findByRole('button', { name: m.subject_rating_control_read_current() }));
+          await expect(await editor.findByText(m.subject_rating_control_read_separate())).toBeVisible();
           const retry = await editor.findByRole('button', { name: m.subject_rating_control_retry_save() });
           await waitFor(() => expect(retry).toBeEnabled());
           await userEvent.click(retry);

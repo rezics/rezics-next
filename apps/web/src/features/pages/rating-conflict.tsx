@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { audienceLabel, type RecordAudience } from '../../library/record-audience';
@@ -45,7 +46,8 @@ export function RatingConflictView({
 }) {
   const options = { locale: locale as never };
   const { question, draft, reading } = conflict;
-  const busy = reading === 'loading';
+  useVisibleRead(conflict, reading === 'idle' ? 0 : null, onRead);
+  const busy = reading === 'idle' || reading === 'loading';
   const changed = reading === 'changed';
   const number = voteDisplayNumber(locale, changed && updatedQuestion ? updatedQuestion : question);
   const saved = reading === 'ready' ? current : undefined;
@@ -53,8 +55,12 @@ export function RatingConflictView({
   const notice = useId();
   const action = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    action.current?.focus({ preventScroll: true });
-  }, [reading]);
+    const opener = action.current;
+    if (!opener) return;
+    const focused = opener.ownerDocument.activeElement;
+    if (focused === opener.ownerDocument.body || focused === opener.closest('[role="dialog"]'))
+      opener.focus({ preventScroll: true });
+  }, []);
   return (
     <div data-slot="rating-conflict" className="min-w-0 space-y-3 text-sm wrap-anywhere" aria-busy={busy}>
       <div id={notice} className="space-y-1" role="status">
@@ -82,7 +88,7 @@ export function RatingConflictView({
             </p>
           </>
         )}
-        {busy && <p>{m.subject_rating_control_reading({}, options)}</p>}
+        {differs && draft.units === null && <p>{m.library_my_ratings_confirm_clear_title({}, options)}</p>}
         {reading === 'failed' && <p>{m.subject_rating_control_unavailable({}, options)}</p>}
         {saved && (
           <p className="font-medium tabular-nums" data-slot="rating-conflict-current">
@@ -104,11 +110,13 @@ export function RatingConflictView({
           variant={saved || changed ? 'outline' : 'default'}
           onClick={changed || saved ? onKeep : onRead}
         >
-          {changed
-            ? m.rating_conflict_review({}, options)
-            : saved
-              ? m.rating_conflict_keep({}, options)
-              : m.rating_conflict_reload({}, options)}
+          {busy
+            ? m.subject_rating_control_reading({}, options)
+            : changed
+              ? m.rating_conflict_review({}, options)
+              : saved
+                ? m.rating_conflict_keep({}, options)
+                : m.rating_conflict_reload({}, options)}
         </Button>
         {differs && (
           <Button
@@ -118,7 +126,7 @@ export function RatingConflictView({
             onClick={onSave}
           >
             {draft.units === null
-              ? m.subject_rating_control_clear({}, options)
+              ? m.library_my_ratings_confirm_clear({}, options)
               : draft.audience === 'public'
                 ? m.subject_rating_control_save_public({}, options)
                 : m.subject_rating_control_save({}, options)}
