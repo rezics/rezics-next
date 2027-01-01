@@ -4,7 +4,12 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, AccessClient, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from '../semantic/contract/subject-values.ts';
-import { globalReadEligibility, subjectReadEligibility } from '../semantic/eligibility.ts';
+import {
+  globalReadEligibility,
+  relatedReadDecisionEligibility,
+  relatedReadVisibility,
+  subjectReadEligibility,
+} from '../semantic/eligibility.ts';
 import {
   IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS,
   readIdentitySubjectScope,
@@ -12,8 +17,9 @@ import {
   type IdentitySubjectScope,
   type IdentitySubjectScopeFrontier,
 } from '../semantic/identity-subject-directory.ts';
+import { readReleasedIdentityMappingsInSnapshot } from '../semantic/identity-adapters/identity-epoch-read.ts';
 import { decodeCursor, encodeCursor, type CursorBinding, type CursorKey } from '../tokens/cursor.ts';
-import { accessCheck } from './access-port.ts';
+import { accessCheck, prepareReadDecisions } from './access-port.ts';
 import {
   KnowledgeInvalidCursorError,
   KnowledgeNotFoundError,
@@ -22,6 +28,7 @@ import {
 } from './knowledge-model.ts';
 import { knowledgeOwnedSubjectNotebookPage } from './knowledge-store.ts';
 import subjectPages from './knowledge-subject-pages.sql';
+import { selectLinkedSubjectPages } from './knowledge-subject-window.ts';
 import { snapshot } from './reads.ts';
 
 type NotebookKey = Readonly<{ createdAt: string; notebookId: string }>;
@@ -176,6 +183,10 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
     if (id !== terminal && id !== subjectId) checks.set(id, await prepareSubject(id));
   }
 
+  const previous =
+    request.documents && continuation?.frontier
+      ? await prepareReadDecisions(deps.access, { actor, actions: new Set(['subject:read']), context: accessContext })
+      : undefined;
   const result = await snapshot(deps, accountId, context, async (client) => {
     const scope = await confirmScope(client);
     const window = await readPage(client, scope);
@@ -196,8 +207,32 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
         after_id: within && 'documentId' in within ? within.documentId : '00000000-0000-0000-0000-000000000000',
         page_size: limit + 1,
       });
-      const examined = rows.slice(0, limit);
-      const documents = examined.flatMap((row) =>
+      const selected = await selectLinkedSubjectPages(
+        rows.slice(0, limit),
+        terminal,
+        continuation?.frontier?.after,
+        async (ids) => {
+          if (!previous) throw new KnowledgeInvalidCursorError();
+          // Earlier UUIDs can belong to other Subjects. Exclude only an original in this
+          // published group that would be readable in its own directory window.
+          const { mappings } = await readReleasedIdentityMappingsInSnapshot(client, ids);
+          const members = mappings.flatMap((mapping) =>
+            mapping.state === 'mapped' && mapping.terminal === terminal && mapping.epoch === scope.epoch
+              ? [mapping.original]
+              : [],
+          );
+          if (!members.length) return new Set<string>();
+          const visible = await relatedReadVisibility(client, members);
+          const decisions = await previous.decide(client, {
+            action: 'subject:read',
+            resourceType: 'semantic.subject',
+            ids: members,
+            eligibility: relatedReadDecisionEligibility(),
+          });
+          return new Set(members.filter((id) => visible[id] && decisions[id]?.allowed));
+        },
+      );
+      const documents = selected.rows.flatMap((row) =>
         row.notebook_id && row.notebook_title && row.placement_id && row.revision_id && row.title
           ? [
               {
@@ -212,11 +247,11 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
           : [],
       );
       const next =
-        rows.length > limit
+        rows.length > selected.examined
           ? {
               basis: scope.basis,
               frontier: continuation?.frontier ?? null,
-              within: { pageBasis, documentId: examined.at(-1)!.document_id },
+              within: { pageBasis, documentId: rows[selected.examined - 1]!.document_id },
             }
           : nextWindow;
       return { rows: [], documents, next };

@@ -352,7 +352,12 @@ copy, restore and revision replacement cost at most 64 new links and 64 removals
 Purge and erasure clear the document's keys. A move leaves them intact. The read repeats owner
 and head checks and excludes trashed paths. It seeks up to 16 admitted originals for at most
 51 keys each, merges overlapping document IDs within that window, then checks at most 51 current
-heads with paths of at most 32 placements. A document linked to separate merged originals can
-recur in another original window. Continue after the last examined ID even on an empty page.
-Start over to pick up changes behind that position. No document bodies, global index or
+heads with paths of at most 32 placements.
+
+A page appears under its first readable original. The terminal comes first, then aliases in UUID
+order. In later windows, check up to 64 distinct earlier links among the candidate heads for
+current membership, visibility and Access. An unrelated, hidden or denied attachment cannot
+suppress a match. If the next head would exceed the budget, resume before it. The cursor advances
+over duplicates even on an empty page. It carries no document history. Start over to pick up
+changes to links or permissions behind that position. No document bodies, global index or
 per-notebook walk are required.
