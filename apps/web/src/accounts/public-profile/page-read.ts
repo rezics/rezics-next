@@ -179,6 +179,10 @@ export async function loadPublicAccountJourney(
       title: agentTitle(shown.page),
     };
   } catch (error) {
-    return { kind: 'state' as const, state: error instanceof AgentReadError ? error.state : ('unavailable' as const) };
+    return {
+      kind: 'state' as const,
+      state: error instanceof AgentReadError ? error.state : ('unavailable' as const),
+      ...(error instanceof AgentReadError && error.retryAt !== undefined ? { retryAt: error.retryAt } : {}),
+    };
   }
 }

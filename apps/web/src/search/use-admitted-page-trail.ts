@@ -30,6 +30,7 @@ type Destination =
   | 'zone-window'
   | 'zone-directory'
   | 'owned-zones'
+  | 'profile-books'
   | 'catalogue-reports';
 // Some routes key the entire editor by address. Preserve one path per independent list
 // across that remount, never records or a path from another reader or filter.

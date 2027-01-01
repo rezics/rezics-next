@@ -109,11 +109,13 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
 
 function AgentViewRoute() {
   const data = Route.useLoaderData();
+  const revision = Route.useMatch({ select: (match) => match.updatedAt });
   const { view: rawView } = Route.useParams();
   const view = agentPathView(rawView);
   if (!view || view === 'overview') throw notFound();
   const { cursor } = Route.useSearch();
-  if (view === 'realms') return <PublicRealmsRoute source={data} locale={getLocale()} cursor={cursor} />;
+  if (view === 'realms')
+    return <PublicRealmsRoute revision={revision} source={data} locale={getLocale()} cursor={cursor} />;
   return <NamedAccountViewRoute view={view} />;
 }
 
@@ -160,7 +162,19 @@ function NamedAccountViewRoute({
     throw redirect({ href: data.redirectTo, statusCode: 302, headers: { 'Cache-Control': 'private, no-store' } });
   }
   if (data.kind === 'state')
-    return <PublicAccountState page state={data.state} retry={windows?.retry ?? (() => void router.invalidate())} />;
+    return (
+      <PublicAccountState
+        page
+        state={data.state}
+        retryAt={data.retryAt}
+        check={{
+          owner: loaded.address,
+          receipt: dataUpdatedAt,
+          read: windows?.retry ?? (() => void router.invalidate()),
+        }}
+        retry={windows?.retry ?? (() => void router.invalidate())}
+      />
+    );
   const base = accountHref(locale, handle);
   const labels = viewTabLabels();
   return (

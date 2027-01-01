@@ -6,6 +6,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
+import { useAdmittedWindow } from '../../search/use-admitted-page-trail';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import {
   rememberHistoryReturnFocus,
@@ -76,14 +77,26 @@ export function BookDirectory({
   locale,
   via,
   credits,
+  revision,
   cursor,
-}: Visit & { credits: BookCredits; cursor: string | null }) {
+}: Visit & { credits: BookCredits; revision?: number | undefined; cursor: string | null }) {
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [withdrawn, setWithdrawn] = useState(false);
   const owner = JSON.stringify([author.account, author.id, locale]);
   const page = (cursor?: string) => authorHref(locale, author.handle, via, author.id, cursor);
   const retry = () => void router.invalidate();
+  const { trail, pending, cycle } = useAdmittedWindow(
+    JSON.stringify([owner, via]),
+    cursor ?? undefined,
+    credits.state === 'ready' ? credits.next : null,
+    credits.state === 'ready' ? 'ready' : credits.state === 'denied' ? 'reset' : 'pending',
+    'profile-books',
+    credits.state === 'ready' && !credits.books.length && !withdrawn
+      ? (target) => void router.navigate({ href: page(target), replace: true })
+      : undefined,
+  );
+
   useEffect(() => {
     const section = root.current;
     if (!section) return;
@@ -134,7 +147,15 @@ export function BookDirectory({
             </p>
           )}
           {!credits.books.length ? (
-            <p role="status">{credits.next ? m.public_read_sparse() : m.subject_relation_empty_page()}</p>
+            <p role="status">
+              {pending
+                ? m.public_account_preparing()
+                : cycle
+                  ? m.public_account_cursor_expired()
+                  : credits.next
+                    ? m.public_read_sparse()
+                    : m.subject_relation_empty_page()}
+            </p>
           ) : (
             <ol className="-mx-2 divide-y divide-border">
               {credits.books.map((book) => {
@@ -183,13 +204,19 @@ export function BookDirectory({
           )}
         </>
       ) : (
-        <PublicAccountState state={credits.state} retry={retry} />
+        <PublicAccountState
+          state={credits.state}
+          retryAt={credits.retryAt}
+          check={{ owner, receipt: revision ?? credits, read: retry }}
+          retry={retry}
+        />
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {credits.state === 'ready' && cursor !== '' ? (
           <VisitedPageNavigation
             current={cursor ?? undefined}
-            offered={credits.next}
+            trail={trail}
+            offered={pending || cycle ? null : credits.next}
             locale={locale}
             section={m.profile_books_link()}
             href={page}
@@ -204,7 +231,7 @@ export function BookDirectory({
             {m.public_account_start_again()}
           </a>
         ) : null}
-        {(credits.state === 'preparing' || (credits.state === 'ready' && credits.partial)) && (
+        {credits.state === 'ready' && credits.partial && !pending && (
           <Button className="ui-control" variant="outline" onClick={retry}>
             {m.public_account_retry()}
           </Button>

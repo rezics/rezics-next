@@ -21,7 +21,9 @@ import { defaultReader } from '../../../subject/reader';
 import { accountHref } from '../../../subject/subject-href';
 import { PublicAccountState } from '../state';
 
-const PublicProfilePage = lazy(() => import('../page').then(({ PublicProfilePage }) => ({ default: PublicProfilePage })));
+const PublicProfilePage = lazy(() =>
+  import('../page').then(({ PublicProfilePage }) => ({ default: PublicProfilePage })),
+);
 
 type PreviewAddress = { accountId: string; handle: string };
 
@@ -31,9 +33,7 @@ export function VisitorProfilePreview({ accountId, handle }: PreviewAddress) {
   const locale = getLocale();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={<Button type="button" variant="outline" className="ui-control" />}
-      >
+      <DialogTrigger render={<Button type="button" variant="outline" className="ui-control" />}>
         {m.settings_profile_visitor_preview()}
       </DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl">
@@ -77,14 +77,26 @@ function VisitorProfileVisit(props: PreviewVisit) {
 }
 
 function VisitorProfileDocument({ accountId, handle, locale }: PreviewVisit) {
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, dataUpdatedAt, isPending, isError, refetch } = useQuery({
     queryKey: ['visitor-profile', accountId, handle, locale],
     queryFn: ({ signal }) => readAgentPage({ data: { handle, locale }, signal }),
   });
   if (isPending) return <p role="status">{m.settings_profile_loading()}</p>;
   if (isError || !data || data.kind === 'redirect')
     return <PublicAccountState state="unavailable" retry={() => void refetch()} />;
-  if (data.kind === 'state') return <PublicAccountState state={data.state} retry={() => void refetch()} />;
+  if (data.kind === 'state')
+    return (
+      <PublicAccountState
+        state={data.state}
+        retryAt={data.retryAt}
+        check={{
+          owner: JSON.stringify([accountId, handle, locale]),
+          receipt: dataUpdatedAt,
+          read: () => void refetch(),
+        }}
+        retry={() => void refetch()}
+      />
+    );
 
   const published = data.page.account;
   if (!published || published.id !== accountId) return <PublicAccountState state="denied" />;

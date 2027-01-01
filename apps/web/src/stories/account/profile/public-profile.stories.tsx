@@ -443,16 +443,17 @@ export const LongContent: Story = {
 export const EmptyActivity: Story = { render: () => <Example mode="empty" /> };
 export const DeniedActivity: Story = { render: () => <Example mode="denied" /> };
 export const Preparing: Story = {
+  tags: ['interaction'],
   render: () => (
-    <PatternStory visitor="Signed Out" path="/@mira">
-      <AppShell>
-        <PublicAccountState page state="preparing" retry={() => {}} />
-      </AppShell>
-    </PatternStory>
+    <PageStory visitor="Signed Out" path="/@mira" prepareFixture={() => installActivityReturnFixture('preparing')} />
   ),
   play: async ({ canvasElement }) => {
     const view = await profileShellReady(canvasElement);
     await expect(view.getByRole('status')).toHaveTextContent(m.public_account_preparing());
+    await expect(view.getByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    await expect(
+      await within(canvasElement).findByRole('heading', { name: 'Mira Okabe', level: 1 }, { timeout: 7000 }),
+    ).toBeVisible();
   },
 };
 export const Denied: Story = {

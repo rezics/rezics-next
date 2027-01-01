@@ -4,6 +4,7 @@ import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { isRecord } from '../../../features/pages/shared';
 import { realmProfilePost } from '../../../kernel/fake/realm-home-interface';
 import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
+import recordedRealm from '../../../kernel/recorded/realm.json';
 import recordedProfile from '../../../kernel/recorded/agent-page-reader.json';
 import recordedPosts from '../../../kernel/recorded/thread-posts.json';
 import recordedThread from '../../../kernel/recorded/thread.json';
@@ -36,7 +37,9 @@ export function currentActivityReturnFixture(): ActivityReturnFixture {
 }
 
 /** Bind the exact contribution and its conversation to one set of current, public route fixtures. */
-export function installActivityReturnFixture(initial: 'populated' | 'sparse' | 'withheld' | 'author' = 'populated') {
+export function installActivityReturnFixture(
+  initial: 'populated' | 'sparse' | 'withheld' | 'author' | 'preparing' | 'realms' = 'populated',
+) {
   // The older activity recording predates the UUID checks on the personal account read.
   const authorSearch = initial === 'author';
   const modernId = initial === 'withheld' || authorSearch;
@@ -147,11 +150,23 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
     },
   };
 
+  let preparing = initial === 'preparing';
   const existingFetch = globalThis.fetch;
   const intercept = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return existingFetch(input, init);
+    if (initial === 'realms') {
+      if (pathname === `/v1/accounts/${account.id}/realms`) {
+        const later = searchParams.get('cursor') === 'signed+/=continuation';
+        return Response.json({
+          realms: [{ id: later ? recordedRealm.realm.realmId : 'hidden', role: 'member' }],
+          next: later ? null : 'signed+/=continuation',
+        });
+      }
+      if (pathname === '/v1/realms/hidden') return Response.json({}, { status: 404 });
+      if (pathname === `/v1/realms/${recordedRealm.realm.realmId}`) return Response.json(recordedRealm);
+    }
     if (request.method === 'POST' && pathname === '/v1/pages:read') {
       const { target } = (await request.clone().json()) as { target?: { account?: string; view?: string } };
       if (authorSearch && target?.account === account.handle && target.view === 'discussion') {
@@ -165,6 +180,10 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
         );
       }
       if (target?.account === activityReturnProfile.handle && (target.view === 'posts' || !target.view)) {
+        if (preparing) {
+          preparing = false;
+          return Response.json({ code: 'presentation_not_ready' }, { status: 202, headers: { 'retry-after': '2' } });
+        }
         const page = target.view === 'posts' ? posts : overview;
         const response = { ...page, account: account.id };
         return Response.json(

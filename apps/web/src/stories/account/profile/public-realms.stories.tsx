@@ -7,7 +7,8 @@ import realmRecording from '../../../kernel/recorded/realm.json';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PatternStory, PageStory } from '../../page';
+import { installActivityReturnFixture } from './activity-return-fixture';
 
 function Example({ result }: { result: PublicRealms }) {
   return (
@@ -88,17 +89,19 @@ export const Empty: Story = {
   },
 };
 export const HiddenRows: Story = {
-  args: { result: { state: 'ready', realms: [], next: 'signed-continuation' } },
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/@mira/realms"
+      prepareFixture={() => installActivityReturnFixture('realms')}
+    />
+  ),
   play: async ({ canvasElement }) => {
-    await realmsPageReady({ canvasElement });
-    const page = within(within(canvasElement).getByRole('main'));
-    await expect(page.getByRole('status')).toHaveTextContent(m.public_account_realms_more());
-    await expect(page.queryByRole('listitem')).toBeNull();
-    await expect(within(canvasElement).queryByText(m.public_account_realms_empty())).toBeNull();
-    await expect(page.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/@mira/realms?cursor=signed-continuation`,
-    );
+    const page = within(canvasElement);
+    await expect(await page.findByRole('link', { name: realmRecording.realm.title }, { timeout: 7000 })).toBeVisible();
+    await expect(page.queryByText(m.public_account_realms_empty())).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 export const ExpiredContinuation: Story = {

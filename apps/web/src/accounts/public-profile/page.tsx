@@ -40,7 +40,7 @@ export function PublicProfilePage({
 }: ComponentProps<typeof SubjectPage> & {
   publicRealms: boolean;
   overviewSearch?: boolean;
-  bookVisit?: { search: string; credits: BookCredits | undefined };
+  bookVisit?: { search: string; credits: BookCredits | undefined; revision?: number };
   overviewViews?: readonly string[] | undefined;
   cursor?: string | null;
   sourceQueryKey?: QueryKey | undefined;
@@ -67,6 +67,7 @@ export function PublicProfilePage({
         locale={props.locale}
         via={via}
         credits={bookVisit.credits}
+        revision={bookVisit.revision}
         cursor={params.get('bookCursor')}
       />
     );

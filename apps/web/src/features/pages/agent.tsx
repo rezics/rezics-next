@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument, type PageRead, type View } from '@rezics/composition';
 import { requestLanguages } from '../../kernel/languages.ts';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { accountHref, canonicalRedirect } from '../../subject/subject-href';
 import { accountOf, pageProfile, plannedAccountProfileSource, type AccountView } from './account-profile-reading';
 export { pageProfile } from './account-profile-reading';
@@ -11,6 +12,7 @@ export class AgentReadError extends Error {
   constructor(
     message: string,
     public state: 'denied' | 'preparing' | 'unavailable',
+    public retryAt?: number,
   ) {
     super(message);
   }
@@ -92,8 +94,14 @@ async function readAgentComposition(
     return { kind: 'page', page: { ...rest, subject: subject ?? null, account: { id: account, handle } } };
   }
   if (result.status === 401 || result.status === 403) throw new AgentReadError('denied', 'denied');
-  if (result.status === 202) throw new AgentReadError('preparing', 'preparing');
-  throw problemError(result.error?.value);
+  const retryAt = parseRetryAfterDeadline(new Headers(result.headers).get('retry-after'), Date.now());
+  const failure = result.error?.value;
+  if (
+    result.status === 202 ||
+    (result.status === 503 && isRecord(failure) && failure.code === 'presentation_not_ready')
+  )
+    throw new AgentReadError('preparing', 'preparing', retryAt);
+  throw new AgentReadError(problemError(failure).message, 'unavailable', retryAt);
 }
 
 export async function loadAgentPage(
@@ -105,7 +113,23 @@ export async function loadAgentPage(
   const result = await readAgentComposition(client, handle, view, locale);
   if (result.kind === 'missing') return result;
   const canonicalHandle = plannedAccountProfileSource(result.page)?.handle;
-  if (typeof canonicalHandle !== 'string' || !canonicalHandle) throw new Error('Account page has no current handle');
+  if (typeof canonicalHandle !== 'string' || !canonicalHandle) {
+    const { page } = result;
+    const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
+    for (const [key, read] of Object.entries(plan.reads)) {
+      if (read.kind !== 'account') continue;
+      const observation = page.reads[key];
+      if (observation?.status === 401 || observation?.status === 403) throw new AgentReadError('denied', 'denied');
+      if (observation?.status === 202)
+        throw new AgentReadError(
+          'preparing',
+          'preparing',
+          observation.retryAt ??
+            parseRetryAfterDeadline(new Headers(observation.headers).get('retry-after'), Date.now()),
+        );
+    }
+    throw new Error('Account page has no current handle');
+  }
   return { kind: 'page', page: { ...result.page, account: { ...result.page.account, handle: canonicalHandle } } };
 }
 
@@ -118,9 +142,22 @@ export async function loadAgentPages(
 ): Promise<[AgentPageLoad, AgentPageLoad | undefined]> {
   const overview = loadAgentPage(client, handle, undefined, locale);
   if (!view) return [await overview, undefined];
-  const [named, canonical] = await Promise.all([readAgentComposition(client, handle, view, locale), overview]);
-  if (named.kind === 'missing') return [named, canonical];
+  // A named wait must not mask a refused overview. Fail fast on either terminal failure.
+  function keepWait(error: unknown) {
+    if (error instanceof AgentReadError && error.state === 'preparing') return error;
+    throw error;
+  }
+  const [named, canonical] = await Promise.all([
+    readAgentComposition(client, handle, view, locale).catch(keepWait),
+    overview.catch(keepWait),
+  ]);
+  if (canonical instanceof AgentReadError) {
+    if (named instanceof AgentReadError && (named.retryAt ?? 0) > (canonical.retryAt ?? 0)) throw named;
+    throw canonical;
+  }
   if (canonical.kind === 'missing') return [canonical, canonical];
+  if (named instanceof AgentReadError) throw named;
+  if (named.kind === 'missing') return [named, canonical];
   if (named.page.account.id !== canonical.page.account.id)
     throw new AgentReadError('Account view belongs to another account', 'unavailable');
   return [{ kind: 'page', page: { ...named.page, account: canonical.page.account } }, canonical];
