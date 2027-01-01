@@ -3,30 +3,49 @@ import type { OpenSourceArtifact } from '@rezics/launcher-contract';
 import { createHash, type Hash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readdir, realpath, rm, type FileHandle } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { ZipFile } from 'yazl';
 import { withZipFile } from '../zip-read.ts';
 import { assertGameEntry, blockBytes, gameEntryName, gamePathParts, orderedGamePath } from './game-files.ts';
 
-async function* gameTree(root: string, directory = ''): AsyncGenerator<{ path: string; size: number; mode: number }> {
-  const entries = await readdir(join(root, directory));
-  entries.sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0));
-  let previous: string | undefined;
-  for (const name of entries) {
-    if (previous === name.toLowerCase()) throw new Error('Game file names differ only in letter case.');
-    previous = name.toLowerCase();
-    const path = directory ? directory + '/' + name : name;
+type Member = { root: string; path: string; size: number; mode: number };
+
+// Merge one directory level before descending. No input wins a conflict by appearing first.
+async function* gameTree(roots: readonly string[], directory = ''): AsyncGenerator<Member> {
+  const children = new Map<string, { name: string; folder: boolean; roots: string[] }>();
+  for (const root of roots) {
+    for (const entry of await readdir(join(root, directory), { withFileTypes: true })) {
+      if (!entry.isFile() && !entry.isDirectory())
+        throw new Error('Game packages accept only directories and regular files.');
+      const { name } = entry;
+      const key = name.toLowerCase();
+      const child = children.get(key);
+      if (!child) children.set(key, { name, folder: entry.isDirectory(), roots: [root] });
+      else if (child.folder && entry.isDirectory() && child.name === name) child.roots.push(root);
+      else {
+        const path = directory ? directory + '/' + name : name;
+        throw new Error('Conflicting game paths at ' + path + '. Only identically named folders can be shared.');
+      }
+    }
+  }
+  for (const key of [...children.keys()].sort()) {
+    const child = children.get(key)!;
+    const path = directory ? directory + '/' + child.name : child.name;
     gamePathParts(path);
+    if (child.folder) {
+      yield* gameTree(child.roots, path);
+      continue;
+    }
+    const root = child.roots[0]!;
     const stat = await lstat(join(root, path));
-    if (stat.isDirectory()) yield* gameTree(root, path);
-    else if (stat.isFile() && Number.isSafeInteger(stat.size)) yield { path, size: stat.size, mode: stat.mode };
-    else throw new Error('Game packages accept only directories and regular files.');
+    if (!stat.isFile() || !Number.isSafeInteger(stat.size)) throw new Error('Choose a regular game file.');
+    yield { root, path, size: stat.size, mode: stat.mode };
   }
 }
 
-async function archiveGame(root: string, output: FileHandle, platform: OpenSourceArtifact['platform']) {
+async function archiveGame(roots: readonly string[], output: FileHandle, platform: OpenSourceArtifact['platform']) {
   const zip = new ZipFile();
   const stream = output.createWriteStream();
   zip.on('error', (error) => stream.destroy(error));
@@ -35,13 +54,16 @@ async function archiveGame(root: string, output: FileHandle, platform: OpenSourc
   void copying.catch(() => {});
   try {
     let found = false;
-    for await (const { path, size, mode } of gameTree(root)) {
+    const unused = new Set(roots.slice(1));
+    for await (const { root, path, size, mode } of gameTree(roots)) {
       if (stream.destroyed) {
         await copying;
         throw new Error('The output was closed early.');
       }
       const entry = path === gameEntryName(platform);
+      if (entry && root !== roots[0]) throw new Error('The play entry must come from the base game.');
       if (entry && size) found = true;
+      unused.delete(root);
       zip.addReadStreamLazy(
         path,
         {
@@ -63,6 +85,7 @@ async function archiveGame(root: string, output: FileHandle, platform: OpenSourc
       );
     }
     if (!found) throw new Error('Place a nonempty ' + gameEntryName(platform) + ' at the root of the game.');
+    if (unused.size) throw new Error('No game files in ' + unused.values().next().value + '.');
     zip.end({ forceZip64Format: true });
     await copying;
   } finally {
@@ -127,6 +150,11 @@ async function indexArchive(archive: string, index: FileHandle) {
   }
 }
 
+function contains(root: string, path: string) {
+  const child = relative(root, path);
+  return !isAbsolute(child) && child !== '..' && !child.startsWith('..' + sep);
+}
+
 export async function packGame(
   directory: string,
   destination: string,
@@ -134,18 +162,25 @@ export async function packGame(
   arch: OpenSourceArtifact['arch'],
   url: string,
   indexUrl: string,
+  additions: readonly string[] = [],
 ): Promise<OpenSourceArtifact> {
-  const root = await realpath(directory);
   const archive = join(await realpath(dirname(resolve(destination))), basename(destination));
-  const first = relative(root, archive).split(sep)[0];
-  if (first !== '..' && !first?.endsWith(':')) throw new Error('Choose a ZIP output outside the game directory.');
+  const roots: string[] = [];
+  for (const input of [directory, ...additions]) {
+    const root = await realpath(input);
+    if (!(await lstat(root)).isDirectory()) throw new Error('Choose a game directory.');
+    if (contains(root, archive)) throw new Error('Choose a ZIP output outside the game directories.');
+    if (roots.some((other) => contains(other, root) || contains(root, other)))
+      throw new Error('Choose separate game directories without duplicate or nested roots.');
+    roots.push(root);
+  }
   const indexPath = archive + '.index';
   const zip = await open(archive, 'wx', 0o600);
   let index: FileHandle | undefined;
   let finished = false;
   try {
     index = await open(indexPath, 'wx', 0o600);
-    await archiveGame(root, zip, platform);
+    await archiveGame(roots, zip, platform);
     const { payload, ...bytes } = await indexArchive(archive, index);
     const artifact = { platform, arch, url, ...bytes, payload: { ...payload, url: indexUrl } };
     artifactSources(artifact);
@@ -172,11 +207,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     (arch !== 'x64' && arch !== 'arm64') ||
     !url ||
     !index ||
-    rest.length
+    rest.length % 2 ||
+    rest.some((value, i) =>
+      i % 2 === 0 ? value !== '--language' && value !== '--content' : !value || value.startsWith('--'),
+    )
   ) {
-    console.error('bun run game:pack DIRECTORY OUTPUT.zip linux|win32 x64|arm64 ZIP_URL INDEX_URL');
+    console.error(
+      'bun run game:pack DIRECTORY OUTPUT.zip linux|win32 x64|arm64 ZIP_URL INDEX_URL [--language DIR] [--content DIR]',
+    );
     process.exitCode = 2;
   } else {
-    console.log(JSON.stringify(await packGame(root, file, platform, arch, url, index), null, 2));
+    const additions = rest.filter((_, i) => i % 2 === 1);
+    console.log(JSON.stringify(await packGame(root, file, platform, arch, url, index, additions), null, 2));
   }
 }
