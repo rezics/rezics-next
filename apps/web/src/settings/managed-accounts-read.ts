@@ -1,3 +1,4 @@
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import { serverSettingsTimer } from './adapters/ambient';
 import { withManagedReadDeadline } from './managed-read-deadline';
 import type { SettingsAmbient } from './ports/ambient';
@@ -113,17 +114,26 @@ export async function loadManagedAccounts(
   signal?: AbortSignal,
   mediaFailure: SettingsContentFailureReader = () => undefined,
 ): Promise<ManagedAccountsResult> {
-  try {
-    const result = await withManagedReadDeadline(
-      (signal) =>
-        client.me.managedAccounts.get({
-          query: cursors,
-          headers: { authorization, 'cache-control': 'no-store' },
-          fetch: { cache: 'no-store', signal },
-        }),
-      signal,
-      serverSettingsTimer(),
-    );
+  let feed: ManagedFeed | undefined =
+    cursors.organizationsCursor !== undefined
+      ? 'organizations'
+      : cursors.operatorsCursor !== undefined
+        ? 'responsibilities'
+        : undefined;
+  let wait = false;
+  async function read(position: string | undefined, signal: AbortSignal): Promise<ManagedAccountsResult> {
+    const result = await client.me.managedAccounts.get({
+      query:
+        position === undefined
+          ? cursors
+          : {
+              ...cursors,
+              ...(feed === 'organizations' ? { organizationsCursor: position } : { operatorsCursor: position }),
+            },
+      headers: { authorization, 'cache-control': 'no-store' },
+      fetch: { cache: 'no-store', signal },
+    });
+    wait = new Headers(result.headers).has('retry-after') || result.status !== 200;
     if (result.error) return managedAccountsFailure(result.status, result.error.value, result.headers);
     const parsed = v.safeParse(schema, result.data);
     if (!parsed.success) return managedAccountsFailure(result.status, undefined, result.headers);
@@ -141,6 +151,31 @@ export async function loadManagedAccounts(
     )
       return managedAccountsFailure(result.status, undefined, result.headers);
     return { ok: true, page };
+  }
+
+  try {
+    // Only the moving feed advances. The initial visit uses one shared read budget.
+    return await withManagedReadDeadline(
+      (active) =>
+        readNativeWindow(
+          cursors.organizationsCursor ?? cursors.operatorsCursor,
+          active,
+          (position) => read(position, active),
+          (result) => {
+            if (!result.ok || wait) return null;
+            const { organizations } = result.page;
+            feed ??=
+              organizations.state === 'ready' && !organizations.items.length && organizations.next
+                ? 'organizations'
+                : 'responsibilities';
+            if (feed === 'organizations' && organizations.state !== 'ready') return null;
+            const { items, next } = result.page[feed];
+            return { empty: items.length === 0, next };
+          },
+        ),
+      signal,
+      serverSettingsTimer(),
+    );
   } catch (error) {
     return managedAccountsException(error, mediaFailure);
   }
