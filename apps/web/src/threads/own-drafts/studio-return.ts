@@ -8,6 +8,7 @@ type DraftReturn = {
   accountId: string;
   authnEpoch: number;
   coordinates: OwnDraftCoordinates;
+  searchOrigin?: OwnDraftCoordinates | undefined;
   postId: string;
   query: string;
 };

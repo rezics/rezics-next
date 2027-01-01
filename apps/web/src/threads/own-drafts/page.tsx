@@ -25,6 +25,8 @@ import { readDraftWindow } from './inventory';
 import { DraftPreparation } from './preparation';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
+import { FindLaterDrafts } from './find-later';
 import { DraftFinder, matchingDrafts } from './finder';
 import { draftDestination, DraftSaveTime, draftTitle } from './choices';
 import {
@@ -37,6 +39,7 @@ import {
   ownDraftIdentityKey,
   readSelectedOwnDraft,
   type OwnDraftCoordinate,
+  type OwnDraftCoordinates,
   type OwnDraftEntry,
   type OwnDraftCommands,
   type OwnDraftIdentity,
@@ -66,10 +69,11 @@ type PageState =
       page: OwnDraftPageData;
       index: OwnDraftIndex;
       query: string;
+      searchOrigin?: OwnDraftCoordinates | undefined;
     };
 
 function retainedQuery(page: PageState, movement: OwnDraftMovement) {
-  return movement === 'refresh' ? (page?.query ?? '') : '';
+  return movement === 'refresh' || movement === 'next' ? (page?.query ?? '') : '';
 }
 
 type SelectionState =
@@ -582,13 +586,20 @@ function BoundOwnDraftsPage({
         matchingDrafts(index.rows, origin.query, locale).some(
           (entry) => entry.id === origin.postId && isStudioDraft(entry, identity.accountId),
         );
-      // Studio return needs its exact opener. A local refresh only re-filters the newly admitted page.
+      // A Studio return must still find its exact opener before restoring private terms.
       setPageState((previous) => ({
         state: result.state,
         coordinate: cursor,
         page: result,
         index,
         query: origin ? (matches ? origin.query : '') : retainedQuery(previous, operation.movement),
+        searchOrigin: origin
+          ? matches
+            ? origin.searchOrigin
+            : undefined
+          : operation.movement === 'refresh' && previous && 'index' in previous
+            ? previous.searchOrigin
+            : undefined,
       }));
       clearFocusHandoff(operation.id, true);
     };
@@ -1143,6 +1154,15 @@ function BoundOwnDraftsPage({
       />
     ) : null;
 
+  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
+  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
+  const first = rows.find((entry) => admittedOwnDraftAction(entry, identity.accountId, 'resume'));
+  const resultFocus = usePageResultFocus(identityKey);
+  useLayoutEffect(() => {
+    if (!first || operation || selection || !current()) return;
+    resultFocus.settle(document.getElementById(`${controlId}-${first.id}`));
+  }, [first, operation, selection, controlId]);
+
   if (!active || !current()) {
     return (
       <div className={frame}>
@@ -1154,8 +1174,6 @@ function BoundOwnDraftsPage({
     );
   }
 
-  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
-  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
   const choices = datedChoices(rows, locale, (entry) => ({
     id: entry.id,
     title: draftTitle(entry, locale),
@@ -1495,7 +1513,12 @@ function BoundOwnDraftsPage({
     );
   }
 
-  const first = rows.find((entry) => admittedOwnDraftAction(entry, identity.accountId, 'resume'));
+  const seek =
+    inventory?.state === 'ready' &&
+    !!inventory.query.trim() &&
+    !rows.length &&
+    (inventory.searchOrigin !== undefined || inventory.page.next !== null);
+  const start = inventory?.searchOrigin ?? coordinates;
   return (
     <div className={frame} aria-busy={Boolean(!page || operation)}>
       <header className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8">
@@ -1533,13 +1556,22 @@ function BoundOwnDraftsPage({
               if (!current()) return;
               setPageState((previous) =>
                 previous && 'index' in previous && previous.index === inventory.index
-                  ? { ...previous, query }
+                  ? {
+                      ...previous,
+                      query,
+                      searchOrigin:
+                        query.trim() && coordinates.trail.page !== 1
+                          ? (previous.searchOrigin ?? firstDraftPage)
+                          : undefined,
+                    }
                   : previous,
               );
             }}
             onFirstMatch={() => {
               if (operationRef.current || !current()) return;
               if (first) document.getElementById(`${controlId}-${first.id}`)?.focus();
+              else if (seek && document.activeElement instanceof HTMLElement)
+                resultFocus.capture(document.activeElement);
             }}
           />
         ) : null}
@@ -1590,7 +1622,36 @@ function BoundOwnDraftsPage({
           {page.state === 'preparing' && !operation ? (
             <DraftPreparation locale={locale} receipt={page.index} refresh={observePreparation} />
           ) : null}
-          {page.query && rows.length === 0 ? (
+          {seek && !operation ? (
+            <FindLaterDrafts
+              key={JSON.stringify([page.coordinate, page.query])}
+              locale={locale}
+              reader={reader}
+              viewer={page.page.viewer}
+              query={page.query}
+              start={page.searchOrigin ? start.cursor : page.page.next}
+              checked={page.searchOrigin ? 0 : page.index.rows.length}
+              prior={page.searchOrigin ? start.trail.prior : [...start.trail.prior, start.cursor]}
+              current={() => current() && !operationRef.current}
+              onWithdraw={(state) => {
+                if (state === 'denied') retireCommands();
+                setPageState({ state, target: page.coordinate, movement: 'refresh', query: '' });
+              }}
+              onFound={(coordinate, metadata, index) => {
+                const path = coordinate === start.cursor ? start : moveOwnDraftCoordinates(start, 'next', coordinate);
+                coordinatesRef.current = path;
+                setCoordinates(path);
+                setPageState({
+                  state: metadata.state,
+                  coordinate,
+                  page: metadata,
+                  index,
+                  query: page.query,
+                  searchOrigin: coordinate === start.cursor ? undefined : start,
+                });
+              }}
+            />
+          ) : page.query && !rows.length && page.state === 'ready' && !operation ? (
             <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
               {m.rwdraftfind_no_match({ total: page.index.rows.length }, { locale })}
             </p>
@@ -1626,6 +1687,7 @@ function BoundOwnDraftsPage({
                           coordinates,
                           postId: entry.id,
                           query: page.query,
+                          searchOrigin: page.searchOrigin,
                         });
                     }}
                   />
@@ -1634,7 +1696,7 @@ function BoundOwnDraftsPage({
             </ol>
           ) : null}
           {operation ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}
-          {page.coordinate && page.query ? (
+          {coordinates.trail.page !== 1 && page.query ? (
             <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
               {restartLabel}
             </Button>
@@ -1643,7 +1705,7 @@ function BoundOwnDraftsPage({
             locale={locale}
             section={m.own_drafts_title({}, { locale })}
             current={page.coordinate ?? undefined}
-            offered={isOwnDraftCursor(page.page.next) ? page.page.next : null}
+            offered={!seek && isOwnDraftCursor(page.page.next) ? page.page.next : null}
             trail={coordinates.trail}
             busy={!!operation}
             onSelect={(target, movement, _trigger, keyboard) => {

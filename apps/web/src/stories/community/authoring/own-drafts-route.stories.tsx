@@ -54,7 +54,7 @@ export const Inventory: Story = {
     const list = await view.findByRole('list', { name: m.own_drafts_title() });
     await expect(view.getByText(m.rw_drafts_queue_hint())).toBeVisible();
     await expect(await view.findByRole('search', { name: m.rwdraftfind_label() })).toBeVisible();
-    await expect(view.getByText(m.rwdraftfind_scope(), { exact: false })).toBeVisible();
+    await expect(view.queryByText(m.rwdraftfind_scope())).toBeNull();
     await expect(within(list).getByRole('button', { name: m.own_drafts_inspect() })).toHaveAccessibleDescription(
       entry.title!,
     );
@@ -76,7 +76,6 @@ export const RefreshFilteredPage: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const search = { name: m.rwdraftfind_label() };
-    await userEvent.click(await view.findByRole('button', { name: visitedPageName('next') }));
     await userEvent.type(await view.findByRole('searchbox', search), 'ritual Everyday{Enter}');
     await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
     await userEvent.keyboard('{Enter}');
@@ -103,7 +102,6 @@ export const StudioRoundTrip: Story = {
   render: () => <DraftsPage prepareFixture={olderFixture} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: visitedPageName('next') }));
     const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'ritual{Enter}');
     await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());

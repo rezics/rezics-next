@@ -324,6 +324,49 @@ test('rapid activation admits one request; replacement retires a late cursor and
   }
 });
 
+test('a new private term retires a pending match without sending search text or moving the author', async () => {
+  const f = await mountOwnDrafts();
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document: f.window.document });
+  const clock = controlledReadTimers(350);
+  let finish!: (value: OwnDraftPageData) => void;
+  const requests: Parameters<OwnDraftReader['list']>[0][] = [];
+  let pending: AbortSignal | undefined;
+  const reader: OwnDraftReader = {
+    async list(request, signal) {
+      requests.push(request);
+      if (!request.cursor) return page('The nearest sunset', 'later');
+      pending = signal;
+      return new Promise<OwnDraftPageData>((resolve) => {
+        finish = resolve;
+      });
+    },
+    async resume() {
+      throw new Error('Search must not open a body');
+    },
+  };
+  try {
+    await f.render({ identity, active: true, reader });
+    const input = f.host.querySelector<HTMLInputElement>('input[type=search]')!;
+    await act(async () => user.type(input, 'distant'));
+    await clock.fireNext();
+    await act(async () => {
+      await user.clear(input);
+      await user.type(input, 'sunset');
+    });
+    expect(pending?.aborted).toBe(true);
+    await act(async () => finish(page('Distant title', null)));
+    expect(f.host.textContent).toContain('The nearest sunset');
+    expect(f.host.textContent).not.toContain('Distant title');
+    expect(f.window.document.activeElement).toBe(input);
+    expect(requests[1]).toEqual({ accountId, authnEpoch: identity.authnEpoch, cursor: 'later' });
+    expect(clock.timers.size).toBe(0);
+  } finally {
+    clock.restore();
+    await f.close();
+  }
+});
+
 test('refresh retries the same cursor and filters new metadata only for the same private visit', async () => {
   const f = await mountOwnDrafts();
   const { default: userEvent } = await import('@testing-library/user-event');

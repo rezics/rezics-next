@@ -117,18 +117,21 @@ below. The [same comparison](choices.tsx) in Studio distinguishes otherwise iden
 exact save time and a short Post reference for ties. Select an age to inspect the UTC instant.
 Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation
 time. Register the private list search in the header for an admitted inventory with rows or a retained filter.
-Use the local finder when the shell has no mounted list search. Both match words against titles and destination
-names only on the current account page. Neither reads bodies or browser copies. Queries stay out of storage,
-the address and the network. Enter focuses the first inspectable match. Escape restores the committed header
-query or clears the local finder. Inspection retains the query for the return to its opener.
+Use the local finder when the shell has no mounted list search. Match words against titles
+and destinations in this browser. Keep terms out of storage, the address and requests. A miss
+checks up to three more metadata windows after input settles. Stop, typing again, moving or
+leaving cancels pending work. Resume starts another bounded turn. A failed search retries the exact
+coordinate. Never read bodies or browser copies. Keep the current page until a match arrives.
+An edited term can reach earlier titles again from its starting coordinate. Enter focuses the
+first inspectable match only while the author has kept focus. Escape restores the committed
+header query or clears the local finder. Inspection retains the query for return to its opener.
 
-**Refresh this page** requests fresh metadata for the same cursor and keeps the predecessor path. Apply the
-committed filter to the new rows only. Keep it private to this visit through a failed read and its exact retry,
-a reload after a withdrawn selection or a return after acknowledgement. A miss keeps the term available to clear,
-names the fields and reports how many drafts were checked, even if none remain. An empty page with a predecessor
-or continuation says only that this page is empty. Keep page navigation available. Moving to another page clears
-the filter. On later pages the first-page action explicitly names both effects when a search is active. A stale
-cursor, failed viewer or epoch check, denial or retirement drops the query.
+**Refresh this page** requests fresh metadata at the same cursor and keeps the predecessor path.
+Keep the committed filter through an exact retry, a return from inspection and movement to later
+matches. A miss reports the number of drafts checked. An empty page with a predecessor or
+continuation says only that this page is empty. Keep previous and first-page navigation available
+to leave a filtered search. Stale cursors, failed viewer or epoch checks, denial and retirement
+drop the query.
 
 **Open in Studio** is a separate link and gives the current browser session one
 in-memory return to this exact history entry. Back requests fresh metadata for the same bounded
@@ -164,7 +167,7 @@ The explicit source choice focuses the selected source, Cancel returns to its ch
 the original row. An acknowledgement retires old rows and offers a fresh read without claiming a request failed.
 
 Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1366 pixels.
-In **Refresh Filtered Page**, inspect a result on a later page and return. Refresh keeps the search and Previous
+In **Refresh Filtered Page**, search across an empty page, inspect the match and return. Refresh keeps the search and Previous
 available without opening a body. Follow the Studio link by keyboard, check the selected title and body, then
 return to the metadata-only list.
 Start a thread from the Realm, choose Stay on its named return link, then use it again and leave.
