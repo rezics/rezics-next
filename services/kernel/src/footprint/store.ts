@@ -252,7 +252,7 @@ export async function deleteProvider(db: Db, owner: Owner, id: string, observedA
     route: owner.route,
     account: owner.accountId,
     id,
-    observed: new Date(observedAt),
+    observed: observedAt,
   });
   if (!row?.deletion_id) return;
   await registerTrash(db, {
