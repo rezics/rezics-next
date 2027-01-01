@@ -148,6 +148,19 @@ test('curated releases use native authorization, immutable publish, exact read a
     400,
     'invalid_request',
   );
+  const mod = { ...pkg, id: `${label}.fabric`, kind: 'minecraft-mod', title: 'Fixture Mod' };
+  const publishMod = (size: number) =>
+    fixture.send('steward', 'POST', `${collection}/${mod.id}/releases`, {
+      package: mod,
+      release: {
+        ...guide,
+        packageId: mod.id,
+        compatibility: { kind: 'minecraft-mod', gameVersion: '1.21', loader: 'fabric' },
+        artifact: { url: 'https://example.test/mod.jar', size, sha256: 'b'.repeat(64) },
+      },
+    });
+  await status(await publishMod(2 * 1024 ** 3 + 1), 400, 'invalid_request');
+  await status(await publishMod(2 * 1024 ** 3), 201);
 
   for (const mirrors of [
     [guide.artifact.url],
@@ -248,7 +261,7 @@ test('curated releases use native authorization, immutable publish, exact read a
   await status(await fixture.send('steward', 'POST', releases, body), 409, 'conflict');
 }, 120_000);
 
-test('publishes and reads an exact native game release with two verified build identities', async () => {
+test('publishes and reads an exact native game release with a build larger than 4 GiB', async () => {
   const game = { ...pkg, id: `${label}.puzzle`, kind: 'native-game', title: 'Fixture Puzzle' };
   const gameReleases = `${collection}/${game.id}/releases`;
   const release = {
@@ -269,7 +282,7 @@ test('publishes and reads an exact native game release with two verified build i
         arch: 'arm64',
         url: 'https://example.test/puzzle-windows.exe',
         mirrors: ['https://github.com/example/fixture-puzzle/releases/download/v1.0.0/puzzle-windows.exe'],
-        size: 240,
+        size: 4 * 1024 ** 3 + 1,
         sha256: 'c'.repeat(64),
       },
     ],
@@ -278,6 +291,10 @@ test('publishes and reads an exact native game release with two verified build i
   await status(await fixture.send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
   await status(await fixture.send('outsider', 'POST', gameReleases, { package: game, release }), 403, 'forbidden');
   for (const invalid of [
+    ...[0, 1.5, Number.MAX_SAFE_INTEGER + 1].map((size) => ({
+      ...release,
+      artifacts: [{ ...release.artifacts[0], size }],
+    })),
     { ...release, provenance: { ...release.provenance, repository: `${release.provenance.repository}/tree/main` } },
     { ...release, provenance: { ...release.provenance, commit: 'main' } },
     { ...release, provenance: { ...release.provenance, license: 'CC-BY-NC-4.0' } },
@@ -341,7 +358,7 @@ test('hands off the exact published build with a direct platform grant and resol
   const wrongSubjectId = await publicSubject('Other handoff fixture');
   const artifacts = [
     { platform: 'linux', arch: 'x64', size: 128, sha256: 'b'.repeat(64) },
-    { platform: 'win32', arch: 'arm64', size: 240, sha256: 'c'.repeat(64) },
+    { platform: 'win32', arch: 'arm64', size: Number.MAX_SAFE_INTEGER, sha256: 'c'.repeat(64) },
   ];
   await status(await fixture.send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
   await status(

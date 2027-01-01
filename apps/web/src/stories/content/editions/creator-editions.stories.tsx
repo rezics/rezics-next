@@ -20,8 +20,7 @@ const meta = {
   id: 'pages-content-creatoreditions',
   component: CreatorEditionsExample,
   parameters: { layout: 'fullscreen' },
-  args: { state: 'editions', shell: true },
-  argTypes: { shell: { control: false } },
+  args: { state: 'editions' },
 } satisfies Meta<typeof CreatorEditionsExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;

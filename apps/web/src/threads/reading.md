@@ -154,7 +154,7 @@ Sections and a single Return beside References while reading. Each jump replaces
 The row stays within the article and clears the shell header. A missing target reports unavailability and
 focuses the reader. Inline About previews three sections and returns from the heading to the selected row.
 Use `interfaces-community-post-sections--outline-journey` to browse the post, or
-`patterns-community-thread-reading--long-document` for the same document with replies.
+`pages-community-thread-reading--long-document` for the same document with replies.
 
 Sections and References save window and nested scroll offsets plus the last reading focus on opening. Return
 restores those offsets and focus. If an originally visible element now has no fragment inside the viewport and

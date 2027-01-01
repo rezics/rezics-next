@@ -54,6 +54,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
 }
 
 test.each([
+  'patches/storybook.patch',
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
   'fixtures/storybook/images.ts',
@@ -94,6 +95,9 @@ test.each([
       const file = join(directory, path);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, 'original');
+    }
+    if (input === 'patches/storybook.patch') {
+      await writeFile(join(directory, 'package.json'), JSON.stringify({ patchedDependencies: { 'storybook@1': input } }));
     }
     const owner = join(directory, 'docs/owner.md');
     const topic = join(directory, 'docs/journeys/reading.md');
@@ -372,8 +376,30 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     truncateSync(asset, 25 * 1024 * 1024 + 1);
     expect(() => checkStorybookSite(output, directory)).toThrow('large.js');
     rmSync(asset);
+    const shard = join(output, 'library/services/core/story-docs/sample.json');
+    const data = JSON.parse(readFileSync(shard, 'utf8'));
+    data.components.sample.stories = { 'sample--other': {} };
+    writeFileSync(shard, JSON.stringify(data));
+    expect(() => checkStorybookSite(output, directory)).toThrow('sample--one');
+    writeFileSync(shard, JSON.stringify({ components: {} }));
+    expect(() => checkStorybookSite(output, directory)).toThrow('Unresolved Storybook reference');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('cached catalogues resolve visible links in workspace guides, child MDX and Hub shortcuts', () => {
+  const { directory } = temporaryStore();
+  const source = join(directory, 'raw');
+  const output = join(directory, 'public');
+  try {
+    for (const id of catalogues) writeCatalogue(join(source, id));
+    stageStorybookSite(source, output);
     // A docs-only edit can reuse a good artifact but point readers at a hidden child story.
-    const guide = join(directory, 'docs', 'example.md');
+    const guide = join(directory, 'apps/web/docs/example.md');
+    const hub = join(directory, 'apps/developer-hub/src/index.html');
+    const overview = join(directory, 'packages/ui/src/stories/overview.mdx');
+    for (const file of [guide, hub, overview]) mkdirSync(dirname(file), { recursive: true });
     const link = '[Open the example](https://storybook.rezics.dev/?path=/story/ui_sample--one)';
     writeFileSync(guide, link);
     expect(() => checkStorybookSite(output, directory)).toThrow('example.md:1');
@@ -387,13 +413,15 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     writeFileSync(guide, link.replace('/?path=/story/ui_', '/ui/?path=/story/'));
     checkStorybookSite(output, directory);
 
-    const shard = join(output, 'library/services/core/story-docs/sample.json');
-    const data = JSON.parse(readFileSync(shard, 'utf8'));
-    data.components.sample.stories = { 'sample--other': {} };
-    writeFileSync(shard, JSON.stringify(data));
-    expect(() => checkStorybookSite(output, directory)).toThrow('sample--one');
-    writeFileSync(shard, JSON.stringify({ components: {} }));
-    expect(() => checkStorybookSite(output, directory)).toThrow('Unresolved Storybook reference');
+    // A child overview resolves a local ID, while the Hub opens the composed manager.
+    writeFileSync(overview, '<a href="./?path=/story/sample--one">Example</a>');
+    writeFileSync(hub, '<a href="{{storybook}}/?path=/story/ui_sample--one">Example</a>');
+    checkStorybookSite(output, directory);
+    writeFileSync(hub, '<a href="{{storybook}}/?path=/story/sample--one">Example</a>');
+    expect(() => checkStorybookSite(output, directory)).toThrow('index.html:1');
+    rmSync(hub);
+    writeFileSync(overview, '[Example](?path=/story/sample--missing)');
+    expect(() => checkStorybookSite(output, directory)).toThrow('overview.mdx:1');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -159,9 +159,7 @@ a same-origin manager, tab storage and a Navigation API entry key.
 
 For example, **Explore by task → Review corrections** opens a language selection across pages or a
 comparison of two sources for the same title. Leave the choice to the reviewer. Keep scripted acceptance
-in a separate regression. The [link resolver](story-link-redirect.js) sends earlier comparison links to
-Subject Candidate Review. It restores the language of older editorial reader, Library selection, game,
-manga, presentation and managed account links unless the URL already specifies a locale.
+in a separate regression.
 In Library → Entries → Selection Review, use the locale toolbar for the same five works. Status Unavailable
 keeps its own example because the reader cannot change the selection's status there.
 
@@ -177,8 +175,8 @@ in the composed **UI Library**. `Overview` links to representative pages and the
 
 [Account Web](../../auth/development.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
 security, connected applications, organizations, managed accounts and account lifecycle pages served by Auth.
-Web keeps its own account menu, settings, inbox and site navigation. Older Web manager and canvas links for
-the moved groups still open the matching Account Web story. Use the composed ID for new Web manager links.
+Web keeps its own account menu, settings, inbox and site navigation. Use the `account_` prefix
+in the composed manager and the local story ID in Account Web and its preview.
 
 ### Shared interfaces across hosts
 
@@ -258,8 +256,8 @@ Organize a full page around its reader or editor task. A Zone catalogue may cont
 catalogue to the Zone and its reusable configured list to Lists. Give the public Collection directory to Discover, Collection reading to Lists and
 the signed-in collection workspace to Library. Start Lists with Collection Visit, where a reader can follow
 a work and return to the list. Collection Page compares visitor and owner views. Start Library collections
-with a populated directory and keep Collection Editor beside it. Export checks and pin-count permutations
-keep their direct URLs outside the sidebar. A catalogue correction belongs with Catalogue,
+with a populated directory and keep Collection Editor beside it. Keep export checks and pin-count permutations
+in the regression suite. A catalogue correction belongs with Catalogue,
 the affected book belongs with Book and a generic Subject reference belongs with Subjects. Link journeys across
 these areas.
 
@@ -276,8 +274,8 @@ scope. Group a Search hit and its evidence in one list item. Directory cards sta
 Zone both use the Web-specific adapter.
 
 Use tags for filters across folders, such as `interaction`. Record fixture provenance and gates in story guidance.
-A retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
-route in the normal sidebar. See the [catalogue research](../../../docs/research/engineering/storybook-directory.md).
+Reserve `!dev` for regression cases with distinct behavior. Link readers to a visible example and
+point maintainers to the source for the interaction check. See the [catalogue research](../../../docs/research/engineering/storybook-directory.md).
 [Storybook naming](https://storybook.js.org/docs/11/writing-stories/naming-components-and-hierarchy),
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
 
@@ -351,8 +349,6 @@ Start with [Studio mail in Vault](http://127.0.0.1:6009/?path=/story/everyday--s
 or [the same login in Web](http://127.0.0.1:6006/?path=/story/vault_everyday--studio-accounts).
 The Web manager prefixes the stable ID with `vault_`. Use the visible path **Items → Logins → Studio mail login**
 when directing a reviewer. The Vault guide opens standalone examples in new tabs.
-[Vault bookmark redirects](../../vault/.storybook/story-link-redirect.js) cover the split item, backup and
-setup stories in both managers and standalone canvases.
 
 - **Items** includes logins, saved recovery codes, folders and trash.
 - **Authenticator** separates rotating codes across vaults from a login’s linked account.
@@ -363,8 +359,8 @@ setup stories in both managers and standalone canvases.
 
 Use the words someone can see or act on in the product. Put the distinction early in the story name because
 search shortens long breadcrumbs. When the same task has several examples, distinguish the page, the part
-and the outcome. Keep the component name in its title for API lookup. Change the display name with CSF
-`name` and keep the export that supplies the URL.
+and the outcome. Keep the component name in its title for API lookup. Use CSF `name`
+for the display label and a descriptive export for the outcome.
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
 [UI config](../../../packages/ui/.storybook/main.ts), [Library config](../../library/.storybook/main.ts),
@@ -372,16 +368,12 @@ Set literal CSF `title` values and keep the sidebar order in `storySorts` in the
 [REZICS Browser config](../../browser-extension/.storybook/main.ts).
 All six catalogues alphabetize titles within their ordered sections. Web uses export order within a title
 unless the second sorter names starting examples for that title. Keep those labels in sync with CSF
-`name` and check the first visible story after a rename. Set the explicit CSF `id` when a continuing
-story moves to a different title. When splitting a file across components, keep the old prefix with
-one owner. Route moved bookmarks through the [link resolver](story-link-redirect.js). Reusing a
-component ID across files causes the manifest to publish only one file's description and props.
-Keep the original IDs for Studio’s chapter selection and whole-book preparation examples. Their
-historical size suffixes share one responsive story per outcome. Use the toolbar to change width.
-[Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
-[Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
+`name` and check the first visible story after a rename. Give each component ID one file so the
+manifest includes all its descriptions and props. Use the toolbar for width, theme and locale.
+[Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts).
 
-Update current documentation links and affected [smoke selectors](../scripts/storybook-smoke.ts).
+Follow the [catalogue link policy](../../../docs/development/storybook.md#catalogue-and-ownership).
+Update affected [smoke selectors](../scripts/storybook-smoke.ts) alongside the stories.
 Use the [catalogue checks](../tests/storybook-catalogue.test.ts) to verify the new paths in the built indexes,
 browse from Overview, search by a public name and open the representative canvases.
 

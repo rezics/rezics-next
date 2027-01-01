@@ -200,7 +200,7 @@ export type Launcher = LauncherApi & {
     revision: string,
     control?: PackageInstallControl,
   ): Promise<Instance>;
-  repairOpenSourceGame(instanceId: string, signal?: AbortSignal, beginCommit?: () => void): Promise<Instance>;
+  repairOpenSourceGame(instanceId: string, control?: PackageInstallControl): Promise<Instance>;
   createSnapshot(
     instanceId: string,
     label?: string,
@@ -2270,6 +2270,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
     readInstalledOpenSourceRelease: (id, cursor) => openSource.readInstalledRelease(id, cursor),
     reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
+    listOpenSourceDownloads: (cursor) => instances.gameDownloads.list(cursor),
+    discardOpenSourceDownload: (key, revision) => instances.gameDownloads.discard(key, revision),
     resolveReleaseActivation: (activation) => openSource.resolveActivation(activation),
     installReleaseActivation: (activation, revision, control) =>
       openSource.install(
@@ -2283,11 +2285,15 @@ export function createLauncher(options: LauncherOptions): Launcher {
       await options.openExternal(`${repository}/commit/${commit}`);
     },
     installOpenSourceRelease: (review, control) => openSource.install(review, control),
-    repairOpenSourceGame(id, signal?: AbortSignal, beginCommit?: () => void) {
-      return locks.run(instanceLock(id), async () => {
-        closed(id);
-        return openSource.repair(await instances.find(id), signal, beginCommit);
-      });
+    repairOpenSourceGame(id, control?: PackageInstallControl) {
+      return locks.run(
+        instanceLock(id),
+        async () => {
+          closed(id);
+          return openSource.repair(await instances.find(id), control);
+        },
+        control?.signal,
+      );
     },
     portableMinecraftMods: (id, signal) =>
       withInstanceMods(

@@ -32,8 +32,14 @@ to return to the list.
    to include that entry in your opening. A filter alone leaves your writing unchanged.
 3. Add a title and write the opening Post. In the [Blocks editor](../applications/editor.md),
    type `[[` to link a Subject in the text or `@` to mention an account. Check any spoilers
-   and publish. For unfinished writing, check **Drafts**. If both a browser copy and a
-   saved account draft exist, compare them before choosing one to edit.
+   and publish. Check **Drafts** for work saved to your account. If both a browser copy
+   and an account draft exist, compare them before choosing one to edit.
+
+Unsent posts and replies resume automatically in the same browser. Use the same account,
+destination, Subjects and reply target. This browser keeps the title and text. Polls, ratings
+and files need separate attention. People sharing your browser profile could read these drafts.
+Turn off automatic saving and recovery under **Settings → Privacy → Local drafts** to keep
+future edits out of local storage. Existing copies remain until you clear or send them.
 
 The starting Subject and the additional Subjects selected on the opening can place the thread in
 [Linked subjects](realms.md#find-a-discussion-by-subject). A link in the text or a reply cannot

@@ -82,7 +82,7 @@ import { forCloudAccount } from '../shared/cloud';
 import { LibraryMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './library-mode';
 import { OverlayControls, OverlayPreferencePanel, useOverlayStatus } from './overlay-controls';
 import { LinkFailure, SessionLinks } from './session-links';
-import { InstallHandoff } from './package-install-review';
+import { InstallHandoff, OpenTaskHub } from './package-install-review';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
 import { RezicsShelf } from './rezics-shelf';
@@ -547,7 +547,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
     flushSync(() => setRailOpen(true));
     document.getElementById('active-game')?.focus();
   }
-  return (
+  const desktop = (
     <div className="desktop" data-rail-open={railOpen}>
       <header className="launcher-top">
         <Button
@@ -847,7 +847,9 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
           <CollectionPage library={library} />
         ) : view.type === 'downloads' ? (
           <>
-            <h1>Task Hub</h1>
+            <h1 id="task-hub-heading" tabIndex={-1}>
+              Task Hub
+            </h1>
             <DownloadsSurface api={api} manage={(provider) => manageView(provider, view, 'Task Hub')}>
               <MinecraftPreparationActivity
                 api={api}
@@ -1175,6 +1177,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
       <ReleaseActivation api={api} onInstalled={reloadInstances} openGame={openGame} />
     </div>
   );
+  return <OpenTaskHub.Provider value={openTasks}>{desktop}</OpenTaskHub.Provider>;
 }
 
 type GameProps = {

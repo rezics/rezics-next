@@ -2,11 +2,9 @@ import { brandAssets } from '@rezics/brand-tools/web';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig, type UserConfig } from 'vite';
-import { developmentSites } from '../../../scripts/development-sites.ts';
 import { relatedGuides } from '../../../scripts/journeys/read.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { browserChunkName } from '../scripts/browser-chunks.ts';
@@ -26,9 +24,6 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 // Keep the closed trial fixture in an opt-in local development catalogue.
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
-const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
-const accountLinks = readFileSync(new URL('../../auth/.storybook/story-link-redirect.js', import.meta.url), 'utf8');
-const vaultLinks = readFileSync(new URL('../../vault/.storybook/story-link-redirect.js', import.meta.url), 'utf8');
 const componentRefs: Record<string, { title: string; url: string }> =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -39,30 +34,17 @@ const componentRefs: Record<string, { title: string; url: string }> =
         ]),
       );
 
-const preserveStoryLinks = (head = '') => {
-  const attribute = ['library', 'account']
-    .map((id) => {
-      const url = componentRefs[id]?.url;
-      return url ? ` data-${id}="${encodeURIComponent(url)}"` : '';
-    })
-    .join('');
-  const vault = componentRefs.vault ? `<script data-prefix="vault_">${vaultLinks}</script>` : '';
-  return `${vault}<script>${accountLinks}</script><script data-handbook="${developmentSites.handbook}"${attribute}>${storyLinkScript}</script>${head}`;
-};
-
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.
 const result = spawnSync('node', ['.storybook/generate-routes.ts'], { cwd: app, stdio: 'inherit' });
 if (result.error) throw result.error;
 if (result.status !== 0) throw new Error(`Could not generate the application route tree (exit ${result.status}).`);
 
 const config: StorybookConfig = {
-  managerHead(head) {
-    const html = preserveStoryLinks(head);
-    if (testBuild) return html;
+  managerHead(head = '') {
+    if (testBuild) return head;
     const guides = JSON.stringify(relatedGuides(resolve(app, '../..'))).replaceAll('<', '\\u003c');
-    return html + `<script type="application/json" id="related-guides">${guides}</script>`;
+    return head + `<script type="application/json" id="related-guides">${guides}</script>`;
   },
-  previewHead: preserveStoryLinks,
   framework: {
     name: '@storybook/react-vite',
     options: { builder: { viteConfigPath: null } },

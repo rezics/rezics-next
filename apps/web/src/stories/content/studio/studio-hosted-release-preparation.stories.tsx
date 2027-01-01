@@ -168,7 +168,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const InterruptedThenSealed: Story = {
   name: 'Resume an interrupted release',
-  parameters: { __id: 'content-studio-private-whole-book-release--interrupted-then-sealed-desktop' },
   args: { scenario: 'interrupted' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -182,7 +181,6 @@ export const InterruptedThenSealed: Story = {
 };
 export const ExpiredStage: Story = {
   name: 'Release preparation expired',
-  parameters: { __id: 'content-studio-private-whole-book-release--expired-stage-phone' },
   args: { scenario: 'expired' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

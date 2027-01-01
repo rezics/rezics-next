@@ -134,9 +134,9 @@ Use [the Collection stories](../README.md#collection-stories) for the shared pho
 
 [Edit a populated collection](https://storybook.rezics.dev/?path=/story/patterns-collection-editor--details)
 in the same shell as the [owner’s visit](https://storybook.rezics.dev/?path=/story/pages-library-collection--signed-in).
-Save the draft to return to the changed collection. The [owner browse-route interaction](https://storybook.rezics.dev/?path=/story/patterns-collection-editor--owner-edit)
-opens through the Collection route and AppShell. The [Collection Editor stories](../src/stories/library/collections/collection-editor.stories.tsx)
-include the workbench and add-occurrence outcomes under one catalogue entry.
+Save the draft to return to the changed collection. The [Collection Editor stories](../src/stories/library/collections/collection-editor.stories.tsx)
+include the workbench and add-occurrence outcomes. The `OwnerEdit` interaction starts on the Collection route
+inside AppShell.
 
 `Lists/Collections/Collection Page` uses the live Collection components. Menu Edit, keyboard
 reorder, selection, note, Save, Cancel and shared filter opening use real play interactions. Dynamic Rule demonstrates

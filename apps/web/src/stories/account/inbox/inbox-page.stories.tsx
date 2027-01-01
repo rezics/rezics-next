@@ -63,7 +63,9 @@ async function readablePostAnchor({ canvasElement }: { canvasElement: HTMLElemen
 }
 
 async function emptyReady({ canvasElement }: { canvasElement: HTMLElement }) {
-  await within(canvasElement).findByText(m.inbox_empty());
+  const canvas = within(canvasElement);
+  await canvas.findByText(m.inbox_empty());
+  await expect(canvas.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
 }
 
 function InboxStory({ fixture }: { fixture: string }) {

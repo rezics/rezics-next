@@ -97,6 +97,8 @@ export const hostDesktopCommands = [
   'listPackages',
   'listReleases',
   'readInstalledOpenSourceRelease',
+  'listOpenSourceDownloads',
+  'discardOpenSourceDownload',
   'reviewOpenSourceRelease',
   'openOpenSourceCommit',
   'installOpenSourceRelease',

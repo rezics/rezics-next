@@ -7,6 +7,13 @@ and changing how sensitive material is displayed. A default cannot retroactively
 publish an existing record. The [Library](../library/README.md) owns membership
 and the interpretation of a saved view.
 
+## Local drafts
+
+Open **Settings → Privacy → Local drafts** to control automatic saving and recovery for posts, reviews and replies.
+The switch affects every tab and account using this browser profile. Other users of the same profile can read
+local storage. Switching it off keeps existing copies. [Writing recovery](../threads/writing-recovery.md#browser-only-writing-recovery)
+covers the title and body. Choose **More tools → Clear draft** in the editor to remove a draft.
+
 ## Online status and activity
 
 Open **Settings → Privacy** to manage the signed-in account's [Presence controls](../accounts/presence.tsx).

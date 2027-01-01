@@ -1,6 +1,7 @@
 'use client';
 
 // The adopted slash command groups also supply the explicit block picker. See README.md and LICENSE.
+import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandInput, CommandList } from '@rezics/ui/shadcn/command';
 import type { Editor } from '@tiptap/core';
@@ -17,7 +18,7 @@ import type { ExtensionAction } from '../../editor-extension-action.tsx';
 import type { EditorCommand } from '../../editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from '../../editor-labels.ts';
 import { Menu, dismissMenuForNavigation } from '@rezics/ui/menu';
-import { blockCommandIcons, CommandListItems, filterCommandGroups } from './command-list.tsx';
+import { commandIcons, CommandListItems, filterCommandGroups } from './command-list.tsx';
 import { productControlLabels } from './control-labels.ts';
 import { observeCommandActiveDescendants } from '../../editor-command-aria.ts';
 
@@ -29,6 +30,7 @@ interface BlockMenuProps {
   commands: readonly EditorCommand[];
   extensions?: readonly ExtensionAction[];
   insertion?: boolean;
+  formatting?: { canUndo: boolean; canRedo: boolean } | undefined;
   selectedBlock?: string | undefined;
   isCurrent: () => boolean;
   onSelect: (command: EditorCommand) => void;
@@ -42,6 +44,7 @@ function BlockMenuContent({
   commands,
   extensions = [],
   insertion,
+  formatting,
   selectedBlock,
   isCurrent,
   onSelect,
@@ -54,10 +57,10 @@ function BlockMenuContent({
   latestOpenChange.current = onOpenChange;
   const current = useRef(isCurrent);
   current.current = isCurrent;
-  const choices = filterCommandGroups(commands, labels, query).flatMap((group) => group.commands);
+  const buttons = insertion || Boolean(formatting);
   useLayoutEffect(() => {
     const host = root.current;
-    const stopObserving = host && !insertion ? observeCommandActiveDescendants(host) : undefined;
+    const stopObserving = host && !buttons ? observeCommandActiveDescendants(host) : undefined;
     latestOpenChange.current?.(true);
     return () => {
       stopObserving?.();
@@ -71,7 +74,7 @@ function BlockMenuContent({
             editor.view.focus();
         });
     };
-  }, [editor, insertion]);
+  }, [editor, buttons]);
 
   function select(command: EditorCommand | ExtensionAction) {
     if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return;
@@ -81,26 +84,36 @@ function BlockMenuContent({
     else onSelect(command);
   }
 
-  // Keep the keyboard closed until an insertion needs text.
-  if (insertion)
+  // Touch formatting and insertion must not summon a keyboard for a search field.
+  if (buttons)
     return (
-      <div ref={root} className="grid w-60 max-w-full gap-0.5">
+      <div ref={root} className={cn('grid max-w-full gap-0.5', formatting ? 'w-80 grid-cols-2' : 'w-60')}>
         {commands.map((command) => {
-          const Icon = blockCommandIcons[command.id as keyof typeof blockCommandIcons];
+          const Icon = commandIcons[command.id as keyof typeof commandIcons];
           return (
             <Button
               key={command.id}
               type="button"
               variant="ghost"
-              className="h-auto min-h-10 min-w-0 justify-start text-start whitespace-normal pointer-coarse:min-h-11"
+              aria-pressed={
+                formatting && command.active
+                  ? command.node
+                    ? selectedBlock === command.id
+                    : command.active(editor)
+                  : undefined
+              }
+              disabled={
+                (command.id === 'undo' && !formatting?.canUndo) || (command.id === 'redo' && !formatting?.canRedo)
+              }
+              className="h-auto min-h-11 min-w-0 justify-start px-2 text-start whitespace-normal aria-pressed:bg-muted"
               onClick={() => select(command)}
             >
               {Icon ? <Icon aria-hidden="true" /> : null}
-              {editorCommandLabel(labels, command.label)}
+              <span className="min-w-0 wrap-anywhere">{editorCommandLabel(labels, command.label)}</span>
             </Button>
           );
         })}
-        {extensions.length && commands.length ? <hr className="my-1" /> : null}
+        {extensions.length && commands.length ? <hr className="col-span-full my-1" /> : null}
         {extensions.map((action) => (
           <Button
             key={action.id}
@@ -111,7 +124,7 @@ function BlockMenuContent({
             onClick={() => select(action)}
           >
             <action.icon aria-hidden />
-            {action.label}
+            <span className="min-w-0 wrap-anywhere">{action.label}</span>
             {action.hint && (
               <span aria-hidden className="ms-auto text-xs text-muted-foreground">
                 {action.hint}
@@ -122,6 +135,7 @@ function BlockMenuContent({
       </div>
     );
 
+  const choices = filterCommandGroups(commands, labels, query).flatMap((group) => group.commands);
   return (
     <Command
       ref={root}
@@ -141,12 +155,7 @@ function BlockMenuContent({
       />
       <CommandList label={title}>
         {choices.length ? (
-          <CommandListItems
-            commands={choices}
-            labels={labels}
-            selectedBlock={selectedBlock}
-            onSelect={select}
-          />
+          <CommandListItems commands={choices} labels={labels} selectedBlock={selectedBlock} onSelect={select} />
         ) : (
           <p className="p-3 text-sm text-muted-foreground">{labels.slashEmpty}</p>
         )}

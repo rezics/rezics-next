@@ -188,16 +188,20 @@ selection from the command being submitted, including a locked retry. Never echo
 Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.
 
-With writing present, offer a one-time browser copy for the new place before guarded navigation.
-Explain shared-browser exposure and what stays behind before saving. Copy only the title and supported
+Group the review title, body and shared bottom toolbar inside one boundary. Keep the field labels available
+to assistive technology. The work title can guide the first sentence. Put optional choices below the editor.
+Use the [shared editor](../../../../docs/capabilities/creation/editor.md) to fit controls to the available width.
+
+With local drafts enabled, offer a one-time browser copy for the new place before guarded navigation.
+Explain what stays behind before saving. Copy only the title and supported
 document of an unsent review by the same account about the same work. Refuse attachment loss, an
 unresolved submission, an existing destination copy or a full store. The writer can still continue
-without copying. Keep the original browser copy and any saving preference scoped to the original place.
+without copying. The original browser copy belongs to its place. The preference applies to this browser.
 Never transfer theme choices, rating citations, posting authority or submission keys. Recheck admission
-on arrival, show any browser preview before the fields, and wait for Restore. Keep the original reading
-return address across the change.
+on arrival and [resume the matching copy](writing-recovery.md#browser-only-writing-recovery)
+in an empty editor. Keep the original reading return address across the change.
 
-[ReviewRating](./review-rating.tsx) lets the author save a ten-point rating above the title without leaving the
+[ReviewRating](./review-rating.tsx) lets the author save a ten-point rating below the editor without leaving the
 [editor](../stories/book/works/review-composer.stories.tsx). Offer the editor only when the existing
 Subject read identifies an exact [work target](../../../../services/kernel/src/rating/docs/votes.md#target-types).
 A missing type or a different grain leaves the review writer and independently admitted citations available.
@@ -206,7 +210,7 @@ Only **Show in review** includes the confirmed answer and its revision. Before s
 can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.
 
-[Review themes](./review-theme-picker.tsx) and **Other ratings** share the row above the title.
+[Review themes](./review-theme-picker.tsx) and **Other ratings** share the row below the editor.
 Theme search opens beside its button or in a phone sheet. The button shows the chosen names.
 Authors can inspect and change their choices in **Edit** after publication.
 The work's list shows [theme counts](../../../../docs/capabilities/catalogue/community.md#review-themes).

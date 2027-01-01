@@ -1,5 +1,4 @@
 import { brandAssets } from '@rezics/brand-tools/web';
-import { readFileSync } from 'node:fs';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'node:path';
@@ -11,13 +10,8 @@ import { accountAliases } from './aliases.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
 
-const accountLinks = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
-const preserveStoryLinks = (head = '') => `<script>${accountLinks}</script>${head}`;
-
 const config: StorybookConfig = {
   // Stories mount their own routes. Keep the production Worker and Start server out of the preview.
-  managerHead: preserveStoryLinks,
-  previewHead: preserveStoryLinks,
   framework: { name: '@storybook/react-vite', options: { builder: { viteConfigPath: null } } },
   stories: ['../src/**/*.stories.tsx', '../src/**/*.mdx'],
   storySorts: [

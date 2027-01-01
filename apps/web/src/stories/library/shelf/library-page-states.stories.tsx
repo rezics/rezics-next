@@ -538,9 +538,6 @@ export const ContinuePresent: Story = {
   },
 };
 
-// Preserve the previous permalink without running the same interaction twice.
-export const ContinueAbsent: Story = { render: () => render('empty', 0), tags: ['!dev'] };
-
 export const LongContent: Story = {
   render: () => render('long'),
   play: async (context) => {

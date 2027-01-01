@@ -83,15 +83,9 @@ current-state refresh; a failed refresh keeps content hidden. Late responses fro
 - **Acceptance:** `tests/moderation-decision.test.ts` retains the original cases and adds the named receipt/appeal
   outcome, unavailable-byte/final-denial race and denial/conflict/uncertain-confirmation cases.
 
-Review the same IDs with the existing phone390/desktop1280 and light/dark globals:
-
-- `pages-community-moderation-decision--open`, `--pending`, `--reversed-unavailable`, `--upheld`, `--available`,
-  `--expired`, `--native-denied`, `--conflict`, `--uncertain-retry`
-- `patterns-moderation-decision--open`, `--pending`, `--reversed-unavailable`, `--upheld`, `--available`,
-  `--expired`, `--native-denied`, `--conflict`, `--uncertain-retry`
-
-Pages compose the served `DecisionPageView` in the actual AppShell; Patterns use that same component without the
-shell. Focused plays cover the single main, current outcome, hidden target, confirmed pending receipt, retained draft,
+Open [Recipient Decision](https://storybook.rezics.dev/?path=/story/pages-community-moderation-decision--open)
+to review the served `DecisionPageView` in AppShell. Compare Pending, Reversed, Upheld and Expired.
+Focused plays cover the single main, current outcome, hidden target, confirmed pending receipt, retained draft,
 terminal refusal and exact lost-response retry. Constructed native DTO fixtures establish presentation only. Review at
 390 and 1280 pixels in light and dark. English messages use the configured base-locale fallback pending localization review.
 

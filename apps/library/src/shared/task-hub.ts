@@ -33,6 +33,9 @@ export interface LocalTask {
   instanceId?: string;
   state: TaskState;
   updatedAt: number;
+  /** Active transfers only. Never retained in history. */
+  liveTitle?: string;
+  livePhase?: 'downloading' | 'verifying';
   progress?: { completed: number; total: number };
 }
 
@@ -50,7 +53,13 @@ export function retryableRepair(task: LocalTask, tasks: LocalTask[]) {
   );
 }
 
-export type TaskSnapshot = { revision: number; persistent: boolean; tasks: LocalTask[] };
+export type TaskSnapshot = {
+  revision: number;
+  /** Recheck saved files on transfer boundaries and remote discard, never on each byte update. */
+  gameDownloadsRevision: number;
+  persistent: boolean;
+  tasks: LocalTask[];
+};
 export interface TaskHubApi {
   readTasks(): Promise<TaskSnapshot>;
   cancelTask(id: string): Promise<boolean>;

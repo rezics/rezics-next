@@ -101,8 +101,13 @@ export async function createLibraryHost({
     let imports = Promise.resolve();
     const preparationStarts = new Set<Promise<unknown>>();
     let quitPending = false;
-    const stopAutomation = automation && (await listenForAutomation(dataDir, automate));
     const tasks = new TaskHub(dataDir);
+    const stopAutomation =
+      automation &&
+      (await listenForAutomation(dataDir, automate).catch(async (error: unknown) => {
+        await tasks.close();
+        throw error;
+      }));
     let closing: Promise<void> | undefined;
     return {
       core,
@@ -125,7 +130,7 @@ export async function createLibraryHost({
         );
       }
       let work = runAutomation(
-        { core, overlay, library, importVisualNovels, requestTerminalQuit, quitPending },
+        { core, overlay, library, tasks, importVisualNovels, requestTerminalQuit, quitPending },
         request,
         signal,
       );

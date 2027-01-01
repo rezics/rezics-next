@@ -101,7 +101,7 @@ function PilotThread() {
   const [call] = useState(() => authorExample());
   return (
     <InteractiveClient.Provider value={call}>
-      <ThreadReadingPreview state="interactive" shell />
+      <ThreadReadingPreview state="interactive" />
     </InteractiveClient.Provider>
   );
 }

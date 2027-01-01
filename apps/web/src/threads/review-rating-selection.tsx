@@ -105,7 +105,7 @@ export function ReviewRatingSelection(props: Props) {
       data-slot={props.published ? 'review-citation-edit' : undefined}
       className={props.standard ? 'min-w-0 space-y-1' : 'mb-4 min-w-0 space-y-2'}
     >
-      <legend className="text-sm font-medium">
+      <legend className={props.standard && !props.published ? 'sr-only' : 'text-sm font-medium'}>
         {props.standard ? m.review_rating_optional() : m.review_rating_draft()}
       </legend>
       {props.published && (props.value.length > 0 || props.published.length > 0) ? (

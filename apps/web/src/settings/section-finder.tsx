@@ -81,6 +81,8 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
       ];
     case 'privacy':
       return [
+        m.thread_draft_heading(),
+        m.thread_draft_autosave(),
         ...(scope.presence
           ? [
               m.presence_privacy(),

@@ -125,6 +125,32 @@
   }
 }
 
+/* The review frame owns the title, writing surface and bottom tools as one field. */
+.review-writing-frame {
+  --review-body-height: clamp(10rem, 30svh, 19rem);
+  --review-gutter: 1rem;
+}
+
+.review-writing-frame #thread-title {
+  font-size: clamp(1.3125rem, 3vw, 1.5rem);
+}
+
+.review-writing-frame .thread-opening-fallback {
+  min-height: calc(var(--review-body-height) + 3rem);
+}
+
+.review-writing-frame .thread-opening-editor > [data-editor-surface] .ProseMirror {
+  min-height: var(--review-body-height);
+  padding: 1rem var(--review-gutter);
+}
+
+@media (width >= 40rem) {
+  .review-writing-frame {
+    --review-body-height: clamp(14rem, 31svh, 24rem);
+    --review-gutter: 1.25rem;
+  }
+}
+
 /* Apply the saved desktop rail before the shared document hydrates. */
 @media (min-width: 768px) {
   html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-slot='sidebar-gap'] {

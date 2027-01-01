@@ -214,7 +214,6 @@ export const GamebookAcrossPages: Story = {
 };
 export const TwoPagesThenFreeze: Story = {
   name: 'Confirm chapters across pages',
-  parameters: { __id: 'content-studio-private-selected-book-release--two-pages-then-freeze-desktop' },
   args: { scenario: 'two-pages' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -240,7 +239,6 @@ export const TwoPagesThenFreeze: Story = {
 };
 export const LostBatchThenFreeze: Story = {
   name: 'Retry an interrupted selection',
-  parameters: { __id: 'content-studio-private-selected-book-release--lost-batch-then-freeze-phone' },
   args: { scenario: 'lost-batch' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

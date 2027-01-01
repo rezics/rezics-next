@@ -1,3 +1,4 @@
+import { formatSize } from './file-size';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
@@ -18,7 +19,7 @@ import {
 } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
-import { formatSize, RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
+import { RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
 
 function details(save: StoredSave) {
   const scope = save.worldId

@@ -164,7 +164,7 @@ test('public activity alone protects departure and points back to the right part
   const original = profileStoryValues();
   const editor = new ProfileEditor(createProfileStoryIO('lost'), original);
   const navigation = new SettingsNavigationDrafts();
-  const sections = settingsSections({ notifications: true, collections: true, verification: true });
+  const sections = settingsSections({ notifications: true, verification: true });
   const destinations = () => settingsSectionsForReview(sections, 'search', navigation.kinds()).map(({ id }) => id);
   navigation.register({
     kind: 'public-activity',
@@ -434,7 +434,7 @@ test('all Settings kinds share one destination decision; Leave settles once and 
   ] as const;
   const removes = kinds.map((kind) => navigation.register({ kind, needsDecision: () => true }));
   expect([...navigation.kinds()]).toEqual([...kinds]);
-  const available = settingsSections({ notifications: true, collections: true, verification: true });
+  const available = settingsSections({ notifications: true, verification: true });
   expect(settingsSectionsForReview(available, 'account', navigation.kinds()).map(({ id }) => id)).toEqual([
     'reading',
     'shelf',
@@ -447,7 +447,6 @@ test('all Settings kinds share one destination decision; Leave settles once and 
   ]);
   const limited = settingsSections({
     notifications: false,
-    collections: false,
     verification: false,
     readingState: 'closed',
   });
@@ -455,6 +454,7 @@ test('all Settings kinds share one destination decision; Leave settles once and 
     'watches',
     'profile',
     'public-activity',
+    'privacy',
   ]);
   expect(navigation.block('/settings', '/settings')).toBe(false);
   let completions = 0;

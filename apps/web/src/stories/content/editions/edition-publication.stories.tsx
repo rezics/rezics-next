@@ -21,8 +21,7 @@ const meta = {
   id: 'pages-content-editionpublication',
   component: EditionPublicationExample,
   parameters: { layout: 'fullscreen' },
-  args: { state: 'selection', shell: true },
-  argTypes: { shell: { control: false } },
+  args: { state: 'selection' },
 } satisfies Meta<typeof EditionPublicationExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;

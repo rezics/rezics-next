@@ -96,13 +96,13 @@ Keep the language and licence with the selected draft. Show reference groups onl
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside
 the recovery action when a save or publish outcome is uncertain.
 
-A new discussion, question or review can opt into the existing [browser recovery](../writing-recovery.md#browser-only-writing-recovery).
+New discussions, questions and reviews default to automatic [browser recovery](../writing-recovery.md#browser-only-writing-recovery).
 Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct
 additional Subject IDs. New publications have a separate identity from a selected native draft or reply. The
 existing 16-slot store and byte limits apply. More references leave the editor and export available without
 browser saving. Recovery covers the title and body. Recreate polls, citations and attachments separately.
-A change from another tab retires local recovery. Retry reads the exact current context again and leaves the
-live editor intact. An unfinished poll and a pending or failed snapshot still require the departure decision.
+A competing revision in another tab pauses saving. Retry reads the exact current context and keeps the live
+editor intact. An unfinished poll or a snapshot that cannot be validated still requires the departure decision.
 A pending or unknown submission locks the original options while preserving access to the exact retry. Only
 the native command can publish.
 

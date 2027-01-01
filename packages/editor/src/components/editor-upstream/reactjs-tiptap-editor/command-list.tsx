@@ -3,7 +3,11 @@
 // Adapted from SlashCommandNodeView.tsx and renderCommandListDefault.ts at the revision in README.md (MIT).
 import { CommandGroup, CommandItem } from '@rezics/ui/shadcn/command';
 import {
+  Bold,
+  Code,
   Code2,
+  Eraser,
+  EyeOff,
   Heading1,
   Heading2,
   Heading3,
@@ -11,20 +15,27 @@ import {
   Heading5,
   Heading6,
   ImageUp,
+  Italic,
   Link,
   List,
   ListOrdered,
   ListTodo,
   Minus,
   Pilcrow,
+  Quote,
+  Redo2,
+  Strikethrough,
+  Subscript,
+  Superscript,
   Table,
-  TextQuote,
+  Underline,
+  Undo2,
 } from 'lucide-react';
 import type { EditorCommand } from '../../editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from '../../editor-labels.ts';
 import { productControlLabels } from './control-labels.ts';
 
-export const blockCommandIcons = {
+export const commandIcons = {
   paragraph: Pilcrow,
   heading1: Heading1,
   heading2: Heading2,
@@ -35,12 +46,23 @@ export const blockCommandIcons = {
   bulletList: List,
   orderedList: ListOrdered,
   taskList: ListTodo,
-  blockquote: TextQuote,
+  blockquote: Quote,
   codeBlock: Code2,
   image: ImageUp,
   table: Table,
   horizontalRule: Minus,
   link: Link,
+  bold: Bold,
+  italic: Italic,
+  underline: Underline,
+  strike: Strikethrough,
+  superscript: Superscript,
+  subscript: Subscript,
+  spoiler: EyeOff,
+  code: Code,
+  clearFormatting: Eraser,
+  undo: Undo2,
+  redo: Redo2,
 };
 const insertIds = new Set(['image', 'table', 'horizontalRule', 'link']);
 
@@ -81,7 +103,7 @@ export function CommandListItems({
   return commandGroups(commands).map((group) => (
     <CommandGroup key={group.name} heading={labels[group.name] ?? productControlLabels[group.name]}>
       {group.commands.map((command) => {
-        const Icon = blockCommandIcons[command.id as keyof typeof blockCommandIcons];
+        const Icon = commandIcons[command.id as keyof typeof commandIcons];
         return (
           <CommandItem
             key={command.id}

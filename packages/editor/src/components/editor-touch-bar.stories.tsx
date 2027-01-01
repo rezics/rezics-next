@@ -17,10 +17,12 @@ function demo(
     labels?: Partial<RichTextEditorLabels>;
     value?: string;
     historyControls?: boolean;
+    embedded?: boolean;
   } = {},
 ) {
   const initial = fromPlainText(options.value ?? 'Touch formatting', profile);
   const latest = { current: initial };
+  const flush = { current: null as (() => boolean) | null };
 
   function Demo() {
     const [value, setValue] = useState(initial);
@@ -46,6 +48,10 @@ function demo(
             <RichTextEditor
               value={value}
               label="Post"
+              flushSnapshotRef={flush}
+              {...(options.embedded
+                ? { toolbarPlacement: 'bottom', preset: 'writing', className: 'rounded-lg border' }
+                : {})}
               readOnly={mode === 'Read only'}
               onKeyDown={(event) => {
                 if (mode === 'Outer shortcut') event.preventDefault();
@@ -64,7 +70,7 @@ function demo(
     );
   }
 
-  return { Demo, latest };
+  return { Demo, latest, flush };
 }
 
 async function selectText(canvasElement: HTMLElement) {
@@ -98,7 +104,7 @@ const meta = {
   parameters: { layout: 'padded' },
   decorators: [
     (Story) => (
-      <div className="mx-auto max-w-2xl bg-background p-8 text-foreground sm:p-16">
+      <div className="mx-auto max-w-3xl bg-background text-foreground">
         <Story />
       </div>
     ),
@@ -108,12 +114,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const format = demo('blocks', { toolbar: 'always' });
-const keepsFocus = demo('blocks', { toolbar: 'always' });
+const keepsFocus = demo('blocks', { toolbar: 'always', embedded: true });
+const embedded = demo('blocks', {
+  embedded: true,
+  value: 'What I remember most is the dinner. By the time the youngest guest arrives, everyone has changed seats.',
+});
 const blocks = demo('blocks', { toolbar: 'always' });
 const history = demo('blocks', { toolbar: 'always', value: '', historyControls: true });
 const keyboard = demo('blocks', { toolbar: 'always' });
 const profiles = demo('text', { toolbar: 'always', upload: true });
 const finePointer = demo('blocks', { defaultToolbar: true, value: 'Selection menu still works' });
+
+export const EmbeddedWriting: Story = {
+  render: () => <embedded.Demo />,
+};
 
 export const FormatSelection: Story = {
   render: () => <format.Demo />,
@@ -136,7 +150,7 @@ export const KeepsFocus: Story = {
     docs: {
       description: {
         story:
-          'Focus the document at 320 CSS pixels. The docked row shows the block picker and all four marks before Insert and Hide keyboard. Use Alt+F10 and the arrow keys to reach the later commands, then Escape to resume editing.',
+          'Open Aa in the narrow field to find text and block formats. Focus the document to move the complete strip above the keyboard. More tools stays beside the formatting controls.',
       },
     },
   },
@@ -155,19 +169,39 @@ export const KeepsFocus: Story = {
   async play({ canvasElement }) {
     const element = await within(canvasElement).findByRole('toolbar', { name: 'Formatting toolbar' });
     const toolbar = within(element);
-    const undo = toolbar.getByRole('button', { name: 'Undo' });
-    const italic = toolbar.getByRole('button', { name: 'Italic' });
-    const insert = toolbar.getByRole('button', { name: 'Insert' });
-    const bounds = element.getBoundingClientRect();
-    expect(italic.getBoundingClientRect().top).toBeCloseTo(undo.getBoundingClientRect().top, 0);
-    expect(insert.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
-    expect(insert.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
+    const strip = element.closest<HTMLElement>('[data-slot="editor-tool-strip"]')!;
+    const more = within(strip).getByRole('button', { name: 'More tools' });
+    const fits = () => {
+      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+      expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
+      const bounds = element.getBoundingClientRect();
+      for (const button of toolbar.getAllByRole('button')) {
+        const box = button.getBoundingClientRect();
+        expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+        expect(box.right).toBeLessThanOrEqual(bounds.right);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      const menu = more.getBoundingClientRect();
+      expect(menu.top + menu.height / 2).toBeCloseTo(bounds.top + bounds.height / 2, 0);
+    };
+    fits();
+    const openFormats = async () => {
+      await userEvent.click(toolbar.getByRole('button', { name: 'Format text' }));
+      return within(await within(document.body).findByRole('dialog', { name: 'Format text' }));
+    };
+    const sheet = await openFormats();
+    expect(sheet.getByRole('button', { name: 'Italic' })).toBeVisible();
+    expect(sheet.getByRole('button', { name: 'Heading 2' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(document.body).queryByRole('dialog', { name: 'Format text' })).toBeNull());
     const { textbox } = await selectText(canvasElement);
     await waitFor(() => {
-      expect(element).toHaveStyle({ position: 'fixed' });
-      expect(element.firstElementChild).toHaveStyle({ flexWrap: 'nowrap', overflowX: 'auto' });
+      expect(strip).toHaveStyle({ position: 'fixed', bottom: '0px' });
+      expect(within(strip).getByRole('button', { name: 'More tools' })).toBe(more);
+      expect(within(strip).getByRole('button', { name: 'Hide keyboard' })).toBeVisible();
+      fits();
     });
-    expect(element).toHaveStyle({ bottom: '0px' });
 
     const viewport = window.visualViewport!;
     const previousHeight = Object.getOwnPropertyDescriptor(viewport, 'height');
@@ -176,7 +210,7 @@ export const KeepsFocus: Story = {
     canvasElement.style.setProperty('--bottom-nav-height', '74px');
     try {
       // The shell clearance is inherited, including when hardware keys keep the keyboard inset at zero.
-      expect(element).toHaveStyle({ bottom: '74px' });
+      expect(strip).toHaveStyle({ bottom: '74px' });
       canvasElement.style.paddingTop = `${window.innerHeight - selectionBottom() - 100}px`;
       expect(selectionBottom()).toBeGreaterThan(window.innerHeight - inset);
       Object.defineProperty(viewport, 'height', {
@@ -185,7 +219,7 @@ export const KeepsFocus: Story = {
       });
       viewport.dispatchEvent(new Event('resize'));
       await waitFor(() => {
-        expect(element).toHaveStyle({ bottom: `${inset}px` });
+        expect(strip).toHaveStyle({ bottom: `${inset}px` });
         expect(selectionBottom() + 7).toBeLessThanOrEqual(element.getBoundingClientRect().top);
       });
     } finally {
@@ -196,7 +230,10 @@ export const KeepsFocus: Story = {
       window.scrollTo(0, 0);
       viewport.dispatchEvent(new Event('resize'));
     }
-    await waitFor(() => expect(element).toHaveStyle({ bottom: '0px' }));
+    await waitFor(() => expect(strip).toHaveStyle({ bottom: '0px' }));
+    const italic =
+      toolbar.queryByRole('button', { name: 'Italic' }) ??
+      (await openFormats()).getByRole('button', { name: 'Italic' });
     await userEvent.click(italic);
     await waitFor(() => expect(checked(keepsFocus.latest.current)?.content?.[0]?.marks?.[0]?.type).toBe('italic'));
     expect(textbox).toHaveFocus();
@@ -212,6 +249,14 @@ export const KeepsFocus: Story = {
     await waitFor(() => {
       expect(keepsFocus.latest.current.doc.content?.[1]?.type).toBe('horizontalRule');
       expect(textbox).toHaveFocus();
+    });
+    await userEvent.click(more);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(strip).getByRole('button', { name: 'Hide keyboard' }));
+    await waitFor(() => {
+      expect(strip).not.toHaveStyle({ position: 'fixed' });
+      expect(textbox).not.toHaveFocus();
+      fits();
     });
   },
 };
@@ -249,7 +294,8 @@ export const UndoRedo: Story = {
 
     await userEvent.click(textbox);
     await userEvent.type(textbox, 'History');
-    await waitFor(() => expect(plainText(history.latest.current)).toBe('History'));
+    expect(history.flush.current?.()).toBe(true);
+    expect(plainText(history.latest.current)).toBe('History');
     expect(checked(history.latest.current)).toBeTruthy();
     await waitFor(() => expect(undo).toBeEnabled());
     await userEvent.click(undo);
@@ -324,6 +370,7 @@ export const UndoRedo: Story = {
     expect(retiredInput(view, staleInput)).toBe(false);
     await shortcut('historyUndo', 'History', { isComposing: true }, false);
     textbox.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    expect(history.flush.current?.()).toBe(false);
     await shortcut('historyUndo', 'History', {}, false);
     textbox.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
     await waitFor(() => expect(view.composing).toBe(false));
@@ -340,8 +387,10 @@ export const UndoRedo: Story = {
         .onKeyDownCapture;
     };
     const retired = keyboardCallback();
+    const retiredFlush = history.flush.current!;
     await control('Replace');
     await userEvent.type(textbox, 'New');
+    expect(retiredFlush()).toBe(false);
     const currentText = textbox.textContent!;
     const nativeKey = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true });
     const staleKey = Object.assign(nativeKey, { nativeEvent: nativeKey });

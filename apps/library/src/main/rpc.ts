@@ -362,6 +362,12 @@ export function createDesktopRpc(
     listReleases: (id, cursor) => core.listReleases(text(id), optionalText(cursor, 4096)),
     readInstalledOpenSourceRelease: (id, cursor) =>
       core.readInstalledOpenSourceRelease(text(id), optionalText(cursor, 4096)),
+    listOpenSourceDownloads: (cursor) => core.listOpenSourceDownloads(optionalText(cursor, 4096)),
+    discardOpenSourceDownload: (key, revision) =>
+      core.discardOpenSourceDownload(
+        reviewRevision(key, 'saved game download'),
+        reviewRevision(revision, 'saved game download'),
+      ),
     reviewOpenSourceRelease: (ref) => core.reviewOpenSourceRelease(releaseReference(record(ref))),
     openOpenSourceCommit(review) {
       const fields = record(review);
@@ -392,11 +398,10 @@ export function createDesktopRpc(
       if (instance) publishInstalled();
       return instance;
     },
-    repairOpenSourceGame(id) {
-      const instanceId = text(id);
-      return tasks.run({ kind: 'game-repair', instanceId }, ({ signal, commit }) =>
-        core.repairOpenSourceGame(instanceId, signal, commit),
-      );
+    async repairOpenSourceGame(id) {
+      const instance = await tasks.repairGame(text(id), core.repairOpenSourceGame);
+      publishInstalled();
+      return instance;
     },
     listInstalled: (id) => core.listInstalled(optionalText(id)),
     previewCatalogInstall: (ref, id) => core.previewCatalogInstall(releaseReference(record(ref)), optionalText(id)),

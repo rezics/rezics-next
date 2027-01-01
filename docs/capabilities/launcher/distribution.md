@@ -26,7 +26,7 @@ exact GitHub Release and other public HTTPS file hosts. Reordering, adding or re
 changes the installation revision. Confirming an old revision requires a fresh review.
 
 The transfer progress names the active origin. If the first copy is unavailable or its bytes fail
-verification, Launcher starts again from the next reviewed location. All attempts share the published
+verification, Launcher can try another reviewed location. All attempts share the published
 size and SHA-256. Only a verified file can move from staging to the selected installation. Cancelling
 stops further attempts. No temporary redirect URLs appear in the review or progress.
 Modrinth packs and signed workbench extensions keep their own provider checks.
@@ -52,6 +52,27 @@ install returns the existing instance. Another release is a separate explicit in
 private verified copy per installed release. Where the filesystem supports copy-on-write, Launcher can share
 storage blocks with the executable. Launch reads one executable to verify the pinned digest.
 
+### Pause and resume
+
+There is no game-specific size or duration limit. Publication, Web handoff and Library use positive
+safe integer byte counts. The filesystem, provider and available storage still matter. Review estimates
+the additional space for the executable and recovery copy after accounting for retained bytes. Library
+rechecks space before transfer. It can stop for insufficient space or an inactive source.
+
+Use [Task Hub](tasks.md#resume-a-game-download) or the [Host CLI](../../../apps/library/packages.md#resume-or-discard-a-download)
+to find, resume or discard an interrupted installation or repair. The profile stores the partial file
+separately from installation staging. The local index identifies its package, release, version, platform,
+architecture, size, checksum and repair target where applicable. It holds no download URLs, Web tickets
+or install authority. Listing and confirmed discard work offline. A discard checks the observed file
+revision and never queues behind an active transfer.
+
+A new attempt checks the current release and [requests the missing bytes](../../../packages/distribution/ARTIFACTS.md#resumable-files).
+An origin without range support may send the entire file again. A completed download interrupted during
+verification can be checked locally after review. Only a file with the exact published size and SHA-256
+can become the recovery copy. The staged playable copy is checked separately.
+
+### Repair
+
 Play checks the pinned executable before starting a process. A missing or damaged executable leads from Logs
 to Repair game. Repair verifies the local recovery copy before replacing the executable, so it works offline
 and after the release is withdrawn. If the copy is unusable, Launcher can fetch the exact still-published build
@@ -59,7 +80,7 @@ with the same pinned size and SHA-256. The instance ID, save history, current sa
 remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
 repair commands.
 
-#### Web release handoff
+### Web release handoff
 
 The package path and alternatives for an unavailable release list published versions. When versions match,
 each choice shows a short release reference and uses the same reference in its link name. Copying the

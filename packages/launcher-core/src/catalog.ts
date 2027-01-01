@@ -12,7 +12,7 @@ import * as v from 'valibot';
 
 const packageId = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,62}\.[a-z0-9][a-z0-9._-]{0,95}$/u));
 const releaseId = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}$/u));
-const releaseRef = v.object({ packageId, releaseId });
+export const releaseRef = v.object({ packageId, releaseId });
 const url = v.pipe(v.string(), v.url());
 const identifier = v.object({
   id: packageId,
@@ -49,22 +49,20 @@ const addonRelease = v.object({
 export const openSourceArtifactSchema = v.strictObject({
   ...artifact,
   url: v.pipe(url, v.maxLength(2048), v.regex(/^https:\/\/[^\s\x00-\x1f\x7f]+(?![\s\S])/u)),
-  size: v.pipe(artifact.size, v.maxValue(2_147_483_648)),
   sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}(?![\s\S])/u)),
   platform: v.picklist(['linux', 'win32']),
   arch: v.picklist(['x64', 'arm64']),
 });
+export const openSourceArtifactIdentitySchema = v.strictObject({
+  platform: openSourceArtifactSchema.entries.platform,
+  arch: openSourceArtifactSchema.entries.arch,
+  size: openSourceArtifactSchema.entries.size,
+  sha256: openSourceArtifactSchema.entries.sha256,
+});
 const activationProof = v.strictObject({
   version: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
   artifacts: v.pipe(
-    v.array(
-      v.strictObject({
-        platform: openSourceArtifactSchema.entries.platform,
-        arch: openSourceArtifactSchema.entries.arch,
-        size: openSourceArtifactSchema.entries.size,
-        sha256: openSourceArtifactSchema.entries.sha256,
-      }),
-    ),
+    v.array(openSourceArtifactIdentitySchema),
     v.minLength(1),
     v.maxLength(4),
     v.check((builds) => new Set(builds.map(({ platform, arch }) => `${platform}:${arch}`)).size === builds.length),

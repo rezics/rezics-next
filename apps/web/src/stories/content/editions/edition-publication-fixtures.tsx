@@ -12,7 +12,6 @@ import { fromPlainText, parseDocument } from '@rezics/document';
 import { editionCreateSearch, EditionPublicationController } from '../../../content-editions/edition-create';
 import { createNativeEditionCreateApi } from '../../../content-editions/edition-create-native';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
-import { EditionPublication } from '../../../content-editions/edition-create-view';
 import { EditionCreateRoute } from '../../../content-editions/edition-create-route';
 import { requireSignedIn } from '../../../session/guard';
 import { AppShell } from '../../../shell/shell';
@@ -305,13 +304,7 @@ function PublicationRouteExample({ fixture }: { fixture: Awaited<ReturnType<type
   );
 }
 
-export function EditionPublicationExample({
-  state = 'selection',
-  shell = false,
-}: {
-  state?: PublicationExampleState;
-  shell?: boolean;
-}) {
+export function EditionPublicationExample({ state = 'selection' }: { state?: PublicationExampleState }) {
   const [fixture, setFixture] = useState<Awaited<ReturnType<typeof publicationFixture>> | null>(null);
   useEffect(() => {
     let active = true;
@@ -324,11 +317,5 @@ export function EditionPublicationExample({
     };
   }, [state]);
   if (!fixture) return null;
-  return shell ? (
-    <PublicationRouteExample fixture={fixture} />
-  ) : (
-    <div className="p-4 sm:p-8">
-      <EditionPublication controller={fixture.controller} />
-    </div>
-  );
+  return <PublicationRouteExample fixture={fixture} />;
 }

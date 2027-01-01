@@ -69,8 +69,8 @@ import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import type { ReviewWriting } from './contract/review-writing';
-import { writingScope, type WritingScope } from './local-writing-draft';
-import { LocalWritingDraftControls, useLocalWritingDraft } from './local-writing-draft-controls';
+import { writingScope, type WritingScope, type WritingSource } from './local-writing-draft';
+import { LocalWritingDraftControls, WritingToolsDialog, useLocalWritingDraft } from './local-writing-draft-controls';
 import { PortableWritingControls, PortableWritingToolbar, usePortableWriting } from './portable-writing-controls';
 import {
   WritingInspectionControls,
@@ -740,8 +740,6 @@ export function mediaIssueList(
   );
 }
 
-const noWritingSubscription = () => () => {};
-
 type PostComposerProps<T, Context> = {
   initialKey: string;
   initialBody?: DocumentSnapshot;
@@ -772,6 +770,7 @@ type PostComposerProps<T, Context> = {
   publishingRestricted?: boolean;
   opening?: {
     review?: boolean;
+    reviewSubject?: string | undefined;
     reviewReturn?: string | undefined;
     reviewWriting?: RefObject<ReviewWriting | null> | undefined;
     reviewReminder?: ReactNode;
@@ -867,6 +866,8 @@ function PostComposerContent<T, Context = undefined>({
   const insertLink = useRef<((reviewed: DocumentSnapshot, label: string, href: string) => boolean) | null>(null);
   const formId = useId();
   const deliveryId = useId();
+  const flushOnUnmount = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => flushOnUnmount.current?.(), []);
   const lifetime = useComposerLifetime();
   const locale = getLocale();
   const labels = useMemo(() => editorLabels(), [locale]);
@@ -898,6 +899,8 @@ function PostComposerContent<T, Context = undefined>({
   const editorHost = useRef<HTMLDivElement>(null);
   const [editorGeneration, setEditorGeneration] = useState(0);
   const titleHost = useRef<HTMLInputElement>(null);
+  const flushSnapshot = useRef<(() => boolean) | null>(null);
+  const [writingDialog, setWritingDialog] = useState<'clear' | 'export' | null>(null);
   const [editorReady, setEditorReady] = useState(false);
   const [replyMode, setReplyMode] = useState<ReplyEditorMode>('quick');
   const focusCaller = JSON.stringify([initialKey, containerId ?? null, boardId ?? null, submissionContext]);
@@ -1053,25 +1056,6 @@ function PostComposerContent<T, Context = undefined>({
     submittingRef.current,
     replyIntent.current.unresolved,
   ]);
-  const departureHeld = lifetime.current() || replyIntent.current.unresolved || submittingRef.current;
-  const departure = useAuthoringDeparture(
-    departureHeld &&
-      (interactive.dirty ||
-        title !== '' ||
-        (opening && (opening.hasPollDraft || snapshotPhase !== 'ready')) ||
-        JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
-        opening?.classificationChanged ||
-        workingContext !== initialSubmissionContext.current ||
-        (replyTargetId ?? null) !== initialReplyTarget.current ||
-        pendingRef.current > 0 ||
-        submittingRef.current ||
-        replyIntent.current.unresolved ||
-        uncertainChanged),
-    replyIntent.current.unresolved || (lifetime.current() && submittingRef.current),
-    departureSignature,
-    () => acknowledged?.complete(),
-    () => lifetime.retire(),
-  );
   const openingDestination = openingScope;
   const uploadTarget =
     containerId ??
@@ -1148,6 +1132,7 @@ function PostComposerContent<T, Context = undefined>({
     if (!lifetime.current() || publishingSnapshot.current) return;
     // The editor reports actual document edits here. Restoring a draft uses updateBody directly.
     replying.touch();
+    localWriting.draft?.touch();
     snapshotPhaseRef.current = 'pending';
     rawEditorWork.current = null;
     setSnapshotPhase('pending');
@@ -1161,6 +1146,26 @@ function PostComposerContent<T, Context = undefined>({
     invalidateWriting();
   }
 
+  const recoverySuspended = submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready';
+  const restoreDisabled = pendingUploads > 0 || !!acknowledged;
+  function replaceWriting(source: WritingSource & { attachmentRepair?: boolean }) {
+    if (
+      !lifetime.current() ||
+      submittingRef.current ||
+      pendingRef.current ||
+      replyIntent.current.unresolved ||
+      acknowledged ||
+      interactive.active ||
+      snapshotPhaseRef.current !== 'ready'
+    )
+      return;
+    replaceOpeningKey(crypto.randomUUID());
+    latestWorking.current.title = source.title;
+    setTitle(source.title);
+    updateBody(source.body);
+    setFailure(null);
+    setUploadNotice(source.attachmentRepair ? m.thread_draft_attachments() : null);
+  }
   const localWriting = useLocalWritingDraft({
     actor: localDraft && !interactive.active && session?.state === 'signed-in' ? (session.subject ?? null) : null,
     scope: opening ? opening.recovery : writingScope({ containerId, boardId, replyTargetId, submissionContext }),
@@ -1169,11 +1174,52 @@ function PostComposerContent<T, Context = undefined>({
     admitted: writingAdmitted,
     title,
     body,
-    suspended: submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready',
+    live: () => ({ title: latestWorking.current.title, body: bodyRef.current }),
+    suspended: recoverySuspended,
+    restoreDisabled,
+    onRestore: replaceWriting,
+    flushEditor: () => {
+      if (!lifetime.current() || submittingRef.current || replyIntent.current.unresolved) return false;
+      if (snapshotPhaseRef.current === 'pending') return flushSnapshot.current?.() ?? false;
+      return snapshotPhaseRef.current === 'ready';
+    },
   });
+  flushOnUnmount.current = localWriting.flush;
+  const departure = useAuthoringDeparture(
+    {
+      prepare: localWriting.flush,
+      check: () =>
+        (lifetime.current() || replyIntent.current.unresolved || submittingRef.current) &&
+        Boolean(
+          interactive.dirty ||
+          opening?.hasPollDraft ||
+          snapshotPhaseRef.current !== 'ready' ||
+          opening?.classificationChanged ||
+          workingContext !== initialSubmissionContext.current ||
+          (replyTargetId ?? null) !== initialReplyTarget.current ||
+          pendingRef.current > 0 ||
+          submittingRef.current ||
+          replyIntent.current.unresolved ||
+          uncertainChanged ||
+          acknowledged ||
+          (!localWriting.preserved() &&
+            (latestWorking.current.title !== '' ||
+              (bodyRef.current !== initialBodyRef.current &&
+                (hasDocumentContent(bodyRef.current) || hasDocumentContent(initialBodyRef.current))) ||
+              localWriting.draft?.snapshot().saved)),
+        ),
+    },
+    replyIntent.current.unresolved || (lifetime.current() && submittingRef.current),
+    departureSignature,
+    () => {
+      if (acknowledged && localWriting.draft?.snapshot().saved) localWriting.draft.discard();
+      acknowledged?.complete();
+    },
+    () => lifetime.retire(),
+  );
 
   useImperativeHandle(opening?.reviewWriting, (): ReviewWriting => ({
-    hasWriting: Boolean(title) || hasDocumentContent(body) || snapshotPhase !== 'ready',
+    hasWriting: Boolean(title) || bodyCanSend || snapshotPhase !== 'ready',
     copy(placeId) {
       if (
         !opening?.review ||
@@ -1192,13 +1238,6 @@ function PostComposerContent<T, Context = undefined>({
       return localWriting.draft.copyReview(placeId, localWriting.read);
     },
   }));
-  const previewDraft = opening && localWriting.draft;
-  const hasPreview = useSyncExternalStore(
-    previewDraft?.subscribe ?? noWritingSubscription,
-    () => Boolean(previewDraft?.snapshot().preview),
-    () => false,
-  );
-
   useEffect(() => {
     if (!containerId) return;
     document.cookie = 'rezics_draft_key=; Path=/; Max-Age=0; SameSite=Lax';
@@ -1522,6 +1561,7 @@ function PostComposerContent<T, Context = undefined>({
         ...(submissionContext === undefined ? {} : { submissionContext }),
       };
       if (!replyIntent.current.canPrepare(draft, replyTargetId ?? null, commandContext)) return;
+      localWriting.flush();
       if (localWriting.draft && !localWriting.draft.beginSubmission()) return;
       // After a definite refusal the same prospective opening still owns its staged package and images.
       if (openingScope && interactive.presentation) replyIntent.current.reset(idempotencyKey);
@@ -1625,6 +1665,7 @@ function PostComposerContent<T, Context = undefined>({
         ownedMediaIds.current.clear();
         editorPendingRef.current = 0;
         updatePending();
+        latestWorking.current.title = '';
         setTitle('');
         invalidateWriting();
         initialBodyRef.current = empty;
@@ -1697,47 +1738,32 @@ function PostComposerContent<T, Context = undefined>({
   const editorSize = isReply ? 'thread-reply-editor' : 'thread-opening-editor';
   const fallbackSize = isReply ? 'thread-reply-fallback' : 'thread-opening-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
-  const storageChanged = Boolean(opening && localWriting.draft?.signal.aborted);
-  const recovery = storageChanged ? (
-    <div className="mt-4 space-y-2 text-sm" role="alert">
-      <p>{m.thread_draft_storage_error()}</p>
-      <Button
-        type="button"
-        variant="outline"
-        className={authoringActionClassName}
-        disabled={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
-        onClick={localWriting.retryRead}
-      >
-        {m.thread_write_retry()}
-      </Button>
-    </div>
-  ) : localWriting.draft ? (
-    <LocalWritingDraftControls
-      key={JSON.stringify(localWriting.draft.scope)}
-      draft={localWriting.draft}
-      publication={Boolean(opening)}
-      quickReply={quickReply}
-      read={localWriting.read}
-      live={() => ({ title, body: bodyRef.current })}
-      suspended={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
-      restoreDisabled={pendingUploads > 0}
-      hasLiveWriting={Boolean(title) || hasDocumentContent(body)}
-      onRestore={(payload) => {
-        if (!lifetime.current() || submittingRef.current || pendingRef.current > 0) return;
-        if (!replyIntent.current.unresolved && !acknowledged && !interactive.active) {
-          const nextKey = crypto.randomUUID();
-          replyIntent.current.reset(nextKey);
-          setIdempotencyKey(nextKey);
-        }
-        invalidateWriting();
-        setTitle(payload.title);
-        updateBody(payload.body);
-        setFailure(null);
-        setUploadNotice(payload.attachmentRepair ? m.thread_draft_attachments() : null);
-        requestComposerFocus(focusRequest);
-      }}
-    />
-  ) : null;
+  const storageChanged = localWriting.state?.issue === 'changed';
+  const hasWriting = Boolean(title) || bodyCanSend;
+  const exportText = hasWriting && snapshotPhase === 'ready' ? () => setWritingDialog('export') : undefined;
+  const canClear =
+    hasWriting &&
+    !recoverySuspended &&
+    !restoreDisabled &&
+    !localWriting.state?.preview &&
+    !localWriting.state?.issue &&
+    !localWriting.state?.pending;
+  const recovery =
+    localWriting.draft &&
+    (localWriting.state?.issue || localWriting.state?.preview || localWriting.state?.replacement) ? (
+      <LocalWritingDraftControls
+        key={JSON.stringify(localWriting.draft.scope)}
+        draft={localWriting.draft}
+        read={localWriting.read}
+        exportText={exportText}
+        suspended={recoverySuspended}
+        restoreDisabled={restoreDisabled}
+        onRestore={(payload) => {
+          replaceWriting(payload);
+          requestComposerFocus(focusRequest);
+        }}
+      />
+    ) : null;
   const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
   const showWait = retryPosting && !!(openingScope?.placeId || boardId);
   const hasReplyDraft = interactive.dirty || bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
@@ -1833,91 +1859,135 @@ function PostComposerContent<T, Context = undefined>({
       {isReply ? <h2 className="sr-only">{m.thread_reply_placeholder()}</h2> : null}
       {replyContext}
       {isReply && publishing.control}
-      {hasPreview && <div className="mb-4">{recovery}</div>}
+      {!opening?.review && recovery}
       {!publishing.author.publishingAs && opening?.subjectSuggestion}
-      {opening?.review && <div className="mb-3 min-w-0 border-b border-border pb-2">{opening.options}</div>}
-      <form
-        id={formId}
-        className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
-        onSubmit={submit}
+      <div
+        className={
+          opening?.review
+            ? 'review-writing-frame min-w-0 rounded-xl border border-input bg-background focus-within:border-ring'
+            : 'contents'
+        }
       >
-        {titleRequired ? (
-          <div className="mb-3 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-            <Label htmlFor="thread-title" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
-              {m.thread_title_label()}
-            </Label>
-            <Input
-              ref={titleHost}
-              id="thread-title"
-              className="h-12 min-w-0 max-w-full text-lg font-medium focus-visible:border-input focus-visible:ring-0 md:text-xl"
-              aria-invalid={title.length > threadTitleCodeUnitLimit}
-              value={title}
-              onChange={(event) => {
-                invalidateWriting();
-                setTitle(event.currentTarget.value);
-              }}
-              autoComplete="off"
-            />
-            {title.length > threadTitleCodeUnitLimit ? <p role="alert">{m.thread_inspection_title_size()}</p> : null}
-          </div>
-        ) : null}
-        <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-      </form>
-      <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-        <p className={titleRequired ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
-        {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
-        <div ref={editorHost} className="min-w-0">
-          {/* A temporary contentEditable loses its caret and any in-progress composition on handoff. */}
-          {!editorReady ? (
-            <div
-              role="status"
-              className={`${fallbackSize} flex min-w-0 items-center justify-center gap-2 rounded-2xl border border-border/60 text-sm text-muted-foreground`}
-            >
-              <Spinner aria-hidden="true" role="presentation" />
-              {m.curation_loading_editor()}
+        <form
+          id={formId}
+          className={cn(
+            'min-w-0 wrap-anywhere',
+            opening?.review ? 'mx-4 border-b border-border/70 sm:mx-5' : titleRequired && 'mb-3',
+          )}
+          onSubmit={submit}
+        >
+          {titleRequired ? (
+            <div className={opening?.review ? 'min-w-0' : 'mb-3 min-w-0 space-y-2 [overflow-wrap:anywhere]'}>
+              <Label
+                htmlFor="thread-title"
+                className={opening?.review ? 'sr-only' : 'min-w-0 whitespace-normal [overflow-wrap:anywhere]'}
+              >
+                {m.thread_title_label()}
+              </Label>
+              <Input
+                ref={titleHost}
+                id="thread-title"
+                placeholder={opening?.review ? m.thread_review_title() : undefined}
+                className={
+                  opening?.review
+                    ? 'h-[3.75rem] min-w-0 max-w-full rounded-none border-0 bg-transparent px-0 font-semibold shadow-none focus-visible:ring-0 sm:h-[4.25rem] dark:bg-transparent'
+                    : 'h-12 min-w-0 max-w-full text-lg font-medium focus-visible:border-input focus-visible:ring-0 md:text-xl'
+                }
+                aria-invalid={title.length > threadTitleCodeUnitLimit}
+                value={title}
+                onChange={(event) => {
+                  invalidateWriting();
+                  localWriting.draft?.touch();
+                  latestWorking.current.title = event.currentTarget.value;
+                  setTitle(event.currentTarget.value);
+                }}
+                autoComplete="off"
+              />
+              {title.length > threadTitleCodeUnitLimit ? <p role="alert">{m.thread_inspection_title_size()}</p> : null}
             </div>
           ) : null}
-          <RichTextEditor
-            allowVideo={!publishing.author.publishingAs}
-            accountPreferencesActive={accountPreferencesActive}
-            key={editorGeneration}
-            insertLinkRef={insertLink}
-            appendBlocksRef={appendBlocks}
-            editPositionRef={revealCaret}
-            value={body}
-            onChange={updateBody}
-            onSnapshotPending={snapshotPending}
-            onSnapshotError={snapshotFailed}
-            label={bodyLabel}
-            preset="writing"
-            toolbar="always"
-            {...(isReply
-              ? {
-                  placeholder: customBodyLabel ?? m.thread_reply_placeholder(),
-                  replyControls: {
-                    docked,
-                    deliveryContext,
-                    mode: replyMode,
-                    onModeChange: setReplyMode,
-                    fullEditor: m.thread_reply_full_editor(),
-                    quickReply: m.thread_reply_quick(),
-                  },
-                }
-              : {})}
-            labels={labels}
-            lookupMention={lookupPostMention}
-            className={`thread-post-editor ${editorSize}${!editorReady ? ' thread-editor-pending' : ''}`}
-            actions={interactive.active ? null : replyActions}
-            {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
-          />
+          <input type="hidden" name="idempotency_key" value={idempotencyKey} />
+        </form>
+        <div className={cn('min-w-0 [overflow-wrap:anywhere]', !opening?.review && 'space-y-2')}>
+          <p className={titleRequired && !opening?.review ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
+          {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
+          <div ref={editorHost} className="min-w-0">
+            {/* A temporary contentEditable loses its caret and any in-progress composition on handoff. */}
+            {!editorReady ? (
+              <div
+                role="status"
+                className={cn(
+                  fallbackSize,
+                  'flex min-w-0 items-center justify-center gap-2 text-sm text-muted-foreground',
+                  !opening?.review && 'rounded-2xl border border-border/60',
+                )}
+              >
+                <Spinner aria-hidden="true" role="presentation" />
+                {m.curation_loading_editor()}
+              </div>
+            ) : null}
+            <RichTextEditor
+              allowVideo={!publishing.author.publishingAs}
+              accountPreferencesActive={accountPreferencesActive}
+              key={editorGeneration}
+              insertLinkRef={insertLink}
+              flushSnapshotRef={flushSnapshot}
+              writingTools={
+                localDraft && !interactive.active && writingAdmitted && session?.state === 'signed-in'
+                  ? {
+                      exportText,
+                      clear: canClear ? () => setWritingDialog('clear') : undefined,
+                      files: opening?.review ? writing?.toggle : undefined,
+                    }
+                  : undefined
+              }
+              {...(opening?.review
+                ? {
+                    toolbarPlacement: 'bottom' as const,
+                    placeholder: opening.reviewSubject
+                      ? m.thread_review_placeholder({ subject: opening.reviewSubject })
+                      : m.thread_review_body(),
+                  }
+                : {})}
+              appendBlocksRef={appendBlocks}
+              editPositionRef={revealCaret}
+              value={body}
+              onChange={updateBody}
+              onSnapshotPending={snapshotPending}
+              onSnapshotError={snapshotFailed}
+              label={bodyLabel}
+              preset="writing"
+              toolbar="always"
+              {...(isReply
+                ? {
+                    placeholder: customBodyLabel ?? m.thread_reply_placeholder(),
+                    replyControls: {
+                      docked,
+                      deliveryContext,
+                      mode: replyMode,
+                      onModeChange: setReplyMode,
+                      fullEditor: m.thread_reply_full_editor(),
+                      quickReply: m.thread_reply_quick(),
+                    },
+                  }
+                : {})}
+              labels={labels}
+              lookupMention={lookupPostMention}
+              className={`thread-post-editor ${editorSize}${!editorReady ? ' thread-editor-pending' : ''}`}
+              actions={interactive.active ? null : replyActions}
+              {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
+            />
+          </div>
+          {interactive.control}
+          {!opening && interactive.active && (
+            <ActionBar label={bodyLabel} className="w-full justify-end">
+              {replyActions}
+            </ActionBar>
+          )}
         </div>
-        {interactive.control}
-        {!opening && interactive.active && (
-          <ActionBar label={bodyLabel} className="w-full justify-end">
-            {replyActions}
-          </ActionBar>
-        )}
       </div>
+      {opening?.review && recovery}
+      {opening?.review && <div className="mt-3 min-w-0">{opening.options}</div>}
       {opening && !opening.review ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
           {(!publishing.author.publishingAs || publishingRestricted) && opening.options}
@@ -1967,8 +2037,8 @@ function PostComposerContent<T, Context = undefined>({
         <div
           data-slot="publication-actions"
           className={cn(
-            'sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 min-w-0 border-t border-border bg-background md:bottom-0',
-            opening.review ? 'py-1.5' : 'py-3',
+            'sticky bottom-[var(--bottom-nav-height,0px)] z-10 min-w-0 border-t border-border bg-background md:bottom-0',
+            opening.review ? 'mt-2 py-1.5' : 'mt-5 py-3',
           )}
         >
           {existingReview ? (
@@ -2059,7 +2129,32 @@ function PostComposerContent<T, Context = undefined>({
           {uploadNotice}
         </p>
       ) : null}
-      {!hasPreview && recovery}
+      {writingDialog && writingAdmitted && (
+        <WritingToolsDialog
+          mode={writingDialog === 'clear' && !localWriting.draft ? 'clear-editor' : writingDialog}
+          signal={lifetime.controller.signal}
+          source={localWriting.read()}
+          onClose={() => setWritingDialog(null)}
+          onClear={() => {
+            setWritingDialog(null);
+            if (
+              !canClear ||
+              !lifetime.current() ||
+              snapshotPhaseRef.current !== 'ready' ||
+              submittingRef.current ||
+              pendingRef.current ||
+              interactive.active
+            )
+              return;
+            if (localWriting.draft && !localWriting.draft.discard()) return;
+            replaceWriting({ title: '', body: fromPlainText('', body.profile) });
+            setEditorGeneration((generation) => generation + 1);
+            setEditorReady(false);
+            if (titleRequired) titleHost.current?.focus();
+            else requestComposerFocus(focusRequest);
+          }}
+        />
+      )}
       {request.current && replyIntent.current.original() && (replyIntent.current.unresolved || acknowledged) ? (
         <WritingRequestRecovery
           command={replyIntent.current.original()!}
@@ -2101,10 +2196,11 @@ function PostComposerContent<T, Context = undefined>({
       {writing ? (
         <div
           hidden={quickReply && snapshotPhase !== 'failed'}
-          className="mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]"
+          className={opening?.review ? 'contents' : 'mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]'}
         >
-          <PortableWritingToolbar transfer={writing} />
+          {(!opening?.review || snapshotPhase === 'failed') && <PortableWritingToolbar transfer={writing} />}
           <PortableWritingControls
+            dialog={Boolean(opening?.review)}
             transfer={writing}
             signal={lifetime.controller.signal}
             disabled={submitting || pendingUploads > 0 || snapshotPhase === 'pending'}

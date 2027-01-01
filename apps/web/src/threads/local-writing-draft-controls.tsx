@@ -1,14 +1,18 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { documentText, type DocumentSnapshot } from '@rezics/document';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { documentText, hasDocumentContent } from '@rezics/document';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { browserWritingEnabled, useBrowserWritingEnabled } from '../editor/browser-writing-preference';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
   BrowserWritingStore,
   LocalWritingDraft,
-  prepareWriting,
+  writingIndexKey,
+  type WritingIssue,
+  type WritingSource,
   type SavedWriting,
   type WritingPayload,
   type WritingScope,
@@ -26,21 +30,21 @@ type WritingVisit = {
   admitted: boolean;
 };
 
-function useWritingRecovery<T extends WritingVisit>(input: T) {
+function useWritingRecovery<T extends WritingVisit>(input: T, store?: BrowserWritingStore) {
   const latest = useRef(input);
   latest.current = input;
+  const enabled = useBrowserWritingEnabled();
   const scopeKey = JSON.stringify([input.actor, input.scope]);
-  const [generation, setGeneration] = useState(0);
   const [bound, setBound] = useState<{ key: string; draft: LocalWritingDraft } | null>(null);
   useLayoutEffect(() => {
-    if (!input.actor || !input.scope || !input.admitted || !input.current()) {
+    if (!enabled || !browserWritingEnabled() || !input.actor || !input.scope || !input.admitted || !input.current()) {
       setBound(null);
       return;
     }
     const owner = new AbortController();
     const signal = input.signal ? AbortSignal.any([owner.signal, input.signal]) : owner.signal;
     const draft = new LocalWritingDraft(
-      () => new BrowserWritingStore(window.localStorage),
+      () => store ?? new BrowserWritingStore(window.localStorage),
       input.actor,
       input.scope,
       () =>
@@ -49,45 +53,88 @@ function useWritingRecovery<T extends WritingVisit>(input: T) {
         JSON.stringify([latest.current.actor, latest.current.scope]) === scopeKey,
       signal,
     );
-    setBound({ key: scopeKey, draft });
     draft.load();
-    // Another tab may have changed exact revisions. Retire instead of silently clobbering its writing.
+    setBound({ key: scopeKey, draft });
     const storageChanged = (event: StorageEvent) => {
-      if (event.key !== null && !event.key.startsWith('rezics:private-writing:v1')) return;
-      owner.abort();
-      if (input.scope?.kind === 'publication') setBound({ key: scopeKey, draft });
+      if (event.key === null || event.key === writingIndexKey) draft.storageChanged();
     };
     window.addEventListener('storage', storageChanged);
     return () => {
       window.removeEventListener('storage', storageChanged);
       owner.abort();
     };
-  }, [scopeKey, input.signal, input.admitted, generation]);
-  const draft = bound?.key === scopeKey && input.admitted && input.current() ? bound.draft : null;
-  return { latest, draft, setGeneration };
+  }, [scopeKey, input.signal, input.admitted, enabled, store]);
+  const draft = enabled && bound?.key === scopeKey && input.admitted && input.current() ? bound.draft : null;
+  return { latest, draft };
 }
 
-/** Only the admitted editor can enable browser saving. */
+const subscribeNone = () => () => {};
+
+/** Only edits in the admitted scope are eligible. Opening a seed or moving a reply never copies it. */
 export function useLocalWritingDraft(
-  input: WritingVisit & {
-    signal: AbortSignal;
-    title: string;
-    body: DocumentSnapshot;
-    suspended: boolean;
-  },
+  input: WritingVisit &
+    WritingSource & {
+      signal: AbortSignal;
+      suspended: boolean;
+      restoreDisabled: boolean;
+      onRestore: (payload: WritingPayload) => void;
+      live: () => WritingSource;
+      flushEditor: () => boolean;
+    },
+  store?: BrowserWritingStore,
 ) {
-  const { latest, draft, setGeneration } = useWritingRecovery(input);
-  const read = () => prepareWriting(latest.current.title, latest.current.body);
+  const { latest, draft } = useWritingRecovery(input, store);
+  const state = useSyncExternalStore(
+    draft?.subscribe ?? subscribeNone,
+    () => draft?.snapshot(),
+    () => undefined,
+  );
+  const baseline = useRef<{ draft: LocalWritingDraft; source: WritingSource } | null>(null);
+  const read = () => latest.current.live();
+  const edited = () => {
+    const source = read();
+    const start = baseline.current;
+    return start?.draft === draft && (start.source.title !== source.title || start.source.body !== source.body);
+  };
+
+  useLayoutEffect(() => {
+    if (!draft || draft.signal.aborted) return;
+    if (baseline.current?.draft !== draft) {
+      const source = read();
+      baseline.current = { draft, source };
+      if (!input.suspended && !input.restoreDisabled && !source.title && !hasDocumentContent(source.body)) {
+        const saved = draft.restore();
+        if (saved) input.onRestore(saved);
+      }
+      return;
+    }
+    if (input.suspended || (!edited() && !state?.saved) || draft.covers(read())) draft.cancel();
+    else draft.schedule(read);
+  }, [draft, input.title, input.body, input.suspended, state?.preview, state?.saved]);
+
+  const flush = () => {
+    if (!draft || draft.signal.aborted || !latest.current.flushEditor()) return;
+    if (edited() || draft.snapshot().saved) draft.flush(read);
+  };
   useLayoutEffect(() => {
     if (!draft) return;
-    if (input.suspended) draft.cancel();
-    else draft.schedule(read);
-  }, [draft, input.title, input.body, input.suspended]);
-  const retryRead = () => {
-    if (draft?.signal.aborted && latest.current.current() && latest.current.admitted && !latest.current.suspended)
-      setGeneration((value) => value + 1);
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [draft]);
+  return {
+    draft,
+    read,
+    flush,
+    state,
+    preserved: () => draft?.covers(read()) && !draft.snapshot().saved?.payload.attachmentRepair,
   };
-  return { draft, read, retryRead };
 }
 
 function useRedaction(host: RefObject<HTMLDivElement | null>, draft: LocalWritingDraft) {
@@ -149,76 +196,58 @@ function ReadOnlyPreview({ draft }: { draft: LocalWritingDraft }) {
   );
 }
 
+function recoveryIssue(issue: WritingIssue, source: WritingSource) {
+  switch (issue) {
+    case 'changed':
+      return m.thread_draft_changed();
+    case 'limit':
+      return m.thread_draft_limit();
+    case 'storage':
+      return source.title || hasDocumentContent(source.body)
+        ? m.thread_draft_storage_error()
+        : m.own_drafts_browser_unavailable();
+    default:
+      return m.thread_draft_version();
+  }
+}
+
+/** Quiet on a normal visit, including after a successful save or restore. */
 export function LocalWritingDraftControls({
   draft,
   read,
-  live,
+  exportText,
   suspended,
   restoreDisabled,
   onRestore,
-  hasLiveWriting,
-  publication = false,
-  quickReply = false,
 }: {
-  publication?: boolean;
-  quickReply?: boolean;
   draft: LocalWritingDraft;
-  read: () => WritingPayload;
-  live: () => { title: string; body: DocumentSnapshot };
+  read: () => WritingSource;
+  exportText?: (() => void) | undefined;
   suspended: boolean;
   restoreDisabled: boolean;
   onRestore: (payload: WritingPayload) => void;
-  hasLiveWriting: boolean;
 }) {
   const state = useSyncExternalStore(draft.subscribe, draft.snapshot, draft.snapshot);
-  const exportId = useId();
   const host = useRef<HTMLDivElement>(null);
-  const exportField = useRef<HTMLTextAreaElement>(null);
-  const [exportText, setExportText] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [confirmRestore, setConfirmRestore] = useState<{
-    draft: LocalWritingDraft;
-    revision: string;
-    title: string;
-    body: DocumentSnapshot;
-  } | null>(null);
+  const [confirmRestore, setConfirmRestore] = useState<(WritingSource & { revision: string }) | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   useRedaction(host, draft);
-  useLayoutEffect(() => {
-    if (exportText === null) return;
-    exportField.current?.focus();
-    exportField.current?.select();
-  }, [exportText]);
-  const details = useRef<HTMLDetailsElement>(null);
-  useLayoutEffect(() => {
-    if (details.current && (state.preview || state.issue || state.replacement)) details.current.open = true;
-  }, [state.preview, state.issue, state.replacement]);
   const blocked = suspended || state.pending;
-  const preview = state.preview;
-  const unavailable = state.issue !== null;
-  const showRecovery = preview || unavailable || state.replacement || state.enabled || state.saved;
-  const canRestore = !blocked && !restoreDisabled && !unavailable && preview?.state === 'unsent';
-  const reviewed = (current: ReturnType<typeof live>) =>
-    confirmRestore?.draft === draft &&
-    confirmRestore.revision === preview?.revision &&
-    confirmRestore.title === current.title &&
-    confirmRestore.body === current.body;
-  // The composer can replace its live snapshot independently of the saved browser revision.
+  const { preview, issue, replacement } = state;
+  const canRestore = !blocked && !restoreDisabled && !issue && preview?.state === 'unsent';
+  const reviewed = (source: WritingSource) =>
+    confirmRestore?.revision === preview?.revision &&
+    confirmRestore?.title === source.title &&
+    confirmRestore.body === source.body;
   useLayoutEffect(() => {
-    if (confirmRestore && (!canRestore || !hasLiveWriting || !reviewed(live()))) setConfirmRestore(null);
+    if (confirmRestore && (!canRestore || !reviewed(read()))) setConfirmRestore(null);
   });
-  const exportLive = () => {
-    if (draft.signal.aborted) return;
-    const current = live();
-    setCopied(false);
-    // Safe plain text remains available even if schema/storage validation failed.
-    setExportText(`${current.title}${current.title ? '\n\n' : ''}${documentText(current.body)}`);
-  };
+  if (draft.signal.aborted || (!preview && !issue && !replacement)) return null;
   const restore = () => {
     if (!canRestore || !preview || draft.signal.aborted) return;
-    const current = live();
-    if (hasLiveWriting && !reviewed(current)) {
-      setConfirmRestore({ draft, revision: preview.revision, ...current });
+    const current = read();
+    if ((current.title || hasDocumentContent(current.body)) && !reviewed(current)) {
+      setConfirmRestore({ revision: preview.revision, ...current });
       return;
     }
     const payload = draft.restore();
@@ -227,113 +256,47 @@ export function LocalWritingDraftControls({
       onRestore(payload);
     }
   };
-  const controls = (
-    <>
-      {!(publication && preview) && <p>{m.thread_draft_privacy()}</p>}
-      {(publication ? state.pending : blocked) ? <p role="status">{m.thread_draft_unknown()}</p> : null}
-      {preview ? (
-        <section className="min-w-0 space-y-2" aria-label={m.thread_draft_preview()}>
-          <SavedWritingText preview={preview} />
-          {confirmRestore ? <p role="alert">{m.thread_draft_replace_live()}</p> : null}
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <Button type="button" className={action} disabled={!canRestore} onClick={restore}>
-              {confirmRestore ? m.thread_draft_confirm_restore() : m.thread_draft_restore()}
-            </Button>
-            {confirmRestore ? (
-              <Button type="button" variant="outline" className={action} onClick={() => setConfirmRestore(null)}>
-                {m.thread_portable_keep()}
-              </Button>
-            ) : null}
+  return (
+    <div ref={host} className="my-3 min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
+      {issue ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1" role="alert">
+          <p className="min-w-0">{recoveryIssue(issue, read())}</p>
+          <div className="flex flex-wrap gap-1">
             <Button
               type="button"
-              variant="outline"
-              className={action}
+              variant="ghost"
+              className={`${action} px-2 underline underline-offset-4`}
               disabled={blocked}
               onClick={() => {
-                draft.discard();
-                setConfirmRestore(null);
+                setConfirmDiscard(false);
+                draft.retry(read);
               }}
             >
-              {m.thread_draft_discard()}
+              {m.thread_write_retry()}
             </Button>
+            {exportText && (
+              <Button
+                type="button"
+                variant="ghost"
+                className={`${action} px-2 underline underline-offset-4`}
+                onClick={exportText}
+              >
+                {m.thread_draft_export()}
+              </Button>
+            )}
+            {(issue === 'version' || issue === 'corrupt') && (
+              <Button
+                type="button"
+                variant="outline"
+                className={action}
+                disabled={blocked}
+                onClick={() => setConfirmDiscard(true)}
+              >
+                {m.thread_draft_reset()}
+              </Button>
+            )}
           </div>
-        </section>
-      ) : (
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className={action}
-            disabled={blocked || unavailable}
-            onClick={() => (state.enabled ? draft.pause() : draft.enable(read))}
-          >
-            {state.enabled ? m.thread_draft_pause() : m.thread_draft_save()}
-          </Button>
-          {state.saved ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={action}
-              disabled={blocked}
-              onClick={() => draft.discard()}
-            >
-              {m.thread_draft_discard()}
-            </Button>
-          ) : null}
-        </div>
-      )}
-      {state.saved && !state.pending ? (
-        <p role="status">
-          {state.enabled
-            ? m.thread_draft_saved({ date: date(state.saved.updated) })
-            : m.thread_draft_dated({ date: date(state.saved.updated) })}
-        </p>
-      ) : null}
-      {state.replacement ? (
-        <div className="space-y-2" role="alert">
-          <p>{m.thread_draft_eviction({ date: date(state.replacement.updated) })}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className={action}
-            disabled={blocked}
-            onClick={() => draft.replace(read)}
-          >
-            {m.thread_draft_replace_saved()}
-          </Button>
-          <Button type="button" variant="ghost" className={action} disabled={blocked} onClick={() => draft.pause()}>
-            {m.thread_draft_pause()}
-          </Button>
-        </div>
-      ) : null}
-      {unavailable ? (
-        <div className="space-y-2" role="alert">
-          <p>
-            {state.issue === 'limit'
-              ? m.thread_draft_limit()
-              : state.issue === 'version' || state.issue === 'document'
-                ? m.thread_draft_version()
-                : m.thread_draft_storage_error()}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className={action}
-            disabled={blocked || Boolean(preview)}
-            onClick={() => draft.retry(read)}
-          >
-            {m.thread_draft_retry()}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={action}
-            disabled={blocked}
-            onClick={() => setConfirmDiscard(true)}
-          >
-            {m.thread_draft_reset()}
-          </Button>
-          {confirmDiscard ? (
+          {confirmDiscard && (issue === 'version' || issue === 'corrupt') && (
             <div className="space-y-2">
               <p>{m.thread_draft_reset_warning()}</p>
               <Button
@@ -349,71 +312,151 @@ export function LocalWritingDraftControls({
                 {m.thread_draft_confirm_discard()}
               </Button>
             </div>
-          ) : null}
+          )}
         </div>
-      ) : null}
-      <Button type="button" variant="ghost" className={action} onClick={exportLive}>
-        {m.thread_draft_export()}
-      </Button>
-      {exportText !== null ? (
-        <div className="min-w-0 space-y-2">
-          <label className="block" htmlFor={exportId}>
-            {m.thread_draft_export_hint()}
-          </label>
-          <Textarea ref={exportField} id={exportId} className="min-h-32 w-full min-w-0" readOnly value={exportText} />
-          <Button
-            type="button"
-            variant="outline"
-            className={action}
-            onClick={async () => {
-              const owner = draft.signal;
-              if (owner.aborted) return;
-              try {
-                await navigator.clipboard.writeText(exportText);
-                if (!owner.aborted) setCopied(true);
-              } catch {
-                if (!owner.aborted) {
-                  exportField.current?.focus();
-                  exportField.current?.select();
-                }
-              }
-            }}
-          >
-            {m.thread_draft_copy()}
-          </Button>
-          <Button type="button" variant="ghost" className={action} onClick={() => setExportText(null)}>
-            {m.thread_draft_close()}
-          </Button>
-          {copied ? <p role="status">{m.thread_draft_copied()}</p> : null}
-        </div>
-      ) : null}
-    </>
-  );
-  return (
-    <div
-      ref={host}
-      hidden={draft.signal.aborted || (quickReply && !showRecovery)}
-      className={`min-w-0 space-y-3 text-sm [overflow-wrap:anywhere] ${publication && preview ? 'border-b pb-3' : 'mt-4 border-t pt-3'}`}
-      aria-label={m.thread_draft_heading()}
-    >
-      {publication ? (
-        <details ref={details}>
-          <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
-            {m.thread_draft_heading()}
-            {state.saved && !state.pending ? ` · ${m.thread_draft_dated({ date: date(state.saved.updated) })}` : null}
-          </NativeDisclosureSummary>
-          <div className="mt-2 space-y-3 leading-relaxed">
-            {!preview && <p>{m.rw_drafts_browser_scope()}</p>}
-            {controls}
-            {preview && <p className="text-muted-foreground">{m.rw_drafts_browser_scope()}</p>}
+      ) : preview ? (
+        <section className="min-w-0 space-y-2" aria-label={m.thread_draft_preview()}>
+          <SavedWritingText preview={preview} />
+          {confirmRestore && <p role="alert">{m.thread_draft_replace_live()}</p>}
+          <div className="flex min-w-0 flex-wrap gap-2">
+            {preview.state === 'unsent' && (
+              <Button type="button" className={action} disabled={!canRestore} onClick={restore}>
+                {confirmRestore ? m.thread_draft_confirm_restore() : m.thread_draft_restore()}
+              </Button>
+            )}
+            {confirmRestore && (
+              <Button type="button" variant="outline" className={action} onClick={() => setConfirmRestore(null)}>
+                {m.thread_portable_keep()}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className={action}
+              disabled={blocked}
+              onClick={() => {
+                draft.discard();
+                setConfirmRestore(null);
+              }}
+            >
+              {m.thread_draft_discard()}
+            </Button>
           </div>
-        </details>
-      ) : (
-        <>
-          <h3 className="font-medium">{m.thread_draft_heading()}</h3>
-          {controls}
-        </>
-      )}
+        </section>
+      ) : replacement ? (
+        <div className="space-y-2" role="alert">
+          <p>{m.thread_draft_eviction({ date: date(replacement.updated) })}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className={action}
+              disabled={blocked}
+              onClick={() => draft.replace(read)}
+            >
+              {m.thread_draft_replace_saved()}
+            </Button>
+            <Button type="button" variant="ghost" className={action} disabled={blocked} onClick={() => draft.pause()}>
+              {m.thread_draft_pause()}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+export function WritingToolsDialog({
+  mode,
+  signal,
+  source,
+  onClose,
+  onClear,
+}: {
+  mode: 'clear' | 'clear-editor' | 'export';
+  signal: AbortSignal;
+  source: WritingSource;
+  onClose: () => void;
+  onClear: () => void;
+}) {
+  const exportField = useRef<HTMLTextAreaElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [copied, setCopied] = useState(false);
+  const [text] = useState(() =>
+    mode === 'export' ? [source.title, documentText(source.body)].filter(Boolean).join('\n\n') : '',
+  );
+  useLayoutEffect(() => {
+    const redact = () => {
+      if (exportField.current) exportField.current.value = '';
+      onClose();
+    };
+    signal.addEventListener('abort', redact, { once: true });
+    if (signal.aborted) redact();
+    return () => signal.removeEventListener('abort', redact);
+  }, [signal]);
+  const exporting = mode === 'export';
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        className="min-w-0 max-h-[85dvh] overflow-y-auto wrap-anywhere"
+        initialFocus={exporting ? exportField : cancel}
+      >
+        <DialogHeader>
+          <DialogTitle>{exporting ? m.thread_draft_export() : m.thread_draft_clear()}</DialogTitle>
+          <DialogDescription>
+            {exporting
+              ? m.thread_draft_export_hint()
+              : mode === 'clear-editor'
+                ? m.thread_draft_clear_editor_warning()
+                : m.thread_draft_clear_warning()}
+          </DialogDescription>
+        </DialogHeader>
+        {exporting && (
+          <Textarea
+            ref={exportField}
+            aria-label={m.thread_draft_export_hint()}
+            onFocus={(event) => event.currentTarget.select()}
+            className="min-h-40 w-full min-w-0"
+            readOnly
+            value={text}
+          />
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {copied && <p role="status">{m.thread_draft_copied()}</p>}
+          <Button ref={cancel} type="button" variant="outline" className={action} onClick={onClose}>
+            {exporting ? m.thread_draft_close() : m.action_cancel()}
+          </Button>
+          {exporting ? (
+            <Button
+              type="button"
+              className={action}
+              onClick={async () => {
+                if (signal.aborted) return;
+                try {
+                  await navigator.clipboard.writeText(text);
+                  if (!signal.aborted) setCopied(true);
+                } catch {
+                  if (!signal.aborted) {
+                    exportField.current?.focus();
+                    exportField.current?.select();
+                  }
+                }
+              }}
+            >
+              {m.thread_draft_copy()}
+            </Button>
+          ) : (
+            <Button type="button" variant="destructive" className={action} onClick={onClear}>
+              {m.thread_draft_clear()}
+            </Button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

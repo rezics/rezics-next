@@ -1,4 +1,5 @@
 import { manualModFixture } from './stories/manual-mods';
+import { voyage } from './stories/game-downloads';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import type { TaskHubApi, TaskSnapshot } from '../shared/task-hub';
@@ -12,8 +13,21 @@ test('live activity beats a stale read and cancelled work keeps its game destina
     const cancelTask = mock(async (_id: string) => true);
     const openGame = mock(() => {});
     const open = () => {};
+    let saved = true;
+    const listOpenSourceDownloads = mock(async () => ({ items: saved ? [voyage] : [], nextCursor: null }));
+    const unexpected = (): never => {
+      throw new Error('Unexpected game download request.');
+    };
     const api = {
       ...manualModFixture([]),
+      listOpenSourceDownloads,
+      discardOpenSourceDownload: unexpected,
+      reviewOpenSourceRelease: unexpected,
+      installOpenSourceRelease: unexpected,
+      repairOpenSourceGame: unexpected,
+      openOpenSourceCommit: unexpected,
+      cancelPackageInstall: unexpected,
+      onPackageInstallProgress: unexpected,
       reviewPortableModList: async () => null,
       applyPortableModList: async () => null,
       workbenchContext: async () => ({ libraries: [], games: [], loaders: [], commands: [], views: [] }),
@@ -46,15 +60,23 @@ test('live activity beats a stale read and cancelled work keeps its game destina
     await act(async () => root.render(<Panel />));
     const backup = { id: 'first', instanceId: game.id, kind: 'backup', updatedAt: 10 } as const;
     await act(async () => {
-      publish({ revision: 3, persistent: true, tasks: [{ ...backup, state: 'running' }] });
-      initial.resolve({ revision: 1, persistent: true, tasks: [] });
+      publish({ revision: 3, gameDownloadsRevision: 0, persistent: true, tasks: [{ ...backup, state: 'running' }] });
+      initial.resolve({ revision: 1, gameDownloadsRevision: 0, persistent: true, tasks: [] });
     });
     expect(text()).toContain('Journey');
+    expect(text()).toContain(voyage.title);
+    expect(listOpenSourceDownloads).toHaveBeenCalledTimes(1);
+    saved = false;
+    await act(async () =>
+      publish({ revision: 4, gameDownloadsRevision: 1, persistent: true, tasks: [{ ...backup, state: 'running' }] }),
+    );
+    expect(text()).not.toContain(voyage.title);
     await click('Cancel');
     expect(cancelTask).toHaveBeenCalledWith('first');
     await act(async () =>
       publish({
-        revision: 4,
+        revision: 5,
+        gameDownloadsRevision: 1,
         persistent: true,
         tasks: [
           { ...backup, state: 'cancelled' },
@@ -63,6 +85,7 @@ test('live activity beats a stale read and cancelled work keeps its game destina
       }),
     );
     expect(button('Cancel')).toBeUndefined();
+    expect(listOpenSourceDownloads).toHaveBeenCalledTimes(2);
     expect(button('Retry repair')).toBeUndefined();
     expect(text()).toContain('Sign in to review online activity');
     await click('Save history');

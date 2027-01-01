@@ -8,7 +8,7 @@ import {
 } from './publication-writing-scope';
 import {
   documentText,
-  fromPlainText,
+  hasDocumentContent,
   parseDocument,
   withDocumentIds,
   type DocumentNode,
@@ -39,7 +39,8 @@ export type WritingScope =
       // Only selected Subject ids, never fetched labels, citations, receipts or arbitrary caller DTOs.
       subjects: string[];
     };
-export type WritingPayload = { title: string; body: DocumentSnapshot; text: string; attachmentRepair: boolean };
+export type WritingSource = { title: string; body: DocumentSnapshot };
+export type WritingPayload = WritingSource & { text: string; attachmentRepair: boolean };
 export type WritingMetadata = {
   slot: number;
   actor: string;
@@ -237,11 +238,18 @@ export class BrowserWritingStore {
     this.storage.setItem(writingIndexKey, JSON.stringify(index));
   }
 
+  find(actor: string, scope: WritingScope): WritingMetadata | null {
+    return this.access(
+      () =>
+        this.index()
+          .entries.filter((item) => item.actor === actor && sameWritingScope(item.scope, scope))
+          .sort((a, b) => b.updated - a.updated)[0] ?? null,
+    );
+  }
+
   load(actor: string, scope: WritingScope): SavedWriting | null {
     return this.access(() => {
-      const entry = this.index()
-        .entries.filter((item) => item.actor === actor && sameWritingScope(item.scope, scope))
-        .sort((a, b) => b.updated - a.updated)[0];
+      const entry = this.find(actor, scope);
       if (!entry) return null;
       return { ...entry, payload: decodePayload(this.storage.getItem(writingSlotKey(entry.slot)), entry) };
     });
@@ -250,7 +258,7 @@ export class BrowserWritingStore {
   save(
     actor: string,
     scope: WritingScope,
-    payload: WritingPayload,
+    payload: WritingSource & { attachmentRepair?: boolean },
     previous: SavedWriting | null,
     consent?: string,
   ): SaveResult {
@@ -283,7 +291,7 @@ export class BrowserWritingStore {
       const revision = crypto.randomUUID();
       // Revalidate the allowlisted envelope even for callers other than the mounted composer.
       const safe = prepareWriting(payload.title, payload.body);
-      safe.attachmentRepair ||= payload.attachmentRepair;
+      safe.attachmentRepair ||= Boolean(payload.attachmentRepair);
       const raw = JSON.stringify({ version: 1, revision, payload: safe });
       if (bytes(raw) > writingLimits.bytes) throw new WritingError('limit');
       const entry: WritingMetadata = {
@@ -361,9 +369,11 @@ export class LocalWritingDraft {
   private active = true;
   private previewFenced = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private queued: (() => WritingPayload) | undefined;
+  private queued: (() => WritingSource) | undefined;
+  private source: WritingSource | null = null;
+  private lastEdit: number | null = null;
   private state: WritingStatus = {
-    enabled: false,
+    enabled: true,
     preview: null,
     saved: null,
     replacement: null,
@@ -410,6 +420,7 @@ export class LocalWritingDraft {
   retire = () => {
     if (!this.active) return;
     this.active = false;
+    this.source = null;
     this.cancel();
     this.signal.removeEventListener('abort', this.retire);
     this.update({ enabled: false, preview: null, saved: null, replacement: null, pending: false, issue: null });
@@ -422,55 +433,94 @@ export class LocalWritingDraft {
       this.fail(error);
     }
   }
-  enable(read: () => WritingPayload) {
-    if (!this.valid() || this.state.pending || this.state.preview) return;
-    this.update({ enabled: true, issue: null });
-    this.schedule(read);
+  /** Other tabs often edit unrelated drafts. Only the bound revision can interrupt this visit. */
+  storageChanged() {
+    if (!this.valid()) return;
+    try {
+      const found = this.store().find(this.actor, this.scope);
+      const owned = this.state.saved ?? this.state.preview;
+      if (found?.revision === owned?.revision && found?.state === owned?.state) return;
+      this.cancel();
+      this.update({ issue: 'changed' });
+    } catch (error) {
+      this.cancel();
+      this.fail(error);
+    }
   }
   pause() {
     this.cancel();
     this.update({ enabled: false, replacement: null });
   }
-  retry(read: () => WritingPayload) {
-    if (!this.valid() || this.state.pending || this.state.preview) return;
-    this.update({ issue: null, enabled: true });
-    this.schedule(read);
-  }
-  schedule(read: () => WritingPayload) {
-    this.cancel();
-    if (
-      !this.valid() ||
-      !this.state.enabled ||
-      this.state.pending ||
-      this.state.preview ||
-      this.state.issue ||
-      this.state.replacement
-    )
-      return;
-    this.queued = read;
-    this.timer = this.clock.set(() => {
-      this.timer = undefined;
-      const queued = this.queued;
-      this.queued = undefined;
-      if (this.valid() && queued && !this.state.pending) this.persist(queued);
-    }, writingLimits.idle);
-  }
-  private persist(read: () => WritingPayload, consent?: string) {
-    if (!this.valid()) return;
+  retry(read: () => WritingSource) {
+    if (!this.valid() || this.state.pending) return;
     try {
-      const result = this.store().save(this.actor, this.scope, read(), this.state.saved, consent);
-      if ('replace' in result) this.update({ replacement: result.replace });
-      else this.update({ saved: result.saved, replacement: null, issue: null });
+      const fresh = this.store().load(this.actor, this.scope);
+      if (fresh && (fresh.revision !== this.state.saved?.revision || fresh.state === 'unknown')) {
+        this.source = null;
+        this.update({ saved: null, preview: fresh, issue: null, replacement: null });
+        return;
+      }
+      if (!fresh) this.source = null;
+      this.update({ saved: fresh, preview: null, issue: null, enabled: true, replacement: null });
+      this.schedule(read);
     } catch (error) {
       this.fail(error);
     }
   }
-  replace(read: () => WritingPayload) {
+  private writable() {
+    const state = this.state;
+    return this.valid() && state.enabled && !state.pending && !state.preview && !state.issue && !state.replacement;
+  }
+  covers({ title, body }: WritingSource) {
+    return Boolean(
+      this.source?.title === title &&
+      this.source.body === body &&
+      this.state.saved?.state === 'unsent' &&
+      !this.state.issue,
+    );
+  }
+  /** Count the editor's snapshot debounce within the idle interval. */
+  touch() {
+    this.cancel();
+    this.lastEdit = performance.now();
+  }
+  schedule(read: () => WritingSource) {
+    this.cancel();
+    if (!this.writable()) return;
+    this.queued = read;
+    const elapsed = this.lastEdit === null ? 0 : performance.now() - this.lastEdit;
+    this.lastEdit = null;
+    this.timer = this.clock.set(() => this.flush(), Math.max(0, writingLimits.idle - elapsed));
+  }
+  flush(read = this.queued) {
+    this.cancel();
+    if (read && this.writable()) this.persist(read);
+  }
+  private persist(read: () => WritingSource, consent?: string) {
+    if (!this.valid()) return;
+    try {
+      const source = read();
+      if (this.covers(source)) return;
+      if (!source.title && !hasDocumentContent(source.body)) {
+        if (this.state.saved || this.state.replacement) this.discard();
+        return;
+      }
+      const result = this.store().save(this.actor, this.scope, source, this.state.saved, consent);
+      if ('replace' in result) this.update({ replacement: result.replace });
+      else {
+        this.source = source;
+        this.update({ saved: result.saved, replacement: null, issue: null });
+      }
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+  replace(read: () => WritingSource) {
     if (!this.valid() || this.state.pending || !this.state.replacement) return;
     this.persist(read, this.state.replacement.revision);
   }
   /** Save a new local review only. A different place never inherits autosave, consent or a command. */
-  copyReview(placeId: string, read: () => WritingPayload): ReviewCopyResult {
+  copyReview(placeId: string, read: () => WritingSource): ReviewCopyResult {
     const scope = this.scope;
     if (
       !this.valid() ||
@@ -483,7 +533,8 @@ export class LocalWritingDraft {
     )
       return 'blocked';
     try {
-      const payload = read();
+      const { title, body } = read();
+      const payload = prepareWriting(title, body);
       if (payload.attachmentRepair) return 'attachments';
       if (!this.valid()) return 'blocked';
       const result = this.store().save(this.actor, { ...scope, placeId }, payload, null);
@@ -503,7 +554,8 @@ export class LocalWritingDraft {
       const fresh = this.store().load(this.actor, this.scope);
       if (!fresh || fresh.revision !== this.state.preview.revision || fresh.state !== 'unsent')
         throw new WritingError('changed');
-      this.update({ preview: null, saved: fresh, issue: null, enabled: false });
+      this.source = fresh.payload;
+      this.update({ preview: null, saved: fresh, issue: null, enabled: true });
       return fresh.payload;
     } catch (error) {
       this.fail(error);
@@ -511,14 +563,17 @@ export class LocalWritingDraft {
     }
   }
   discard() {
-    if (!this.valid() || this.state.pending) return;
+    if (!this.valid() || this.state.pending) return false;
     this.cancel();
     try {
       const saved = this.state.preview ?? this.state.saved;
       if (saved) this.store().discard(saved);
-      this.update({ enabled: false, preview: null, saved: null, replacement: null, issue: null });
+      this.source = null;
+      this.update({ enabled: true, preview: null, saved: null, replacement: null, issue: null });
+      return true;
     } catch (error) {
       this.fail(error);
+      return false;
     }
   }
   discardBroken() {
@@ -526,15 +581,16 @@ export class LocalWritingDraft {
     this.cancel();
     try {
       this.store().discardNamespace();
-      this.update({ enabled: false, preview: null, saved: null, replacement: null, issue: null });
+      this.source = null;
+      this.update({ enabled: true, preview: null, saved: null, replacement: null, issue: null });
     } catch (error) {
       this.fail(error);
     }
   }
   /** Save uncertainty first. A denied marker never permits a saved draft to become a new replay. */
   beginSubmission(): boolean {
-    this.cancel();
-    if (!this.valid()) return false;
+    this.flush();
+    if (!this.valid() || this.state.issue === 'changed') return false;
     try {
       if (this.state.saved) this.update({ saved: this.store().mark(this.state.saved, 'unknown') });
       // Unchosen reload preview may contain this writing: conservatively fence it too.
@@ -554,7 +610,8 @@ export class LocalWritingDraft {
     try {
       if (outcome === 'success') {
         if (this.state.saved) this.store().discard(this.state.saved);
-        this.update({ enabled: false, saved: null, pending: false });
+        this.source = null;
+        this.update({ enabled: true, saved: null, pending: false });
       } else if (outcome === 'refused') {
         if (this.state.saved) this.update({ saved: this.store().mark(this.state.saved, 'unsent') });
         if (this.state.preview && this.previewFenced) {

@@ -36,7 +36,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Write a Review starts with a private 9.5/10 for Dream of the Red Chamber. Choose Illustrations under Review themes. Decide whether the review should show your score. Publish to Global, edit the opening and return to Reviews through the book link. Changes last for this visit.',
+          'Write a Review starts with a private 9.5/10 for Dream of the Red Chamber. Choose Illustrations under Review themes. Decide whether the review should show your score. Publish to Global, edit the opening and return to Reviews through the book link. Unsent writing resumes in this browser for the same account and destination.',
       },
     },
   },
@@ -66,11 +66,18 @@ async function composerReady({ canvasElement }: { canvasElement: HTMLElement }) 
   await expect(heading).toBeVisible();
   const article = heading.closest('article')!;
   const writer = within(article);
-  await expect(await writer.findByRole('textbox', { name: m.thread_title_label() })).toBeEnabled();
-  await expect(await writer.findByRole('textbox', { name: m.thread_review_body() })).toBeVisible();
-  await expect(await writer.findByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+  const title = await writer.findByRole('textbox', { name: m.thread_title_label() });
+  const body = await writer.findByRole('textbox', { name: m.thread_review_body() });
+  await expect(title).toBeEnabled();
+  await expect(body).toBeVisible();
+  if (title instanceof HTMLInputElement && !title.value)
+    await expect(await writer.findByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+  await expect(writer.queryByText(m.thread_draft_heading())).toBeNull();
+  const strip = article.querySelector<HTMLElement>('[data-slot="editor-tool-strip"]');
+  await expect(strip).toBeVisible();
+  await expect(strip!.scrollWidth).toBeLessThanOrEqual(strip!.clientWidth + 1);
   const back = writer.getByRole('link', {
-    name: classicSummary(work.id, getLocale()).label.value,
+    name: work.title[getLocale()] ?? work.title.en!,
   }) as HTMLAnchorElement;
   await expect(back).toHaveAttribute('href', reviewVisit().returnTo);
   return back;

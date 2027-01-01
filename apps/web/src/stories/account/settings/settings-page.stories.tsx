@@ -117,6 +117,7 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
   const account = await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
   await account.findByRole('button', { name: m.account_sign_out() });
   const privacy = await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
+  await expect(await privacy.findByRole('switch', { name: m.thread_draft_autosave() })).toBeVisible();
   await privacy.findByRole('heading', { level: 2, name: m.library_collections_heading() });
   const collectionRow = (await privacy.findByRole('link', { name: 'Books to revisit' })).closest('li');
   if (!collectionRow) throw new Error('Collection row missing');
@@ -800,6 +801,7 @@ export const SignedOut: Story = {
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/settings?from=account#notifications`)}`,
     );
+    await expect(view.queryByRole('navigation')).toBeNull();
     await expect(view.queryByRole('radio')).toBeNull();
     await expect(view.queryByRole('switch')).toBeNull();
     await expect(view.queryByRole('button', { name: m.account_sign_out() })).toBeNull();

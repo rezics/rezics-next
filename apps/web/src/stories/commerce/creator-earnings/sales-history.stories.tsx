@@ -263,11 +263,7 @@ export const LongTitle: Story = {
   },
 };
 export const OtherCreatorSameRoute: Story = { render: () => render('other-creator') };
-export const OtherCreatorDenied: Story = {
-  name: 'Archived Duplicate of Permission Denied',
-  tags: ['!dev', '!test'],
-  render: () => render('denied'),
-};
+
 function ReplacementReading() {
   const [page, replace] = useState(() => creatorSalesStoryPage('history'));
   return (

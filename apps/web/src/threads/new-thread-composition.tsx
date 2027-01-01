@@ -592,27 +592,41 @@ function NewThreadEditor({
               </ShellPathLink>
             )}
             {!bound || !lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
-            <dl
-              ref={destinationHeading}
-              tabIndex={-1}
-              className="flex min-w-0 scroll-mt-24 flex-wrap gap-x-6 gap-y-1 text-sm"
-            >
-              <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
-                <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
-                <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-anywhere">
-                  {realm?.name === place && !realmReturn ? realmLink : place}
-                  {reference && (
-                    <bdi dir="ltr" className="min-w-0 wrap-anywhere text-muted-foreground">
-                      {reference}
-                    </bdi>
-                  )}
-                  {interactive ? (
-                    <span className="text-primary">{m.interactive_author_audience()}</span>
-                  ) : (
-                    visibility && <span className="text-muted-foreground">{visibility}</span>
-                  )}
-                  {subjectRealm && <ResourceIdentifier label={m.realm_resource_label()} value={placeId} />}
-                  {review && editable && !ratingPending && bound && origin.subjectRoot && (
+            <div className={review ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm' : 'contents'}>
+              <dl
+                ref={destinationHeading}
+                tabIndex={-1}
+                className="flex min-w-0 scroll-mt-24 flex-wrap gap-x-6 gap-y-1 text-sm"
+              >
+                <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
+                  <dt className={review ? 'sr-only' : 'text-muted-foreground'}>
+                    {m.composition_destination_heading()}
+                  </dt>
+                  <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-anywhere">
+                    {realm?.name === place && !realmReturn ? realmLink : place}
+                    {reference && (
+                      <bdi dir="ltr" className="min-w-0 wrap-anywhere text-muted-foreground">
+                        {reference}
+                      </bdi>
+                    )}
+                    {interactive ? (
+                      <span className="text-primary">{m.interactive_author_audience()}</span>
+                    ) : (
+                      visibility && <span className="text-muted-foreground">{visibility}</span>
+                    )}
+                    {subjectRealm && <ResourceIdentifier label={m.realm_resource_label()} value={placeId} />}
+                  </dd>
+                </div>
+                {realm && realm.name !== place ? (
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <dt className="text-muted-foreground">{m.composition_destination_community_label()}</dt>
+                    <dd className="min-w-0 font-medium">{realmLink}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {review && bound && editable && (
+                <div className="flex min-w-0 grow flex-wrap items-center justify-between gap-x-2 gap-y-1 empty:hidden">
+                  {!ratingPending && origin.subjectRoot && (
                     <ReviewDestination
                       writing={existing ? undefined : reviewWriting}
                       onChoosing={setChoosingPlace}
@@ -623,24 +637,15 @@ function NewThreadEditor({
                       returnTo={origin.returnTo}
                     />
                   )}
-                </dd>
-              </div>
-              {realm && realm.name !== place ? (
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <dt className="text-muted-foreground">{m.composition_destination_community_label()}</dt>
-                  <dd className="min-w-0 font-medium">{realmLink}</dd>
+                  {admitted &&
+                    subjectId &&
+                    presetSubject === subjectId &&
+                    (presetSubjectType === 'schema:Book' || presetSubjectType === 'bf:Instance') && (
+                      <ReadingFeedbackAction subjectId={subjectId} title={subjectTitle} compact />
+                    )}
                 </div>
-              ) : null}
-            </dl>
-            {review &&
-              admitted &&
-              bound &&
-              editable &&
-              subjectId &&
-              presetSubject === subjectId &&
-              (presetSubjectType === 'schema:Book' || presetSubjectType === 'bf:Instance') && (
-                <ReadingFeedbackAction subjectId={subjectId} title={subjectTitle} />
               )}
+            </div>
             {!hasRules ? rules : null}
             {meeting && origin.returnTo && board.realmId === placeId && destination && editable ? (
               <ReadingMeetingPreview
@@ -762,6 +767,7 @@ function NewThreadEditor({
                     }
                     opening={{
                       review,
+                      reviewSubject: review && bound ? (origin.presetSubjectTitle ?? undefined) : undefined,
                       reviewReturn: review ? origin.returnTo : undefined,
                       reviewWriting: review ? reviewWriting : undefined,
                       reviewReminder: submissionContext && 'kind' in submissionContext && bound && !choosingPlace && (

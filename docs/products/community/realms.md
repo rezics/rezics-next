@@ -202,10 +202,10 @@ Follow **Next page** when offered, even after a page without matches. Read a res
 in a new tab. Return to the original tab and choose **Continue writing** to get
 back to your draft. Searching leaves your section and posting destination intact.
 
-Choose **Stay** to cancel leaving the editor. To keep the title and body on this
-device, open **Browser-only writing recovery**, choose **Save in this browser** and
-wait for confirmation. Reopen the same question in that browser and choose
-**Restore** to continue.
+Reopen the same question with the same account, destination and Subjects in this browser
+to continue writing. The title and body resume automatically. Choose **Stay** if a warning
+appears and you want to keep editing. On a shared device, turn off automatic saving and
+recovery under **Settings → Privacy → Local drafts**. Existing local copies remain.
 
 Use **Saved views** to name a selection such as “Translation bugs for this release”.
 It is private to your account. Reopening the view runs the filters again. Choose a

@@ -29,7 +29,7 @@ const account = (securityHref: string | null, csrfToken: string | null = newCsrf
   );
 
 test('Phone and desktop users can navigate directly to every available settings section with truthful loading and admission states', () => {
-  const sections = settingsSections({ notifications: true, collections: true, verification: true });
+  const sections = settingsSections({ notifications: true, verification: true });
   const html = renderToStaticMarkup(performanceAmbientTree(createElement(SectionsNavigation, { sections })));
   expect(hrefs(html)).toEqual([
     '#reading',
@@ -62,7 +62,6 @@ test('Phone and desktop users can navigate directly to every available settings 
   expect(html).not.toContain('role="menu"');
   const closed = settingsSections({
     notifications: false,
-    collections: false,
     verification: false,
     readingState: 'closed',
   });
@@ -78,16 +77,18 @@ test('Phone and desktop users can navigate directly to every available settings 
     '#watches',
     '#profile',
     '#public-activity',
+    '#privacy',
     '#account',
     '#publishing',
   ]);
-  for (const id of ['privacy', 'notifications', 'verification']) {
+  expect(selectedSettingsSection(closed, 'privacy', false).id).toBe('privacy');
+  for (const id of ['notifications', 'verification']) {
     expect(selectedSettingsSection(closed, id, false).id).toBe('reading');
   }
   expect(pending).toContain('role="status"');
   expect(closed[0]?.status).toBeTruthy();
   for (const readingState of ['preparing', 'unavailable'] as const) {
-    const available = settingsSections({ notifications: false, collections: false, verification: false, readingState });
+    const available = settingsSections({ notifications: false, verification: false, readingState });
     expect(available[0]?.status).toBeTruthy();
     expect(available[0]?.status).not.toBe(closed[0]?.status);
     expect(

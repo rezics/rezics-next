@@ -30,14 +30,16 @@ and a supported SPDX license identifier. The first lane accepts Apache-2.0, BSD-
 GPL-3.0-only, GPL-3.0-or-later, ISC, MIT and MPL-2.0. The release records the curator's declaration.
 A player can inspect the named source commit and independently verify the downloaded binary's declared digest.
 The release supplies one to four `artifacts`, with at most one artifact per pair of Linux or Windows
-(`linux` or `win32`) and x64 or arm64. Each describes one standalone executable.
+(`linux` or `win32`) and x64 or arm64. Each describes one standalone executable. Supply its exact byte
+size as a positive safe integer. Publication, catalogue reads and handoff tickets preserve that value
+even for builds larger than 4 GiB.
 
 A curator with `launcher:withdraw` can POST to the release path with the `:withdraw` suffix. Publication and
 withdrawal use the ordinary `launcher_distribution` exposure gate, native command authorization, structured
 `Idempotency-Key`, receipt, event and session token. Release metadata is immutable after publication. The
-withdrawal state retains the identity, so another publish cannot assign new bytes to it. The kernel records
-where to download an artifact of up to 2 GiB, with a 16 KiB limit for an Overlay panel. The external host serves
-the bytes directly.
+withdrawal state retains the identity, so another publish cannot assign new bytes to it. The Kernel records
+the download locations and the external host serves the bytes directly. Minecraft mods retain a 2 GiB
+limit and Overlay panels a 16 KiB limit.
 
 ### Publish the same file at several locations
 

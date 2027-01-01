@@ -67,15 +67,11 @@ export const RealmRoundTrip = {
     const realm = writer.getByRole('link', { name: interfaceRealmTitle });
     realm.focus();
     await userEvent.keyboard('{Enter}');
-    const prompt = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    await userEvent.click(within(prompt).getByRole('button', { name: m.thread_authoring_stay() }));
-    await waitFor(() => expect(realm).toHaveFocus());
-    await expect(title).toHaveValue(question);
-    await userEvent.click(writer.getByRole('link', { name: interfaceRealmTitle }));
-    const leave = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    await userEvent.click(within(leave).getByRole('button', { name: m.thread_authoring_leave() }));
+    await expect(overlay.queryByRole('alertdialog')).toBeNull();
     await expect(await view.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
     await expect(title).not.toBeInTheDocument();
+    await userEvent.click(await view.findByText(m.board_start_thread(), { selector: 'a' }));
+    await waitFor(() => expect(view.getByRole('textbox', { name: m.thread_title_label() })).toHaveValue(question));
   },
 };
 
@@ -189,10 +185,8 @@ export const UnfinishedPoll = {
     await waitFor(() => expect(back).toHaveFocus());
     await expect(question).toHaveValue('Which translation should we read together in January?');
     await userEvent.click(view.getByRole('button', { name: m.thread_poll_remove() }));
-    const summary = view.getByText(m.thread_draft_heading(), { exact: false, selector: 'summary' });
-    await userEvent.click(summary);
-    await expect(view.getByText(m.rw_drafts_browser_scope())).toBeVisible();
-    await expect(view.getByText(m.thread_draft_privacy())).toBeVisible();
+    await expect(view.queryByText(m.thread_draft_heading())).toBeNull();
+    await expect(view.queryByText(m.thread_draft_privacy())).toBeNull();
   },
 };
 
@@ -218,12 +212,8 @@ export const SubjectDiscussionStorageChange = {
     const send = view.getByRole('button', { name: m.own_drafts_publish() });
     await waitFor(() => expect(send).toBeEnabled());
     window.dispatchEvent(new StorageEvent('storage', { key: writingIndexKey }));
-    const warning = await view.findByText(m.thread_draft_storage_error());
-    await expect(send).toBeDisabled();
-    await userEvent.click(
-      within(warning.closest<HTMLElement>('[role="alert"]')!).getByRole('button', { name: m.thread_write_retry() }),
-    );
-    await waitFor(() => expect(send).toBeEnabled());
+    await expect(view.queryByText(m.thread_draft_changed())).toBeNull();
+    await expect(send).toBeEnabled();
     await expect(editor).toHaveTextContent('lamplighter');
     await expect(title).toHaveValue('What did you notice on your second reading?');
   },

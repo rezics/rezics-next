@@ -237,6 +237,17 @@ export async function readStorybookArtifactIdentity(
     }
   }
 
+  // Bun records the patch path in the lockfile, but its contents change the bundled preview.
+  const manifest = files.get('package.json');
+  if (manifest) {
+    const { patchedDependencies }: { patchedDependencies?: Record<string, string> } = JSON.parse(
+      new TextDecoder().decode(manifest),
+    );
+    for (const [dependency, patch] of Object.entries(patchedDependencies ?? {})) {
+      if (dependency.startsWith('storybook@')) files.set(patch, await readFile(join(root, patch)));
+    }
+  }
+
   for (const path of [
     'scripts/development-sites.ts',
     'scripts/guide-search.ts',

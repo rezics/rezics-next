@@ -15,8 +15,8 @@ test('cancels only the selected attempt and drains the operation that has begun 
   const commit = Promise.withResolvers<void>();
   const published = Promise.withResolvers<void>();
   try {
-    const downloading = installs.run('download', async ({ signal, report }) => {
-      report?.({ phase: 'downloading', title: 'Mod', position: 1, total: 1, bytes: 7, totalBytes: 20 });
+    const downloading = installs.runWithResult('download', async ({ signal, report }) => {
+      report?.({ phase: 'downloading', title: 'Voyage', position: 1, total: 1, bytes: 7, totalBytes: 20 });
       staged.resolve();
       await cancelCleanup.promise;
       signal?.throwIfAborted();
@@ -30,6 +30,7 @@ test('cancels only the selected attempt and drains the operation that has begun 
     await Promise.all([staged.promise, commit.promise]);
 
     expect(hub.snapshot().tasks[0]?.progress).toEqual({ completed: 7, total: 20 });
+    expect(hub.snapshot().tasks[0]?.liveTitle).toBe('Voyage');
     expect(installs.cancel('stale')).toBeFalse();
     expect(installs.cancel('commit')).toBeFalse();
     expect(installs.cancel('download')).toBeTrue();
@@ -45,6 +46,7 @@ test('cancels only the selected attempt and drains the operation that has begun 
     expect(await committing).toBeTrue();
     await drained;
     expect(hub.snapshot().tasks.map(({ state }) => state)).toEqual(['completed', 'cancelled']);
+    expect(hub.snapshot().tasks[1]?.liveTitle).toBeUndefined();
   } finally {
     cancelCleanup.resolve();
     published.resolve();

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import type { PackageInstallControl } from '@rezics/launcher-contract';
 import { TaskCancelled, TaskHub } from './task-hub';
 
 async function withHub(run: (hub: TaskHub, dataDir: string) => Promise<void>) {
@@ -88,15 +89,28 @@ test('recovers without replay and retries only the latest repair of the original
     }
     const recovered = new TaskHub(dataDir);
     try {
-      const repair = mock(async (_id: string) => {});
+      const repair = mock(async (_id: string, control: PackageInstallControl) => {
+        const transfer = { title: 'Voyage', position: 1, total: 1, totalBytes: 18 * 1024 ** 3 };
+        control.report?.({ ...transfer, phase: 'downloading', bytes: 7 * 1024 ** 3 });
+        expect(recovered.snapshot().tasks[0]?.progress?.completed).toBe(7 * 1024 ** 3);
+        expect(recovered.snapshot().gameDownloadsRevision).toBe(1);
+        control.report?.({ ...transfer, phase: 'downloading', bytes: 8 * 1024 ** 3 });
+        control.report?.({ ...transfer, phase: 'verifying', bytes: transfer.totalBytes });
+        expect(recovered.snapshot().tasks[0]?.livePhase).toBe('verifying');
+        expect(recovered.snapshot().gameDownloadsRevision).toBe(1);
+        control.beginCommit?.();
+      });
       expect(recovered.snapshot().tasks.map(({ state }) => state)).toEqual(['interrupted', 'interrupted']);
       expect(() => recovered.retryRepair(uploadId, repair)).toThrow('Review');
       expect(repair).not.toHaveBeenCalled();
       const retry = recovered.retryRepair(repairId, repair);
       expect(() => recovered.retryRepair(repairId, repair)).toThrow('Review');
       await retry;
+      expect(recovered.snapshot().gameDownloadsRevision).toBe(2);
       expect(repair.mock.calls).toHaveLength(1);
       expect(repair.mock.calls[0]?.[0]).toBe('game-a');
+      expect(recovered.snapshot().tasks[0]?.liveTitle).toBeUndefined();
+      expect(recovered.snapshot().tasks[0]?.livePhase).toBeUndefined();
       expect(() => recovered.retryRepair(repairId, repair)).toThrow('Review');
       recovered.dismiss(uploadId);
       expect(recovered.snapshot().tasks.map(({ state }) => state)).toEqual(['completed', 'interrupted']);

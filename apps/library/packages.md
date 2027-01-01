@@ -7,13 +7,34 @@ Keep the package, release and review revision together. Reopen the review when t
 
 ## Open-source games
 
-Discover games with
-`search-rezics-packages` and JSON `{"kind":"native-game"}`. Use `rezics-package-releases` with the selected
-`packageId` to list exact versions and platforms. `review-open-source-release` accepts a JSON `packageId` and
-`releaseId` and returns the source declaration, compatible artifact and review revision. Add its `revision`
-to that input and submit it to `install-open-source-release`. Use the returned instance ID with `start-game`
-on the running Host. If `launch-report` points to game repair, run `repair-open-source-game <instance-id>`
-and start the same instance again.
+Discover games with `search-rezics-packages` and JSON `{"kind":"native-game"}`. Use
+`rezics-package-releases` with the selected `packageId` to list exact versions and platforms.
+Pass `packageId` and `releaseId` to `review-open-source-release`. Check the source declaration,
+compatible artifact, retained bytes and disk space. If confirmed, add the review's `revision` to
+the original input and submit it to `install-open-source-release`. Start the returned instance
+with `start-game` on the running host. If `launch-report` calls for repair, run
+`repair-open-source-game <instance-id>` to restore that installation's pinned build.
+
+### Resume or discard a download
+
+With the desktop open on this profile, terminal installs and repairs share its task queue. Keep
+the command connected and watch progress in Task Hub. To pause, use Task Hub or press Ctrl+C in
+the terminal. Disconnecting also stops a transfer. The host keeps useful partial bytes. Once
+publication starts it finishes even if the command disconnects. Check `list-installed` before retrying.
+
+1. Send `{}` to `list-open-source-downloads`. This works offline and skips active transfers.
+   Follow `nextCursor` as `cursor` until null, even on an empty page. Compare `bytes` with
+   `artifact.size`. A partial download cannot be played.
+2. For a new installation, review that row's `packageId` and `releaseId` again. Check the
+   version, platform, digest, `retainedBytes` and `space`. Confirm the new release review before
+   installing. The download row's revision cannot approve an installation.
+3. For a repair, check the row's `repairInstanceId` against the installed game and run
+   `repair-open-source-game` with that instance ID. Both commands verify the complete build
+   before making it playable.
+
+To free space instead, confirm the selected download and send its exact `key` and `revision` to
+`discard-open-source-download`. A changed download requires another review. List the downloads
+again to check the result. Discarding a partial repair keeps the installed game and its saves.
 
 ## REZICS packages and Overlay extensions
 

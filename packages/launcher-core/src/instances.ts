@@ -21,7 +21,7 @@ import {
   type VisualNovelSettingsPatch,
 } from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, realpath, rm } from 'node:fs/promises';
+import { mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative } from 'node:path';
 import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-move.ts';
 import {
@@ -35,6 +35,7 @@ import {
 import { libraryExecutableKey } from './library-import.ts';
 import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
+import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
 import {
   fileInfo,
@@ -156,7 +157,7 @@ export class Instances {
   private readonly archive: string;
   private readonly duplicateStages: string;
   private readonly deletionStages: string;
-  private readonly openSourceStages: string;
+  readonly gameDownloads: GameDownloads;
   private readonly lifecycle = new Locks();
   private readonly localChanges = new Locks();
   private startup: Promise<void> | undefined;
@@ -169,7 +170,7 @@ export class Instances {
     this.archive = join(this.root, '.archive');
     this.duplicateStages = join(this.root, '.duplicate-staging');
     this.deletionStages = join(this.root, '.archive-deleting');
-    this.openSourceStages = join(this.root, '.open-source-staging');
+    this.gameDownloads = new GameDownloads(this.root);
   }
 
   directory(id: string) {
@@ -558,7 +559,7 @@ export class Instances {
         await Promise.all([
           reclaimInstanceStages(this.duplicateStages),
           reclaimInstanceStages(this.deletionStages),
-          reclaimInstanceStages(this.openSourceStages),
+          this.gameDownloads.recover(),
         ]);
       }
     })().catch((error: unknown) => {
@@ -790,7 +791,7 @@ export class Instances {
     name: string,
     subjectId: string | undefined,
     openSource: ManagedGameRelease,
-    populate: (executable: string) => Promise<void>,
+    populate: (executable: string, publish: (recovery: string) => Promise<Instance>) => Promise<Instance>,
     control?: PackageInstallControl,
     expectedSubject?: string,
   ) {
@@ -829,21 +830,21 @@ export class Instances {
           workingDirectory,
           executable: join(workingDirectory, executableName),
         };
-        await instanceFolder(this.openSourceStages, true);
-        const staging = join(this.openSourceStages, id);
-        await mkdir(staging);
+        const staging = await this.gameDownloads.createStage(openSource);
         try {
           const game = join(staging, 'game');
           await mkdir(game);
-          await populate(join(game, executableName));
-          await writeJson(join(staging, 'instance.json'), record);
-          signal?.throwIfAborted();
-          control?.beginCommit?.();
-          reportPackageInstall(control, { phase: 'publishing' });
-          await this.move(staging, this.directory(id));
-          return instanceView(record);
+          return await populate(join(game, executableName), async (recovery) => {
+            await writeJson(join(staging, 'instance.json'), record);
+            signal?.throwIfAborted();
+            control?.beginCommit?.();
+            reportPackageInstall(control, { phase: 'publishing' });
+            await rename(recovery, join(staging, verifiedGameFile));
+            await this.move(staging, this.directory(id));
+            return instanceView(record);
+          });
         } finally {
-          await rm(staging, { recursive: true, force: true });
+          await this.gameDownloads.releaseStage(staging);
         }
       },
       signal,

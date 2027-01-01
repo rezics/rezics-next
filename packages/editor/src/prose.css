@@ -405,13 +405,13 @@ img.ProseMirror-separator {
   min-height: calc(8lh + 1.5rem);
 }
 
-.rezics-editor[data-reply-mode='full'] > [data-slot='editor-workbench'] {
+.rezics-editor[data-reply-mode='full'] > [data-slot='editor-workbench']:not(:has([data-docked])) {
   margin-block-end: 0;
   padding-inline: 0.5rem;
   border-bottom: 1px solid var(--border);
 }
 
-.rezics-editor[data-reply-mode='full'] [data-slot='editor-tool-strip'] {
+.rezics-editor[data-reply-mode='full'] [data-slot='editor-tool-strip']:not([data-docked]) {
   border: 0;
   background: transparent;
   padding-inline: 0;

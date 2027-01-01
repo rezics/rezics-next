@@ -1,5 +1,6 @@
-import type { LocalGameSettingsPatch } from '@rezics/launcher-contract';
+import type { LocalGameSettingsPatch, OpenSourceReleaseReview } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { link, mkdir, readFile, realpath, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, parse } from 'node:path';
@@ -41,7 +42,9 @@ test('correcting the source and Subject keeps this installation and drops obsole
   const steam = { platform: 'steam', steamAppId: '456' } as const;
   await launcher.updateLocalGameSettings(id, { installSource: steam, subjectId: null }, before.revision);
   expect(await store.list()).toEqual([{ id, kind: 'local', name: instance.name, installSource: steam }]);
-  await expect(launcher.updateLocalGameSettings(id, { installSource: null }, before.revision)).rejects.toThrow('changed');
+  await expect(launcher.updateLocalGameSettings(id, { installSource: null }, before.revision)).rejects.toThrow(
+    'changed',
+  );
   await launcher.updateLocalGameSettings(
     id,
     { installSource: { platform: 'gog' }, subjectId: subjectId! },
@@ -209,8 +212,17 @@ test('invalid edits fail as a unit, including bad argument arrays, unsafe folder
     { installSource: { platform: 'constructor' } },
     { installSource: { platform: 'custom', platformId: 'invalid', title: 'Harbour' } },
     { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: ' ' } },
-    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'a'.repeat(161) } },
-    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Local', token: 'private' } },
+    {
+      installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'a'.repeat(161) },
+    },
+    {
+      installSource: {
+        platform: 'custom',
+        platformId: '018943aa-abcd-4abc-9abc-0123456789ad',
+        title: 'Local',
+        token: 'private',
+      },
+    },
     { openSource: {} },
     { shell: true },
   ];
@@ -221,6 +233,49 @@ test('invalid edits fail as a unit, including bad argument arrays, unsafe folder
     launcher.updateLocalGameSettings(id, { name: 'Changed', saveDirectory: game }, revision),
   ).rejects.toThrow();
   expect((await settings()).revision).toBe(revision);
+});
+
+test('restart before the game directory was published recovers the verified file without a second download', async () => {
+  const dataDir = await directories.create();
+  const { gameDownloads } = new Instances(dataDir);
+  const bytes = Buffer.from('fixture game');
+  const artifact = {
+    platform: 'linux' as const,
+    arch: 'x64' as const,
+    size: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    url: 'https://example.invalid/build',
+  };
+  const offer: Pick<OpenSourceReleaseReview, 'package' | 'artifact' | 'release'> = {
+    package: { id: 'studio.game', kind: 'native-game', title: 'Game', publisher: 'Studio', summary: '' },
+    release: {
+      id: 'release-1',
+      version: '1',
+      packageId: 'studio.game',
+      compatibility: { kind: 'native-game' },
+      provenance: { repository: 'https://github.com/studio/game', commit: '1'.repeat(40), license: 'MIT' },
+      artifacts: [artifact],
+      requires: [],
+    },
+    artifact,
+  };
+  const install = { packageId: offer.package.id, releaseId: offer.release.id, version: '1', artifact };
+  const staging = await gameDownloads.createStage(install);
+  let requests = 0;
+  const fetcher = (async () => {
+    requests++;
+    return new Response(bytes);
+  }) as typeof fetch;
+  await gameDownloads.transfer(offer, fetcher, (path) => rename(path, join(staging, 'verified-game')));
+
+  const reopened = new Instances(dataDir).gameDownloads;
+  const paused = await reopened.list();
+  expect(paused.items.map((item) => item.bytes)).toEqual([bytes.length]);
+  const installed = join(dataDir, 'published');
+  await reopened.transfer(offer, fetcher, (path) => rename(path, installed));
+  expect(requests).toBe(1);
+  expect(await readFile(installed)).toEqual(bytes);
+  expect((await reopened.list()).items).toEqual([]);
 });
 
 test('managed releases expose read-only details, and Minecraft and visual novels reject the local editor', async () => {
@@ -240,7 +295,12 @@ test('managed releases expose read-only details, and Minecraft and visual novels
         size: 7,
       },
     },
-    (file) => writeFile(file, 'fixture', { mode: 0o700 }),
+    async (file, publish) => {
+      await writeFile(file, 'fixture', { mode: 0o700 });
+      const recovery = file + '.download';
+      await writeFile(recovery, 'fixture');
+      return publish(recovery);
+    },
   );
   const original = await store.find(managed.id);
   const settings = await launcher.readLocalGameSettings(managed.id);

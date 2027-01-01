@@ -75,31 +75,6 @@ export const Default: Story = {
   },
 };
 
-export const SignedOut: Story = {
-  tags: ['!dev'],
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'Historical component preview. [Sign-in required](?path=/story/pages-account-settings--signed-out) shows the current route guard.',
-      },
-    },
-  },
-  render: () => (
-    <PatternStory visitor="Signed Out" path="/settings">
-      <AppShell>
-        <SettingsWorkspacePage page={{ signedIn: false }} csrfToken={null} content={settingsContent} />
-      </AppShell>
-    </PatternStory>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(await within(canvasElement).findByRole('main'));
-    await canvas.findByRole('link', { name: m.account_sign_in() });
-    await expect(canvas.queryByRole('navigation')).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.account_sign_out() })).toBeNull();
-  },
-};
-
 function PreferenceTransition() {
   const client = useQueryClient();
   const [page, setPage] = useState<SettingsPage | null>(null);
