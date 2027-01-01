@@ -78,10 +78,11 @@ one-second wait in Web. A visit can also receive `Search-Preparation: visitor` w
 no-store caching and a delay of zero or more seconds. A date, malformed delay, missing
 marker or ordinary error stays on manual recovery. Start the wait on receipt in this browser.
 
-[Check once](search-recovery-view.tsx) reopens the same window. **Keep checking** authorizes
-up to 128 serial checks while visible and online. Each marked reply enables one check.
+[Follow preparation](search-recovery-view.tsx) automatically for up to 128 serial checks
+while visible and online. Each marked reply enables one check after its minimum delay.
 Yield between visitor requests and take a longer break after every eight. **Stop checking**
-disarms further reads. Resume explicitly after a stop or the limit. Each check goes through
+prevents further checks while allowing a dispatched read to finish. After a stop or
+the limit, **Resume search** continues the same window. Each check goes through
 the current reader boundary. A changed window, reader, preparation mode or unmarked answer
 ends the subscription. Preserve the filters and order. If a continuation needs preparation,
 retain its admitted neighbors under the same reader. A change of reader removes the rows and
