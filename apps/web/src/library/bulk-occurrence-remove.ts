@@ -158,6 +158,7 @@ export class BulkOccurrenceRemoveJourney {
   private confirmCall: BulkStatusConfirmCall | undefined;
   private retired = false;
   private reading = false;
+  private selectionChanged = false;
 
   constructor(
     capture: BulkOccurrenceRemoveCapture,
@@ -197,6 +198,13 @@ export class BulkOccurrenceRemoveJourney {
     this.state = { phase: 'retired' };
   }
 
+  invalidateSelection() {
+    // A pending preview can still become an unknown attempt. Keep its original key until it resolves.
+    if (this.state.phase === 'review' || this.state.phase === 'previewed') this.retire();
+    else if (this.state.phase === 'previewing' || this.state.phase === 'preview_uncertain')
+      this.selectionChanged = true;
+  }
+
   retireIfStale() {
     if (this.retired) return true;
     if (this.admission.context()) return false;
@@ -216,6 +224,11 @@ export class BulkOccurrenceRemoveJourney {
       const capture = this.captureValue;
       if (!capture || !matchesOccurrenceRemoval(capture, operation) || operation.phase !== 'preview') {
         this.state = { phase: 'changed' };
+        this.changed();
+        return false;
+      }
+      if (this.selectionChanged) {
+        this.retire();
         this.changed();
         return false;
       }

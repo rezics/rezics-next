@@ -37,6 +37,10 @@ The private controls require signed-in authority. Visitors retain access to perm
 [exports](portability.md#collection-exports). A different destination, action, status or predicate
 needs a new review. Preserve the exact preview and confirmation keys when retrying.
 
+Changing the organizer selection closes its unconfirmed occurrence review. A delayed preview for
+the old selection cannot authorize removal. If a preview or confirmation reply is missing, show
+the original selection and keep its exact retry. Confirmed operations keep their own results.
+
 ### Destination visibility
 
 A Collection add or removal records `destinationVisibility` from the destination at preview.

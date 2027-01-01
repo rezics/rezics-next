@@ -1828,6 +1828,23 @@ function CollectionPageLifetime({
     bulkOccurrenceRemoveRestoreAvailable(episode.purgeAfter, currentRestore, Date.now(), episode.uncertain),
   );
   const memberDraftChanged = editing && savePlan.operations.length > 0;
+  const removalMatchesSelection =
+    editing &&
+    !conflict &&
+    !memberDraftChanged &&
+    !!bulkOccurrenceCapture &&
+    bulkOccurrenceCapture.source.id === draftPage.id &&
+    bulkOccurrenceCapture.source.visibility === draftPage.visibility &&
+    bulkOccurrenceCapture.targets.length === selectedIds.size &&
+    bulkOccurrenceCapture.targets.every(({ memberId }) => selectedIds.has(memberId));
+  useLayoutEffect(() => {
+    if (!bulkOccurrenceRemove || bulkOccurrenceRemoveRef.current !== bulkOccurrenceRemove) return;
+    if (!removalMatchesSelection) bulkOccurrenceRemove.invalidateSelection();
+    if (bulkOccurrenceRemove.state.phase === 'retired') {
+      bulkOccurrenceRemoveRef.current = null;
+      setBulkOccurrenceRemove(null);
+    }
+  }, [bulkOccurrenceRemove, bulkOccurrenceRemoveRevision, removalMatchesSelection]);
   const removalIds = savePlan.operations
     .filter((entry) => entry.operation.kind === 'remove')
     .map((entry) => entry.operation.memberId);
@@ -2971,11 +2988,16 @@ function CollectionPageLifetime({
                         state={bulkOccurrenceRemove.state}
                         source={bulkOccurrenceCapture.source}
                         canPreview={occurrenceAdmission.preview()}
-                        canConfirm={occurrenceAdmission.confirm()}
+                        canConfirm={
+                          occurrenceAdmission.confirm() &&
+                          (removalMatchesSelection || bulkOccurrenceRemove.state.phase === 'confirmation_uncertain')
+                        }
                         canRead={occurrenceAdmission.read()}
                         onPreview={() => void bulkOccurrenceRemove.preview()}
                         onRetryPreview={() => void bulkOccurrenceRemove.preview(true)}
-                        onConfirm={() => void bulkOccurrenceRemove.confirm()}
+                        onConfirm={() => {
+                          if (removalMatchesSelection) void bulkOccurrenceRemove.confirm();
+                        }}
                         onRetryConfirm={() => void bulkOccurrenceRemove.confirm(true)}
                         onRead={() => void bulkOccurrenceRemove.read()}
                         onReadMore={(cursor) => void bulkOccurrenceRemove.read(cursor)}
