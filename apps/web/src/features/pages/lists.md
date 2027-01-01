@@ -9,17 +9,21 @@ reuse another region’s results or focus.
 ## Configured Type List
 
 Subject and Zone Type Lists use the same native-window presentation with the order and links supplied by each
-route. An empty window with a next cursor explains that more results may follow and keeps the exact continuation
-link. A terminal empty window uses the shared `EmptyState` title as a polite status. Failed reads keep the
-owning route's recovery message and action.
+route. The server renders the exact continuation link. Once mounted, a public or selected Realm list
+can follow an empty page in place. Follow up to three further pages, checking the target, reader,
+Context, node, configuration and attempted cursor before accepting its own slot. Never borrow another
+region's response or navigate a preview to the full list. A terminal empty window uses the shared
+`EmptyState` title as a polite status. A transport failure retains the attempted address for retry.
 
 The shared [cover preview](../../../../../packages/ui/src/components/cover-card.tsx) mounts each row once. The
 same named list snaps horizontally below the grid breakpoint and becomes a grid above it. The scroll
 container has a keyboard tab stop at the narrow width. Dedicated full lists use the regular cover grid.
 
 Native response admission retains the absolute minimum delay from the shared [Retry-After parser](../../kernel/retry-after.ts).
-The [wait hook](../../../../../packages/ui/src/hooks/use-retry-wait.tsx) enables manual actions when the delay passes. The selected
-Realm list still binds Retry, its exact cursor and focus to the current reader and visit.
+A preparing response can check the same address up to eight times with backoff, pausing while
+hidden or offline. The [wait hook](../../../../../packages/ui/src/hooks/use-retry-wait.tsx) enables
+manual recovery when the delay passes. A selected Realm binds Retry, cursor and focus to the current
+reader and visit.
 
 ## Composed member continuation
 

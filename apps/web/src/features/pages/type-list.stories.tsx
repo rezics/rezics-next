@@ -1,3 +1,4 @@
+import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -90,7 +91,13 @@ function State({ state }: { state: 'preview' | 'continued' | 'sparse' | 'unavail
             <TypeList {...document.content[0]!.props} />
           </PageData>
         ) : (
-          <TypeListPage page={page} target={target} node={node} locale={getLocale()} />
+          <TypeListPage
+            page={page}
+            target={target}
+            node={node}
+            locale={getLocale()}
+            {...(continuation && { cursor: continuation.cursor })}
+          />
         )}
       </main>
     </PatternStory>
@@ -164,12 +171,43 @@ export const Unavailable: Story = {
 
 export const SparseContinuation: Story = {
   args: { state: 'sparse' },
+  beforeEach: () => {
+    const previous = globalThis.fetch;
+    const fixture = (async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      if (url.origin === storyKernelOrigin && url.pathname === '/v1/pages:read') {
+        const body = await (input instanceof Request ? input.clone() : new Request(input, init)).json();
+        if (
+          body.target?.route === target.route &&
+          body.continuation?.node === node &&
+          body.continuation.cursor === 'native-page-three'
+        ) {
+          const plan = planReads(platformRegistry, document, { subject: null, continuation: body.continuation });
+          return Response.json({
+            template: { scope: 'route', key: target.route },
+            profile: 'sha256:story',
+            document,
+            continuation: body.continuation,
+            reads: {
+              [plan.nodes[node]!]: {
+                status: 200,
+                body: { subjects: [last], next: null, as_of: '2026-10-31T00:00:00.000Z' },
+              },
+            },
+          });
+        }
+      }
+      return previous(input, init);
+    }) as typeof fetch;
+    globalThis.fetch = fixture;
+    return () => {
+      if (globalThis.fetch === fixture) globalThis.fetch = previous;
+    };
+  },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByRole('status')).toHaveTextContent(m.public_read_sparse());
+    await expect(await view.findByRole('heading', { name: last.labels.en }, { timeout: 4000 })).toBeVisible();
     await expect(view.queryByText(m.search_no_results())).toBeNull();
-    const more = await view.findByRole('link', { name: m.library_next_page() });
-    const url = new URL(more.getAttribute('href')!, 'https://rezics.com');
-    await expect(url.searchParams.get('cursor')).toBe('native-page-three');
+    await expect(view.queryByRole('link', { name: m.library_next_page() })).toBeNull();
   },
 };

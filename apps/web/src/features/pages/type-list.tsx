@@ -12,6 +12,7 @@ import { OverviewContext, type Item, type OverviewValue } from './overview-conte
 import { pageText } from './shared';
 import { typeListHref } from './type-list-model';
 import { TypeListActionContext, TypeListContext, ZoneGeoClusterContext } from './type-list-context';
+import { useTypeListProgress } from './type-list-progress';
 import { PageReadState } from './page-read-state';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-admission';
@@ -93,13 +94,23 @@ export function TypeList({
   const id = String(props.id);
   const isFull = full === id;
   const headingId = `${id}-title`;
-  const section = value?.sections.get(id);
+  const slotHref = listHref ?? value?.listHref;
+  const {
+    section,
+    page,
+    progress,
+    cursor: accepted,
+  } = useTypeListProgress(
+    value,
+    props,
+    slotHref || memberHref || value?.memberHref ? undefined : target,
+    isFull ? cursor : undefined,
+  );
   if (!value) return null;
   if (section && !section.ok && section.status === 204) return null;
   const title = pageText(props.title, value.locale);
   const options = { locale: value.locale as never };
   const fallbackRegionName = isFull && !title.text ? m.configured_list_recovery_pending({}, options) : undefined;
-  const page = section?.ok ? nativeTypeListPage(section.read, section.body, props) : undefined;
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
     const label = typeListLabel(hit, value.locale);
     const workId =
@@ -139,7 +150,6 @@ export function TypeList({
     editionRows && page
       ? bookChoiceDetails(items, page, value, Array.isArray(props.types) && props.types.includes('schema:Book'))
       : undefined;
-  const slotHref = listHref ?? value.listHref;
   const href =
     slotHref?.(id, isFull ? cursor : undefined) ??
     (target ? typeListHref(value.locale, target, id, isFull ? cursor : undefined) : undefined);
@@ -205,7 +215,9 @@ export function TypeList({
           </p>
         )}
       </div>
-      {!page ? (
+      {progress ? (
+        progress
+      ) : !page ? (
         <PageReadState
           key={JSON.stringify(section)}
           failure={section && !section.ok ? section : {}}
@@ -213,7 +225,7 @@ export function TypeList({
           {...(!isFull && !inDirectory && target && 'route' in target && target.route === '/' && title.text
             ? { label: m.home_catalogue_retry({ name: title.text }, options) }
             : {})}
-          {...(href ? { href } : {})}
+          {...(target && !slotHref ? { href: typeListHref(value.locale, target, id, accepted) } : href ? { href } : {})}
         />
       ) : directory ? (
         <ul className="grid min-w-0 gap-x-6 @xl/directory:grid-cols-2 @4xl/directory:grid-cols-3">
@@ -244,6 +256,7 @@ export function TypeList({
           items={items}
           value={value}
           label={title.text}
+          headingLevel={isFull ? 2 : 3}
           preview={!isFull && !wrapPreview && props.paged !== true}
           fixedDensity={!!wrapPreview}
           compactRows={!!editionRows}
@@ -252,7 +265,7 @@ export function TypeList({
           mapSourceKey={
             props.geo === undefined
               ? undefined
-              : JSON.stringify([id, target, cursor, section?.ok && section.read, zoneGeoCluster])
+              : JSON.stringify([id, target, accepted, section?.ok && section.read, zoneGeoCluster])
           }
           clusterScope={props.geo !== undefined && zoneGeoCluster ? { ...zoneGeoCluster, node: id } : undefined}
           {...(memberHref || value.memberHref
@@ -388,6 +401,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
           items={items}
           value={value}
           label={title.text}
+          headingLevel={full ? 2 : 3}
           preview={!full && props.paged !== true}
           nextHref={next}
           mapSourceKey={
@@ -405,6 +419,7 @@ type TypeListResultProps = Pick<
 > & {
   value: OverviewValue;
   page: NativeTypeListPage;
+  headingLevel: 2 | 3;
   nextHref: string | undefined;
   nextLabel?: string;
 };
@@ -495,7 +510,7 @@ function TypeListResults({
   return (
     <PublicResultWindow
       locale={presentation.value.locale}
-      headingLevel={presentation.preview ? 3 : 2}
+      headingLevel={presentation.headingLevel}
       state={
         presentation.items.length
           ? {
