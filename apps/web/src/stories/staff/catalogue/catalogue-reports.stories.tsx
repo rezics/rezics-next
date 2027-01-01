@@ -110,5 +110,11 @@ export const UncertainVisibility: Story = {
         m.catalogue_reports_visibility_confirmed({ visibility: m.catalogue_reports_visibility_hidden() }),
       ),
     ).toBeVisible();
+    await expect(
+      await command.findByText(`${m.moderation_queue_submission()} · ${m.moderation_actioned()}`),
+    ).toBeVisible();
+    const nextReason = canvas.getByRole('textbox', { name: m.moderation_reason_label() });
+    await expect(nextReason).toHaveValue('');
+    await expect(canvas.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
   },
 };

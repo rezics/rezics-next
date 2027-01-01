@@ -32,6 +32,13 @@ even when another row is selected. Session-bound commands send the current CSRF 
 
 Subject visibility and report outcome are independent observations. A visibility receipt confirms the change to
 the Subject. Only a report read confirms its [resulting outcome](../../../../services/kernel/src/content/README.md).
+After hiding a Subject or taking down a manuscript with an open report, check that exact report
+under the same visit and reader. Match the report, target, revision and submission time. Omit internal notes.
+Only a matching pending report permits three further visible checks after 1.5, 3 and 6 seconds. A failed or
+still pending observation keeps the command receipt and offers another read. A change in identity or scope
+hides the case. Keep the receipt bound to the submitted report while inspecting another one. A new decision
+on a different target starts with an empty reason and ends observation of the earlier receipt.
+
 Restoration leaves resolved reports closed. An ordinary missing Subject with an admitted report list can offer
 a restoration request. A redirect, refused report read or failed load cannot establish that condition. The writer
 checks the applicable Global permission independently for each command.

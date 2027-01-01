@@ -54,7 +54,10 @@ export type CatalogueReportsRead = PrivateReaderRead & {
   result: CatalogueReportsResult;
 };
 export type CatalogueReportInput = { cursor?: string; reportId?: string; targetKind?: CatalogueReportFilter };
-export type CatalogueReportsReader = (input: CatalogueReportInput) => Promise<CatalogueReportsRead>;
+export type CatalogueReportsReader = (
+  input: CatalogueReportInput,
+  check?: { headers: HeadersInit; signal: AbortSignal },
+) => Promise<CatalogueReportsRead>;
 
 export function catalogueReportsReadKey(cursor?: string, reportId?: string, targetKind?: CatalogueReportFilter) {
   const key = reportId === undefined ? ['catalogue-reports', cursor ?? ''] : ['catalogue-report', reportId];
@@ -129,6 +132,7 @@ async function readExactCatalogueReport(
   authorization: string | null,
   readerOrigin: PrivateReaderOrigin | null,
   targetKind?: CatalogueReportFilter,
+  check?: AbortSignal,
 ): Promise<CatalogueReportsRead> {
   const reportId = typeof requestedId === 'string' && uuid.test(requestedId) ? requestedId : null;
   const refused = (state: 'denied' | 'error') => ({
@@ -139,7 +143,7 @@ async function readExactCatalogueReport(
   try {
     const result = await client.reports({ id: reportId }).get({
       headers: { authorization },
-      fetch: { cache: 'no-store', redirect: 'manual' },
+      fetch: { cache: 'no-store', redirect: 'manual', ...(check ? { signal: check } : {}) },
     });
     if (result.error || result.status !== 200)
       return refused([401, 403, 404].includes(result.status) ? 'denied' : 'error');
@@ -158,6 +162,7 @@ async function readExactCatalogueReport(
       report.id !== reportId ||
       (kind !== 'subject' && kind !== 'account' && kind !== 'manuscript') ||
       (targetKind !== undefined && kind !== targetKind) ||
+      (check && kind !== (targetKind ?? 'subject')) ||
       typeof report.target.id !== 'string' ||
       !uuid.test(report.target.id) ||
       (kind === 'manuscript' ? !validManuscriptReport(report) : report.revisionId !== null) ||
@@ -173,7 +178,7 @@ async function readExactCatalogueReport(
       return refused('denied');
     const projected: CatalogueReport = {
       ...projectCatalogueReport(report, kind),
-      ...triageCase(report.triage, inspection.notes),
+      ...(!check ? triageCase(report.triage, inspection.notes) : {}),
       canDismiss: inspection.viewer.canDismiss,
     };
     if (kind === 'manuscript') {
@@ -358,7 +363,24 @@ async function catalogueReportsForRequest(data: CatalogueReportInput): Promise<C
   const request = getRequest();
   await prepareSession(request, env as Partial<SessionEnv>);
   const authorization = viewerCredential(request);
-  const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+  const checking = request.headers.has('X-Moderation-Visit');
+  const readerOrigin = await preparedPrivateReaderOrigin(
+    request,
+    authorization,
+    data.reportId ? catalogueReportsReadKey(undefined, data.reportId, data.targetKind) : undefined,
+  );
+  if (checking) {
+    if (!data.reportId || !readerOrigin || data.targetKind === 'account')
+      return emptyRead(undefined, null, 'denied', data.targetKind);
+    return readExactCatalogueReport(
+      kernelClient(),
+      data.reportId,
+      authorization,
+      readerOrigin,
+      data.targetKind,
+      request.signal,
+    );
+  }
   if (data.cursor === invalidInput) return emptyRead(undefined, readerOrigin, 'stale', data.targetKind);
   return readCatalogueReports(kernelClient(), data, authorization, readerOrigin);
 }

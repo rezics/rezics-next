@@ -126,8 +126,9 @@ and the existing action receipt remains bound to the original command.
 
 The Catalogue review page can refresh a ready queue, including a sparse or empty page, or its
 exact report. Keep the current address and clear evidence while the fresh read is pending. An
-edited reason, an unresolved action or an open appeal detail prevents a general refresh. A
-confirmed or failed action uses the control on its own receipt. Recovery never resends a write.
+edited reason, an unresolved action or an open appeal detail prevents a general refresh. Keep
+recovery on the affected receipt while an outcome is unavailable. A confirmed command leaves
+independent cases ready for a new decision with a blank reason. Recovery never resends a write.
 
 ## Workbench queue and scope
 
