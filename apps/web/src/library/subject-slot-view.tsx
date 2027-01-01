@@ -532,6 +532,7 @@ function SubjectLibrarySlotView({
   const [labelPickerOpen, setLabelPickerOpen] = useState(false);
   const labelPickerTrigger = useRef<HTMLElement>(null);
   const [labelPending, setLabelPending] = useState(false);
+  const [changedLabelName, setChangedLabelName] = useState<string>();
   const [labelNotice, setLabelNotice] = useState<string | undefined>(data.labelResult);
   const labelUndoStatusId = useId();
   const memberRetryMessageId = useId();
@@ -1664,6 +1665,7 @@ function SubjectLibrarySlotView({
     operation.running = true;
     labelFlight.current = true;
     setLabelPending(true);
+    setChangedLabelName(undefined);
     setLabelNotice(undefined);
     try {
       let response: SubjectLabelMutationResult;
@@ -1711,7 +1713,12 @@ function SubjectLibrarySlotView({
           if (input.intent !== 'unassign' && input.intent !== 'restore') {
             const rejectedReview = appliedLabelReview.current;
             appliedLabelReview.current = null;
-            if (operation.step?.created) {
+            if (response.reason === 'conflict') {
+              setChangedLabelName(response.currentLabelName);
+              updateLabelReview(null);
+              setLabelReviewDraft(null);
+              restartLabelSearch();
+            } else if (operation.step?.created) {
               // The first command succeeded. Retain the draft but retire its pre-create choices.
               setLabelReviewDraft(null);
               setLabelChoices([]);
@@ -1828,6 +1835,7 @@ function SubjectLibrarySlotView({
       setLabelNameSubmitted(true);
       if (subjectLabelInputIssue(input.name ?? '')) return;
     }
+    if (input.intent === 'assign' && (!input.label || 'labelId' in input.label)) return;
     const labelId = input.label && 'labelId' in input.label ? input.label.labelId : (input.label?.id ?? '');
     const command: SubjectLabelMutationInput =
       input.intent === 'create-and-assign'
@@ -1841,6 +1849,7 @@ function SubjectLibrarySlotView({
         : input.intent === 'assign'
           ? {
               intent: 'capture-assign',
+              expectedLabelRevision: input.label!.revision,
               subjectId: subject.id,
               labelId,
               idempotencyKey: data.labelAssignKey ?? crypto.randomUUID(),
@@ -3062,7 +3071,12 @@ function SubjectLibrarySlotView({
             <SubjectLabelNotice result="label-capacity" />
           </>
         ) : (
-          <SubjectLabelNotice {...(labelNotice !== undefined ? { result: labelNotice } : {})} />
+          <>
+            <SubjectLabelNotice {...(labelNotice !== undefined ? { result: labelNotice } : {})} />
+            {labelNotice === 'label-conflict' && changedLabelName && (
+              <p className="text-sm wrap-anywhere">{m.library_labels_current_name({ name: changedLabelName })}</p>
+            )}
+          </>
         )}
         {labelRetryCurrent && !labelPending ? (
           <Button

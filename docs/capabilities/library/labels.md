@@ -115,7 +115,8 @@ admission.
 - `POST /v1/libraryLabels/{id}:restore`: `{revision}`; returns `200 {label:{id,revision}}`.
 - `POST /v1/libraryLabels/{id}:assign` accepts `{subjectId,expectedLabelRevision?}` and returns
   `200 {assignment:{id,revision}}`. A [personal agent](../../../examples/agents/labels.md) must pass
-  the reviewed label revision. Supplying it binds the receipt, rejects a redirected Subject during
+  the reviewed label revision. Web, including Wish list and book imports, and the transfer client
+  also supply the revision from the reviewed choice or the creation receipt. Supplying it binds the receipt, rejects a redirected Subject during
   resolution and checks the active label revision under lock even for an existing assignment.
 - `POST /v1/libraryLabels/{id}:unassign`: `{subjectId,assignmentId,revision}`; returns `200 {deleted:true}`.
 - `POST /v1/libraryLabels/{id}:restoreAssignment`: `{subjectId,assignmentId,revision}`;
@@ -184,6 +185,11 @@ came, using their original cursors. A reset cursor, stale or vanished Entry, or 
 unavailable outcome. Only freshly verified Entries proceed to the existing per-Entry label assignment or exact
 unassignment command. An uncertain result retains its original sender, key and operands for individual retry across
 cursor pages of the same owned Shelf population.
+
+A concurrent rename stops assignment at the first conflict. Preserve previous receipts, leave the
+remaining entries unattempted and require a new label choice. A fresh review skips existing membership
+where readable. On conflict one optional FULL read of the selected label with limit one can supply
+its current name. Failure to read that name never retries or changes the command.
 
 Only explicit review inspects membership. With assignment read access, inspect each eligible Subject
 once in groups of at most four, using its complete page of at most 32 labels. Skip known no-ops, full

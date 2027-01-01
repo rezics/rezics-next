@@ -152,7 +152,7 @@ export async function transferBookLabels(
           throw new LabelFailure('conflict');
       }
       const command = client.libraryLabels({ id: label.id });
-      const reply = receive(await command.$assign.post({ subjectId }, await options('assign', name)));
+      const reply = receive(await command.$assign.post({ subjectId, expectedLabelRevision: label.revision }, await options('assign', name)));
       pending.set(name, { ...identity(reply.assignment), labelId: label.id });
     }
     if (pending.size) {

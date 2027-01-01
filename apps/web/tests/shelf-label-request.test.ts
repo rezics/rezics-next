@@ -8,7 +8,11 @@ import {
   type ShelfLabelRequest,
 } from '../src/library/shelf/shelf-label-request';
 import { createShelfLabelSelection, type ShelfLabelTarget } from '../src/library/shelf/shelf-label-selection';
-import { shelfSelectionLimit, type ShelfLabelIntent, type ShelfLabelOutcome } from '../src/library/shelf/shelf-selection';
+import {
+  shelfSelectionLimit,
+  type ShelfLabelIntent,
+  type ShelfLabelOutcome,
+} from '../src/library/shelf/shelf-selection';
 import type { PersonalLibraryEntry } from '../src/library/shelf/entries-read';
 
 const entry = (id: string): PersonalLibraryEntry => ({
@@ -25,7 +29,7 @@ const entry = (id: string): PersonalLibraryEntry => ({
 const request = (kind: ShelfLabelRequest['kind'], rows: PersonalLibraryEntry[]): ShelfLabelRequest => ({
   id: 'operation',
   kind,
-  label: { id: 'label', name: 'Revisit' },
+  label: { id: 'label', name: 'Revisit', revision: 4 },
   targets: rows.map((row) => ({ entry: captureShelfLabelEntry(row), title: row.subjectId })),
 });
 const target = (id: string, cursor: string | null): ShelfLabelTarget => ({
@@ -244,4 +248,27 @@ test('an assignment uses only the captured targets and stops at uncertainty', as
   expect(sent).toEqual(['a']);
   expect(outcomes).toEqual(['unknown']);
   expect(operation.targets.map((target) => target.entry.subjectId)).toEqual(['a', 'b']);
+});
+
+test('a renamed label stops remaining writes without losing completed receipts', async () => {
+  const rows = [entry('first'), entry('renamed'), entry('last')];
+  const receipts: unknown[] = [];
+  await executeShelfLabelRequest(request('assign', rows), {
+    isCurrent: () => true,
+    entry: (id) => rows.find((row) => row.subjectId === id),
+    readAssignment: async () => {
+      throw new Error('assign must use the reviewed revision');
+    },
+    mutate: async ({ input }) => {
+      expect(input).toMatchObject({ labelId: 'label', expectedLabelRevision: 4 });
+      return input.subjectId === 'first'
+        ? { status: 'assigned' }
+        : { status: 'conflicted', currentLabelName: 'Finished' };
+    },
+    record: (id, result) => receipts.push([id, result]),
+  });
+  expect(receipts).toEqual([
+    ['first', { status: 'assigned' }],
+    ['renamed', { status: 'conflicted', currentLabelName: 'Finished' }],
+  ]);
 });

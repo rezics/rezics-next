@@ -107,6 +107,7 @@ test('Independent labels work from catalogue to subject assignment and label she
       env,
       {
         intent: 'assign',
+        expectedLabelRevision: label.revision + 1,
         subjectId,
         labelId,
         idempotencyKey: crypto.randomUUID(),

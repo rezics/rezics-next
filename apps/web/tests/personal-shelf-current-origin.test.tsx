@@ -825,7 +825,7 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     ];
     expect(ui.readLabelReview.mock.calls.map(([input]) => input.data)).toEqual([...pageReads, ...pageReads]);
     expect(ui.assign.mock.calls.map(([input]) => input.data)).toEqual([
-      { intent: 'assign', subjectId: id(1), labelId: label.id, idempotencyKey: expect.any(String) },
+      { intent: 'assign', subjectId: id(1), labelId: label.id, expectedLabelRevision: label.revision, idempotencyKey: expect.any(String) },
     ]);
     expect(ui.controls.labelOutcomes.map(({ subjectId, status }) => [subjectId, status])).toEqual([
       [id(1), 'unknown'],

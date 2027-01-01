@@ -322,7 +322,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     await act(async () => {
       releaseWrite!();
     });
-    expect(calls.map((call) => call.body)).toEqual([{ subjectId: id(1) }, { subjectId: id(2) }]);
+    expect(calls.map((call) => call.body)).toEqual([1, 2].map((n) => ({ subjectId: id(n), expectedLabelRevision: label.revision })));
     expect(outcome('assigned')).toHaveLength(1);
     expect(outcome('unknown')).toHaveLength(1);
     expect(outcome('not-attempted')).toHaveLength(1);

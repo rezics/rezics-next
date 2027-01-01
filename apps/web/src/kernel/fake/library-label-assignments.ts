@@ -340,6 +340,8 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
     }
     if (action[2] === 'restoreAssignment') removedAssignments.delete(assignmentId);
     const existing = current.find((row) => row.labelId === id && row.subjectId === input.subjectId);
+    if (action[2] === 'assign' && labels().find((item) => item.id === id)?.revision !== input.expectedLabelRevision)
+      return { status: 409, code: 'conflict' };
     if (action[2] === 'assign' && !existing && current.length >= 32)
       return { status: 409, code: 'library_label_capacity' };
     const assignment =
