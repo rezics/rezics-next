@@ -319,7 +319,7 @@ export function PersonalLibraryPage({
       <ShelfPagination
         top={top}
         cursor={effectiveCursor}
-        next={page.next}
+        next={windowControls?.cycle ? null : page.next}
         controls={windowControls}
         locale={locale}
         first={firstPage}
@@ -844,7 +844,9 @@ export function PersonalLibraryPage({
             locale={locale}
             {...shelfDisplay}
             empty={
-              expired ? null : windowEmpty ? (
+              expired ? null : windowControls?.finding ? (
+                <p role="status">{m.discovery_loading()}</p>
+              ) : windowEmpty ? (
                 <ResultEmptyState
                   locale={locale}
                   title={m.library_entries_page_empty()}

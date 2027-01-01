@@ -530,7 +530,11 @@ export const TypeSelected: Story = {
     await waitFor(() => expect(action).toBeEnabled());
     await userEvent.click(action);
     const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
-    await userEvent.click(await dialog.findByRole('button', { name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · ') }));
+    await userEvent.click(
+      await dialog.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · '),
+      }),
+    );
     await userEvent.click(await dialog.findByRole('link', { name: movieLabel() }));
     await expect(
       await canvas.findByRole('button', { name: m.library_type_action({ type: movieLabel() }) }),
@@ -762,6 +766,25 @@ export const MemberSparse: Story = {
     await expect(await canvas.findByRole('link', { name: first })).toBeVisible();
     await waitFor(() => expect(mountedShelfRows(canvasElement)).toHaveLength(3));
     await expect(canvas.queryByRole('navigation', { name: m.rwshelfspot_page_links() })).toBeNull();
+  },
+};
+
+export const WithheldFirstPage: Story = {
+  parameters: ownerParameters,
+  name: 'Open the first visible shelf page',
+  beforeEach: () => memberShelf('withheld-first'),
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=table" />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const top = within(await canvas.findByRole('navigation', { name: m.library_tracked_entries() }));
+    await expect(top.getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
+    await expect(top.getByRole('link', { name: m.library_window_number({ page: 1 }) })).toHaveAttribute(
+      'href',
+      expect.not.stringContaining('page='),
+    );
   },
 };
 
