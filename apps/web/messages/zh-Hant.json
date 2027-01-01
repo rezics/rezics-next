@@ -4050,7 +4050,7 @@
   "container_lifecycle_confirm": "確認",
   "container_lifecycle_confirm_remove": "要以此記錄原因移除「{title}」嗎？",
   "container_lifecycle_confirm_restore": "要依目前權限還原「{title}」嗎？",
-  "container_lifecycle_conflict": "此請求與目前狀態衝突。請先重新整理並審閱，然後再試一次。",
+  "container_lifecycle_conflict": "此請求與目前狀態衝突。請先核對目前狀態，再決定是否重試。",
   "container_lifecycle_leave_pending": "請求仍可能完成。離開後便無法在此重試，但不會取消或復原該請求。",
   "container_lifecycle_leave_title": "要離開這些控制項嗎？",
   "container_lifecycle_leave_unsaved": "移除原因或已檢視的確認尚未儲存。離開會捨棄它。",

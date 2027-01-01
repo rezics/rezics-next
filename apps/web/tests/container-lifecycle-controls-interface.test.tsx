@@ -107,7 +107,6 @@ test('keyboard lifecycle confirmation and exact recovery when refreshed removal 
     });
     await flush();
     expect(host.textContent).toContain(m.container_lifecycle_uncertain());
-    await act(async () => user.click(button(m.container_lifecycle_refresh())));
     await flush();
     expect(host.textContent).toContain(m.container_lifecycle_removed_state());
     expect(button(m.container_lifecycle_restore())).toBeUndefined();

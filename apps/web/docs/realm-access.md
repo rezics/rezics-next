@@ -136,7 +136,9 @@ current account's native membership page and links each Realm by its native id.
 The Realm settings page uses the native lifecycle, removal and restoration methods. A current active removal
 requires native `mayRemove` and the corresponding `moderation:takedown` viewer operation. Removed Realms use the
 private lifecycle reader’s restoration advice. Intents preserve the selected Realm, reason, current lifecycle version,
-expected head and idempotency key through uncertain replies. A conflict requires a fresh read and explicit review.
+expected head and idempotency key through uncertain replies. One visible read follows a conflict or unconfirmed
+response. It can show a changed state, but cannot confirm the command or authorize a link. A conflicting request
+requires explicit review before another change.
 
 Removal retires the rendered Realm. A restoration link requires a current active Realm and a readable Context.
 Before linking, the adapter rechecks the same head and lifecycle version across Context authorization. The bounded

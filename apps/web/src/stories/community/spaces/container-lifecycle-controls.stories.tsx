@@ -99,7 +99,7 @@ export const UncertainRetry: Story = {
     const canvas = await enterReason(context);
     await userEvent.click(canvas.getByRole('button', { name: m.container_lifecycle_confirm() }));
     await expect(await canvas.findByText(m.container_lifecycle_uncertain())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.container_lifecycle_retry() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.container_lifecycle_retry() }));
     await expect(await canvas.findByText(m.container_lifecycle_removed())).toBeVisible();
   },
 };
@@ -125,7 +125,6 @@ export const Conflict: Story = {
     const canvas = await enterReason(context);
     await userEvent.click(canvas.getByRole('button', { name: m.container_lifecycle_confirm() }));
     await canvas.findByText(m.container_lifecycle_conflict());
-    await userEvent.click(canvas.getByRole('button', { name: m.container_lifecycle_refresh() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.container_lifecycle_review() }));
     await expect(canvas.getByRole('textbox', { name: m.container_lifecycle_reason() })).toHaveValue(
       'Repeated disruption',

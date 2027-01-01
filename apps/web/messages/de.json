@@ -4050,7 +4050,7 @@
   "container_lifecycle_confirm": "Bestätigen",
   "container_lifecycle_confirm_remove": "„{title}“ mit diesem dokumentierten Grund entfernen?",
   "container_lifecycle_confirm_restore": "„{title}“ mit den aktuellen Berechtigungen wiederherstellen?",
-  "container_lifecycle_conflict": "Diese Anfrage steht im Konflikt mit dem aktuellen Zustand. Aktualisiere und prüfe, bevor du es erneut versuchst.",
+  "container_lifecycle_conflict": "Diese Anfrage steht im Konflikt mit dem aktuellen Zustand. Prüfe ihn vor einem neuen Versuch.",
   "container_lifecycle_leave_pending": "Die Anfrage kann noch abgeschlossen werden. Durch das Verlassen entfällt die Möglichkeit, sie hier erneut zu versuchen. Die Anfrage wird dadurch weder abgebrochen noch rückgängig gemacht.",
   "container_lifecycle_leave_title": "Diese Bedienelemente verlassen?",
   "container_lifecycle_leave_unsaved": "Ein Entfernungsgrund oder eine geprüfte Bestätigung ist nicht gespeichert. Beim Verlassen wird das verworfen.",

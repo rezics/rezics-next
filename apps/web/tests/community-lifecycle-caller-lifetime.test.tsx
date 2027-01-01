@@ -361,6 +361,13 @@ test('StrictMode replay and healthy rerender keep one caller usable; uncertain r
   await settle(changes[0]!, { kind: 'unavailable' });
   expect(host.textContent).toContain(m.container_lifecycle_uncertain());
 
+  await act(async () => {
+    await tick();
+  });
+  expect(reads).toHaveLength(2);
+  await settle(reads[1]!, ready(realmTarget, 'removed', ['restore']));
+  expect(changes).toHaveLength(1);
+  expect(host.textContent).toContain(m.container_lifecycle_uncertain());
   await click(m.container_lifecycle_retry());
   expect(changes).toHaveLength(2);
   expect(changes[1]!.data).toEqual(changes[0]!.data);
@@ -375,8 +382,8 @@ test('StrictMode replay and healthy rerender keep one caller usable; uncertain r
       (candidate) => candidate.textContent?.trim() === m.container_lifecycle_restore(),
     ),
   ).toBe(false);
-  expect(reads).toHaveLength(2);
-  await settle(reads[1]!, ready(realmTarget, 'removed', ['restore']));
+  expect(reads).toHaveLength(3);
+  await settle(reads[2]!, ready(realmTarget, 'removed', ['restore']));
   expect(button(m.container_lifecycle_restore()).disabled).toBe(false);
   expect(recoveryLink?.isConnected).toBe(true);
   await click(m.container_lifecycle_restore());
@@ -384,7 +391,7 @@ test('StrictMode replay and healthy rerender keep one caller usable; uncertain r
   await click(m.container_lifecycle_cancel());
   expect(recoveryLink?.isConnected).toBe(true);
   expect(changes).toHaveLength(2);
-  expect(reads).toHaveLength(2);
+  expect(reads).toHaveLength(3);
   expect(destinations).toHaveLength(0);
 });
 
