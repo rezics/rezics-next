@@ -194,10 +194,12 @@ function TopicPageReader({
         <BookReadNotice
           surface={list ? 'zone-list' : 'topic'}
           failure={page ?? { state: 'unavailable' }}
+          receipt={query.dataUpdatedAt}
           busy={busy}
           retry={() => {
+            if (!origin.current(0)) return;
             if (page?.state === 'restart' && position.cursor) move(firstPosition());
-            else void query.refetch();
+            else void query.refetch({ cancelRefetch: false });
           }}
         />
       )}

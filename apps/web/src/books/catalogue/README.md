@@ -84,10 +84,9 @@ lookup before submission. Only the normalized number enters `/{locale}/books?isb
 the previous matches and any pending automatic opening. Clear returns to the plain Books entry and
 keeps the field ready for the next query.
 
-The installed Search recovery distinguishes a row-sparse page, whose native continuation remains usable, from an
-empty continuable page, which offers an explicit restart. That restart retains the admitted query, Type, filters and
-display-language chain and clears only the frontier. Unavailable recovery repeats the exact failed page. Neither
-case triggers refill reads here.
+A populated Search page keeps its native continuation. Follow an empty page's fresh continuation
+within the shared [Search window](../../search/results.md) budget. Restart keeps the admitted query,
+Type, filters and display-language chain and clears only the frontier. Retry repeats the exact failed page.
 
 Search results open the supplied Subject
 identity and retain the initiating query, type, filters and opaque frontier through its existing return owner.

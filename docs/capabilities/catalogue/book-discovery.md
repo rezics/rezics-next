@@ -145,12 +145,13 @@ Select at most three shelves. Show up to six works from one window per selection
 - Ask [anonymously](../../../apps/web/src/feeds/topic-read.ts) for up to eight keywords and eight
   genres together. Rotate suggestions by UTC day. A facet gives property, Concept and label
   without scheme evidence, count or popularity. **All books** can open without facets.
-- If the combined read is preparing, [Try again](../../../apps/web/src/feeds/book-discovery.tsx)
-  can split it after the server wait. Use each complete first page as it arrives. Retry only
-  missing properties on their deadlines. Keep current choices and let later pages fill gaps
-  or offer alternatives. Start combined on a fresh visit. Name failures, retain usable shelves
-  and offer a joint manual retry for cold reads. Report a confirmed empty menu below the books.
-  Avoid polling or replacing a denied choice.
+- If the combined read is preparing, [split its next check](../../../apps/web/src/feeds/book-discovery.tsx)
+  after the server wait. Use each complete first page as it arrives. Check only missing properties
+  and pending shelves. Group cold reads behind one stop control and the latest server delay.
+  While visible and online, check up to twelve times with increasing waits. Follow up to 32
+  sparse cursors at the original language, day, sort and scope. Wait for Resume at the limit.
+  Preserve book positions and keyboard focus. A fresh visit starts combined. Interruptions
+  and rate limits offer an explicit retry after the server wait. A refusal ends the read.
 - With no pins, interests or phrases, let the first readable shelf lead above controls and retries.
   Simultaneous results keep planner order. **Shuffle topics** changes movable choices for this
   visit, keeping a leading sample first if still selected. Show choices and retries before
