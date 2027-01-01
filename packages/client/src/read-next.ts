@@ -1,3 +1,4 @@
+import { collectionDeletionReceipt } from './collection-receipt.ts';
 import { isCatalogueTarget } from '@rezics/operations/resource';
 import type { KernelClient } from './index.ts';
 import { decodeKernelFailure } from './problem.ts';
@@ -175,7 +176,7 @@ export async function changeReadNext(
   client: KernelClient,
   viewer: ReadNextViewer,
   input: ReadNextChange,
-): Promise<{ collectionId: string; revision: number }> {
+): Promise<{ collectionId: string; revision: number; memberId: string; deletionId?: string }> {
   const owner = { ...viewer };
   const change = { ...input };
   const { idempotencyKey, revision: expected } = change;
@@ -230,8 +231,9 @@ export async function changeReadNext(
       fetch,
     });
     if (result.status !== 204 || result.error) throw writeFailure(result);
-    const next = receiptRevision(result.response, 'Library-Collection-Member-Deletion-Revision', previous);
-    return { collectionId, revision: next };
+    const receipt = collectionDeletionReceipt(result.response.headers, true);
+    if (!receipt || receipt.revision <= previous) throw new ReadNextError(502);
+    return { collectionId, memberId: change.memberId, ...receipt };
   }
   const result =
     change.action === 'add'
@@ -251,5 +253,5 @@ export async function changeReadNext(
     (change.action === 'add' ? member.subjectId !== change.subjectId : member.id !== change.memberId)
   )
     throw new ReadNextError(502);
-  return { collectionId, revision: next };
+  return { collectionId, memberId: member.id, revision: next };
 }

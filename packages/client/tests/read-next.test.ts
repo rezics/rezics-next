@@ -37,7 +37,7 @@ test('replaying a lost first append keeps the reviewed revision and exact editio
     json(201, { member: { id: memberId, subjectId } }, { 'Library-Collection-Revision': '2' }),
   ]);
   await expect(changeReadNext(client, viewer, change)).rejects.toMatchObject({ status: 503 });
-  expect(await changeReadNext(client, viewer, change)).toEqual({ collectionId, revision: 2 });
+  expect(await changeReadNext(client, viewer, change)).toEqual({ collectionId, memberId, revision: 2 });
   expect(sent.every((request) => request.headers.get('authorization') === viewer.authorization)).toBe(true);
   for (const index of [2, 6]) {
     expect((await sent[index]!.json()).readNextFor).toBe(viewer.accountId);
@@ -70,11 +70,18 @@ test('Read next withholds a survivor action, preserves the exact placement and r
 
 test('move and remove address one occurrence using the returned parent revision across page boundaries', async () => {
   const after = crypto.randomUUID();
+  const deletionId = crypto.randomUUID();
   const { client, sent } = recordingClient([
     header(7),
     json(200, { member: { id: memberId, subjectId } }, { 'Library-Collection-Revision': '9' }),
     header(9),
-    new Response(null, { status: 204, headers: { 'Library-Collection-Member-Deletion-Revision': '10' } }),
+    new Response(null, {
+      status: 204,
+      headers: {
+        'Library-Collection-Member-Deletion-Revision': '10',
+        'Library-Collection-Member-Deletion-Id': deletionId,
+      },
+    }),
   ]);
   const moved = await changeReadNext(client, viewer, {
     action: 'move',
@@ -94,5 +101,6 @@ test('move and remove address one occurrence using the returned parent revision 
   expect(sent[3]!.method).toBe('DELETE');
   expect(new URL(sent[3]!.url).pathname).toEndWith('/members/' + memberId);
   expect(new URL(sent[3]!.url).searchParams.get('revision')).toBe('9');
-  expect(removed).toEqual({ collectionId, revision: 10 });
+  expect(moved).toEqual({ collectionId, memberId, revision: 9 });
+  expect(removed).toEqual({ collectionId, memberId, deletionId, revision: 10 });
 });
