@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import type { Meta } from '@storybook/react-vite';
 import { automatic } from '../messages';
 import { VaultPreview, type Story } from './preview';
@@ -61,9 +61,12 @@ export const CheckBackup: Story = {
     sample.items.add(new File([], 'storybook-sample.json'));
     chooser.files = sample.files;
     chooser.dispatchEvent(new Event('change', { bubbles: true }));
-    const check = dialog.getByRole('button', { name: 'Check file' });
-    await waitFor(() => expect(check).toBeEnabled());
-    await userEvent.click(check);
     await expect(await dialog.findByText('Backup verified for this profile')).toBeVisible();
+    const partial = new DataTransfer();
+    partial.items.add(new File([], 'storybook-partial.json'));
+    chooser.files = partial.files;
+    chooser.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect(await dialog.findByText(/This backup looks incomplete/)).toBeVisible();
+    await expect(dialog.queryByText('Backup verified for this profile')).toBeNull();
   },
 };

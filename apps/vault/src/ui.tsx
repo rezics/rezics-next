@@ -97,20 +97,26 @@ export function Prompt({
   title,
   description,
   close,
+  onClosing,
   children,
 }: {
   title: ReactNode;
   description: ReactNode;
   close: () => void;
+  onClosing?: () => void;
   children: ReactNode;
 }) {
   const [trigger] = useState(() => document.activeElement);
   // Give the dialog its closing render so it can restore keyboard focus.
   const [open, setOpen] = useState(true);
+  function change(next: boolean) {
+    if (!next) onClosing?.();
+    setOpen(next);
+  }
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={change}
       onOpenChangeComplete={(visible) => {
         if (!visible) close();
       }}
@@ -119,7 +125,7 @@ export function Prompt({
       closeLabel={text.close}
       finalFocus={() => (trigger instanceof HTMLElement && trigger.isConnected ? trigger : false)}
     >
-      <DismissPrompt value={() => setOpen(false)}>{children}</DismissPrompt>
+      <DismissPrompt value={() => change(false)}>{children}</DismissPrompt>
     </ResponsiveDialog>
   );
 }

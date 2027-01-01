@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Download, FileCheck2 } from 'lucide-react';
 import type { BackupCheck, State } from '@rezics/vault';
 import { FormSection } from '@rezics/ui/form-layout';
@@ -19,36 +19,43 @@ function recovery(password: boolean, managed?: boolean) {
 
 function CheckBackup({ state, close }: { state: State; close: () => void }) {
   const client = useClient();
-  const { run, pending, error, clearError } = useTask();
-  const { file, chooser } = useBackupFile(pending);
-  const [result, show] = useState<BackupCheck>();
-  const reading = useRef<AbortController | null>(null);
-  useEffect(() => () => reading.current?.abort(), []);
+  const [closing, setClosing] = useState(false);
+  const { file, chooser } = useBackupFile(closing);
+  const [attempt, retry] = useState(0);
+  const [answer, show] = useState<{ file: File; attempt: number; result?: BackupCheck; error?: string }>();
+  const current = answer && answer.file === file && answer.attempt === attempt ? answer : undefined;
+  const result = current?.result;
+  useLayoutEffect(() => {
+    if (!file || closing) return;
+    const read = new AbortController();
+    let finished = false;
+    void client.checkBackup(file, read.signal).then(
+      (result) => {
+        finished = true;
+        if (!read.signal.aborted) show({ file, attempt, result });
+      },
+      (error: unknown) => {
+        finished = true;
+        if (!read.signal.aborted)
+          show({ file, attempt, error: (error instanceof Error && error.message) || text.failure });
+      },
+    );
+    return () => {
+      if (!finished) read.abort();
+    };
+  }, [client, file, attempt, closing]);
+
   return (
     <Prompt
       title="Check backup"
-      description="Check the whole file against your unlocked profile without importing it or changing any data."
+      description="Choose a file to check it offline against your unlocked profile. Nothing will be imported or changed."
       close={close}
+      onClosing={() => setClosing(true)}
     >
-      <form
-        className="grid min-w-0 gap-4"
-        onChange={() => {
-          show(undefined);
-          clearError();
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!file) return;
-          show(undefined);
-          run(async () => {
-            const read = new AbortController();
-            reading.current = read;
-            show(await client.checkBackup(file, read.signal));
-          });
-        }}
-      >
+      <div className="grid min-w-0 gap-4" onChange={() => show(undefined)}>
         <ProfileIdentity state={state} />
         {chooser}
+        {file && !current && !closing && <p role="status">Checking backup…</p>}
         {result && (
           <div role="status" className="grid gap-2 rounded-lg bg-muted p-3 text-sm">
             <strong>Backup verified for this profile</strong>
@@ -63,18 +70,18 @@ function CheckBackup({ state, close }: { state: State; close: () => void }) {
           This checks file integrity. It can’t tell you whether your latest edits are included or whether your password
           or code works. Test a restore on an empty installation before removing your only copy.
         </p>
-        <Failure message={error} />
+        <Failure message={current?.error} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {result ? 'Done' : 'Cancel'}
           </Button>
-          {!result && (
-            <Button type="submit" disabled={pending || !file}>
-              {pending ? 'Checking…' : 'Check file'}
+          {current?.error && (
+            <Button type="button" disabled={closing} onClick={() => retry((value) => value + 1)}>
+              Check again
             </Button>
           )}
         </div>
-      </form>
+      </div>
     </Prompt>
   );
 }
@@ -82,7 +89,8 @@ function CheckBackup({ state, close }: { state: State; close: () => void }) {
 export function PortableBackup({ state }: { state: State }) {
   const client = useClient();
   const { pending, run, error } = useTask();
-  const [checking, check] = useState(false);
+  const [checking, check] = useState<{ profile: State['profileId']; client: typeof client }>();
+  if (checking && (checking.profile !== state.profileId || checking.client !== client)) check(undefined);
   const [notice, setNotice] = useState<string>();
   const localCodes = state.vaults.some((view) => view.heads.some((entry) => !entry.deleted && entry.value.localOtp));
   return (
@@ -109,7 +117,7 @@ export function PortableBackup({ state }: { state: State }) {
           <Download />
           {pending ? 'Exporting…' : text.export}
         </Button>
-        <Button variant="outline" disabled={pending} onClick={() => check(true)}>
+        <Button variant="outline" disabled={pending} onClick={() => check({ profile: state.profileId, client })}>
           <FileCheck2 />
           Check backup
         </Button>
@@ -124,7 +132,7 @@ export function PortableBackup({ state }: { state: State }) {
         Keep an earlier copy until you check the new file. On an empty installation choose{' '}
         <strong>Import backup</strong> to restore offline.
       </p>
-      {checking && <CheckBackup state={state} close={() => check(false)} />}
+      {checking && <CheckBackup state={state} close={() => check(undefined)} />}
     </FormSection>
   );
 }

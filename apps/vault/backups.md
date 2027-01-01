@@ -18,9 +18,10 @@ See [recovery](recovery.md#recover-access) to open a backup without the original
 2. Save the suggested JSON file outside the device. Keep older copies until the new one is checked.
    Keep the independent RV1 code separately. A backup created with a password can be opened
    with the password used when making it.
-3. Choose **Check backup**, select the saved file and choose **Check file**. The open profile checks
-   the file offline without importing it. Review the vault count, any isolated edits and the
-   available recovery method. If the file belongs to a different profile, open that profile.
+3. Choose **Check backup** and select the saved file. The open profile checks the file offline
+   without importing it. Choosing another file or closing the dialog cancels verification.
+   Review the vault count, any isolated edits and the available recovery method.
+   If the file belongs to a different profile, open that profile.
    If verification fails, keep the original, try another copy or export again to a new file.
 4. The check cannot tell you whether recent changes are missing or whether your unlock method works.
    Before removing the only working installation, try **Import backup** on a fresh one. Check the
