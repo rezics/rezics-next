@@ -3,7 +3,12 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import type { DecisionAppealIntent } from '../src/moderation/command-intent';
 import type { AppealSubmission } from '../src/moderation/appeal';
-import { openDecision, pendingDecision, decisionNow } from '../src/stories/moderation/decisions/fixtures';
+import {
+  openDecision,
+  pendingDecision,
+  resolvedDecision,
+  decisionNow,
+} from '../src/stories/moderation/decisions/fixtures';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -30,7 +35,7 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
       return { readerOrigin, status: 'reversed' };
     },
   }));
-  const { within } = await import('@testing-library/dom');
+  const { within, waitFor } = await import('@testing-library/dom');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as HTMLElement;
@@ -44,7 +49,12 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
       finish = resolve;
     });
   };
-  const refresh = async () => openDecision;
+  let decisionReads = 0;
+  let next = openDecision;
+  const refresh = async () => {
+    decisionReads++;
+    return next;
+  };
   const paint = (page = openDecision) =>
     act(async () =>
       root.render(createElement(DecisionPageView, { page, now: decisionNow, onAppeal: send, onRefresh: refresh })),
@@ -69,7 +79,8 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
     await press(m.decision_appeal_submit());
     await act(async () => finish({ state: 'failed' }));
     expect(host.textContent).toContain(m.decision_appeal_uncertain());
-    await act(async () => user.click(button(m.decision_refresh())));
+    await waitFor(() => expect(button(m.decision_retry_same()).disabled).toBe(false), { container: host });
+    expect(decisionReads).toBe(1);
     expect(host.textContent).toContain(m.decision_appeal_uncertain());
     await press(m.decision_retry_same());
     expect(commands).toHaveLength(2);
@@ -81,12 +92,19 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
     expect(window.document.activeElement?.textContent).toContain(m.decision_appeal_pending());
     expect(host.querySelector('textarea')).toBeNull();
 
+    next = {
+      ...resolvedDecision('reversed'),
+      readerOrigin,
+      nativeSourceFingerprint: pendingDecision.nativeSourceFingerprint,
+    };
     await paint({ ...pendingDecision, readerOrigin });
     expect(host.textContent).toContain(m.decision_appeal_pending());
     await press(m.decision_current_readback());
+    await waitFor(() => expect(host.textContent).toContain(next.decision.appeal!.statement!), { container: host });
     expect(receiptReads).toEqual([
       { id: pendingDecision.decision.appeal!.id, decisionId: pendingDecision.decision.id },
     ]);
+    expect(decisionReads).toBe(2);
     expect(host.textContent).toContain(m.decision_appeal_reversed());
     expect(commands).toHaveLength(2);
 

@@ -221,6 +221,27 @@ export const KeyboardSubmit: Story = {
     await expect(args.onAppeal).toHaveBeenCalledTimes(1);
   },
 };
+export const ConfirmedBeforeReadback: Story = {
+  tags: ['interaction'],
+  args: {
+    onAppeal: fn<DecisionAppealAction>(async () => ({
+      state: 'acknowledged',
+      receiptId: pendingDecision.decision.appeal!.id,
+      readback: { ...pendingReadback, decision: openDecision.decision },
+    })),
+    onRefresh: fn(async () => ({ ...pendingDecision, nativeSourceFingerprint: openDecision.nativeSourceFingerprint })),
+  },
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    await userEvent.type(view.getByRole('textbox'), appealDraft);
+    await userEvent.click(view.getByRole('button', { name: m.decision_appeal_submit() }));
+    await expect(await view.findByText(m.decision_appeal_acknowledged())).toBeVisible();
+    await expect(await view.findByText(m.decision_appeal_pending(), {}, { timeout: 5000 })).toBeVisible();
+    await expect(args.onRefresh).toHaveBeenCalledTimes(1);
+    await expect(args.onAppeal).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const LostAcknowledgementRetry: Story = {
   tags: ['interaction'],
   args: { onAppeal: fn<DecisionAppealAction>(async () => ({ state: 'acknowledged', readback: pendingReadback })) },
@@ -232,7 +253,7 @@ export const LostAcknowledgementRetry: Story = {
     view.getByRole('button', { name: m.decision_appeal_submit() }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByText(m.decision_appeal_uncertain())).toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.decision_refresh() }));
+    await waitFor(() => expect(args.onRefresh).toHaveBeenCalledTimes(1));
     await expect(view.getByText(m.decision_appeal_uncertain())).toBeVisible();
     const retry = view.getByRole('button', { name: m.decision_retry_same() });
     await waitFor(() => expect(retry).toBeEnabled());

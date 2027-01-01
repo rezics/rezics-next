@@ -80,9 +80,9 @@ claims to cancel or undo a native request.
 ### Decision consumer cost
 
 - Touches: one selected composed decision GET plus existing session preparation; after publication, one explicit appeal
-  POST and its supported selected decision readback after acknowledgement or conflict. Native `permitted` advice and
-  current browser command admission enable the form; the native command repeats authorization.
-- Bound: the exact decision ID only. Web performs no target hydration, queue scan, polling, persistent private draft,
+  POST and [scoped readback](README.md#affected-author-decision-receipt). Native `permitted` advice and
+  current browser command admission enable the form. The native command repeats authorization.
+- Bound: the exact decision ID only. Web performs no target hydration, queue scan, human review polling, persistent private draft,
   or accumulated receipt history. It retains one response, draft, intent and readback for one visit.
 - Growth: the producer schema currently declares no `maxLength` or byte cap for read-side decision statements,
   appeal resolution statements, or target titles. Appeal submission is capped at 2,000 characters and takedown

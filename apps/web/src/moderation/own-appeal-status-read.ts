@@ -69,7 +69,11 @@ export const readOwnAppealReceipt = createServerFn({ method: 'GET' })
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>);
     const authorization = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    const readerOrigin = await preparedPrivateReaderOrigin(
+      request,
+      authorization,
+      `appeal:${data.decisionId}:${data.id}`,
+    );
     if (!authorization || !readerOrigin) return { readerOrigin: null, status: null };
     try {
       const status = await readStatus(kernelClient(), data, authorization, request.signal);
