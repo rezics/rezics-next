@@ -1,4 +1,4 @@
-import { isArticleSlug, isBlogLanguage } from '@rezics/blog';
+import { isArticleSlug, isBlogLanguage, type PageQueryFor } from '@rezics/blog';
 import { blogFeedQuery, renderBlogFeedWindow } from '@rezics/blog/feeds';
 import { BlogClientError } from '@rezics/client/blog';
 import { readerScript } from './bundle.ts';
@@ -78,19 +78,34 @@ export function createBlogHandler(config: BlogConfig) {
       if (!kind) return unavailable();
       const cursor = searchParams.get('cursor');
       const filter = kind === 'search' ? selection(searchParams) : {};
-      const { items, page, next } = await source.entries(
-        {
-          op: 'entries',
-          pageId,
-          limit: String(windowSize),
-          ...filter,
-          ...(cursor && { cursor }),
-          ...(kind === 'home' || kind === 'archive' ? { kind: 'article' } : kind === 'pages' ? { kind: 'page' } : {}),
-        },
-        signal,
-      );
-      if (!site.visible(page, false) || items.some((entry) => entry.pageId !== pageId || entry.visibility !== 'public'))
-        return unavailable();
+      const query: PageQueryFor<'entries'> = {
+        op: 'entries',
+        pageId,
+        limit: String(windowSize),
+        ...filter,
+        ...(cursor && { cursor }),
+        ...(kind === 'home' || kind === 'archive' ? { kind: 'article' } : kind === 'pages' ? { kind: 'page' } : {}),
+      };
+      // Follow only empty HTML windows in this request. Keep machine feed links and the canonical entry address.
+      const seen = new Set<string>(cursor ? [cursor] : []);
+      let data = await source.entries(query, signal);
+      for (let count = 1; ; count++) {
+        if (
+          !site.visible(data.page, false) ||
+          data.items.some((entry) => entry.pageId !== pageId || entry.visibility !== 'public')
+        )
+          return unavailable();
+        if (data.next === null) break;
+        if (!data.next || seen.has(data.next)) return unavailable(409);
+        if (data.items.length || count === 4 || method === 'HEAD') break;
+        signal.throwIfAborted();
+        seen.add(data.next);
+        const nextWindow = await source.entries({ ...query, cursor: data.next }, signal);
+        if (data.stamp !== nextWindow.stamp || data.page.versionId !== nextWindow.page.versionId)
+          return unavailable(409);
+        data = nextWindow;
+      }
+      const { items, page, next } = data;
       const params = new URLSearchParams(filter);
       if (cursor) params.set('cursor', cursor);
       const canonical = path + (params.size ? '?' + params.toString() : '');

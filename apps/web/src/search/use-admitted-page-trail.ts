@@ -14,6 +14,7 @@ type Page = {
 };
 type Destination =
   | 'atlas-gallery'
+  | 'blog-entries'
   | 'collection-publication'
   | 'creator-editions'
   | 'footprint-timeline'

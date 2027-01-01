@@ -8,7 +8,7 @@ import {
 } from '@rezics/blog';
 import type { BlogClient } from '@rezics/client/blog';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PatternStory } from '../../stories/page';
 import { BlogReader } from './reader';
@@ -106,6 +106,13 @@ function storyApi(member: boolean): BlogClient {
     async read<Q extends PageQuery>(query: Q) {
       if (query.op === 'relationship') return { op: 'relationship', following, subscribed } as PageResultFor<Q['op']>;
       if (query.op !== 'comments') throw Error('Unknown visit');
+      if (!query.cursor && !query.startAt)
+        return {
+          op: 'comments',
+          items: [],
+          next: '0',
+          canComment: member,
+        } as PageResultFor<Q['op']>;
       const offset = query.cursor
         ? Number(query.cursor)
         : query.startAt
@@ -166,6 +173,7 @@ function Visit({
   archive?: boolean;
   standalone?: boolean;
 }) {
+  const [cursor, move] = useState<string | null>(null);
   const api = useMemo(() => storyApi(member), [member]);
   const page = { ...publisher, blogEnabled: !standalone };
   return (
@@ -177,10 +185,35 @@ function Visit({
           state={member ? 'signed-in' : 'signed-out'}
           locale={getLocale()}
           visit={standalone ? 'page' : 'blog'}
-          search={archive ? { kind: 'article', filters: id(5) } : {}}
+          search={archive ? { kind: 'article', filters: id(5), ...(cursor && { cursor }) } : {}}
+          {...(archive && {
+            listingRoute: {
+              owner: 'archive',
+              move: (href: string) => move(new URL(href, 'https://example.test').searchParams.get('cursor')),
+            },
+          })}
           data={
             archive || standalone
-              ? { op: 'entries', stamp: 'abc', page, items: [article], next: 'page2' }
+              ? {
+                  op: 'entries',
+                  stamp: 'abc',
+                  page,
+                  items:
+                    archive && (!cursor || cursor === 'gap')
+                      ? []
+                      : cursor === 'second'
+                        ? [{ ...article, articleId: id(39), title: 'Before the tide returns', slug: 'before' }]
+                        : [article],
+                  next: !archive
+                    ? 'page2'
+                    : !cursor
+                      ? 'first'
+                      : cursor === 'first'
+                        ? 'gap'
+                        : cursor === 'gap'
+                          ? 'second'
+                          : null,
+                }
               : { op: 'entry', stamp: 'abc', page, article }
           }
         />

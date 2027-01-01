@@ -58,6 +58,10 @@ For a travel journal, make **Region** required with one choice, then add **Japan
   from current listings. Recreating the name starts a new option. If the rules change while
   you edit, review any removed or restricted assignments in **Details**. Compatible choices carry forward.
 
+The archive, My Pages, Trash, comments and moderation check up to four consecutive result
+pages when filtering leaves a page empty. Back returns to the previous visible group. If
+the search still has results to check, use the next page to continue.
+
 [Page classification](../../../packages/blog/README.md#page-classification) applies even when the
 Blog is off. A [Realm’s fields](../../capabilities/community/realm-classification.md) stay with its discussions.
 

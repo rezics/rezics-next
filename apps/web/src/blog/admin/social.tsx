@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { getBlogLinks, type BlogPrivateProps } from '../bridge';
 import { actions, Confirm, link, secondary, subheading } from './controls';
-import { useDeskPager, useDeskRead, useDeskWrite } from './operations';
+import { useDeskPager, useDeskRead, useDeskWindow, useDeskWrite } from './operations';
 
 type Props = { page: ManagedPage; owner: BlogPrivateProps };
 
@@ -113,12 +113,16 @@ export function Following({ owner }: Pick<Props, 'owner'>) {
 export function Moderation({ owner, page }: Props) {
   const pager = useDeskPager(m.profile_activity_comments());
   const links = getBlogLinks(owner.locale);
-  const { data, notice, refresh } = useDeskRead(owner.api, {
-    op: 'moderation',
-    pageId: page.id,
-    ...pager.query,
-    limit: '16',
-  });
+  const { data, notice, refresh } = useDeskWindow(
+    owner.api,
+    {
+      op: 'moderation',
+      pageId: page.id,
+      ...pager.query,
+      limit: '16',
+    },
+    pager,
+  );
   const write = useDeskWrite(owner);
   return (
     <section className="space-y-3 scroll-mt-20" tabIndex={-1} ref={pager.top}>
@@ -126,7 +130,7 @@ export function Moderation({ owner, page }: Props) {
       {notice}
       {write.notice}
       {data?.items.length === 0 && (
-        <p>{data.next || pager.query.cursor ? m.blog_admin_sparse() : m.video_comments_empty()}</p>
+        <p>{data.next || pager.pages.length > 1 ? m.blog_admin_sparse() : m.video_comments_empty()}</p>
       )}
       <ul className="space-y-4">
         {data?.items.map((item) => {

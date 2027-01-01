@@ -17,5 +17,6 @@ export type BlogReaderProps = {
   state: BrowserSession['state'];
   visit: 'blog' | 'page';
   data: PageResultFor<'entries' | 'entry'>;
+  listingRoute?: { owner: string; move: (href: string, replace: boolean) => void };
   search: BlogSearch;
 };

@@ -57,3 +57,6 @@ Static search indexes titles, summaries and body text with spoilers omitted. Eac
 closes at 20 records or after the first record reaching 512 KiB. One visit loads at most
 five files, stops on the first matching batch and saves continuation in the next link.
 A rare match can take a full traversal. Connected search uses Kernel filters and cursors.
+For an HTML listing, the handler reads up to four consecutive windows while the results
+are empty. It checks the same Page, publication stamp and visibility at each step. A remaining
+continuation uses the last window's next link. Feed clients keep the original cursor chain.

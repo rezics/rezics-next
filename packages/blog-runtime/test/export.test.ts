@@ -66,6 +66,9 @@ test('a sparse export preserves the previous site during withdrawal, then remove
   const config = { siteUrl: 'https://press.example/notes', webUrl: 'https://web.example', pageId: page.id, source };
   // Feed readers must be able to cross the same gap before a static rebuild.
   const handler = createBlogHandler(config);
+  const listing = await (await handler(new Request(config.siteUrl + '/'))).text();
+  expect(listing).toContain('First &lt;chapter&gt;');
+  expect(listing).not.toContain('cursor=after-gap');
   for (const format of ['atom', 'rss']) {
     const first = config.siteUrl + '/' + format + '.xml';
     const next = first + '?cursor=after-gap';
