@@ -36,8 +36,9 @@ title to offer. A series can retain a previously valid answer after a type corre
 
 ## Find a question on a book
 
-The [book dialog](../../features/pages/personal-questions.tsx) starts with a single page of questions
-and their answers on this book. With directory access, search by the beginning of a question name.
+The [book dialog](../../features/pages/personal-questions.tsx) starts with questions and their
+answers on this book. Both lists follow empty windows under the same four-read limit. Retry uses
+the exact position, and Back returns to the previous visible group. With directory access, search by the beginning of a question name.
 The private directory returns only definitions for the selected state. Choose one by its meaning and
 reference to read that exact answer on this book. Going back reads the same filtered page again.
 Changing between active and retired questions keeps the prefix and starts from the beginning.
@@ -55,7 +56,7 @@ Show only that the change was saved. The book dialog offers **My questions** whe
 directory and comparison are admitted. That link opens a fresh visit with no private parameters.
 The [book story](../../stories/book/works/ratings-and-reviews.stories.tsx) shows this handoff.
 
-An unavailable read after a receipt can be retried as a read. If that read later loses access,
+A receipt already includes one exact reading attempt. Retry an unavailable read as a read. If that read later loses access,
 keep the acknowledgement. A denied command without a receipt supplies no such confirmation.
 Replacing the reader or credential ends the visit in all cases.
 
@@ -65,7 +66,11 @@ The [comparison](answers.tsx) offers confirmed Clear only. The [book dialog](../
 owns creation, scoring and lifecycle changes. Both use the same [private commands](actions.ts).
 Send the original question and target, observed answer and lifecycle revisions, null units and
 a fresh key. The [client](../own-votes/transport.ts) carries the returned session progress into
-the exact readback. Retry an uncertain request with the same frozen operands and key. Once
+the exact readback. On conflict, load the same question and compare your attempted score with
+the current answer before saving or confirming a clear against the new revision. An uncertain
+answer or lifecycle change gets one separate current observation unless the service signalled a
+wait. Keep the original action even if the current score matches. Never search by label to infer
+the outcome of creating a question. Retry an uncertain request with the same frozen operands and key. Once
 acknowledged, retry only the exact read. Remove that row after the matching cleared revision.
 A missing or denied read never proves a clear. A later answer or lifecycle change requires a new
 comparison before another decision.

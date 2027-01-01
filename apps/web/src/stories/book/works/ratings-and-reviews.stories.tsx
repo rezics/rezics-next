@@ -6,6 +6,7 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import {
   bookReviewTitles,
   changeBookRatingElsewhere,
+  changePersonalScoreElsewhere,
   mergeBookWhileRating,
   narrationQuestion,
   replaceNarrationScale,
@@ -269,6 +270,26 @@ export const QuestionCreatedAfterMerge: Story = {
       'href',
       expect.stringMatching(/\/library\/ratings\/questions$/),
     );
+  },
+};
+
+export const PrivateScoreConflict: Story = {
+  name: 'Compare a newer private score with an unsaved choice',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor } = await openRating(context);
+    await userEvent.click(await editor.findByRole('button', { name: m.rating_personal_title() }));
+    await userEvent.click(await editor.findByRole('button', { name: /Characterization.*Do their choices/ }));
+    await userEvent.click(await editor.findByRole('radio', { name: '6' }));
+    const other = changePersonalScoreElsewhere(0);
+    await userEvent.click(editor.getByRole('button', { name: m.library_my_ratings_save() }));
+    await expect(
+      await editor.findByText(m.subject_rating_control_current_save({ score: '0', max: '10' })),
+    ).toBeVisible();
+    await expect(other.writes()).toBe(0);
+    await expect(other.current()).toMatchObject({ units: 0, revision: 2 });
+    await expect(editor.getByRole('button', { name: /6 \/ 10/ })).toBeEnabled();
   },
 };
 

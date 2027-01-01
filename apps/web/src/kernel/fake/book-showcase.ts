@@ -255,6 +255,13 @@ export function bookStoryEntry(id: string) {
   return selected.libraryEntries.get(id);
 }
 
+export function changePersonalScoreElsewhere(units: number) {
+  const { questions, answers, receipts } = selected.personalQuestions;
+  const key = questions[0]!.id + book.id;
+  answers.set(key, { units, revision: answers.get(key)!.revision + 1 });
+  return { current: () => answers.get(key), writes: () => receipts.size };
+}
+
 export function mergeBookWhileRating() {
   const visit = selected.personalQuestions;
   visit.merged = true;

@@ -544,6 +544,9 @@ export const RecoverOriginalAfterMerge: StoryType = {
     await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_clear() }));
     await expect(source.getByText(m.rating_personal_clear_merged())).toBeVisible();
     await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await expect(await source.findByText(m.subject_rating_control_current_clear())).toBeVisible();
+    await expect(source.getByText(m.subject_rating_control_read_separate())).toBeVisible();
+    await expect(original).toBeInTheDocument();
     await userEvent.click(await source.findByRole('button', { name: m.subject_rating_control_retry_clear() }));
     await expect(original).toBeInTheDocument();
     await userEvent.click(await source.findByRole('button', { name: m.library_my_ratings_review_original() }));

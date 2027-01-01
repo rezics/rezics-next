@@ -51,8 +51,9 @@ use that criterion again. See [personal questions](../../../services/kernel/src/
 To compare scores across books, open **My ratings → My questions**. The same link is available
 under **Ratings** in your Library records. Pick active or retired questions and search by the start
 of the name. Read the meaning before choosing between two questions called *Characterization*.
-You see your highest scores first. The count covers the answers shown on this page. Keep going if
-a page is empty and offers **Next page**.
+You see your highest scores first. The count covers the answers shown on this page. Book questions
+and score comparisons skip empty windows, checking up to four at a time. **Next page** continues
+a longer search.
 
 If a book becomes a series or merges into another book, the original answer stays separate. For
 example, a merged book can still have your 0 while the destination has your 8. Check the date,

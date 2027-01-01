@@ -8,12 +8,14 @@ import { PageHeading } from '../../shell/page-heading';
 import { subjectHref } from '../../subject/subject-href';
 import { OwnVotesDeparture } from '../own-votes/departure';
 import type { QuestionAction, QuestionResult } from './actions';
+import { UncertainPersonalAnswer } from './uncertain-answer';
 import type { PersonalPort } from './page';
 
 type Clear = Extract<QuestionAction, { kind: 'answer' }>;
 type Decision = {
   row: PersonalAnswer;
   command: Clear;
+  deferRead?: boolean | undefined;
   state: 'confirm' | 'sending' | 'uncertain' | 'review' | 'checking';
 };
 type Props = {
@@ -95,7 +97,7 @@ export function AnswerList({ page, port, locale, lock, reload, deny, initialNoti
     if (controller.signal.aborted || !port.current()) return;
     active.current = null;
     if (result.kind === 'uncertain') {
-      setDecision({ ...original, state: 'uncertain' });
+      setDecision({ ...original, state: 'uncertain', deferRead: result.deferRead });
       return;
     }
     if (result.kind === 'denied' || result.kind === 'saved-denied') {
@@ -268,11 +270,26 @@ export function AnswerList({ page, port, locale, lock, reload, deny, initialNoti
                               ? m.library_my_ratings_readback_unavailable()
                               : m.subject_rating_control_uncertain()}
                           </p>
-                          <Button ref={recovery} onClick={() => void clear(selected)}>
-                            {selected.state === 'review'
-                              ? m.library_my_ratings_review_original()
-                              : m.subject_rating_control_retry_clear()}
-                          </Button>
+                          {selected.state === 'review' ? (
+                            <Button ref={recovery} onClick={() => void clear(selected)}>
+                              {m.library_my_ratings_review_original()}
+                            </Button>
+                          ) : (
+                            <UncertainPersonalAnswer
+                              ref={recovery}
+                              deferRead={selected.deferRead}
+                              current={port.current}
+                              read={(signal) =>
+                                port.exact(row.targetId, { kind: 'read', questionId: question.id }, signal)
+                              }
+                              denied={() => {
+                                lock(false);
+                                deny(false);
+                              }}
+                              retry={() => void clear(selected)}
+                              label={m.subject_rating_control_retry_clear()}
+                            />
+                          )}
                         </>
                       )}
                     </div>
