@@ -20,6 +20,7 @@ type Scenario =
   | 'stale-total'
   | 'empty'
   | 'read-retry'
+  | 'stale-record'
   | 'correction-retry';
 
 const book = storySubjects[2];
@@ -245,6 +246,7 @@ export const routes: FakeRoute[] = [
       const { originId, ...body } = JSON.parse(text) as EntryInput;
       if (!originId || request.headers.get('idempotency-key') !== JSON.stringify(originId)) return conflict;
       const known = fixture.imports.get(originId);
+      if (known && fixture.delayed === known.id) return conflict;
       if (known) return known.body === text ? { status: 201, id: known.id, revision: 1, headers } : conflict;
       const id = '019b37c0-182e-7000-8000-' + String(93000 + fixture.imports.size).padStart(12, '0');
       fixture.imports.set(originId, { body: text, id });
@@ -277,11 +279,11 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/footprints\/([^/]+)$/,
     story: ({ request, match }) => {
       const fixture = storyFixture(request);
-      if (fixture?.scenario !== 'launcher') return;
+      if (!fixture) return;
       const record = fixture.entries.find((row) => row.id === match?.[1]);
       if (record && record.id === fixture.delayed && fixture.delayReads++ < 2) return unavailable;
       return record
-        ? { status: 200, record, titles: playTitles, headers }
+        ? { status: 200, record, titles: { ...titles, ...playTitles }, headers }
         : { status: 404, code: 'not_found', headers };
     },
   },
@@ -423,6 +425,12 @@ export const routes: FakeRoute[] = [
       const previous = fixture.entries.find((entry) => entry.id === id);
       const { revision, ...change } = JSON.parse(body) as Omit<EntryInput, 'originId'> & { revision: number };
       if (!previous || revision !== previous.revision) return conflict;
+      if (fixture.scenario === 'stale-record' && previous.durationSeconds === 1800) {
+        fixture.entries = fixture.entries.map((row) =>
+          row === previous ? { ...previous, durationSeconds: 2100, revision: revision + 1 } : row,
+        );
+        return conflict;
+      }
       const next: Entry = {
         ...change,
         id: previous.id,

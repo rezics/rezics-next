@@ -154,7 +154,7 @@ export const changeFootprint = createServerFn({ method: 'POST' })
       return {
         saved: !response.error,
         retryable: response.status >= 500,
-        stale: command.action === 'remove-provider' && response.status === 409,
+        stale: response.status === 409,
       };
     } catch {
       return { saved: false, retryable: true };
@@ -241,7 +241,7 @@ async function readAcknowledged(client: Api, id: string, signal: AbortSignal) {
   }
 }
 
-export const readLauncherRecord = createServerFn({ method: 'GET' })
+export const readFootprintRecord = createServerFn({ method: 'GET' })
   .validator((data: { id: string; viewer: string }) => {
     if (!data || typeof data.viewer !== 'string' || typeof data.id !== 'string' || !targetPattern.test(data.id))
       throw new Error('Invalid record');

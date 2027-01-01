@@ -6,7 +6,9 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { RunComparison, interval, duration } from './run-comparison';
 import { RunTimeline, sameReader } from './run-timeline';
-import { importLauncherRun } from './server';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { runDifferences } from './run-differences';
+import { importLauncherRun, readFootprintRecord } from './server';
 import type { Row } from './launcher-file';
 import type { ImportProps } from './launcher-import';
 import type { ProgressPickerSubject } from './subject-picker';
@@ -61,7 +63,7 @@ export function RunSelection({
     return Math.max(0, Math.floor(retry / 12));
   });
   const [confirm, setConfirm] = useState<boolean | 'title'>(false);
-  const pause = useRef(false);
+  const pause = useRef<AbortController | null>(null);
   const bulk = confirm === 'title';
   const unsubmitted = useMemo(() => rows.filter((row) => !outcomes.has(row.line)), [rows, outcomes]);
   const scope = useMemo(() => {
@@ -83,7 +85,13 @@ export function RunSelection({
   const verified = rows.filter((row) => outcomes.get(row.line)?.state === 'verified').length;
   const available = current.filter((row) => !outcomes.has(row.line));
   const locked = disabled || busy;
-  useLayoutEffect(() => () => controller.current?.abort(), []);
+  useLayoutEffect(
+    () => () => {
+      pause.current?.abort();
+      controller.current?.abort();
+    },
+    [],
+  );
   function focus() {
     requestAnimationFrame(() => {
       panel.current?.focus({ preventScroll: true });
@@ -94,7 +102,8 @@ export function RunSelection({
     if (locked || controller.current) return;
     const request = new AbortController();
     controller.current = request;
-    pause.current = false;
+    const continuation = new AbortController();
+    pause.current = continuation;
     setBusy(true);
     let refresh = false;
     let replies: [number, Outcome][] = [];
@@ -105,7 +114,14 @@ export function RunSelection({
     }
     try {
       for (const row of batch) {
-        if (pause.current || request.signal.aborted || !sameReader(client, { viewer, csrfToken })) break;
+        if (row !== batch[0]) {
+          try {
+            await nextVisibleRead(continuation.signal);
+          } catch {
+            break;
+          }
+        }
+        if (continuation.signal.aborted || request.signal.aborted || !sameReader(client, { viewer, csrfToken })) break;
         const data = requests.current.get(row.line) ?? {
           viewer,
           csrfToken,
@@ -114,17 +130,25 @@ export function RunSelection({
           ...(device && { deviceId: device.id }),
         };
         requests.current.set(row.line, data);
-        const result = await importLauncherRun({ data, signal: request.signal }).catch(
-          () => ({ state: 'retry' }) as const,
-        );
+        const previous = outcomes.get(row.line);
+        let result: Outcome;
+        if (previous?.state === 'retry' && previous.id) {
+          // A receipt already exists. Only the private record check failed.
+          const id = previous.id;
+          const current = await readFootprintRecord({
+            data: { viewer, id },
+            headers: { 'X-CSRF-Token': csrfToken },
+            signal: request.signal,
+          }).catch(() => null);
+          if (!current || (current.kind === 'ready' && current.record.id !== id)) result = previous;
+          else if (current.kind === 'missing') result = { state: 'missing', id };
+          else result = { state: runDifferences(data, current.record).length ? 'changed' : 'verified', id };
+        } else {
+          result = await importLauncherRun({ data, signal: request.signal }).catch(() => ({ state: 'retry' }) as const);
+        }
         if (request.signal.aborted || !sameReader(client, data)) return;
         if (result.state !== 'retry') requests.current.delete(row.line);
-        const previous = outcomes.get(row.line);
-        // An ambiguous replay cannot invalidate a previously acknowledged locator.
-        replies.push([
-          row.line,
-          result.state === 'retry' && !('id' in result) && previous?.state === 'retry' ? previous : result,
-        ]);
+        replies.push([row.line, result]);
         if (!bulk || replies.length >= 12) publish();
         if (!bulk) choose((previous) => previous.filter((line) => line !== row.line));
         if (bulk && result.state !== 'verified') {
@@ -141,6 +165,7 @@ export function RunSelection({
       }
     } finally {
       controller.current = null;
+      pause.current = null;
       if (!request.signal.aborted) {
         setBusy(false);
         setConfirm(false);
@@ -195,7 +220,7 @@ export function RunSelection({
               className="ui-control"
               variant="outline"
               onClick={() => {
-                pause.current = true;
+                pause.current?.abort();
               }}
             >
               {m.footprint_volume_pause()}
@@ -243,8 +268,10 @@ export function RunSelection({
               </div>
               {outcome && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span role={outcome.state === 'verified' ? 'status' : 'alert'}>{status[outcome.state]()}</span>
-                  {receipt && (
+                  <span role={outcome.state === 'verified' ? 'status' : 'alert'}>
+                    {receipt && outcome.state === 'retry' ? m.footprint_run_check_pending() : status[outcome.state]()}
+                  </span>
+                  {receipt && outcome.state !== 'retry' && (
                     <RunComparison
                       id={receipt}
                       row={row}
@@ -254,12 +281,11 @@ export function RunSelection({
                       viewer={viewer}
                       csrfToken={csrfToken}
                       disabled={locked}
-                      uncertain={outcome.state === 'retry'}
                     />
                   )}
                   {outcome.state === 'retry' && (
                     <Button className="ui-control" type="button" disabled={locked} onClick={() => void send([row])}>
-                      {m.footprint_retry()}
+                      {receipt ? m.footprint_record_retry() : m.footprint_retry()}
                     </Button>
                   )}
                 </div>

@@ -5,13 +5,13 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { launcherTitles } from './server';
 import type { ImportProps } from './launcher-import';
-import type { Review } from './launcher-file';
+import { runCount, type Review } from './launcher-file';
 import { useRunDeparture } from './run-departure';
 import { RunSelection, type Outcome, type RunCommand } from './run-selection';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
 import { Pages } from './run-pages';
 
-function Omissions({ skipped }: { skipped: Review['skipped'] }) {
+export function Omissions({ skipped }: { skipped: Review['skipped'] }) {
   const [page, set] = useState(0);
   const reasons = {
     invalid: m.footprint_run_invalid,
@@ -52,11 +52,7 @@ export function LauncherReview(
   const [software, setSoftware] = useState<ProgressPickerSubject[]>([]);
   const [outcomes, setOutcomes] = useState(new Map<number, Outcome>());
   const [busy, setBusy] = useState(false);
-  const total = useMemo(() => {
-    let count = 0;
-    for (const group of review.groups.values()) count += group.length;
-    return count;
-  }, [review]);
+  const total = useMemo(() => runCount(review), [review]);
   const complete =
     total > 0 &&
     !review.skipped.length &&
@@ -72,7 +68,7 @@ export function LauncherReview(
     name,
     !!(drafts.size || software.length || device.length || outcomes.size),
     busy,
-    Array.from(outcomes.values()).some((outcome) => outcome.state === 'retry'),
+    Array.from(outcomes.values()).some((outcome) => outcome.state === 'retry' && !outcome.id),
     close,
   );
   const heading = useRef<HTMLHeadingElement>(null);
