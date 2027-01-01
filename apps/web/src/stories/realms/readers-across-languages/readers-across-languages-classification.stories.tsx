@@ -22,6 +22,7 @@ import { threadLocation } from '../../../threads/thread-href';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 const member = { visitor: 'Signed In', credentialMode: 'session', accountId: participationAccountId } as const;
+const sparseModel = () => prepareSubjectVisit('sparse');
 const prepareSubjectPaging = () => prepareSubjectVisit('paging');
 const interruptDirectory = () => prepareSubjectVisit('unavailable');
 
@@ -56,7 +57,7 @@ export const Types: Story = {
 };
 
 export const BrowseModel: Story = {
-  ...Types,
+  render: () => <PageStory {...member} path={typesPath} prepareFixture={sparseModel} />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
     await pageReady(context);
@@ -71,7 +72,11 @@ export const BrowseModel: Story = {
     await activate(model);
     const discussions = within(await view.findByRole('region', { name: linkedModel.name }));
     for (const row of linkedModel.discussions) {
-      await expect(discussions.getByRole('link', { name: row.title! })).toBeVisible();
+      const result = discussions.getByRole('link', { name: row.title! });
+      await expect(result).toBeVisible();
+      await expect(
+        new URL(result.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn'),
+      ).toContain('threadCursor=');
     }
     await activate(view.getByRole('link', { name: m.realm_linked_directory_back() }));
     await waitFor(() => expect(view.getByRole('link', { name: linkedModel.name })).toHaveFocus());
