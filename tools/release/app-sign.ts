@@ -15,6 +15,14 @@ import {
 } from '../../packages/updater/src/index.ts';
 
 export function signed(product: Product, payload: string): Envelope {
+  try {
+    return signPayload(product, payload);
+  } catch {
+    throw Error('Application signing failed. Check the selected signing key and its ownership.');
+  }
+}
+
+function signPayload(product: Product, payload: string): Envelope {
   const file = resolve(signingHome(), product + '.pem');
   const key = lstatSync(file);
   if (!key.isFile() || key.uid !== process.getuid!() || key.mode & 0o077)

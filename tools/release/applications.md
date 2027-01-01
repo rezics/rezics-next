@@ -46,7 +46,14 @@ bun run release build browser
 bun run release build vault
 ```
 
-Build runs the local native build for the host. A local archive alone has no release approval.
+Build runs the local native build for the host. Complete the [Browser sync](../../browser/README.md#build-a-development-browser)
+first. Native builds have no default deadline. Set an explicit budget such as
+`bun run release build browser --timeout-seconds 14400` when needed. The CLI reports elapsed
+time, the current stage and last completed output every minute. A timeout stops the build tree.
+Build status omits private compiler output. Inspect local toolchain diagnostics on the builder.
+Find the [Browser receipt](../../browser/README.md#keep-a-local-development-artifact) alongside the archive
+or the Vault bundle in the Tauri build output. A local archive alone has no release approval.
+Signing, installer publication and channel delivery report their own stages.
 Collect the final platform-signed, qualified files in a clean directory with public `notes.md` and
 `candidate.json`. Record the exact source commit, byte count and lower-case SHA-256 of each final
 file. Keep private evidence separate. Set `qualified` only after completing qualification. This example
