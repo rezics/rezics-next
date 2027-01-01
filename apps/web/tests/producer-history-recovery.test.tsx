@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
@@ -161,6 +162,24 @@ test('keyboard pagination survives focusout during removal and never offers a mi
     expect(ui.host.textContent).not.toContain(ui.m.producer_history_incomplete());
     expect(pageButton(ui.host, 'next')).toBeUndefined();
     expect(pageButton(ui.host, 'previous')?.disabled).toBe(false);
+  } finally {
+    await ui.close();
+  }
+});
+
+test('an omitted first history page can fail, retry exactly and keep its visible rank', async () => {
+  const ui = await mounted();
+  const example = producerRecoveryExample('failed');
+  try {
+    await ui.show(example.transport, { ...example.first, rows: [] });
+    await awaitVisibleRead(() => !!ui.host.textContent?.includes(ui.m.producer_history_unavailable()));
+    expect(example.reads).toEqual([
+      { stream: example.first.stream!.key, cursor: 'native-next', session: 'producer-session' },
+    ]);
+    await ui.click(ui.m.producer_history_retry());
+    expect(example.reads[1]).toEqual(example.reads[0]);
+    expect(ui.host.textContent).toContain('Lantern Studio Inc');
+    expect(pageButton(ui.host, 'previous')).toBeUndefined();
   } finally {
     await ui.close();
   }

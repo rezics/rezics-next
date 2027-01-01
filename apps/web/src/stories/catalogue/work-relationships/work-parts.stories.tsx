@@ -10,25 +10,30 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { WorkPartsPage } from '../../../features/catalogue/work-parts-page';
-import { workPartsFixture, type WorkPartsScenario } from '../../../kernel/fake/work-parts';
+import { workPartsFixture, workPartsSecondId, type WorkPartsScenario } from '../../../kernel/fake/work-parts';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
 const longPartTitle = '旅人の物語 第二巻 — 長い道のりを越えて、ふたたび出会う人々と終わらない読書の記録';
-type PartsScenario = WorkPartsScenario | 'loading' | 'long-multilingual' | 'unresolved';
+type PartsScenario = WorkPartsScenario | 'sparse' | 'loading' | 'long-multilingual' | 'unresolved';
 
 function WorkPartsExample({ scenario }: { scenario: PartsScenario }) {
   const locale = getLocale();
   const fixture = useMemo(
     () =>
       workPartsFixture(
-        scenario === 'loading' || scenario === 'long-multilingual' || scenario === 'unresolved' ? 'current' : scenario,
+        scenario === 'sparse'
+          ? 'partial'
+          : scenario === 'loading' || scenario === 'long-multilingual' || scenario === 'unresolved'
+            ? 'current'
+            : scenario,
         locale,
       ),
     [scenario, locale],
   );
   const initial = useMemo(() => {
     const supplied = fixture.snapshot();
+    if (supplied.ok && scenario === 'sparse') return { ...supplied, rows: [] };
     if (supplied.ok && (scenario === 'long-multilingual' || scenario === 'unresolved')) {
       return {
         ...supplied,
@@ -60,6 +65,7 @@ function WorkPartsExample({ scenario }: { scenario: PartsScenario }) {
           key={`${scenario}:${locale}`}
           id={fixture.id}
           locale={locale}
+          child={scenario === 'created-episode' ? workPartsSecondId : undefined}
           initial={scenario === 'loading' ? undefined : initial}
           search={fixture.search}
           transport={
@@ -328,6 +334,27 @@ export const Unresolved: Story = {
     await expect(row.getByRole('link', { name: 'https://example.org/contents' })).toBeVisible();
     await expect(row.getByRole('button', { name: m.work_parts_correct() })).toBeVisible();
     await openResourceDetails(heading.closest('li')!, m.catalogue_technical_details());
+  },
+};
+export const CreatedEpisode: Story = {
+  args: { scenario: 'created-episode' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const episode = await page.findByRole('link', { name: 'Return to the island' });
+    await expect(episode.closest('li')).toHaveAttribute('data-created-child');
+    await userEvent.click(page.getByRole('button', { name: visitedPageName('previous') }));
+    await expect(await page.findByRole('link', { name: 'First episode' })).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: visitedPageName('next') }));
+    await expect(await page.findByRole('link', { name: 'Return to the island' })).toBeVisible();
+  },
+};
+export const FirstReadablePart: Story = {
+  args: { scenario: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByRole('link', { name: 'Volume Ten' })).toBeVisible();
+    await expect(page.queryByText(m.work_parts_empty())).toBeNull();
+    await expect(page.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 export const Empty: Story = { args: { scenario: 'empty' } };
