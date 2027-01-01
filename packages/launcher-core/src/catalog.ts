@@ -1,6 +1,8 @@
 import { artifactSources, maxArtifactMirrors, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import {
   openSourceLicenses,
+  gameChannels,
+  type GameChannel,
   type CatalogPackage,
   type CatalogRelease,
   type LauncherReleaseActivation,
@@ -70,6 +72,8 @@ const activationProof = v.strictObject({
 });
 const openSourceRelease = v.strictObject({
   ...releaseIdentity,
+  channel: v.exactOptional(v.picklist(gameChannels)),
+  changes: v.exactOptional(v.pipe(v.string(), v.maxLength(2048))),
   compatibility: v.strictObject({ kind: v.literal('native-game') }),
   provenance: v.strictObject({
     repository: v.pipe(
@@ -188,6 +192,22 @@ export class Catalog {
     const url = this.packageUrl(packageId, '/releases');
     if (cursor) url.searchParams.set('cursor', cursor);
     return v.parse(releasePage, await getJson(this.fetcher, url, signal));
+  }
+
+  async channel(id: string, channel: GameChannel, signal: AbortSignal) {
+    const url = this.packageUrl(id, '/channels/' + v.parse(v.picklist(gameChannels), channel));
+    return v.parse(
+      v.object({
+        packageId: v.literal(id),
+        releaseId,
+        channel: v.literal(channel),
+        previousReleaseId: v.exactOptional(releaseId),
+        rollout: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
+        paused: v.boolean(),
+        compatibilityNotes: v.pipe(v.string(), v.maxLength(4096)),
+      }),
+      await getJson(this.fetcher, url, signal),
+    );
   }
 
   async exact(ref: ReleaseRef, signal?: AbortSignal): Promise<CatalogRelease> {

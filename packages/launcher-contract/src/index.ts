@@ -316,6 +316,7 @@ export type ModrinthPackPreview = {
 };
 
 export type Instance = {
+  updateChannel?: GameUpdateChannel;
   modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
@@ -427,7 +428,12 @@ export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   platform: 'linux' | 'win32';
   arch: 'x64' | 'arm64';
 };
+export const gameChannels = ['stable', 'preview', 'test'] as const;
+export type GameChannel = (typeof gameChannels)[number];
+export type GameUpdateChannel = GameChannel | 'pinned';
 export type OpenSourceRelease = CatalogReleaseIdentity & {
+  channel?: GameChannel;
+  changes?: string;
   compatibility: { kind: 'native-game' };
   provenance: { repository: string; commit: string; license: (typeof openSourceLicenses)[number] };
   artifacts: OpenSourceArtifact[];
@@ -455,16 +461,17 @@ export type OpenSourceDownload = OpenSourceInstallation & {
   bytes: number;
   repairInstanceId?: string;
 };
-export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
+export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance' | 'channel' | 'changes'> & {
   publisher: CatalogPackage['publisher'];
   artifact: OpenSourceArtifactIdentity;
 };
 export type InstalledOpenSourceRelease = {
   installed: OpenSourceInstallation & { artifact: OpenSourceArtifactIdentity };
-} & (
-  | { status: 'published' | 'metadata-changed' | 'unknown' }
-  | { status: 'unavailable'; replacements: Page<OpenSourceReplacement> | null }
-);
+  status: 'published' | 'metadata-changed' | 'unknown' | 'unavailable';
+  updateChannel: GameUpdateChannel;
+  recommendation?: { releaseId: string; notes: string };
+  replacements: Page<OpenSourceReplacement> | null;
+};
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -843,6 +850,7 @@ export interface LauncherApi
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;
+  setGameUpdateChannel(instanceId: string, channel: GameUpdateChannel): Promise<void>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
   listOpenSourceDownloads(cursor?: string): Promise<Page<OpenSourceDownload>>;
   discardOpenSourceDownload(key: string, revision: string): Promise<void>;

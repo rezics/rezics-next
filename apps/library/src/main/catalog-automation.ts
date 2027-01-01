@@ -1,3 +1,4 @@
+import { gameChannels } from '@rezics/launcher-contract';
 import type { RegisteredAutomationHandler } from './automation-types';
 import {
   catalogKind,
@@ -25,6 +26,26 @@ export const catalogCommands = {
     async run(core, argument) {
       const { packageId, cursor } = record(argument);
       return { value: await core.listReleases(text(packageId), optionalText(cursor, 4096)) };
+    },
+  },
+  'installed-game-releases': {
+    input: 'json',
+    description:
+      'Check the installed release, its update channel and a page of compatible versions. Pass instanceId and optional cursor.',
+    async run(core, argument) {
+      const { instanceId, cursor } = record(argument);
+      return { value: await core.readInstalledOpenSourceRelease(text(instanceId), optionalText(cursor, 4096)) };
+    },
+  },
+  'set-game-update-channel': {
+    input: 'json',
+    description: 'Set stable, preview, test or pinned for one installed copy. Changes suggestions only.',
+    async run(core, argument) {
+      const { instanceId, channel } = record(argument);
+      const lane = [...gameChannels, 'pinned' as const].find((choice) => choice === channel);
+      if (!lane) throw new Error('Choose a release channel.');
+      await core.setGameUpdateChannel(text(instanceId), lane);
+      return { value: { instanceId, channel: lane }, installedChanged: true };
     },
   },
   'review-open-source-release': {

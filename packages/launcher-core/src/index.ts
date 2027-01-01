@@ -2274,6 +2274,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
     listPackages: (kind, q, cursor) => packages.catalog.list(kind, q, cursor),
     listReleases: (id, cursor) => packages.catalog.releases(id, cursor),
     readInstalledOpenSourceRelease: (id, cursor) => openSource.readInstalledRelease(id, cursor),
+    setGameUpdateChannel: (id, channel) =>
+      locks.run(instanceLock(id), async () => {
+        closed(id);
+        await openSource.setChannel(id, channel);
+      }),
     reviewOpenSourceRelease: (ref, signal?: AbortSignal) => openSource.review(ref, signal),
     listOpenSourceDownloads: (cursor) => instances.gameDownloads.list(cursor),
     discardOpenSourceDownload: (key, revision) => instances.gameDownloads.discard(key, revision),

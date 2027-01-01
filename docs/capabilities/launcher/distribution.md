@@ -73,6 +73,18 @@ can become the recovery copy. The staged playable copy is checked separately.
 
 ### Repair
 
+Choose **View release in catalogue** on an installed game to check its exact receipt independently
+of **Other compatible versions**. Check the release ID, compatible build, change notes and transfer size
+before choosing **Review install**. Each version installs alongside the original and keeps separate saves
+and settings. Installing a new version does not copy mods or replace the old version. Use
+**Switch installed version** to return to another copy, including after a failed update.
+
+**Stable** suggestions follow the publisher's channel and rollout. An unconfigured stable channel can
+suggest the newest compatible stable release from the first page. **Preview** and **Test** require an
+explicit choice per installation. **Pin this version** turns off suggestions. Browsing remains available.
+These choices never install an update. A page without compatible builds can still have a next page.
+The host exposes `installed-game-releases` and `set-game-update-channel` for the same decisions.
+
 Play checks the pinned executable before starting a process. A missing or damaged executable leads from Logs
 to Repair game. Repair verifies the local recovery copy before replacing the executable, so it works offline
 and after the release is withdrawn. If the copy is unusable, Launcher can fetch the exact still-published build

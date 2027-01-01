@@ -5,6 +5,7 @@ import { resourceDesktop } from './resource-desktop';
 import { resourceRpc } from './resource-rpc';
 import {
   bundledPluginManifests,
+  gameChannels,
   parseInstallSource,
   gameAtlasLinkLimit,
   isDestinationId,
@@ -367,6 +368,12 @@ export function createDesktopRpc(
     listReleases: (id, cursor) => core.listReleases(text(id), optionalText(cursor, 4096)),
     readInstalledOpenSourceRelease: (id, cursor) =>
       core.readInstalledOpenSourceRelease(text(id), optionalText(cursor, 4096)),
+    async setGameUpdateChannel(id, channel) {
+      const selected = [...gameChannels, 'pinned' as const].find((choice) => channel === choice);
+      if (!selected) throw new Error('Choose a release channel.');
+      await core.setGameUpdateChannel(text(id), selected);
+      publishInstalled();
+    },
     listOpenSourceDownloads: (cursor) => core.listOpenSourceDownloads(optionalText(cursor, 4096)),
     discardOpenSourceDownload: (key, revision) =>
       core.discardOpenSourceDownload(

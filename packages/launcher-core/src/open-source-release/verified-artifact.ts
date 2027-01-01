@@ -1,3 +1,4 @@
+import { gameChannels, type GameUpdateChannel, type GameChannel } from '@rezics/launcher-contract';
 import type {
   CatalogRelease,
   InstalledOpenSourceRelease,
@@ -85,79 +86,137 @@ export class OpenSourceGames {
     private readonly fetcher: typeof fetch,
   ) {}
 
+  async setChannel(id: string, channel: GameUpdateChannel) {
+    if (channel !== 'pinned' && !gameChannels.includes(channel)) throw new Error('Choose a release channel.');
+    const record = await this.instances.find(id);
+    if (record.kind !== 'local' || !record.openSource) throw new Error('Select an installed open-source game.');
+    await this.instances.write({ ...record, updateChannel: channel });
+  }
+
   async readInstalledRelease(id: string, cursor?: string): Promise<InstalledOpenSourceRelease> {
     const instance = await this.instances.find(id);
     if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
     const { packageId, releaseId, version, artifact } = instance.openSource;
     const pinned = artifactIdentity(v.parse(openSourceArtifactSchema, artifact));
     const installed = { packageId, releaseId, version, artifact: pinned };
+    const updateChannel = instance.updateChannel ?? 'stable';
     const signal = AbortSignal.timeout(20_000);
-    let exact: CatalogRelease | undefined;
-    try {
-      exact = await this.catalog.exact({ packageId, releaseId }, signal).catch(catalogueNotFound);
-    } catch {
-      return { installed, status: 'unknown' };
-    }
-    if (exact) {
-      const published =
-        'artifacts' in exact &&
-        exact.artifacts.find(({ platform, arch }) => platform === pinned.platform && arch === pinned.arch);
-      const matches =
-        published && exact.version === version && published.size === pinned.size && published.sha256 === pinned.sha256;
-      return { installed, status: matches ? 'published' : 'metadata-changed' };
-    }
+    const exact = await this.catalog
+      .exact({ packageId, releaseId }, signal)
+      .catch(catalogueNotFound)
+      .catch(() => null);
+    const published = exact && 'artifacts' in exact && exact.artifacts.find((build) => matchesBuild(build, pinned));
+    const status =
+      exact === null
+        ? 'unknown'
+        : !exact
+          ? 'unavailable'
+          : published && exact.version === version
+            ? 'published'
+            : 'metadata-changed';
+    const page =
+      exact === null
+        ? null
+        : await this.replacementPage(installed, id, updateChannel, cursor, signal).catch(() => null);
+    return {
+      installed,
+      status,
+      updateChannel,
+      replacements: page?.replacements ?? null,
+      ...(page?.recommendation && { recommendation: page.recommendation }),
+    };
+  }
 
-    const replacements = await this.replacementPage(installed, cursor, signal).catch(() => null);
-    return { installed, status: 'unavailable', replacements };
+  private async recommendation(
+    packageId: string,
+    id: string,
+    lane: GameChannel,
+    releases: CatalogRelease[],
+    signal: AbortSignal,
+  ) {
+    const target = await this.catalog.channel(packageId, lane, signal).catch(catalogueNotFound);
+    if (!target) {
+      // Browse is newest first. Only an unconfigured stable channel permits an implicit suggestion.
+      const first =
+        lane === 'stable' &&
+        releases.find(
+          (item) =>
+            'artifacts' in item &&
+            item.packageId === packageId &&
+            (item.channel ?? 'stable') === 'stable' &&
+            hostBuild(item.artifacts),
+        );
+      return first ? { releaseId: first.id, notes: '' } : undefined;
+    }
+    const bucket =
+      createHash('sha256')
+        .update(packageId + '\n' + id)
+        .digest()
+        .readUInt32BE(0) % 100;
+    const eligible = !target.paused && bucket < target.rollout;
+    const releaseId = eligible ? target.releaseId : target.previousReleaseId;
+    return releaseId ? { releaseId, notes: eligible ? target.compatibilityNotes : '' } : undefined;
   }
 
   private async replacementPage(
     { packageId, releaseId, artifact }: InstalledOpenSourceRelease['installed'],
+    instanceId: string,
+    channel: GameUpdateChannel,
     cursor: string | undefined,
     signal: AbortSignal,
   ) {
     const page = await this.catalog.releases(packageId, cursor, signal);
     if (page.items.length > releasePageSize) throw new Error('The catalogue returned too many releases.');
-    const ids = [
-      ...new Set(
-        page.items.flatMap((release) =>
-          release.packageId === packageId &&
-          release.id !== releaseId &&
-          'artifacts' in release &&
-          hostBuild(release.artifacts)
-            ? [release.id]
-            : [],
-        ),
+    const offer =
+      cursor || channel === 'pinned'
+        ? undefined
+        : await this.recommendation(packageId, instanceId, channel, page.items, signal).catch(() => undefined);
+    const ids = new Set(
+      page.items.flatMap((release) =>
+        release.packageId === packageId &&
+        release.id !== releaseId &&
+        'artifacts' in release &&
+        hostBuild(release.artifacts)
+          ? [release.id]
+          : [],
       ),
-    ];
+    );
+    if (offer && offer.releaseId !== releaseId) ids.add(offer.releaseId);
     const items: OpenSourceReplacement[] = [];
     const replacements = { items, nextCursor: page.nextCursor };
-    if (!ids.length) return replacements;
+    if (!ids.size) return { replacements };
     const pkg = await this.catalog.package(packageId, signal).catch(catalogueNotFound);
-    if (!pkg) return replacements;
+    if (!pkg) return { replacements };
     if (pkg.kind !== 'native-game') throw new Error('The catalogue returned a different package kind.');
+    const candidates = [...ids];
 
-    for (let offset = 0; offset < ids.length; offset += replacementReadConcurrency) {
-      // The browse page discovers candidates. Exact reads supply the build and provenance used in the offer.
+    for (let offset = 0; offset < candidates.length; offset += replacementReadConcurrency) {
       const releases = await Promise.all(
-        ids
+        candidates
           .slice(offset, offset + replacementReadConcurrency)
           .map((id) => this.catalog.exact({ packageId, releaseId: id }, signal).catch(catalogueNotFound)),
       );
       for (const release of releases) {
         if (!release || !('artifacts' in release)) continue;
         const build = hostBuild(release.artifacts);
-        if (!build || build.sha256 === artifact.sha256) continue;
-        items.push({
+        const lane = release.channel ?? 'stable';
+        if (!build || build.sha256 === artifact.sha256 || (lane !== 'stable' && lane !== channel)) continue;
+        const entry: OpenSourceReplacement = {
           id: release.id,
           version: release.version,
           provenance: release.provenance,
           publisher: pkg.publisher,
+          channel: lane,
+          ...(release.changes && { changes: release.changes }),
           artifact: artifactIdentity(build),
-        });
+        };
+        if (offer?.releaseId === release.id && lane === channel) items.unshift(entry);
+        else items.push(entry);
       }
     }
-    return replacements;
+    const recommendation =
+      offer && items.find((item) => item.id === offer.releaseId && item.channel === channel) ? offer : undefined;
+    return { replacements, recommendation };
   }
 
   private async offer(ref: ReleaseRef, signal?: AbortSignal) {

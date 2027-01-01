@@ -128,12 +128,17 @@ export function OpenSourceReleaseReviewView({
           )}
           <ReviewDetail label="Publisher">{reviewed.package.publisher}</ReviewDetail>
           <ReviewDetail label="Release">
-            {reviewed.release.version} · <bdi>{reviewed.release.id}</bdi>
+            {reviewed.release.version} · {reviewed.release.channel ?? 'stable'} · <bdi>{reviewed.release.id}</bdi>
           </ReviewDetail>
           <ReviewDetail label="Compatible build">
             {openSourceTarget(reviewed.artifact)} · {formatSize(reviewed.artifact.size)}
           </ReviewDetail>
           <ReviewDetail label="Declared source licence">{reviewed.release.provenance.license}</ReviewDetail>
+          {reviewed.release.changes && (
+            <ReviewDetail label="Release notes" wide>
+              {reviewed.release.changes}
+            </ReviewDetail>
+          )}
           <ReviewDetail label="Source repository" wide>
             {reviewed.release.provenance.repository}
           </ReviewDetail>
