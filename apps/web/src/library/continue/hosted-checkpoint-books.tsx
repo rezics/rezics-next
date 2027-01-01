@@ -38,7 +38,7 @@ import { HostedCheckpointComparison, type AvailableChapter, type CheckChapter } 
 import { checkLibraryHostedChapter, readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointRead } from './hosted-checkpoint-source';
 import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
-import { ReadingNow } from './reading-now';
+import { ReadingNow, savedChapterAction } from './reading-now';
 import { readingNowCopy } from './reading-now-copy';
 
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
@@ -547,9 +547,7 @@ export function HostedCheckpointBooksView({
     const item = featured?.availability === 'available' ? featured : undefined;
     const language = item?.bodyLanguage ?? item?.resolvedLanguage;
     const clue = item && subjectClue(item);
-    const action = item?.hasSavedPosition
-      ? m.book_reader_checkpoint_resume({}, options)
-      : m.library_hosted_chapter_start({}, options);
+    const action = item && savedChapterAction(item, locale, bookHref);
     const copy = readingNowCopy[locale];
     if (!reading?.open && result.state === 'loading' && !requested) return null;
     return (
@@ -574,12 +572,12 @@ export function HostedCheckpointBooksView({
               <ChevronDownIcon aria-hidden className={reading.open ? 'rotate-180' : ''} />
             </Button>
           )}
-          {!reading?.open && item ? (
+          {!reading?.open && item && action ? (
             <ul ref={listRef} className="min-w-0">
               <li>
                 <a
                   data-history-return-key={item.subjectId}
-                  href={hostedCheckpointHref(item, locale, bookHref)}
+                  href={action.href}
                   hrefLang={language}
                   onClick={openChapter}
                   className="group flex min-w-0 items-center gap-2 rounded-sm py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
@@ -593,7 +591,7 @@ export function HostedCheckpointBooksView({
                     </bdi>
                     <span className="block wrap-anywhere text-muted-foreground">
                       <span className="font-medium text-destination @sm/checkpoints:hidden">
-                        {action}
+                        {action.label}
                         {(item.work || clue || language) && ' · '}
                       </span>
                       {clue}
@@ -608,7 +606,7 @@ export function HostedCheckpointBooksView({
                     </span>
                   </span>
                   <span className="hidden max-w-[48%] shrink-0 rounded-full bg-primary px-3 py-1.5 text-center text-xs font-medium wrap-anywhere text-primary-foreground @sm/checkpoints:inline-block">
-                    {action}
+                    {action.label}
                   </span>
                 </a>
               </li>
@@ -730,6 +728,7 @@ export function HostedCheckpointBooksView({
             const language =
               item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
             const clue = item.availability === 'available' ? subjectClue(item) : null;
+            const action = item.availability === 'available' && savedChapterAction(item, locale, bookHref);
             const open = item === expanded;
             return (
               <li
@@ -746,11 +745,11 @@ export function HostedCheckpointBooksView({
                     : 'grid border-b last:border-0 lg:last:border-b'
                 }`}
               >
-                {item.availability === 'available' ? (
+                {item.availability === 'available' && action ? (
                   <>
                     <a
                       data-history-return-key={item.subjectId}
-                      href={hostedCheckpointHref(item, locale, bookHref)}
+                      href={action.href}
                       hrefLang={language}
                       onClick={openChapter}
                       className="group flex min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
@@ -795,9 +794,7 @@ export function HostedCheckpointBooksView({
                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                           <span className="inline-flex items-center gap-1 font-medium text-destination">
                             <BookOpenIcon aria-hidden className="size-4" />
-                            {item.hasSavedPosition
-                              ? m.book_reader_checkpoint_resume({}, options)
-                              : m.library_hosted_chapter_start({}, options)}
+                            {action.label}
                           </span>
                           {(!item.work || (!preview && !(checkChapter && actions))) && saveTime(item)}
                         </span>

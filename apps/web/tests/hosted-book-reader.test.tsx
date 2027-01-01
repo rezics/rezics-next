@@ -2730,11 +2730,22 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
       await settle();
       stop();
     }
-    for (const reason of ['null', 'missing', 'withheld', 'viewer', 'scroll', 'pending-scroll', 'retired'] as const) {
+    for (const reason of [
+      'null',
+      'missing',
+      'withheld',
+      'viewer',
+      'scroll',
+      'pending-scroll',
+      'turn',
+      'pending-turn',
+      'retired',
+    ] as const) {
       live = true;
       const other = createCheckpointPosition(page, { current: article }, () => live);
       const stop = other.connect();
       await settle();
+      if (reason === 'turn') other.cancelRestore();
       if (reason === 'viewer') live = false;
       if (reason === 'scroll') window.dispatchEvent(new window.WheelEvent('wheel'));
       if (reason === 'retired') stop();
@@ -2750,6 +2761,7 @@ test('block positions are article-scoped, exact, once-only and cancelled by scro
         },
         controls,
       );
+      if (reason === 'pending-turn') other.cancelRestore();
       if (reason === 'pending-scroll') window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'PageDown' }));
       await settle();
       stop();

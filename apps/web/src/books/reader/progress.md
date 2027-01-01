@@ -179,8 +179,9 @@ the first visible block below it. It does not scan the global document or retain
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
 resume is available, catalogue, release, occurrence, language, source, revision and digest match the admitted body, and its anchor exists
 and is rendered. Restoration scrolls instantly below any pinned checkpoint controls without focusing. User wheel, touch, pointer,
-scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
-before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
+scroll-key input or a changed viewport cancels the pending restoration. An accepted keyboard turn
+cancels it even when only the sheet scrolls horizontally. Keys handled by a control do not turn pages.
+Initial navigation focus settles before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
 chapter navigation usable. No observer waits for a missing anchor and later readback never moves the reader.
 
 ### Restore the right chapter and language
@@ -210,7 +211,8 @@ In [Continue](../../library/activity/README.md#show-the-saved-publication), a sa
 publication, occurrence, body and language and adds `start=chapter`. This public preference is valid only with
 a pinned chapter. It suppresses automatic restoration for that visit, including a retried observation.
 The chapter still checks admission and reads the live checkpoint. The reader can use **Continue reading**
-to reveal it. A chapter-only save needs one link. A withheld chapter has neither action.
+to reveal it. A chapter-only save needs one link. It always carries the same chapter-start preference on Books,
+the shelf and Continue, even if another device saves a passage after the list was shown. A withheld chapter has neither action.
 
 [Updates](../../library/activity/README.md#compare-an-updated-release) opens a revised chapter or its successor
 at the chapter start too. A save may have moved while the reader was choosing. Never substitute that position
