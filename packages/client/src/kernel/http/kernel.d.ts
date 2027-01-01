@@ -204,7 +204,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               };
               "put": { // game_save.write
                 body: { expectedRevision: number; generation: number; value: { slots: { name: string; data: string; }[]; } | null; };
-                headers: { 'idempotency-key': string; };
+                headers: { "idempotency-key": string; };
                 params: { accountId: string; gameKey: string; };
                 query: unknown;
                 response: {
@@ -245,7 +245,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             "clear": {
               "post": { // application_data.clear
                 body: { cursor: string; };
-                headers: { 'idempotency-key': string; };
+                headers: { "idempotency-key": string; };
                 params: { accountId: string; };
                 query: unknown;
                 response: {
@@ -304,7 +304,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 };
                 "put": { // application_data.write
                   body: { expectedRevision: number; generation: number; value: { overlay?: { enabled: boolean; shortcut: 'ctrl-shift-f10' | 'ctrl-shift-f9' | 'ctrl-shift-space'; }; favoriteExtensions?: string[]; } | { sources: ({ kind: 'collection'; id: string; } | { kind: 'shelf'; id: 'video-games' | 'visual-novels'; })[]; } | { label: string; kind: 'local' | 'minecraft' | 'visual-novel'; subjectId: string | null; edition: string; patch: string; } | { status: 'completed' | 'dropped' | 'paused' | 'plan' | 'reading'; rating: number | null; routes: { name: string; completed: boolean; }[]; notes: string | null; } | { title: string; mode: 'manual'; members: string[]; } | { title: string; mode: 'dynamic'; filter: { query?: string | undefined; kinds?: ('local' | 'minecraft' | 'visual-novel')[] | undefined; loaders?: ('fabric' | 'forge' | 'neoforge' | 'vanilla')[] | undefined; setup?: ('installed' | 'unprepared')[] | undefined; history?: ('played' | 'unplayed')[] | undefined; reading?: ('completed' | 'dropped' | 'paused' | 'plan' | 'reading')[] | undefined; favorite?: boolean | undefined; linked?: boolean | undefined; openSource?: boolean | undefined; }; } | { game: string; version: string; loader: string; loaderVersion: string; artifacts: { source: 'local' | 'modrinth' | 'rezics'; id: string; releaseId: string; version: string; digest: string; enabled: boolean; requires: string[]; }[]; } | null; };
-                  headers: { 'idempotency-key': string; };
+                  headers: { "idempotency-key": string; };
                   params: { accountId: string; kind: 'collection' | 'journal' | 'mods' | 'profile' | 'settings' | 'sources'; id: string; };
                   query: unknown;
                   response: {
@@ -935,7 +935,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 };
                 "put": { // gamebook_progress.write
                   body: { generation: number; expectedRevision: number; language?: string; change: { kind: 'visit'; visit: { parent: number; chosenAt?: string; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; step?: number; }[]; transition?: 'call' | 'continue' | 'end' | 'goto' | 'return'; lastFork?: number; resumeStep?: number; counters: { key: string; value: number; }[]; ended: boolean; }; ending?: boolean; } | { kind: 'marker'; step: number; name: string | null; } | { kind: 'import'; trial: { markers?: { step: number; name: string; }[]; endings?: number[]; language?: string; cursor: number; visits: { parent: number; chosenAt?: string; selected: string[]; position: { occurrenceId: string; point: number; }; returns: { occurrenceId: string; point: number; step?: number; }[]; transition?: 'call' | 'continue' | 'end' | 'goto' | 'return'; lastFork?: number; resumeStep?: number; counters: { key: string; value: number; }[]; ended: boolean; }[]; }; } | { kind: 'trash'; } | { kind: 'revisit'; step: number; }; };
-                  headers: { 'idempotency-key': string; };
+                  headers: { "idempotency-key": string; };
                   params: { accountId: string; catalogueId: string; releaseId: string; };
                   query: unknown;
                   response: {
@@ -2040,6 +2040,29 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               };
               error: never;
             };
+          };
+        };
+        "pages": {
+          "post": { // page.change
+            body: { op: 'createPage'; settings: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; }; theme?: { name?: string; theme: 'folio' | 'journal'; surface: 'auto' | 'ink' | 'paper' | 'white'; accent: string; font: 'mono' | 'sans' | 'serif'; measure: 'narrow' | 'regular' | 'wide'; listing: 'grid' | 'index' | 'stream'; header: 'masthead' | 'sidebar'; cover: 'hidden' | 'inline' | 'wide'; home: ('intro' | 'links' | 'posts')[]; links: { label: string; href: string; }[]; }; organizationId?: string; } | { pageId: string; expectedVersionId: string; op: 'updatePage'; settings: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; }; } | { pageId: string; expectedVersionId: string; op: 'setTheme'; theme: { name?: string; theme: 'folio' | 'journal'; surface: 'auto' | 'ink' | 'paper' | 'white'; accent: string; font: 'mono' | 'sans' | 'serif'; measure: 'narrow' | 'regular' | 'wide'; listing: 'grid' | 'index' | 'stream'; header: 'masthead' | 'sidebar'; cover: 'hidden' | 'inline' | 'wide'; home: ('intro' | 'links' | 'posts')[]; links: { label: string; href: string; }[]; }; } | { pageId: string; expectedVersionId: string; op: 'setTeam'; grants: { accountId: string; role: 'admin' | 'analyst' | 'author' | 'designer' | 'editor'; }[]; } | { pageId: string; expectedVersionId: string; op: 'trashPage'; } | { pageId: string; expectedVersionId: string; op: 'restorePage'; } | { pageId: string; op: 'setFields'; policy: { revision: number; fields: { id: string; name: string; required: boolean; maximum: number; options: { id: string; label: string; description?: string; parentId?: string; managerOnly: boolean; }[]; }[]; }; } | { pageId: string; op: 'createArticle'; kind: 'article' | 'page'; slug: string; language: string; draft: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; }; } | { pageId: string; articleId: string; expectedVersionId: string; op: 'saveArticle'; draft: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; }; } | { pageId: string; articleId: string; expectedVersionId: string; op: 'publish'; revisionId: string; visibility: 'public' | 'unlisted'; publishAt?: string; } | { pageId: string; articleId: string; expectedVersionId: string; op: 'withdraw'; } | { pageId: string; articleId: string; expectedVersionId: string; op: 'cancelSchedule'; } | { pageId: string; articleId: string; expectedVersionId: string; op: 'trashArticle'; } | { pageId: string; articleId: string; expectedVersionId: string; op: 'restoreArticle'; } | { pageId: string; articleId: string; op: 'comment'; parentId?: string; body: string; } | { pageId: string; articleId: string; op: 'moderate'; commentId: string; action: 'hide' | 'remove' | 'restore'; };
+            headers: { "idempotency-key": string; };
+            params: { accountId: string; };
+            query: unknown;
+            response: {
+              200: { pageId: string; versionId?: string; articleId?: string; revisionId?: string; commentId?: string; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
           };
         };
         "pen-names": {
@@ -5650,7 +5673,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "chargePolicy": {
         "post": { // drive.charge_policy
-          body: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId: string | null; resourceId: string | null; expectedRevision: string; expectedEffectiveRevision: string; expectedInheritedRevision: string; settings: { currentPercent: number; historyPercent: number; allowanceBytes: number; releaseTarget: 'distribution' | 'owner'; historyTarget: 'archive' | 'distribution' | 'owner'; } | null; };
+          body: { category: 'avatar' | 'blog' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId: string | null; resourceId: string | null; expectedRevision: string; expectedEffectiveRevision: string; expectedInheritedRevision: string; settings: { currentPercent: number; historyPercent: number; allowanceBytes: number; releaseTarget: 'distribution' | 'owner'; historyTarget: 'archive' | 'distribution' | 'owner'; } | null; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
@@ -5674,12 +5697,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "chargeReview": {
         "post": { // drive.charge_review
-          body: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId?: string; resourceId?: string; mode: 'apply' | 'undo'; batchId: string; cursor?: string; };
+          body: { category: 'avatar' | 'blog' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId?: string; resourceId?: string; mode: 'apply' | 'undo'; batchId: string; cursor?: string; };
           headers: unknown;
           params: {};
           query: unknown;
           response: {
-            200: { items: { accountId: string; resourceId: string; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; current: { revision: string; chargedBytes: string; distributionBytes: string; archiveBytes: string; }; proposed: { revision: string; chargedBytes: string; distributionBytes: string; archiveBytes: string; }; status: 'already_applied' | 'change' | 'pending' | 'unchanged' | 'withdrawn'; basis: string; quote: string | null; }[]; next: string | null; };
+            200: { items: { accountId: string; resourceId: string; category: 'avatar' | 'blog' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; current: { revision: string; chargedBytes: string; distributionBytes: string; archiveBytes: string; }; proposed: { revision: string; chargedBytes: string; distributionBytes: string; archiveBytes: string; }; status: 'already_applied' | 'change' | 'pending' | 'unchanged' | 'withdrawn'; basis: string; quote: string | null; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5694,7 +5717,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "chargeRule": {
         "post": { // drive.charge_rule
-          body: { category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId: string | null; resourceId: string | null; };
+          body: { category: 'avatar' | 'blog' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; accountId: string | null; resourceId: string | null; };
           headers: unknown;
           params: {};
           query: unknown;
@@ -5767,7 +5790,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5791,7 +5814,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5815,7 +5838,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5855,7 +5878,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { items: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; }[]; next: string | null; };
+            200: { items: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -5870,7 +5893,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "policy": {
         "post": { // drive.policy
-          body: { accountId: string | null; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; expectedRevision: string; expectedDefaultRevision: string; settings: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; } | null; };
+          body: { accountId: string | null; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; expectedRevision: string; expectedDefaultRevision: string; settings: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; } | null; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
@@ -5984,7 +6007,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "quotaRule": {
         "post": { // drive.quota_rule
-          body: { accountId: string | null; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; };
+          body: { accountId: string | null; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; };
           headers: unknown;
           params: {};
           query: unknown;
@@ -6048,7 +6071,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "reprice": {
         "post": { // drive.reprice
-          body: { accountId: string; resourceId: string; category: 'avatar' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; basis: string; quote: string; };
+          body: { accountId: string; resourceId: string; category: 'avatar' | 'blog' | 'book' | 'drive' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'save' | 'video'; basis: string; quote: string; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
@@ -6092,12 +6115,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "resources": {
         "post": { // drive.resources
-          body: { cursor?: string; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; scope?: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; }; };
+          body: { cursor?: string; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; scope?: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; }; };
           headers: unknown;
           params: {};
           query: unknown;
           response: {
-            200: { items: { category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; chargedBytes: number; distributionBytes: number; archiveBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; ruleRevision: string; purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer' | null; resourceId: string; name: string | null; }[]; next: string | null; };
+            200: { items: { category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; chargedBytes: number; distributionBytes: number; archiveBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; ruleRevision: string; purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer' | null; resourceId: string; name: string | null; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -6117,7 +6140,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
+            200: { id: string; parentId: string | null; name: string; kind: 'file' | 'folder' | 'project'; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; projectId: string | null; revision: number; modifiedAt: string; trashedAt: string | null; version: { id: string; fileId: string; bytes: number; sha256: string; createdAt: string; } | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -6297,7 +6320,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { items: { category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; operation: string; requests: number; bytes: number; }[]; };
+            200: { items: { category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; operation: string; requests: number; bytes: number; }[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -6385,7 +6408,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; items: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; chargedBytes: number; distributionBytes: number; archiveBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; resources: number; warning: boolean; }[]; subject: { usedBytes: number; reservedBytes: number; subjectId: string; subjectType: 'schema:VideoGame'; revision: string; defaultRevision: string; overridden: boolean; limitBytes: number; purposes: { purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer'; limitBytes: number; limitFiles: number; maxFileBytes: number; usedBytes: number; reservedBytes: number; files: number; reservedFiles: number; }[]; } | null; platformPools: { distributionBytes: string; archiveBytes: string; } | null; contributions: { category: 'avatar' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; files: number; bytes: number; }[]; };
+            200: { ownerKind: 'account' | 'platform' | 'realm' | 'subject' | 'zone'; ownerId: string; items: { mode: 'enforce' | 'observe' | 'warn'; limitBytes: number | null; limitFiles: number | null; category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; usedBytes: number; chargedBytes: number; distributionBytes: number; archiveBytes: number; physicalBytes: number; reservedBytes: number; files: number; reservedFiles: number; resources: number; warning: boolean; }[]; subject: { usedBytes: number; reservedBytes: number; subjectId: string; subjectType: 'schema:VideoGame'; revision: string; defaultRevision: string; overridden: boolean; limitBytes: number; purposes: { purpose: 'cover' | 'gameplay' | 'screenshot' | 'trailer'; limitBytes: number; limitFiles: number; maxFileBytes: number; usedBytes: number; reservedBytes: number; files: number; reservedFiles: number; }[]; } | null; platformPools: { distributionBytes: string; archiveBytes: string; } | null; contributions: { category: 'avatar' | 'blog' | 'book' | 'drive' | 'gallery_pending' | 'game' | 'knowledge' | 'model' | 'music' | 'package' | 'post' | 'realm' | 'save' | 'video' | 'wiki' | 'zone'; files: number; bytes: number; }[]; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -7270,9 +7293,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { view?: 'BASIC' | 'FULL'; cursor?: string; limit?: number; targetType?: 'collection' | 'realm' | 'realm_category' | 'subject' | 'zone'; accountKind?: 'actor' | 'organization'; };
+        query: { view?: 'BASIC' | 'FULL'; cursor?: string; limit?: number; targetType?: 'collection' | 'page' | 'realm' | 'realm_category' | 'subject' | 'zone'; accountKind?: 'actor' | 'organization'; };
         response: {
-          200: { follows: { targetId: string; targetType: 'collection' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; target?: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | { id: string; type: string; label: string; } | { id: string; kind: 'actor' | 'organization'; displayName: string | null; } | { displayName: 'Deleted account' | 'Deleted organization'; } | null; accountHandle?: string; destination?: { kind: 'realm'; realmId: string; address: string | null; } | { kind: 'zone'; zoneId: string; } | { kind: 'realm_category'; realmId: string; category: 'characters' | 'concepts' | 'works'; } | { kind: 'unavailable'; }; actions?: { status: 'available'; resourceType: 'community.realm'; resourceId: string; viewerActions: { action: string; operations: string[]; }[]; } | { status: 'unavailable'; }; }[]; next: string | null; };
+          200: { follows: { targetId: string; targetType: 'collection' | 'page' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; target?: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | { id: string; type: string; label: string; } | { id: string; kind: 'actor' | 'organization'; displayName: string | null; } | { displayName: 'Deleted account' | 'Deleted organization'; } | null; accountHandle?: string; destination?: { kind: 'realm'; realmId: string; address: string | null; } | { kind: 'zone'; zoneId: string; } | { kind: 'page'; pageId: string; } | { kind: 'realm_category'; realmId: string; category: 'characters' | 'concepts' | 'works'; } | { kind: 'unavailable'; }; actions?: { status: 'available'; resourceType: 'community.realm'; resourceId: string; viewerActions: { action: string; operations: string[]; }[]; } | { status: 'unavailable'; }; }[]; next: string | null; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -7288,9 +7311,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           body: unknown;
           headers: { "idempotency-key": string; };
           params: { targetId: string; };
-          query: { expectedAudience?: 'private' | 'public'; };
+          query: { expectedAudience?: 'private' | 'public'; targetType?: 'page'; };
           response: {
-            200: { follow: { targetId: string; targetType: 'collection' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; }; };
+            200: { follow: { targetId: string; targetType: 'collection' | 'page' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; }; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -7310,7 +7333,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: { targetId: string; };
           query: { view?: 'BASIC' | 'FULL'; };
           response: {
-            200: { follow: { target?: { id: string; kind: 'actor' | 'organization'; displayName: string | null; } | { displayName: 'Deleted account' | 'Deleted organization'; } | { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | { id: string; type: string; label: string; } | null; targetId: string; targetType: 'collection' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; accountHandle?: string; destination?: { kind: 'realm'; realmId: string; address: string | null; } | { kind: 'zone'; zoneId: string; } | { kind: 'realm_category'; realmId: string; category: 'characters' | 'concepts' | 'works'; } | { kind: 'unavailable'; }; actions?: { status: 'available'; resourceType: 'community.realm'; resourceId: string; viewerActions: { action: string; operations: string[]; }[]; } | { status: 'unavailable'; }; audience?: 'private' | 'public'; transactionId?: string; }; };
+            200: { follow: { target?: { id: string; kind: 'actor' | 'organization'; displayName: string | null; } | { displayName: 'Deleted account' | 'Deleted organization'; } | { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | { id: string; type: string; label: string; } | null; targetId: string; targetType: 'collection' | 'page' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; accountHandle?: string; destination?: { kind: 'realm'; realmId: string; address: string | null; } | { kind: 'zone'; zoneId: string; } | { kind: 'page'; pageId: string; } | { kind: 'realm_category'; realmId: string; category: 'characters' | 'concepts' | 'works'; } | { kind: 'unavailable'; }; actions?: { status: 'available'; resourceType: 'community.realm'; resourceId: string; viewerActions: { action: string; operations: string[]; }[]; } | { status: 'unavailable'; }; audience?: 'private' | 'public'; transactionId?: string; }; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -7345,9 +7368,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           body: null | undefined;
           headers: { "idempotency-key": string; };
           params: { targetId: string; };
-          query: { audience?: 'private' | 'public'; };
+          query: { audience?: 'private' | 'public'; pageSubscription?: 'no' | 'yes'; };
           response: {
-            200: { follow: { targetId: string; targetType: 'collection' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; }; };
+            200: { follow: { targetId: string; targetType: 'collection' | 'page' | 'realm' | 'realm_category' | 'subject' | 'zone'; state: 'following' | 'unfollowed'; reason: 'explicit' | 'library' | 'membership'; updatedAt: string; ownerId: string; }; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -9867,7 +9890,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { packageId: string; };
               query: { cursor?: string; };
               response: {
-                200: { items: (import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { size: number; sha256: string; url: string; mirrors?: string[]; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; })[]; nextCursor: string | null; };
+                200: { items: (import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; })[]; nextCursor: string | null; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'invalid_credentials'> | ProblemDocument<'authentication_required'>;
                 404: ProblemDocument<'not_found'>;
@@ -9877,12 +9900,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               error: never;
             };
             "post": { // launcher.publish
-              body: { package: { id: string; publisher: string; title: string; summary: string; subjectId?: string; kind: 'minecraft-mod' | 'native-game' | 'overlay-panel'; }; release: { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { size: number; sha256: string; url: string; mirrors?: string[]; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; }; };
+              body: { package: { id: string; publisher: string; title: string; summary: string; subjectId?: string; kind: 'minecraft-mod' | 'native-game' | 'overlay-panel'; }; release: { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; }; };
               headers: { "idempotency-key": string; };
               params: { packageId: string; };
               query: unknown;
               response: {
-                201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { size: number; sha256: string; url: string; mirrors?: string[]; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
+                201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -9903,7 +9926,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { packageId: string; releaseId: string; };
                 query: unknown;
                 response: {
-                  200: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { size: number; sha256: string; url: string; mirrors?: string[]; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
+                  200: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'invalid_credentials'> | ProblemDocument<'authentication_required'>;
                   404: ProblemDocument<'not_found'>;
@@ -10022,7 +10045,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { packageId: string; };
                 query: unknown;
                 response: {
-                  201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { size: number; sha256: string; url: string; mirrors?: string[]; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
+                  201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
                   400: ProblemDocument<'invalid_request'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -14373,7 +14396,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         params: {};
         query: { cursor?: string; };
         response: {
-          200: { availability: 'available'; entries: { id: string; purpose: 'avatar' | 'cover' | 'knowledge-image' | 'manuscript-image' | 'post-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; declaredMediaType: string | null; actualMediaType: string | null; declaredByteCount: number | null; actualByteCount: number | null; createdAt: string; claimedAt: string | null; collectionPending: boolean; takenDown: boolean; container: { id: string; kind: 'account' | 'post' | 'realm' | 'thread'; } | null; actions: { read: { operationId: 'media.authorize_download'; variants: string[]; recheckAtUse: true; } | null; remove: { operationId: string; } | null; resume: { operationId: 'media.read_reservation'; mode: 'processing' | 'same-reservation'; requiresOriginalFile: true; } | null; retry: { operationId: 'media.create'; guidance: 'choose-new-file'; } | null; }; }[]; nextCursor: string | null; };
+          200: { availability: 'available'; entries: { id: string; purpose: 'avatar' | 'blog-image' | 'cover' | 'knowledge-image' | 'manuscript-image' | 'post-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; declaredMediaType: string | null; actualMediaType: string | null; declaredByteCount: number | null; actualByteCount: number | null; createdAt: string; claimedAt: string | null; collectionPending: boolean; takenDown: boolean; container: { id: string; kind: 'account' | 'post' | 'realm' | 'thread'; } | null; actions: { read: { operationId: 'media.authorize_download'; variants: string[]; recheckAtUse: true; } | null; remove: { operationId: string; } | null; resume: { operationId: 'media.read_reservation'; mode: 'processing' | 'same-reservation'; requiresOriginalFile: true; } | null; retry: { operationId: 'media.create'; guidance: 'choose-new-file'; } | null; }; }[]; nextCursor: string | null; };
           400: ProblemDocument<'invalid_request'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           404: ProblemDocument<'not_found'>;
@@ -14383,12 +14406,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         error: never;
       };
       "post": { // media.create
-        body: { mediaType: 'image/avif' | 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp'; byteCount: number; sha256?: string; containerId: string; purpose: 'avatar' | 'knowledge-image' | 'manuscript-image' | 'post-image'; } | { mediaType: 'image/avif' | 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp'; byteCount: number; sha256?: string; newThread: { placeId: string; subjectId?: string; idempotencyKey: string; }; purpose: 'post-image'; };
+        body: { mediaType: 'image/avif' | 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp'; byteCount: number; sha256?: string; containerId: string; purpose: 'avatar' | 'blog-image' | 'knowledge-image' | 'manuscript-image' | 'post-image'; } | { mediaType: 'image/avif' | 'image/gif' | 'image/jpeg' | 'image/png' | 'image/webp'; byteCount: number; sha256?: string; newThread: { placeId: string; subjectId?: string; idempotencyKey: string; }; purpose: 'post-image'; };
         headers: { "idempotency-key": string; };
         params: {};
         query: unknown;
         response: {
-          201: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
+          201: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'blog-image' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
           400: ProblemDocument<'invalid_request'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'>;
@@ -14464,7 +14487,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: { id: string; };
           query: unknown;
           response: {
-            200: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
+            200: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'blog-image' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             404: ProblemDocument<'not_found'>;
@@ -15412,6 +15435,25 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
     };
     "pages": {
+      "get": { // page.read
+        body: unknown;
+        headers: unknown;
+        params: {};
+        query: { limit?: string; cursor?: string; op: 'mine'; deleted?: 'yes'; } | { pageId: string; op: 'page'; } | { pageId: string; op: 'manage'; } | { limit?: string; cursor?: string; kind?: 'article' | 'page'; query?: string; pageId: string; op: 'articles'; deleted?: 'yes'; status?: 'changes' | 'draft' | 'published' | 'scheduled'; } | { pageId: string; articleId: string; op: 'draft'; revisionId?: string; } | { limit?: string; cursor?: string; pageId: string; articleId: string; op: 'revisions'; } | { filters?: string; descendants?: 'yes'; match?: 'all' | 'any'; limit?: string; cursor?: string; kind?: 'article' | 'page'; query?: string; pageId: string; op: 'entries'; language?: string; month?: string; export?: 'yes'; } | { pageId: string; op: 'entry'; slug: string; export?: 'yes'; } | { limit?: string; cursor?: string; pageId: string; articleId: string; op: 'comments'; startAt?: string; } | { limit?: string; cursor?: string; pageId: string; op: 'moderation'; } | { pageId: string; op: 'relationship'; } | { limit?: string; cursor?: string; op: 'following'; } | { pageId: string; op: 'analytics'; };
+        response: {
+          200: { op: 'mine'; items: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; id: string; role: 'admin' | 'analyst' | 'author' | 'designer' | 'editor' | 'owner'; versionId: string; }[]; next: string | null; } | { op: 'page'; page: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; id: string; versionId: string; classification: { revision: number; fields: { id: string; name: string; required: boolean; maximum: number; options: { id: string; label: string; description?: string; parentId?: string; managerOnly: boolean; }[]; }[]; }; theme: { name?: string; theme: 'folio' | 'journal'; surface: 'auto' | 'ink' | 'paper' | 'white'; accent: string; font: 'mono' | 'sans' | 'serif'; measure: 'narrow' | 'regular' | 'wide'; listing: 'grid' | 'index' | 'stream'; header: 'masthead' | 'sidebar'; cover: 'hidden' | 'inline' | 'wide'; home: ('intro' | 'links' | 'posts')[]; links: { label: string; href: string; }[]; }; }; } | { op: 'manage'; page: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; id: string; versionId: string; classification: { revision: number; fields: { id: string; name: string; required: boolean; maximum: number; options: { id: string; label: string; description?: string; parentId?: string; managerOnly: boolean; }[]; }[]; }; theme: { name?: string; theme: 'folio' | 'journal'; surface: 'auto' | 'ink' | 'paper' | 'white'; accent: string; font: 'mono' | 'sans' | 'serif'; measure: 'narrow' | 'regular' | 'wide'; listing: 'grid' | 'index' | 'stream'; header: 'masthead' | 'sidebar'; cover: 'hidden' | 'inline' | 'wide'; home: ('intro' | 'links' | 'posts')[]; links: { label: string; href: string; }[]; }; ownerId: string; role: 'admin' | 'analyst' | 'author' | 'designer' | 'editor' | 'owner'; grants: { accountId: string; role: 'admin' | 'analyst' | 'author' | 'designer' | 'editor'; }[]; }; } | { op: 'articles'; items: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; pageId: string; articleId: string; kind: 'article' | 'page'; slug: string; language: string; authorId: string | null; versionId: string; headRevisionId: string; current: { revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; } | null; scheduled: { revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; } | null; updatedAt: string; }[]; next: string | null; } | { op: 'draft'; article: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; pageId: string; articleId: string; kind: 'article' | 'page'; slug: string; language: string; authorId: string | null; versionId: string; headRevisionId: string; current: { revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; } | null; scheduled: { revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; } | null; updatedAt: string; }; draft: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; }; revision: { revisionId: string; title: string; createdAt: string; editorId: string | null; }; } | { op: 'revisions'; items: { revisionId: string; title: string; createdAt: string; editorId: string | null; }[]; next: string | null; } | { page: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; id: string; versionId: string; classification: { revision: number; fields: { id: string; name: string; required: boolean; maximum: number; options: { id: string; label: string; description?: string; parentId?: string; managerOnly: boolean; }[]; }[]; }; theme: { name?: string; theme: 'folio' | 'journal'; surface: 'auto' | 'ink' | 'paper' | 'white'; accent: string; font: 'mono' | 'sans' | 'serif'; measure: 'narrow' | 'regular' | 'wide'; listing: 'grid' | 'index' | 'stream'; header: 'masthead' | 'sidebar'; cover: 'hidden' | 'inline' | 'wide'; home: ('intro' | 'links' | 'posts')[]; links: { label: string; href: string; }[]; }; }; stamp: string; op: 'entries'; items: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; pageId: string; articleId: string; kind: 'article' | 'page'; slug: string; language: string; authorId: string | null; updatedAt: string; }[]; next: string | null; } | { page: { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; id: string; versionId: string; classification: { revision: number; fields: { id: string; name: string; required: boolean; maximum: number; options: { id: string; label: string; description?: string; parentId?: string; managerOnly: boolean; }[]; }[]; }; theme: { name?: string; theme: 'folio' | 'journal'; surface: 'auto' | 'ink' | 'paper' | 'white'; accent: string; font: 'mono' | 'sans' | 'serif'; measure: 'narrow' | 'regular' | 'wide'; listing: 'grid' | 'index' | 'stream'; header: 'masthead' | 'sidebar'; cover: 'hidden' | 'inline' | 'wide'; home: ('intro' | 'links' | 'posts')[]; links: { label: string; href: string; }[]; }; }; stamp: string; op: 'entry'; article: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; pageId: string; articleId: string; kind: 'article' | 'page'; slug: string; language: string; authorId: string | null; updatedAt: string; }; } | { op: 'comments'; items: { id: string; articleId: string; authorId: string | null; authorName: string | null; body: string; parentId: string | null; createdAt: string; state: 'hidden' | 'visible'; canRemove: boolean; canModerate: boolean; parentPreview?: { authorName: string | null; body: string; }; articleSlug?: string; articleTitle?: string; }[]; next: string | null; canComment: boolean; } | { op: 'moderation'; items: { id: string; articleId: string; authorId: string | null; authorName: string | null; body: string; parentId: string | null; createdAt: string; state: 'hidden' | 'visible'; canRemove: boolean; canModerate: boolean; parentPreview?: { authorName: string | null; body: string; }; articleSlug?: string; articleTitle?: string; }[]; next: string | null; } | { following: boolean; subscribed: boolean; op: 'relationship'; } | { op: 'following'; items: ({ id: string; unavailable: true; } | { name: string; description: string; language: string; visibility: 'private' | 'public' | 'unlisted'; blogEnabled: boolean; commentsEnabled: boolean; avatarUrl?: string; coverUrl?: string; website?: string; id: string; subscribed: boolean; latest: { title: string; summary: string; coverUrl?: string; filing: { policyRevision: number; choices: string[]; }; commentsEnabled: boolean; byline?: string; originalDate?: string; revisionId: string; publishedAt: string; visibility: 'public' | 'unlisted'; pageId: string; articleId: string; kind: 'article' | 'page'; slug: string; language: string; authorId: string | null; updatedAt: string; } | null; })[]; next: string | null; } | { op: 'analytics'; followers: number; subscribers: number; comments: number; };
+          400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+          401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+          403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+          404: ProblemDocument<'not_found'>;
+          409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+          412: ProblemDocument<'precondition_failed'>;
+          413: ProblemDocument<'content_too_large'>;
+          500: ProblemDocument<'internal_error'>;
+          503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+        };
+        error: never;
+      };
       "$previewDraft": {
         "post": { // pages.preview_draft
           body: { target: { subject: string; realm?: string; board?: string; view?: 'appearances' | 'characters' | 'collections' | 'contents' | 'credits' | 'details' | 'discussion' | 'editions' | 'gallery' | 'lists' | 'overview' | 'posts' | 'relations' | 'releases' | 'requirements' | 'reviews' | 'works'; sort?: 'newest' | 'oldest'; reviewQuery?: { q?: string; reviewTagId?: string; ratingQuestionId?: string; stars?: never; }; } | { route: string; } | { account: string; view?: 'appearances' | 'characters' | 'collections' | 'contents' | 'credits' | 'details' | 'discussion' | 'editions' | 'gallery' | 'lists' | 'overview' | 'posts' | 'relations' | 'releases' | 'requirements' | 'reviews' | 'works'; }; languages?: string[]; continuation?: { node: string; cursor: string; }; stream?: string; profile: import('@rezics/composition').PresentationProfile; };
@@ -18299,7 +18341,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { realmId: string; };
             query: unknown;
             response: {
-              201: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
+              201: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'blog-image' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'>;
@@ -22567,7 +22609,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { id: string; };
             query: unknown;
             response: {
-              201: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
+              201: { media: { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; } | { id: string; state: 'available' | 'erased' | 'rejected' | 'reserved' | 'uploaded'; byteCount: number; mediaType: string; sha256: string | null; containerId: string; uploaderId: string; key: string; reservationRequestId: string; purpose: 'avatar' | 'blog-image' | 'knowledge-image' | 'manuscript-image' | 'realm-banner' | 'realm-icon' | 'zone-avatar' | 'zone-header-artwork'; }; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'>;

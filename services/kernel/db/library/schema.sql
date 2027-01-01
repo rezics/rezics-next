@@ -24,6 +24,49 @@ CREATE SCHEMA library;
 
 
 --
+-- Name: adjust_page_follow_count(); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.adjust_page_follow_count() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  page_key uuid := COALESCE(NEW.target_id, OLD.target_id);
+  source_partition integer := COALESCE(NEW.route, OLD.route) >> 4;
+  followed integer := 0;
+  subscribed integer := 0;
+  remaining bigint;
+BEGIN
+  IF COALESCE(NEW.target_type, OLD.target_type) <> 'page' THEN RETURN NULL; END IF;
+  IF TG_OP <> 'DELETE' THEN
+    followed := (NEW.state = 'following')::integer;
+    subscribed := NEW.page_subscribed::integer;
+  END IF;
+  IF TG_OP <> 'INSERT' THEN
+    followed := followed - (OLD.state = 'following')::integer;
+    subscribed := subscribed - OLD.page_subscribed::integer;
+  END IF;
+
+  IF followed > 0 THEN
+    INSERT INTO library.page_follow_count AS counts (target_id, partition_no, followers, subscribers)
+    VALUES (page_key, source_partition, 1, subscribed)
+    ON CONFLICT (target_id, partition_no) DO UPDATE
+    SET followers = counts.followers + 1, subscribers = counts.subscribers + EXCLUDED.subscribers;
+  ELSIF followed <> 0 OR subscribed <> 0 THEN
+    UPDATE library.page_follow_count
+    SET followers = followers + followed, subscribers = subscribers + subscribed
+    WHERE target_id = page_key AND partition_no = source_partition
+    RETURNING followers INTO STRICT remaining;
+    IF remaining = 0 THEN
+      DELETE FROM library.page_follow_count WHERE target_id = page_key AND partition_no = source_partition;
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: advance_export_collection_fence(); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -5341,14 +5384,16 @@ CREATE TABLE library.follow (
     transaction_id uuid NOT NULL,
     target_account_kind text,
     audience text DEFAULT 'private'::text NOT NULL,
+    page_subscribed boolean DEFAULT false NOT NULL,
     CONSTRAINT follow_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT follow_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT follow_check1 CHECK (((reason = 'explicit'::text) OR (state = 'following'::text))),
+    CONSTRAINT follow_page_subscription_check CHECK (((NOT page_subscribed) OR ((target_type = 'page'::text) AND (state = 'following'::text)))),
     CONSTRAINT follow_reason_check CHECK ((reason = ANY (ARRAY['explicit'::text, 'library'::text, 'membership'::text]))),
     CONSTRAINT follow_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT follow_state_check CHECK ((state = ANY (ARRAY['following'::text, 'unfollowed'::text]))),
     CONSTRAINT follow_target_account_kind_check CHECK (((target_account_kind IS NULL) OR ((target_type = 'subject'::text) AND (target_account_kind = ANY (ARRAY['actor'::text, 'organization'::text]))))),
-    CONSTRAINT follow_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text])))
+    CONSTRAINT follow_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text, 'page'::text])))
 );
 
 
@@ -5497,7 +5542,7 @@ CREATE TABLE library.follow_count_source (
     CONSTRAINT follow_count_source_check1 CHECK (((NOT desired_eligible) OR source_following)),
     CONSTRAINT follow_count_source_revision_check CHECK ((revision > 0)),
     CONSTRAINT follow_count_source_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT follow_count_source_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text])))
+    CONSTRAINT follow_count_source_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text, 'page'::text])))
 );
 
 
@@ -5555,7 +5600,7 @@ CREATE TABLE library.follow_count_total (
     target_type text NOT NULL,
     target_id uuid NOT NULL,
     total bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT follow_count_total_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_count_total_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text, 'page'::text]))),
     CONSTRAINT follow_count_total_total_check CHECK ((total >= 0))
 );
 
@@ -7218,6 +7263,21 @@ CREATE TABLE library.owner_write_counter (
     CONSTRAINT owner_write_counter_completion_check CHECK ((completion_seq >= 0)),
     CONSTRAINT owner_write_counter_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT owner_write_counter_seq_check CHECK ((seq >= 0))
+);
+
+
+--
+-- Name: page_follow_count; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.page_follow_count (
+    target_id uuid NOT NULL,
+    partition_no integer NOT NULL,
+    followers bigint NOT NULL,
+    subscribers bigint NOT NULL,
+    CONSTRAINT page_follow_count_check CHECK (((subscribers >= 0) AND (subscribers <= followers))),
+    CONSTRAINT page_follow_count_followers_check CHECK ((followers >= 0)),
+    CONSTRAINT page_follow_count_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
 );
 
 
@@ -10368,6 +10428,14 @@ ALTER TABLE ONLY library.owner_write_counter
 
 
 --
+-- Name: page_follow_count page_follow_count_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.page_follow_count
+    ADD CONSTRAINT page_follow_count_pkey PRIMARY KEY (target_id, partition_no);
+
+
+--
 -- Name: passage_bookmark_set passage_bookmark_set_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -12281,6 +12349,13 @@ CREATE INDEX follow_count_terminal_source_pending ON library.follow_count_termin
 
 
 --
+-- Name: follow_page_priority; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX follow_page_priority ON library.follow USING btree (route, account_id, page_subscribed DESC, updated_at DESC, target_id DESC) WHERE ((state = 'following'::text) AND (target_type = 'page'::text));
+
+
+--
 -- Name: follow_record_audience_page; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -14091,6 +14166,13 @@ CREATE TRIGGER owner_index_activity_insert BEFORE INSERT ON library.owner_member
 --
 
 CREATE TRIGGER owner_index_wake BEFORE UPDATE OF route, account_id, generation ON library.fact_source_head FOR EACH ROW EXECUTE FUNCTION library.wake_owner_index();
+
+
+--
+-- Name: follow page_follow_count_change; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER page_follow_count_change AFTER INSERT OR DELETE OR UPDATE OF state, page_subscribed ON library.follow FOR EACH ROW EXECUTE FUNCTION library.adjust_page_follow_count();
 
 
 --

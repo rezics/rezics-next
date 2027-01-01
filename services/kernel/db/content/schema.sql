@@ -215,6 +215,41 @@ END $$;
 
 
 --
+-- Name: adjust_page_engagement(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.adjust_page_engagement() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    home integer := COALESCE(NEW.route, OLD.route);
+    page_key uuid := COALESCE(NEW.page_id, OLD.page_id);
+    bucket smallint := get_byte(uuid_send(COALESCE(NEW.comment_id, OLD.comment_id)), 15) % 32;
+    visible_delta integer := 0;
+BEGIN
+    IF TG_OP <> 'DELETE' THEN
+        visible_delta := (NOT NEW.hidden)::integer;
+    END IF;
+    IF TG_OP <> 'INSERT' THEN
+        visible_delta := visible_delta - (NOT OLD.hidden)::integer;
+    END IF;
+    IF visible_delta > 0 THEN
+        INSERT INTO content.page_engagement AS counts (route, page_id, shard, comments)
+        VALUES (home, page_key, bucket, 1)
+        ON CONFLICT (route, page_id, shard) DO UPDATE SET comments = counts.comments + 1;
+    ELSIF visible_delta < 0 THEN
+        UPDATE content.page_engagement SET comments = comments - 1
+        WHERE route = home AND page_id = page_key AND shard = bucket;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Missing Page engagement counter';
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+
+--
 -- Name: adjust_subject_balance(uuid, text, text, bigint, bigint, bigint, bigint, bigint, boolean, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -1771,6 +1806,34 @@ $$;
 
 
 --
+-- Name: guard_blog_revision(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_blog_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE redacted content.blog_revision%ROWTYPE;
+BEGIN
+  IF TG_OP='DELETE' AND EXISTS (
+    SELECT FROM content.page p JOIN content.erasure_fence f ON f.route=p.route AND f.account_id=p.owner_id
+    WHERE p.route=OLD.route AND p.page_id=OLD.page_id AND f.closed_at IS NOT NULL
+  ) THEN RETURN OLD; END IF;
+  IF TG_OP='UPDATE' AND OLD.editor_id IS NOT NULL AND EXISTS (
+    SELECT FROM content.erasure_fence f
+    WHERE f.route=get_byte(uuid_send(OLD.editor_id),10)*256+get_byte(uuid_send(OLD.editor_id),11)
+      AND f.account_id=OLD.editor_id AND f.closed_at IS NOT NULL
+  ) THEN
+    redacted := OLD;
+    redacted.editor_id := NULL;
+    redacted.byline := NULL;
+    IF NEW IS NOT DISTINCT FROM redacted THEN RETURN NEW; END IF;
+  END IF;
+  RAISE EXCEPTION 'Article revisions are immutable until account erasure' USING ERRCODE='23514';
+END;
+$$;
+
+
+--
 -- Name: guard_board_thread(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -3147,14 +3210,14 @@ CREATE FUNCTION content.guard_realm_media_claim() RETURNS trigger
 BEGIN
   -- media_erasure_guard validates this exact, one-way owner de-identification.
   IF TG_OP='UPDATE' AND OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL THEN RETURN NEW; END IF;
-  IF OLD.purpose = 'knowledge-image' AND OLD.claimed_at IS NOT NULL THEN
+  IF OLD.purpose IN ('knowledge-image','blog-image') AND OLD.claimed_at IS NOT NULL THEN
     IF TG_OP = 'DELETE' THEN
-      RAISE EXCEPTION 'Knowledge media claims are permanent' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Document media claims are permanent' USING ERRCODE = '23514';
     END IF;
     IF ROW(NEW.route, NEW.media_id, NEW.container_id, NEW.uploader_id, NEW.purpose, NEW.claimed_at)
       IS DISTINCT FROM
       ROW(OLD.route, OLD.media_id, OLD.container_id, OLD.uploader_id, OLD.purpose, OLD.claimed_at) THEN
-      RAISE EXCEPTION 'Knowledge media claims are permanent' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Document media claims are permanent' USING ERRCODE = '23514';
     END IF;
   END IF;
   IF OLD.claimed_realm_id IS NOT NULL THEN
@@ -3897,8 +3960,8 @@ CREATE TABLE content.media (
     CONSTRAINT media_decision_check CHECK (((decision IS NULL) OR (char_length(decision) > 0))),
     CONSTRAINT media_declared_measurements_check CHECK (((purpose = 'cover'::text) OR ((byte_count IS NOT NULL) AND (media_type IS NOT NULL)))),
     CONSTRAINT media_declared_sha256_check CHECK ((declared_sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT media_document_browser_provenance_check CHECK (((purpose <> ALL (ARRAY['knowledge-image'::text, 'blog-image'::text])) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL) AND (claimed_realm_id IS NULL)))),
     CONSTRAINT media_focal_point_check CHECK ((((focal_x IS NULL) AND (focal_y IS NULL)) OR ((focal_x IS NOT NULL) AND (focal_y IS NOT NULL) AND (focal_x >= (0)::double precision) AND (focal_x <= (1)::double precision) AND (focal_y >= (0)::double precision) AND (focal_y <= (1)::double precision)))),
-    CONSTRAINT media_knowledge_browser_provenance_check CHECK (((purpose <> 'knowledge-image'::text) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL) AND (claimed_realm_id IS NULL)))),
     CONSTRAINT media_knowledge_publication_generation_check CHECK (((knowledge_publication_generation IS NULL) OR ((purpose = 'knowledge-image'::text) AND (claimed_at IS NOT NULL) AND (knowledge_publication_generation >= 0)))),
     CONSTRAINT media_manuscript_claim_check CHECK (
 CASE
@@ -3908,7 +3971,7 @@ END),
     CONSTRAINT media_measurements_check CHECK (((((state = 'reserved'::text) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = ANY (ARRAY['uploaded'::text, 'available'::text, 'rejected'::text])) AND (byte_count IS NOT NULL) AND (media_type IS NOT NULL) AND (actual_byte_count IS NOT NULL) AND (actual_byte_count = byte_count) AND (sha256 IS NOT NULL) AND (((state = 'uploaded'::text) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = 'available'::text) AND (decision IS NULL)) OR ((state = 'rejected'::text) AND (decision IS NOT NULL) AND (claimed_at IS NULL)))) OR ((purpose = 'cover'::text) AND (state = 'rejected'::text) AND (byte_count IS NULL) AND (media_type IS NULL) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (declared_sha256 IS NULL) AND (decision IS NOT NULL) AND (claimed_at IS NULL))) IS TRUE)),
     CONSTRAINT media_media_type_check CHECK ((media_type = ANY (ARRAY['image/avif'::text, 'image/gif'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
     CONSTRAINT media_publication_binding_check CHECK ((((reservation_place_id IS NULL) AND (reservation_subject_id IS NULL)) OR ((purpose = 'post-image'::text) AND (reservation_place_id IS NOT NULL)))),
-    CONSTRAINT media_purpose_check CHECK ((purpose = ANY (ARRAY['post-image'::text, 'cover'::text, 'avatar'::text, 'realm-icon'::text, 'realm-banner'::text, 'knowledge-image'::text, 'zone-avatar'::text, 'zone-header-artwork'::text, 'manuscript-image'::text]))),
+    CONSTRAINT media_purpose_check CHECK ((purpose = ANY (ARRAY['post-image'::text, 'cover'::text, 'avatar'::text, 'realm-icon'::text, 'realm-banner'::text, 'knowledge-image'::text, 'blog-image'::text, 'zone-avatar'::text, 'zone-header-artwork'::text, 'manuscript-image'::text]))),
     CONSTRAINT media_realm_asset_check CHECK (((purpose <> ALL (ARRAY['realm-icon'::text, 'realm-banner'::text])) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL)))),
     CONSTRAINT media_realm_claim_check CHECK (((claimed_realm_id IS NULL) OR ((purpose = ANY (ARRAY['realm-icon'::text, 'realm-banner'::text])) AND (claimed_realm_id = container_id) AND (claimed_at IS NOT NULL)))),
     CONSTRAINT media_reservation_request_id_check CHECK (((char_length(reservation_request_id) >= 1) AND (char_length(reservation_request_id) <= 255))),
@@ -3934,6 +3997,7 @@ DECLARE
     WHEN 'post-image' THEN 'post'
     WHEN 'manuscript-image' THEN 'book'
     WHEN 'knowledge-image' THEN 'knowledge'
+    WHEN 'blog-image' THEN 'blog'
     WHEN 'avatar' THEN 'avatar'
     WHEN 'cover' THEN 'wiki'
     WHEN 'realm-icon' THEN 'realm'
@@ -3976,6 +4040,11 @@ BEGIN
           INTO owner_id,active FROM content.knowledge_document d
           LEFT JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
           WHERE d.route=m.route AND d.document_id=m.container_id;
+        WHEN 'blog' THEN
+          -- Private drafts and recoverable revisions stay in Page custody until permanent erasure.
+          SELECT p.owner_id INTO STRICT owner_id FROM content.blog_article a
+          JOIN content.page p USING(route,page_id)
+          WHERE a.route=m.route AND a.article_id=m.container_id;
         WHEN 'avatar' THEN owner_id := m.container_id;
         WHEN 'realm' THEN kind := 'realm'; owner_id := m.claimed_realm_id;
         WHEN 'zone' THEN kind := 'zone'; owner_id := m.container_id;
@@ -5520,6 +5589,108 @@ CREATE TABLE content.benchmark_version (
 
 
 --
+-- Name: blog_article; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.blog_article (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    author_id uuid,
+    kind text NOT NULL,
+    language text NOT NULL,
+    slug text NOT NULL,
+    head_revision_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    created_at timestamp(3) with time zone NOT NULL,
+    updated_at timestamp(3) with time zone NOT NULL,
+    removed_at timestamp(3) with time zone,
+    removed boolean GENERATED ALWAYS AS ((removed_at IS NOT NULL)) STORED,
+    CONSTRAINT blog_article_check CHECK ((route = ((get_byte(uuid_send(article_id), 10) * 256) + get_byte(uuid_send(article_id), 11)))),
+    CONSTRAINT blog_article_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT blog_article_kind_check CHECK ((kind = ANY (ARRAY['article'::text, 'page'::text]))),
+    CONSTRAINT blog_article_removed_at_check CHECK (isfinite(removed_at)),
+    CONSTRAINT blog_article_updated_at_check CHECK (isfinite(updated_at))
+);
+
+
+--
+-- Name: blog_comment; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.blog_comment (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    comment_id uuid NOT NULL,
+    author_id uuid NOT NULL,
+    parent_id uuid,
+    body text NOT NULL,
+    created_at timestamp(3) with time zone NOT NULL,
+    hidden boolean DEFAULT false NOT NULL,
+    CONSTRAINT blog_comment_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <= 4000))),
+    CONSTRAINT blog_comment_check CHECK ((parent_id IS DISTINCT FROM comment_id))
+);
+
+
+--
+-- Name: blog_release; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.blog_release (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    starts_at timestamp(3) with time zone NOT NULL,
+    ends_at timestamp(3) with time zone,
+    published_at timestamp(3) with time zone NOT NULL,
+    visibility text NOT NULL,
+    choices uuid[] NOT NULL,
+    CONSTRAINT blog_release_check CHECK ((isfinite(ends_at) AND (ends_at > starts_at))),
+    CONSTRAINT blog_release_check1 CHECK ((isfinite(published_at) AND (published_at <= starts_at))),
+    CONSTRAINT blog_release_starts_at_check CHECK (isfinite(starts_at)),
+    CONSTRAINT blog_release_visibility_check CHECK ((visibility = ANY (ARRAY['public'::text, 'unlisted'::text])))
+);
+
+
+--
+-- Name: blog_revision; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.blog_revision (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    editor_id uuid,
+    created_at timestamp(3) with time zone NOT NULL,
+    title text NOT NULL,
+    summary text NOT NULL,
+    canonical_bytes bytea NOT NULL,
+    body_sha256 bytea NOT NULL,
+    search_text text NOT NULL,
+    licence text NOT NULL,
+    subject_ids uuid[] NOT NULL,
+    media_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    comments_enabled boolean NOT NULL,
+    cover_url text,
+    byline text,
+    original_date timestamp(3) with time zone,
+    filing jsonb NOT NULL,
+    CONSTRAINT blog_revision_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
+    CONSTRAINT blog_revision_canonical_bytes_check CHECK (((octet_length(canonical_bytes) >= 1) AND (octet_length(canonical_bytes) <= 2097152))),
+    CONSTRAINT blog_revision_check CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT blog_revision_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT blog_revision_media_ids_check CHECK ((cardinality(media_ids) <= 32)),
+    CONSTRAINT blog_revision_original_date_check CHECK (isfinite(original_date)),
+    CONSTRAINT blog_revision_subject_ids_check CHECK ((cardinality(subject_ids) <= 64)),
+    CONSTRAINT blog_revision_summary_check CHECK ((char_length(summary) <= 1024)),
+    CONSTRAINT blog_revision_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 256)))
+);
+
+
+--
 -- Name: catalogue_report_candidate; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -6232,7 +6403,7 @@ CREATE TABLE content.file_charge_policy (
     scope_id uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
     revision bigint NOT NULL,
     rule_revision bigint,
-    CONSTRAINT file_charge_policy_category_check CHECK ((category = ANY (ARRAY['post'::text, 'book'::text, 'knowledge'::text, 'avatar'::text, 'music'::text, 'video'::text, 'save'::text, 'drive'::text, 'game'::text, 'model'::text, 'package'::text]))),
+    CONSTRAINT file_charge_policy_category_check CHECK ((category = ANY (ARRAY['post'::text, 'book'::text, 'knowledge'::text, 'blog'::text, 'avatar'::text, 'music'::text, 'video'::text, 'save'::text, 'drive'::text, 'game'::text, 'model'::text, 'package'::text]))),
     CONSTRAINT file_charge_policy_check CHECK (((scope = 'default'::text) = (scope_id = '00000000-0000-0000-0000-000000000000'::uuid))),
     CONSTRAINT file_charge_policy_scope_check CHECK ((scope = ANY (ARRAY['default'::text, 'account'::text, 'resource'::text])))
 );
@@ -6326,10 +6497,10 @@ CREATE TABLE content.file_policy_rule (
     limit_bytes bigint,
     limit_files integer,
     revision bigint NOT NULL,
-    CONSTRAINT file_policy_rule_category_check CHECK ((category = ANY (ARRAY['drive'::text, 'game'::text, 'model'::text, 'package'::text, 'video'::text, 'music'::text, 'save'::text, 'gallery_pending'::text, 'avatar'::text, 'book'::text, 'knowledge'::text, 'post'::text]))),
+    CONSTRAINT file_policy_rule_category_check CHECK ((category = ANY (ARRAY['drive'::text, 'game'::text, 'model'::text, 'package'::text, 'video'::text, 'music'::text, 'save'::text, 'gallery_pending'::text, 'avatar'::text, 'book'::text, 'knowledge'::text, 'blog'::text, 'post'::text]))),
     CONSTRAINT file_policy_rule_check CHECK (((mode = 'observe'::text) OR (limit_bytes IS NOT NULL) OR (limit_files IS NOT NULL))),
     CONSTRAINT file_policy_rule_check1 CHECK (((category <> 'gallery_pending'::text) OR ((mode = 'enforce'::text) AND (limit_bytes IS NOT NULL) AND (limit_files IS NOT NULL)))),
-    CONSTRAINT file_policy_rule_check2 CHECK (((category <> ALL (ARRAY['avatar'::text, 'book'::text, 'knowledge'::text, 'post'::text])) OR (mode <> 'enforce'::text))),
+    CONSTRAINT file_policy_rule_check2 CHECK (((category <> ALL (ARRAY['avatar'::text, 'book'::text, 'knowledge'::text, 'blog'::text, 'post'::text])) OR (mode <> 'enforce'::text))),
     CONSTRAINT file_policy_rule_limit_bytes_check CHECK (((limit_bytes >= 0) AND (limit_bytes <= '9007199254740991'::bigint))),
     CONSTRAINT file_policy_rule_limit_files_check CHECK ((limit_files >= 0)),
     CONSTRAINT file_policy_rule_mode_check CHECK ((mode = ANY (ARRAY['observe'::text, 'warn'::text, 'enforce'::text])))
@@ -8704,6 +8875,59 @@ CREATE TABLE content.own_draft_progress (
 
 
 --
+-- Name: page; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.page (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    publication_version_id uuid NOT NULL,
+    settings jsonb NOT NULL,
+    theme jsonb NOT NULL,
+    classification jsonb DEFAULT '{"fields": [], "revision": 0}'::jsonb NOT NULL,
+    created_at timestamp(3) with time zone NOT NULL,
+    updated_at timestamp(3) with time zone NOT NULL,
+    deleted_at timestamp(3) with time zone,
+    CONSTRAINT page_check CHECK ((route = ((get_byte(uuid_send(page_id), 10) * 256) + get_byte(uuid_send(page_id), 11)))),
+    CONSTRAINT page_check1 CHECK ((route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
+    CONSTRAINT page_classification_check CHECK ((jsonb_typeof(classification) = 'object'::text)),
+    CONSTRAINT page_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT page_settings_check CHECK (((jsonb_typeof(settings) = 'object'::text) AND ((settings ->> 'visibility'::text) = ANY (ARRAY['public'::text, 'unlisted'::text, 'private'::text])))),
+    CONSTRAINT page_theme_check CHECK ((jsonb_typeof(theme) = 'object'::text))
+);
+
+
+--
+-- Name: page_engagement; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.page_engagement (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    shard smallint NOT NULL,
+    comments bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT page_engagement_comments_check CHECK ((comments >= 0)),
+    CONSTRAINT page_engagement_shard_check CHECK (((shard >= 0) AND (shard <= 31)))
+);
+
+
+--
+-- Name: page_team; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.page_team (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    role text NOT NULL,
+    deleted boolean DEFAULT false NOT NULL,
+    CONSTRAINT page_team_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'editor'::text, 'author'::text, 'designer'::text, 'analyst'::text])))
+);
+
+
+--
 -- Name: party_locator; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -10757,6 +10981,54 @@ ALTER TABLE ONLY content.benchmark_version
 
 
 --
+-- Name: blog_article blog_article_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_article
+    ADD CONSTRAINT blog_article_pkey PRIMARY KEY (route, page_id, article_id);
+
+
+--
+-- Name: blog_article blog_article_route_article_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_article
+    ADD CONSTRAINT blog_article_route_article_id_key UNIQUE (route, article_id);
+
+
+--
+-- Name: blog_article blog_article_route_page_id_slug_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_article
+    ADD CONSTRAINT blog_article_route_page_id_slug_key UNIQUE (route, page_id, slug);
+
+
+--
+-- Name: blog_comment blog_comment_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_comment
+    ADD CONSTRAINT blog_comment_pkey PRIMARY KEY (route, page_id, comment_id);
+
+
+--
+-- Name: blog_release blog_release_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_release
+    ADD CONSTRAINT blog_release_pkey PRIMARY KEY (route, page_id, article_id, starts_at);
+
+
+--
+-- Name: blog_revision blog_revision_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_revision
+    ADD CONSTRAINT blog_revision_pkey PRIMARY KEY (route, page_id, article_id, revision_id);
+
+
+--
 -- Name: publication_policy board_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -12245,6 +12517,30 @@ ALTER TABLE ONLY content.own_draft_progress
 
 
 --
+-- Name: page_engagement page_engagement_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.page_engagement
+    ADD CONSTRAINT page_engagement_pkey PRIMARY KEY (route, page_id, shard);
+
+
+--
+-- Name: page page_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.page
+    ADD CONSTRAINT page_pkey PRIMARY KEY (route, page_id);
+
+
+--
+-- Name: page_team page_team_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.page_team
+    ADD CONSTRAINT page_team_pkey PRIMARY KEY (route, page_id, account_id);
+
+
+--
 -- Name: party_locator party_locator_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -13091,6 +13387,83 @@ CREATE INDEX benchmark_subject ON content.benchmark_version USING btree (subject
 --
 
 CREATE INDEX benchmark_waiting ON content.benchmark_entry USING btree (created_at, id) WHERE ((state = 'pending'::text) AND (deleted_at IS NULL));
+
+
+--
+-- Name: blog_article_author_desk; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_article_author_desk ON content.blog_article USING btree (author_id, route, page_id, removed, updated_at DESC, article_id DESC);
+
+
+--
+-- Name: blog_article_desk; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_article_desk ON content.blog_article USING btree (route, page_id, removed, updated_at DESC, article_id DESC);
+
+
+--
+-- Name: blog_comment_article; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_comment_article ON content.blog_comment USING btree (route, page_id, article_id);
+
+
+--
+-- Name: blog_comment_author; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_comment_author ON content.blog_comment USING btree (author_id, route, page_id, comment_id);
+
+
+--
+-- Name: blog_comment_moderation; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_comment_moderation ON content.blog_comment USING btree (route, page_id, created_at DESC, comment_id DESC);
+
+
+--
+-- Name: blog_comment_visible; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_comment_visible ON content.blog_comment USING btree (route, page_id, article_id, created_at DESC, comment_id DESC) WHERE (NOT hidden);
+
+
+--
+-- Name: blog_release_entries; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_release_entries ON content.blog_release USING btree (route, page_id, published_at DESC, article_id DESC, starts_at DESC) WHERE (visibility = 'public'::text);
+
+
+--
+-- Name: blog_release_slots; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX blog_release_slots ON content.blog_release USING btree (route, page_id, article_id, ((ends_at IS NULL)));
+
+
+--
+-- Name: blog_release_stamp; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_release_stamp ON content.blog_release USING btree (route, page_id, starts_at DESC, article_id DESC);
+
+
+--
+-- Name: blog_revision_editor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_revision_editor ON content.blog_revision USING btree (editor_id, route, page_id, article_id, revision_id);
+
+
+--
+-- Name: blog_revision_history; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX blog_revision_history ON content.blog_revision USING btree (route, page_id, article_id, created_at DESC, revision_id DESC);
 
 
 --
@@ -14456,6 +14829,13 @@ CREATE INDEX manuscript_whole_decisions ON content.moderation_decision USING btr
 
 
 --
+-- Name: media_blog_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX media_blog_erasure ON content.media USING btree (route, container_id, media_id) WHERE ((purpose = 'blog-image'::text) AND (NOT storage_purged));
+
+
+--
 -- Name: media_collection_due; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -14804,6 +15184,34 @@ CREATE INDEX operation_erasure_original_operator ON content.operation USING btre
 --
 
 CREATE INDEX operation_erasure_requested_by ON content.operation USING btree (split_part(actor_requested_by, ':'::text, 4), route, operation_id);
+
+
+--
+-- Name: page_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX page_owner ON content.page USING btree (route, owner_id, page_id);
+
+
+--
+-- Name: page_single_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX page_single_owner ON content.page_team USING btree (route, page_id) WHERE (role = 'owner'::text);
+
+
+--
+-- Name: page_team_inventory; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX page_team_inventory ON content.page_team USING btree (account_id, deleted, page_id DESC) INCLUDE (route);
+
+
+--
+-- Name: page_team_member_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX page_team_member_erasure ON content.page_team USING btree (account_id, route, page_id) WHERE (role <> 'owner'::text);
 
 
 --
@@ -15616,6 +16024,20 @@ CREATE TRIGGER authored_field_immutable BEFORE INSERT OR DELETE OR UPDATE ON con
 --
 
 CREATE TRIGGER authored_field_purge_immutable BEFORE DELETE OR UPDATE ON content.authored_field_purge FOR EACH ROW EXECUTE FUNCTION content.guard_authored_field_purge();
+
+
+--
+-- Name: blog_comment blog_comment_engagement; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER blog_comment_engagement AFTER INSERT OR DELETE OR UPDATE OF hidden ON content.blog_comment FOR EACH ROW EXECUTE FUNCTION content.adjust_page_engagement();
+
+
+--
+-- Name: blog_revision blog_revision_immutable; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER blog_revision_immutable BEFORE DELETE OR UPDATE ON content.blog_revision FOR EACH ROW EXECUTE FUNCTION content.guard_blog_revision();
 
 
 --
@@ -16582,6 +17004,46 @@ ALTER TABLE ONLY content.benchmark_entry
 
 ALTER TABLE ONLY content.benchmark_response
     ADD CONSTRAINT benchmark_response_version_id_fkey FOREIGN KEY (version_id) REFERENCES content.benchmark_version(id) ON DELETE CASCADE;
+
+
+--
+-- Name: blog_article blog_article_head; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_article
+    ADD CONSTRAINT blog_article_head FOREIGN KEY (route, page_id, article_id, head_revision_id) REFERENCES content.blog_revision(route, page_id, article_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: blog_article blog_article_route_page_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_article
+    ADD CONSTRAINT blog_article_route_page_id_fkey FOREIGN KEY (route, page_id) REFERENCES content.page(route, page_id);
+
+
+--
+-- Name: blog_comment blog_comment_route_page_id_article_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_comment
+    ADD CONSTRAINT blog_comment_route_page_id_article_id_fkey FOREIGN KEY (route, page_id, article_id) REFERENCES content.blog_article(route, page_id, article_id);
+
+
+--
+-- Name: blog_release blog_release_route_page_id_article_id_revision_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_release
+    ADD CONSTRAINT blog_release_route_page_id_article_id_revision_id_fkey FOREIGN KEY (route, page_id, article_id, revision_id) REFERENCES content.blog_revision(route, page_id, article_id, revision_id);
+
+
+--
+-- Name: blog_revision blog_revision_route_page_id_article_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.blog_revision
+    ADD CONSTRAINT blog_revision_route_page_id_article_id_fkey FOREIGN KEY (route, page_id, article_id) REFERENCES content.blog_article(route, page_id, article_id);
 
 
 --
@@ -17758,6 +18220,22 @@ ALTER TABLE ONLY content.music_chunk
 
 ALTER TABLE ONLY content.music_chunk
     ADD CONSTRAINT music_object FOREIGN KEY (object_id) REFERENCES content.file_object(id);
+
+
+--
+-- Name: page_engagement page_engagement_route_page_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.page_engagement
+    ADD CONSTRAINT page_engagement_route_page_id_fkey FOREIGN KEY (route, page_id) REFERENCES content.page(route, page_id) ON DELETE CASCADE;
+
+
+--
+-- Name: page_team page_team_route_page_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.page_team
+    ADD CONSTRAINT page_team_route_page_id_fkey FOREIGN KEY (route, page_id) REFERENCES content.page(route, page_id) ON DELETE CASCADE;
 
 
 --
