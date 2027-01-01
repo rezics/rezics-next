@@ -245,3 +245,22 @@ test('Bangumi game fields are bundled or omitted with a reason', () => {
     for (const { mapping } of template.fields) expectBundledOrOmitted(mapping);
   }
 });
+
+test('a release can document a local pair for one platform and session in one bounded Search leaf', () => {
+  const condition = { and: [
+    { type: { in: ['wd:Q20631656'] } },
+    { statement: {
+      property: 'rezics:gamePlayMode',
+      in: ['local-coop'],
+      qualifiers: [
+        { property: 'schema:minValue', range: { type: 'quantity', unit: '1', lte: '2' } },
+        { property: 'schema:numberOfPlayers', range: { type: 'quantity', unit: '1', gte: '2' } },
+        { property: 'rezics:gameSessionMinutes', range: {
+          type: 'quantity', unit: 'http://www.wikidata.org/entity/Q7727', lte: '30',
+        } },
+        { property: 'schema:gamePlatform', in: ['018f0000-0000-7000-8000-00a000000009'] },
+      ],
+    } },
+  ] };
+  expect(admitFilter(parseFilter(condition), bundledRelease)).toEqual(condition);
+});

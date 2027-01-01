@@ -1,4 +1,3 @@
-import type { FilterRange } from '@rezics/filter';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { revealFocusedResult } from './search-window/result-return';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -24,7 +23,7 @@ import {
   type DiscoveryState,
   type DiscoveryHit,
 } from './discovery';
-import { useAssetInspection } from './asset-result';
+import type { useAssetInspection } from './asset-result';
 import { FeedRows } from '../features/feed/feed-results';
 import { isBookShelf } from '../features/feed/home-work-library/action';
 import { AccountResultRow } from './discovery-account-row';
@@ -183,8 +182,9 @@ export function discoverySubjects(page: DiscoveryPage) {
 
 export function DiscoveryResults({
   analysis,
-  assetRelease,
-  triangleRange,
+  inspect,
+  playCheck,
+  hidePlayed,
   headingLevel = 3,
   state,
   locale,
@@ -203,8 +203,9 @@ export function DiscoveryResults({
   emptyAction,
 }: {
   analysis?: boolean;
-  assetRelease?: string | undefined;
-  triangleRange?: FilterRange | undefined;
+  hidePlayed?: boolean | undefined;
+  playCheck?: ((id: string) => ReactNode) | undefined;
+  inspect?: NonNullable<ReturnType<typeof useAssetInspection>>['inspect'] | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   publicationRange?: boolean | undefined;
@@ -224,12 +225,6 @@ export function DiscoveryResults({
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const inspect = useAssetInspection(
-    assetRelease,
-    state.status === 'ready' ? state.page : undefined,
-    locale,
-    triangleRange,
-  );
   const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
   useLayoutEffect(() => {
     if (viewer && list.current) revealFocusedResult(list.current);
@@ -354,6 +349,15 @@ export function DiscoveryResults({
           }
           const summary = hit.summary.value;
           const facts = viewerRows.get(discoveryKey(hit));
+          const release = hit.key.kind === 'wd:Q20631656';
+          if (
+            hidePlayed &&
+            release &&
+            facts?.subjectId === hit.key.id &&
+            facts.entry.state === 'present' &&
+            ['in_progress', 'completed', 'paused'].includes(facts.entry.entryState ?? '')
+          )
+            return null;
           const contextLists = hit.contexts
             ? [
                 { key: 'credits', label: m.subject_credits({}, messageOptions(locale)), value: hit.contexts.credits },
@@ -377,7 +381,7 @@ export function DiscoveryResults({
                 entry={facts?.subjectId === hit.key.id ? facts.entry : undefined}
                 hit={subjectRow(hit)}
                 inspectAsset={
-                  inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href, subjects))
+                  inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href))
                 }
                 locale={locale}
                 hitTypes={kinds}
@@ -397,6 +401,7 @@ export function DiscoveryResults({
                     : undefined
                 }
               />
+              {release && playCheck?.(hit.key.id)}
               {hit.creditMatch ? (
                 <CreditMatchRow
                   match={hit.creditMatch}

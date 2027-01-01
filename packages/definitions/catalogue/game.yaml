@@ -157,6 +157,7 @@ classes:
       - ageRating
       - releaseType
       - distributionFormat
+      - gamePlayMode
       - vndbId
       - follows
       - releaseSupersedes
@@ -191,7 +192,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: []
-      facets: gamePlatform datePublished ageRating distributionFormat releaseType exampleOfWork developer publisher inLanguage author director illustrator musicBy screenwriter voiceActor contributor distributedOn
+      facets: gamePlatform gamePlayMode datePublished ageRating distributionFormat releaseType exampleOfWork developer publisher inLanguage author director illustrator musicBy screenwriter voiceActor contributor distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/CreativeWork
   GameServer:
@@ -508,6 +509,30 @@ slots:
       relation_facet: true
       inverse: rezics:gameUsingEngine
       relation_order: name
+  gamePlayMode:
+    slot_uri: rezics:gamePlayMode
+    description: >-
+      A documented way to play this exact release. Use local-coop for cooperative play on one
+      device, online-coop for network cooperation and solo for one player. Cite the release's
+      manual or listing. Keep player bounds, device and typical minutes together on the same
+      statement. Different platforms or configurations require separate statements. Missing
+      qualifiers are unknown, including the minimum for a maximum-only count.
+    range: string
+    multivalued: true
+    pattern: '^(local-coop|online-coop|solo)$'
+    annotations:
+      datatype: string
+      qualifiers: minimumPlayerCount numberOfPlayers gameSessionMinutes gamePlatform
+  gameSessionMinutes:
+    slot_uri: rezics:gameSessionMinutes
+    description: >-
+      Typical duration of a session in this play mode, in minutes, as stated by the source.
+      Omit when only total completion time or a player's historical time is known.
+    range: integer
+    minimum_value: 1
+    annotations:
+      datatype: quantity
+      units: wd:Q7727
   numberOfPlayers:
     slot_uri: schema:numberOfPlayers
     description: >-

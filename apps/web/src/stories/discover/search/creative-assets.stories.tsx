@@ -224,7 +224,26 @@ export const CompareModels: Story = {
     await expect(await canvas.findByRole('button', specs(earlier))).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.getByRole('button', specs(later))).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.queryByText(format(46080))).toBeNull();
-    await expect(inspectionReads).toEqual([gameId(461), gameId(462)]);
+    await expect(inspectionReads).toEqual([461, 462, 461].map(gameId));
+  },
+};
+
+const splitPages = () => prepareAssetSearch({ inspect: true, splitModels: true });
+export const CompareAcrossPages: Story = {
+  name: 'Keep a model across pages and review a changed revision',
+  render: () => browse(splitPages, modelLimits('46080')),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', specs(earlier)));
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_inspect_keep() }));
+    const next = canvasElement.querySelector<HTMLAnchorElement>('[data-window-action="next"]');
+    if (next && next.getAttribute('aria-disabled') !== 'true') await userEvent.click(next);
+    await userEvent.click(await canvas.findByRole('button', specs(later)));
+    await canvas.findByText(m.asset_inspect_changed());
+    await expect(inspectionReads).toEqual([461, 462, 461].map(gameId));
+    await expect(canvas.getByRole('link', record(earlier)).getAttribute('href')).toContain(gameId(461));
+    await expect(canvas.getByRole('link', record(later)).getAttribute('href')).toContain(gameId(462));
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_inspect_end() }));
+    await expect(canvas.queryByRole('link', record(earlier))).toBeNull();
   },
 };
 
@@ -246,12 +265,12 @@ export const RevisedModelCounts: Story = {
     await expect(canvas.queryByText(m.asset_inspect_at_limit({ limit: format(46080) }), { exact: false })).toBeNull();
     await userEvent.click(canvas.getByRole('button', specs(later)));
     await canvas.findByText(m.asset_inspect_unavailable());
-    await expect(inspectionReads).toEqual([461, 461, 462].map(gameId));
+    await expect(inspectionReads).toEqual([461, 461, 462, 461].map(gameId));
     await userEvent.click(canvas.getByRole('button', { name: m.search_facet_retry() }));
     await canvas.findByText(m.asset_inspect_below_min({ gap: format(30048), limit: format(30048) }));
     await expect(canvas.getByText(format(0), { selector: 'strong' })).toBeVisible();
     for (const revision of [3, 4]) await expect(canvas.getByText(m.asset_inspect_revision({ revision }))).toBeVisible();
-    await expect(inspectionReads).toEqual([461, 461, 462, 462].map(gameId));
+    await expect(inspectionReads).toEqual([461, 461, 462, 461, 462, 461].map(gameId));
   },
 };
 

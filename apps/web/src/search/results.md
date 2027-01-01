@@ -101,6 +101,13 @@ named scope. Use the item's own published date, developer and platform at the av
 Add a short reference when these cues tie or when a game lacks all three on a page of its own. Preserve the same identifying facts in the link name and
 [page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
 
+**Find a release for the next session.** Bind local or online play, inclusive minimum and maximum
+players, the exact platform and typical minutes to [one documented mode](game-session.ts).
+Never test independent configurations as a group. Use the existing native Search condition,
+preserve the original text and cursor traversal, and leave other authored predicates intact.
+The optional played switch hides confirmed play states only from the current view. It does not
+change Search totals or the server's continuation. Treat both missing status and access as unknown.
+
 **Choose a Book.** Use the [reading layout](../../../../docs/design/lists.md#search-result-rows).
 Keep the linked author with the title. Show up to two lines of synopsis, including a verified match
 even if it occurs late in the text. In a single Book or Edition scope, give the full published
@@ -175,10 +182,10 @@ mismatch. Use that read's revision and unambiguous public quantities with their 
 bounds. Compare an exact triangle count, including zero, with the applied integer range in
 unit `1`. A later reading may fall outside those limits. Never calculate from stated bounds.
 
-Switching normally replaces the reading. **Keep for comparison** retains one inspected
-model while the reader opens another visible model on the same page. Show [both readings](asset-triangles.tsx)
-with their own links and revisions. Only explicit activation or retry issues a request.
-Clear the comparison when the panel closes or the page, query, reader or release changes. See the
+**Keep for comparison** keeps one model's address and revision across pages. The second inspection
+or retry reads both records in parallel and shows [both readings](asset-triangles.tsx) with their
+own links and revisions. Flag a changed revision. Withhold the pair if either read fails or no longer
+matches. End the comparison on close or a change of query, reader, locale or released definitions. See the
 [model and sprite choices](../../../../docs/products/creation/assets.md#find-a-model-or-sprite-sheet)
 and [mounted examples](../stories/discover/search/creative-assets.stories.tsx).
 

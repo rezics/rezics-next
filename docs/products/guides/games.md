@@ -37,6 +37,15 @@ already list your language. Confirm compatibility with the cited sources.
 
 ## What can I play tonight?
 
+Open **Browse → Games → Next session**. Select local co-op or online co-op, the number of
+players, a platform and your free minutes. **Apply** looks for exact releases whose sources
+support every selected condition in the same play mode. A maximum alone cannot establish a
+minimum. A session estimate is independent of completion time. Leave fields blank to include
+unknowns. Open the release to check the source before confirming access on today's device.
+A different platform requires a fresh answer. Hiding played releases hides only confirmed
+active, paused or completed shelf entries in each returned page. Results without a confirmed
+status stay visible. Use **Tracked releases** for the play log.
+
 In **Library → Tracked entries**, choose the game release type. In **Play log**, filter
 by state or title first. Use **Shortlist** on one or two releases, even on different
 pages. Open **Next session** above the list.

@@ -29,6 +29,8 @@ properties:
   rezics:releaseSupersedes: supersedes
   wdt:P437: distribution format
   wdt:P408: software engine
+  rezics:gamePlayMode: play mode
+  rezics:gameSessionMinutes: typical session duration
   schema:numberOfPlayers: number of players
   schema:minValue: minimum value
   wdt:P8646: expansion of

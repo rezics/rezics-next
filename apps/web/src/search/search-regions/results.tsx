@@ -1,7 +1,10 @@
+import { GameSessionSearch, GameSessionCheck } from '../game-session-search';
+import { readGamePlan } from '../game-session';
+import { useAssetInspection } from '../asset-result';
 import { hasPublicationRange } from '../release-search-date';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { appliedFilterExpression } from '../search-context/predicate';
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode, type MouseEventHandler } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type MouseEventHandler } from 'react';
 import { directBookTagIds } from '@rezics/filter';
 import { requestLanguages } from '../../kernel/languages';
 import { discoveryRequest } from '../search-request';
@@ -210,6 +213,16 @@ export function SearchResultsRegion({
     describe: resultWindow,
     fill: !!data?.queryState && !searchRequiresCurrentReader(data.queryState),
   });
+  const inspection = useAssetInspection(
+    standalone && !fixedSearch && data?.queryState && !searchRequiresCurrentReader(data.queryState)
+      ? data.conditionMetadata?.digest
+      : undefined,
+    windowNavigation?.request ?? currentSearchHref,
+    data?.queryState?.cursor,
+    locale,
+    data?.queryState?.ranges?.['rezics:triangleCount'],
+  );
+  const [hiddenFor, hidePlayed] = useState<string>();
   const previousPages = useRef<SearchBatch<ResultData>[]>([]);
   useLayoutEffect(() => {
     if (!pendingWindow) previousPages.current = ready ? reading.pages : [];
@@ -386,6 +399,9 @@ export function SearchResultsRegion({
       }
     />
   );
+  const plan = standalone && !fixedSearch && !invalid && visibleState ? readGamePlan(visibleState) : undefined;
+  const gameOwner = windowNavigation?.request ?? currentSearchHref ?? '';
+  const hide = Boolean(plan && librarySignedIn && hiddenFor === gameOwner);
   const sortLabel = searchSortLabel(sort, options, retryState);
   return (
     <>
@@ -472,6 +488,18 @@ export function SearchResultsRegion({
               )}
             </>
           }
+        />
+      )}
+      {plan && visibleState && (
+        <GameSessionSearch
+          key={gameOwner}
+          state={visibleState}
+          plan={plan}
+          locale={locale}
+          hrefFor={hrefFor}
+          groups={visible?.groups ?? []}
+          hide={hide}
+          onHide={librarySignedIn ? (value) => hidePlayed(value ? gameOwner : undefined) : undefined}
         />
       )}
       {criteriaToolbar?.refinements}
@@ -570,6 +598,7 @@ export function SearchResultsRegion({
         )}
         {!analyzeInOptions && summary}
         <div inert={pendingWindow ? true : undefined} data-shelf-pending={saveAccess === 'pending' ? true : undefined}>
+          {analysis && inspection?.notice}
           {rows.map(({ page, cursor }) => {
             const state = page.queryState;
             const key = cursor ?? '';
@@ -590,15 +619,25 @@ export function SearchResultsRegion({
             };
             const discovery = {
               ...presentation,
+              hidePlayed: hide,
+              playCheck:
+                plan && visibleState?.condition && !pendingWindow
+                  ? (id: string) => (
+                      <GameSessionCheck
+                        key={JSON.stringify([gameOwner, plan.platform, id])}
+                        id={id}
+                        plan={plan}
+                        locale={locale}
+                        signedIn={!!librarySignedIn}
+                      />
+                    )
+                  : undefined,
               headingLevel: standalone ? (2 as const) : (3 as const),
-              triangleRange: state?.ranges?.['rezics:triangleCount'],
-              assetRelease:
+              inspect:
                 analysis &&
-                !fixedSearch &&
                 page.recovery?.status === 'ready' &&
-                state &&
-                !searchRequiresCurrentReader(state)
-                  ? page.conditionMetadata?.digest
+                page.conditionMetadata?.digest === data?.conditionMetadata?.digest
+                  ? inspection?.inspect
                   : undefined,
               restartHref: state ? hrefFor({ ...state, cursor: undefined }) : undefined,
               emptyAction: bookRecoveryAction,
