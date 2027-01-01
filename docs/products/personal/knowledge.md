@@ -33,6 +33,8 @@ use **Delete from this browser** on an individual original to remove it.
 Check any links you left out first. A newer browser edit prevents removal.
 
 If a reply was lost, retry the same action before continuing with the rest.
+If another tab edited or deleted the original, retry only checks whether the
+reviewed copy reached your account. A newer edit stays in the browser.
 Leaving the review loses that retry. Check Recent before making another copy.
 
 ### Keep a file instead

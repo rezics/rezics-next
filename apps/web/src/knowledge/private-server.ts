@@ -1555,7 +1555,14 @@ export const readKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: f
 export const writeKnowledgeMemoVisit = createServerFn({ method: 'POST', strict: false })
   .validator((value: unknown) => {
     if (!record(value) || !record(value.binding)) throw new Error('Invalid memo command');
-    return { binding: commandBinding(value.binding), change: memoChange(value.change) };
+    const change = memoChange(value.change);
+    if (value.receiptOnly !== undefined && (value.receiptOnly !== true || change.kind !== 'create'))
+      throw new Error('Invalid receipt lookup');
+    return {
+      binding: commandBinding(value.binding),
+      change,
+      ...(value.receiptOnly === true ? { receiptOnly: true as const } : {}),
+    };
   })
   .handler(async ({ data }): Promise<MemoOutcome> => {
     setResponseHeader('cache-control', 'private, no-store');

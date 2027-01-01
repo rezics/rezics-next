@@ -43,6 +43,11 @@ a separate body history. A public URL, search result or change event carries no 
 
 ## Private memo operations
 
+An interrupted private create can send the same input and key to the create endpoint
+with `receiptOnly=true`. Check current owner access and the original receipt digest.
+A matching receipt returns the original identifiers. An absent receipt returns 404
+without running a new write. Absence does not rule out an in-flight command.
+
 [Memo routes](memos/routes.ts) live at `/v1/accounts/{accountId}/knowledge/memos`. Only the current
 personal account can use them. Read admission requires `account:read` and writes require `account:update`.
 Check the active account, authentication epoch and erasure fences. A notebook role, delegated actor or
