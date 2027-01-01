@@ -22,9 +22,15 @@ export async function requestGiveaway(
       return !result.error && result.data ? { kind: 'file', chunk: result.data } : failure(result.status);
     }
     const result = await sendBookGiveaway(client, request, signal);
-    return !result.error && result.data?.id === request.id && result.data.kind === request.kind
-      ? { kind: 'accepted' }
-      : failure(result.status);
+    if (!result.error && result.data?.id === request.id && result.data.kind === request.kind)
+      return { kind: 'accepted' };
+    if (
+      result.status !== 401 &&
+      result.status !== 403 &&
+      (result.status === 429 || result.response?.headers.has('Retry-After'))
+    )
+      return { kind: 'deferred' };
+    return failure(result.status);
   } catch (error) {
     return failure(isPlatformClosedError(error) ? 403 : undefined);
   }

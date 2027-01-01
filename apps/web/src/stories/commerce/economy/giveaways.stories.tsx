@@ -1,6 +1,8 @@
 import type { KernelClient } from '@rezics/client';
+import { within, userEvent, expect } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyViewerId } from '../../../kernel/fake/identities';
+import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { preparePrivateRoute } from './private-route-fixture';
 
@@ -102,7 +104,7 @@ async function inventory() {
   );
 }
 
-function prepare(scenario?: 'retry' | 'denied') {
+function prepare(scenario?: 'retry' | 'denied' | 'claimed') {
   let interruptedKey: string | null = null;
   const catalogue = inventory();
   return preparePrivateRoute(async (path, request) => {
@@ -201,6 +203,7 @@ function prepare(scenario?: 'retry' | 'denied') {
     ) {
       publication.claimedAt = now;
       publication.claimed++;
+      if (scenario === 'claimed') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
     } else return conflict();
     return Response.json({ id: item.id, kind });
   });
@@ -221,6 +224,19 @@ export const More: Story = {
 };
 export const Interrupted: Story = {
   render: () => <PageStory visitor="Signed In" path="/economy/giveaways" prepareFixture={() => prepare('retry')} />,
+};
+export const LostClaim: Story = {
+  render: () => <PageStory visitor="Signed In" path="/economy/giveaways" prepareFixture={() => prepare('claimed')} />,
+  play: async ({ canvasElement }) => {
+    const title = await within(canvasElement).findByText('The Last Ferry');
+    const row = within(title.closest('li')!);
+    await userEvent.click(row.getByRole('button', { expanded: false }));
+    await userEvent.click(row.getByRole('checkbox'));
+    await userEvent.click(row.getByRole('button', { name: m.giveaway_claim() }));
+    await expect(await row.findByText(m.giveaway_unknown())).toBeVisible();
+    await expect(await row.findByRole('button', { name: /\.txt/ })).toBeVisible();
+    await expect(row.queryByRole('button', { name: m.giveaway_retry() })).toBeNull();
+  },
 };
 export const Denied: Story = {
   render: () => <PageStory visitor="Signed In" path="/economy/giveaways" prepareFixture={() => prepare('denied')} />,

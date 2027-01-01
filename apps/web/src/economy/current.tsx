@@ -351,12 +351,41 @@ export function EconomyCurrent({
       {data.kind === 'giveaways' && destination.kind === 'giveaways' && data.admission.giveaways && (
         <Giveaways
           page={data.data}
+          observedAt={page.dataUpdatedAt}
           host={data.host}
           search={destination.search}
           subject={observation.subject}
           locale={locale}
           admission={data.admission.giveaways}
-          refresh={refresh}
+          observe={async (signal) => {
+            if (!session.csrfToken) return false;
+            const readSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+            const current = await observeReceipt(readSignal, () =>
+              readEconomyPage({
+                data: {
+                  subject: observation.subject,
+                  locale,
+                  address: {
+                    kind: 'giveaways',
+                    search: { ...(data.host && { view: 'host' }), ...(data.after && { after: data.after }) },
+                  },
+                  giveawayHost: data.host,
+                },
+                headers: { 'X-CSRF-Token': session.csrfToken! },
+                signal: readSignal,
+              }),
+            ).catch(() => null);
+            if (
+              current?.kind !== 'giveaways' ||
+              current.host !== data.host ||
+              current.after !== data.after ||
+              !stillOwns() ||
+              readSignal.aborted
+            )
+              return false;
+            client.setQueryData(queryKey, current);
+            return true;
+          }}
           stillOwns={stillOwns}
           canSubmit={!!session.csrfToken}
           request={async (request, signal) => {

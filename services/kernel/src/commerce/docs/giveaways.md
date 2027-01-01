@@ -64,7 +64,7 @@ Open **Book giveaways** from the signed-in account menu at `/{locale}/economy/gi
 2. In **Browse giveaways**, check the edition, host, dates, file and terms. Accept the terms
    to enter once per account. Save the private ticket. You can withdraw during the open interval.
    A fresh entry after withdrawal receives a new ticket.
-3. Refresh after closing. The host chooses **Draw winners** once, including for an empty draw.
+3. The open page checks its schedule at closing. The host chooses **Draw winners** once, including for an empty draw.
    Readers can compare their ticket with the final winning tickets. Hosts see counts and winning
    ticket IDs. The directory never lists readers or their contact details.
 4. A selected reader confirms the terms to claim. Return to **Draw results** to download the
@@ -95,10 +95,17 @@ Check each operation independently. Participation alone cannot download a file o
 
 For a change, obtain explicit approval for the displayed record and action. Retain the full command,
 including `id`, `review`, `confirm: true` and a fresh `key`, before sending. The SDK encodes the
-key as a structured `Idempotency-Key` header and selects the operation by `kind`. After a timeout,
-retry that exact command or refresh the page. Reusing a committed key with changed operands fails.
-Refresh for the authoritative status, ticket and claim time. Stop on denial. A stale review requires
-a new decision, including after publication changes the stock review to a giveaway review.
+key as a structured `Idempotency-Key` header and selects the operation by `kind`. Reusing a committed
+key with changed operands fails. Stop on denial. A stale review requires a new decision, including
+after publication changes the stock review to a giveaway review.
+
+Web checks the currently served window once after acceptance, a changed review or an interrupted
+reply. Keep delivery uncertainty separate from the latest status, ticket and claim time. Only the user
+may repeat the exact outstanding request. A failed check permits Refresh. On a rate limit or an explicit
+wait, skip the immediate read. Under the same visit, visible schedule checks observe the next
+opening or closing once. Neither a user decision to draw nor a download runs on a timer.
+Each observation rechecks the account, credential, admission and the exact reader or host window.
+No other page is scanned on this path. A missing or changed review cannot transfer an earlier selection.
 
 ```ts
 import { sendBookGiveaway, verifiedShopFile, type BookGiveaway, type KernelClient } from '@rezics/client';
@@ -123,6 +130,7 @@ function receiveClaimedFile(client: KernelClient, row: BookGiveaway) {
 Read `client.bookGiveaways.get({ query: {} })` or `client.bookGiveaways.stock.get({ query: {} })`.
 Follow `next` as `after` even after an empty page. Each page checks at most eight allocations and one
 batch of distinct Book summaries. Unpublished, unavailable or invisible records may leave gaps.
+Web follows empty windows up to four pages total under one ten-second deadline.
 Cursors bind the portfolio, account and view. Restart on a changed portfolio. Disambiguate
 namesakes by edition, host and allocation ID.
 

@@ -3,7 +3,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronDown } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { downloadLocalBlob } from '../../shell/local-download';
@@ -21,7 +22,7 @@ type Visit = {
   canSubmit: boolean;
   request: (input: GiveawayRequest, signal: AbortSignal) => Promise<GiveawayResult>;
   stillOwns: () => boolean;
-  refresh: () => void;
+  observe: (signal: AbortSignal) => Promise<boolean>;
 };
 type Publication = NonNullable<BookGiveaway['publication']>;
 
@@ -81,8 +82,22 @@ function Results({ publication: p, locale }: { publication: Publication; locale:
   );
 }
 
-function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit; peers: string[] }) {
-  const { locale, subject, host, admission, canSubmit, refresh, stillOwns, request } = visit;
+type Notice = Pick<BookGiveaway, 'id' | 'review'> & { text: string };
+
+function GiveawayRow({
+  item,
+  visit,
+  peers,
+  stale,
+  onResult,
+}: {
+  item: BookGiveaway;
+  visit: Visit;
+  peers: string[];
+  stale: boolean;
+  onResult: (notice: Notice) => void;
+}) {
+  const { locale, subject, host, admission, canSubmit, stillOwns, request } = visit;
   const panel = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
@@ -148,11 +163,20 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
       setPending(command);
       const result = await request(command, signal).catch(() => ({ kind: 'uncertain' }) as const);
       if (!live(signal) || result.kind === 'denied') return;
-      if (result.kind === 'uncertain') return;
-      storage.accept(command);
-      setPending(null);
-      setNotice(result.kind === 'accepted' ? m.economy_command_accepted() : m.giveaway_changed());
-      refresh();
+      if (result.kind === 'deferred') return;
+      const interrupted = result.kind === 'uncertain';
+      if (!interrupted) {
+        storage.accept(command);
+        setPending(null);
+      }
+      const text = interrupted
+        ? m.giveaway_unknown()
+        : result.kind === 'accepted'
+          ? m.economy_command_accepted()
+          : m.giveaway_changed();
+      onResult({ id: item.id, review: item.review, text });
+      setNotice(text);
+      await visit.observe(signal);
     });
   }
   function download() {
@@ -272,7 +296,7 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
           </div>
           <div className="min-w-0 space-y-3 text-sm" aria-busy={busy}>
             {p && <p className="text-muted-foreground">{m.giveaway_draw_note()}</p>}
-            {pending && !busy && canSubmit && admission[pending.kind] ? (
+            {pending && !busy && admission[pending.kind] ? (
               <div className="space-y-2">
                 <p role="alert">
                   <strong>
@@ -286,12 +310,13 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
                   </strong>{' '}
                   · {m.giveaway_unknown()}
                 </p>
-                <Button className="ui-control" onClick={() => send(pending)}>
+                <Button className="ui-control" disabled={!canSubmit} onClick={() => send(pending)}>
                   {m.giveaway_retry()}
                 </Button>
               </div>
             ) : (
               canSubmit &&
+              !stale &&
               !pending && (
                 <>
                   {item.allocation && admission.publish && (
@@ -348,7 +373,7 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
               )
             )}
             <p ref={message} tabIndex={-1} className="scroll-mt-24" role="status">
-              {progress || notice}
+              {progress || (!pending && notice)}
             </p>
           </div>
         </div>
@@ -357,8 +382,46 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
   );
 }
 
-export function Giveaways({ page, search, ...visit }: Visit & { page: BookGiveawayPage; search: GiveawaySearch }) {
+export function Giveaways({
+  page,
+  search,
+  observedAt,
+  ...visit
+}: Visit & { page: BookGiveawayPage; search: GiveawaySearch; observedAt: number }) {
   const { locale, host, admission } = visit;
+  const [last, setLast] = useState<Notice>();
+  const [failed, setFailed] = useState<number>();
+  async function observe(signal: AbortSignal) {
+    const ok = await visit.observe(signal);
+    if (!signal.aborted && visit.stillOwns()) setFailed(ok ? undefined : observedAt);
+    return ok;
+  }
+  const [observedThrough, setObservedThrough] = useState(-Infinity);
+  const boundary = useMemo(() => {
+    const next = page.items
+      .flatMap(({ publication }) => {
+        const at =
+          publication?.state === 'scheduled'
+            ? publication.startsAt
+            : publication?.state === 'open'
+              ? publication.endsAt
+              : undefined;
+        return at ? [Date.parse(at)] : [];
+      })
+      .filter((time) => Number.isFinite(time) && time > observedThrough);
+    const at = Math.min(...next);
+    return { at, delay: Number.isFinite(at) ? Math.max(0, at - Date.now() + 250) : null };
+  }, [page, observedThrough]);
+  const observation = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => observation.current?.abort(), [page]);
+  useVisibleRead(boundary.at, visit.canSubmit && failed !== observedAt ? boundary.delay : null, () => {
+    if (!visit.stillOwns()) return;
+    // Use the service's state at the scheduled boundary. A draw always waits for the host.
+    setObservedThrough(Math.max(Date.now(), boundary.at));
+    const controller = new AbortController();
+    observation.current = controller;
+    void observe(controller.signal);
+  });
   const title = host ? m.giveaway_host() : m.giveaway_browse();
   const base = host ? { view: 'host' as const } : {};
   return (
@@ -375,13 +438,19 @@ export function Giveaways({ page, search, ...visit }: Visit & { page: BookGiveaw
       }
     >
       <p className="py-3 text-sm text-muted-foreground">{host ? m.giveaway_host_intro() : m.giveaway_free()}</p>
+      {last && !page.items.some((row) => row.id === last.id && row.review === last.review) && (
+        <p role="status">{last.text}</p>
+      )}
+      {failed === observedAt && <p role="alert">{m.economy_inventory_unavailable()}</p>}
       {!page.items.length && <p className="py-4">{host ? m.giveaway_no_stock() : m.giveaway_empty()}</p>}
       <ul className="divide-y">
         {page.items.map((item) => (
           <GiveawayRow
-            key={item.id}
+            key={JSON.stringify([item.id, item.review])}
+            onResult={setLast}
             item={item}
-            visit={visit}
+            stale={failed === observedAt}
+            visit={{ ...visit, observe }}
             peers={page.items.filter((peer) => peer.title === item.title).map((peer) => peer.id)}
           />
         ))}
