@@ -732,3 +732,34 @@ test('an authoring export restore binds the native review digest, exact envelope
     });
   }
 });
+
+test('a Markdown revision keeps the cited paragraph through insertion, reordering and retry', async () => {
+  const receipt = { documentId, revisionId: crypto.randomUUID() };
+  const agent = host([json(503, {}), json(200, receipt)], 'draft');
+  const input = {
+    key: crypto.randomUUID(),
+    documentId,
+    expectedHeadRevisionId: revisionId,
+    unsharedDestination: { notebookId, placementId, structureRevisionId, metadataRevisionId: crypto.randomUUID() },
+    replaceConfirmed: true,
+  };
+  const edit = {
+    ...content,
+    markdown: 'Introduction\n\nUse half the **round trip**.\n\n## Distance',
+    citations: [{ ...content.citations[0]!, sourceBlockId: 'block-2' }],
+  };
+  for (const blockIds of [undefined, ['intro', 'block-1'], ['intro', 'other', 'block-1']]) {
+    await expect(agent.call('knowledge_revise', { ...input, content: { ...edit, blockIds } })).rejects.toThrow();
+  }
+  expect(agent.requests).toHaveLength(0);
+  const blockIds = ['intro', 'block-2', 'block-1'];
+  const command = { ...input, content: { ...edit, blockIds } };
+  await expect(agent.call('knowledge_revise', command)).rejects.toThrow();
+  expect(await agent.call('knowledge_revise', command)).toEqual(receipt);
+  const bytes = await agent.requests[0]!.text();
+  expect(await agent.requests[1]!.text()).toBe(bytes);
+  const { body, references } = JSON.parse(bytes);
+  expect(body.doc.content.map((node: { attrs: { id: string } }) => node.attrs.id)).toEqual([...blockIds, 'citation-echo']);
+  expect(body.doc.content[1].attrs.id).toBe(references[0].sourceBlockId);
+  expect(body.doc.content[1].content[0].text).toStartWith('Use half');
+});

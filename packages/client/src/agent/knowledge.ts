@@ -1,6 +1,6 @@
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
-import { knowledgeContent, prepareKnowledgeContent, sha256, unpackKnowledge } from './knowledge-document.ts';
+import { knowledgeContent, prepareKnowledgeContent, revisionContent, sha256, unpackKnowledge } from './knowledge-document.ts';
 import { lifecycleTools } from './knowledge-lifecycle.ts';
 import { memoTools } from './knowledge-memos.ts';
 import { outlineTools } from './knowledge-outline.ts';
@@ -100,14 +100,14 @@ export function knowledgeTools(context: AgentContext) {
     ),
     tool(
       'knowledge_revise',
-      'Save a complete replacement as a new private revision. Review the current draft and supply its head, notebook and placement with the metadataRevisionId from knowledge_notebook. Keep all desired metadata, native blocks and references. The Kernel checks the unshared destination at save. Public selection stays unchanged.',
+      'Save a complete replacement as a new private revision. Review the current draft and supply its head, notebook and placement with the metadataRevisionId from knowledge_notebook. Keep all desired metadata, native blocks and references. Markdown revisions require explicit blockIds in the new order. Review any ambiguous source anchor before saving. The Kernel checks the unshared destination at save. Public selection stays unchanged.',
       t.Object(
         {
           key: id,
           documentId: id,
           expectedHeadRevisionId: id,
           unsharedDestination,
-          content: knowledgeContent,
+          content: revisionContent,
           replaceConfirmed: t.Literal(true),
         },
         closed,

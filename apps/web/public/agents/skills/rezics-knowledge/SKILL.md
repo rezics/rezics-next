@@ -345,7 +345,14 @@ Include the notebook Subject in `content.subjectIds`. The limits are 64 associat
 Creation always sends `requireUnshared: true`. Check `knowledge_notebook.unshared` first.
 A later grant can still change readership. For `knowledge_revise`, read the current draft
 without a revision filter. Review a **complete replacement** and preserve all desired
-content, licence, Subjects and citations. Supply the following fields together.
+content, licence, Subjects and citations. Prefer the native body with its existing block IDs.
+For Markdown revisions, supply `content.blockIds` in the order of the revised document,
+visiting each identifiable block before its children and excluding appended citations.
+For example, after moving the second paragraph before the first and adding an introduction,
+use `["intro", "block-2", "block-1"]` if the two original IDs were `block-1` and `block-2`.
+Choose fresh IDs for insertions and keep them on retry. Check the proposed order and each
+`sourceBlockId` in `knowledge_prepare`. If a paragraph disappeared or its identity is
+ambiguous, ask the writer to choose a new anchor or remove it. Supply these fields together.
 
 - Send `key`, `documentId`, the current `revisionId` as `expectedHeadRevisionId`,
   approved `content` and `replaceConfirmed: true`.
