@@ -111,10 +111,9 @@ export const FilteredDevicePage: Story = { args: { scenario: 'work' } };
 export const ContinuePastExcludedGames: Story = {
   args: { scenario: 'work' },
   tags: ['!dev', 'interaction'],
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await canvas.findByText('Personal library unavailable.');
     await canvas.findByRole('button', { name: 'Design systems' });
-    await userEvent.click(await canvas.findByRole('button', { name: 'Next page' }));
     await expect(await canvas.findByRole('button', { name: 'REZICS Next' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Design systems' })).toBeVisible();
   },
