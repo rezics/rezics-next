@@ -264,7 +264,7 @@ export async function readCandidates(
       if (!property) return;
       let address = slot;
       // The draft target is useful to the picker even when every parent competes for one head.
-      if (address && property === 'schema:exampleOfWork') {
+      if (address && (property === 'schema:exampleOfWork' || singleParentSlot(property))) {
         const holder = (await currentRead).data?.subject;
         if (!holder || holder.id !== id || holder.context !== context) return;
         if (singleParentSlot(property, holder.type)) address = undefined;

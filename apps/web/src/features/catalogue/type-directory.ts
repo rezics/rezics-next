@@ -1,7 +1,7 @@
 import { UI_LOCALES } from '@rezics/composition';
 import { COLLECTION_TYPE, type Release } from '@rezics/definitions';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
-import { relationHasTargetSlot } from '@rezics/definitions/contract';
+import { editableRelation } from '../../subject/relation-candidates';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient, requestLocale } from '../../kernel/client';
@@ -111,7 +111,7 @@ export async function readRelationTypeDescriptor(typeId: string, locale: string)
   const missing = new Set(['schema:citation', 'rezics:chapterLocator'].filter((id) => !descriptor.properties[id]));
   for (const id of descriptor.definition.properties) {
     const property = descriptor.properties[id];
-    if (!property || !relationHasTargetSlot(id, property.relation) || !Array.isArray(property.qualifiers)) continue;
+    if (!property || !editableRelation(id, property.relation) || !Array.isArray(property.qualifiers)) continue;
     for (const qualifier of property.qualifiers) {
       if (!Object.hasOwn(descriptor.properties, qualifier)) missing.add(qualifier);
     }

@@ -2,6 +2,7 @@ import { originalLanguage, originalTitle } from '../../subject/language';
 import { readingDateText, timePresentation } from '../../subject/time-presentation';
 import type { Subject } from '../../subject/read-contract';
 import type { SubjectSummary } from '../../media/summary';
+import { eventDateLabel, eventStart } from './event-values';
 import { bestRank, pageText, spoilerLevel, type Stmt } from './reading-values';
 
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
@@ -25,10 +26,12 @@ export type SubjectFrameData = {
 /** The first date the subject states, at its own precision, in the reader's language. */
 function dateOf(subject: Subject, locale: string): string | undefined {
   const statements = subject.statements as unknown as Record<string, Stmt[]>;
-  for (const property of DATE_PROPERTIES) {
+  for (const property of subject.type === 'schema:Event' ? eventStart : DATE_PROPERTIES) {
     const eligible = Object.hasOwn(statements, property) ? (statements[property] ?? []) : [];
     for (const statement of bestRank(eligible.filter((value) => spoilerLevel(value) === 0))) {
       if (statement.property.data_type !== 'time') continue;
+      const occurrence = subject.type === 'schema:Event' && eventDateLabel(statement, locale);
+      if (occurrence) return occurrence;
       const presented = timePresentation(statement.value, locale);
       if (presented.state === 'supported' && presented.structuredDate) return readingDateText(presented, locale);
     }

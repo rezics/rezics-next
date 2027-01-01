@@ -386,6 +386,7 @@ export const Ready: Story = {
     await expect(directory.scrollWidth).toBeLessThanOrEqual(directory.clientWidth + 1);
   },
 };
+export const Event: Story = { args: { initialType: 'schema:Event' } };
 export const ApplicationRelease: Story = {
   render: () => (
     <PageStory path="/catalogue/new" visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry />

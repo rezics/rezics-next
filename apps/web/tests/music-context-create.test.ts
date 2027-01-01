@@ -59,7 +59,6 @@ test('music-context creation exposes only real released grains and emitted field
   const typeId = 'schema:MusicVenue';
   expect(offered.map(({ id }) => id).sort()).toEqual([
     'schema:AdministrativeArea',
-    'schema:Event',
     'schema:MusicEvent',
     'schema:MusicVenue',
     'schema:Place',

@@ -1666,7 +1666,9 @@ export function SubjectPage({
       : undefined;
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   // A Zone may name the current release's visible fields without importing the global page's other projections.
-  const referenceVocabulary = vocabulary ?? (read?.subject.type === gameReleaseType ? zoneVocabulary : undefined);
+  const referenceVocabulary =
+    vocabulary ??
+    (read?.subject.type === gameReleaseType || read?.subject.type === 'schema:Event' ? zoneVocabulary : undefined);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const subjectQuotes =
     overview &&

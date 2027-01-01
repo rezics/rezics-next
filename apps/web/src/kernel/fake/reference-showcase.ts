@@ -23,7 +23,12 @@ const event = item(
   2,
   'schema:Event',
   'West Pier Lantern Festival',
-  [date('2026-12-18', 'schema:startDate'), date('2026-12-20', 'schema:endDate'), fact('schema:location', place.id)],
+  [
+    date('2026-12-18', 'schema:startDate'),
+    date('2026-12-20', 'schema:endDate'),
+    fact('schema:location', place.id),
+    fact('wdt:P710', id(9), [snak('wdt:P3831', id(17))]),
+  ],
   'For three evenings in December, neighbours light paper lanterns along the pier. The lantern makers open their workshops each afternoon before the procession.',
 );
 export const referenceOperator = item(
@@ -77,7 +82,36 @@ const generic = item(
   [],
   'A small portable radio designed for listening to the local harbour broadcast.',
 );
-export const referenceSubjects = { place, event, platform, concept, recipe, sparse, generic };
+const story = item(
+  18,
+  'schema:Event',
+  'The tide gate opens',
+  [
+    fact('rezics:storyWork', id(19), [
+      snak('rezics:revealAt', { amount: '+19', unit: '1' }),
+      snak('rezics:storyPosition', { amount: '+7', unit: '1' }),
+      snak('rezics:storyDate', '02-29'),
+      snak('rezics:storyPeriod', 'evening'),
+    ]),
+    fact('schema:location', place.id),
+    fact('wdt:P710', id(20), [snak('wdt:P3831', id(21))]),
+  ],
+  'A flashback shows who opened the harbour gate before the last ferry departed.',
+);
+const earlyFestival = item(
+  22,
+  'schema:Event',
+  'First lantern procession',
+  [
+    fact('wdt:P585', { time: '-0300-00-00T00:00:00Z', precision: 9, calendarmodel: GREGORIAN_CALENDAR }, [
+      snak('rezics:approximate', 'circa'),
+    ]),
+    fact('wdt:P921', concept.id),
+    fact('schema:location', place.id),
+  ],
+  'The almanac dates the first procession to around 300 BCE. The month and day are unknown.',
+);
+export const referenceSubjects = { place, event, story, earlyFestival, platform, concept, recipe, sparse, generic };
 const client = item(
   12,
   'schema:SoftwareApplication',
@@ -118,6 +152,10 @@ export const encyclopediaEntries = {
 export const routes = examples({
   items: [
     ...Object.values(referenceSubjects),
+    item(17, 'skos:Concept', 'Organiser'),
+    item(19, 'schema:Book', 'The Lantern Ferry'),
+    item(20, 'wd:Q95074', 'Mira'),
+    item(21, 'skos:Concept', 'Gatekeeper'),
     item(16, 'rezics:RecipeStep', 'Poach the pears', [], 'Keep the syrup below a boil so that the pears stay whole.'),
     item(15, 'schema:Recipe', 'Oat porridge', [], 'A simple porridge to serve with stewed fruit.'),
     item(8, 'schema:Place', 'North Quay'),

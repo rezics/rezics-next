@@ -35,6 +35,7 @@ import { EntityPicker, entityPickerDistinction, type EntityPickerSubject } from 
 import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
+import { EventFields, eventFields, invalidStory } from './event-fields';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { candidateContext, type Candidate, type CandidateFailure } from '../../subject/candidates';
@@ -449,9 +450,15 @@ function RelationEditorLive({
         : artist
           ? m.relation_credit_artist({}, options)
           : m.relation_target({}, options);
+  const clockFields = eventFields(
+    draft.property.id,
+    field?.qualifiers.map(({ id }) => id),
+  );
+  const invalidClock = clockFields.length > 0 && invalidStory(draft.qualifiers);
   const role =
     field &&
-    ((artist && field.slotKey === 'wdt:P3831') || (chapterFact && field.id === chapterAppearance)) &&
+    (((artist || field.id === 'wdt:P710') && field.slotKey === 'wdt:P3831') ||
+      (chapterFact && field.id === chapterAppearance)) &&
     !composition
       ? field.qualifiers.find((item) => item.id === 'wdt:P3831' && item.datatype === 'wikibase-item')
       : undefined;
@@ -616,6 +623,7 @@ function RelationEditorLive({
           (part.value.type !== 'value' || !catalogueDestinationUrl(part.value.content)),
       ));
   const qualifierAvailable = (definition: RelationQualifier) =>
+    !clockFields.includes(definition.id) &&
     (!partHeading ||
       ![
         field?.slotKey,
@@ -1544,7 +1552,7 @@ function RelationEditorLive({
   async function prepareProposal(event: MouseEvent<HTMLButtonElement>) {
     if (pendingCitation || invalidSource || missingLocator || needsSource) return;
     const address = draftSlot();
-    if (invalidListing || !relationDraftWithinBounds(draft)) {
+    if (invalidClock || invalidListing || !relationDraftWithinBounds(draft)) {
       setTargetFailure('invalid');
       return;
     }
@@ -2569,7 +2577,19 @@ function RelationEditorLive({
                             <p className="text-sm">{m.relation_unresolved({}, options)}</p>
                           )}
                         <div className="space-y-3">
+                          {clockFields.length > 0 && (
+                            <EventFields<Snak>
+                              property={field.id}
+                              parts={draft.qualifiers}
+                              locale={locale}
+                              disabled={frozen || (!!composition && !composition.qualifiersEditable)}
+                              label={name}
+                              make={(part) => part}
+                              change={(qualifiers) => edit({ ...draft, qualifiers })}
+                            />
+                          )}
                           {roleFirst(draft.qualifiers).map((snak) => {
+                            if (clockFields.includes(snak.property.id)) return null;
                             if (directSpoiler && snak === spoilerPart) return null;
                             if (directKind && snak.property.id === chapterKind) return null;
                             if (directPosition && snak === positions[0]) return null;
@@ -2658,7 +2678,11 @@ function RelationEditorLive({
                             );
                           })}
                           <details
-                            hidden={chapterFact ? !field.qualifiers.some(qualifierAvailable) : !field.qualifiers.length}
+                            hidden={
+                              chapterFact || clockFields.length || field.id === 'wdt:P710'
+                                ? !field.qualifiers.some(qualifierAvailable)
+                                : !field.qualifiers.length
+                            }
                             open={!artist && !partHeading && !chapterFact}
                           >
                             <NativeDisclosureSummary
@@ -2903,6 +2927,7 @@ function RelationEditorLive({
                               invalidSource ||
                               missingLocator ||
                               (consentField && frozen) ||
+                              invalidClock ||
                               invalidListing ||
                               needsSource ||
                               proposed ||
