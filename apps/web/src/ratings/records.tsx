@@ -3,7 +3,7 @@ import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, cursorPageNavigation, firstCursorPage, startTrail } from '../search/visited-pages';
 import { useOperation } from '../session/reader';
 import { voteReferences, VoteReference } from './vote-references';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -41,6 +41,7 @@ function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
   const filter = audience === 'all' ? undefined : audience;
   const origin = useOwnVotesCurrentOrigin(null, cursor, false, false, 0, filter);
   const departure = useRef<OwnVotesDepartureControl | null>(null);
+  const sparseTurn = useMemo(() => ({}), [origin.coordinateAuthority]);
   if (position && position.owner !== origin.coordinateAuthority) {
     setPosition(undefined);
     return null;
@@ -56,6 +57,7 @@ function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
       page={origin.page}
       cursor={cursor}
       trail={trail}
+      sparseTurn={sparseTurn}
       locale={origin.locale}
       headingRef={null}
       isCurrent={origin.isCurrent}
@@ -67,12 +69,14 @@ function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
         setPosition({
           owner: origin.coordinateAuthority,
           cursor: move.cursor,
-          trail: advanceTrail(
-            trail,
-            cursor ?? undefined,
-            move.cursor ?? undefined,
-            move.kind === 'continue' ? 'next' : move.kind,
-          ),
+          trail: move.replaceEmpty
+            ? trail
+            : advanceTrail(
+                trail,
+                cursor ?? undefined,
+                move.cursor ?? undefined,
+                move.kind === 'continue' ? 'next' : move.kind,
+              ),
         });
       }}
       execute={executeOwnVoteIntent}

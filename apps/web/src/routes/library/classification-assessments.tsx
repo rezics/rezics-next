@@ -104,10 +104,11 @@ function ClassificationAssessmentsRoute() {
         state={state}
         isCurrent={() => address.isCurrent() && origin.current(0)}
         read={read}
-        onNext={(next, keyboard) => {
+        onNext={(next, keyboard, replaceEmpty) => {
           if (!address.isCurrent() || !origin.current(0)) return;
-          windows.stage(next, keyboard ?? false);
+          windows.stage(next, keyboard ?? false, replaceEmpty);
           void navigate({
+            replace: !!replaceEmpty,
             search: (current) => {
               const updated: Record<string, unknown> = { ...current };
               delete updated.cursor;
