@@ -28,5 +28,7 @@ share one draft. Only Apply replaces the submitted condition and clears its resu
 the draft. The URL, results and their return links keep the submitted selection throughout editing.
 Suggestions require the current release digest and its Concept type filter. These types never enter the
 work kinds. A selected tag carries its own scheme and matching mode independently of the source statement.
-The 65,536-byte projection keeps the selected language with its fallback, string constraints and native
+The 65,536-byte projection indexes repeated type and property references against the metadata in that
+same reply. Rebuild the ordered choices and facet lists from those positions before evaluating a filter.
+The transport keeps the selected language with its fallback, string constraints and native
 datatype and unit checks. The existing hierarchy address carries focus back to the works controls on Apply.

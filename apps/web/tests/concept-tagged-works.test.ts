@@ -7,7 +7,11 @@ import type { FilterDocument } from '@rezics/filter';
 import type { Related, Subject } from '../src/subject/read-contract';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { locales } from '../src/paraglide/runtime.js';
-import { conceptWorksAdmission } from '../src/features/catalogue/source-concept-explorer';
+import {
+  conceptWorksAdmission,
+  projectConceptWorks,
+  expandConceptWorks,
+} from '../src/features/catalogue/source-concept-explorer';
 import {
   boundedConceptWorksState,
   conceptWorksExactEmpty,
@@ -37,7 +41,9 @@ test('current Book filters fit the visit in every locale and admit Concept looku
   for (const locale of locales) {
     const works = conceptWorksAdmission(release, true, locale);
     if (works.state !== 'available') throw new Error('Missing work filters for ' + locale);
-    expect(new TextEncoder().encode(JSON.stringify(works)).length).toBeLessThanOrEqual(65_536);
+    const wire = JSON.stringify(projectConceptWorks(works));
+    expect(new TextEncoder().encode(wire).length).toBeLessThanOrEqual(65_536);
+    expect(expandConceptWorks(JSON.parse(wire))).toEqual(works);
     expect(works.metadata.digest).toBe(recording.digest);
     expect(JSON.parse(works.conceptFilter!).type.in).toContain('skos:Concept');
     expect(works.metadata.types['skos:Concept']).toBeUndefined();

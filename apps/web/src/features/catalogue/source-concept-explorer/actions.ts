@@ -11,6 +11,8 @@ import {
   validMembershipCursor,
   type ConceptMembershipCursors,
   type ConceptRead,
+  type ConceptWorksProjection,
+  projectConceptWorks,
 } from './index';
 
 const exploreId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -88,7 +90,7 @@ export const readSubjectConcept = createServerFn({ method: 'POST', strict: false
       session: typeof input.session === 'string' && input.session.length <= 16384 ? input.session : undefined,
     };
   })
-  .handler(async ({ data }): Promise<ConceptRead> => {
+  .handler(async ({ data }): Promise<ConceptRead<ConceptWorksProjection>> => {
     const prepared = await exploreContext(data.locale, data.expectedReader);
     if (!prepared) return { ok: false, reason: 'denied' };
     const { fetchGuideRelease } = await import('../definition-guide');
@@ -99,7 +101,17 @@ export const readSubjectConcept = createServerFn({ method: 'POST', strict: false
     } catch {
       return { ok: false, reason: 'unavailable' };
     }
-    return readSourceConcept(prepared.client, prepared.authorization, release, data.id, data.locale, data);
+    const result = await readSourceConcept(
+      prepared.client,
+      prepared.authorization,
+      release,
+      data.id,
+      data.locale,
+      data,
+    );
+    if (!result.ok) return result;
+    const { works, ...page } = result;
+    return { ...page, ...(works ? { works: projectConceptWorks(works) } : {}) };
   });
 
 function membershipCursors(value: unknown): ConceptMembershipCursors | undefined {
