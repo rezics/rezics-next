@@ -1,6 +1,6 @@
 import type { VideoPublication, VideoSubmission } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ReviewCut } from './cut-picker';
 import { size } from './format';
@@ -183,15 +183,22 @@ export function Management({
   command,
   managed,
   canModerate,
+  onDecision,
 }: {
   record: VideoSubmission;
   galleryTitle: string | undefined;
   command: Command;
   managed: boolean;
   canModerate: boolean;
+  onDecision: (open: boolean) => void;
 }) {
   const { copy, locale, dirty } = useStudio();
   const [intent, show] = useState<ManagementIntent>();
+  useLayoutEffect(() => {
+    if (!intent) return;
+    onDecision(true);
+    return () => onDecision(false);
+  }, [intent, onDecision]);
   const work = useWorkPolicy(
     canModerate && intent?.kind === 'work' && record.subjectId
       ? { subjectId: record.subjectId, context: record.context }

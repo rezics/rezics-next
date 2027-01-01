@@ -6,6 +6,8 @@ import type {
   VideoResponse,
   VideoSubmission,
 } from '@rezics/definitions/video';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   createContext,
@@ -62,7 +64,6 @@ function commandEffect(error: unknown) {
 }
 
 function message(copy: VideoCopy, error: unknown, writing: boolean) {
-  if (writing && commandEffect(error) === 'applied') return copy.savedReadFailed;
   if (writing && commandEffect(error) === 'unknown') return copy.uncertain;
   const status = failureStatus(error);
   if (status === 401 || status === 403) return copy.noAccess;
@@ -102,6 +103,9 @@ export function useRead<T>(key: string | undefined, read: (signal: AbortSignal) 
     error: active?.error,
     loading: !!key && !active,
     refresh: () => retry((n) => n + 1),
+    failed(error: unknown) {
+      if (key) set({ key, version, error });
+    },
     replace(value: T) {
       if (key) set({ key, version, value });
     },
@@ -132,15 +136,34 @@ type Intent = {
   idempotencyKey: string;
 };
 
-export function useCommand(reload: () => void, apply?: (record: VideoSubmission) => void) {
+type Check = (signal: AbortSignal) => Promise<ReactNode>;
+type CommandOptions = {
+  reload: () => void;
+  apply?: (record: VideoSubmission) => void;
+  inspect?: Check;
+  read?: Pick<ReturnType<typeof useRead>, 'loading' | 'error'>;
+};
+
+function delayAfter(error: unknown) {
+  if (!error || typeof error !== 'object' || !('retryAfter' in error) || typeof error.retryAfter !== 'number') return 0;
+  return Math.max(0, error.retryAfter * 1000);
+}
+
+export function useCommand({ reload, apply, inspect, read }: CommandOptions) {
   const { current, copy, dirty, go } = useStudio();
   const active = useRef<AbortController | null>(null);
   const [pending, busy] = useState(false);
-  const [problem, fail] = useState<{ error: unknown; retry?: Intent }>();
+  const [problem, fail] = useState<{ error: unknown; retry?: Intent; check?: string }>();
   const [replacement, setReplacement] = useState<ReplacementReview>();
   const [receipt, saved] = useState(false);
-  const needsRead = commandEffect(problem?.error) === 'applied';
-  const locked = pending || !!problem?.retry || needsRead;
+  const latest = useRead(problem?.check, async (signal) => {
+    await nextVisibleRead(signal, delayAfter(problem?.error));
+    if (!current() || !inspect) throw new DOMException('Retired', 'AbortError');
+    return inspect(signal);
+  });
+  const locked = pending || !!problem?.retry;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focus = usePageResultFocus(dirty);
   const alert = useRef<HTMLDivElement>(null);
   useLayoutEffect(
     () => () => {
@@ -150,13 +173,16 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     [],
   );
   useEffect(() => {
-    if (problem || receipt) alert.current?.focus();
-  }, [problem, receipt]);
+    if (pending || !current()) return;
+    if (problem || (receipt && read?.error)) focus.settle(alert.current);
+    else if (receipt && !read?.loading) focus.settle(heading.current);
+  }, [problem, receipt, read?.loading, read?.error, pending]);
 
   async function execute(intent: Intent) {
     if (!current() || active.current) return;
     const request = new AbortController();
     active.current = request;
+    if (document.activeElement instanceof HTMLElement) focus.capture(document.activeElement);
     busy(true);
     saved(false);
     setReplacement(undefined);
@@ -176,8 +202,13 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
         setReplacement(intent.replacement);
         dirty.current = false;
         intent.savedWithoutRecord?.();
+        saved(true);
+        await nextVisibleRead(request.signal, delayAfter(error)).catch(() => {});
+        if (!request.signal.aborted && current()) reload();
+        return;
       }
-      fail({ error, ...(uncertain ? { retry: intent } : {}) });
+      const check = inspect && (uncertain || status === 409 || status === 412) && ![401, 403, 404].includes(status);
+      fail({ error, ...(uncertain ? { retry: intent } : {}), ...(check ? { check: crypto.randomUUID() } : {}) });
       return;
     } finally {
       if (!request.signal.aborted) {
@@ -194,40 +225,53 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     else if (updated.state === 'retired') go({ queue: 'managed' }, true);
     else go({}, true);
   }
-  const notice = (
-    <div ref={alert} tabIndex={-1} className="video-notice" role={problem ? 'alert' : 'status'}>
-      {problem ? (
-        <>
-          <p>{message(copy, problem.error, true)}</p>
-          {problem.retry ? (
-            <Button type="button" onClick={() => problem.retry && void execute(problem.retry)}>
-              {copy.retryWrite}
-            </Button>
-          ) : needsRead || [401, 403, 404, 409, 412].includes(failureStatus(problem.error)) ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                dirty.current = false;
-                fail(undefined);
-                reload();
-              }}
-            >
-              {copy.refresh}
-            </Button>
-          ) : null}
-        </>
-      ) : pending ? (
-        copy.wait
-      ) : receipt ? (
-        copy.success
-      ) : null}
-    </div>
-  );
+  const notice =
+    problem || pending || (receipt && read?.error) ? (
+      <div ref={alert} tabIndex={-1} className="video-notice scroll-mt-20" role={problem ? 'alert' : 'status'}>
+        {problem ? (
+          <>
+            <p>{message(copy, problem.error, true)}</p>
+            {problem.check && (
+              <>
+                <Reading read={latest} />
+                {latest.value && (
+                  <div className="video-row basis-full">
+                    <strong>{copy.current}</strong>
+                    {latest.value}
+                  </div>
+                )}
+              </>
+            )}
+            {problem.retry && (
+              <Button type="button" onClick={() => problem.retry && void execute(problem.retry)}>
+                {copy.retryWrite}
+              </Button>
+            )}
+            {problem.check && latest.value && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  dirty.current = false;
+                  fail(undefined);
+                  reload();
+                }}
+              >
+                {copy.discard}
+              </Button>
+            )}
+          </>
+        ) : pending ? (
+          copy.wait
+        ) : (
+          copy.success
+        )}
+      </div>
+    ) : null;
   return {
     notice,
     locked,
-    needsRead,
+    heading,
     replacement,
     replaceRelease(write: Intent['write'], previous: VideoPublication, record: VideoSubmission) {
       if (locked) return;

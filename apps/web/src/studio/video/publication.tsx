@@ -109,10 +109,9 @@ function Replacement({ record, choose }: { record: VideoSubmission; choose: (rel
     <Pages
       id={subjectId}
       label={copy.replace}
-      read={(cursor, signal) => client.list({ queue: 'managed', subjectId, ...(cursor ? { cursor } : {}) }, { signal })}
-    >
-      {(page) => {
-        const choices = page.items.flatMap((item) =>
+      read={async (cursor, signal) => {
+        const page = await client.list({ queue: 'managed', subjectId, ...(cursor ? { cursor } : {}) }, { signal });
+        const items = page.items.flatMap((item) =>
           item.publications
             .filter(
               (release) =>
@@ -124,6 +123,10 @@ function Replacement({ record, choose }: { record: VideoSubmission; choose: (rel
             )
             .map((release) => ({ title: item.title, release })),
         );
+        return { items, nextCursor: page.nextCursor };
+      }}
+    >
+      {({ items: choices }) => {
         return choices.length ? (
           <ul className="divide-y">
             {choices.map(({ title, release }) => (

@@ -36,19 +36,19 @@ function Example({
   start,
   interrupt = false,
   moderatorOnly = false,
-  savedTransfer = false,
+  savedWithoutRecord = false,
   contributor = false,
   localClip = false,
 }: {
   start: VideoAddress;
   interrupt?: boolean;
   moderatorOnly?: boolean;
-  savedTransfer?: boolean;
+  savedWithoutRecord?: boolean;
   contributor?: boolean;
   localClip?: boolean;
 }) {
   const [services] = useState(() => ({
-    client: videoExample({ interrupt, moderatorOnly, savedTransfer, contributor, localClip }),
+    client: videoExample({ interrupt, moderatorOnly, savedWithoutRecord, contributor, localClip }),
     searchWorks,
     realms,
     releaseRealm,
@@ -140,8 +140,8 @@ export const ExistingCuts: Story = {
   render: () => <Example start={{ subjectId: videoId(55), create: '1' }} />,
 };
 export const SavedTransfer: Story = {
-  name: 'Refresh after a saved transfer start and seal',
-  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} savedTransfer />,
+  name: 'Continue after a saved transfer start and seal',
+  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} savedWithoutRecord />,
 };
 export const DropRetention: Story = {
   render: () => <Example start={{ submissionId: videoId(7) }} />,
@@ -190,6 +190,28 @@ export const MatchExternalCut: Story = {
     await expect(await page.findByText(festivalCut)).toBeVisible();
   },
 };
+export const SavedReview: Story = {
+  render: () => <Example start={{ submissionId: videoId(3) }} savedWithoutRecord />,
+};
+export const ReviewReadInterrupted: Story = {
+  render: () => <Example start={{ submissionId: videoId(3) }} savedWithoutRecord interrupt />,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const copy = videoCopy(getLocale());
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('button', { name: copy.approve }));
+    await userEvent.type(page.getByRole('textbox', { name: copy.reason }), 'Verified the caption licence.');
+    await userEvent.click(page.getByRole('button', { name: copy.confirm + ' · ' + copy.approve }));
+    const retry = await page.findByRole('button', { name: copy.retry });
+    await expect(page.queryByRole('button', { name: copy.retryWrite })).toBeNull();
+    await expect(page.getByText(copy.success)).toBeVisible();
+    await userEvent.click(retry);
+    await expect(await page.findByRole('button', { name: copy.publish })).toBeEnabled();
+  },
+};
+export const Verification: Story = {
+  render: () => <Example start={{ submissionId: videoId(12) }} />,
+};
 export const LostReview: Story = {
   render: () => <Example start={{ submissionId: videoId(3) }} interrupt />,
   tags: ['interaction', '!dev'],
@@ -206,6 +228,8 @@ export const LostReview: Story = {
     const confirm = canvas.getByRole('button', { name: copy.confirm + ' · ' + copy.approve });
     await userEvent.click(confirm);
     const replay = await canvas.findByRole('button', { name: copy.retryWrite });
+    await expect(await canvas.findByText(copy.current)).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: copy.reason })).toHaveValue(reason);
     await expect(confirm).toBeDisabled();
     await expect(canvas.queryByRole('button', { name: copy.publish })).toBeNull();
     await userEvent.click(replay);

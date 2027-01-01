@@ -106,14 +106,28 @@ export function SelectedWork({
   canCreate: boolean;
   back: () => void;
 }) {
-  const { copy, go } = useStudio();
+  const { copy, go, client } = useStudio();
   const preview = useWorkPreview(subjectId);
   const read = useWorkPolicy({ subjectId, context: PAGE_GLOBAL_CONTEXT });
-  const command = useCommand(read.refresh);
+  const command = useCommand({
+    reload: read.refresh,
+    read,
+    async inspect(signal) {
+      const policy = await client.policy({ subjectId, context: PAGE_GLOBAL_CONTEXT }, { signal });
+      if (policy.subjectId !== subjectId) throw new Error('Unexpected work');
+      return (
+        <p>
+          {policy.workSuspended ? copy.suspended : copy.noRestriction} · {copy.revision} {policy.workRevision}
+        </p>
+      );
+    },
+  });
   return (
     <>
       <header className="video-group">
-        <PageHeading>{copy.workRestrictions}</PageHeading>
+        <PageHeading ref={command.heading} tabIndex={-1}>
+          {copy.workRestrictions}
+        </PageHeading>
         <div className="video-row justify-between">
           <WorkLink id={subjectId} title={preview.value?.title} />
           {canCreate && (

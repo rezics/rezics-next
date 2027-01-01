@@ -123,19 +123,20 @@ const unavailable = async (): Promise<never> => {
 export function videoExample({
   interrupt,
   moderatorOnly,
-  savedTransfer,
+  savedWithoutRecord,
   contributor,
   localClip,
 }: {
   interrupt: boolean;
   moderatorOnly: boolean;
-  savedTransfer: boolean;
+  savedWithoutRecord: boolean;
   contributor?: boolean;
   localClip?: boolean;
 }): VideoClient {
   let freshCut = 340;
-  function transferReply(record: VideoSubmission) {
-    if (savedTransfer) throw Object.assign(new Error('Readback unavailable'), { status: 503, effectStatus: 'applied' });
+  function submissionReply(record: VideoSubmission) {
+    if (savedWithoutRecord)
+      throw Object.assign(new Error('Readback unavailable'), { status: 503, effectStatus: 'applied' });
     return record;
   }
   const items = Array.from({ length: 14 }, (_, i) => fixture(i + 1));
@@ -169,6 +170,11 @@ export function videoExample({
       startsAt: now,
     },
   ];
+  const verifying = items[11]!;
+  verifying.state = 'verifying';
+  verifying.actions = [];
+  verifying.verifiedParts = 0;
+  let checks = 0;
   const second = items[1]!;
   second.review = 'approved';
   second.actions = ['publish'];
@@ -315,6 +321,11 @@ export function videoExample({
           (!subjectId || item.subjectId === subjectId) &&
           (queue !== 'review' || (item.review === 'pending' && item.state === 'ready')),
       );
+      if (subjectId && queue === 'managed') {
+        // The first page has no release eligible for replacement.
+        if (!cursor) return { items: rows.filter((item) => item.id !== first.id).map(present), nextCursor: 'active' };
+        return { items: rows.filter((item) => item.id === first.id).map(present), nextCursor: null };
+      }
       const offset = Number(cursor ?? 0);
       return {
         items: rows.slice(offset, offset + 12).map(present),
@@ -322,7 +333,10 @@ export function videoExample({
       };
     },
     read: async ({ id }) => {
-      if (interrupt && id === first.id && get(id).revision > 7) {
+      if (id === verifying.id && ++checks === 2) {
+        update(id, { state: 'ready', verifiedParts: verifying.confirmedParts, actions: ['review'] });
+      }
+      if (interrupt && (id === first.id || (savedWithoutRecord && id === videoId(3))) && get(id).revision > 7) {
         interrupt = false;
         return unavailable();
       }
@@ -391,11 +405,11 @@ export function videoExample({
         reviewedAt: now,
       });
       if (key) receipts.set(key, record);
-      if (interrupt) {
+      if (interrupt && !savedWithoutRecord) {
         interrupt = false;
         return unavailable();
       }
-      return record;
+      return submissionReply(record);
     },
     publish: async (request) => {
       const record = ready(request);
@@ -471,7 +485,7 @@ export function videoExample({
     },
     start: async ({ id, revision, plan }) => {
       if (get(id).revision !== revision || get(id).state !== 'draft') changed();
-      return transferReply(update(id, { state: 'uploading', plan, actions: ['edit', 'upload', 'cancel'] }));
+      return submissionReply(update(id, { state: 'uploading', plan, actions: ['edit', 'upload', 'cancel'] }));
     },
     upload: async (id, part, _bytes, signal) => {
       signal?.throwIfAborted();
@@ -490,7 +504,7 @@ export function videoExample({
     },
     seal: async ({ id, revision, counts }) => {
       if (get(id).revision !== revision || get(id).state !== 'uploading') changed();
-      return transferReply(update(id, { state: 'verifying', counts, actions: [] }));
+      return submissionReply(update(id, { state: 'verifying', counts, actions: [] }));
     },
     trash: async ({ id, revision }) => {
       drafts.delete(id);

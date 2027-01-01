@@ -50,15 +50,18 @@ export function useTransfer(
       (session) => opened(session, request),
       () => {
         awaiting.current = request;
+        // Leaving now would lose the local file needed to finish this authorized start.
+        dirty.current = true;
       },
     );
   }
 
-  // The file stays in this visit across a failed readback. Refresh only reads the saved session.
+  // Keep the chosen file in this visit until the saved session can be checked.
   useLayoutEffect(() => {
     const pending = awaiting.current;
     if (!pending || !snapshot || snapshot === pending.draft || !current()) return;
     awaiting.current = undefined;
+    dirty.current = false;
     opened(snapshot, pending);
   }, [snapshot]);
 

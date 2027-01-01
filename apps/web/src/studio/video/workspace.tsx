@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import type { VideoCapabilities, VideoOccurrence, VideoQueue, VideoSubmission } from '@rezics/definitions/video';
@@ -211,10 +212,13 @@ function NewDraft({
     address.galleryId && address.statementId
       ? { subjectId: address.galleryId, statementId: address.statementId }
       : undefined;
-  const command = useCommand(back, (record) => {
-    if (occurrence && record.subjectId && record.subjectId === address.subjectId)
-      suggest({ id: record.id, work: record.subjectId, occurrence });
-    go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true);
+  const command = useCommand({
+    reload: () => go({ queue: 'mine' }, true),
+    apply(record) {
+      if (occurrence && record.subjectId && record.subjectId === address.subjectId)
+        suggest({ id: record.id, work: record.subjectId, occurrence });
+      go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true);
+    },
   });
   return (
     <>
@@ -236,13 +240,14 @@ function Submission({
   suggestion: Suggestion | undefined;
   suggest: Suggest;
 }) {
-  const { client, copy, locale, dirty, go } = useStudio();
+  const { client, copy, locale, dirty, go, current } = useStudio();
   const [editing, edit] = useState(false);
-  const read = useRead(id, async (signal) => {
+  async function load(signal: AbortSignal) {
     const record = await client.read({ id }, { signal });
     if (record.id !== id || record.packageRevisionId !== id) throw new Error('Unexpected package');
     return record;
-  });
+  }
+  const read = useRead(id, load);
   const record = read.value;
   const gallery = useGallery(
     editing ? undefined : record?.galleryStorage,
@@ -253,37 +258,57 @@ function Submission({
     if (next.id !== id || next.packageRevisionId !== id) read.refresh();
     else read.replace(next);
   }
-  const command = useCommand(() => {
-    edit(false);
-    read.refresh();
-  }, apply);
+  const command = useCommand({
+    read,
+    apply,
+    reload() {
+      edit(false);
+      read.refresh();
+    },
+    async inspect(signal) {
+      const next = await load(signal);
+      return (
+        <div className="video-row">
+          {next.title !== record?.title && <bdi>{next.title}</bdi>}
+          <Status record={next} />
+          <span>
+            {copy.revision} {next.revision}
+          </span>
+        </div>
+      );
+    },
+  });
   const transfer = useTransfer(id, record, command, apply);
+  const [checks, checked] = useState(0);
+  const [deciding, decide] = useState(false);
+  const observing =
+    record?.state === 'verifying' && !command.locked && !editing && !deciding && !transfer.active && checks < 5;
   useEffect(() => {
-    if (record?.state !== 'verifying' || command.locked || editing) return;
-    // Only observe this submission. A page in the background can refresh on return.
-    const timer = window.setTimeout(() => {
-      if (document.visibilityState === 'visible') read.refresh();
-    }, 10000);
-    return () => window.clearTimeout(timer);
-  }, [record, command.locked, editing]);
+    if (!observing) return;
+    const request = new AbortController();
+    const signal = request.signal;
+    async function observe() {
+      try {
+        await nextVisibleRead(signal, 10000);
+        if (!current()) return;
+        const next = await load(signal);
+        if (!signal.aborted && current()) {
+          checked((n) => n + 1);
+          read.replace(next);
+        }
+      } catch (error) {
+        if (!signal.aborted && current()) read.failed(error);
+      }
+    }
+    void observe();
+    return () => request.abort();
+  }, [record, observing, checks]);
   if (!record)
     return (
       <>
         <PageHeading>{copy.title}</PageHeading>
-        <Reading read={read} />
-      </>
-    );
-  if (command.needsRead)
-    return (
-      <>
-        <PageHeading>
-          <bdi>{record.title}</bdi>
-        </PageHeading>
-        <div className="video-row">
-          {copy.package}
-          <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
-        </div>
         {command.notice}
+        <Reading read={read} />
       </>
     );
   const locked = command.locked || transfer.active;
@@ -298,7 +323,7 @@ function Submission({
     <>
       <header className="video-group">
         <div className="video-row justify-between">
-          <PageHeading>
+          <PageHeading ref={command.heading} tabIndex={-1}>
             <bdi>{record.title}</bdi>
           </PageHeading>
           <Status record={record} />
@@ -314,8 +339,10 @@ function Submission({
                 <ResourceIdentifier value={record.subjectId} label={copy.subjectId} />
               </span>
             ))}
-          <span className="video-muted">{copy.package}</span>
-          <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
+          <span className="video-pair">
+            <span className="video-muted">{copy.package}</span>
+            <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
+          </span>
           {!editing && record.state !== 'ready' && record.subjectId && (
             <span className="video-pair">
               {copy.timeline} <ResourceIdentifier value={record.timelineId} label={copy.timeline} locale={locale} />
@@ -336,23 +363,27 @@ function Submission({
               {copy.edit}
             </Button>
           )}
-          {!editing && (
-            <Button
-              variant="ghost"
-              type="button"
-              className="ms-auto"
-              disabled={locked}
-              onClick={() => {
-                if (leaveEditor()) {
-                  transfer.clearIssue();
-                  read.refresh();
-                }
-              }}
-            >
-              <RefreshCw aria-hidden />
-              {copy.refresh}
-            </Button>
-          )}
+          {!editing &&
+            ((record.state === 'verifying' && checks >= 5) ||
+              !!transfer.issue ||
+              (record.state === 'ready' && record.review === 'pending' && !record.actions.includes('review'))) && (
+              <Button
+                variant="ghost"
+                type="button"
+                className="ms-auto"
+                disabled={locked}
+                onClick={() => {
+                  if (leaveEditor()) {
+                    checked(0);
+                    transfer.clearIssue();
+                    read.refresh();
+                  }
+                }}
+              >
+                <RefreshCw aria-hidden />
+                {copy.refresh}
+              </Button>
+            )}
         </div>
       </header>
       {command.notice}
@@ -417,6 +448,7 @@ function Submission({
               key={record.revision + '-' + record.workRevision}
               record={record}
               command={command}
+              onDecision={decide}
               managed={grants.queues.includes('managed')}
               galleryTitle={gallery.read.value?.title}
               canModerate={grants.actions.includes('moderate')}
