@@ -182,6 +182,7 @@ type DetailProps = {
 };
 
 type Result = {
+  conflict?: ClassificationCommand['operands'] | undefined;
   snapshot: ClassificationAssessmentSnapshot;
   busy: boolean;
   onCommand: (command: ClassificationCommand) => void;
@@ -189,6 +190,7 @@ type Result = {
 };
 
 function Ballot({
+  conflict,
   snapshot,
   busy,
   withdrawn,
@@ -201,8 +203,9 @@ function Ballot({
   const o = localeOptions(locale);
   const own = snapshot.own;
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
-  const [choice, setChoice] = useState(current?.assessment ?? null);
-  const [flag, setFlag] = useState(current?.falsePositive ?? false);
+  const initial = conflict?.kind === 'set' ? conflict : current;
+  const [choice, setChoice] = useState(initial?.assessment ?? null);
+  const [flag, setFlag] = useState(initial?.falsePositive ?? false);
   const [withdrawing, setWithdrawing] = useState(false);
   const withdraw = useRef<HTMLButtonElement>(null);
   const uncertain = snapshot.command?.kind === 'uncertain';
@@ -362,7 +365,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
     if (document.activeElement === document.body) closeButton.current?.focus({ preventScroll: true });
   }, [props.busy, snapshot]);
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
-  const withdrawn = requestedWithdrawal && own.kind === 'absent';
+  const withdrawn = requestedWithdrawal && !props.conflict && own.kind === 'absent';
   if (
     !sameClassificationAssociation(snapshot.identity, association) ||
     reader.reader !== snapshot.reader ||
@@ -408,6 +411,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
           {props.workTag
             ? props.workTag.meaning
             : conceptMeaning(reader, association, locale, props.spoilerThreshold ?? 0)}
+          {props.conflict && current && <p role="status">{m.subject_classification_assessment_conflict({}, o)}</p>}
           {reader.session === 'signed-out' ? (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -433,11 +437,13 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
           ) : (
             <div role="status">
               {ownStatusText(own, locale)}
-              {reader.reader && (own.kind === 'unavailable' || own.kind === 'conflict' || own.kind === 'stale') && (
-                <Button className={actionClass} type="button" variant="link" onClick={onRetry}>
-                  {m.own_classifications_readback({}, o)}
-                </Button>
-              )}
+              {reader.reader &&
+                snapshot.command?.kind !== 'conflict' &&
+                (own.kind === 'unavailable' || own.kind === 'conflict' || own.kind === 'stale') && (
+                  <Button className={actionClass} type="button" variant="link" onClick={onRetry}>
+                    {m.own_classifications_readback({}, o)}
+                  </Button>
+                )}
             </div>
           )}
           <AggregateResult aggregate={snapshot.aggregate} locale={locale} />

@@ -266,8 +266,9 @@ Show the saved vote and flag together. Changing Support to Oppose or vice versa 
 false-positive flag. Point out the retained flag beside its checkbox so the reader can remove it
 without withdrawing the vote. Show both draft values before saving. Discarding restores both saved values.
 Confirm withdrawal of the whole answer. Keep an interrupted request distinct from the last read and
-retry only the original request. After a successful request on the work page, read the current slot
-and aggregate once.
+retry only the original request. After a successful request or a conflicting edit on the work page,
+read the current slot and aggregate once. Compare a conflicting vote and flag with the retained draft.
+A conflicting withdrawal never establishes who removed a ballot.
 A disclosed retained answer links to its original pair in My classification assessments when the
 private inventory is available. After a confirmed withdrawal and a fresh absent result, link to the
 inventory without selecting the former slot. Keep a pending withdrawal distinct from an absent answer.

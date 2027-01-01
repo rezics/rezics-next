@@ -164,7 +164,7 @@ export const WeightScaleBounds: Story = {
 };
 export const SourceAttribution: Story = { args: { subject: work([statement(0)]) } };
 
-function exampleTransport(pendingChange: boolean): ClassificationAssessmentTransport {
+function exampleTransport(pendingChange: boolean, competing: boolean): ClassificationAssessmentTransport {
   const ballots = new Map<string, ClassificationOwnState>();
   const saved = statement(1).id;
   ballots.set(saved, {
@@ -222,6 +222,11 @@ function exampleTransport(pendingChange: boolean): ClassificationAssessmentTrans
     },
     async write(command) {
       const { associationId } = command.identity;
+      if (competing && associationId === saved) {
+        competing = false;
+        ballots.set(saved, { ...ballots.get(saved)!, revision: '9', falsePositive: false });
+        return { kind: 'conflict', command };
+      }
       if (associationId === (pendingChange ? saved : statement(2).id)) {
         if (!interrupted) {
           interrupted = command.idempotencyKey;
@@ -291,11 +296,13 @@ const homonyms = { ...related, [conceptId(1)]: { type: 'skos:Concept', labels: {
 function AssessmentReading({
   args,
   pendingChange = false,
+  competing = false,
 }: {
   args: Parameters<typeof SubjectConceptTags>[0];
   pendingChange?: boolean;
+  competing?: boolean;
 }) {
-  const [transport] = useState(() => exampleTransport(pendingChange));
+  const [transport] = useState(() => exampleTransport(pendingChange, competing));
   return (
     <PatternStory visitor="Signed In">
       <main className="mx-auto max-w-3xl space-y-4 p-4">
@@ -462,6 +469,27 @@ export const InterruptedPendingChange: Story = {
     await expect(await canvas.findByText(m.subject_classification_assessment_uncertain())).toBeVisible();
     await expect(canvas.getByText(m.own_classifications_snapshot_pending())).toBeVisible();
     await expect(canvas.queryByText(m.subject_classification_assessment_pending())).toBeNull();
+  },
+};
+
+export const CompareChangedBallot: Story = {
+  render: (args) => <AssessmentReading args={args} competing />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getAllByRole('button', { name: /Time loop/ })[1]!);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
+    await expect(
+      await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }),
+    ).toBeChecked();
+    await expect(canvas.getByText(m.subject_classification_assessment_conflict())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
+      m.subject_classification_assessment_no_flag(),
+    );
+    await expect(canvasElement.querySelector('[data-assessment="draft"]')).toHaveTextContent(
+      m.subject_classification_assessment_own_lie(),
+    );
   },
 };
 

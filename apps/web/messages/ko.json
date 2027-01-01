@@ -21864,7 +21864,7 @@
   "subject_classification_assessment_changes": "변경 내역",
   "subject_classification_assessment_community_unavailable": "커뮤니티 평가를 불러올 수 없습니다.",
   "subject_classification_assessment_confirm": "철회 확인",
-  "subject_classification_assessment_conflict": "이 투표가 다른 곳에서 바뀌었습니다. 다시 편집하기 전에 새로 고치세요.",
+  "subject_classification_assessment_conflict": "다른 곳에서 투표 내용이 바뀌었습니다. 변경 사항이 저장되지 않았습니다.",
   "subject_classification_assessment_denied": "이 연결은 평가할 수 없습니다.",
   "subject_classification_assessment_discard": "변경 사항 취소",
   "subject_classification_assessment_done": "태그 목록으로",

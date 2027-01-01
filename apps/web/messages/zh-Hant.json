@@ -21864,7 +21864,7 @@
   "subject_classification_assessment_changes": "變更",
   "subject_classification_assessment_community_unavailable": "社群評估暫時無法使用。",
   "subject_classification_assessment_confirm": "確認撤回",
-  "subject_classification_assessment_conflict": "這項投票已在別處更改。重新載入後再編輯。",
+  "subject_classification_assessment_conflict": "這項投票已在別處更改。本次變更未儲存。",
   "subject_classification_assessment_denied": "這項關聯無法評估。",
   "subject_classification_assessment_discard": "捨棄變更",
   "subject_classification_assessment_done": "返回標籤列表",
