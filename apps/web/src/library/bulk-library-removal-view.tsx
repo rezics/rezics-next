@@ -130,6 +130,14 @@ function BulkLibraryRemovalReview({
           <SelectionReviewList items={review.targets} labelledBy={m.library_selection_heading()} />
         </>
       ) : null}
+      {review.phase === 'stale' ? (
+        <div role="alert" className="space-y-2">
+          <p>{m.library_bulk_entry_remove_review_required()}</p>
+          <Button className="ui-control" variant="outline" onClick={() => window.location.reload()}>
+            {m.library_archive_entry_results_refresh()}
+          </Button>
+        </div>
+      ) : null}
       {review.phase === 'previewing' ? <p role="status">{m.library_bulk_entry_remove_previewing()}</p> : null}
       {review.phase === 'preview-uncertain' ? (
         <>

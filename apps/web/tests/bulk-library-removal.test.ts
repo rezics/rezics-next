@@ -90,6 +90,10 @@ test('previews the exact loaded subjects and binds review to revision and incarn
   });
   if (!captured.ok) throw new Error('Expected an explicit native preview');
   expect(JSON.parse(captured.body)).toEqual(captured.request);
+  expect(JSON.parse(captured.versions)).toEqual([
+    [id(1), 1, 'incarnation-1'],
+    [id(2), 1, 'incarnation-2'],
+  ]);
   expect(bulkLibraryRemovalReviewMatches(captured.signature, loaded, 'en', 'en', true)).toBe(true);
   expect(bulkLibraryRemovalReviewMatches(captured.signature, [entry(1, 2), loaded[1]!], 'en', 'en', true)).toBe(false);
   expect(
