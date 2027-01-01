@@ -18,6 +18,20 @@ population for each block. Keep normal Auth, publication, rate limits and backgr
 for the two serving indexes and public reaction counts to be ready. Never point a local proxy at a shared
 deployment. Compare identical inputs in both orders following the [decision sequence](../../docs/development/performance/product-serving.md#decision-sequence).
 
+### Arrival accounting
+
+Keep all seven scheduled families, including those without completions. For
+[public](public-reads.js) and [mixed](mixed-api.md) reads, separate dispatch
+delay from service time. Count transport timeouts, HTTP 408 and 504, and Kernel
+503 `deadline_exceeded` as timed-out failures. Report overload and unknown
+unavailability separately.
+
+Compare issued and missed originals, timeouts and service tails on matching arms
+with [window_service.py](../../docs/development/performance/models/window_service.py).
+Charge a missing First, Next or destination Detail to the original Search.
+A dropped k6 iteration prevents reconstructing the exact due slots from dispatch
+order. Retain missing counts and withhold timing qualification for that window.
+
 ### Native diagnostic
 
 The opt-in [Kernel test](../../services/kernel/test/performance/product-block.test.ts) prepares an isolated

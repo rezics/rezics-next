@@ -4,9 +4,9 @@ Follow the [inventory](../../capabilities/catalogue/book-discovery.md#capability
 [delivery checks](../../capabilities/catalogue/book-discovery.md#delivery-and-acceptance) and
 [Zone admission](../../capabilities/zones/README.md#public-exposure-boundary). Keep saved configurations usable.
 
-Open the illustrated Edition on page two, then its same-title paperback. Back must restore the filter,
-row and focus. After withdrawal, check the [shared return sample](profile-return.md#shared-return-sample).
-On a direct return without a history hint focus the surviving section. Check links, shortcuts and the next page.
+Open the illustrated Edition on page two, then its same-title paperback. Back restores filters,
+row and focus. After withdrawal, use the [shared sample](../../../apps/web/tests/native/README.md#shared-return-sample).
+Without a history hint focus the section. Check links, shortcuts and the next page.
 
 Compare the [native case](../../../services/kernel/test/zones/book-page.test.ts) and
 [synthetic preview](../../../apps/web/src/stories/zones/source-previews/zones-candidate-book.stories.tsx).
