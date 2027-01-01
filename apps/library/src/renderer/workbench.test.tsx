@@ -71,6 +71,7 @@ test('players review a pinned GitHub release before installation, manage setting
     });
     const previewGitHubExtension = mock(async (_url: string, _hash?: string) => preview);
     const api: ComponentProps<typeof WorkbenchExtensions>['api'] = {
+      onExtensionActivityChanged: () => () => {},
       listExtensionActivity: async () => [],
       copyExtensionDiagnostic: async () => {},
       clearExtensionActivity: async () => {},
@@ -130,6 +131,7 @@ test('offline local review is discarded if extensions change while the file pick
       throw new Error('Unexpected extension operation.');
     };
     const api: ComponentProps<typeof WorkbenchExtensions>['api'] = {
+      onExtensionActivityChanged: () => () => {},
       listExtensionActivity: async () => [],
       copyExtensionDiagnostic: async () => {},
       clearExtensionActivity: async () => {},

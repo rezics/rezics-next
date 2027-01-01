@@ -27,7 +27,6 @@ import {
   Link2,
   List,
   Pencil,
-  RotateCw,
   Trash2,
 } from 'lucide-react';
 import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -143,6 +142,7 @@ export function ResourceDetail(props: DetailProps) {
       [scope, resourceId, api, revision, selected.revision, selected.targetId],
     ),
   );
+  const [changed, setChanged] = useState(false);
   const data = entry?.item;
   const links = entry?.preview?.status === 'targets' ? entry.preview.linked : [];
   const unavailable = !pending && (!!error || !data);
@@ -157,23 +157,16 @@ export function ResourceDetail(props: DetailProps) {
         <Button size="sm" variant="ghost" onClick={back}>
           <ArrowLeft /> Back
         </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Refresh resource"
-          title="Refresh resource"
-          disabled={pending}
-          onClick={reload}
-        >
-          <RotateCw />
-        </Button>
       </div>
+      {changed && data && !pending && !error && (
+        <p role="status">The destination changed. Check the new details before opening it.</p>
+      )}
       {pending ? (
         <Pending>Opening resource…</Pending>
       ) : error ? (
         <Failure error={error} retry={reload} />
       ) : !data ? (
-        <p role="alert">Resource unavailable. Check your account or ask the owner for access.</p>
+        <Failure error="Resource unavailable. Check your account or ask the owner for access." retry={reload} />
       ) : stale || removed ? (
         <div className="stack">
           <p role="alert">
@@ -190,7 +183,16 @@ export function ResourceDetail(props: DetailProps) {
           </Button>
         </div>
       ) : (
-        <ResourceContent {...props} resource={data} links={links} recheck={reload} />
+        <ResourceContent
+          {...props}
+          resource={data}
+          links={links}
+          recheck={reload}
+          destinationChanged={() => {
+            setChanged(true);
+            reload();
+          }}
+        />
       )}
     </article>
   );
@@ -207,6 +209,7 @@ function ResourceContent({
   renderActions,
   openRelated,
   recheck,
+  destinationChanged,
   offer,
   copies,
   chooseCopy,
@@ -215,6 +218,7 @@ function ResourceContent({
   resource: LibraryResource;
   links: readonly string[];
   recheck: () => void;
+  destinationChanged: () => void;
 }) {
   const { scope, resourceId, targetId, revision } = selected;
   const [link, setLink] = useState<{ ref: LibraryRef; name: string }>();
@@ -315,7 +319,13 @@ function ResourceContent({
             </div>
           )}
           {target.kind === 'repository' && target.url && (
-            <SourcePage api={api} source="repository" destination={destination} address={target.url} />
+            <SourcePage
+              api={api}
+              changed={destinationChanged}
+              source="repository"
+              destination={destination}
+              address={target.url}
+            />
           )}
           <DeviceTarget
             key={target.id}
@@ -378,7 +388,13 @@ function ResourceContent({
         </ul>
       )}
       {resource.subjectId && (
-        <SourcePage api={api} source="catalogue" destination={destination} address={resource.subjectId} />
+        <SourcePage
+          api={api}
+          changed={destinationChanged}
+          source="catalogue"
+          destination={destination}
+          address={resource.subjectId}
+        />
       )}
       {link && (
         <CopyLink
@@ -464,12 +480,14 @@ function RepositoryUsage({
 
 function SourcePage({
   api,
+  changed,
   source,
   destination,
   address,
 }: {
   api: LibraryDesktopApi;
   source: LibrarySourcePage;
+  changed(): void;
   destination: LibraryRef;
   address: string;
 }) {
@@ -478,7 +496,7 @@ function SourcePage({
   function open() {
     void action.run(async () => {
       const result = await api.page(destination, source);
-      if (result.status === 'changed') throw new Error('The destination changed. Refresh the resource first.');
+      if (result.status === 'changed') changed();
       if (result.status === 'unavailable') throw new Error('Check access and try again.');
     });
   }

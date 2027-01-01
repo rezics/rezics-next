@@ -310,6 +310,7 @@ export type DesktopApi = GameServerApi &
     onInstalledChanged(listener: (archivedInstanceIds?: readonly string[]) => void): () => void;
     onSaveHistoryChanged(listener: (instanceId: string) => void): () => void;
     onModFolderChanged(listener: (instanceId: string) => void): () => void;
+    onExtensionActivityChanged(listener: () => void): () => void;
     onExtensionsChanged(listener: () => void): () => void;
     onFootprintRecordingChanged(listener: () => void): () => void;
   };
@@ -332,6 +333,7 @@ export type DesktopRpc = Omit<
   | 'onInstalledChanged'
   | 'onSaveHistoryChanged'
   | 'onModFolderChanged'
+  | 'onExtensionActivityChanged'
   | 'onExtensionsChanged'
   | 'onFootprintRecordingChanged'
 >;
@@ -354,5 +356,6 @@ export const releaseActivationChannel = 'rezics-library:release-activation';
 export const installedChangedChannel = 'rezics-library:installed-changed';
 export const saveHistoryChangedChannel = 'rezics-library:save-history-changed';
 export const modFolderChangedChannel = 'rezics-library:mod-folder-changed';
+export const extensionActivityChannel = 'rezics-library:extension-activity';
 export const extensionsChangedChannel = 'rezics-library:extensions-changed';
 export const footprintRecordingChangedChannel = 'rezics-library:footprint-recording-changed';

@@ -38,6 +38,7 @@ function fixture() {
   let current = remote;
   let changed: (() => void) | undefined;
   const api = {
+    onExtensionActivityChanged: () => () => {},
     listExtensionActivity: async () => [],
     copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {},

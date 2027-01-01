@@ -286,7 +286,7 @@ of the local folder.
 The desktop authorizes each transfer in Main and checks the account, current installation binding and
 reviewed generation list for that save scope. A changed list requires a new review. Concurrent children
 of the same generation remain separate. Tasks reports transfer progress and cancellation. After an
-interruption or lost response, refresh and review the same copy again. A completed upload may already
+interruption or lost response, check the updated list and review the same copy again. A completed upload may already
 be visible. Retry an upload from the unchanged local snapshot to resume the matching reservation. If
 the local snapshot was lost, discard the incomplete reservation and use a completed generation.
 

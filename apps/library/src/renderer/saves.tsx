@@ -249,6 +249,10 @@ export function Saves({
       }),
     [api, instanceId, refresh],
   );
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [refresh]);
   const action = useAction();
   useLoadingFeedback(deleting !== undefined && action.pending, 'cover');
   const backupState = automatic.status?.state;
@@ -393,9 +397,6 @@ export function Saves({
             }
           >
             {t('Import backup', '导入备份', '匯入備份')}
-          </Button>
-          <Button variant="ghost" disabled={history.pending || (minecraft && worlds.pending)} onClick={refresh}>
-            {t('Refresh', '刷新', '重新整理')}
           </Button>
         </div>
       </div>
@@ -614,9 +615,9 @@ export function Saves({
                   ) : history.error ? (
                     <p>
                       {t(
-                        'Refresh save history to check the backup of your previous saves.',
-                        '请刷新存档历史，检查先前的存档备份。',
-                        '請重新整理存檔歷史，檢查先前的存檔備份。',
+                        'Retry loading save history to check the backup of your previous saves.',
+                        '请重试加载存档历史，检查先前的存档备份。',
+                        '請重試載入存檔歷史，檢查先前的存檔備份。',
                       )}
                     </p>
                   ) : recovery ? (

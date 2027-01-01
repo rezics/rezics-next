@@ -5,12 +5,16 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { useState } from 'react';
+import type { DesktopApi } from '../shared/desktop';
+import { useState, useEffect } from 'react';
 import { Failure, Pending, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 
 type Props = {
-  api: Pick<WorkbenchDesktopApi, 'listExtensionActivity' | 'clearExtensionActivity' | 'copyExtensionDiagnostic'>;
+  api: Pick<
+    DesktopApi,
+    'listExtensionActivity' | 'clearExtensionActivity' | 'copyExtensionDiagnostic' | 'onExtensionActivityChanged'
+  >;
 };
 
 const actions: Record<ExtensionActivity['action'], string> = {
@@ -101,7 +105,8 @@ function Diagnostic({
 }
 
 function History({ api }: Props) {
-  const { data, error, reload, pending, accept } = useRemote(api.listExtensionActivity);
+  const { data, error, reload, pending } = useRemote(api.listExtensionActivity);
+  useEffect(() => api.onExtensionActivityChanged(reload), [api, reload]);
   const [query, search] = useState('');
   const [issues, filter] = useState(false);
   const term = query.toLowerCase().trim();
@@ -136,9 +141,6 @@ function History({ api }: Props) {
             </label>
           </>
         )}
-        <Button size="sm" variant="outline" disabled={pending} onClick={reload}>
-          Refresh activity
-        </Button>
         <ConfirmAction
           label="Clear history"
           title="Clear local extension history?"
@@ -147,14 +149,13 @@ function History({ api }: Props) {
           destructive
           confirm={async () => {
             await api.clearExtensionActivity();
-            accept([]);
             filter(false);
             search('');
           }}
         />
       </div>
       {pending && <Pending>Reading activity…</Pending>}
-      <Failure error={error} />
+      <Failure error={error} retry={reload} />
       {data?.length === 0 && !error && <p role="status">No extension activity yet.</p>}
       {!!data?.length && !rows.length && <p role="status">No actions match these filters.</p>}
       {rows.length > 0 && (
@@ -169,7 +170,7 @@ function History({ api }: Props) {
               </span>
             );
             return (
-              <li className="min-w-0 py-2 text-sm" key={[at, action, target, outcome, index].join('-')}>
+              <li className="min-w-0 py-2 text-sm" key={[at, action, target, outcome, rows.length - index].join('-')}>
                 {outcome === 'completed' ? (
                   title
                 ) : (

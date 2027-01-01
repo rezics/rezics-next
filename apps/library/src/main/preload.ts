@@ -3,6 +3,7 @@ import type { DesktopApi, DesktopRpc, RpcResult } from '../shared/desktop';
 import { desktopCommands } from '../shared/desktop-commands';
 import {
   automaticBackupChannel,
+  extensionActivityChannel,
   extensionsChangedChannel,
   footprintRecordingChangedChannel,
   installedChangedChannel,
@@ -133,6 +134,11 @@ const api: DesktopApi = {
     const receive = (_event: Electron.IpcRendererEvent, instanceId: string) => listener(instanceId);
     ipcRenderer.on(modFolderChangedChannel, receive);
     return () => ipcRenderer.removeListener(modFolderChangedChannel, receive);
+  },
+  onExtensionActivityChanged(listener) {
+    const receive = () => listener();
+    ipcRenderer.on(extensionActivityChannel, receive);
+    return () => ipcRenderer.removeListener(extensionActivityChannel, receive);
   },
   onExtensionsChanged(listener) {
     const receive = () => listener();
