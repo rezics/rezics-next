@@ -255,7 +255,7 @@ export class GameDownloads {
           .run(key, randomUUID(), JSON.stringify(entry)),
       );
       try {
-        await downloadGame(path, info, review.artifact, fetcher, signal, report);
+        await downloadGame(path, info, review.artifact, fetcher, signal, report, control?.receiveBytes);
         return await stage(path);
       } finally {
         // A successful move consumes the partial. Retain any other nonempty file for a fresh review.

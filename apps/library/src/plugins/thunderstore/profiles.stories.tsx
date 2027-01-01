@@ -1,3 +1,4 @@
+import { defaultTransfers } from '../../shared/task-hub';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LibraryApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
@@ -42,6 +43,7 @@ export const ResumeFromTasks: Story = {
   beforeEach: withDesktop('mod-profiles', () => ({
     readTasks: async () => ({
       revision: 1,
+      transfers: defaultTransfers,
       gameDownloadsRevision: 0,
       persistent: true,
       tasks: [

@@ -1,3 +1,5 @@
+import { GameTransferSettings, GameTransferDetails } from './game-transfer-settings';
+import { useGameText } from './game-text';
 import { formatSize } from './file-size';
 import type { Instance } from '@rezics/launcher-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -32,7 +34,8 @@ const states: Record<TaskState, string> = {
 
 function taskState({ kind, state, livePhase }: LocalTask) {
   if (kind === 'game-install' || kind === 'game-repair') {
-    if (state === 'running' && livePhase) return livePhase === 'verifying' ? 'Verifying' : 'Downloading';
+    if (state === 'running' && livePhase)
+      return livePhase === 'staging' ? 'Writing files' : livePhase === 'verifying' ? 'Verifying' : 'Downloading';
     if (state === 'cancelling') return 'Pausing';
     if (state === 'cancelled') return 'Stopped';
   }
@@ -116,6 +119,7 @@ type Destinations = {
 
 function TaskRow({
   task,
+  allowed,
   tasks,
   api,
   instances,
@@ -125,9 +129,11 @@ function TaskRow({
   openCatalogue,
 }: Destinations & {
   task: LocalTask;
+  allowed: boolean;
   tasks: LocalTask[];
 }) {
   const action = useAction();
+  const t = useGameText();
   const instance = instances.find((item) => item.id === task.instanceId);
   const active = activeTask(task);
   const save = task.kind === 'backup' || task.kind === 'restore';
@@ -177,6 +183,7 @@ function TaskRow({
           </span>
         </Progress>
       )}
+      {game && <GameTransferDetails task={task} allowed={allowed} />}
       {review && (
         <p className="muted">
           {task.state === 'interrupted' && 'REZICS Library closed before recording the result. '}
@@ -194,6 +201,24 @@ function TaskRow({
         </p>
       )}
       <div className="actions">
+        {game &&
+          task.state === 'queued' &&
+          tasks.find((item) => item.state === 'queued' && (item.kind === 'game-install' || item.kind === 'game-repair'))
+            ?.id !== task.id && (
+            <Button
+              size="sm"
+              disabled={action.pending}
+              aria-label={t('Download next', '优先下载', '優先下載') + ' · ' + (target ?? task.id)}
+              onClick={() =>
+                void action.run(async () => {
+                  await api.prioritizeGameDownload(task.id);
+                  restoreTaskFocus();
+                })
+              }
+            >
+              {t('Download next', '优先下载', '優先下載')}
+            </Button>
+          )}
         {(task.state === 'queued' || task.state === 'running') && (
           <Button
             size="sm"
@@ -297,7 +322,13 @@ export function TaskHubPanel({
         <h2>{label}</h2>
         <ul className="grid gap-2">
           {entries.map((task) => (
-            <TaskRow key={task.id} task={task} tasks={tasks} {...destinations} />
+            <TaskRow
+              allowed={hub.snapshot?.transfers.allowed ?? true}
+              key={task.id}
+              task={task}
+              tasks={tasks}
+              {...destinations}
+            />
           ))}
         </ul>
       </section>
@@ -310,6 +341,7 @@ export function TaskHubPanel({
       {hub.snapshot && !hub.snapshot.persistent && (
         <Failure error="Could not save task history. New activity is available only until REZICS Library closes." />
       )}
+      {hub.snapshot && <GameTransferSettings api={destinations.api} status={hub.snapshot.transfers} />}
       {group('In progress', running)}
       <GameDownloads api={destinations.api} downloads={downloads} openGame={destinations.openGame} />
       <ManualModJobs

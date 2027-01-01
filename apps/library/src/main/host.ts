@@ -95,14 +95,16 @@ export async function createLibraryHost({
       preferences,
       onOverlayPreferences,
     );
+    const tasks = new TaskHub(dataDir);
     const disconnect = core.subscribe((session) => {
+      tasks.setPlaying(!!session);
       links.setSession(session);
       overlay.setSession(session);
     });
     let imports = Promise.resolve();
     const preparationStarts = new Set<Promise<unknown>>();
     let quitPending = false;
-    const tasks = new TaskHub(dataDir);
+
     const stopAutomation =
       automation &&
       (await listenForAutomation(dataDir, automate).catch(async (error: unknown) => {

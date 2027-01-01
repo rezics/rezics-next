@@ -337,6 +337,8 @@ export function createDesktopRpc(
     openGameAtlas: (id, version) => core.openGameAtlas(text(id), reviewRevision(version, 'Atlas link')),
     discoverGameAtlases: (id, expected) =>
       core.discoverGameAtlases(text(id), expected === null ? null : text(expected, 36)),
+    setGameTransferPlan: async (plan) => tasks.setGameTransferPlan(plan),
+    prioritizeGameDownload: async (id) => tasks.prioritizeGameDownload(text(id, 36)),
     readTasks: async () => tasks.snapshot(),
     cancelTask: async (id) => tasks.cancel(text(id, 36)),
     dismissTask: async (id) => tasks.dismiss(text(id, 36)),
@@ -420,8 +422,11 @@ export function createDesktopRpc(
     async installOpenSourceRelease(review, attempt) {
       const fields = record(review);
       const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
-      const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
+      const instance = await packageInstalls.runWithResult(
+        text(attempt, 64),
+        (control) =>
         metrics.transfer(ref, control, (observed) => core.installOpenSourceRelease(ref, observed)),
+        { kind: 'game-install', release: ref },
       );
       if (instance) publishInstalled();
       return instance;
@@ -433,10 +438,13 @@ export function createDesktopRpc(
     async installReleaseActivation(activation, revision, attempt) {
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       const pinned = reviewRevision(revision, 'open-source release');
-      const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
+      const instance = await packageInstalls.runWithResult(
+        text(attempt, 64),
+        (control) =>
         metrics.transfer(activation, control, (observed) =>
           core.installReleaseActivation(activation, pinned, observed),
         ),
+        { kind: 'game-install', release: activation },
       );
       if (instance) publishInstalled();
       return instance;

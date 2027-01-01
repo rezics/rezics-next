@@ -36,6 +36,7 @@ test('published originals offer stable builds separately, respecting pin, test o
     requires: [],
   }));
   let paused = false;
+  let promoted = false;
   const fetcher = (async (input: URL) => {
     const part = input.pathname.split('/').at(-1);
     if (part === packageId)
@@ -44,7 +45,7 @@ test('published originals offer stable builds separately, respecting pin, test o
     if (part === 'stable' || part === 'test')
       return Response.json({
         packageId,
-        releaseId: part === 'stable' ? 'release-2' : 'release-3',
+        releaseId: part === 'stable' && !promoted ? 'release-2' : 'release-3',
         channel: part,
         paused,
         rollout: 100,
@@ -69,6 +70,10 @@ test('published originals offer stable builds separately, respecting pin, test o
   expect((await games.readInstalledRelease(id)).recommendation?.releaseId).toBe('release-3');
   paused = true;
   expect((await games.readInstalledRelease(id)).recommendation).toBeUndefined();
+  paused = false;
+  promoted = true;
+  await games.setChannel(id, 'stable');
+  expect((await games.readInstalledRelease(id)).recommendation?.releaseId).toBe('release-3');
   await games.setChannel(id, 'pinned');
   expect((await games.readInstalledRelease(id)).recommendation).toBeUndefined();
   expect((await instances.list())[0]?.openSource?.releaseId).toBe('release-1');

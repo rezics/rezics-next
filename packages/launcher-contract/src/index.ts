@@ -523,6 +523,8 @@ export type PackageInstallProgress =
       sourceOrigin?: string;
     };
 export type PackageInstallControl = {
+  /** Host backpressure for bytes from game download responses, before writing or comparing them. */
+  receiveBytes?: (bytes: number) => Promise<void>;
   signal?: AbortSignal;
   beginCommit?: () => void;
   report?: (progress: PackageInstallProgress) => void;

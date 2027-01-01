@@ -1,3 +1,4 @@
+import { defaultTransfers } from '../../shared/task-hub';
 import type { OpenSourceDownload, OpenSourceReleaseReview } from '@rezics/launcher-contract';
 import type { DesktopApi } from '../../shared/desktop';
 import type { TaskSnapshot } from '../../shared/task-hub';
@@ -36,7 +37,7 @@ export function voyageReview(bytes: number, saved = voyage): OpenSourceReleaseRe
   };
 }
 
-export function interruptedGames(): Partial<DesktopApi> {
+export function interruptedGames(queued = false): Partial<DesktopApi> {
   let downloads: OpenSourceDownload[] = [
     { ...voyage },
     {
@@ -64,7 +65,38 @@ export function interruptedGames(): Partial<DesktopApi> {
       bytes: gigabyte / 2,
     },
   ];
-  const hub: TaskSnapshot = { revision: 0, gameDownloadsRevision: 0, persistent: true, tasks: [] };
+  const hub: TaskSnapshot = {
+    revision: 0,
+    transfers: defaultTransfers,
+    gameDownloadsRevision: 0,
+    persistent: true,
+    tasks: [],
+  };
+  if (queued) {
+    downloads = [];
+    hub.transfers = {
+      ...defaultTransfers,
+      playing: true,
+      limitKiB: 1024,
+      plan: { parallel: 1, limitKiB: 4000, playingKiB: 1024, fromHour: 0, untilHour: 0 },
+    };
+    hub.tasks = ['Voyage to the Outer Islands · 1.4.2', 'Harbor Pilot · 2.0', 'Night Train · 83 MiB patch'].map(
+      (liveTitle, index) => ({
+        id: String(index),
+        liveTitle,
+        kind: 'game-install',
+        state: index ? 'queued' : 'running',
+        updatedAt: Date.now(),
+        ...(!index && {
+          networkBytes: 3 * gigabyte,
+          bytesPerSecond: 1024 ** 2,
+          etaSeconds: 11400,
+          progress: { completed: 7 * gigabyte, total: 18 * gigabyte },
+          livePhase: 'downloading' as const,
+        }),
+      }),
+    );
+  }
   let tasks: Parameters<DesktopApi['onTasksChanged']>[0] | undefined;
   let progress: Parameters<DesktopApi['onPackageInstallProgress']>[0] | undefined;
   const active = new Map<string, { key: string; stop: () => void }>();
@@ -108,6 +140,20 @@ export function interruptedGames(): Partial<DesktopApi> {
   }
 
   return {
+    async setGameTransferPlan(plan) {
+      hub.transfers = { ...hub.transfers, plan, limitKiB: plan.playingKiB || plan.limitKiB };
+      const running = hub.tasks.find((item) => item.state === 'running');
+      if (running && hub.transfers.limitKiB) {
+        running.bytesPerSecond = hub.transfers.limitKiB * 1024;
+        running.etaSeconds = Math.ceil((11 * gigabyte) / running.bytesPerSecond);
+      }
+      publish();
+    },
+    async prioritizeGameDownload(id) {
+      const index = hub.tasks.findIndex((task) => task.id === id);
+      hub.tasks.splice(1, 0, ...hub.tasks.splice(index, 1));
+      publish();
+    },
     readTasks: async () => structuredClone(hub),
     onTasksChanged(listener) {
       tasks = listener;

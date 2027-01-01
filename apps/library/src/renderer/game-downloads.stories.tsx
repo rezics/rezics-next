@@ -12,6 +12,14 @@ const meta = {
 } satisfies Meta<typeof LibraryApp>;
 export default meta;
 
+export const QueuedGames: StoryObj<typeof meta> = {
+  beforeEach: withDesktop('returning', () => interruptedGames(true)),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /Task Hub/ }));
+    await expect(await canvas.findByRole('button', { name: /Download next.*Night Train/ })).toBeVisible();
+  },
+};
+
 export const PausedGames: StoryObj<typeof meta> = {
   beforeEach: withDesktop('returning', interruptedGames),
   play: async ({ canvas, userEvent }) => {

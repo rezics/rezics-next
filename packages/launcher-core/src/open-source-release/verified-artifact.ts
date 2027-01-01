@@ -156,8 +156,14 @@ export class OpenSourceGames {
         .digest()
         .readUInt32BE(0) % 100;
     const eligible = !target.paused && bucket < target.rollout;
-    const releaseId = eligible ? target.releaseId : target.previousReleaseId;
-    return releaseId ? { releaseId, notes: eligible ? target.compatibilityNotes : '' } : undefined;
+    if (eligible) {
+      const current = await this.catalog
+        .exact({ packageId, releaseId: target.releaseId }, signal)
+        .catch(catalogueNotFound);
+      if (current && 'artifacts' in current && hostBuild(current.artifacts))
+        return { releaseId: target.releaseId, notes: target.compatibilityNotes };
+    }
+    return { releaseId: target.previousReleaseId, notes: '', withheld: target.releaseId };
   }
 
   private async replacementPage(
@@ -183,7 +189,8 @@ export class OpenSourceGames {
           : [],
       ),
     );
-    if (offer && offer.releaseId !== releaseId) ids.add(offer.releaseId);
+    if (offer && 'withheld' in offer && offer.withheld) ids.delete(offer.withheld);
+    if (offer?.releaseId && offer.releaseId !== releaseId) ids.add(offer.releaseId);
     const items: OpenSourceReplacement[] = [];
     const replacements = { items, nextCursor: page.nextCursor };
     if (!ids.size) return { replacements };
@@ -201,7 +208,9 @@ export class OpenSourceGames {
       for (const release of releases) {
         if (!release || !('artifacts' in release)) continue;
         const build = hostBuild(release.artifacts);
-        const lane = release.channel ?? 'stable';
+        // A promoted test build keeps its immutable publication label. The channel pointer
+        // governs update recommendations; the exact installation review still shows the original label.
+        const lane = offer?.releaseId === release.id && channel !== 'pinned' ? channel : (release.channel ?? 'stable');
         if (!build || build.sha256 === artifact.sha256 || (lane !== 'stable' && lane !== channel)) continue;
         const entry: OpenSourceReplacement = {
           id: release.id,
@@ -217,7 +226,9 @@ export class OpenSourceGames {
       }
     }
     const recommendation =
-      offer && items.find((item) => item.id === offer.releaseId && item.channel === channel) ? offer : undefined;
+      offer?.releaseId && items.find((item) => item.id === offer.releaseId && item.channel === channel)
+        ? { releaseId: offer.releaseId, notes: offer.notes }
+        : undefined;
     return { replacements, recommendation };
   }
 
