@@ -98,14 +98,15 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
         ? phase === 'idle' || (phase === 'next-edit' && !refreshing)
         : pending.target === 'edit'
           ? phase === 'idle' || (phase === 'stale' && !refreshing)
-          : ['review', 'acknowledged', 'uncertain', 'stale', 'rejected'].includes(phase);
+          : !refreshing && ['idle', 'review', 'acknowledged', 'uncertain', 'stale', 'rejected'].includes(phase);
     if (!ready) return;
     focusRequest.current = null;
     const stillHere =
       document.activeElement === pending.origin ||
       (!pending.origin?.isConnected && document.activeElement === document.body);
     if (stillHere) {
-      if (pending.target === 'feedback' || phase === 'stale' || phase === 'next-edit') feedback.current?.focus();
+      if ((pending.target === 'feedback' && phase !== 'idle') || phase === 'stale' || phase === 'next-edit')
+        feedback.current?.focus();
       else if (pending.target === 'next-edit') saved.current?.focus();
       else title.current?.focus();
     }
@@ -225,7 +226,9 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
               </p>
             ) : null}
             {state.phase === 'uncertain' ? <p role="alert">{m.studio_root_append_replay_help({}, options)}</p> : null}
-            {state.phase === 'stale' ? <p role="alert">{m.studio_root_append_stale_help({}, options)}</p> : null}
+            {state.phase === 'stale' && !refreshing ? (
+              <p role="alert">{m.studio_root_append_stale_help({}, options)}</p>
+            ) : null}
             {state.phase === 'acknowledged' ? (
               <p role="status">
                 <RevisionReference
@@ -261,11 +264,16 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
                 </Button>
               ) : null}
               {state.phase === 'review' ? (
-                <Button className="ui-control" type="button" variant="outline" onClick={() => focusAfter(visit.cancelReview, 'edit')}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  onClick={() => focusAfter(visit.cancelReview, 'edit')}
+                >
                   {m.studio_root_append_edit({}, options)}
                 </Button>
               ) : null}
-              {state.phase === 'stale' ? (
+              {state.phase === 'stale' && !refreshing ? (
                 <Button
                   className="ui-control"
                   type="button"

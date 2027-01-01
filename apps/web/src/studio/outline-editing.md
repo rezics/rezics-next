@@ -65,7 +65,7 @@ picker retain their existing owner, revision, body/digest and session admission;
 Review displays the saved body, timestamp, Post/revision/digest and editable chapter title. Preparing review freezes
 catalogue, expected head, a fresh route-bound occurrence, exact target/title, original key, CSRF and session intent.
 Editing retires review. Unknown results only replay that frozen command; stale results preserve selection and title
-for an explicit owner-head refresh followed by a new review and fresh occurrence/key. There is no automatic rebase,
+through one automatic owner read. A fresh review creates a new occurrence and key. There is no automatic rebase,
 resubmission or publication.
 
 The private CSRF/no-store BFF uses the installed `$appendRootChapter.post` and admits the closed HTTP200 receipt
@@ -112,9 +112,9 @@ The chapter picker reads only the deliberate selection through `post-document-po
 saved body, timestamp, revision and SHA-256. Insert review freezes the fresh route-bound occurrence, title and exact
 chapter target as well as the destination anchors. Unknown results replay the original command, sender and credential
 with native current authorization. A stale result preserves the original identities, titles and observation revisions
-but marks each anchor unconfirmed, even when owner refresh returns the same head. Explicit owner-head refresh,
-current-page observations and fresh review precede any new intent/key. Insert/update chapters additionally require
-an explicit reread of their original exact saved version; the latest chapter head is never substituted.
+but marks each anchor unconfirmed, even when the automatic owner read returns the same head. The selected
+chapter insertion reopens its exact version. A manuscript title edit reads its pin when selected. A reused Post
+can use a different draft, so its version remains a choice. Observe the current placement and review again.
 The private authenticated CSRF/no-store BFF validates the request union and calls the installed generated
 `$insertDraftPoint.post`, `$moveDraftPoint.post`, `$updateDraftPoint.post` or `$removeDraftPoint.post`. External
 receipts and pages retain HTTP validation; no Client declaration, complete-tree writer or native changes are needed.
@@ -161,7 +161,7 @@ replacing draft window and one replacing public window, each capped at 20 body-f
 and retry. Manual selection reads no complete tree and makes no per-row requests.
 The optional [outline comparison](release.md#compare-outlines) walks additional pages on request
 and hands back exact page addresses for selection.
-Select the draft chapter and explicitly read its exact saved bytes. Add review freezes both expected pointers,
+Selecting a draft chapter reads its exact saved bytes. Retry a failed read from the selection. Add review freezes both expected pointers,
 occurrence, target, public parent/before anchors and at most 15 explicitly included ancestor parts. The author
 observes each required draft ancestor and either includes its title or confirms the corresponding public part.
 Ancestor insertion anchors also come from the expected public snapshot. Newly included parts retain draft ancestry;
@@ -195,8 +195,8 @@ compare fields with a published snapshot and restore individual changes. Its
 Studio keeps the language visible even when the title stays fixed. It offers no per-field restore or
 translation switch here because this operation takes the draft language set together.
 
-A 412 retains choices but refresh invalidates every prior anchor observation and body review, even if pointers
-happen to match. A fresh intent needs reobserved anchors and an explicit exact-version read. Unknown results lock
+A 412 reloads the owner and snapshots once. Prior choices remain for comparison. Every anchor and body needs
+fresh review, even if the pointers match. Reselecting a chapter reopens its exact version. Unknown results lock
 the original key, operands, CSRF and session/locale binding for replay after later heads. Current native catalogue
 eligibility and any required Post consent remain authoritative. A refused manuscript review directs the
 author to check the Book opening and chapter availability before refreshing.

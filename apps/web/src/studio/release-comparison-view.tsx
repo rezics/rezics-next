@@ -211,7 +211,10 @@ export function ReleaseComparisonView({
         await audit.verify(signal);
         await visit.selectComparison(row, state.observation, signal);
       },
-      () => show(false),
+      () => {
+        show(false);
+        void visit.readVersion();
+      },
     );
   }
   const blocked = status === 'changed' || status === 'denied';

@@ -220,7 +220,6 @@ async function prepare(scenario: Scenario, locale: Locale): Promise<HostedDraftP
     visit.observe(id(26), 'before');
     await visit.review();
     if (scenario !== 'move-review') await visit.submit();
-    if (scenario === 'move-stale-recovery') await visit.refreshHead();
   } else {
     visit.observe(id(20), 'parent');
     visit.observe(id(21), 'before');

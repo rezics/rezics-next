@@ -381,7 +381,6 @@ test('stale recovery preserves choices but requires fresh anchor observation and
   const first = active(f).intent!.request;
   f.native.writeDraftPoint.mockImplementationOnce(async () => hostedFailure('stale', 'Changed'));
   await f.visit.submit();
-  await f.visit.refreshHead();
   expect(active(f)).toMatchObject({
     head: id(8),
     title: 'My chapter title',
@@ -392,8 +391,8 @@ test('stale recovery preserves choices but requires fresh anchor observation and
   expect(draftPointReady(active(f))).toBe(false);
   f.visit.observe(part.occurrenceId, 'parent');
   f.visit.observe(sibling.occurrenceId, 'before');
-  expect(draftPointReady(active(f))).toBe(false);
-  await f.visit.rereadVersion();
+  expect(draftPointReady(active(f))).toBe(true);
+  expect(f.readVersion).toHaveBeenCalledTimes(1);
   await f.visit.review();
   const next = active(f).intent!.request;
   expect(f.readVersion.mock.calls[0]![0].revision.exact).toEqual(f.selection.revision.exact);
@@ -627,7 +626,6 @@ test('stale move retains all choices even at the same head and requires each cur
   f.native.writeDraftPoint.mockImplementationOnce(async () => hostedFailure('stale', 'Changed'));
   f.native.readOwn.mockImplementationOnce(async () => ok(f.owner));
   await f.visit.submit();
-  await f.visit.refreshHead();
   expect(active(f)).toMatchObject({
     head: id(4),
     intent: null,

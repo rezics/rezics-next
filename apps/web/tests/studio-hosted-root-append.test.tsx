@@ -286,7 +286,7 @@ test('append review freezes exact replay; failed readback never resubmits and ne
   }
 });
 
-test('native stale head keeps choice and title, requires explicit refresh and new reviewed intent', async () => {
+test('native stale head keeps choice and title, reads once and requires new reviewed intent', async () => {
   const f = await fixture(),
     ui = await mount(f);
   f.native.appendRootChapter.mockImplementationOnce(async () => hostedFailure('stale', 'Head changed'));
@@ -296,9 +296,9 @@ test('native stale head keeps choice and title, requires explicit refresh and ne
     await ui.click('Review append');
     await ui.click('Append this saved chapter');
     const old = f.native.appendRootChapter.mock.calls[0]![0];
-    expect(f.native.readOwn).not.toHaveBeenCalled();
+    expect(f.native.readOwn).toHaveBeenCalledTimes(1);
     expect(queryByRole(ui.host, 'button', { name: 'Append this saved chapter' })).toBeNull();
-    await ui.click('Refresh current Book head');
+    expect(queryByRole(ui.host, 'button', { name: 'Refresh current Book head' })).toBeNull();
     expect(f.native.appendRootChapter).toHaveBeenCalledTimes(1);
     expect((getByRole(ui.host, 'textbox', { name: 'Chapter title' }) as HTMLInputElement).value).toBe(
       'Keep this chapter title',

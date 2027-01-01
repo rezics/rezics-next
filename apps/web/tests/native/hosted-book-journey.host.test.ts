@@ -3031,7 +3031,6 @@ nativeTest(
               exact: true,
             })
             .click();
-          await ownerPage.getByRole('button', { name: 'Reread this exact saved version', exact: true }).click();
           await ownerPage.getByText(revisedText, { exact: true }).waitFor({ state: 'visible' });
           await ownerPage.getByRole('button', { name: 'Top level', exact: true }).click();
           await ownerPage.getByRole('button', { name: 'Set public placement for the chapter', exact: true }).click();

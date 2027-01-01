@@ -312,8 +312,8 @@ export class HostedPublicationPointVisit {
         }
       : null;
   }
-  observeDraft = (occurrenceId: string) => {
-    if (this.state.kind !== 'active') return;
+  observeDraft = async (occurrenceId: string) => {
+    if (!this.current() || !this.canEdit() || this.state.kind !== 'active') return;
     const anchor = this.row(this.state.draft, occurrenceId);
     if (!anchor) return;
     this.edit((state) =>
@@ -332,6 +332,9 @@ export class HostedPublicationPointVisit {
             ].slice(-15),
           },
     );
+    if (anchor.item.kind === 'chapter' && this.state.kind === 'active' && this.state.chapter === anchor) {
+      await this.readVersion();
+    }
   };
   observePublic = (occurrenceId: string, role: 'parent' | 'before' | 'replacement' | 'ancestor') => {
     if (this.state.kind !== 'active') return;
@@ -615,11 +618,19 @@ export class HostedPublicationPointVisit {
       );
       if (!this.current(request)) return;
       if (!result.ok) {
-        this.update({
-          ...state,
-          phase: result.error.kind === 'uncertain' ? 'uncertain' : result.error.kind === 'stale' ? 'stale' : 'rejected',
-          error: result.error,
-        });
+        if (result.error.kind === 'stale') {
+          this.update({ ...state, phase: 'stale', intent: null, error: result.error });
+          if (this.current(request)) {
+            this.request = null;
+            await this.refresh();
+          }
+        } else {
+          this.update({
+            ...state,
+            phase: result.error.kind === 'uncertain' ? 'uncertain' : 'rejected',
+            error: result.error,
+          });
+        }
         return;
       }
       state.publication?.dispose();

@@ -43,7 +43,7 @@ Withheld slots remain present and unverifiable.
   comparison. An unchecked chapter may still have different translations.
 - **Review correction** and **Review addition** reopen the observed chapter in the
   [single-chapter workflow](outline-editing.md#review-and-publish-one-exact-chapter).
-  Reread the exact version, choose any required destination and review before confirming.
+  The exact version opens with the selection. Choose the destination and review before confirming.
   A correction keeps the published placement and title. Use whole-Book preparation for
   structural changes. Reader links require anonymous release admission and open the
   exact published occurrence in another tab. The reader checks access again.

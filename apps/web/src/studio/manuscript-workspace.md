@@ -689,7 +689,7 @@ link. Publication still requires your confirmation.
 
 For a single chapter, choose **Add a public chapter** or **Replace a public revision**.
 Find the placement in **Book outline**, using **Next outline page** as needed. Select it
-and choose **Reread this exact saved version**. A top-level addition starts at the end.
+to open that exact saved version. A top-level addition starts at the end.
 Choose another public position if needed. Review every parent part of a nested chapter.
 A correction requires the matching public placement and retains its title, part and position.
 

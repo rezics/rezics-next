@@ -138,7 +138,7 @@ function Window({
                             variant="outline"
                             disabled={locked}
                             aria-describedby={`${outlineId}-${item.occurrenceId}`}
-                            onClick={() => visit.observeDraft(item.occurrenceId)}
+                            onClick={() => void visit.observeDraft(item.occurrenceId)}
                           >
                             {item.kind === 'chapter'
                               ? m.studio_point_select_chapter({ title: item.title }, options)
@@ -456,17 +456,19 @@ export function HostedPublicationPointView({
                 )}
                 {chapter?.item.kind === 'chapter' ? (
                   <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
-                    <div className="studio-action-row">
-                      <Button
-                        className="ui-control"
-                        type="button"
-                        variant="outline"
-                        disabled={locked}
-                        onClick={() => void visit.readVersion()}
-                      >
-                        {m.studio_draft_point_reread({}, options)}
-                      </Button>
-                    </div>
+                    {!state.version && phase !== 'selecting' && (
+                      <div className="studio-action-row">
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={() => void visit.readVersion()}
+                        >
+                          {m.studio_draft_point_reread({}, options)}
+                        </Button>
+                      </div>
+                    )}
                     {state.version ? (
                       <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
                     ) : null}

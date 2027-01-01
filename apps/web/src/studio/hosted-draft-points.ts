@@ -308,7 +308,11 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
         return item.parentId === (choice.parent?.item.occurrenceId ?? null) ? { ...choice, before: anchor } : choice;
       return { ...choice, removal: anchor, kind: 'remove' };
     });
-    if (role === 'update' && this.state.kind === 'active' && this.canEdit()) this.setTitle(item.title);
+    if (role === 'update' && this.state.kind === 'active' && this.canEdit()) {
+      this.setTitle(item.title);
+      // A manuscript has one pinned version. Posts can also use a separately chosen draft.
+      if (item.kind === 'chapter' && 'documentId' in item.target) return this.readUpdateVersion();
+    }
   };
 
   admitsPost = (postId: string) =>
@@ -464,6 +468,11 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
       if (this.request === request) this.request = null;
     }
   };
+
+  protected override resumeSelection() {
+    if (this.state.kind === 'active' && this.state.choice.kind === 'chapter' && this.state.selection)
+      return this.rereadVersion();
+  }
 
   /** Reread the original exact revision through the Post owner; never reopen its latest head. */
   rereadVersion = async () => {
