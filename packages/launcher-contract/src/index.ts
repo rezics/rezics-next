@@ -433,10 +433,11 @@ export type CatalogPackage = {
 export type ReleaseRef = { packageId: string; releaseId: string };
 type CatalogReleaseIdentity = { id: string; packageId: string; version: string };
 
+export type WorkshopDetails = { license: string; changes: string };
 export type AddonCatalogRelease = CatalogReleaseIdentity & {
   compatibility:
     | { kind: 'overlay-panel'; launcherRange: string }
-    | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric' };
+    | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: WorkshopDetails };
   artifact: PublishedArtifact;
   requires: ReleaseRef[];
 };
@@ -544,6 +545,7 @@ export type CatalogInstallPreview = ReleaseRef & {
     sha256: string;
     /** In attempt order, without URL paths, signed query strings or redirect targets. */
     sourceOrigins: string[];
+    workshop?: WorkshopDetails;
     requires: ReleaseRef[];
   })[];
 };

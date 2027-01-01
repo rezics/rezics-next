@@ -156,6 +156,7 @@ export function MinecraftMods({
             api={api}
             instanceId={instance.id}
             instanceName={instance.name}
+            openCopy={openPanel ? (copy) => openPanel(copy, 'overview') : undefined}
             resolveLaunchIssue={resolveLaunchIssue}
             target={target}
             minecraft={game}

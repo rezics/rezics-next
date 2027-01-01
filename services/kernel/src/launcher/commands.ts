@@ -136,6 +136,9 @@ function validatePublication(packageId: string, input: { package: LauncherPackag
   }
   if (pkg.kind === 'overlay-panel' && release.artifact.size > 16_384)
     throw new ProblemError('invalid_request', { detail: 'Overlay panel artifacts must fit within 16 KiB.' });
+  const workshop = release.compatibility.kind === 'minecraft-mod' && release.compatibility.workshop;
+  if (workshop && (!workshop.license.trim() || !workshop.changes.trim()))
+    throw new ProblemError('invalid_request', { detail: 'Provide the mod licence and changes for this release.' });
   validateArtifact(release.artifact);
   const seen = new Set<string>();
   for (const requirement of release.requires) {

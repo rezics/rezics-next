@@ -27,7 +27,7 @@ export const OpenTaskHub = createContext<(() => void) | null>(null);
 
 type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
-  'title' | 'version' | 'installedVersion' | 'action' | 'enables'
+  'title' | 'version' | 'installedVersion' | 'action' | 'enables' | 'workshop'
 > & {
   key: string;
   releaseId: string;
@@ -233,6 +233,16 @@ function PackageDetails({ change }: { change: PackageReviewChange }) {
   return (
     <div className="grid w-full gap-1 text-xs text-muted-foreground wrap-anywhere">
       {change.size !== undefined && <div>{number.format(change.size)} bytes</div>}
+      {change.workshop && (
+        <div className="grid gap-1 text-sm wrap-anywhere">
+          <p>
+            Licence · <bdi>{change.workshop.license}</bdi>
+          </p>
+          <p>
+            Changes · <bdi>{change.workshop.changes}</bdi>
+          </p>
+        </div>
+      )}
       {!!change.requires?.length && (
         <p>
           {change.requires.length} required {change.requires.length === 1 ? 'release' : 'releases'}

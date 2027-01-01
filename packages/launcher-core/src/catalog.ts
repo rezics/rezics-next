@@ -45,7 +45,17 @@ const addonRelease = v.object({
   ...releaseIdentity,
   compatibility: v.variant('kind', [
     v.object({ kind: v.literal('overlay-panel'), launcherRange: v.string() }),
-    v.object({ kind: v.literal('minecraft-mod'), gameVersion: v.string(), loader: v.literal('fabric') }),
+    v.object({
+      kind: v.literal('minecraft-mod'),
+      gameVersion: v.string(),
+      loader: v.literal('fabric'),
+      workshop: v.exactOptional(
+        v.strictObject({
+          license: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
+          changes: v.pipe(v.string(), v.minLength(1), v.maxLength(2048)),
+        }),
+      ),
+    }),
   ]),
   artifact: v.pipe(v.object(artifact), v.check(validSources)),
   requires: v.pipe(v.array(releaseRef), v.maxLength(64)),

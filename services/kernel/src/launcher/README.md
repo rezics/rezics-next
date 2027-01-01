@@ -25,6 +25,11 @@ under the Launcher's control. A missing required release prevents a fresh instal
 For games, mods and panels, a curator with `launcher:publish` on the Global Context can POST `{ package, release }` to the package's release
 collection. The package ID is namespaced and must agree with both request records. Compatibility declares
 a Launcher version range for Overlay panels or an exact Minecraft game version and Fabric loader for mods.
+Fabric publishers can place `workshop: { license, changes }` inside `compatibility`. Both
+fields are single-line declarations. Provide up to 128 characters for the licence and 2,048
+for the changes. Library’s [publication draft](../../../../docs/capabilities/launcher/minecraft-mods.md#prepare-a-release)
+prepares a request from an installed local JAR. Publication still requires the curator grant.
+The subscription and pinned installation stay on the player’s device.
 A release may require one already published release each from up to 16 other packages of the same kind. Minecraft dependencies
 must target the same game version and loader. The release ID is unique within the package.
 Native games can reuse a display version for different build IDs. Other kinds require distinct versions. A later release can add a new artifact without changing the older one.

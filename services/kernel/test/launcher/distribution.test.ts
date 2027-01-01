@@ -149,16 +149,22 @@ test('curated releases use native authorization, immutable publish, exact read a
     'invalid_request',
   );
   const mod = { ...pkg, id: `${label}.fabric`, kind: 'minecraft-mod', title: 'Fixture Mod' };
-  const publishMod = (size: number) =>
+  const publishMod = (size: number, license = 'MIT') =>
     fixture.send('steward', 'POST', `${collection}/${mod.id}/releases`, {
       package: mod,
       release: {
         ...guide,
         packageId: mod.id,
-        compatibility: { kind: 'minecraft-mod', gameVersion: '1.21', loader: 'fabric' },
+        compatibility: {
+          kind: 'minecraft-mod',
+          gameVersion: '1.21',
+          loader: 'fabric',
+          workshop: { license, changes: 'Fix generation in existing worlds.' },
+        },
         artifact: { url: 'https://example.test/mod.jar', size, sha256: 'b'.repeat(64) },
       },
     });
+  await status(await publishMod(32, '  '), 400, 'invalid_request');
   await status(await publishMod(2 * 1024 ** 3 + 1), 400, 'invalid_request');
   await status(await publishMod(2 * 1024 ** 3), 201);
 
