@@ -82,6 +82,12 @@ export function messagingFailure(error: unknown): { kind: 'closed' | 'unavailabl
 export function nativeMessagingPort(client: KernelClient): MessagingPort {
   const conversations = client.messaging.conversations;
   return {
+    async invitation(input, signal) {
+      return result(
+        await client.presence.invitation.post(input, { fetch: { signal, cache: 'no-store' } }),
+        (data) => data,
+      );
+    },
     async list(cursor, signal) {
       const native = await conversations.get({ query: cursor ? { cursor } : {}, fetch: { signal } });
       return result(native, (data) => ({

@@ -176,3 +176,13 @@ storage writes or background directory walks are needed to find replies.
   describes default sections that appear when populated. Apply that conditional visibility to a filter
   alongside Unread. Preserve REZICS membership checks and visit lifetime. Room identity alone cannot distinguish
   a group rejoin, and browser storage would outlive the private visit.
+
+## Play together
+
+In an accepted direct chat, open **Play together** to check for or create a five-minute invitation.
+Choose **Send** on the previewed reminder to notify your guest. That ordinary text message contains
+no server details and preserves any separate message draft. The invitation itself lives only in
+[Presence](../../../../services/kernel/src/presence/README.md#private-play-invitations).
+Guests enter their own version and comma-separated mods. The dialog compares them before acceptance.
+If they match, accept once to copy the address or room code into the game. Nothing runs or installs
+automatically. Mark a full server promptly. Reported seats and installed mods are player-supplied.

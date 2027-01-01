@@ -1,3 +1,4 @@
+import type { PlayInvitation, PlayInvitationView } from '@rezics/operations/presence';
 export type Recipient = { accountId: string; name: string; handle?: string };
 export type Member = Recipient & { membership: 'active' | 'invited' };
 export type Conversation = {
@@ -36,6 +37,7 @@ export type MessagingCommand =
 export type DirectDestination = Pick<Conversation, 'id' | 'membership' | 'canSend'>;
 export type CommandResult = { conversationId?: string; firstMessageRecorded?: boolean };
 export type MessagingPort = {
+  invitation?(input: PlayInvitation, signal: AbortSignal): Promise<Result<PlayInvitationView>>;
   list(cursor: string | null, signal: AbortSignal): Promise<Result<ThreadList>>;
   conversation(id: string, signal: AbortSignal): Promise<Result<Conversation>>;
   direct(accountId: string, signal: AbortSignal): Promise<Result<DirectDestination | null>>;
