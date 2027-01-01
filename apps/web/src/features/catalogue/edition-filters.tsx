@@ -556,7 +556,13 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
       {later.busy ? (
         <span role="status">{m.candidate_loading({}, o)}</span>
       ) : (
-        later.pages.length > 0 && <span>{m.game_release_scope({ count: later.pages.length }, o)}</span>
+        later.pages.length > 0 && (
+          <span>
+            {later.pages.length === 1
+              ? m.game_release_scope_one({}, o)
+              : m.game_release_scope({ count: later.pages.length }, o)}
+          </span>
+        )
       )}
       {later.incomplete && <span>{m.game_release_unknown({}, o)}</span>}
       {!later.busy && (later.next || (!later.depth && filtered && !later.incomplete)) && (
@@ -659,6 +665,7 @@ function EditionControls({
   const search = useRef<HTMLInputElement>(null);
   const [draft, edit] = useState<Filters>();
   const clear = m.favorites_filter_clear({}, o);
+  const description = scope ? m.game_release_filter({}, o) : m.favorites_filter_page({}, o);
   const more = useRef<HTMLElement | null>(null);
   const selected = selectors.flatMap(({ property, label, active }) => (active ? [{ property, label, active }] : []));
   const apply = (selection: Filters) => {
@@ -677,7 +684,7 @@ function EditionControls({
   );
   return (
     <fieldset className="min-w-0 space-y-2" data-slot="edition-page-filters">
-      <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
+      <legend className="sr-only">{description}</legend>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 grow basis-80 items-center gap-2">
           <InputGroup className="min-w-0 max-w-md max-md:h-11 pointer-coarse:h-11">
@@ -766,7 +773,7 @@ function EditionControls({
         <ReleaseFilterDialog
           open={!!draft}
           locale={locale}
-          description={m.favorites_filter_page({}, o)}
+          description={description}
           finalFocus={() =>
             more.current?.isConnected && !more.current.inert
               ? more.current
@@ -778,7 +785,7 @@ function EditionControls({
             if (draft) setFilters(draft);
           }}
         >
-          {scope}
+          {scope && <div className="pb-3">{scope}</div>}
           <FilterPanel placement="stack" className="@container/choices">
             {selectors.map(({ property, label, options }) => (
               <EditionFilter

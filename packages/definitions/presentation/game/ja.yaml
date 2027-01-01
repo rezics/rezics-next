@@ -4,6 +4,12 @@ types:
   wd:Q20631656: 'ゲームのリリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  rezics:gameAccessStage: "提供段階"
+  rezics:gameEligibility: "参加条件"
+  rezics:gameApplicationsThrough: "応募締切日"
+  rezics:gameApplicationUrl: "テスト応募先"
+  rezics:gameFeedbackUrl: "フィードバック先"
+  rezics:gameSaveTransfer: "製品版へのセーブ引き継ぎ"
   rezics:gameDeviceTest: "動作テスト"
   rezics:gameDeviceName: "デバイス"
   rezics:gameTestSource: "検証元"

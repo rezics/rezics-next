@@ -70,6 +70,8 @@ function GameShowcase({
     | 'expansion'
     | 'release'
     | 'download'
+    | 'playtest'
+    | 'ended'
     | 'visitor'
     | 'short'
     | 'lantern'
@@ -103,6 +105,8 @@ function GameShowcase({
     bundle: gamePackages[2]!.id,
     release: gameReleases[1]!.id,
     download: gameReleases[0]!.id,
+    playtest: gameId(8040),
+    ended: gameId(8041),
     short: gameRelated[0]!.id,
     lantern: lanternVersion.id,
     kit: quayPackRelease.id,
@@ -1264,6 +1268,14 @@ export const ReturnToTrailer: Story = {
 };
 
 export const Requirements: Story = { args: { view: 'requirements' } };
+export const LimitedPlaytest: Story = {
+  name: 'Apply for a playtest and review save transfer',
+  args: { state: 'playtests', entry: 'playtest' },
+};
+export const EndedPlaytest: Story = {
+  name: 'Expired playtest with feedback and a route to other releases',
+  args: { state: 'playtests', entry: 'ended' },
+};
 export const HandheldRequirements: Story = {
   name: 'Compare handheld tests by build and input',
   args: { entry: 'download', view: 'requirements' },

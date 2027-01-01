@@ -4,6 +4,12 @@ types:
   wd:Q20631656: 'version de jeu'
   wd:Q209163: 'extension'
 properties:
+  rezics:gameAccessStage: "Phase d’accès"
+  rezics:gameEligibility: "Conditions de participation"
+  rezics:gameApplicationsThrough: "Fin des candidatures"
+  rezics:gameApplicationUrl: "Inscription au test"
+  rezics:gameFeedbackUrl: "Page de retour d’expérience"
+  rezics:gameSaveTransfer: "Transfert des sauvegardes vers la version complète"
   rezics:gameDeviceTest: "Test sur appareil"
   rezics:gameDeviceName: "Appareil"
   rezics:gameTestSource: "Source du test"

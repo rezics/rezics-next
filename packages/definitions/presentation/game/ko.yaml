@@ -4,6 +4,12 @@ types:
   wd:Q20631656: '게임 출시판'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gameAccessStage: "출시 단계"
+  rezics:gameEligibility: "참가 조건"
+  rezics:gameApplicationsThrough: "신청 마감일"
+  rezics:gameApplicationUrl: "테스트 신청"
+  rezics:gameFeedbackUrl: "의견 제출 페이지"
+  rezics:gameSaveTransfer: "정식판 저장 데이터 이전"
   rezics:gameDeviceTest: "기기 테스트"
   rezics:gameDeviceName: "기기"
   rezics:gameTestSource: "테스트 출처"

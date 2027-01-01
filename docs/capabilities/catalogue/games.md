@@ -527,3 +527,16 @@ Include text legibility and accessibility options when tested. An author stateme
 and platform review remain separate. A source label describes the linked report and confers no
 platform endorsement. Conflicting reports remain visible. The supplied review deadline uses a UTC
 calendar day. A changed configuration, missing report or expired result gives no positive assurance.
+
+### Release access
+
+`rezics:gameAccessStage` identifies one exact release as `demo`, `playtest`, `early-access` or `full`.
+Keep eligibility, sign-up, feedback and save transfer on that assertion with a source. A playtest needs
+an end day and eligibility. Its application form needs an application deadline. Use Gregorian UTC
+calendar days, including both endpoints. Record any invitation batches in the eligibility terms.
+Use a separate release for a full version, even when its saves are compatible with a demo.
+
+The release page offers the provider's form through its deadline. The provider manages invitations,
+entry and revocation. An ended or ambiguous window suppresses the release's acquisition actions.
+An ended test keeps feedback and navigation to the related work's releases. No automatic fallback
+opens another release. A change of stage never edits Library status, grants or save data.

@@ -1,7 +1,13 @@
 import type { Violation } from './validate.ts';
 
 const device = 'rezics:gameDeviceTest';
-const tiers = new Set([device, 'rezics:gameMinimumSystemRequirements', 'rezics:gameRecommendedSystemRequirements']);
+const access = 'rezics:gameAccessStage';
+const tiers = new Set([
+  device,
+  access,
+  'rezics:gameMinimumSystemRequirements',
+  'rezics:gameRecommendedSystemRequirements',
+]);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -25,7 +31,7 @@ export function checkGameRequirement(
   if (!concrete(statement)) add(`${pointer}/value`, 'required');
   const qualifiers = Array.isArray(statement.qualifiers) ? statement.qualifiers : [];
   const seen = new Set<string>();
-  if (!qualifiers.length) add(`${pointer}/qualifiers`, 'required');
+  if (property !== access && !qualifiers.length) add(`${pointer}/qualifiers`, 'required');
   qualifiers.forEach((raw, index) => {
     const part = record(raw);
     const id = record(part?.property)?.id;
@@ -34,6 +40,16 @@ export function checkGameRequirement(
     seen.add(id);
     if (!concrete(part)) add(`${pointer}/qualifiers/${index}/value`, 'required');
   });
+  if (property === access) {
+    const stage = record(statement.value)?.content;
+    if (stage === 'playtest') {
+      if (!seen.has('schema:endDate') || !seen.has('rezics:gameEligibility')) add(`${pointer}/qualifiers`, 'required');
+      if (seen.has('rezics:gameApplicationUrl') && !seen.has('rezics:gameApplicationsThrough'))
+        add(`${pointer}/qualifiers`, 'required');
+    } else if (seen.has('rezics:gameApplicationUrl') || seen.has('rezics:gameApplicationsThrough')) {
+      add(`${pointer}/qualifiers`, 'out_of_range');
+    }
+  }
   if (
     property === device &&
     [

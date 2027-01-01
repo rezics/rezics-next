@@ -4,6 +4,12 @@ types:
   wd:Q20631656: '游戏发行版'
   wd:Q209163: '追加内容'
 properties:
+  rezics:gameAccessStage: "发行阶段"
+  rezics:gameEligibility: "参加条件"
+  rezics:gameApplicationsThrough: "报名截止日"
+  rezics:gameApplicationUrl: "测试报名"
+  rezics:gameFeedbackUrl: "反馈页面"
+  rezics:gameSaveTransfer: "存档转入正式版"
   rezics:gameDeviceTest: "设备测试"
   rezics:gameDeviceName: "设备"
   rezics:gameTestSource: "测试来源"

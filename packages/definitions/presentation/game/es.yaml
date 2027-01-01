@@ -4,6 +4,12 @@ types:
   wd:Q20631656: 'lanzamiento de videojuego'
   wd:Q209163: 'complemento'
 properties:
+  rezics:gameAccessStage: "Fase de acceso"
+  rezics:gameEligibility: "Quién puede participar"
+  rezics:gameApplicationsThrough: "Cierre de solicitudes"
+  rezics:gameApplicationUrl: "Solicitud de prueba"
+  rezics:gameFeedbackUrl: "Página de comentarios"
+  rezics:gameSaveTransfer: "Transferencia de partidas a la versión completa"
   rezics:gameDeviceTest: "Prueba de dispositivo"
   rezics:gameDeviceName: "Dispositivo"
   rezics:gameTestSource: "Origen de la prueba"

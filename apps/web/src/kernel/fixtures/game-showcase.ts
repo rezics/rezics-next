@@ -547,6 +547,18 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
     [
       gameStatement('schema:exampleOfWork', game.id, [gameSnak('wdt:P31', gameId(spec.complete))]),
       gameStatement('schema:gamePlatform', gameId(spec.platform)),
+      gameStatement(
+        'rezics:gameAccessStage',
+        spec.complete === 32 ? 'demo' : index === 4 ? 'early-access' : 'full',
+        index === 5
+          ? [
+              gameSnak('rezics:gameSaveTransfer', 'Prologue saves carry over to Windows version 1.0 only.'),
+              gameSnak('rezics:gameFeedbackUrl', 'https://north-quay.example/harbour/prologue/feedback'),
+            ]
+          : index === 0
+            ? [gameSnak('rezics:gameSaveTransfer', 'Imports the Windows festival prologue save on first launch.')]
+            : [],
+      ),
       ...spec.languages.map((language) => gameStatement('schema:inLanguage', language)),
       date,
       gameStatement('schema:creativeWorkStatus', gameId(spec.date ? 25 : 26)),
@@ -643,6 +655,9 @@ gameReleases[0]!.statements['rezics:gameDeviceTest'] = [
     gameSnak('schema:endDate', gameDate(expires!)),
   ]),
 );
+gameReleases[5]!.statements['schema:downloadUrl'] = [
+  gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/demo/0.8'),
+];
 gameReleases[0]!.statements['schema:downloadUrl'] = [
   gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/pc/1.0'),
   gameStatement(
@@ -1409,7 +1424,31 @@ export const languageReleases = Array.from({ length: 22 }, (_, index) => {
     ],
   );
 });
-export const gameSubjectMap = new Map([...gameStorySubjects, ...languageReleases].map((item) => [item.id, item]));
+export const gamePlaytests = [false, true].map((ended, index) =>
+  subject(
+    8040 + index,
+    'wd:Q20631656',
+    ended ? 'Harbour Lights · Spring playtest' : 'Harbour Lights · Winter playtest',
+    [
+      gameStatement('schema:exampleOfWork', game.id, [gameSnak('wdt:P31', gameId(32))]),
+      gameStatement('schema:gamePlatform', gameId(20)),
+      gameStatement('schema:softwareVersion', ended ? '0.5' : '0.7'),
+      gameStatement('rezics:gameAccessStage', 'playtest', [
+        gameSnak('schema:startDate', gameDate(ended ? '2024-03-01' : '2026-12-01')),
+        gameSnak('schema:endDate', gameDate(ended ? '2024-04-30' : '2028-02-29')),
+        gameSnak('rezics:gameEligibility', 'Windows players aged 18 and over. Invitations go out in weekly batches.'),
+        gameSnak('rezics:gameApplicationUrl', 'https://north-quay.example/tests/apply'),
+        gameSnak('rezics:gameApplicationsThrough', gameDate(ended ? '2024-04-15' : '2028-02-14')),
+        gameSnak('rezics:gameFeedbackUrl', 'https://north-quay.example/tests/survey'),
+        gameSnak('rezics:gameSaveTransfer', 'Playtest saves do not transfer to the Windows full release.'),
+      ]),
+      gameStatement('rezics:gamePlayUrl', 'https://play.north-quay.example/tests/harbour'),
+    ],
+  ),
+);
+export const gameSubjectMap = new Map(
+  [...gameStorySubjects, ...languageReleases, ...gamePlaytests].map((item) => [item.id, item]),
+);
 for (const [id, title] of [
   [935, '灯塔里的光是怎么做的？'],
   [936, '穿过风雨，走上防波堤'],
