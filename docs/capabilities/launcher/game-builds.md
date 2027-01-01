@@ -67,6 +67,10 @@ index and writes matching bytes to a new file. Missing ranges can be requested
 together. A missing or damaged source falls back to the approved publisher files.
 Only the completed ZIP digest can authorize extraction. Reuse reduces network traffic.
 It still requires a separate, verified copy of the new build and disk space for staging.
+On filesystems that support copy-on-write clones, unchanged large members can share
+physical blocks. Each cloned file has an independent name and permissions. Library
+checks its digest after cloning. A local edit or an unsupported filesystem causes
+extraction from the verified archive instead. Space planning assumes no sharing.
 The initial space estimate assumes an expanded game as large as the archive. After
 reading the index, Library counts the disk blocks needed for individual files and
 directories. For a repair on another drive it checks both volumes. A game can still

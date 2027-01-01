@@ -29,12 +29,11 @@ import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall } from '../installed.ts';
 import { managedHome, instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
-import { ensureManagedSaves } from './storage.ts';
+import { ensureManagedSaves, selectedTransfer } from './storage.ts';
 import { sameManagedBuild } from './receipt.ts';
 import { verifiedGameFile } from './downloads.ts';
 import { gameIndex, matchesGameFile, replaceGameFiles, stageGameArchive, verifyGameEntry } from './game-files.ts';
 import type { GameSource } from './reuse.ts';
-import { selectedTransfer } from './storage.ts';
 import { requireRepairSpace } from './space.ts';
 
 const repairFolder = '.open-source-repair';
@@ -360,7 +359,7 @@ export class OpenSourceGames {
                 join(home, gameIndex),
                 constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
               );
-              await stageGameArchive(verified, home, artifact, signal);
+              await stageGameArchive(verified, home, artifact, signal, previous?.transfer ? undefined : previous);
             } else await this.stageExecutable(verified, file, artifact, signal);
             return publish(verified);
           },
@@ -435,7 +434,7 @@ export class OpenSourceGames {
           join(staging, gameIndex),
           constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
         );
-        await stageGameArchive(replacement ?? verified, staging, artifact, signal);
+        await stageGameArchive(replacement ?? verified, staging, artifact, signal, { home: root, artifact });
       } else await this.stageExecutable(replacement ?? verified, pending, artifact, signal);
       signal?.throwIfAborted();
       await instanceFolder(workingDirectory, true);

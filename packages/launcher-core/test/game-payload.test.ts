@@ -80,6 +80,10 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     }
     const dawn = await install('dawn');
     expect(damagedRangeBytes).toBe(1024 ** 2);
+    // A player-edited installed file may not cross the release boundary, even on a clone-capable disk.
+    const previousMap = join(store.gamePath(dawn.id), 'data', 'map');
+    const customMap = Buffer.alloc(2 * 1024 ** 2, 42);
+    await writeFile(previousMap, customMap);
     wire = 0;
     ranges = 0;
     const evening = await install('evening');
@@ -87,6 +91,8 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     expect(ranges).toBeGreaterThan(0);
     expect(await readFile(join(store.gamePath(dawn.id), 'data', 'color'), 'utf8')).toBe('dawn!');
     const game = store.gamePath(evening.id);
+    expect(await readFile(previousMap)).toEqual(customMap);
+    expect(await readFile(join(game, 'data', 'map'))).toEqual(Buffer.alloc(2 * 1024 ** 2, 9));
     expect(await readFile(join(game, 'data', 'color'), 'utf8')).toBe('evening!');
     await mkdir(join(game, 'saves'));
     await writeFile(join(game, 'saves', 'slot'), 'checkpoint');
