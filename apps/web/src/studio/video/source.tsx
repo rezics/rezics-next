@@ -1,3 +1,4 @@
+import { unpackGameClip, type GameClipNotes } from '@rezics/launcher-contract';
 import { videoLanguageKey, type VideoPlan, type VideoSubmission } from '@rezics/definitions/video';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -64,6 +65,61 @@ export function Tracks({ plan, showDuration = true }: { plan: VideoPlan; showDur
   );
 }
 
+function LocalClip({
+  file,
+  notes,
+  disabled,
+  choose,
+}: {
+  file: File;
+  notes: GameClipNotes;
+  disabled: boolean;
+  choose: () => void;
+}) {
+  const { copy } = useStudio();
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <details className="video-group">
+      <summary>
+        {notes.spoiler ? copy.clipSpoiler + ' · ' : ''}
+        {copy.clipPreview}
+      </summary>
+      <div className="video-group wrap-anywhere">
+        <strong>
+          <bdi>{notes.game}</bdi> · <bdi>{notes.version}</bdi>
+        </strong>
+        {notes.subjectId && (
+          <p>
+            {copy.subject} · <bdi>{notes.subjectId}</bdi>
+          </p>
+        )}
+        {notes.packageId && (
+          <p>
+            {copy.package} · <bdi>{notes.packageId}</bdi> · {copy.clipRelease} · <bdi>{notes.releaseId}</bdi>
+          </p>
+        )}
+        {notes.guideStep && <bdi>{notes.guideStep}</bdi>}
+        <video
+          aria-label={copy.clipPreview}
+          className="max-h-80 w-full rounded-md bg-black"
+          src={src}
+          controls
+          muted
+          playsInline
+        />
+        <Button type="button" className="ui-control w-fit" disabled={disabled} onClick={choose}>
+          {copy.clipUse}
+        </Button>
+      </div>
+    </details>
+  );
+}
+
 export function Source({
   record,
   command,
@@ -75,6 +131,13 @@ export function Source({
 }) {
   const { copy, producer, current, dirty, locale } = useStudio();
   const [file, setFile] = useState<File>();
+  const [notes, setNotes] = useState<GameClipNotes>();
+  const [chosen, choose] = useState(false);
+  const [chapterText, editChapters] = useState('');
+  const chapterField = useRef<HTMLTextAreaElement>(null);
+  const cue = notes
+    ? [notes.spoiler ? copy.clipSpoiler : '', notes.game, notes.version, notes.guideStep].filter(Boolean).join(' · ')
+    : '';
   const [inspection, inspected] = useState<VideoInspection>();
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [audio, selectAudio] = useState<number[]>([]);
@@ -91,7 +154,10 @@ export function Source({
 
   async function inspect(next?: File) {
     request.current?.abort();
-    setFile(next);
+    setFile(undefined);
+    setNotes(undefined);
+    editChapters('');
+    choose(false);
     inspected(undefined);
     fail(undefined);
     prepare(undefined);
@@ -103,11 +169,23 @@ export function Source({
     request.current = controller;
     const { signal } = controller;
     try {
+      let video = next;
+      if (/\.rezclip$/iu.test(next.name)) {
+        const bundle = await unpackGameClip(next).catch(() => null);
+        if (signal.aborted || !current()) return;
+        if (!bundle) return fail(copy.unsupported);
+        video = new File([bundle.video], 'clip.webm', { type: 'video/webm' });
+        setNotes(bundle.metadata);
+      }
+      setFile(video);
       const api = await producer();
       if (signal.aborted || !current()) return;
       notice(api.videoProducerNoticesUrl);
-      const info = await api.inspectVideo(next, signal);
+      const info = await api.inspectVideo(video, signal);
       if (signal.aborted || !current()) return;
+      if (video !== next && (info.audio.length || info.durationMs > 15_001 || info.codec !== 'vp8'))
+        return fail(copy.unsupported);
+      editChapters(info.chapters?.map((c) => elapsed(c.startMs) + ' ' + c.title).join('\n') ?? '');
       inspected(info);
       selectAudio(info.audio.filter((a) => a.supported).map((a) => a.id));
     } catch (error) {
@@ -119,7 +197,7 @@ export function Source({
 
   async function trial(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || !inspection || busy || !current()) return;
+    if (!file || !inspection || (notes && !chosen) || busy || !current()) return;
     const data = new FormData(event.currentTarget);
     const heights = data.getAll('quality').map(Number);
     const poster = data.get('poster');
@@ -174,13 +252,13 @@ export function Source({
         {copy.choose}
         <Input
           type="file"
-          accept="video/*"
+          accept="video/*,.rezclip"
           disabled={command.locked}
           onChange={(e) => void inspect(e.target.files?.[0])}
         />
       </label>
       <p className="video-muted">
-        {copy.local}{' '}
+        {copy.local} {copy.clip}{' '}
         {notices && (
           <a href={notices} target="_blank" rel="noreferrer" className="underline">
             Mediabunny · FFmpeg
@@ -188,7 +266,10 @@ export function Source({
         )}
       </p>
       {busy && <p role="status">{copy.opening}</p>}
-      {inspection && file && (
+      {inspection && file && notes && !chosen && (
+        <LocalClip file={file} notes={notes} disabled={busy || command.locked} choose={() => choose(true)} />
+      )}
+      {inspection && file && (!notes || chosen) && (
         <form key={file.name + file.lastModified} onSubmit={trial} onChange={() => prepare(undefined)}>
           <fieldset className="video-stack" disabled={busy || command.locked}>
             <div className="video-row">
@@ -311,9 +392,30 @@ export function Source({
                 name="chapters"
                 maxLength={23040}
                 placeholder={'00:00 ' + copy.privateTitle}
-                defaultValue={inspection.chapters?.map((c) => elapsed(c.startMs) + ' ' + c.title).join('\n')}
+                ref={chapterField}
+                value={chapterText}
+                onChange={(event) => editChapters(event.target.value)}
               />
             </label>
+            {notes && !chapterText.trim() && (
+              <div className="video-group wrap-anywhere">
+                <bdi>{cue}</bdi>
+                {cue.length <= 160 && (
+                  <Button
+                    className="ui-control w-fit"
+                    variant="outline"
+                    type="button"
+                    onClick={() => {
+                      editChapters('00:00 ' + cue);
+                      prepare(undefined);
+                      chapterField.current?.focus();
+                    }}
+                  >
+                    {copy.clipCue}
+                  </Button>
+                )}
+              </div>
+            )}
             {!record.rights.retainMaster && <p className="video-muted">{copy.localSource}</p>}
             {!prepared && (
               <Button className="ui-control w-fit" type="submit">

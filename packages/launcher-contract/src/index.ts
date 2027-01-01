@@ -10,6 +10,8 @@ export function gamePackCandidate(file: { name: string; size: number }) {
     /\.zip$/i.test(file.name) && Number.isSafeInteger(file.size) && file.size > 0 && file.size <= GAME_PACK_FILE_LIMIT
   );
 }
+
+export * from './game-clip.ts';
 import type {
   MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,

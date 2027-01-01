@@ -66,3 +66,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## Local video clips
+
+Mediabunny 1.66.8, copyright (c) 2026-present, Vanilagy and contributors.
+Distributed unmodified under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
+[Source and build instructions](https://github.com/Vanilagy/mediabunny/tree/4a470008c6ec73c0ae614d7446e84374f78770ac)
+and [published source package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz).

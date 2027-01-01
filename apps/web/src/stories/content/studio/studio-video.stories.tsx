@@ -38,15 +38,17 @@ function Example({
   moderatorOnly = false,
   savedTransfer = false,
   contributor = false,
+  localClip = false,
 }: {
   start: VideoAddress;
   interrupt?: boolean;
   moderatorOnly?: boolean;
   savedTransfer?: boolean;
   contributor?: boolean;
+  localClip?: boolean;
 }) {
   const [services] = useState(() => ({
-    client: videoExample({ interrupt, moderatorOnly, savedTransfer, contributor }),
+    client: videoExample({ interrupt, moderatorOnly, savedTransfer, contributor, localClip }),
     searchWorks,
     realms,
     releaseRealm,
@@ -64,6 +66,9 @@ function Example({
   );
 }
 
+export const LocalClip: Story = {
+  render: () => <Example start={{ queue: 'mine', submissionId: videoId(7) }} localClip />,
+};
 export const Queue: Story = { render: () => <Example start={{}} /> };
 export const Intake: Story = { render: () => <Example start={{ create: '1' }} /> };
 async function galleryReady({ canvasElement }: { canvasElement: HTMLElement }) {
