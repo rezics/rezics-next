@@ -10819,6 +10819,7 @@
   "library_entry_history_refresh_entry": "Aktuellen Eintrag aktualisieren",
   "library_entry_history_rejected": "Die Wiederherstellung wurde abgelehnt. Prüfe den aktuellen Eintrag vor einem weiteren Versuch.",
   "library_entry_history_released_label": "Aktuell veröffentlichte Bezeichnung",
+  "library_entry_history_reloaded": "Der Verlauf beginnt wieder bei der neuesten Änderung. Prüfe vor der Wiederherstellung den aktuellen Status.",
   "library_entry_history_restart": "Bei der neuesten Seite beginnen",
   "library_entry_history_restore": "Wiederherstellung bestätigen",
   "library_entry_history_restore_target": "Wiederherstellen auf",

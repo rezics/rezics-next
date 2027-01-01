@@ -10819,6 +10819,7 @@
   "library_entry_history_refresh_entry": "Actualiser l’entrée actuelle",
   "library_entry_history_rejected": "La restauration a été refusée. Examinez l’entrée actuelle avant un nouvel essai.",
   "library_entry_history_released_label": "Libellé de la version actuelle",
+  "library_entry_history_reloaded": "L’historique reprend à la dernière modification. Vérifiez le statut actuel avant de restaurer.",
   "library_entry_history_restart": "Revenir à la page la plus récente",
   "library_entry_history_restore": "Confirmer la restauration",
   "library_entry_history_restore_target": "Statut à rétablir",

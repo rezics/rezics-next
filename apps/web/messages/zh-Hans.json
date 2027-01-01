@@ -10819,6 +10819,7 @@
   "library_entry_history_refresh_entry": "刷新当前条目",
   "library_entry_history_rejected": "恢复被拒绝。再次尝试前请审核当前条目。",
   "library_entry_history_released_label": "当前发布版本标签",
+  "library_entry_history_reloaded": "已从最新更改处重新打开历史记录。恢复前请核对当前状态。",
   "library_entry_history_restart": "从最新页重新开始",
   "library_entry_history_restore": "确认恢复",
   "library_entry_history_restore_target": "将恢复为",

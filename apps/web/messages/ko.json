@@ -10819,6 +10819,7 @@
   "library_entry_history_refresh_entry": "현재 항목 새로고침",
   "library_entry_history_rejected": "복원이 거부되었습니다. 다시 시도하기 전에 현재 항목을 검토하세요.",
   "library_entry_history_released_label": "현재 공개된 레이블",
+  "library_entry_history_reloaded": "최근 변경부터 기록을 다시 열었습니다. 복원하기 전에 현재 상태를 검토하세요.",
   "library_entry_history_restart": "최신 페이지부터 다시 시작",
   "library_entry_history_restore": "복원 확인",
   "library_entry_history_restore_target": "복원할 상태",

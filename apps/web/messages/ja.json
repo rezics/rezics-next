@@ -10819,6 +10819,7 @@
   "library_entry_history_refresh_entry": "現在のエントリーを更新",
   "library_entry_history_rejected": "復元は拒否されました。再試行前に現在のエントリーを確認してください。",
   "library_entry_history_released_label": "現在公開されているラベル",
+  "library_entry_history_reloaded": "最新の変更から履歴を再表示しました。復元前に現在の状態を確認してください。",
   "library_entry_history_restart": "最新ページからやり直す",
   "library_entry_history_restore": "復元する",
   "library_entry_history_restore_target": "復元後のステータス",

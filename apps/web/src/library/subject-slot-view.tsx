@@ -2803,6 +2803,14 @@ function SubjectLibrarySlotView({
                 !entryConflict &&
                 !needsRefresh
               }
+              canReceiveCurrent={() =>
+                !entryFlight.current &&
+                !uncertainEntry.current &&
+                !uncertainRestore.current &&
+                !removalReview &&
+                !entryConflict &&
+                !needsRefresh
+              }
               onReadback={(current) => {
                 if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
                 setEntry(current);

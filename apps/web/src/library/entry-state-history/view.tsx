@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -45,6 +46,7 @@ export function EntryStateHistory({
   lifetime,
   canReview,
   canRestore,
+  canReceiveCurrent,
   onReadback,
   onRefresh,
 }: {
@@ -57,13 +59,14 @@ export function EntryStateHistory({
   lifetime: SlotLifetime;
   canReview: boolean;
   canRestore: boolean;
+  canReceiveCurrent: () => boolean;
   onReadback: (entry: CurrentEntry) => void;
   onRefresh: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const basis = basisOf(entry);
-  const latest = useRef({ basis, entry, lifetime });
-  latest.current = { basis, entry, lifetime };
+  const latest = useRef({ basis, entry, lifetime, canReceiveCurrent });
+  latest.current = { basis, entry, lifetime, canReceiveCurrent };
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -95,6 +98,61 @@ export function EntryStateHistory({
     alive.current && latest.current.lifetime.current('library_entry.get', ...operations);
   const readable = (capturedBasis: string, ...operations: Parameters<SlotLifetime['current']>) =>
     current(...operations) && latest.current.basis === capturedBasis;
+
+  const [checking, setChecking] = useState<string | null>(null);
+  const [restarted, setRestarted] = useState<string | null>(null);
+  const reserved = useRef(false);
+  const reopening = useRef<string | null>(null);
+  function changed() {
+    if (reserved.current || !latest.current.canReceiveCurrent() || !readable(basis, 'library_entry_state_history.list'))
+      return;
+    // Only a new, accepted page restores the budget for another changed history.
+    reserved.current = true;
+    setRestarted(null);
+    setChecking(basis);
+  }
+  async function readChangedEntry(expected: string) {
+    const admitted = () =>
+      readable(expected, 'library_entry_state_history.list') &&
+      latest.current.canReceiveCurrent() &&
+      !attemptRef.current;
+    try {
+      if (!admitted()) return;
+      const result = await readEntryAfterRestore({
+        data: {
+          subjectId: entry.subjectId,
+          expectedReader: provenance.viewer,
+          expectedCredential: provenance.csrfToken!,
+        },
+        headers: { 'X-CSRF-Token': provenance.csrfToken! },
+      });
+      if (
+        !admitted() ||
+        result.viewer !== provenance.viewer ||
+        result.subjectId !== entry.subjectId ||
+        result.result.kind !== 'ready'
+      )
+        return;
+      const observed = result.result.value;
+      if (
+        (observed.incarnationId ?? null) !== (entry.incarnationId ?? null) ||
+        observed.revision < entry.revision ||
+        (observed.revision === entry.revision && observed.state !== entry.state)
+      )
+        return;
+      setRestoreNotice(null);
+      reopening.current = basisOf(observed);
+      if (observed.revision > entry.revision) onReadback(observed);
+      setEpoch((value) => value + 1);
+    } catch {
+      // The existing refresh remains available for the original failure.
+    } finally {
+      if (alive.current) setChecking(null);
+    }
+  }
+  useVisibleRead(checking, checking ? 0 : null, () => {
+    if (checking) void readChangedEntry(checking);
+  });
 
   async function dispatch(original: Attempt, replay: boolean) {
     if (running.current || !current('library_entry_state_history.restore') || !canRestore) return;
@@ -137,6 +195,7 @@ export function EntryStateHistory({
       setAttemptStatus(null);
       setEpoch((value) => value + 1);
       if (result.kind !== 'recorded') {
+        if (result.kind === 'stale') changed();
         setRestoreNotice(result.kind);
         return;
       }
@@ -218,6 +277,7 @@ export function EntryStateHistory({
     };
     heading.current?.focus();
     attemptRef.current = original;
+    setRestarted(null);
     setAttempt(original);
     void dispatch(original, false);
   }
@@ -240,6 +300,7 @@ export function EntryStateHistory({
   const refreshNeeded = restoreNotice === 'stale' || restoreNotice === 'missing' || restoreNotice === 'retired';
   const settled =
     !activeAttempt &&
+    !checking &&
     !refreshNeeded &&
     (!visibleReceipt || visibleReadback?.kind === 'ready' || entry.revision > visibleReceipt.entry.revision);
   const history = (
@@ -267,7 +328,11 @@ export function EntryStateHistory({
           )}
         </div>
       ) : null}
-      {restoreNotice ? (
+      {checking ? <p role="status">{m.library_entry_history_readback_loading()}</p> : null}
+      {restarted === basis && !checking && !restoreNotice ? (
+        <p role="status">{m.library_entry_history_reloaded()}</p>
+      ) : null}
+      {restoreNotice && !checking ? (
         <div className="space-y-2" role="alert">
           <p>{restoreMessage(restoreNotice)}</p>
           {refreshNeeded ? (
@@ -311,6 +376,13 @@ export function EntryStateHistory({
         canRestore={canRestore}
         commandPending={!settled}
         isCurrent={readable}
+        onChanged={changed}
+        onAccepted={() => {
+          if (reopening.current === basis) setRestarted(basis);
+          reopening.current = null;
+          reserved.current = false;
+        }}
+        checking={!!checking}
         onRestore={startRestore}
         onRefresh={onRefresh}
       />
@@ -335,6 +407,9 @@ function HistoryPage({
   canRestore,
   commandPending,
   isCurrent,
+  checking,
+  onChanged,
+  onAccepted,
   onRestore,
   onRefresh,
 }: {
@@ -347,6 +422,9 @@ function HistoryPage({
   canRestore: boolean;
   commandPending: boolean;
   isCurrent: (basis: string, ...operations: Parameters<SlotLifetime['current']>) => boolean;
+  checking: boolean;
+  onChanged: () => void;
+  onAccepted: () => void;
   onRestore: (review: EntryStateReview, credential: string, basis: string) => void;
   onRefresh: () => void;
 }) {
@@ -404,13 +482,16 @@ function HistoryPage({
       if (response.viewer !== provenance.viewer || response.subjectId !== entry.subjectId) {
         setNotice('unavailable');
       } else if (response.result.kind !== 'ready') {
+        if (response.result.kind === 'stale') onChanged();
         setNotice(response.result.kind);
       } else if (
         response.result.value.incarnationId !== (entry.incarnationId ?? null) ||
         response.result.value.currentRevision !== entry.revision
       ) {
+        onChanged();
         setNotice('changed');
       } else {
+        onAccepted();
         setPages(next);
         setPage(response.result.value);
       }
@@ -454,6 +535,7 @@ function HistoryPage({
       if (response.viewer !== provenance.viewer || response.subjectId !== entry.subjectId) {
         setNotice('unavailable');
       } else if (response.result.kind !== 'ready') {
+        if (response.result.kind === 'stale') onChanged();
         setNotice(response.result.kind);
       } else if (
         !response.credential ||
@@ -463,6 +545,7 @@ function HistoryPage({
         response.result.value.current.state !== entry.state
       ) {
         setPage(null);
+        onChanged();
         setNotice('changed');
       } else {
         setReview({ value: response.result.value, credential: response.credential });
@@ -505,7 +588,7 @@ function HistoryPage({
         </Button>
       ) : null}
       {busy === 'page' ? <p role="status">{m.library_entry_history_loading()}</p> : null}
-      {notice ? (
+      {notice && !checking ? (
         <div role="status" className="space-y-2">
           <p>{readMessage(notice)}</p>
           {notice === 'changed' || notice === 'stale' || notice === 'missing' || notice === 'retired' ? (

@@ -10819,6 +10819,7 @@
   "library_entry_history_refresh_entry": "重新整理目前條目",
   "library_entry_history_rejected": "還原遭拒。再次嘗試前請檢視目前條目。",
   "library_entry_history_released_label": "目前發佈版本標籤",
+  "library_entry_history_reloaded": "已從最新變更處重新開啟歷程。復原前請核對目前狀態。",
   "library_entry_history_restart": "從最新頁重新開始",
   "library_entry_history_restore": "確認還原",
   "library_entry_history_restore_target": "將還原為",
