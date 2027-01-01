@@ -525,7 +525,31 @@ export const WithdrawnAnswer: Story = {
   args: { path: '/discussions?replyStatus=answered&questionsOnly=yes', prepareFixture: directory('withdrawn') },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };
-export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };
+export const Sparse: Story = {
+  args: { prepareFixture: directory('sparse'), path: '/discussions?sort=hot' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const question = await view.findByRole('link', { name: questionThread.title! });
+    const origin = discussionWindowHref(getLocale(), { sort: 'hot', cursor: hotCursor });
+    await expect(question).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), questionThread, undefined, undefined, undefined, origin),
+    );
+    const pages = () => within(view.getByRole('navigation', { name: m.rw_discussion_pages_after_list() }));
+    await userEvent.click(pages().getByRole('link', { name: nextDiscussionPage(2) }));
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible(),
+    );
+    const previous = pages().getByRole('link', {
+      name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.rw_discussion_pages_after_list()].join(
+        ' · ',
+      ),
+    });
+    await expect(previous).toHaveAttribute('href', origin);
+    await userEvent.click(previous);
+    await expect(await view.findByRole('link', { name: questionThread.title! })).toBeVisible();
+  },
+};
 export const Expired: Story = {
   args: { path: '/discussions?sort=hot&replyStatus=answered&questionsOnly=yes&cursor=expired' },
   play: async ({ canvasElement }) => {

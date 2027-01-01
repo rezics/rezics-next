@@ -101,7 +101,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     },
   });
 
-  const page: RealmDiscussionPage | { state: 'loading' } = !realmPlace(realmId)
+  const received: RealmDiscussionPage | { state: 'loading' } = !realmPlace(realmId)
     ? { state: 'denied' }
     : search.expired
       ? { state: 'expired' }
@@ -120,6 +120,22 @@ function RealmWindow({ realmId, search }: RealmList) {
       !active.isInvalidated
     );
   }
+  const href = (order = search.sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
+  const hrefForPage = (next?: string) => href(search.sort, next);
+  const trail = useDiscussionTrail(
+    JSON.stringify([href(), reader.state, viewer?.id]),
+    cursor,
+    received.state === 'ready' ? received.next : null,
+    resultCurrent,
+    !updating &&
+      received.state === 'ready' &&
+      !location.hash &&
+      !received.pinnedThreads.length &&
+      !received.threads.length
+      ? hrefForPage
+      : undefined,
+  );
+  const page = trail.pending ? { state: 'loading' as const } : received;
   const rowOrigin =
     page.state === 'ready' && !updating && owner.client === client && resultCurrent()
       ? {
@@ -136,7 +152,6 @@ function RealmWindow({ realmId, search }: RealmList) {
   useDiscussionRowReturn(root, page.state === 'ready');
   const heading = m.rw_discover_all();
   const home = `/${locale}/realms/${realmId}`;
-  const href = (order = search.sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
   const returnHref = href(search.sort, cursor);
   const filterHref = (next: DiscussionFiltersValue) =>
     realmDiscussionsHref(locale, realmId, search.sort, undefined, next);
@@ -149,17 +164,11 @@ function RealmWindow({ realmId, search }: RealmList) {
     origin: replyOrigin,
     loading: updating || page.state === 'loading',
   });
-  const trail = useDiscussionTrail(
-    JSON.stringify([href(), reader.state, viewer?.id]),
-    cursor,
-    page.state === 'ready' ? page.next : null,
-    resultCurrent,
-  );
   const pages =
     page.state === 'ready'
       ? {
           trail,
-          href: (next?: string) => href(search.sort, next),
+          href: hrefForPage,
           count: page.pinnedThreads.length + page.threads.length,
         }
       : null;
