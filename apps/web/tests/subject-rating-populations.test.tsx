@@ -675,17 +675,9 @@ test('terminal empty ready population directory settles once without replacing i
 test('Actual bounded population directory/selection/labels/aggregates and mounted reader lifetime closure', async () => {
   sparse = true;
   await paint();
-  await until(() => pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')! !== undefined);
-  expect(boxes()).toHaveLength(0);
-  expect(paths('/ratings/populations')).toHaveLength(1);
-  await act(async () => {
-    const next = pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')!;
-    next.focus();
-    next.click();
-    await tick();
-  });
   await until(() => boxes().length === 20);
-  expect(document.activeElement).toBe(boxes()[0]);
+  expect(paths('/ratings/populations')).toHaveLength(2);
+  expect(pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'previous')).toBeUndefined();
   expect(new URL(paths('/ratings/populations').at(-1)!.url).searchParams.get('cursor')).toBe(opaqueNext);
   for (let index = 0; index < 20; index++) await select(index);
   await until(() => host.querySelectorAll('[data-slot="rating-comparison"]').length === 20);
@@ -736,17 +728,13 @@ test('Actual bounded population directory/selection/labels/aggregates and mounte
     Response.json({ subject: subjectId, question: QUESTION, figures: ids.slice(1).map(aggregateFigure) }),
   );
   aggregateFailed = false;
+  const directory = directoryQueries().find((query) => query.queryKey[6] === 'directory')!;
   await act(async () => {
-    const restart = pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'first')!;
-    restart.focus();
-    restart.click();
-    await tick();
+    await cache.refetchQueries({ queryKey: directory.queryKey });
   });
-  await until(() => boxes().length === 0);
-  expect(paths('/ratings/populations')).toHaveLength(before + 1);
-  expect(document.activeElement).toBe(
-    pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')!,
-  );
+  await until(() => paths('/ratings/populations').length === before + 1);
+  expect(new URL(paths('/ratings/populations').at(-1)!.url).searchParams.get('cursor')).toBe(opaqueNext);
+  expect(boxes()).toHaveLength(20);
 });
 
 for (const replacement of [

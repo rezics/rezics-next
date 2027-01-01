@@ -139,8 +139,9 @@ test('a pending or failed next keeps one accepted window, retries the exact curs
   await settle(() => comparisons().length === 2);
   const ordered = comparisons();
   const held = deferred<PopulationEnvelope['result']>();
-  directory = () => held.promise;
+  directory = (input) => (input.cursor === 'opaque +/=' ? ready([], 'after-gap') : held.promise);
   await click(next());
+  await settle(() => directories().at(-1)?.cursor === 'after-gap');
   expect(boxes()).toHaveLength(2);
   expect(next().getAttribute('aria-disabled')).toBe('true');
   held.resolve({ kind: 'failed' });
@@ -150,7 +151,7 @@ test('a pending or failed next keeps one accepted window, retries the exact curs
   directory = () => ready(['third'], null);
   await click(retryDirectory());
   await settle(() => boxes().length === 1);
-  expect(directories().map((input) => input.cursor)).toEqual([undefined, 'opaque +/=', 'opaque +/=']);
+  expect(directories().map((input) => input.cursor)).toEqual([undefined, 'opaque +/=', 'after-gap', 'after-gap']);
   expect(comparisons()).toEqual(ordered);
   expect(next()).toBeUndefined();
   await click(button(m.subject_section_retry()));
@@ -180,28 +181,20 @@ test('an overlong continuation keeps its accepted page and restarts without issu
   await settle(() => host.textContent!.includes('Realm second'));
 });
 
-test('empty pages require explicit Next; self and longer cycles stop visibly and restart without automatic reads', async () => {
+test('empty pages advance, detect repeating opaque positions and stay stopped until a deliberate restart', async () => {
   for (const loop of [
+    ['', ''],
     ['a', 'a'],
     ['a', 'b', 'a'],
   ]) {
     directory = (input) => ready([], input.cursor === undefined ? loop[0]! : loop[loop.indexOf(input.cursor) + 1]!);
+    const before = directories().length;
     if (calls.length) await click(restart());
     else await paint();
-    await settle(() => !!next() && next()?.getAttribute('aria-disabled') === null);
-    const before = directories().length;
-    for (let i = 0; i < loop.length - 1; i++) {
-      await click(next());
-      await settle(() =>
-        i === loop.length - 2
-          ? host.textContent!.includes(m.relation_window_cycle())
-          : next()?.getAttribute('aria-disabled') === null,
-      );
-    }
-    await settle(() => host.textContent!.includes(m.relation_window_cycle()));
+    await settle(() => directories().length > before && host.textContent!.includes(m.relation_window_cycle()));
     expect(next()).toBeUndefined();
     expect(restart().disabled).toBe(false);
-    expect(directories()).toHaveLength(before + loop.length - 1);
+    expect(directories()).toHaveLength(before + loop.length);
   }
 });
 
@@ -212,7 +205,7 @@ test('a long directory stays reachable after 64 pages, a failure and restart wit
   await settle(() => boxes().length === 20);
   await click(boxes()[0]!);
   const selectedCalls = calls.filter((input) => input.selected).length;
-  for (let page = 1; page < 68; page++) {
+  for (let page = 1; page < 18; page++) {
     if (page === 10) {
       const produce = directory;
       directory = () => ({ kind: 'failed' });
@@ -230,12 +223,12 @@ test('a long directory stays reachable after 64 pages, a failure and restart wit
         .filter((query) => query.queryKey[6] === 'directory').length,
     ).toBeLessThanOrEqual(2);
   }
-  expect(success).toBe(68);
-  expect(directories()).toHaveLength(69);
+  expect(success).toBe(1 + 17 * 4);
+  expect(directories()).toHaveLength(success + 1);
   expect(next().disabled).toBe(false);
   await click(restart());
   await settle(() => next()?.getAttribute('aria-disabled') === null);
-  expect(directories().at(-1)?.cursor).toBeUndefined();
+  expect(directories().at(-4)?.cursor).toBeUndefined();
   expect(comparisons()).toHaveLength(1);
   expect(calls.filter((input) => input.selected)).toHaveLength(selectedCalls);
 });
