@@ -28,6 +28,73 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: game_channel; Type: TABLE; Schema: launcher; Owner: -
+--
+
+CREATE TABLE launcher.game_channel (
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    channel text NOT NULL,
+    revision integer NOT NULL,
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    compatibility_notes text NOT NULL,
+    previous_release_id text COLLATE pg_catalog."C",
+    previous_notes text,
+    rollout integer NOT NULL,
+    paused boolean NOT NULL,
+    changed_at timestamp with time zone NOT NULL,
+    CONSTRAINT game_channel_channel_check CHECK ((channel = ANY (ARRAY['stable'::text, 'preview'::text, 'test'::text]))),
+    CONSTRAINT game_channel_check CHECK (((previous_release_id IS NULL) = (previous_notes IS NULL))),
+    CONSTRAINT game_channel_revision_check CHECK ((revision > 0)),
+    CONSTRAINT game_channel_rollout_check CHECK (((rollout >= 1) AND (rollout <= 100)))
+);
+
+
+--
+-- Name: game_metric_claim; Type: TABLE; Schema: launcher; Owner: -
+--
+
+CREATE TABLE launcher.game_metric_claim (
+    claim text NOT NULL,
+    day date NOT NULL
+);
+
+
+--
+-- Name: game_metric_count; Type: TABLE; Schema: launcher; Owner: -
+--
+
+CREATE TABLE launcher.game_metric_count (
+    subject_id uuid NOT NULL,
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    platform text NOT NULL,
+    arch text NOT NULL,
+    day date NOT NULL,
+    stage text NOT NULL,
+    bucket integer NOT NULL,
+    accounts bigint NOT NULL,
+    CONSTRAINT game_metric_count_accounts_check CHECK ((accounts > 0)),
+    CONSTRAINT game_metric_count_bucket_check CHECK (((bucket >= 0) AND (bucket <= 31)))
+);
+
+
+--
+-- Name: game_review; Type: TABLE; Schema: launcher; Owner: -
+--
+
+CREATE TABLE launcher.game_review (
+    id uuid NOT NULL,
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    decision text NOT NULL,
+    subject_id uuid,
+    previous_subject_id uuid,
+    reviewed_at timestamp with time zone NOT NULL,
+    CONSTRAINT game_review_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'bound'::text, 'curated'::text])))
+);
+
+
+--
 -- Name: package; Type: TABLE; Schema: launcher; Owner: -
 --
 
@@ -83,6 +150,8 @@ CREATE TABLE launcher.release (
     revoked_at timestamp with time zone,
     reason text,
     artifact_mirrors jsonb,
+    channel text,
+    changes text,
     CONSTRAINT release_artifact_kind_check CHECK (
 CASE (compatibility ->> 'kind'::text)
     WHEN 'native-game'::text THEN ((artifact_url IS NULL) AND (artifact_size IS NULL) AND (artifact_sha256 IS NULL) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND
@@ -95,6 +164,8 @@ END),
     CONSTRAINT release_artifact_mirrors_check CHECK (((artifact_mirrors IS NULL) OR ((artifact_url IS NOT NULL) AND (extension IS NULL) AND (jsonb_typeof(artifact_mirrors) = 'array'::text) AND ((jsonb_array_length(artifact_mirrors) >= 1) AND (jsonb_array_length(artifact_mirrors) <= 4))))),
     CONSTRAINT release_artifact_sha256_check CHECK ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT release_artifact_size_check CHECK (((artifact_size >= 1) AND (artifact_size <= '2147483648'::bigint))),
+    CONSTRAINT release_check CHECK (((channel IS NULL) OR ((channel = ANY (ARRAY['stable'::text, 'preview'::text, 'test'::text])) AND (artifacts IS NOT NULL)))),
+    CONSTRAINT release_check1 CHECK (((artifacts IS NOT NULL) OR (changes IS NULL))),
     CONSTRAINT release_extension_check CHECK (((((compatibility ->> 'kind'::text) = 'workbench-extension'::text) = (extension IS NOT NULL)) AND ((revoked_at IS NULL) = (reason IS NULL)) AND ((extension IS NOT NULL) OR (revoked_at IS NULL))))
 );
 
@@ -119,6 +190,21 @@ CREATE TABLE launcher.report (
 
 
 --
+-- Name: studio_member; Type: TABLE; Schema: launcher; Owner: -
+--
+
+CREATE TABLE launcher.studio_member (
+    route integer DEFAULT 0 NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    publisher text NOT NULL,
+    role text NOT NULL,
+    CONSTRAINT studio_member_role_check CHECK ((role = ANY (ARRAY['submitter'::text, 'analyst'::text, 'producer'::text]))),
+    CONSTRAINT studio_member_route_check CHECK ((route = 0))
+);
+
+
+--
 -- Name: submission; Type: TABLE; Schema: launcher; Owner: -
 --
 
@@ -130,6 +216,38 @@ CREATE TABLE launcher.submission (
     submitted_at timestamp with time zone NOT NULL,
     CONSTRAINT submission_route_check CHECK ((route = 0))
 );
+
+
+--
+-- Name: game_channel game_channel_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_channel
+    ADD CONSTRAINT game_channel_pkey PRIMARY KEY (package_id, channel, revision);
+
+
+--
+-- Name: game_metric_claim game_metric_claim_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_metric_claim
+    ADD CONSTRAINT game_metric_claim_pkey PRIMARY KEY (claim);
+
+
+--
+-- Name: game_metric_count game_metric_count_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_metric_count
+    ADD CONSTRAINT game_metric_count_pkey PRIMARY KEY (subject_id, package_id, release_id, platform, arch, day, stage, bucket);
+
+
+--
+-- Name: game_review game_review_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_review
+    ADD CONSTRAINT game_review_pkey PRIMARY KEY (id);
 
 
 --
@@ -173,6 +291,14 @@ ALTER TABLE ONLY launcher.report
 
 
 --
+-- Name: studio_member studio_member_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.studio_member
+    ADD CONSTRAINT studio_member_pkey PRIMARY KEY (account_id, subject_id);
+
+
+--
 -- Name: submission submission_pkey; Type: CONSTRAINT; Schema: launcher; Owner: -
 --
 
@@ -185,6 +311,20 @@ ALTER TABLE ONLY launcher.submission
 --
 
 CREATE INDEX extension_history ON launcher.release USING btree (package_id, published_at DESC, id DESC) WHERE (extension IS NOT NULL);
+
+
+--
+-- Name: game_claim_expiry; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX game_claim_expiry ON launcher.game_metric_claim USING btree (day, claim);
+
+
+--
+-- Name: game_review_history; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX game_review_history ON launcher.game_review USING btree (package_id, release_id, reviewed_at DESC, id DESC);
 
 
 --
@@ -244,10 +384,49 @@ CREATE INDEX report_queue ON launcher.report USING btree (id) WHERE (resolved_at
 
 
 --
+-- Name: studio_by_owner; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX studio_by_owner ON launcher.studio_member USING btree (account_id, route, subject_id);
+
+
+--
 -- Name: submission_expiration; Type: INDEX; Schema: launcher; Owner: -
 --
 
 CREATE INDEX submission_expiration ON launcher.submission USING btree (submitted_at, account_id, package_id);
+
+
+--
+-- Name: game_channel game_channel_package_id_previous_release_id_fkey; Type: FK CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_channel
+    ADD CONSTRAINT game_channel_package_id_previous_release_id_fkey FOREIGN KEY (package_id, previous_release_id) REFERENCES launcher.release(package_id, id);
+
+
+--
+-- Name: game_channel game_channel_package_id_release_id_fkey; Type: FK CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_channel
+    ADD CONSTRAINT game_channel_package_id_release_id_fkey FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id);
+
+
+--
+-- Name: game_metric_count game_metric_count_package_id_release_id_fkey; Type: FK CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_metric_count
+    ADD CONSTRAINT game_metric_count_package_id_release_id_fkey FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id);
+
+
+--
+-- Name: game_review game_review_package_id_release_id_fkey; Type: FK CONSTRAINT; Schema: launcher; Owner: -
+--
+
+ALTER TABLE ONLY launcher.game_review
+    ADD CONSTRAINT game_review_package_id_release_id_fkey FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id);
 
 
 --

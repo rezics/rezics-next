@@ -1083,7 +1083,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               body: { pinned?: boolean; tags?: string[]; body: import('@rezics/document').DocumentSnapshot; originalCapturedAt?: string; };
               headers: { "idempotency-key": string; };
               params: { accountId: string; };
-              query: unknown;
+              query: { receiptOnly?: 'true'; };
               response: {
                 200: { memoId: string; revisionId: string; versionId: string; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -1236,9 +1236,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               body: unknown;
               headers: unknown;
               params: { accountId: string; };
-              query: { limit?: string | number; cursor?: string; subjectId?: string; };
+              query: { limit?: string | number; cursor?: string; subjectId?: string; view?: 'documents'; };
               response: {
-                200: { notebooks: { notebookId: string; subjectId: string; title: string; structureRevisionId: string; createdAt: string; }[]; next: string | null; };
+                200: { documents?: { documentId: string; revisionId: string; placementId: string; notebookId: string; title: string; notebookTitle: string; }[]; notebooks: { notebookId: string; subjectId: string; title: string; structureRevisionId: string; createdAt: string; }[]; next: string | null; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -1956,7 +1956,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { accountId: string; };
             query: { limit?: string | number; cursor?: string; selection?: 'all' | 'unread'; kind?: 'answer_change' | 'discussion_view' | 'mention' | 'moderation_decision' | 'reply' | 'status_change' | 'thread_watch'; };
             response: {
-              200: { items: { id: string; kind: 'answer_change' | 'discussion_view' | 'geo_subscription' | 'mention' | 'moderation_decision' | 'publication_activity' | 'reply' | 'status_change' | 'thread_watch'; createdAt: string; actorId: string | null; threadId: string | null; postId: string | null; decisionId: string | null; reportId: string | null; actor: { state: 'available'; accountId: string; displayName: string; handle: string | null; avatar: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; focalPoint: { x: number; y: number; } | null; credit: null; } | null; avatarUrl: null; automated: boolean; } | { state: 'withheld'; displayName: 'Former or unavailable account'; handle: null; avatar: null; avatarUrl: null; } | { state: 'system'; displayName: 'Geographic subscriptions' | 'Moderation team'; handle: null; avatar: null; avatarUrl: null; }; target: { state: 'available' | 'withheld'; threadId: string | null; postId: string | null; publishedByDelegate?: true; place?: { kind: 'global'; } | { kind: 'realm'; id: string; title: string; address: string | null; }; boardId: string | null; threadTitle: string | null; boardTitle: string | null; subjectId?: string; status?: string; }; summary: string; actions: { open: { kind: 'thread'; threadId: string; } | { kind: 'subject'; subjectId: string; } | { kind: 'thread_post'; threadId: string; postId: string; } | { kind: 'moderation_decision'; decisionId: string; } | { kind: 'report_outcome'; reportId: string; } | null; markSeen: { method: 'POST'; path: string; }; }; unread: boolean; }[]; next: string | null; viewer: { accountId: string; }; selection: 'all' | 'unread'; kind?: 'answer_change' | 'discussion_view' | 'mention' | 'moderation_decision' | 'reply' | 'status_change' | 'thread_watch'; actions: { markSeen: { method: 'POST'; path: string; through: string; } | null; }; };
+              200: { items: { id: string; kind: 'answer_change' | 'discussion_view' | 'geo_subscription' | 'mention' | 'moderation_decision' | 'publication_activity' | 'reply' | 'status_change' | 'thread_watch'; createdAt: string; actorId: string | null; threadId: string | null; postId: string | null; decisionId: string | null; reportId: string | null; actor: { state: 'available'; accountId: string; displayName: string; handle: string | null; avatar: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; focalPoint: { x: number; y: number; } | null; credit: null; } | null; avatarUrl: null; automated: boolean; } | { state: 'withheld'; displayName: 'Former or unavailable account'; handle: null; avatar: null; avatarUrl: null; } | { state: 'system'; displayName: 'Geographic subscriptions' | 'Moderation team'; handle: null; avatar: null; avatarUrl: null; }; target: { state: 'available' | 'withheld'; threadId: string | null; postId: string | null; publishedByDelegate?: true; place?: { kind: 'global'; } | { kind: 'realm'; id: string; title: string; address: string | null; }; boardId: string | null; threadTitle: string | null; boardTitle: string | null; subjectId?: string; status?: string; }; summary: string; actions: { open: { kind: 'thread'; threadId: string; } | { kind: 'subject'; subjectId: string; } | { kind: 'thread_post'; threadId: string; postId: string; revisionId?: string; } | { kind: 'moderation_decision'; decisionId: string; } | { kind: 'report_outcome'; reportId: string; } | null; markSeen: { method: 'POST'; path: string; }; }; unread: boolean; }[]; next: string | null; viewer: { accountId: string; }; selection: 'all' | 'unread'; kind?: 'answer_change' | 'discussion_view' | 'mention' | 'moderation_decision' | 'reply' | 'status_change' | 'thread_watch'; actions: { markSeen: { method: 'POST'; path: string; through: string; } | null; }; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               404: ProblemDocument<'not_found'>;
@@ -1989,7 +1989,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { accountId: string; noticeId: string; };
               query: unknown;
               response: {
-                200: { viewer: { state: 'current'; }; notice: { id: string; kind: 'answer_change' | 'discussion_view' | 'geo_subscription' | 'mention' | 'moderation_decision' | 'publication_activity' | 'reply' | 'status_change' | 'thread_watch'; createdAt: string; actorId: string | null; threadId: string | null; postId: string | null; decisionId: string | null; reportId: string | null; actor: { state: 'available'; accountId: string; displayName: string; handle: string | null; avatar: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; focalPoint: { x: number; y: number; } | null; credit: null; } | null; avatarUrl: null; automated: boolean; } | { state: 'withheld'; displayName: 'Former or unavailable account'; handle: null; avatar: null; avatarUrl: null; } | { state: 'system'; displayName: 'Geographic subscriptions' | 'Moderation team'; handle: null; avatar: null; avatarUrl: null; }; target: { state: 'available' | 'withheld'; threadId: string | null; postId: string | null; publishedByDelegate?: true; place?: { kind: 'global'; } | { kind: 'realm'; id: string; title: string; address: string | null; }; boardId: string | null; threadTitle: string | null; boardTitle: string | null; subjectId?: string; status?: string; }; summary: string; actions: { open: { kind: 'thread'; threadId: string; } | { kind: 'subject'; subjectId: string; } | { kind: 'thread_post'; threadId: string; postId: string; } | { kind: 'moderation_decision'; decisionId: string; } | { kind: 'report_outcome'; reportId: string; } | null; markSeen: { method: 'POST'; path: string; }; }; unread: boolean; }; };
+                200: { viewer: { state: 'current'; }; notice: { id: string; kind: 'answer_change' | 'discussion_view' | 'geo_subscription' | 'mention' | 'moderation_decision' | 'publication_activity' | 'reply' | 'status_change' | 'thread_watch'; createdAt: string; actorId: string | null; threadId: string | null; postId: string | null; decisionId: string | null; reportId: string | null; actor: { state: 'available'; accountId: string; displayName: string; handle: string | null; avatar: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; focalPoint: { x: number; y: number; } | null; credit: null; } | null; avatarUrl: null; automated: boolean; } | { state: 'withheld'; displayName: 'Former or unavailable account'; handle: null; avatar: null; avatarUrl: null; } | { state: 'system'; displayName: 'Geographic subscriptions' | 'Moderation team'; handle: null; avatar: null; avatarUrl: null; }; target: { state: 'available' | 'withheld'; threadId: string | null; postId: string | null; publishedByDelegate?: true; place?: { kind: 'global'; } | { kind: 'realm'; id: string; title: string; address: string | null; }; boardId: string | null; threadTitle: string | null; boardTitle: string | null; subjectId?: string; status?: string; }; summary: string; actions: { open: { kind: 'thread'; threadId: string; } | { kind: 'subject'; subjectId: string; } | { kind: 'thread_post'; threadId: string; postId: string; revisionId?: string; } | { kind: 'moderation_decision'; decisionId: string; } | { kind: 'report_outcome'; reportId: string; } | null; markSeen: { method: 'POST'; path: string; }; }; unread: boolean; }; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 404: ProblemDocument<'not_found'>;
@@ -2149,7 +2149,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: { accountId: string; };
             query: { before?: string; };
             response: {
-              200: { snapshots: { snapshotId: string; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; }[]; next: number | null; usedBytes: number; chargedBytes: number; reservedBytes: number; quotaBytes: number | null; };
+              200: { snapshots: { snapshotId: string; savedAt: string; nativeScope: string | null; sourceDevice: string; gameVersion: string | null; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; }[]; next: number | null; usedFiles: number; reservedFiles: number; quotaFiles: number | null; usedBytes: number; chargedBytes: number; reservedBytes: number; quotaBytes: number | null; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -2161,12 +2161,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             error: never;
           };
           "post": { // private_file.begin
-            body: { snapshotId: string; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; };
+            body: { snapshotId: string; savedAt: string; nativeScope: string | null; sourceDevice: string; gameVersion: string | null; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; };
             headers: { "idempotency-key": string; };
             params: { accountId: string; };
             query: unknown;
             response: {
-              200: { snapshotId: string; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; };
+              200: { snapshotId: string; savedAt: string; nativeScope: string | null; sourceDevice: string; gameVersion: string | null; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -2231,7 +2231,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { accountId: string; snapshotId: string; };
                 query: unknown;
                 response: {
-                  200: { snapshotId: string; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; };
+                  200: { snapshotId: string; savedAt: string; nativeScope: string | null; sourceDevice: string; gameVersion: string | null; profileId: string; kind: 'local-save' | 'minecraft-world' | 'vn-save'; worldId: string | null; parentId: string | null; bytes: number; sha256: string; generation: number; createdAt: string; state: 'complete' | 'uploading'; nextChunk: number; };
                   400: ProblemDocument<'invalid_request'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -2897,9 +2897,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { before?: string; };
+        query: { before?: string; orderId?: string; };
         response: {
-          200: { assetId: string; feeBps: number; offers: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; stamp: string; active: boolean; owned: boolean; sale: { bps: number; startsAt: string; endsAt: string; } | null; }[]; orders: { orderId: string; revision: number; createdAt: string; offer: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; }; paid: string; discount: string; promotion: string | null; refunded: string; fee: string; proceeds: string; ownShare: string | null; status: 'held' | 'refunded' | 'settled'; downloadable: boolean; transactions: string[]; }[]; next: string | null; };
+          200: { assetId: string; feeBps: number; offers: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; stamp: string; active: boolean; owned: boolean; sale: { bps: number; startsAt: string; endsAt: string; } | null; delivery?: { kind: 'order'; orderId: string; status: 'held' | 'settled'; transactionId: string; } | { kind: 'claim'; subscriptionId: string; transactionId: string; } | { kind: 'period'; subscriptionId: string; transactionId: string; endsAt: string; }; }[]; orders: { orderId: string; revision: number; createdAt: string; offer: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; }; paid: string; discount: string; promotion: string | null; refunded: string; fee: string; proceeds: string; ownShare: string | null; status: 'held' | 'refunded' | 'settled'; downloadable: boolean; support?: { issue: 'file' | 'launch' | 'refund'; diagnostic: 'cli' | 'launcher' | 'none' | 'web'; deliverable: boolean; updatedAt: string; status: 'answered' | 'details' | 'pending'; reply?: string; }; transactions: string[]; }[]; next: string | null; };
           400: ProblemDocument<'invalid_request'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -2939,7 +2939,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe'; };
+            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe' | 'support'; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -2961,7 +2961,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe'; };
+            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe' | 'support'; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3005,7 +3005,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe'; };
+            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe' | 'support'; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3022,12 +3022,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
       };
       "orders": {
         "post": { // asset_shop.decide
-          body: { kind: 'refund'; orderId: string; revision: number; } | { kind: 'settle'; orderId: string; revision: number; };
+          body: { kind: 'support'; orderId: string; revision: number; issue: 'file' | 'launch' | 'refund'; diagnostic: 'cli' | 'launcher' | 'none' | 'web'; } | { kind: 'refund'; orderId: string; revision: number; } | { kind: 'settle'; orderId: string; revision: number; };
           headers: { "idempotency-key": string; };
           params: {};
           query: unknown;
           response: {
-            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe'; };
+            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe' | 'support'; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3069,7 +3069,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: { before?: string; };
           response: {
-            200: { assetId: string; feeBps: number; offers: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; stamp: string; active: boolean; owned: boolean; sale: { bps: number; startsAt: string; endsAt: string; } | null; }[]; orders: { orderId: string; revision: number; createdAt: string; offer: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; }; paid: string; discount: string; promotion: string | null; refunded: string; fee: string; proceeds: string; ownShare: string | null; status: 'held' | 'refunded' | 'settled'; downloadable: boolean; transactions: string[]; }[]; next: string | null; };
+            200: { assetId: string; feeBps: number; offers: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; stamp: string; active: boolean; owned: boolean; sale: { bps: number; startsAt: string; endsAt: string; } | null; delivery?: { kind: 'order'; orderId: string; status: 'held' | 'settled'; transactionId: string; } | { kind: 'claim'; subscriptionId: string; transactionId: string; } | { kind: 'period'; subscriptionId: string; transactionId: string; endsAt: string; }; }[]; orders: { orderId: string; revision: number; createdAt: string; offer: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; }; paid: string; discount: string; promotion: string | null; refunded: string; fee: string; proceeds: string; ownShare: string | null; status: 'held' | 'refunded' | 'settled'; downloadable: boolean; support?: { issue: 'file' | 'launch' | 'refund'; diagnostic: 'cli' | 'launcher' | 'none' | 'web'; deliverable: boolean; updatedAt: string; status: 'answered' | 'details' | 'pending'; reply?: string; }; transactions: string[]; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3088,7 +3088,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: { before?: string; };
           response: {
-            200: { submissions: { submissionId: string; assetId: string; feeBps: number; stamp: string; proposal: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; creators: { accountId: string; shareBps: number; }[]; active: boolean; }; accepted: string[]; files: { sha256: string; received: string; }[]; ready: boolean; withdrawn: boolean; }[]; next: string | null; };
+            200: { submissions: { submissionId: string; assetId: string; feeBps: number; stamp: string; proposal: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; creators: { accountId: string; shareBps: number; }[]; active: boolean; }; accepted: string[]; files: { sha256: string; received: string; }[]; ready: boolean; withdrawn: boolean; replaces?: string; review?: { at: string; changes: string | null; }; }[]; next: string | null; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3100,12 +3100,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           error: never;
         };
         "post": { // asset_shop.publish
-          body: { kind: 'submit'; submissionId: string; proposal: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; creators: { accountId: string; shareBps: number; }[]; active: boolean; }; expectedAssetId: string; expectedFeeBps: number; } | { kind: 'upload'; submissionId: string; stamp: string; sha256: string; offset: number; data: string; } | { kind: 'consent'; submissionId: string; stamp: string; } | { kind: 'withdraw'; submissionId: string; stamp: string; };
+          body: { kind: 'submit'; submissionId: string; replaces?: string; proposal: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; creators: { accountId: string; shareBps: number; }[]; active: boolean; }; expectedAssetId: string; expectedFeeBps: number; } | { kind: 'upload'; submissionId: string; stamp: string; sha256: string; offset: number; data: string; } | { kind: 'consent'; submissionId: string; stamp: string; } | { kind: 'withdraw'; submissionId: string; stamp: string; };
           headers: unknown;
           params: {};
           query: unknown;
           response: {
-            200: { submissionId: string; assetId: string; feeBps: number; stamp: string; proposal: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; creators: { accountId: string; shareBps: number; }[]; active: boolean; }; accepted: string[]; files: { sha256: string; received: string; }[]; ready: boolean; withdrawn: boolean; };
+            200: { submissionId: string; assetId: string; feeBps: number; stamp: string; proposal: { id: string; title: string; kind: 'asset' | 'bundle' | 'file' | 'package'; productId: string; targetId: string; version: string; license: { name: string; terms: string; commercial: boolean; modify: boolean; redistribute: boolean; attribution: boolean; training: boolean; seats: number; }; files: { name: string; sha256: string; size: number; }[]; requires: string[]; price: string; creators: { accountId: string; shareBps: number; }[]; active: boolean; }; accepted: string[]; files: { sha256: string; received: string; }[]; ready: boolean; withdrawn: boolean; replaces?: string; review?: { at: string; changes: string | null; }; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3144,7 +3144,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           params: {};
           query: unknown;
           response: {
-            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe'; };
+            200: { orders: string[]; subscriptionId?: string; operation: 'cancel' | 'checkout' | 'claim' | 'listing' | 'refund' | 'renew' | 'settle' | 'subscribe' | 'support'; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -3306,9 +3306,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { subjectId?: string; releaseId?: string; id?: string; against?: string; cursor?: string; view?: 'reports'; };
+        query: { subjectId?: string; releaseId?: string; id?: string; mine?: '1'; against?: string; cursor?: string; view?: 'reports'; };
         response: {
-          200: { items: { subjectId: string; title: string; version: string; category: string; visibility: 'private' | 'public'; mode: 'arena' | 'exact' | 'judgment' | 'reported' | 'rubric'; outputType: 'code' | 'image' | 'text' | 'video'; instruction?: string; rubric?: string; judge?: { releaseId: string; provider: string; }; metric?: string; lowerIsBetter?: boolean; id: string; publisher: string; owned: boolean; createdAt: string; taskCount: number; }[]; nextCursor: string | null; providers: { releaseId: string; provider: string; outputType: 'code' | 'image' | 'text' | 'video'; }[]; detail?: { subjectId: string; title: string; version: string; category: string; visibility: 'private' | 'public'; mode: 'arena' | 'exact' | 'judgment' | 'reported' | 'rubric'; outputType: 'code' | 'image' | 'text' | 'video'; instruction?: string; rubric?: string; judge?: { releaseId: string; provider: string; }; metric?: string; lowerIsBetter?: boolean; id: string; publisher: string; owned: boolean; createdAt: string; taskCount: number; tasks: { input: string; workId?: string; revision?: string; digest: string; ratings?: number[]; myRating?: number; }[]; rankings: { releaseId: string; provider: string; origin: 'declared' | 'external' | 'platform'; settings?: { temperature?: number; maxTokens?: number; }; samples: number; tasks: number; score: number | null; costUsd: number | null; durationMs: number | null; tokensPerSecond: number | null; }[]; runs: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; origin: 'declared' | 'external' | 'platform'; source?: string; id: string; task: number; createdAt: string; owned: boolean; score?: number; prediction?: number[]; judge?: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; score: number; }; }[]; battles: { id: string; task: number; createdAt: string; owned: boolean; left: string; right: string; reveal?: { left: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; origin: 'declared' | 'external' | 'platform'; source?: string; }; right: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; origin: 'declared' | 'external' | 'platform'; source?: string; }; choice?: 'left' | 'neither' | 'right' | 'tie'; votes: { left: number; right: number; tie: number; neither: number; }; }; }[]; jobs: { id: string; task: number; state: 'failed' | 'pending'; }[]; }; reports?: { subjectId: string; visibility: 'private' | 'public'; method: string; metric: string; unit: string; lowerIsBetter?: boolean; conditions?: string; source?: string; citation?: string; results: { releaseId: string; score: number; samples?: number; }[]; id: string; publisher: string; owned: boolean; createdAt: string; origin: 'declared' | 'external'; }[]; comparison?: { mismatches: ('conditions' | 'direction' | 'method' | 'metric' | 'origin' | 'subjectId' | 'unit')[]; sameSource: boolean; rows: { releaseId: string; first: number | null; second: number | null; delta?: number; repeated?: 'conflict' | 'duplicate'; }[]; betweenReleases?: number; }; };
+          200: { items: { subjectId: string; title: string; version: string; category: string; visibility: 'private' | 'public'; mode: 'arena' | 'exact' | 'judgment' | 'reported' | 'rubric'; outputType: 'code' | 'image' | 'text' | 'video'; instruction?: string; rubric?: string; judge?: { releaseId: string; provider: string; }; metric?: string; lowerIsBetter?: boolean; id: string; publisher: string; owned: boolean; createdAt: string; taskCount: number; }[]; nextCursor: string | null; providers: { releaseId: string; provider: string; outputType: 'code' | 'image' | 'text' | 'video'; }[]; detail?: { subjectId: string; title: string; version: string; category: string; visibility: 'private' | 'public'; mode: 'arena' | 'exact' | 'judgment' | 'reported' | 'rubric'; outputType: 'code' | 'image' | 'text' | 'video'; instruction?: string; rubric?: string; judge?: { releaseId: string; provider: string; }; metric?: string; lowerIsBetter?: boolean; id: string; publisher: string; owned: boolean; createdAt: string; taskCount: number; tasks: { input: string; workId?: string; revision?: string; digest: string; ratings?: number[]; myRating?: number; }[]; rankings: { releaseId: string; provider: string; origin: 'declared' | 'external' | 'platform'; settings?: { temperature?: number; maxTokens?: number; }; samples: number; tasks: number; score: number | null; costUsd: number | null; durationMs: number | null; tokensPerSecond: number | null; }[]; runs: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; origin: 'declared' | 'external' | 'platform'; source?: string; id: string; task: number; createdAt: string; owned: boolean; score?: number; prediction?: number[]; judge?: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; score: number; }; }[]; battles: { id: string; task: number; createdAt: string; owned: boolean; left: string; right: string; reveal?: { left: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; origin: 'declared' | 'external' | 'platform'; source?: string; }; right: { releaseId: string; provider: string; durationMs?: number; costUsd?: number; inputTokens?: number; outputTokens?: number; settings?: { temperature?: number; maxTokens?: number; }; output: string; origin: 'declared' | 'external' | 'platform'; source?: string; }; choice?: 'left' | 'neither' | 'right' | 'tie'; votes: { left: number; right: number; tie: number; neither: number; }; }; }[]; jobs: { id: string; task: number; state: 'failed' | 'pending'; }[]; }; reports?: { subjectId: string; visibility: 'private' | 'public'; method: string; metric: string; unit: string; lowerIsBetter?: boolean; conditions?: string; source?: string; citation?: string; results: { releaseId: string; score: number; samples?: number; }[]; id: string; publisher: string; owned: boolean; createdAt: string; origin: 'declared' | 'external'; }[]; receipts?: { id: string; createdAt: string; available: boolean; }[]; comparison?: { mismatches: ('conditions' | 'direction' | 'method' | 'metric' | 'origin' | 'subjectId' | 'unit')[]; sameSource: boolean; rows: { releaseId: string; first: number | null; second: number | null; delta?: number; repeated?: 'conflict' | 'duplicate'; }[]; betweenReleases?: number; }; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -6524,9 +6524,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             body: unknown;
             headers: unknown;
             params: {};
-            query: { limit?: string | number; cursor?: string; };
+            query: { limit?: string | number; cursor?: string; itemId?: string; };
             response: {
-              200: { items: { itemId: string; definitionId: string; generation: string; marketable: boolean; reserved: boolean; listingId: string | null; release: { packageId: string; releaseId: string; } | null; }[]; next: string | null; };
+              200: { items: { transfers?: { generation: string; received: boolean; decidedAt: string; }[]; itemId: string; definitionId: string; generation: string; marketable: boolean; reserved: boolean; listingId: string | null; release: { packageId: string; releaseId: string; } | null; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -7429,7 +7429,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           body: unknown;
           headers: { "idempotency-key": string; };
           params: { id: string; };
-          query: unknown;
+          query: { observedAt: string; };
           response: {
             200: { id: string; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -8542,7 +8542,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { id: string; stageId: string; };
                 query: { candidateGenerationId: string; expectedPublicationId?: string; cursor?: string; };
                 response: {
-                  200: { catalogueId: string; stageId: string; candidateGenerationId: string; sourceRevisionId: string; expectedPublicationId: string | null; items: { occurrenceId: string; language: string | null; change: 'added' | 'removed' | 'replaced' | 'unavailable'; before: { title: string; target: { threadId: string; postId: string; revisionId: string; sha256: string; } | { catalogueId: string; documentId: string; revisionId: string; sha256: string; }; isDefault: boolean; } | null; after: { title: string; target: { threadId: string; postId: string; revisionId: string; sha256: string; } | { catalogueId: string; documentId: string; revisionId: string; sha256: string; }; isDefault: boolean; } | null; }[]; nextCursor: string | null; };
+                  200: { catalogueId: string; stageId: string; candidateGenerationId: string; sourceRevisionId: string; expectedPublicationId: string | null; outline: { occurrenceId: string; unavailable: boolean; before: { kind: 'chapter' | 'part'; ordinal: number; title: string; parentId: string | null; parentTitle: string | null; } | null; after: { kind: 'chapter' | 'part'; ordinal: number; title: string; parentId: string | null; parentTitle: string | null; } | null; }[]; items: { occurrenceId: string; language: string | null; change: 'added' | 'removed' | 'replaced' | 'unavailable'; before: { title: string; target: { threadId: string; postId: string; revisionId: string; sha256: string; } | { catalogueId: string; documentId: string; revisionId: string; sha256: string; }; isDefault: boolean; } | null; after: { title: string; target: { threadId: string; postId: string; revisionId: string; sha256: string; } | { catalogueId: string; documentId: string; revisionId: string; sha256: string; }; isDefault: boolean; } | null; }[]; nextCursor: string | null; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -9382,7 +9382,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               body: unknown;
               headers: unknown;
               params: { id: string; };
-              query: { revisionId?: string; };
+              query: { revisionId?: string; expectedPublicationId?: string; expectedProjectionSha256?: string; };
               response: {
                 200: { version: 'knowledge-document-export-v1'; representation: 'authoring' | 'public'; selection: { documentId: string; revisionId: string; sha256: string; representation: 'authoring'; } | { documentId: string; revisionId: string; sha256: string; representation: 'public'; publicationId: string; sourceSha256: string; }; title: string; language: string | null; licence: string; subjectIds: string[]; snapshot: unknown; references: { id: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; target: { kind: 'subject'; subjectId: string; } | { kind: 'fact'; subjectId: string; property: string; statementId: string; revision: number; release: string; } | { kind: 'document'; documentId: string; } | { kind: 'conversation'; conversationId: string; revisionId: string; messageId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; } | null; }[]; provenance: { documentId: string; revisionId: string; sha256: string; representation: 'authoring'; } | { documentId: string; revisionId: string; sha256: string; representation: 'public'; publicationId: string; sourceSha256: string; } | null; sha256: string; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -9822,7 +9822,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: {};
             query: unknown;
             response: {
-              200: { version: string; artifacts: { size: number; sha256: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; }[]; };
+              200: { version: string; artifacts: { size: number; sha256: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; payload?: { size: number; sha256: string; }; }[]; };
               400: ProblemDocument<'invalid_request'>;
               401: ProblemDocument<'invalid_credentials'> | ProblemDocument<'authentication_required'>;
               404: ProblemDocument<'not_found'>;
@@ -9839,7 +9839,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           body: unknown;
           headers: unknown;
           params: {};
-          query: { kind: 'minecraft-mod' | 'native-game' | 'overlay-panel' | 'workbench-extension'; q?: string; cursor?: string; };
+          query: { kind: 'minecraft-mod' | 'native-game' | 'overlay-panel' | 'workbench-extension'; subjectId?: string; q?: string; cursor?: string; };
           response: {
             200: { items: { id: string; kind: 'minecraft-mod' | 'native-game' | 'overlay-panel' | 'workbench-extension'; publisher: string; title: string; summary: string; subjectId?: string; }[]; nextCursor: string | null; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -9866,6 +9866,25 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             error: never;
           };
+          "channels": {
+            ":channel": {
+              "get": { // launcher.read_game_channel
+                body: unknown;
+                headers: unknown;
+                params: { packageId: string; channel: 'preview' | 'stable' | 'test'; };
+                query: unknown;
+                response: {
+                  200: { packageId: string; channel: 'preview' | 'stable' | 'test'; releaseId: string; rollout: number; compatibilityNotes: string; revision: number; paused: boolean; previousReleaseId?: string; previousCompatibilityNotes?: string; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'invalid_credentials'> | ProblemDocument<'authentication_required'>;
+                  404: ProblemDocument<'not_found'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+                };
+                error: never;
+              };
+            };
+          };
           "history": {
             "get": { // launcher.extension_history
               body: unknown;
@@ -9890,7 +9909,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { packageId: string; };
               query: { cursor?: string; };
               response: {
-                200: { items: (import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; })[]; nextCursor: string | null; };
+                200: { items: (import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: { license: string; changes: string; }; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; channel?: 'preview' | 'stable' | 'test'; changes?: string; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; saves?: { directory: string; format: string; portable: boolean; }; payload?: { size: number; sha256: string; url: string; mirrors?: string[]; }; }[]; })[]; nextCursor: string | null; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'invalid_credentials'> | ProblemDocument<'authentication_required'>;
                 404: ProblemDocument<'not_found'>;
@@ -9900,12 +9919,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               error: never;
             };
             "post": { // launcher.publish
-              body: { package: { id: string; publisher: string; title: string; summary: string; subjectId?: string; kind: 'minecraft-mod' | 'native-game' | 'overlay-panel'; }; release: { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; }; };
+              body: { package: { id: string; publisher: string; title: string; summary: string; subjectId?: string; kind: 'minecraft-mod' | 'native-game' | 'overlay-panel'; }; release: { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: { license: string; changes: string; }; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; channel?: 'preview' | 'stable' | 'test'; changes?: string; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; saves?: { directory: string; format: string; portable: boolean; }; payload?: { size: number; sha256: string; url: string; mirrors?: string[]; }; }[]; }; submittedBy?: string; };
               headers: { "idempotency-key": string; };
               params: { packageId: string; };
               query: unknown;
               response: {
-                201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
+                201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: { license: string; changes: string; }; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; channel?: 'preview' | 'stable' | 'test'; changes?: string; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; saves?: { directory: string; format: string; portable: boolean; }; payload?: { size: number; sha256: string; url: string; mirrors?: string[]; }; }[]; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -9926,7 +9945,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { packageId: string; releaseId: string; };
                 query: unknown;
                 response: {
-                  200: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
+                  200: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: { license: string; changes: string; }; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; channel?: 'preview' | 'stable' | 'test'; changes?: string; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; saves?: { directory: string; format: string; portable: boolean; }; payload?: { size: number; sha256: string; url: string; mirrors?: string[]; }; }[]; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'invalid_credentials'> | ProblemDocument<'authentication_required'>;
                   404: ProblemDocument<'not_found'>;
@@ -9972,6 +9991,24 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                     429: ProblemDocument<'rate_limited'>;
                     500: ProblemDocument<'internal_error'>;
                     503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+                  };
+                  error: never;
+                };
+              };
+              "reviews": {
+                "get": { // launcher.list_game_reviews
+                  body: unknown;
+                  headers: unknown;
+                  params: { packageId: string; releaseId: string; };
+                  query: { cursor?: string; };
+                  response: {
+                    200: { items: { id: string; decision: 'approved' | 'bound' | 'curated'; reviewedAt: string; subjectId: string | null; previousSubjectId: string | null; }[]; nextCursor: string | null; };
+                    400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                    401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                    403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                    404: ProblemDocument<'not_found'>;
+                    500: ProblemDocument<'internal_error'>;
+                    503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
                   };
                   error: never;
                 };
@@ -10045,7 +10082,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 params: { packageId: string; };
                 query: unknown;
                 response: {
-                  201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; }[]; };
+                  201: import('@rezics/launcher-contract/registry').ExtensionRelease | { packageId: string; id: string; version: string; compatibility: { kind: 'overlay-panel'; launcherRange: string; } | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: { license: string; changes: string; }; }; artifact: { sha256: string; url: string; mirrors?: string[]; size: number; }; requires: { packageId: string; releaseId: string; }[]; } | { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; channel?: 'preview' | 'stable' | 'test'; changes?: string; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; saves?: { directory: string; format: string; portable: boolean; }; payload?: { size: number; sha256: string; url: string; mirrors?: string[]; }; }[]; };
                   400: ProblemDocument<'invalid_request'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -10102,6 +10139,136 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               };
               error: never;
             };
+          };
+        };
+      };
+      "studio": {
+        "bindings": {
+          "post": { // launcher.bind_game
+            body: { packageId: string; releaseId: string; subjectId: string; previousSubjectId: string | null; };
+            headers: { "idempotency-key": string; };
+            params: {};
+            query: unknown;
+            response: {
+              200: { decisionId: string; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "channels": {
+          "post": { // launcher.change_game_channel
+            body: { packageId: string; channel: 'preview' | 'stable' | 'test'; releaseId: string; rollout: number; compatibilityNotes: string; expectedRevision: number; action: 'promote'; } | { packageId: string; channel: 'preview' | 'stable' | 'test'; expectedRevision: number; action: 'pause' | 'rollback'; };
+            headers: { "idempotency-key": string; };
+            params: {};
+            query: unknown;
+            response: {
+              200: { packageId: string; channel: 'preview' | 'stable' | 'test'; releaseId: string; rollout: number; compatibilityNotes: string; revision: number; paused: boolean; previousReleaseId?: string; previousCompatibilityNotes?: string; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "insights": {
+          "get": { // launcher.game_insights
+            body: unknown;
+            headers: unknown;
+            params: {};
+            query: { platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; packageId: string; releaseId: string; day: string; };
+            response: {
+              200: { platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; packageId: string; releaseId: string; day: string; subjectId: string; unit: 'consenting-account-day'; minimumAccounts: 5; stages: { stage: 'download' | 'download-error' | 'downloaded' | 'first-launch' | 'impression' | 'launch-error' | 'participants' | 'recovered' | 'retry' | 'update-error' | 'verification-error' | 'verified' | 'wishlist'; accounts: number | null; }[]; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+            };
+            error: never;
+          };
+        };
+        "members": {
+          "post": { // launcher.set_studio_member
+            body: { accountId: string; subjectId: string; publisher: string; role: 'analyst' | 'producer' | 'remove' | 'submitter'; };
+            headers: { "idempotency-key": string; };
+            params: {};
+            query: unknown;
+            response: {
+              200: { decisionId: string; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "observations": {
+          "post": { // launcher.record_game_observation
+            body: { platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; packageId: string; releaseId: string; day: string; consent: true; stages: ('download' | 'download-error' | 'downloaded' | 'first-launch' | 'impression' | 'launch-error' | 'recovered' | 'retry' | 'update-error' | 'verification-error' | 'verified' | 'wishlist')[]; };
+            headers: { "idempotency-key": string; };
+            params: {};
+            query: unknown;
+            response: {
+              200: { accepted: true; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "submissions": {
+          "post": { // launcher.submit_game
+            body: { package: { id: string; publisher: string; title: string; summary: string; kind: 'native-game'; subjectId: string; }; release: { packageId: string; id: string; version: string; compatibility: { kind: 'native-game'; }; channel?: 'preview' | 'stable' | 'test'; changes?: string; requires: []; provenance: { repository: string; commit: string; license: 'Apache-2.0' | 'BSD-2-Clause' | 'BSD-3-Clause' | 'GPL-3.0-only' | 'GPL-3.0-or-later' | 'ISC' | 'MIT' | 'MPL-2.0'; }; artifacts: { size: number; sha256: string; url: string; platform: 'linux' | 'win32'; arch: 'arm64' | 'x64'; mirrors?: string[]; saves?: { directory: string; format: string; portable: boolean; }; payload?: { size: number; sha256: string; url: string; mirrors?: string[]; }; }[]; }; };
+            headers: { "idempotency-key": string; };
+            params: {};
+            query: unknown;
+            response: {
+              201: { packageId: string; releaseId: string; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
           };
         };
       };
@@ -11141,7 +11308,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         params: {};
         query: unknown;
         response: {
-          200: { rows: { subjectId: string; type: 'bf:Instance' | 'schema:Book'; entry: { state: 'absent'; } | { state: 'present'; entryState: string; }; }[]; };
+          200: { rows: { subjectId: string; type: 'bf:Instance' | 'schema:Book' | 'schema:VideoGame'; entry: { state: 'absent'; } | { state: 'present'; entryState: string; }; }[]; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'> | ProblemDocument<'invalid_argument'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -12944,7 +13111,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
     };
     "libraryOperations": {
       "post": { // library_operation.preview
-        body: { action: 'set_status'; state: string; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; }; } | { action: 'add_to_collection'; collectionId: string; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; }; } | { action: 'remove_from_library'; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; }; } | { action: 'remove_from_collection'; collectionId: string; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; } | { kind: 'occurrences'; memberIds: string[]; }; };
+        body: { action: 'set_status'; state: string; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; }; } | { action: 'add_to_collection'; collectionId: string; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; }; } | { action: 'remove_from_library'; selection: { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; } | { kind: 'explicit'; targets: { subjectId: string; }[]; expectedEntriesDigest?: string; }; } | { action: 'remove_from_collection'; collectionId: string; selection: { kind: 'explicit'; targets: { subjectId: string; }[]; } | { kind: 'query'; sourceId: string; filter?: string; sort?: 'id'; } | { kind: 'occurrences'; memberIds: string[]; }; };
         headers: { "idempotency-key": string; };
         params: {};
         query: unknown;
@@ -15327,7 +15494,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
           404: ProblemDocument<'not_found'>;
-          409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'>;
+          409: (ProblemDocument<'conflict'> & { "duplicateStandingId"?: string; });
           410: ProblemDocument<'command_result_erased'>;
           413: ProblemDocument<'content_too_large'>;
           422: ProblemDocument<'idempotency_conflict'>;
@@ -16488,6 +16655,26 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           query: unknown;
           response: {
             200: { ok: true; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
+            409: ProblemDocument<'conflict'>;
+            413: ProblemDocument<'content_too_large'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "invitation": {
+        "post": { // presence.invitation
+          body: { conversationId: string; membershipId: string; kind: 'inspect'; } | { conversationId: string; membershipId: string; game: string; build: string; mods: string[]; slots: number; kind: 'offer'; server: string; } | { conversationId: string; membershipId: string; kind: 'close' | 'full'; invitationId: string; } | { conversationId: string; membershipId: string; kind: 'join'; invitationId: string; build: string; mods: string[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { game: string; build: string; mods: string[]; slots: number; state: 'open'; invitationId: string; host: boolean; remainingMs: number; } | { state: 'joined'; server: string; } | { state: 'different' | 'empty' | 'ended' | 'full'; };
             400: ProblemDocument<'invalid_request'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'> | ProblemDocument<'platform_closed'>;
@@ -20535,7 +20722,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             body: unknown;
             headers: unknown;
             params: { id: string; };
-            query: { cursor?: string; position?: string; positionSubject?: string; positionStatement?: string; direction?: 'before'; limit?: string | number; property: string; filter?: string; type?: string; context?: string; language?: string; };
+            query: { cursor?: string; position?: string; positionSubject?: string; positionStatement?: string; direction?: 'before'; limit?: string | number; property: string; target?: string; key?: string; filter?: string; type?: string; context?: string; language?: string; };
             response: {
               200: { relations: { statement: { id: string; rank: 'deprecated' | 'normal' | 'preferred'; property: { id: string; data_type: 'document' | 'external-id' | 'media' | 'monolingualtext' | 'quantity' | 'string' | 'time' | 'url' | 'wikibase-item'; }; value: { type: 'value'; content: any; } | { type: 'somevalue'; } | { type: 'novalue'; }; qualifiers: { property: { id: string; data_type: 'document' | 'external-id' | 'media' | 'monolingualtext' | 'quantity' | 'string' | 'time' | 'url' | 'wikibase-item'; }; value: { type: 'value'; content: any; } | { type: 'somevalue'; } | { type: 'novalue'; }; }[]; references: { parts: { property: { id: string; data_type: 'document' | 'external-id' | 'media' | 'monolingualtext' | 'quantity' | 'string' | 'time' | 'url' | 'wikibase-item'; }; value: { type: 'value'; content: any; } | { type: 'somevalue'; } | { type: 'novalue'; }; }[]; hash: string; }[]; rezics: { release: string; revision: number; }; }; related?: Record<string, { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; redirect?: string; }>; target: string | null; external: string | null; type?: string; label?: string; date?: string; summary: { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: { media: string; width: number; height: number; placeholder: { thumbhash: string; color: string; }; variants: { format: 'avif' | 'webp'; width: number; }[]; statement?: string; aspectRatio?: number; zoom?: number; focalPoint: { x: number; y: number; } | null; credit: { rightsHolder: string; via: { name: string; url: string; }; license: string; obligations: string[]; }; } | null; } | null; }[]; count?: { value: number; exact: boolean; }; freshness: { consistency: 'eventual'; target_seconds: 10; caught_up: boolean; }; next: string | null; };
               308: { redirect: { from: string; to: string; }; };

@@ -5481,6 +5481,10 @@ END)
 --
 
 CREATE TABLE access.private_file (
+    native_scope text,
+    saved_at timestamp with time zone NOT NULL,
+    source_device text NOT NULL,
+    game_version text,
     resumed_at timestamp with time zone,
     trashed boolean DEFAULT false NOT NULL,
     route integer NOT NULL,
@@ -5502,12 +5506,15 @@ CREATE TABLE access.private_file (
     CONSTRAINT private_file_check1 CHECK (((world_id IS NOT NULL) = (kind = 'minecraft-world'::text))),
     CONSTRAINT private_file_check2 CHECK ((parent_id IS DISTINCT FROM snapshot_id)),
     CONSTRAINT private_file_check3 CHECK (((state <> 'complete'::text) OR (next_chunk = ((size_bytes + 524287) / 524288)))),
+    CONSTRAINT private_file_game_version_check CHECK (((length(game_version) >= 1) AND (length(game_version) <= 128))),
     CONSTRAINT private_file_generation_check CHECK ((generation > 0)),
     CONSTRAINT private_file_hash_state_check CHECK ((octet_length(hash_state) = 32)),
     CONSTRAINT private_file_kind_check CHECK ((kind = ANY (ARRAY['vn-save'::text, 'minecraft-world'::text, 'local-save'::text]))),
+    CONSTRAINT private_file_native_scope_check CHECK (((native_scope IS NULL) OR ((kind = 'local-save'::text) AND (native_scope ~ '^[0-9a-f]{64}$'::text)))),
     CONSTRAINT private_file_profile_id_check CHECK ((profile_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
     CONSTRAINT private_file_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT private_file_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '2147483648'::bigint))),
+    CONSTRAINT private_file_source_device_check CHECK ((source_device ~ '^[0-9a-f]{12}$'::text)),
     CONSTRAINT private_file_state_check CHECK (((state = ANY (ARRAY['uploading'::text, 'complete'::text])) OR ((state = 'expiring'::text) AND (NOT trashed)))),
     CONSTRAINT private_file_world_id_check CHECK ((world_id ~ '^[A-Za-z0-9_-]{1,128}$'::text))
 );
