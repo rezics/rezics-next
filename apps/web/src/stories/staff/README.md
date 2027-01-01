@@ -21,7 +21,7 @@ Change locale, theme and width in the toolbar.
 | Imports | Compare provider records and review proposed changes |
 | Platform | Review staff permission drafts, public availability changes and activity history |
 
-Keep one leaf per operator task. Preserve existing metadata IDs and named exports when moving a story.
+Keep one leaf per operator task. Update links and selectors when a story moves.
 Put routed and connected examples under this directory and isolated components beside their implementation.
 Use [the shared workspace fixture](workspace/fixture.ts) for connected visits. Independent examples can exercise
 one owner directly. The private Achievement trial retains its separate local opt-in.

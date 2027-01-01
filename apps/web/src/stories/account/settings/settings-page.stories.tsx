@@ -800,6 +800,7 @@ export const SignedOut: Story = {
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/settings?from=account#notifications`)}`,
     );
+    await expect(view.queryByRole('navigation')).toBeNull();
     await expect(view.queryByRole('radio')).toBeNull();
     await expect(view.queryByRole('switch')).toBeNull();
     await expect(view.queryByRole('button', { name: m.account_sign_out() })).toBeNull();

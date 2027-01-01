@@ -66,11 +66,10 @@ Use the filename without its extension for the `?topic=` filter. Include a link 
 anchor beside the relevant product decision. Keep [cross-product examples](../../docs/products/journeys.md)
 at their existing address.
 
-Try the action before recommending it. Publish a replacement story before linking to it and keep
-the previous target available through the transition. Handbook publication checks the rendered
-[task, guide and evidence anchors](scripts/check-journeys.ts). Storybook publication checks each
-[linked example](../web/scripts/storybook-handbook.ts) against the six catalogue indexes, including
-when a cached site is reused.
+Try the action before recommending it. Update links with the [story change](../../docs/development/storybook.md#catalogue-and-ownership).
+Handbook publication checks the rendered [task, guide and evidence anchors](scripts/check-journeys.ts).
+Storybook publication checks [linked examples](../web/scripts/storybook-links.ts) in all published guides,
+catalogue MDX and Developer Hub shortcuts against the six indexes, including on cache hits.
 
 ## Match the applications
 

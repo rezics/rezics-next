@@ -19,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Installed signed-in Inbox consumption: recorded thread_watch decoding, keyboard return to the original range, named empty/sparse/unknown-command/observation recovery. API evidence is the fake native page and one-item mark-seen transport. Native runtime acceptance remains separate.',
+          'Installed signed-in Inbox consumption: recorded thread_watch decoding, keyboard return to the original range, unknown command and observation recovery. API evidence is the fake native page and one-item mark-seen transport. Native runtime acceptance remains separate.',
       },
     },
   },
@@ -72,46 +72,6 @@ export const InstalledWatch: Story = {
   },
   render: () => <InboxStory fixture="thread-watch" />,
   play: installedWatch,
-};
-
-export const GenuineEmpty: Story = {
-  tags: ['!dev'],
-  parameters: {
-    docs: {
-      description: { story: 'The current example is [Inbox Page, Empty](?path=/story/pages-account-inbox--empty).' },
-    },
-  },
-  name: 'Genuine empty Inbox',
-  render: () => <InboxStory fixture="empty" />,
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(m.inbox_empty());
-    await expect(within(canvasElement).queryByRole('list', { name: m.inbox_heading() })).toBeNull();
-  },
-};
-
-export const SparseContinuing: Story = {
-  tags: ['!dev'],
-  parameters: {
-    docs: {
-      description: {
-        story: 'The current example is [Inbox Page, Sparse Unread](?path=/story/pages-account-inbox--sparse-unread).',
-      },
-    },
-  },
-  name: 'Sparse continuing unread page',
-  render: () => <InboxStory fixture="sparse-unread" />,
-  play: async ({ canvasElement }) => {
-    const main = within(canvasElement);
-    await main.findByText(m.inbox_selection_sparse());
-    const unread = main.getByRole('button', { name: m.inbox_triage_filter_unread() });
-    unread.focus();
-    await userEvent.keyboard('{Enter}');
-    await main.findByText(m.inbox_triage_no_unread_loaded());
-    const next = await main.findByRole('button', { name: m.inbox_next_page() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-    await main.findByRole('list', { name: m.inbox_heading() });
-  },
 };
 
 export const KeyboardReturn: Story = {

@@ -392,18 +392,6 @@ export const LongContent: Story = {
   },
 };
 
-export const Empty: Story = {
-  tags: ['!dev'],
-  parameters: {
-    docs: {
-      description: { story: 'The current example is [Inbox Page, Empty](?path=/story/pages-account-inbox--empty).' },
-    },
-  },
-  render: () => <Example fixture="empty" />,
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(m.inbox_empty());
-  },
-};
 export const DependencyUnavailable: Story = {
   render: () => <Example fixture="unavailable-operation" />,
   play: async ({ canvasElement }) => {

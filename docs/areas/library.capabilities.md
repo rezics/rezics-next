@@ -209,7 +209,7 @@ example covers only the first change of authority.
   `#UnconfirmedChange` `#Unavailable` `#Preparing` `#Capacity` `#PickerPages` `#PickerCancelAndReopen`
   `#CapacityRetainsDraft` `#RenameSelected` `#DeleteConfirmation`
 - [Library page states](../../apps/web/src/stories/library/shelf/library-page-states.stories.tsx)
-  `#EverythingAndLiked` `#ContinuePresent` `#ContinueAbsent` `#PinnedCollections` `#Empty`
+  `#EverythingAndLiked` `#ContinuePresent` `#PinnedCollections` `#Empty`
   `#LongContent` `#Unavailable` `#Error`
 - [Library patterns](../../apps/web/src/stories/library/shelf/library-patterns.stories.tsx)
   `#EntryPresentations` `#SmallEntryGrid` `#MediumEntryGrid` `#LargeEntryGrid` `#StateFilterActive`

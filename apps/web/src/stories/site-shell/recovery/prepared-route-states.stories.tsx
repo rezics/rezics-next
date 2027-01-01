@@ -7,7 +7,7 @@ import { AppShell } from '../../../shell/app-shell';
 import { RouteLoading, type PendingLayout } from '../../../shell/pending';
 import { RouteState } from '../../../shell/route-state';
 import { PatternStory } from '../../page';
-import { checkRouteWithoutRetry, exerciseRouteRetry, RouteErrorFixture } from './route-error-fixture';
+import { exerciseRouteRetry, RouteErrorFixture } from './route-error-fixture';
 
 const meta = {
   title: 'Site Shell/Errors and Recovery/Prepared Route States',
@@ -30,27 +30,6 @@ export const Retry: Story = {
   render: () => <RouteErrorFixture outcome="unavailable" />,
   tags: ['!dev', 'interaction'],
   play: (context) => exerciseRouteRetry(context, { keyboard: true }),
-};
-
-export const FailedRetry: Story = {
-  render: () => <RouteErrorFixture outcome="still-unavailable" />,
-  tags: ['!dev', 'interaction'],
-  parameters: { docs: { description: { story: 'Historical URL. Review Still Unavailable under Route Errors.' } } },
-  play: (context) => exerciseRouteRetry(context, { stillUnavailable: true }),
-};
-
-export const Closed: Story = {
-  render: () => <RouteErrorFixture outcome="closed" />,
-  tags: ['!dev'],
-  parameters: { docs: { description: { story: 'Historical URL. Review Closed under Route Errors.' } } },
-  play: (context) => checkRouteWithoutRetry(context, m.platform_closed_heading()),
-};
-
-export const Missing: Story = {
-  render: () => <RouteErrorFixture outcome="missing" />,
-  tags: ['!dev'],
-  parameters: { docs: { description: { story: 'Historical URL. Review Not Found under Route Errors.' } } },
-  play: (context) => checkRouteWithoutRetry(context, m.not_found_heading()),
 };
 
 function PreparedLoading({ layout, exerciseExit = false }: { layout: PendingLayout; exerciseExit?: boolean }) {

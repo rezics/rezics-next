@@ -43,7 +43,6 @@ import {
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
 import { setPrivateFollowCountsStoryMode } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
-import { CollectionVisit } from './collection-visit-fixture';
 
 const meta = {
   title: 'Lists/Collections/Collection Page',
@@ -1189,14 +1188,4 @@ export const Error: Story = {
     await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
     await expect(within(context.canvasElement).queryByText(m.library_collection_empty())).toBeNull();
   },
-};
-
-// Previous permalink aliases for the complete visits under Lists → Collections → Collection Visit.
-export const CompleteBookList: Story = {
-  tags: ['!dev'],
-  render: () => <CollectionVisit key={getLocale()} kind="books" />,
-};
-export const CompleteMixedMedia: Story = {
-  tags: ['!dev'],
-  render: () => <CollectionVisit key={getLocale()} />,
 };

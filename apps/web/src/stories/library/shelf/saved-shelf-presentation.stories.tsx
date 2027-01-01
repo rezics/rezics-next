@@ -248,24 +248,17 @@ export const SavedScoreHighest: Story = {
   render: () => <SavedShelfJourney scoreDirection="desc" />,
 };
 
-export const SavedViewEnglish: Story = {
+export const SavedView: Story = {
   name: 'Saved view applied',
   render: () => <SavedShelfJourney visitState="saved-view" />,
 };
 
-export const CurrentUnavailableJapanese: Story = {
+export const CurrentUnavailable: Story = {
   name: 'Current preferences unavailable',
   render: () => <SavedShelfJourney visitState="current-unavailable" />,
 };
 
-export const RecoveredVisitFrench: Story = {
+export const RecoveredVisit: Story = {
   name: 'Preferences recovered on next visit',
   render: () => <SavedShelfJourney visitState="recovered-visit" />,
 };
-
-// Published locale-only permalinks use the same outcomes and the locale toolbar.
-export const SavedViewTraditionalChinese: Story = { ...SavedViewEnglish, tags: ['!dev'] };
-export const CurrentUnavailableGerman: Story = { ...CurrentUnavailableJapanese, tags: ['!dev'] };
-export const RecoveredVisitSpanish: Story = { ...RecoveredVisitFrench, tags: ['!dev'] };
-export const SavedViewSimplifiedChinese: Story = { ...SavedViewEnglish, tags: ['!dev'] };
-export const SavedViewKorean: Story = { ...SavedViewEnglish, tags: ['!dev'] };

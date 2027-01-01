@@ -137,9 +137,9 @@ availability, disclosure, storage growth, publisher receipts or buyer delivery.
 
 ### Publication review
 
-Open **Content → Editions → Edition Publication Page** for the creator route and its recovery states. The continuing
-story IDs use the `pages-content-editionpublication--` prefix. Earlier reports can still open the shell-free URLs
-with prefix `patterns-content-editionpublication--`. Source, fixtures and guidance live in `src/stories/content/editions/`.
+Open **Content → Editions → Edition Publication Page** for the creator route and its recovery states. The
+story IDs use the `pages-content-editionpublication--` prefix. Source, fixtures and guidance live in
+`src/stories/content/editions/`.
 
 On **Creator Editions Page**, RevisionChoice follows two same-title revisions with matching dates from inventory
 through the collapsed chooser, the draft receipt and a return to the saved draft. On **Edition Publication Page**,
@@ -253,10 +253,9 @@ there are no lists, page walks or per-reference fanouts. Local validation/render
 ### Reader review
 
 Open **Content → Editions → Edition Reader** to review the actual route component in AppShell with constructed exact
-API responses. The continuing story IDs use the `pages-commerce-contenteditionreader--` prefix. The illustrated
+API responses. The story IDs use the `pages-commerce-contenteditionreader--` prefix. The illustrated
 image and missing-image outcomes are `pages-commerce-contenteditionreader--publishedimages` and
 `pages-commerce-contenteditionreader--missingimage`. Their source and guide live in `src/stories/content/editions/`.
-Earlier reports can still open the shell-free URLs with prefix `patterns-commerce-contenteditionreader--`.
 Use Web's normal 390/1280 light/dark review with existing locale/theme/viewport globals; there are no new width,
 theme or locale story exports. Published checks fixed attribution and keyboard navigation; Publishedimages supplies
 an independent native-shaped image response and document illustration with actual 320/640 WebP fixture derivatives.

@@ -63,11 +63,8 @@ Prepared Route States has the loading layouts. Site Shell → Review Tools → R
 an application path and visitor selected in Controls with local fixtures.
 [Route Review](https://storybook.rezics.dev/?path=/story/route-review--application-route).
 
-The historical [failed retry](https://storybook.rezics.dev/?path=/story/pages-shell-route-recovery--failed-retry),
-[closed](https://storybook.rezics.dev/?path=/story/pages-shell-route-recovery--closed), and
-[missing](https://storybook.rezics.dev/?path=/story/pages-shell-route-recovery--missing) links remain available.
-The [old CSP canvas](https://storybook.rezics.dev/?path=/story/patterns-app-shell-csp-rendering--navigation)
-remains available. Review current shell navigation in [App Shell](https://storybook.rezics.dev/?path=/story/patterns-app-shell--signed-out).
+[Still unavailable](https://storybook.rezics.dev/?path=/story/pages-shell-errors--still-unavailable)
+shows what happens when retry fails. Review current shell navigation in [App Shell](https://storybook.rezics.dev/?path=/story/patterns-app-shell--signed-out).
 
 If the browser cannot fetch a lazy module during navigation, **Try again** reloads the current document
 once per click. The browser keeps the address and the previous reading entry for Back. Other failures

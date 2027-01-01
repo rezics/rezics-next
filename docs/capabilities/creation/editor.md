@@ -24,7 +24,7 @@ conditional/idempotent commands. Account preference storage uses the existing ac
 version; there is no editor-specific persistence service or alternate document body store.
 
 Move existing shared editor and reader consumers together, including stories, tests, styles, module ownership and
-public type imports. Preserve existing story identities and native acceptance. Shared controls continue using the
+public type imports. Update story references and preserve native acceptance. Shared controls continue using the
 current UI Menu/BottomSheet, localization, target-size and focus conventions. Carry the licensed upstream source,
 revision and adaptation notices with the moved files.
 

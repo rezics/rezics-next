@@ -21,8 +21,7 @@ const meta = {
   id: 'pages-commerce-contenteditionreader',
   component: ContentEditionExample,
   parameters: { layout: 'fullscreen', viewport: { options: editionViewports } },
-  args: { state: 'published', shell: true },
-  argTypes: { shell: { control: false } },
+  args: { state: 'published' },
 } satisfies Meta<typeof ContentEditionExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;

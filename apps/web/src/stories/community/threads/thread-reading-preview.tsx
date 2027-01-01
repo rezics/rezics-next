@@ -164,14 +164,11 @@ function Connected({ state }: { state: ReadingState }) {
   );
 }
 
-/** Both story tiers render the delivered region; the page tier adds only the existing application shell. */
 export function ThreadReadingPreview({
   state = 'populated',
-  shell = false,
   visitor = 'Signed In',
 }: {
   state?: ReadingState;
-  shell?: boolean;
   visitor?: 'Signed In' | 'Signed Out';
 }) {
   const content =
@@ -192,7 +189,7 @@ export function ThreadReadingPreview({
       path={threadHref(readingThread(state))}
     >
       <AuthoringDepartureProvider>
-        {shell ? <AppShell>{content}</AppShell> : <div className="p-3 md:p-6">{content}</div>}
+        <AppShell>{content}</AppShell>
       </AuthoringDepartureProvider>
     </PatternStory>
   );

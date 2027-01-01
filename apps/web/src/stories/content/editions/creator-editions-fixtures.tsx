@@ -17,7 +17,6 @@ import {
   loadCreatorEditions,
   type CreatorEditionsPage,
 } from '../../../content-editions/creator-editions';
-import { CreatorEditionsView } from '../../../content-editions/creator-editions-view';
 import { CreatorEditionsRoute } from '../../../content-editions/creator-editions-route';
 import { requireSignedIn } from '../../../session/guard';
 import { AppShell } from '../../../shell/shell';
@@ -93,13 +92,7 @@ export function creatorEditionsFixture(state: CreatorEditionsExampleState): Crea
   return { kind: state };
 }
 
-export function CreatorEditionsExample({
-  state = 'editions',
-  shell = false,
-}: {
-  state?: CreatorEditionsExampleState;
-  shell?: boolean;
-}) {
+export function CreatorEditionsExample({ state = 'editions' }: { state?: CreatorEditionsExampleState }) {
   const page = creatorEditionsFixture(state);
   const cursor = state === 'sparse' ? 'constructed-current-page' : undefined;
   const url = localizeUrl(new URL(`/editions${cursor ? `?cursor=${cursor}` : ''}`, 'https://site.example'));
@@ -197,13 +190,9 @@ export function CreatorEditionsExample({
     });
     return { router, queryClient };
   }, [entry, state]);
-  return shell ? (
+  return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>
-  ) : (
-    <div className="p-4 sm:p-8">
-      <CreatorEditionsView page={page} {...(cursor ? { cursor } : {})} />
-    </div>
   );
 }
