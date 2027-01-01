@@ -726,7 +726,15 @@ export function HostedBookVisitView({
       ? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(visit.subjectId)}`
       : undefined);
   const workReturnLink = workHref ? (
-    <a className={linkClass} href={workHref}>
+    <a
+      className={linkClass}
+      href={workHref}
+      onClick={(event) => {
+        if (event.defaultPrevented || !ordinaryActivation(event)) return;
+        event.preventDefault();
+        navigate(workHref);
+      }}
+    >
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       <span className={exitLabel}>{workExitLabel}</span>
     </a>
@@ -1045,6 +1053,11 @@ export function HostedBookVisitView({
           ) : null)
         }
         address={visit.address}
+        ordinarySubject={
+          location && !memo && savedExit?.preview !== 'passages' && !location.search.start
+            ? (subjectId ?? null)
+            : undefined
+        }
         {...(bookHref || fromRecord
           ? {
               destinations: {

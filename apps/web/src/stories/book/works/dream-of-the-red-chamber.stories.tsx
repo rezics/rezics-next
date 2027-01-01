@@ -1,3 +1,4 @@
+import type { PageStoryContext } from '../../page';
 import { ReadingLayoutContext, type ReadingLayout } from '../../../books/reader/reading-layout';
 import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { openReaderPanel } from '../../support/reader-panel';
@@ -111,6 +112,74 @@ export const ReadingContents: Story = {
 export const LocateContents: Story = {
   name: 'Open the table of contents from the shelf',
   render: () => <ClassicBookStory view="contents" fragment="book-contents" />,
+};
+
+let readingVisit: PageStoryContext | undefined;
+function keepVisit(visit: PageStoryContext) {
+  readingVisit = visit;
+  return () => {
+    if (readingVisit === visit) readingVisit = undefined;
+  };
+}
+
+export const ReadAgain: Story = {
+  name: 'Interaction · return to a chapter without saving it',
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <ReadingLayoutContext value={{ mode: 'scroll' }}>
+      <ClassicBookStory member={false} onReady={keepVisit} />
+    </ReadingLayoutContext>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const read = () => canvas.findByRole('link', { name: m.book_subject_read() });
+    const original = (await read()).getAttribute('href')!;
+    await userEvent.click(await read());
+    await canvas.findByRole('article');
+    const steps = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-steps"]')!;
+    const next = await within(steps).findByRole('link', { name: (name) => name.startsWith(m.book_reader_next()) });
+    next.focus({ preventScroll: true });
+    await userEvent.keyboard('{Enter}');
+    const active = () => canvasElement.querySelector<HTMLElement>('article[aria-labelledby]')!;
+    await waitFor(() =>
+      expect(active().querySelector('[data-block-id]')?.getAttribute('data-block-id')).toContain(
+        catalogueStressId(34002),
+      ),
+    );
+    const paragraph = active().querySelectorAll<HTMLElement>('p[data-block-id]')[16]!;
+    const viewport = canvasElement.ownerDocument.defaultView!;
+    viewport.scrollBy({ top: paragraph.getBoundingClientRect().top - 36, behavior: 'instant' });
+    const returnToWork = async () => {
+      const back = await canvas.findByRole('link', { name: m.publication_back() });
+      back.focus({ preventScroll: true });
+      await userEvent.keyboard('{Enter}');
+      await expect(await read()).toHaveAttribute('href', original);
+    };
+    const restored = () =>
+      waitFor(
+        () => {
+          const block = active().querySelector<HTMLElement>(`[data-block-id="${paragraph.dataset.blockId}"]`)!;
+          expect(block.getBoundingClientRect().top).toBeGreaterThan(-100);
+          expect(block.getBoundingClientRect().top).toBeLessThan(180);
+        },
+        { timeout: 5000 },
+      );
+    await returnToWork();
+    await userEvent.click(await read());
+    await restored();
+    await returnToWork();
+    if (!readingVisit) throw new Error('Missing the mounted reader');
+    readingVisit.router.history.back();
+    await restored();
+    // The same public chapter selected explicitly still opens at its heading.
+    await returnToWork();
+    await readingVisit.router.navigate({ href: original });
+    await waitFor(() =>
+      expect(active().querySelector('[data-block-id]')?.getAttribute('data-block-id')).toContain(
+        catalogueStressId(34001),
+      ),
+    );
+  },
 };
 
 export const SignedOut: Story = {
