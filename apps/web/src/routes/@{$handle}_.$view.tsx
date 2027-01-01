@@ -150,8 +150,9 @@ function NamedAccountViewRoute({
     cursor: cursor ?? null,
     search: address.search,
     hash: address.hash,
-    navigate: (href) => {
-      router.history.push(`${address.pathname}${href}`);
+    navigate: (href, replace) => {
+      if (replace) router.history.replace(`${address.pathname}${href}`);
+      else router.history.push(`${address.pathname}${href}`);
     },
     retry: () => {
       void router.invalidate();
@@ -183,6 +184,11 @@ function NamedAccountViewRoute({
         key={cursor ?? 'first'}
         profile={publicAccountProfileBinding}
         page={data.page}
+        listCheck={{
+          owner: JSON.stringify([loaded.address, data.page.account?.id]),
+          receipt: dataUpdatedAt,
+          read: windows?.retry ?? (() => void router.invalidate()),
+        }}
         sourceQueryKey={queryKey}
         verification={data.verification}
         cursor={data.cursor ?? null}

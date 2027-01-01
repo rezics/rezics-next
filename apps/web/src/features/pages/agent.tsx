@@ -185,9 +185,17 @@ export async function continueAgentList(
       : read.kind === 'accountThreads'
         ? await client.accounts({ accountId }).threads.get({ query: { ...authorQuery, kind: read.threadKind } })
         : await client.accounts({ accountId }).collections.get({ query: { ...query, view: 'BASIC' } });
+  const retryAt = parseRetryAfterDeadline(new Headers(outcome.headers).get('retry-after'), Date.now());
   return {
     ...page,
-    reads: { ...page.reads, [key]: { status: outcome.status, body: outcome.data ?? outcome.error?.value ?? null } },
+    reads: {
+      ...page.reads,
+      [key]: {
+        status: outcome.status,
+        body: outcome.data ?? outcome.error?.value ?? null,
+        ...(retryAt === undefined ? {} : { retryAt }),
+      },
+    },
   };
 }
 

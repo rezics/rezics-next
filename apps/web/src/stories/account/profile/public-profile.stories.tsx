@@ -456,6 +456,21 @@ export const Preparing: Story = {
     ).toBeVisible();
   },
 };
+export const WaitingLists: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory visitor="Signed Out" path="/@mira" prepareFixture={() => installActivityReturnFixture('lists')} />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    await expect(view.getAllByText(m.public_account_preparing()).length).toBeGreaterThan(1);
+    await expect(view.getAllByRole('button', { name: m.search_collection_check_stop() })).toHaveLength(1);
+    await waitFor(() => expect(within(canvasElement).queryByText(m.public_account_preparing())).toBeNull(), {
+      timeout: 6000,
+    });
+    await expect(canvasElement.querySelector('[data-slot="account-posts-items"] li')).toBeVisible();
+  },
+};
 export const Denied: Story = {
   render: () => (
     <PatternStory visitor="Signed Out" path="/@mira">

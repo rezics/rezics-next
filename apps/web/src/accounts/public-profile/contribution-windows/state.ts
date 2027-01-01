@@ -1,3 +1,4 @@
+import type { SparseTurn } from '../../../search/use-sparse-navigation';
 import { startTrail, advanceTrail, type PageTrail } from '../../../search/visited-pages';
 import type {
   ContributionWindowView,
@@ -20,6 +21,7 @@ type Move = {
   action: ContributionWindowAction;
   href: string;
   failed: boolean;
+  replacing?: true;
 };
 
 type FocusIntent = {
@@ -32,6 +34,7 @@ type FocusIntent = {
 };
 
 type Visit = {
+  sparse: SparseTurn;
   owner: ContributionWindowOwner;
   trail: PageTrail;
   current: ContributionCoordinate;
@@ -40,6 +43,7 @@ type Visit = {
 };
 
 export type ContributionWindowSnapshot = {
+  sparse?: SparseTurn;
   trail: PageTrail;
   current: ContributionCoordinate;
   pending: Readonly<Move> | null;
@@ -71,7 +75,14 @@ function retireVisit(host: Window, visit: Visit): void {
 }
 
 function createVisit(owner: ContributionWindowOwner, cursor: ContributionCoordinate): Visit {
-  return { owner: { ...owner }, trail: startTrail(cursor ?? undefined), current: cursor, pending: null, focus: null };
+  return {
+    sparse: {},
+    owner: { ...owner },
+    trail: startTrail(cursor ?? undefined),
+    current: cursor,
+    pending: null,
+    focus: null,
+  };
 }
 
 function setFocus(
@@ -111,6 +122,7 @@ function beginMove(
   },
 ): void {
   releaseFocus(visit);
+  visit.sparse = {};
   visit.pending = {
     target: input.target,
     action: input.action,
@@ -159,6 +171,10 @@ function visitFor(
 
 function commitMove(visit: Visit, move: Move): void {
   if (move.action === 'retry') return;
+  if (move.replacing) {
+    visit.current = move.target;
+    return;
+  }
   const target = move.target ?? undefined;
   if (move.action === 'previous' && !visit.trail.prior.includes(target)) return;
   visit.trail = advanceTrail(visit.trail, visit.current ?? undefined, target, move.action);
@@ -193,6 +209,7 @@ export function contributionWindowSnapshot(input: {
   }
 
   return {
+    sparse: visit.sparse,
     trail: visit.trail,
     current: visit.current,
     pending: visit.pending ? { ...visit.pending } : null,
@@ -202,6 +219,23 @@ export function contributionWindowSnapshot(input: {
       visit.focus.href === input.href &&
       visit.current === visit.focus.target,
   };
+}
+
+/** Carry the same visible page and any original keyboard handoff across an empty address. */
+export function replaceEmptyContribution(
+  owner: ContributionWindowOwner,
+  cursor: ContributionCoordinate,
+  target: string,
+  href: string,
+): boolean {
+  const visit = liveVisits.get(window);
+  if (!visit || !sameOwner(visit.owner, owner) || visit.current !== cursor || visit.pending) return false;
+  visit.pending = { action: 'next', target, href, failed: false, replacing: true };
+  if (visit.focus && !visit.focus.cancelled) {
+    visit.focus.href = href;
+    visit.focus.target = target;
+  }
+  return true;
 }
 
 export function beginContributionWindowMove(input: {

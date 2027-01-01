@@ -1,4 +1,5 @@
 import { ProfileAchievementBadges } from '../../features/achievement-live/profile-badges';
+import type { ProfileCheck } from '../../features/pages/account-list-progress';
 import { AccountPageApplication } from '../../features/pages/account-page-application';
 import { pageProfile } from '../../features/pages/account-profile-reading';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';
@@ -28,6 +29,7 @@ import { m } from '../../paraglide/messages.js';
 /** Keep the native composition, Content activity and Library readers on the production account path. */
 export function PublicProfilePage({
   publicRealms,
+  listCheck,
   overviewSearch = false,
   bookVisit,
   overviewViews,
@@ -39,6 +41,7 @@ export function PublicProfilePage({
   ...props
 }: ComponentProps<typeof SubjectPage> & {
   publicRealms: boolean;
+  listCheck?: ProfileCheck;
   overviewSearch?: boolean;
   bookVisit?: { search: string; credits: BookCredits | undefined; revision?: number };
   overviewViews?: readonly string[] | undefined;
@@ -110,7 +113,7 @@ export function PublicProfilePage({
       })
     : null;
   return (
-    <AccountPageApplication profile={profile}>
+    <AccountPageApplication profile={profile} check={listCheck}>
       {params && (params.get('viewUnavailable') === '1' || params.has('booksBy') || params.has('bookCursor')) && (
         <p role="status" className="mb-4 text-sm text-muted-foreground">
           {m.public_account_view_unavailable()}

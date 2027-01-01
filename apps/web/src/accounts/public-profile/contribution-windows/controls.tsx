@@ -1,3 +1,4 @@
+import { useSparseNavigation } from '../../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { startTrail } from '../../../search/visited-pages';
 import { useRouter } from '@tanstack/react-router';
@@ -11,6 +12,7 @@ import type { ContributionControlsInput, ContributionCoordinate } from '../../..
 import { AuthorOrder, ContributionLink } from './author-navigation';
 import { useContributionWindowRoute } from './route';
 import {
+  replaceEmptyContribution,
   beginContributionWindowMove,
   consumeContributionWindowFocus,
   contributionWindowSnapshot,
@@ -41,6 +43,7 @@ export function ContributionWindowControls({
   owner: source,
   cursor,
   next,
+  empty,
   outcome,
   failure,
   title,
@@ -56,6 +59,17 @@ export function ContributionWindowControls({
     route && owner.published
       ? contributionWindowSnapshot({ owner, cursor, href, outcome })
       : { trail: startTrail(cursor ?? undefined), current: cursor, pending: null, focusReady: false };
+  const sparse = useSparseNavigation({
+    turn: snapshot.sparse,
+    cursor,
+    next: empty && route && router && owner.published && outcome === 'admitted' ? next : null,
+    prior: snapshot.trail.prior,
+    replace: (target) => {
+      if (!router || router.history.location.href !== href) return;
+      const nextHref = destination(target);
+      if (replaceEmptyContribution(owner, cursor, target, nextHref)) router.history.replace(nextHref);
+    },
+  });
   const hasPrevious = snapshot.trail.prior.length > 0;
   const previous = hasPrevious ? (snapshot.trail.prior.at(-1) ?? null) : undefined;
   const firstAvailable =
@@ -64,10 +78,10 @@ export function ContributionWindowControls({
   const showNavigation = hasPrevious || firstAvailable || (outcome === 'admitted' && next !== null) || retryAvailable;
 
   useLayoutEffect(() => {
-    if (!snapshot.focusReady || !route) return;
+    if (sparse.pending || !snapshot.focusReady || !route) return;
     const target = consumeContributionWindowFocus({ owner, cursor, href, region: region.current });
     if (target) return;
-  }, [cursor, href, owner, region, route, snapshot.focusReady]);
+  }, [cursor, href, owner, region, route, snapshot.focusReady, sparse.pending]);
 
   if (!route || !owner.published || failure === 'denied' || !showNavigation) return null;
 
@@ -77,28 +91,39 @@ export function ContributionWindowControls({
   if (outcome === 'admitted')
     return (
       <div data-slot="contribution-window-navigation">
-        <VisitedPageNavigation
-          locale={currentOptions.locale}
-          section={title}
-          current={cursor ?? undefined}
-          trail={snapshot.trail}
-          offered={next}
-          href={(target) => destination(target ?? null)}
-          onMove={({ href: targetHref, trigger, keyboard }, target, action) => {
-            if (!router) return false;
-            beginContributionWindowMove({
-              owner,
-              cursor,
-              currentHref: href,
-              target: target ?? null,
-              targetHref,
-              action,
-              keyboard,
-              source: trigger,
-            });
-            router.history.push(targetHref);
-          }}
-        />
+        {empty && next && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {sparse.pending
+              ? m.public_account_preparing({}, currentOptions)
+              : sparse.cycle
+                ? m.public_account_cursor_expired({}, currentOptions)
+                : m.home_feed_sparse({}, currentOptions)}
+          </p>
+        )}
+        {!sparse.pending && (
+          <VisitedPageNavigation
+            locale={currentOptions.locale}
+            section={title}
+            current={cursor ?? undefined}
+            trail={snapshot.trail}
+            offered={sparse.cycle ? null : next}
+            href={(target) => destination(target ?? null)}
+            onMove={({ href: targetHref, trigger, keyboard }, target, action) => {
+              if (!router) return false;
+              beginContributionWindowMove({
+                owner,
+                cursor,
+                currentHref: href,
+                target: target ?? null,
+                targetHref,
+                action,
+                keyboard,
+                source: trigger,
+              });
+              router.history.push(targetHref);
+            }}
+          />
+        )}
       </div>
     );
 

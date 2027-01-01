@@ -104,6 +104,11 @@ function VisitorProfileDocument({ accountId, handle, locale }: PreviewVisit) {
     <Suspense fallback={<p role="status">{m.settings_profile_loading()}</p>}>
       <PublicProfilePage
         page={data.page}
+        listCheck={{
+          owner: JSON.stringify([accountId, handle, locale]),
+          receipt: dataUpdatedAt,
+          read: () => void refetch(),
+        }}
         locale={locale}
         messages={subjectPageMessages(locale)}
         reading={{ state: 'signed-out', reader: defaultReader, response: 'public' }}

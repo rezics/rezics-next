@@ -9,7 +9,9 @@ matching author nor a linked Realm establishes permission.
 
 An admitted preparation checks the exact page while visible and online, with Stop and Resume, the native
 Retry-After and up to eight checks. The overview and named composition must still resolve to the same account.
-A refusal of either ends the check. Reader preferences have separate private admission.
+A refusal of either ends the check. Displayed contribution and collection lists share one checking control,
+placed at the first waiting list. The latest deadline applies to that single read, even when multiple sections
+need it. Reader preferences have separate private admission.
 
 For a temporary overview failure, identify the requested canonical handle beside Retry. Withhold
 the name and private controls until the page and current reader supply them. If Retry had focus,
@@ -54,7 +56,7 @@ separately. A direct cursor gives no page number. Keep the available links unnum
 [Collections](collection-windows/README.md) and Realms keep separate histories. Changing views or
 losing access retires the affected history. A standalone composition may already contain a continued
 read without its address. In that case show only the supplied continuation as a native link. Keep
-the publication and operation checks even on an empty page. On the public Realms list and author’s books, replace up to three
+the publication and operation checks even on an empty page. On named public lists and the author’s books, replace up to three
 empty addresses with the supplied continuation. Retain the visible page number. The server still checks each
 public address and never exposes a hidden Realm. A missing, cyclic or malformed continuation stops the turn.
 After a keyboard page change,

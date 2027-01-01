@@ -108,6 +108,11 @@ function AgentRoute() {
       bookVisit={{ search: searchStr, credits: data.bookCredits, revision: dataUpdatedAt }}
       overviewSearch
       page={data.page}
+      listCheck={{
+        owner: JSON.stringify([publicHref, data.page.account?.id]),
+        receipt: dataUpdatedAt,
+        read: () => void router.invalidate(),
+      }}
       verification={data.verification}
       locale={locale}
       messages={subjectPageMessages()}

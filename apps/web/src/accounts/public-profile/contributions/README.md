@@ -48,6 +48,10 @@ and overview anonymously via `POST /v1/pages:read`. A selected cursor adds one r
 `GET /v1/accounts/{id}/posts?limit=20&cursor=…` or
 `GET /v1/accounts/{id}/threads?kind=review|discussion&limit=20&cursor=…`. Page one omits the
 cursor. A jump uses the selected address directly without reading intermediate pages.
+When a disclosed window is empty and has a continuation, the active route can replace up to three such addresses.
+An automatic replacement keeps the page number and moves keyboard focus only on final admission. Keep the
+actual resulting cursor for the public URL, viewer actions and Back. Preserve deliberate retry on read failure.
+Stop on a repeated cursor, changed account, view, order or publication.
 
 The native link and in-app movement use the same localized history address. Preserve unrelated query
 fields in order, including repeated keys and their original encoding, and keep the fragment. Starting
@@ -65,7 +69,7 @@ and locale match. A different account retires the prior visit.
 ## Cost: public contribution cursor movement
 
 - **Touches:** One named `POST /v1/pages:read`, one overview `POST /v1/pages:read` and one anonymous native list read for the selected cursor; Posts use `author_posts.list`, Reviews and Discussion use `author_threads.list` with the selected `kind`.
-- **Bound:** At most 20 contributions replace the displayed body; at most 9 cursor coordinates are retained. Reads do not grow with cursor depth or account history.
+- **Bound:** At most 20 contributions replace the displayed body; at most 9 cursor coordinates are retained. Each selected page can replace up to three empty addresses and check a pending response up to eight times. The limits are independent of cursor depth and account history.
 - **Growth check:** The served-route acceptance advances and rereads exact native cursors on Posts, Reviews and Discussion, checking the bounded request set and replacing row window.
 
 ## Native context seam

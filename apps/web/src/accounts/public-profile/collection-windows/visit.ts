@@ -1,3 +1,4 @@
+import type { SparseTurn } from '../../../search/use-sparse-navigation';
 import { startTrail, advanceTrail } from '../../../search/visited-pages';
 import type { AnyRouter } from '@tanstack/react-router';
 
@@ -7,12 +8,13 @@ export type Movement = 'next' | 'previous' | 'first';
 /** Coordinates only: no predecessor response, Collection or preview survives replacement. */
 export class CollectionVisit {
   live = true;
+  sparse: SparseTurn = {};
   coordinates: Coordinate[] = [];
   private page: number | null = null;
   get trail() {
     return { page: this.page, prior: this.coordinates.slice(0, -1).map((cursor) => cursor ?? undefined) };
   }
-  target: { cursor: Coordinate; movement: Movement } | null = null;
+  target: { cursor: Coordinate; movement: Movement; replacing?: true } | null = null;
   pending = false;
   private cancelHandoff: (() => void) | undefined;
   private handoff: (() => void) | undefined;
@@ -36,7 +38,10 @@ export class CollectionVisit {
   begin(movement: Movement, cursor: Coordinate, activator: HTMLElement) {
     if (!this.live || this.pending) return false;
     this.cancelFocus();
-    this.target = { cursor, movement };
+    if (this.target?.cursor !== cursor || !this.target.replacing) {
+      this.sparse = {};
+      this.target = { cursor, movement };
+    }
     this.pending = true;
     const document = activator.ownerDocument;
     const cancel = () => this.cancelFocus();
@@ -58,6 +63,13 @@ export class CollectionVisit {
     return true;
   }
 
+  replace(cursor: string) {
+    if (!this.live || this.pending) return false;
+    this.target = { cursor, movement: 'next', replacing: true };
+    this.pending = true;
+    return true;
+  }
+
   receive(cursor: Coordinate, admitted: boolean) {
     if (!this.live) return;
     this.pending = false;
@@ -67,9 +79,11 @@ export class CollectionVisit {
     }
     const target = this.target;
     if (target && target.cursor === cursor) {
-      const trail = this.coordinates.length
-        ? advanceTrail(this.trail, this.current ?? undefined, cursor ?? undefined, target.movement)
-        : startTrail(cursor ?? undefined);
+      const trail = target.replacing
+        ? this.trail
+        : this.coordinates.length
+          ? advanceTrail(this.trail, this.current ?? undefined, cursor ?? undefined, target.movement)
+          : startTrail(cursor ?? undefined);
       this.coordinates = [...trail.prior.map((value) => value ?? null), cursor];
       this.page = trail.page;
       this.target = null;

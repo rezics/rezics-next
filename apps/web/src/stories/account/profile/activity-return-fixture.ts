@@ -38,7 +38,7 @@ export function currentActivityReturnFixture(): ActivityReturnFixture {
 
 /** Bind the exact contribution and its conversation to one set of current, public route fixtures. */
 export function installActivityReturnFixture(
-  initial: 'populated' | 'sparse' | 'withheld' | 'author' | 'preparing' | 'realms' = 'populated',
+  initial: 'populated' | 'sparse' | 'withheld' | 'author' | 'preparing' | 'lists' | 'realms' = 'populated',
 ) {
   // The older activity recording predates the UUID checks on the personal account read.
   const authorSearch = initial === 'author';
@@ -151,6 +151,7 @@ export function installActivityReturnFixture(
   };
 
   let preparing = initial === 'preparing';
+  let lists = initial === 'lists';
   const existingFetch = globalThis.fetch;
   const intercept = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -180,6 +181,10 @@ export function installActivityReturnFixture(
         );
       }
       if (target?.account === activityReturnProfile.handle && (target.view === 'posts' || !target.view)) {
+        if (lists) {
+          lists = false;
+          return Response.json({ ...profilePage({ activityStatus: 202 }), account: account.id });
+        }
         if (preparing) {
           preparing = false;
           return Response.json({ code: 'presentation_not_ready' }, { status: 202, headers: { 'retry-after': '2' } });
