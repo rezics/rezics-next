@@ -22,6 +22,7 @@ const otherActor = '00000000-0000-8000-8000-000000000104';
 export type RelationScenario =
   | 'ready'
   | 'translators'
+  | 'game-port'
   | 'consent'
   | 'empty'
   | 'denied'
@@ -66,6 +67,16 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       descriptions: { en: 'French pocket paperback', 'zh-Hans': '法语袖珍平装版' },
       aliases: {},
       relationCounts: { 'schema:translator': 1 },
+    });
+  }
+  if (scenario === 'game-port') {
+    Object.assign(publicRead.subject, {
+      type: 'wd:Q20631656',
+      release: definitions.digest,
+      labels: { en: 'Lantern Crossing' },
+      descriptions: { en: 'Restored edition' },
+      aliases: {},
+      relationCounts: {},
     });
   }
   if (work) Object.assign(publicRead, structuredClone(work));
@@ -119,6 +130,34 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     original.property.id = slot.property;
     original.qualifiers = [snak('wdt:P1932', 'L. Vidal', 'string'), snak('schema:inLanguage', 'fr', 'string')];
     publicRead.subject.statements = { [slot.property]: [original] };
+  }
+  if (scenario === 'game-port') {
+    const platform = '00000000-0000-8000-8000-000000000812';
+    publicRead.related[platform] = { type: 'skos:Concept', labels: { en: 'Windows' } };
+    const base = { qualifiers: [], references: [], rank: 'normal' as const, rezics: original.rezics };
+    const date = publicRead.subject.statements['schema:datePublished']![0]!;
+    publicRead.subject.statements = {
+      'schema:gamePlatform': [
+        { ...base, ...snak('schema:gamePlatform', platform), id: '00000000-0000-8000-8000-000000000813' },
+      ],
+      'schema:softwareVersion': [
+        { ...base, ...snak('schema:softwareVersion', '2.1.4', 'string'), id: '00000000-0000-8000-8000-000000000814' },
+      ],
+      'schema:datePublished': [{
+        ...date,
+        ...base,
+        value: { type: 'value', content: {
+          time: '+2026-04-03T00:00:00Z', precision: 11, calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+        } },
+      }],
+      [relationProperty]: [
+        sibling,
+        ...Array.from({ length: 11 }, (_, index) =>
+          statement(String(710 + index), otherActor, `00000000-0000-8000-8000-000000000${740 + index}`),
+        ),
+        original,
+      ],
+    };
   }
   const candidate: Candidate = {
     id: '00000000-0000-8000-8000-000000000301',

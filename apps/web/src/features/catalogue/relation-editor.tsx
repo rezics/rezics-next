@@ -1800,13 +1800,40 @@ function RelationEditorLive({
     (!candidate || (candidate.id === proposedId && candidate.retracted === null))
       ? proposedId
       : undefined;
-  const edition = current?.public.subject.type === 'bf:Instance' ? current.public.subject : undefined;
-  const editionDetail = edition && pickText(edition.descriptions, locale);
-  const editionIdentity = edition && (
-    <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-      <span>{m.content_edition_heading({}, options)}</span>
-      {editionDetail?.text && <bdi lang={editionDetail.lang ?? undefined}>{editionDetail.text}</bdi>}
-      <ResourceIdentifier value={edition.id} locale={locale} />
+  const release = current?.public.subject;
+  const releaseKind = release?.type === 'bf:Instance'
+    ? m.content_edition_heading({}, options)
+    : release?.type === 'wd:Q20631656'
+      ? m.rw_catalogue_game_release({}, options)
+      : release?.type === 'rezics:SoftwareRelease'
+        ? m.rw_catalogue_software_release({}, options)
+        : undefined;
+  const releaseDetail = releaseKind && release ? pickText(release.descriptions, locale) : undefined;
+  const releaseIdentity = releaseKind && release && current && (
+    <div className="min-w-0 space-y-1 text-sm wrap-anywhere" data-slot="relation-release">
+      <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+        <span>{releaseKind}</span>
+        {releaseDetail?.text && <bdi lang={releaseDetail.lang ?? undefined}>{releaseDetail.text}</bdi>}
+        <ResourceIdentifier value={release.id} locale={locale} />
+      </div>
+      <dl className="flex flex-wrap gap-x-5 gap-y-1">
+        {['schema:gamePlatform', 'rezics:distributedOn', 'schema:softwareVersion', 'schema:datePublished'].map((property) => {
+          const facts = release.statements[property]?.filter((item) =>
+            item.rank !== 'deprecated' && item.value.type === 'value' &&
+            !item.qualifiers.some((part) => part.property.id === 'rezics:spoilerLevel'),
+          );
+          return facts?.length ? (
+            <div key={property} className="flex min-w-0 flex-wrap gap-x-2">
+              <dt className="text-muted-foreground">{name(property)}</dt>
+              {facts.map((item) => (
+                <dd key={item.id} className="min-w-0 font-medium">
+                  <CandidateValue snak={item} related={current.public.related} locale={locale} />
+                </dd>
+              ))}
+            </div>
+          ) : null;
+        })}
+      </dl>
     </div>
   );
   const holder = current && field && (
@@ -1934,7 +1961,7 @@ function RelationEditorLive({
               <>
                 <div>
                   {holder}
-                  {editionIdentity}
+                  {releaseIdentity}
                 </div>
                 <dl className="space-y-1">
                   {chosen && (
@@ -2236,7 +2263,7 @@ function RelationEditorLive({
                           </>
                         )}
                         <Field ref={creditSearch} className={addingChapter ? 'gap-2 [&>button]:w-fit' : 'gap-2'}>
-                          {editionIdentity}
+                          {releaseIdentity}
                           <FieldTitle>{targetLabel}</FieldTitle>
                           <EntityPicker
                             key={draftDecision?.kind === 'change-target' ? 'changing' : 'editing'}
@@ -3047,6 +3074,12 @@ function RelationEditorLive({
                       )}
                     {candidate && (
                       <div className="space-y-4">
+                        {releaseIdentity && !confirmation && (
+                          <div className="space-y-1">
+                            <p className="font-medium">{holder}</p>
+                            {releaseIdentity}
+                          </div>
+                        )}
                         <div className="grid gap-4 sm:grid-cols-2">
                           <section className="min-w-0">
                             <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted p-4">
@@ -3199,7 +3232,7 @@ function RelationEditorLive({
           <ContentItemHeading level={2} className="font-semibold">
             {m.candidate_confirm_title({ action }, options)}
           </ContentItemHeading>
-          {confirmation === 'propose' && current && field && (
+          {(confirmation === 'propose' || releaseIdentity) && current && field && (
             <p
               ref={consentReview}
               tabIndex={-1}
@@ -3208,7 +3241,7 @@ function RelationEditorLive({
               {holder}
             </p>
           )}
-          {confirmation === 'propose' && editionIdentity}
+          {releaseIdentity}
           {!reviewingConsent && (
             <p>
               {confirmation === 'adopt'
