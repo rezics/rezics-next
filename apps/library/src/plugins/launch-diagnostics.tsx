@@ -241,8 +241,8 @@ function LaunchDiagnostics({
     !data.output;
   const recovery =
     recoveryPanel(instance, issue?.action, data?.state === 'failed' ? setup : undefined) ??
-    (notStarted && instance.kind === 'local' && !instance.openSource
-      ? { panel: 'settings', label: 'Locate game', focus: 'local-settings-heading' }
+    (instance.kind === 'local' && !instance.openSource && data?.state === 'failed' && (notStarted || data.outputSuppressed)
+      ? { panel: 'settings', label: notStarted ? 'Locate game' : 'Review launch arguments', focus: 'local-settings-heading' }
       : undefined);
 
   return (
@@ -345,9 +345,11 @@ function LaunchDiagnostics({
               )}
             </section>
           )}
-          {notStarted ? null : setup?.outputSuppressed ? (
+          {notStarted ? null : data.outputSuppressed ? (
             <p className="text-sm text-muted-foreground">
               Launcher skipped output capture because the game could print its launch arguments.
+              {instance.kind === 'local' && data.state === 'failed' &&
+                ' Check each argument in Settings, save your changes and choose Play to try again.'}
             </p>
           ) : data.output ? (
             <pre className={outputClass} aria-label="Game process output" tabIndex={0}>

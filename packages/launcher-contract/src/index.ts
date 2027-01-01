@@ -645,7 +645,8 @@ export type LaunchSummary = {
 };
 
 export type LaunchReport = {
-  visualNovelSetup?: { presetId: string | null; outputSuppressed: boolean };
+  visualNovelSetup?: { presetId: string | null };
+  outputSuppressed?: 'launch-arguments';
   state: 'running' | 'exited' | 'failed';
   output: string;
   truncated: boolean;

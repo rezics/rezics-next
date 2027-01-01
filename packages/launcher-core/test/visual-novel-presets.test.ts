@@ -225,7 +225,7 @@ test('a changed binary blocks Play without silently launching a different editio
     state: 'failed',
     exitCode: null,
     issue: { kind: 'executable', action: 'presets' },
-    visualNovelSetup: { presetId: active.active, outputSuppressed: false },
+    visualNovelSetup: { presetId: active.active },
   });
   expect(JSON.stringify(report)).not.toContain('sensitive-fixture');
   expect(await launcher.launchDiagnosticText(id)).not.toContain('sensitive-fixture');

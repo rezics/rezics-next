@@ -93,6 +93,11 @@ characters in total. Blank entries and control characters are invalid. **Clear a
 the entire list on save. Arguments are stored in the local profile and visible to the game. Keep
 secrets out of this field.
 
+For direct launches with arguments, **Logs** records the exit status and explains why output
+capture was disabled. **Copy diagnostics** includes this reason without the arguments. After a
+failure, choose **Review launch arguments**, edit the lines and press **Play** again. A silent
+process with capture enabled has a different message. **Locate game** is for a missing executable.
+
 ## Protected play
 
 Choose [Protected play](protected-play.md) beside **Play** to review a single sandboxed run of a
