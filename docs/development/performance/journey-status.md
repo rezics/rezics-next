@@ -10,6 +10,15 @@ result, correct completion and subsequent visibility on separate clocks. Count e
 original, including late, refused, unissued and interrupted work. A failed prerequisite
 leaves dependent actions unverified.
 
+Compare the [fixed product block](../../../scripts/performance/product-journeys.mjs)
+against all seven original families, including one with no completed rows. For
+[public](../../../scripts/performance/public-reads.js) and [mixed](../../../scripts/performance/mixed-api.md)
+HTTP offers, report dispatch delay separately from service time. Count transport
+timeouts, HTTP 408 and 504, and Kernel 503 `deadline_exceeded` as timed-out
+failures. Keep overload and unknown unavailability separate. A dropped k6
+iteration prevents reconstructing the exact due slots from dispatch order.
+Retain missing counts and withhold timing qualification for that window.
+
 ## Shared Subjects
 
 Open one public Character directly, follow the cited work and compare the same record
