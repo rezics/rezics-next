@@ -300,7 +300,14 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
       await tick();
     });
     expect(requests.filter((r) => r.method === 'DELETE').length).toBe(1);
-    const originalKey = requests.at(-1)!.headers.get('idempotency-key');
+    const originalKey = requests.find((request) => request.method === 'DELETE')!.headers.get('idempotency-key');
+    await act(async () => {
+      await Bun.sleep(20);
+    });
+    expect(host.textContent).toContain(m.my_realms_standing_label());
+    expect(host.textContent).toContain(m.realm_bans_write_unavailable());
+    expect(new URL(requests.at(-1)!.url).searchParams.get('selectedAccountId')).toBe(selectedId);
+    expect(requests.filter((request) => request.method === 'DELETE')).toHaveLength(1);
     await click(m.realm_bans_retry());
     const deletes = requests.filter((r) => r.method === 'DELETE');
     expect(deletes.length).toBe(2);
@@ -331,7 +338,7 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     expect(requests.filter((r) => new URL(r.url).pathname === '/v1/accounts').length).toBe(2);
     expect(boundaries.filter((b) => b.headers).every((b) => b.headers!['X-CSRF-Token'] === 'original-csrf')).toBe(true);
     // Fixed consumer work at each size; identity and authority arrive in the page, never per row.
-    expect(requests.length).toBe(13);
+    expect(requests.length).toBe(14);
     await act(async () => {
       cache.setQueryData(sessionQuery.queryKey, { state: 'signed-out' });
       await tick();

@@ -663,16 +663,58 @@ export class RealmMembersVisit {
 
   /** Confirm the approved account without leaving the manager's request queue. */
   checkApproval = async (accountId: string, signal: AbortSignal): Promise<'current' | 'pending' | 'unavailable'> => {
-    const { read } = this.value;
-    if (!this.admitted() || read.kind !== 'ready' || this.value.selection || signal.aborted) return 'unavailable';
+    if (this.value.selection) return 'unavailable';
+    const status = await this.readMembership(accountId, signal);
+    return status === 'none' ? 'pending' : status;
+  };
+
+  /** Read only current standing. Keep the frozen review and any unresolved command intact. */
+  readMembership = async (
+    accountId: string,
+    signal: AbortSignal,
+  ): Promise<'current' | 'none' | 'pending' | 'unavailable'> => {
+    const { read, selection } = this.value;
+    if (
+      !this.admitted() ||
+      read.kind !== 'ready' ||
+      signal.aborted ||
+      (selection && (selection.address.accountId !== accountId || selection.read.kind !== 'ready'))
+    )
+      return 'unavailable';
     const address = { realmId: this.realmId, accountId, authority: read.page.authority };
     const status = await this.source.readSelected(address, signal);
-    if (signal.aborted || !this.admitted() || this.value.read !== read || this.value.selection) return 'unavailable';
+    if (signal.aborted || !this.admitted() || this.value.read !== read || this.value.selection !== selection)
+      return 'unavailable';
     if (status.kind === 'denied' || (status.kind === 'ready' && status.authority !== address.authority)) {
       this.denyRoster();
       return 'unavailable';
     }
-    if (status.kind === 'preparing') return 'pending';
+    if (selection && selection.read.kind === 'ready') {
+      const previous = selection.read;
+      if (
+        status.kind === 'concealed' ||
+        status.kind === 'changed' ||
+        (status.kind === 'ready' &&
+          (status.realmId !== address.realmId ||
+            status.identity.accountId !== accountId ||
+            previous.identity.reference !== status.identity.reference ||
+            previous.identity.label !== status.identity.label ||
+            previous.identity.accountKind !== status.identity.accountKind))
+      ) {
+        this.rows.clear();
+        stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
+        this.value = {
+          read: { kind: 'unavailable' },
+          address: this.value.address,
+          selection: { address, read: status.kind === 'concealed' ? status : { kind: 'changed' } },
+        };
+        this.emit();
+        return 'unavailable';
+      }
+      if (status.kind === 'ready' && status.membershipEpisode !== previous.membershipEpisode)
+        stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
+    }
+    if (status.kind === 'preparing') return selection ? 'unavailable' : 'pending';
     if (
       status.kind !== 'ready' ||
       status.realmId !== address.realmId ||
@@ -682,7 +724,7 @@ export class RealmMembersVisit {
       return 'unavailable';
     if (status.membership === 'current' && status.membershipEpisode === status.membershipInterval) return 'current';
     return (status.membership === 'pending' || status.membership === 'none') && status.membershipInterval === null
-      ? 'pending'
+      ? status.membership
       : 'unavailable';
   };
 

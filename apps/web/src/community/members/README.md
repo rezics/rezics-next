@@ -119,6 +119,11 @@ to the default `RealmBansPanel`. That Panel remains the ban/unban writer. Neithe
 supplies action authority.
 Pending membership does not certify participation.
 
+After a lost Add or Remove response, the active inspection checks that Account's standing once.
+This replaces the old membership label, leaves the receipt unknown and keeps the original retry
+separate. A changed identity or loss of access retires the inspection. Invitation delivery cannot
+be inferred from standing and never schedules this read.
+
 The add review names the exact Account and Realm. Its frozen intent keeps the Account, Realm, authority observation,
 starting interval and idempotency key together. Interval proof stays local. On confirmation, reread the exact Account
 and require the reviewed identity, authority, absence and add advice before sending. A definite

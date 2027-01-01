@@ -18,7 +18,8 @@ import type { FormEvent } from 'react';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import type { MemberAddress } from './source';
+import type { MemberAddress, MemberSelectionAddress } from './source';
+import { MemberStanding } from './standing';
 import { RealmMembersVisit } from './visit';
 import { boundedRealmMemberPage, type MemberIdentity, type RealmMembersSource } from './source';
 import { PendingAdmissions } from '../admissions/queue';
@@ -124,6 +125,7 @@ function MembersView({
     from: Element | null;
   } | null>(null);
   const movementFocus = useRef<{ visit: RealmMembersVisit; address: MemberAddress; from: Element | null } | null>(null);
+  const [uncertain, setUncertain] = useState<MemberSelectionAddress | null>(null);
   const [refreshBlocks, setRefreshBlocks] = useState(0);
   const readbackFocus = useRef<RealmMembersVisit | null>(null);
   const selectedAddress = snapshot.selection?.address;
@@ -518,18 +520,22 @@ function MembersView({
                     <Identity identity={selected.identity} peers={peers} />
                     {!refreshBlocks && <MemberReferences accountId={selected.identity.accountId} realmId={realmId} />}
                   </div>
-                  {!pendingAddition && (
-                    <p className="block text-sm font-medium leading-5">
-                      {selected.membership === 'current'
-                        ? m.realm_members_current()
-                        : selected.membership === 'pending'
-                          ? m.realm_members_pending()
-                          : selected.advice.add === 'another-manager'
-                            ? m.realm_members_self_protected()
-                            : selected.membership === 'none'
-                              ? m.realm_members_nonmember()
-                              : m.realm_members_actions_unavailable()}
-                    </p>
+                  {uncertain === selection.address ? (
+                    <MemberStanding accountId={uncertain.accountId} read={visit.readMembership} />
+                  ) : (
+                    !pendingAddition && (
+                      <p className="block text-sm font-medium leading-5">
+                        {selected.membership === 'current'
+                          ? m.realm_members_current()
+                          : selected.membership === 'pending'
+                            ? m.realm_members_pending()
+                            : selected.advice.add === 'another-manager'
+                              ? m.realm_members_self_protected()
+                              : selected.membership === 'none'
+                                ? m.realm_members_nonmember()
+                                : m.realm_members_actions_unavailable()}
+                      </p>
+                    )
                   )}
                 </div>
               ) : null}
@@ -589,6 +595,7 @@ function MembersView({
                   selected.membership === 'none' &&
                   selected.advice.add === 'available' ? (
                     <MemberAddition
+                      setUncertain={setUncertain}
                       key={JSON.stringify([selection.address, selected.membershipEpisode])}
                       realmLabel={read.page.realm.label}
                       selected={selected}
@@ -603,6 +610,7 @@ function MembersView({
                   <div className="min-w-0 space-y-4">
                     {canRemove ? (
                       <MemberRemoval
+                        setUncertain={setUncertain}
                         key={JSON.stringify([selection.address, selected.membershipEpisode])}
                         address={selection.address}
                         selected={selected}

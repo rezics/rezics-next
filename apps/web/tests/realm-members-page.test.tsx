@@ -407,7 +407,7 @@ test('mounted native source renders producer viewer authority and preserves the 
   expect(native.pageBound).toBe(20);
 });
 
-test('selected addition reviews the entered identity, retries one immutable command and waits for explicit readback', async () => {
+test('selected addition reviews the entered identity, retries one immutable command and distinguishes an independent standing from a receipt', async () => {
   const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
   const addresses: unknown[] = [];
   const intents: MemberAdditionIntent[] = [];
@@ -465,14 +465,20 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(host.textContent).not.toContain(accountId);
   expect(host.querySelector('[data-slot="resource-details"] button')).toBeTruthy();
   await click(m.realm_members_add_confirm());
+  await act(async () => {
+    await Bun.sleep(10);
+  });
   expect(host.textContent).toContain(m.realm_members_unknown_command());
+  expect(host.textContent).toContain(m.my_realms_standing_label());
+  expect(host.textContent).toContain(m.realm_members_nonmember());
+  expect(intents).toHaveLength(1);
   await click(m.realm_members_retry_command());
   expect(intents).toHaveLength(2);
   expect(intents[0]).toEqual(intents[1]);
   expect(Object.isFrozen(intents[0])).toBe(true);
   expect(pageButton(host, 'next')).toBeUndefined();
   expect(host.textContent).toContain(m.realm_members_add_pending());
-  expect(addresses).toHaveLength(2); // Lookup and confirmation. An uncertain retry keeps the same command.
+  expect(addresses).toHaveLength(3); // Lookup, confirmation, then a single independent standing.
   expect(pages).toBe(1);
   await act(async () => {
     await Bun.sleep(550);
@@ -491,7 +497,7 @@ test('selected addition reviews the entered identity, retries one immutable comm
   failStatusRead = false;
   memberCurrent = true;
   await click(m.realm_members_check_status());
-  expect(addresses).toEqual(Array(6).fill({ realmId: 'realm', accountId, authority: 'grant' }));
+  expect(addresses).toEqual(Array(7).fill({ realmId: 'realm', accountId, authority: 'grant' }));
   expect(intents).toHaveLength(2);
   expect(host.textContent).not.toContain(m.realm_members_add_pending());
   expect(host.textContent).toContain(m.realm_members_current());
@@ -515,7 +521,7 @@ test('selected removal reviews one episode, replays it and shows the exact recei
       return ended && read.kind === 'ready' ? { ...read, page: { ...read.page, rows: [] } } : read;
     },
     readSelected: async (address) => {
-      if (address.membershipInterval === undefined && ++statusReads === 1) return { kind: 'failed' };
+      if (address.membershipInterval === undefined && ++statusReads === 2) return { kind: 'failed' };
       return {
         kind: 'ready',
         realmId: address.realmId,
@@ -554,7 +560,13 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(document.activeElement?.textContent).toBe(m.realm_members_remove());
   await click(m.realm_members_remove());
   await click(m.realm_members_remove());
+  await act(async () => {
+    await Bun.sleep(10);
+  });
   expect(host.textContent).toContain(m.realm_members_remove_uncertain());
+  expect(host.textContent).toContain(m.my_realms_standing_label());
+  expect(statusReads).toBe(1);
+  expect(commands).toHaveLength(1);
   expect(host.textContent).not.toContain(m.rm_window_refresh_page());
   await click(m.realm_members_retry_command());
   expect(commands).toHaveLength(2);
@@ -568,7 +580,7 @@ test('selected removal reviews one episode, replays it and shows the exact recei
     await Bun.sleep(550);
   });
   await click(m.rm_window_refresh_page());
-  expect(statusReads).toBe(1);
+  expect(statusReads).toBe(2);
   expect(commands).toHaveLength(2);
   expect(host.textContent).toContain(m.realm_members_remove_status_unavailable());
   expect(host.textContent).toContain('realm-removal-workflow-receipt');

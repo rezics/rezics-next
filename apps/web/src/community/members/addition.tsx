@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { InviteOption, InvitationLink } from '../admissions/invite';
 import { Button } from '@rezics/ui/shadcn/button';
+import { type SetUncertain, useUncertainMembership } from './standing';
 import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
 import { MemberReviewTarget, ManagementReview } from './management-ui';
@@ -21,6 +22,7 @@ type State =
 
 /** Selected-account addition uses the native membership command and checks the exact admitted membership after acceptance. */
 export function MemberAddition({
+  setUncertain,
   realmLabel,
   selected,
   address,
@@ -30,6 +32,7 @@ export function MemberAddition({
   admissions,
   acceptAddition,
 }: {
+  setUncertain: SetUncertain;
   realmLabel: string;
   selected: Selected;
   address: MemberSelectionAddress;
@@ -42,6 +45,7 @@ export function MemberAddition({
   const id = useId();
   const [invite, setInvite] = useState(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
+  useUncertainMembership(state.kind === 'uncertain' && !invite ? address : null, setUncertain);
   useMemberRefreshBlock('intent' in state);
   const stateNow = useRef<State>(state);
   stateNow.current = state;

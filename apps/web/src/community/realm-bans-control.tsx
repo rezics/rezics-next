@@ -17,7 +17,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { readSparseWindows } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
@@ -875,6 +875,90 @@ function RealmBansVisit({
     };
   }, [initial, sparse, refresh]);
 
+  function endAccess(state: 'closed' | 'signed-out' | 'forbidden') {
+    inspectionDraft.current = '';
+    setReceipts([]);
+    setRetry(null);
+    setVerified(undefined);
+    invalidateTarget();
+    unbanReview.current = null;
+    setQuery('');
+    setReason('');
+    setExpiryDraft('');
+    pageReady.current = false;
+    setView({ state });
+    setConfirm(null);
+  }
+
+  // One independent observation of the exact account. A lost response still has no receipt.
+  useVisibleRead(
+    result,
+    !busy &&
+      visible &&
+      retryCommand &&
+      result &&
+      !result.ok &&
+      result.reason === 'unavailable' &&
+      view.state === 'ready' &&
+      view.page.selected &&
+      view.page.viewer?.unban.resource.id === realmId
+      ? 0
+      : null,
+    () => {
+      if (
+        !gate.current() ||
+        !retryCommand ||
+        uncertain.current !== retryCommand ||
+        working.current ||
+        generation.current !== renderGeneration
+      )
+        return;
+      const ticket = gate.ticket();
+      const request = new AbortController();
+      listRead.current = request;
+      const { accountId } = retryCommand.input;
+      const cursor = pageRead.current.cursor;
+      void read(cursor, accountId, request.signal)
+        .then((next) => {
+          if (
+            !gate.owns(ticket) ||
+            request.signal.aborted ||
+            working.current ||
+            uncertain.current !== retryCommand ||
+            generation.current !== renderGeneration
+          )
+            return;
+          if (next.state === 'forbidden' || next.state === 'closed' || next.state === 'signed-out') {
+            setResult(null);
+            endAccess(next.state);
+            return;
+          }
+          if (next.state !== 'ready') return;
+          const observed = observeRealmBanCurrent({ realmId, accountId, ...(cursor ? { cursor } : {}) }, next);
+          if (observed.state !== 'current' && observed.state !== 'absent') return;
+          const identity = observed.state === 'current' ? observed.ban.account : observed.account;
+          const previous = retryCommand.reviewed;
+          if (
+            !previous ||
+            identity?.state !== 'available' ||
+            previous.label !== identity.label ||
+            previous.handle !== identity.handle
+          ) {
+            invalidateTarget();
+            setRetry({ input: retryCommand.input, reviewed: null });
+          }
+          setConfirm(null);
+          unbanReview.current = null;
+          reconcileDisclosure(next.page.items.flatMap(({ account, moderator }) => [account, moderator]));
+          observeAccount(observed);
+          setView(next);
+        })
+        .catch(() => {
+          // An unavailable observation leaves the original explicit recovery intact.
+        });
+    },
+  );
+
   function acquire(source?: HTMLButtonElement) {
     if (
       !gate.current() ||
@@ -888,6 +972,8 @@ function RealmBansVisit({
     const ticket = gate.ticket();
     const readGeneration = generation.current;
     working.current = operation;
+    listRead.current?.abort();
+    setVerified(undefined);
     // A disabled confirmation can lose DOM focus as soon as the request starts.
     if (source && document.activeElement === source)
       writeFocus.current = createPageFocusIntent(source, ticket, readGeneration);
@@ -926,7 +1012,7 @@ function RealmBansVisit({
       ]);
       setResult(accepted);
     } else {
-      setResult(next);
+      setResult({ ...next });
     }
     setRetry(!next.ok && next.reason === 'unavailable' ? command : null);
     selectedReviewIntent.current = null;
@@ -951,16 +1037,7 @@ function RealmBansVisit({
       operation.release();
       await refresh(undefined, undefined, 'refresh', { accountId: input.accountId });
     } else if (next.reason === 'forbidden' || next.reason === 'signed-out' || next.reason === 'closed') {
-      inspectionDraft.current = '';
-      setReceipts([]);
-      invalidateTarget();
-      unbanReview.current = null;
-      setQuery('');
-      setReason('');
-      setExpiryDraft('');
-      pageReady.current = false;
-      setView({ state: next.reason });
-      setConfirm(null);
+      endAccess(next.reason);
     }
   }
 
@@ -1269,6 +1346,12 @@ function RealmBansVisit({
                   <TargetPreview target={selected} />
                 ) : null}
                 <RealmBanIdentity accountId={retry.accountId} identity={retryCommand?.reviewed} peers={peers} exact />
+                {verified?.accountId === retry.accountId && (
+                  <div role="status">
+                    <p>{m.my_realms_standing_label()}</p>
+                    <p>{verified.status === 'current' ? m.realm_bans_active() : m.realm_bans_inspect_absent()}</p>
+                  </div>
+                )}
                 {retry.action === 'ban' ? (
                   <>
                     <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
