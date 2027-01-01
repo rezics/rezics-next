@@ -33,10 +33,16 @@ Keep retry, refresh, receipt inspection and case commands separate from page mov
 `directoryCursor` belongs to discovery; `cursor` belongs to one exact selected queue. `directory` records discovery
 return context and `directoryRealm` preserves its filter independently of a Board's disclosed parent. These operands
 survive queue filters, task changes, pagination, exact report inspection and case return. They never select a reader identity
-or confer access. An explicit directory restart clears the frontier; a failed continuation retries it unchanged.
+or confer access. An explicit restart clears the frontier. An interrupted continuation retries it unchanged.
+A native invalid or stale cursor can restart this directory once in place, under the same private visit
+and Realm. Keep the local filter and original deadline. Exclude the rejected address from new traversal.
+If the replacement fails, Retry checks the first page only. A requested wait, expired horizon, changed
+source for the same page, denial or repeated cursor never starts this recovery.
 Catalogue offers reports and resolved queues only. Subject inspection stays with the existing catalogue owner.
 
-An empty first directory page with a continuation advances automatically. Each continuation batch follows
+An empty first directory page with a continuation advances automatically. Schedule automatic reads only
+while visible and online. Each additional read has a ten-second deadline and rechecks the original viewer
+against the exact requested directory before native access. Each continuation batch follows
 up to three native reads, stopping on new or changed scopes, exhaustion, failure, repetition of a recent
 cursor or expiry. The moderator can continue or restart from the beginning. The local filter checks only
 loaded names, parent names and place IDs. It never triggers reads. Each visible task captures the cursor

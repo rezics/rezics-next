@@ -34,6 +34,7 @@ type Mode =
   | 'unavailable'
   | 'denied'
   | 'stale'
+  | 'rejected'
   | 'sparse'
   | 'loading'
   | 'closed';
@@ -131,7 +132,15 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
     });
     return client;
   }, []);
-  const [search, setSearch] = useState(() => workbenchSearch(continuation ? { directoryCursor: 'autumn-places' } : {}));
+  const [search, setSearch] = useState(() =>
+    workbenchSearch(
+      mode === 'rejected'
+        ? { directoryCursor: 'expired-frontier' }
+        : continuation
+          ? { directoryCursor: 'autumn-places' }
+          : {},
+    ),
+  );
   const [inspection, inspect] = useState<{ id: string; search: WorkbenchCaseSearch }>();
   const [page, setPage] = useState<WorkbenchRead>();
   const failed = useRef(false);
@@ -143,6 +152,8 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
         fetch: (async (input, init) => {
           const { pathname: path, searchParams } = new URL(new Request(input, init).url);
           if (path === '/v1/me/moderation-directory') {
+            if (mode === 'rejected' && searchParams.get('cursor') === 'expired-frontier')
+              return Response.json({ code: 'stale_cursor' }, { status: 409 });
             if (continuation && !failed.current && searchParams.get('cursor') === 'autumn-places') {
               failed.current = true;
               return Response.json({ state: 'unavailable', items: [], next: null });
@@ -312,6 +323,18 @@ export const Loading: Story = { args: { mode: 'loading' } };
 export const SparseContinuation: Story = { args: { mode: 'sparse' } };
 export const Unavailable: Story = { args: { mode: 'unavailable' } };
 export const Denied: Story = { args: { mode: 'denied' } };
+export const RejectedCursor: Story = {
+  args: { mode: 'rejected' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const task = await view.findByRole('link', { name: m.moderation_directory_open_scope({ label: names[0]! }) });
+    await expect(task).toBeVisible();
+    await expect(view.queryByText(m.moderation_directory_expired())).toBeNull();
+    await expect(canvasElement.querySelector('a[data-moderation-scope]')?.getAttribute('href')).not.toContain(
+      'expired-frontier',
+    );
+  },
+};
 export const Expired: Story = { args: { mode: 'stale' } };
 export const ClosedAdvice: Story = {
   args: { mode: 'closed' },

@@ -18,6 +18,13 @@ const session = {
   calls: 0,
   failure: undefined as Error | undefined,
 };
+async function currentCredential() {
+  session.calls++;
+  if (session.failure) throw session.failure;
+  return session.status === 'active'
+    ? { status: 'active', accessToken: session.token, subject: session.subject, csrfToken }
+    : { status: session.status, csrfToken };
+}
 const env = {
   KERNEL_ORIGIN: 'https://kernel.test',
   SITE_ORIGINS: origin,
@@ -29,13 +36,8 @@ const env = {
   SESSIONS: {
     idFromName: (id: string) => id,
     get: () => ({
-      credential: async () => {
-        session.calls++;
-        if (session.failure) throw session.failure;
-        return session.status === 'active'
-          ? { status: 'active', accessToken: session.token, subject: session.subject, csrfToken }
-          : { status: session.status, csrfToken };
-      },
+      credential: currentCredential,
+      credentialIfFresh: currentCredential,
       signedIn: async () =>
         session.status === 'active'
           ? { signedIn: true, subject: session.subject, csrfToken }
@@ -132,12 +134,16 @@ test('a receipt reads only its current buyer’s association and grant, with no 
       page.headers.set('X-Receipt-Buyer', buyer);
       return orderStatusResponse(page, paid.order.id);
     };
-    const access = () =>
-      loadBuyerEntitlementCurrent(kernelClient(), pageRequest(), env, {
+    const access = (token = csrfToken) => {
+      const page = pageRequest();
+      page.headers.set('X-Receipt-Buyer', buyer);
+      page.headers.set('X-CSRF-Token', token);
+      return loadBuyerEntitlementCurrent(kernelClient(), page, env, {
         id: paid.order.entitlementId,
         locale: 'en',
         receiptBuyer: buyer,
       });
+    };
     expect(await (await status()).json()).toEqual({
       id: paid.order.id,
       offerId: paid.order.offerId,
@@ -145,6 +151,7 @@ test('a receipt reads only its current buyer’s association and grant, with no 
       entitlementId: paid.order.entitlementId,
     });
     expect((await access()).page).toMatchObject({ kind: 'ready', data: mappedEntitlement });
+    expect((await access('B'.repeat(22))).page).toEqual({ kind: 'denied' });
     session.subject = other;
     expect((await status()).status).toBe(404);
     expect(await access()).toMatchObject({ sessionSubject: null, page: { kind: 'denied' } });

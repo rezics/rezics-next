@@ -87,12 +87,12 @@ export const Pending: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-pending']} />,
 };
 
-function pollingReceipt(outcome: 'pending' | 'paid'): Story {
+function pollingReceipt(outcome: 'pending' | 'paid', preparing = false): Story {
   let reads: Awaited<ReturnType<typeof simulateReceiptReads>>;
   return {
     tags: ['interaction'],
     async beforeEach() {
-      reads = await simulateReceiptReads(outcome);
+      reads = await simulateReceiptReads(outcome, preparing);
       return reads.release;
     },
     render: () => <PageStory visitor="Signed In" path={pagePaths['order-paid']} />,
@@ -126,14 +126,14 @@ function pollingReceipt(outcome: 'pending' | 'paid'): Story {
       } finally {
         reads.answerAccess();
       }
-      await expect(await canvas.findByRole('link', reader)).toHaveAttribute(
+      await expect(await canvas.findByRole('link', reader, { timeout: 5000 })).toHaveAttribute(
         'href',
         `/${getLocale()}/editions/${fixedEditionTerms.benefit.resource.id}`,
       );
       await expect(canvas.getByText(m.order_entitlement_active())).toBeVisible();
       await expect(canvas.getByText(m.order_paid_total_unavailable())).toBeVisible();
       await expect(canvas.queryByRole('button', refresh)).toBeNull();
-      await expect(reads.requests).toEqual([...checks, `GET ${accessPath}`]);
+      await expect(reads.requests).toEqual([...checks, ...Array(preparing ? 2 : 1).fill(`GET ${accessPath}`)]);
     },
   };
 }
@@ -145,6 +145,11 @@ export const ChecksStopped: Story = {
 export const PaymentConfirmed: Story = {
   ...pollingReceipt('paid'),
   name: 'Check access after payment is confirmed',
+};
+
+export const AccessPreparing: Story = {
+  ...pollingReceipt('paid', true),
+  name: 'Paid receipt follows the same preparing access record',
 };
 
 function returningBuyer() {

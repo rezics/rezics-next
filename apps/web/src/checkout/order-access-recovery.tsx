@@ -1,4 +1,5 @@
-import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { preparationDelays } from './use-preparation-read';
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -17,8 +18,8 @@ type Props = {
   setOrder: Dispatch<SetStateAction<OrderPageData>>;
 };
 
-// A payment transition permits exactly one point read. It does not refresh
-// recorded totals, look up a new offer or trigger a reconciliation command.
+// A payment transition permits one exact grant check. Only explicit preparation can
+// extend it. Keep recorded totals, offers and reconciliation outside this read.
 export function useSettledOrderAccess({
   order,
   locale,
@@ -53,20 +54,29 @@ export function useSettledOrderAccess({
     const current = () => !controller.signal.aborted && origin.isCurrent() && benefitOrigin.isCurrent();
     let access: CurrentAccess = { entitlement: { kind: 'unavailable' }, canUseBenefit: false };
     try {
-      const read = await readBuyerEntitlementCurrent({
-        data: { id, locale, receipt: true },
-        headers: { 'X-Receipt-Buyer': buyer },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      });
-      if (!current()) return;
-      if (
-        read.sessionSubject === buyer &&
-        read.requested.kind === 'detail' &&
-        read.requested.id === id &&
-        read.requested.locale === locale &&
-        read.page.kind === 'ready'
-      ) {
-        access = orderAccess(order, read.page.data);
+      const token = origin.observed.csrfToken;
+      for (let attempt = 0; attempt <= preparationDelays.length; attempt++) {
+        const read = await readBuyerEntitlementCurrent({
+          data: { id, locale, receipt: true },
+          headers: { 'X-Receipt-Buyer': buyer, ...(token ? { 'X-CSRF-Token': token } : {}) },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+        });
+        if (!current()) return;
+        if (
+          read.sessionSubject !== buyer ||
+          read.requested.kind !== 'detail' ||
+          read.requested.id !== id ||
+          read.requested.locale !== locale
+        )
+          break;
+        if (read.page.kind === 'ready') {
+          access = orderAccess(order, read.page.data);
+          break;
+        }
+        const delay = preparationDelays[attempt];
+        if (read.page.kind !== 'preparing' || delay === undefined) break;
+        await nextVisibleRead(controller.signal, delay);
+        if (!current()) return;
       }
     } catch {
       // Keep the paid receipt and its explicit recovery when the grant could not be checked.
