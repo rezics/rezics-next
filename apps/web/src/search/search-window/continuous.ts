@@ -15,6 +15,15 @@ export type WindowReport = {
 };
 export type SearchBatch<Page> = { page: Page; cursor: Cursor; report: WindowReport };
 type Move = { target: Cursor; direction: Direction };
+type Scan = {
+  owner: object;
+  move: Move;
+  receipt: unknown;
+  guard?: (() => boolean) | undefined;
+  trigger?: HTMLElement | undefined;
+  seen?: CursorHistory | undefined;
+  preparing?: CursorHistory | undefined;
+};
 type Failure<Page> = Move & { page?: Page; blocked?: boolean; repeated?: boolean };
 type Reading<Page> = {
   owner: object;
@@ -55,6 +64,7 @@ export function useContinuousSearch<Page>({
   const active = Boolean(enabled && visit?.authoritative);
   const owner = useMemo(() => ({}), [visit?.request, visit?.entry, reader?.root]);
   const [reading, setReading] = useState<Reading<Page>>();
+  const [progress, setProgress] = useState<Scan>();
   const [pending, setPending] = useState<Move>();
   const inflight = useRef<AbortController | undefined>(undefined);
   const focus = useRef<Focus | undefined>(undefined);
@@ -76,6 +86,16 @@ export function useContinuousSearch<Page>({
   const seen = state?.seen ?? (last?.cursor ? rememberCursor(undefined, last.cursor) : undefined);
   const repeated = Boolean(offered && (!visit?.nextAllowed(offered, last?.cursor) || seenCursor(seen, offered)));
   const next = repeated || failure ? undefined : offered;
+  // Preserve the original scroll boundary and eviction guard across empty replies.
+  // No intermediate page, address or focus movement is committed.
+  const scan: Scan | undefined =
+    !active || !reader
+      ? undefined
+      : progress?.owner === owner
+        ? progress
+        : sparse && next
+          ? { owner, move: { direction: 'after', target: next }, receipt: next, seen }
+          : undefined;
   const busy = !!pending || !!visit?.busy || !!state?.restoring;
   const cancel = () => {
     inflight.current?.abort();
@@ -84,6 +104,7 @@ export function useContinuousSearch<Page>({
   };
   useLayoutEffect(() => {
     setPending(undefined);
+    setProgress(undefined);
     const unsubscribe = visit?.router?.subscribe('onBeforeNavigate', cancel);
     return () => {
       unsubscribe?.();
@@ -96,6 +117,7 @@ export function useContinuousSearch<Page>({
     cancel();
     setPending(undefined);
     setReading(undefined);
+    setProgress(undefined);
   }, [owner, active]);
 
   // Native continuations are opaque and freshly issued. To join two independently
@@ -124,6 +146,8 @@ export function useContinuousSearch<Page>({
 
   function move(intent: Move, guard?: () => boolean, trigger?: HTMLElement) {
     if (!active || !reader || !visit?.current() || inflight.current || busy) return;
+    if (scan && intent !== scan.move) return;
+    const history = scan?.seen ?? seen;
     const { direction, target } = intent;
     const backwards = direction === 'before';
     const controller = new AbortController();
@@ -131,8 +155,9 @@ export function useContinuousSearch<Page>({
     setPending(intent);
     const current = () => !controller.signal.aborted && ownerRef.current === owner && visit.current();
     const finish = (change: Partial<Reading<Page>>, ids: readonly string[] = []) => {
+      setProgress(undefined);
       if (trigger) focus.current = { trigger, ids, direction };
-      setReading({ ...state, owner, pages, seen, failure: undefined, ...change });
+      setReading({ ...state, owner, pages, seen: history, failure: undefined, ...change });
     };
     void (async () => {
       try {
@@ -147,31 +172,58 @@ export function useContinuousSearch<Page>({
         }
         if (report.kind === 'retry') {
           const retry = report.retry ?? target;
-          const preparing = target ? rememberCursor(state?.preparing, target) : state?.preparing;
+          const prior = scan?.preparing ?? state?.preparing;
+          const preparing = target ? rememberCursor(prior, target) : prior;
           if (retry && retry !== target && (!visit.nextAllowed(retry, last?.cursor) || seenCursor(preparing, retry))) {
             finish({ failure: { ...intent, repeated: true } });
             return;
           }
-          finish({ preparing, failure: { ...intent, page, target: retry } });
+          if (report.retry) {
+            setProgress({
+              owner,
+              move: { direction, target: report.retry },
+              receipt: page,
+              guard,
+              trigger,
+              seen: history,
+              preparing,
+            });
+          } else finish({ preparing, failure: { ...intent, page, target: retry } });
           return;
         }
-        if (!backwards && guard && !guard()) return;
+        if (!backwards && guard && !guard()) return setProgress(undefined);
         const batch = { page, cursor: target, report };
         if (report.checkpoint && first?.report.checkpoint && report.checkpoint !== first.report.checkpoint) {
           // The producer moved to a fresh snapshot. Keep only that response and retire the old focus intent.
+          setProgress(undefined);
           visit.replace(target, report.checkpoint);
           setReading({ owner, pages: [batch] });
           return;
         }
-        const joined = !sameKeys(batch, pages) && (!backwards || (first && (await adjacent(batch, first, controller.signal))));
-        if (!current() || (backwards && guard && !guard())) return;
+        const joined =
+          !sameKeys(batch, pages) && (!backwards || (first && (await adjacent(batch, first, controller.signal))));
+        if (!current()) return;
+        if (backwards && guard && !guard()) return setProgress(undefined);
         if (!joined) {
           finish({ failure: { ...intent, repeated: true } });
           return;
         }
-        const advanced = target && !backwards ? rememberCursor(seen, target) : seen;
+        const advanced = target && !backwards ? rememberCursor(history, target) : history;
         if (!report.ids.length) {
-          // Never chase an empty result. Its next address requires a fresh deliberate action.
+          if (!backwards && report.next) {
+            if (!visit.nextAllowed(report.next, last?.cursor) || seenCursor(advanced, report.next))
+              finish({ failure: { ...intent, repeated: true } });
+            else
+              setProgress({
+                owner,
+                move: { direction, target: report.next },
+                receipt: report.next,
+                guard,
+                trigger,
+                seen: advanced,
+              });
+            return;
+          }
           if (pages.some(({ report }) => report.ids.length)) {
             finish({ next: report.next ?? null, sparse: !!report.next, seen: advanced });
           } else {
@@ -265,12 +317,7 @@ export function useContinuousSearch<Page>({
         if (!controller.signal.aborted && visit?.current()) reader.accept?.(page);
         return;
       }
-      if (
-        report.kind !== 'ready' ||
-        !report.ids.length ||
-        report.checkpoint !== initial.report.checkpoint
-      )
-        return;
+      if (report.kind !== 'ready' || !report.ids.length || report.checkpoint !== initial.report.checkpoint) return;
       const batch = { cursor: cursor ?? undefined, page, report };
       if (sameKeys(batch, pages) || controller.signal.aborted) return;
       const joined = before
@@ -285,7 +332,10 @@ export function useContinuousSearch<Page>({
       if (controller.signal.aborted || !visit?.current() || ownerRef.current !== owner) return;
       inflight.current = undefined;
       const overlap = before && after && sameKeys(before, [after]);
-      setReading({ owner, pages: overlap ? pages : [...(before ? [before] : []), ...pages, ...(after ? [after] : [])] });
+      setReading({
+        owner,
+        pages: overlap ? pages : [...(before ? [before] : []), ...pages, ...(after ? [after] : [])],
+      });
     });
   }, [owner, visit?.ready, visit?.restore, busy, state, active, source]);
 
@@ -331,6 +381,12 @@ export function useContinuousSearch<Page>({
     pending,
     busy,
     sparse,
+    scan,
+    advance() {
+      if (!scan) return;
+      if (scan.guard && !scan.guard()) return setProgress(undefined);
+      move(scan.move, scan.guard, scan.trigger);
+    },
     failure,
     repeated: repeated || !!failure?.repeated,
     head,

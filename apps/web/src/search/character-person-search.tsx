@@ -591,7 +591,7 @@ export function CharacterPersonSearchPage({
                 ),
               )}
             </div>
-            {reading.sparse && (
+            {reading.sparse && !reading.scan && !reading.failure && (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.character_person_page_empty({}, options)}
               </p>

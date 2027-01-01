@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import { SearchProgress } from './progress';
 import type { SearchReading } from './continuous';
 import type { SearchWindowNavigation } from './use-search-window';
 
@@ -30,9 +31,10 @@ export function SearchReadingEdge<Page>({
   const target = failed ? failure.target : before ? (previous?.cursor ?? undefined) : (next ?? undefined);
   const restart = before ? !previous && !repeated && !!pages[0]?.cursor : repeated;
   const loading = pending?.direction === direction;
+  const scanning = reading.scan?.move.direction === direction ? reading.scan : undefined;
   const action = failed ? 'retry' : before ? 'previous' : 'next';
   const available = failed ? retry : !failure && (before ? !!previous : !!next);
-  if (!available && !restart && !loading) return null;
+  if (!available && !restart && !loading && !scanning) return null;
   const activate = (event: MouseEvent<HTMLAnchorElement>) => {
     if (
       event.defaultPrevented ||
@@ -43,7 +45,7 @@ export function SearchReadingEdge<Page>({
       event.altKey
     )
       return;
-    if (busy) return event.preventDefault();
+    if (busy || scanning) return event.preventDefault();
     if (!visit.readWindow) return visit.activate(event, target, action);
     event.preventDefault();
     reading.move({ target, direction }, undefined, event.currentTarget);
@@ -71,8 +73,9 @@ export function SearchReadingEdge<Page>({
           ref={before ? reading.head : reading.tail}
           href={visit.href(target)}
           data-window-action={action}
-          className={cn(link, !failed && !reading.reveal && 'sr-only focus:not-sr-only focus:py-2')}
-          aria-disabled={busy || undefined}
+          className={cn(link, (scanning || (!failed && !reading.reveal)) && 'sr-only focus:not-sr-only focus:py-2')}
+          tabIndex={scanning ? -1 : undefined}
+          aria-disabled={busy || !!scanning || undefined}
           onClick={activate}
         >
           {failed
@@ -82,10 +85,27 @@ export function SearchReadingEdge<Page>({
               : (label ?? m.search_more({}, options))}
         </a>
       )}
-      {loading && (
-        <p role="status" className={cn('py-2 text-sm text-muted-foreground', before && 'absolute bottom-0')}>
-          {m.discovery_loading({}, options)}
-        </p>
+      {scanning ? (
+        <div
+          className="flex flex-wrap items-center justify-center gap-2 py-2 text-sm text-muted-foreground"
+          role="status"
+        >
+          <SearchProgress
+            key={JSON.stringify([visit.request, visit.entry])}
+            receipt={scanning.receipt}
+            progress={m.discovery_loading({}, options)}
+            locale={locale}
+            suspended={busy}
+            limit={32}
+            read={reading.advance}
+          />
+        </div>
+      ) : (
+        loading && (
+          <p role="status" className={cn('py-2 text-sm text-muted-foreground', before && 'absolute bottom-0')}>
+            {m.discovery_loading({}, options)}
+          </p>
+        )
       )}
     </div>
   );
