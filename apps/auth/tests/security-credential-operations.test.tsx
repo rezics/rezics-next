@@ -145,7 +145,6 @@ test('uncertain revocation holds the exact target through readback and retry, th
   });
   expect(calls).toHaveLength(1);
   expect(writes().every((control) => control.disabled)).toBe(true);
-  await flush(() => click(m.auth_security_check_current()));
   const sessions = initial.kind === 'ready' ? initial.sessions : [];
   await flush(() => read.resolve({ kind: 'ready', presence: 'present', sessions, passkeys: null }));
   action = deferred();
@@ -155,7 +154,6 @@ test('uncertain revocation holds the exact target through readback and retry, th
   expect(calls[1]).toEqual(calls[0]);
   await flush(() => action.resolve({ kind: 'unknown' }));
   expect(button(host, m.auth_security_retry_action())).toBeUndefined();
-  await flush(() => click(m.auth_security_check_current()));
   await flush(() => read.resolve({ kind: 'ready', presence: 'absent', sessions: [], passkeys: null }));
   expect(writes().every((control) => !control.disabled)).toBe(true);
   action = deferred();

@@ -78,7 +78,6 @@ test('a denied read retires target details but keeps its earlier unknown outcome
   );
   await flush(() => button(ui.host, m.auth_security_passkey_remove())!.click());
   await flush(() => button(ui.host, m.auth_security_confirm_passkey())!.click());
-  await flush(() => button(ui.host, m.auth_security_check_current())!.click());
   expect(ui.host.textContent).toContain(m.auth_security_target_return_unknown());
   expect(ui.host.textContent).not.toContain('Security key');
   expect(button(ui.host, m.auth_security_retry_action())).toBeUndefined();
@@ -233,7 +232,6 @@ test('a later refused retry leaves the mounted route honest about the earlier un
   );
   await flush(() => button(ui.host, m.auth_security_passkey_remove())!.click());
   await flush(() => button(ui.host, m.auth_security_confirm_passkey())!.click());
-  await flush(() => button(ui.host, m.auth_security_check_current())!.click());
   await flush(() => button(ui.host, m.auth_security_retry_action())!.click());
   await flush(() => button(ui.host, m.auth_security_confirm_passkey())!.click());
   expect(ui.host.textContent).toContain(m.auth_security_target_return_unknown());

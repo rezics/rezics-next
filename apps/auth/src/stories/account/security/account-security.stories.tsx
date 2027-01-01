@@ -417,8 +417,6 @@ function recoveryStory(unavailable: boolean) {
       );
       remove.click();
       (await waitFor(() => button(canvasElement, m.auth_security_confirm_passkey()))).click();
-      await waitFor(() => canvasElement.textContent?.includes(m.auth_security_passkey_unknown()));
-      (await waitFor(() => button(canvasElement, m.auth_security_check_current()))).click();
       await waitFor(() =>
         canvasElement.textContent?.includes(
           unavailable ? m.auth_security_readback_unavailable() : m.auth_security_passkey_absent(),
@@ -457,7 +455,10 @@ const partialKeys = Array.from({ length: 32 }, (_, index) => ({
 
 function targetState(phase: 'review' | 'busy' | 'unknown' | 'present' | 'truncated') {
   const source: SecuritySource = {
-    act: () => (phase === 'busy' ? new Promise(() => {}) : Promise.resolve({ kind: 'unknown' })),
+    act: () =>
+      phase === 'busy'
+        ? new Promise(() => {})
+        : Promise.resolve({ kind: 'unknown', ...(phase === 'unknown' && { wait: true as const }) }),
     read: async () => ({
       kind: 'ready',
       sessions: initial.kind === 'ready' ? initial.sessions : [],
@@ -493,9 +494,10 @@ function targetState(phase: 'review' | 'busy' | 'unknown' | 'present' | 'truncat
       }
       (await waitFor(() => button(canvasElement, m.auth_security_confirm_passkey()))).click();
       if (phase === 'busy') return;
-      await waitFor(() => canvasElement.textContent?.includes(m.auth_security_passkey_unknown()));
-      if (phase === 'unknown') return;
-      (await waitFor(() => button(canvasElement, m.auth_security_check_current()))).click();
+      if (phase === 'unknown') {
+        await waitFor(() => canvasElement.textContent?.includes(m.auth_security_passkey_unknown()));
+        return;
+      }
       await waitFor(() =>
         canvasElement.textContent?.includes(
           phase === 'present' ? m.auth_security_passkey_present() : m.auth_security_target_incomplete(),

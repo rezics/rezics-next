@@ -10,7 +10,7 @@ import { m } from '../src/paraglide/messages.js';
 
 creationFixture();
 const ready = structuredClone(initial) as Extract<SecurityLoadResult, { kind: 'ready' }>;
-test('a BFCache return costs one page read; only explicit current review reads and no return action writes', async () => {
+test('a BFCache return adds one page load after the immediate check and waits for renewed review', async () => {
   let loads = 0,
     reads = 0,
     writes = 0;
@@ -46,7 +46,7 @@ test('a BFCache return costs one page read; only explicit current review reads a
   await flush(() => button(ui.host, m.auth_security_confirm_passkey())!.click());
   await flush(leave);
   await flush(() => window.dispatchEvent(new dom.Event('pageshow') as unknown as Event));
-  expect({ loads, reads, writes }).toEqual({ loads: 1, reads: 0, writes: 1 });
-  await flush(() => button(ui.host, m.auth_security_check_current())!.click());
   expect({ loads, reads, writes }).toEqual({ loads: 1, reads: 1, writes: 1 });
+  await flush(() => button(ui.host, m.auth_security_check_current())!.click());
+  expect({ loads, reads, writes }).toEqual({ loads: 1, reads: 2, writes: 1 });
 });

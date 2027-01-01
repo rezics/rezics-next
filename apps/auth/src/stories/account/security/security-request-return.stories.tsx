@@ -121,8 +121,6 @@ export const TruncatedCurrentInventory = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     (await waitFor(() => button(canvasElement, m.auth_security_passkey_remove()))).click();
     (await waitFor(() => button(canvasElement, m.auth_security_confirm_passkey()))).click();
-    await waitFor(() => button(canvasElement, m.auth_security_check_current()));
-    (await waitFor(() => button(canvasElement, m.auth_security_check_current()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_security_target_incomplete()));
   },
 };

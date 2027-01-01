@@ -335,10 +335,30 @@ export const readNativeSecurityPage = createServerOnlyFn(async (): Promise<Nativ
     return { kind: 'unavailable' };
   }
 });
-const readPage = createServerFn({ method: 'POST' }).handler(async () => readNativeSecurityPage());
-export async function loadSecurityPage(signal?: AbortSignal): Promise<NativeSecurityPage> {
+type ReviewViewer = { accountId: string; sessionId?: string };
+
+// The request cookie alone authorizes the native read. A mounted review may narrow which result returns.
+const readPage = createServerFn({ method: 'POST' })
+  .validator((input: unknown): ReviewViewer | null => {
+    if (input === null || input === undefined) return null;
+    const id = (value: unknown): value is string =>
+      typeof value === 'string' && !!value && value.length <= securityResponseLimits.id;
+    if (!record(input) || !id(input.accountId) || (input.sessionId !== undefined && !id(input.sessionId)))
+      throw new Error('Invalid security review');
+    return { accountId: input.accountId, ...(input.sessionId && { sessionId: input.sessionId }) };
+  })
+  .handler(async ({ data }): Promise<NativeSecurityPage> => {
+    const result = await readNativeSecurityPage();
+    if (result.kind === 'ready' && data) {
+      const viewer = result.page.viewer;
+      if (viewer.account_id !== data.accountId || (data.sessionId && viewer.session_id !== data.sessionId))
+        return { kind: 'denied' };
+    }
+    return result;
+  });
+export async function loadSecurityPage(signal?: AbortSignal, viewer?: ReviewViewer): Promise<NativeSecurityPage> {
   try {
-    return await privateAuthRead((readSignal) => readPage({ signal: readSignal }), signal);
+    return await privateAuthRead((readSignal) => readPage({ data: viewer ?? null, signal: readSignal }), signal);
   } catch {
     return { kind: 'unavailable' };
   }

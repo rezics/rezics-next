@@ -123,10 +123,14 @@ inventory proves only current presence or absence, never which earlier action ra
 absence. Same-account retry needs a fresh native review and confirmation of that same target; Retry itself and
 readback send zero removals. Changed authority hides private target data while generic outcome history remains.
 
-Whole-call costs remain bounded: entry uses one native `GET /security-page` and one `GET /registration-page` for password limits; each action uses one native
-`GET /session` preflight and one exact-key removal command (two Auth requests, zero kernel reads); each deliberate
-current-state check uses one native Security page read and zero commands. Pagehide, return, focus and notice dismissal
-add no Auth or kernel calls, inventory scans or per-row reads.
+Entry uses one native `GET /security-page` and one `GET /registration-page` for password limits.
+A targeted removal uses one native `GET /session` preflight and one exact-key command.
+If the same Security page and session remain available, an acknowledgement or uncertain response
+can add one private inventory POST with one native `GET /security-page`, including after signing
+out other sessions together. A changed account or session withholds replacement data. Cookie retirement,
+rate limiting and server-requested waits suppress the automatic check. A failed check retains a
+read-only retry. No check sends a command, scans other pages or calls Kernel. A cached return uses
+its own admission and review below.
 
 The browser action wait remains twelve seconds: the sequential five-second native account check and five-second
 command, plus two seconds for browser/BFF delivery. The original caller signal spans preflight, command and bounded
@@ -269,8 +273,8 @@ exact account and current session in memory.
 Step-up returns to Security for a new review. The BFF checks the same account and session through the native
 Security page before sending one `POST /sessions/revoke-others` with `{ current_session_id }`. An exact
 `{ revoked_count }` confirms the number of other active sessions ended, including zero. A fresh private Security
-read refreshes the displayed list. A lost or malformed reply offers that same read explicitly and remains unknown
-even if the current list contains only this device. An unavailable or truncated result cannot establish absence.
+read refreshes the displayed list after acknowledgement or an uncertain result, under the original
+account and session. A lost or malformed reply remains unknown even if the current list contains only this device. An unavailable or truncated result cannot establish absence.
 
 ## Enroll and manage passkeys
 

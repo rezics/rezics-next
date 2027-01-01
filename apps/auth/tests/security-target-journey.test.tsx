@@ -137,9 +137,7 @@ test('one dispatch times out honestly; finite read retry preserves exact target 
   });
   expect(ui.commands).toEqual([{ accountId: ready().accountId, kind: 'passkey', id: 'passkey' }]);
   await expire(12_000);
-  expect(ui.host.textContent).toContain(m.auth_security_passkey_unknown());
   expect(ui.host.textContent).toContain(m.auth_security_target_historical());
-  await click(ui.host, m.auth_security_check_current());
   expect(ui.host.textContent).toContain(m.auth_security_target_checking());
   await expire(5000);
   expect(ui.host.textContent).toContain(m.auth_security_readback_unavailable());
@@ -188,7 +186,6 @@ test.each(['absent', 'unknown', 'unavailable', 'last-credential', 'signed-out', 
     const ui = await mount(ready(), source);
     await review(ui.host);
     await confirm(ui.host);
-    await click(ui.host, m.auth_security_check_current());
     expect(ui.host.textContent).not.toContain(m.auth_security_action_accepted());
     if (outcome === 'absent') {
       expect(ui.host.querySelector('#passkeys [role="status"]')?.textContent).toContain(
@@ -215,7 +212,6 @@ test.each(['review', 'write', 'read'] as const)(
     if (stage !== 'review') await confirm(ui.host);
     if (stage === 'read') {
       await flush(() => ui.action.resolve({ kind: 'unknown' }));
-      await click(ui.host, m.auth_security_check_current());
     }
     const oldConfirm = button(ui.host, m.auth_security_confirm_passkey());
     const replacement = ready();
@@ -306,7 +302,6 @@ test('a rejected current-status source releases reading for explicit read retry 
   });
   await review(ui.host);
   await confirm(ui.host);
-  await click(ui.host, m.auth_security_check_current());
   expect(ui.host.textContent).toContain(m.auth_security_readback_unavailable());
   expect(button(ui.host, m.auth_security_check_current())!.disabled).toBe(false);
   await click(ui.host, m.auth_security_check_current());
