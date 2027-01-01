@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { pageButton } from './support/visited-page';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
@@ -137,6 +138,43 @@ test('an empty terminal window can return, and preparation never claims the inve
     expect(f.host.textContent).not.toContain('No server-saved drafts are available.');
     expect(requests).toEqual([undefined, 'empty-terminal', undefined, undefined]);
   } finally {
+    await f.close();
+  }
+});
+
+test('locator repair keeps rows usable and cannot replace a selected draft with a delayed page', async () => {
+  const f = await mountOwnDrafts();
+  const clock = controlledReadTimers(2000, 5000);
+  let requests = 0;
+  let finish!: (value: OwnDraftPageData) => void;
+  let observer: AbortSignal | undefined;
+  const reader: OwnDraftReader = {
+    async list(request, signal) {
+      if (++requests === 1) return page('Available now', null, 'preparing');
+      expect(request.authnEpoch).toBe(identity.authnEpoch);
+      observer = signal;
+      return new Promise<OwnDraftPageData>((resolve) => {
+        finish = resolve;
+      });
+    },
+    async resume() {
+      return selected(row({ title: 'Available now' }));
+    },
+  };
+  try {
+    await f.render({ identity, active: true, reader });
+    await f.click(m.search_collection_check_stop());
+    expect(clock.timers.size).toBe(0);
+    await f.click(m.search_collection_check_start());
+    await clock.fireNext();
+    await f.click(m.own_drafts_inspect());
+    expect(observer?.aborted).toBe(true);
+    await act(async () => finish(page('Delayed inventory', null)));
+    expect(f.host.textContent).toContain('Available now');
+    expect(f.host.textContent).not.toContain('Delayed inventory');
+    expect(clock.timers.size).toBe(0);
+  } finally {
+    clock.restore();
     await f.close();
   }
 });

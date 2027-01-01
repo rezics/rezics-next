@@ -79,7 +79,10 @@ test('mounted generated reads retain exact retries, sparse continuation and expl
     expect(calls[3]?.url).toBe(calls[4]?.url);
     expect(fixture.host.textContent).not.toContain('No server-saved drafts');
     expect(fixture.host.querySelectorAll('li')).toHaveLength(0);
-    await fixture.move('next');
+    // The successful retry returned an empty page with a continuation.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(fixture.host.textContent).toContain(m.own_drafts_restart_required());
     expect(fixture.host.textContent).not.toContain('Retry this page');
     await fixture.click(m.own_drafts_first_page());

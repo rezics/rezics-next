@@ -78,8 +78,9 @@ Choose by title and destination. Select a save age for the exact time. When two 
 compare their save times to the second. A short Post reference distinguishes exact ties. The [discussion
 drafts example](../stories/content/studio/studio-entry.stories.tsx) has both cases. Browser Back returns to the
 matching opener after the list has been admitted again.
-`/drafts` owns the full list, including replies and older pages. A resume link carries the Post ID to the
-existing exact reader. **New discussion draft** at `/studio?section=create` opens the discussion composer after admission.
+`/drafts` owns the full list, including replies and older pages. The [account reader](../threads/own-drafts/README.md)
+follows pending indexing and gaps in the list of editable discussion openings. A resume link carries
+the Post ID and admitted page cursor to the existing exact reader. **New discussion draft** at `/studio?section=create` opens the discussion composer after admission.
 The writing workspace replaces the overview and supplies its own outline in the same Shell host. Its route
 links to Overview, Works and Drafts use the authoring departure guard, including during unresolved operations.
 

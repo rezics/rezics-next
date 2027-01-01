@@ -2,16 +2,22 @@
 
 This Web slice defines the bounded inventory and private inspection component. Lead each row with its title and group the destination and save time below. When both sources are available
 to edit, name the choice above the two previews. The inventory keeps one native page of
-metadata, indexes that page once, and requests one selected body only after an explicit selection. Refresh, Previous, First and
-Continue each request one fresh page through the captured reader. The visit retains only the current cursor and up to
-eight admitted predecessors; a response changes that coordinate path only after viewer, epoch and page admission.
+metadata, indexes that page once, and requests one selected body only after an explicit selection. The [inventory reader](inventory.ts)
+follows up to three more ready, empty windows per request. Each window admits its own viewer, epoch,
+row index and continuation. Keep the resulting cursor and up to eight visible predecessors. Previous
+and return from Studio read the exact retained coordinate. A first visible page can have a cursor.
 Operational failure keeps the exact staged target for Retry, while a stale cursor requires the existing explicit
 restart policy. Unknown and concealed selections share one message, and an operational body-read failure retains the
 exact selection for retry. Returning from inspection restores focus to the opener on the same admitted page.
 A concealed or changed selection drops its metadata, opener and action advice. The writer can reload the source
 page at its retained cursor or restart from the first page. Neither action opens a replacement draft.
 
-Decision: Keep only the current coordinate and up to eight accepted predecessors per mounted visit; Previous and First fetch fresh metadata through the original reader, and failed targets remain staged for exact retry.
+While the private index is preparing, keep usable rows and check that coordinate after 2, 5, 12,
+22 and 30 visible online seconds. A new incomplete response authorizes each interval. Stop, opening a
+draft, moving pages or leaving retires the check. Only Resume can renew an exhausted turn in place.
+[Studio](../../studio/README.md) uses the same reader for the creator list and a requested Book
+picker. It skips windows without an eligible opening. Resolution never opens a document or replaces
+the workspace an author is editing.
 
 The typed `OwnDraftReader` binds the installed generated account drafts list and exact selected-read methods
 through the existing authenticated server transport, with abort signals and private/no-store responses.

@@ -15614,7 +15614,7 @@
   "own_drafts_opening": "最初の投稿",
   "own_drafts_opening_selection": "下書きを開いています…",
   "own_drafts_post": "投稿",
-  "own_drafts_preparing": "この一覧はまだ準備中です。ページが空でも、下書きがないとは限りません。",
+  "own_drafts_preparing": "一部の下書きはまだ表示されていない可能性があります。",
   "own_drafts_publish": "公開",
   "own_drafts_read_failed": "選択した下書きを読み込めませんでした。本文は非公開のままです。",
   "own_drafts_readback": "現在の投稿を読む",

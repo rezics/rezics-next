@@ -50,11 +50,12 @@ function prepareStudio(
     | 'empty'
     | 'partial'
     | 'unavailable'
+    | 'indexing'
     | 'drafts-unavailable',
 ) {
   return () => {
     const releaseDrafts = prepareOwnDrafts(
-      scenario === 'empty' || scenario === 'same-minute' ? scenario : 'inventory',
+      scenario === 'empty' || scenario === 'same-minute' || scenario === 'indexing' ? scenario : 'inventory',
     )();
     const releaseManuscript = prepareManuscript(
       scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
@@ -231,6 +232,7 @@ const partial = prepareStudio('partial');
 const library = prepareStudio('library');
 const series = prepareStudio('series');
 const sameMinute = prepareStudio('same-minute');
+const indexing = prepareStudio('indexing');
 const unavailable = prepareStudio('unavailable');
 const draftsUnavailable = prepareStudio('drafts-unavailable');
 
@@ -404,6 +406,9 @@ export const FirstBook: Story = {
     await userEvent.click(canvas.getByRole('button', { name: copy.close }));
     await waitFor(() => expect(canvas.getByRole('button', { name: copy.newBook })).toHaveFocus());
   },
+};
+export const PreparingDrafts: Story = {
+  render: () => <StudioPage path="/studio?section=drafts" fixture={indexing} />,
 };
 export const Drafts: Story = {
   name: 'Discussion drafts',

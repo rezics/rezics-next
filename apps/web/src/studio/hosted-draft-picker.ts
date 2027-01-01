@@ -1,4 +1,5 @@
-import { firstCursorPage, type CursorPage } from '../search/visited-pages';
+import { readDraftWindow } from '../threads/own-drafts/inventory';
+import { advanceCheckpoint, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { serializeDocument } from '@rezics/document';
 import { readSelectedOwnDraft, type OwnDraftEntry, type OwnDraftReader } from '../threads';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -107,7 +108,12 @@ export class HostedDraftPicker {
     if (this.state.kind === 'closed') await this.load(firstCursorPage());
   };
   turn = async (from: PickerPage, pages: CursorPage[]) => {
-    if (this.state.kind === 'page' && this.state.page === from && !this.state.selecting) await this.load(pages);
+    if (this.state.kind === 'page' && this.state.page === from && !this.state.selecting)
+      await this.load(pages, undefined, pages.length < from.pages.length);
+  };
+  refresh = async (from: PickerPage, signal: AbortSignal) => {
+    if (this.state.kind === 'page' && this.state.page === from && from.preparing && !this.state.selecting)
+      await this.load(from.pages, signal);
   };
   retry = async () => {
     if (this.state.kind === 'failed') await this.load(this.state.pages);
@@ -135,32 +141,45 @@ export class HostedDraftPicker {
       ? { ...document, threadId: this.candidate.threadId }
       : null;
 
-  private async load(pages: CursorPage[]) {
-    const cursor = pages.at(-1)?.cursor;
+  private async load(pages: CursorPage[], refresh?: AbortSignal, backward = false) {
+    const start = pages.at(-1)?.cursor ?? null;
     if (!this.isCurrent()) return this.dispose();
+    if (refresh?.aborted) return;
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
-    // Replacing the page retires every former row and action before any asynchronous work.
-    this.update({ kind: 'loading' });
+    const abort = () => request.abort();
+    refresh?.addEventListener('abort', abort, { once: true });
+    // A pending repair leaves existing rows selectable. Selecting cancels the replacement.
+    if (!refresh) this.update({ kind: 'loading' });
     try {
-      const page = await this.binding.reader.list(
-        { ...this.binding.viewer, ...(cursor === undefined ? {} : { cursor }) },
-        request.signal,
-      );
+      const { cursor, result } = await readDraftWindow({
+        reader: this.binding.reader,
+        ...this.binding.viewer,
+        cursor: start,
+        signal: request.signal,
+        current: () => this.currentRequest(request),
+        accepts: (page) => page.drafts.some(this.canSelect),
+        prior: pages.slice(0, -1).map((page) => page.cursor),
+        limit: backward ? 1 : 4,
+      });
       if (!this.currentRequest(request)) return;
-      if (typeof page === 'string') {
-        this.update({ kind: 'failed', pages, error: page });
+      if (cursor && cursor !== start) {
+        const previous = pages.slice(0, -1);
+        pages = [
+          ...previous,
+          {
+            cursor,
+            page: pages.at(-1)?.page ?? 1,
+            checkpoint: advanceCheckpoint(previous.at(-1)?.checkpoint, cursor),
+          },
+        ];
+      }
+      if (typeof result === 'string') {
+        this.update({ kind: 'failed', pages, error: result });
         return;
       }
-      if (
-        page.viewer.accountId !== this.binding.viewer.accountId ||
-        page.viewer.authnEpoch !== this.binding.viewer.authnEpoch ||
-        page.drafts.length > 20
-      ) {
-        this.update({ kind: 'failed', pages, error: 'denied' });
-        return;
-      }
+      const { page } = result;
       this.update({
         kind: 'page',
         page: { pages, rows: page.drafts, next: page.next, preparing: page.state === 'preparing' },
@@ -170,6 +189,7 @@ export class HostedDraftPicker {
     } catch {
       if (this.currentRequest(request)) this.update({ kind: 'failed', pages, error: 'unavailable' });
     } finally {
+      refresh?.removeEventListener('abort', abort);
       if (this.request === request) this.request = null;
     }
   }
@@ -188,6 +208,7 @@ export class HostedDraftPicker {
     const entry = state.kind === 'page' ? state.page.rows.find((row) => row.id === postId) : undefined;
     if (signal.aborted || state.kind !== 'page' || state.selecting || !entry || !this.canSelect(entry))
       return refused('concealed', this.binding.locale);
+    this.request?.abort();
     const request = new AbortController();
     const abort = () => request.abort();
     signal.addEventListener('abort', abort, { once: true });

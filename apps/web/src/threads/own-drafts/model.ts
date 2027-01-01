@@ -231,8 +231,8 @@ export function moveOwnDraftCoordinates(
   movement: OwnDraftMovement,
   target: OwnDraftCoordinate,
 ): OwnDraftCoordinates {
-  if (movement === 'refresh') return coordinates;
-  if (movement === 'initial' || movement === 'first') return firstDraftPage;
+  if (movement === 'refresh') return { ...coordinates, cursor: target };
+  if (movement === 'initial' || movement === 'first') return { ...firstDraftPage, cursor: target };
   return {
     cursor: target,
     trail: advanceTrail(

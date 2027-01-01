@@ -21,6 +21,8 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-
 import type { SavedWriting } from '../local-writing-draft';
 import { threadLocation } from '../thread-href';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { readDraftWindow } from './inventory';
+import { DraftPreparation } from './preparation';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
 import { DraftFinder, matchingDrafts } from './finder';
@@ -29,7 +31,6 @@ import {
   admittedOwnDraftAction,
   documentForInspection,
   firstDraftPage,
-  indexOwnDraftPage,
   isOwnDraftCursor,
   isStudioDraft,
   moveOwnDraftCoordinates,
@@ -536,10 +537,10 @@ function BoundOwnDraftsPage({
     const finish = () => {
       if (ownsRequest()) setOperation((previous) => (previous?.id === operation.id ? null : previous));
     };
-    const fail = (state: 'unavailable' | 'denied' | 'concealed' | 'stale') => {
+    const fail = (state: 'unavailable' | 'denied' | 'concealed' | 'stale', target = operation.target) => {
       setPageState((previous) => ({
         state,
-        target: operation.target,
+        target,
         movement: operation.movement,
         query: state === 'unavailable' ? retainedQuery(previous, operation.movement) : '',
       }));
@@ -547,66 +548,32 @@ function BoundOwnDraftsPage({
     };
     const read = async () => {
       if (!admitsReader()) return;
-      let result: Awaited<ReturnType<OwnDraftReader['list']>>;
-      try {
-        const authnEpoch = nativeEpoch.current.value ?? identity.authnEpoch;
-        result = await reader.list(
-          {
-            accountId: identity.accountId,
-            ...(authnEpoch === null ? {} : { authnEpoch }),
-            ...(operation.target === null ? {} : { cursor: operation.target }),
-          },
-          controller.signal,
-        );
-      } catch {
-        if (admitsReader()) fail('unavailable');
-        return;
-      }
+      const path = coordinatesRef.current;
+      const movingForward = operation.movement === 'next';
+      const {
+        result: admitted,
+        cursor,
+        epoch,
+      } = await readDraftWindow({
+        reader,
+        signal: controller.signal,
+        current: admitsReader,
+        accountId: identity.accountId,
+        authnEpoch: nativeEpoch.current.value ?? identity.authnEpoch,
+        cursor: operation.target,
+        prior: movingForward ? [...path.trail.prior, path.cursor] : [],
+        // A return must re-admit the exact opener, never a substitute from another page.
+        limit: studioReturn.current || operation.movement === 'previous' ? 1 : 4,
+      });
       if (!admitsReader()) return;
-      if (typeof result === 'string') {
-        if (result === 'denied') retireCommands();
-        fail(result);
+      nativeEpoch.current = { identityKey, value: epoch };
+      if (typeof admitted === 'string') {
+        if (admitted === 'denied') retireCommands();
+        fail(admitted, cursor);
         return;
       }
-      const expectedEpoch = nativeEpoch.current.value ?? identity.authnEpoch;
-      if (
-        result.viewer.accountId !== identity.accountId ||
-        !Number.isSafeInteger(result.viewer.authnEpoch) ||
-        result.viewer.authnEpoch <= 0 ||
-        (expectedEpoch !== null && result.viewer.authnEpoch !== expectedEpoch) ||
-        (nativeEpoch.current.value !== null && result.viewer.authnEpoch !== nativeEpoch.current.value)
-      ) {
-        retireCommands();
-        selectionGeneration.current++;
-        returnFocus.current = null;
-        setSelectionState(null);
-        setLocalWritingState(null);
-        setEditingSource(null);
-        fail('denied');
-        return;
-      }
-      let index: OwnDraftIndex;
-      try {
-        index = indexOwnDraftPage(result);
-      } catch (error) {
-        if (
-          !(error instanceof Error) ||
-          ![
-            'Native own-draft page exceeded its 20-row bound',
-            'Native own-draft page repeated a post identity',
-          ].includes(error.message)
-        )
-          throw error;
-        fail('unavailable');
-        return;
-      }
-      if (result.next !== null && !isOwnDraftCursor(result.next)) {
-        fail('stale');
-        return;
-      }
-      if (!admitsReader()) return;
-      nativeEpoch.current = { identityKey, value: result.viewer.authnEpoch };
-      const admittedCoordinates = moveOwnDraftCoordinates(coordinatesRef.current, operation.movement, operation.target);
+      const { page: result, index } = admitted;
+      const admittedCoordinates = moveOwnDraftCoordinates(path, operation.movement, cursor);
       coordinatesRef.current = admittedCoordinates;
       setCoordinates(admittedCoordinates);
       const origin = studioReturn.current;
@@ -618,14 +585,18 @@ function BoundOwnDraftsPage({
       // Studio return needs its exact opener. A local refresh only re-filters the newly admitted page.
       setPageState((previous) => ({
         state: result.state,
-        coordinate: operation.target,
+        coordinate: cursor,
         page: result,
         index,
         query: origin ? (matches ? origin.query : '') : retainedQuery(previous, operation.movement),
       }));
       clearFocusHandoff(operation.id, true);
     };
-    void read().finally(finish);
+    void read()
+      .catch(() => {
+        if (admitsReader()) fail('unavailable');
+      })
+      .finally(finish);
     return () => {
       controller.abort();
       if (listController.current === controller) listController.current = null;
@@ -854,6 +825,46 @@ function BoundOwnDraftsPage({
 
   const retrySelection = () => {
     if (selection?.state === 'unavailable') open(selection.entry);
+  };
+
+  const observePreparation = async (signal: AbortSignal) => {
+    if (!page || page.state !== 'preparing') return;
+    const generation = selectionGeneration.current;
+    const live = () =>
+      !signal.aborted && !operationRef.current && generation === selectionGeneration.current && current();
+    const address = page.coordinate;
+    try {
+      const { result, cursor } = await readDraftWindow({
+        reader,
+        accountId: identity.accountId,
+        authnEpoch: page.page.viewer.authnEpoch,
+        cursor: address,
+        signal,
+        current: live,
+        prior: coordinatesRef.current.trail.prior,
+      });
+      if (!live()) return;
+      if (typeof result === 'string') {
+        if (result === 'denied') retireCommands();
+        setPageState((previous) => ({
+          state: result,
+          target: cursor,
+          movement: 'refresh',
+          query: result === 'unavailable' ? (previous?.query ?? '') : '',
+        }));
+        return;
+      }
+      const path = moveOwnDraftCoordinates(coordinatesRef.current, 'refresh', cursor);
+      coordinatesRef.current = path;
+      setCoordinates(path);
+      setPageState((previous) =>
+        previous && 'index' in previous && previous.index === page.index
+          ? { ...previous, ...result, coordinate: cursor, state: result.page.state }
+          : previous,
+      );
+    } catch {
+      if (live()) unavailableCurrentPage();
+    }
   };
 
   const restart = (keyboard = false) => beginPageRead(null, 'first', keyboard);
@@ -1493,7 +1504,7 @@ function BoundOwnDraftsPage({
             <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
               {m.own_drafts_title({}, { locale })}
             </h1>
-            {inventory && (
+            {inventory?.state === 'ready' && (
               <Button
                 type="button"
                 variant="ghost"
@@ -1571,12 +1582,14 @@ function BoundOwnDraftsPage({
           {rows.length > 1 && <p className="text-sm font-medium">{m.rwdraftfind_order({}, { locale })}</p>}
           {page.state === 'ready' && !page.query && !rows.length && (
             <p role="status" className="text-sm">
-              {page.coordinate === null && page.page.next === null
+              {coordinates.trail.page === 1 && page.page.next === null
                 ? m.own_drafts_empty({}, { locale })
                 : m.own_drafts_empty_page({}, { locale })}
             </p>
           )}
-          {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
+          {page.state === 'preparing' && !operation ? (
+            <DraftPreparation locale={locale} receipt={page.index} refresh={observePreparation} />
+          ) : null}
           {page.query && rows.length === 0 ? (
             <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
               {m.rwdraftfind_no_match({ total: page.index.rows.length }, { locale })}

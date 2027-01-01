@@ -122,6 +122,7 @@ type StoryArgs = {
     | 'empty'
     | 'empty-terminal'
     | 'preparing'
+    | 'indexing'
     | 'sparse'
     | 'concealed'
     | 'denied'
@@ -151,12 +152,17 @@ const longTitles: Record<OwnDraftLocale, string> = {
 function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): OwnDraftReader {
   const structured = scenario.startsWith('structured-') || scenario === 'browser-unknown';
   let withdrawnId: string | undefined;
+  let listed = false;
   return {
     async list(request) {
       if (scenario === 'denied') return 'denied';
       if (scenario === 'empty') return nativePage([]);
       if (scenario === 'empty-terminal')
         return request.cursor ? nativePage([]) : nativePage([entry()], 'ready', 'empty-terminal-cursor');
+      if (scenario === 'indexing' && !listed) {
+        listed = true;
+        return nativePage([entry()], 'preparing');
+      }
       if (scenario === 'preparing') return nativePage([entry()], 'preparing');
       if (scenario === 'sparse' && request.cursor) return nativePage([entry({ documentKind: 'reply', title: null })]);
       if (scenario === 'sparse') return nativePage([], 'ready', 'opaque-native-cursor');
@@ -384,6 +390,7 @@ export const EmptyTerminalReturn: Story = {
   },
 };
 export const PreparingWithRows: Story = { args: { scenario: 'preparing' } };
+export const IndexingDrafts: Story = { args: { scenario: 'indexing' } };
 export const SparseContinuation: Story = { args: { scenario: 'sparse' } };
 export const SelectedUnavailable: Story = {
   args: { scenario: 'concealed' },

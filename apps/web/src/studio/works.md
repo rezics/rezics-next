@@ -116,7 +116,9 @@ Post/thread/revision, body, media and native metadata, and relies on the Post po
 It changes neither native permissions nor publication.
 
 One replacing page retains at most 20 metadata rows and one opaque continuation. No list/body is prefetched, no ID
-entry is required, and no document body is stored by the picker. Sparse/preparing pages retain continuation; failed
+entry is required, and no document body is stored by the picker. The [account list](../threads/own-drafts/README.md)
+checks incomplete indexing and skips up to three windows with no eligible opening. Stop cancels
+the next check and any pending repair read. Selecting a visible draft does the same. Failed
 pages retry their exact cursor. Replacement, close, stale/denied selection, session replacement (including the same
 account) and departure retire former rows and abort or fence late results. Dirty, invalid, pending or uploading
 editor work and unresolved commands hold selection. The shared controller opens only after its existing clean-editor

@@ -51,8 +51,8 @@ export function ownDraftStoryPage(
   return { state, viewer: { accountId, authnEpoch: 7 }, drafts, next };
 }
 
-type Scenario = 'older' | 'inventory' | 'same-minute' | 'empty' | 'resume-retry' | 'viewer-mismatch';
-type Fixture = { scenario: Scenario; resumeFailed: boolean };
+type Scenario = 'indexing' | 'older' | 'inventory' | 'same-minute' | 'empty' | 'resume-retry' | 'viewer-mismatch';
+type Fixture = { scenario: Scenario; prepared?: boolean; resumeFailed: boolean };
 let active: Fixture | undefined;
 
 export function prepareOwnDrafts(scenario: Scenario) {
@@ -101,7 +101,7 @@ const examples = [
     return { entry, body: fromPlainText(text, 'blocks') };
   }),
 ];
-const available = () => (active?.scenario === 'same-minute' ? examples : [opening]);
+const available = () => (active?.scenario === 'same-minute' || active?.scenario === 'older' ? examples : [opening]);
 async function openingResponse({ entry, body }: typeof opening) {
   const post = {
     id: entry.id,
@@ -181,10 +181,18 @@ export const routes: FakeRoute[] = [
 
       const entry = ownDraftStoryEntry();
       if (!match[2]) {
-        if (fixture.scenario === 'older') {
+        if (fixture.scenario === 'older' || fixture.scenario === 'indexing') {
           const cursor = new URL(request.url).searchParams.get('cursor');
-          if (cursor && cursor !== 'older') return notFound;
-          const page = cursor ? ownDraftStoryPage([entry]) : ownDraftStoryPage([], 'ready', 'older');
+          if (cursor && cursor !== 'older' && cursor !== 'gap') return notFound;
+          const page =
+            cursor === 'older'
+              ? ownDraftStoryPage([entry])
+              : cursor === 'gap' || fixture.prepared
+                ? ownDraftStoryPage([], 'ready', 'older')
+                : fixture.scenario === 'indexing'
+                  ? ownDraftStoryPage([], 'preparing')
+                  : ownDraftStoryPage([examples[1]!.entry], 'ready', 'gap');
+          if (fixture.scenario === 'indexing') fixture.prepared = true;
           return { status: 200, ...page, headers: responseHeaders };
         }
         const page = ownDraftStoryPage(fixture.scenario === 'empty' ? [] : available().map(({ entry }) => entry));

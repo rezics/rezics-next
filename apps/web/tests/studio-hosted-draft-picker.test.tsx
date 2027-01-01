@@ -288,9 +288,8 @@ test('one replacing picker page preserves sparse continuation and exact retry, r
   };
   try {
     await ui.click('Open a saved account draft');
-    expect(getByRole(ui.host, 'status').textContent).toBe(
-      'This list is still being prepared. An empty page does not mean there are no drafts.',
-    );
+    expect(getByRole(ui.host, 'status').textContent).toBe('Some drafts may still be missing.');
+    expect(ui.host.textContent).not.toContain('Restart list');
     await ui.click(visitedPageName(2));
     expect(ui.host.textContent).not.toContain('Independent chapter');
     await ui.click('Retry this page');

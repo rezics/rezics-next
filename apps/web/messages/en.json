@@ -15614,7 +15614,7 @@
   "own_drafts_opening": "Opening post",
   "own_drafts_opening_selection": "Opening this draft…",
   "own_drafts_post": "Post",
-  "own_drafts_preparing": "This list is still being prepared. An empty page does not mean there are no drafts.",
+  "own_drafts_preparing": "Some drafts may still be missing.",
   "own_drafts_publish": "Publish",
   "own_drafts_read_failed": "The selected draft could not be read. Its body remains private.",
   "own_drafts_readback": "Read current post",

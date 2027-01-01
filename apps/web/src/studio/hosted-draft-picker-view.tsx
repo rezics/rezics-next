@@ -1,3 +1,4 @@
+import { DraftPreparation } from '../threads/own-drafts/preparation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation } from '../search/visited-pages';
 import { identityPeers } from '@rezics/ui/short-identifier';
@@ -75,7 +76,14 @@ export function HostedDraftPickerView({
           {error ? <p role="alert">{hostedDraftPickerMessage(error, locale)}</p> : null}
           {state.kind === 'page' ? (
             <>
-              {state.page.preparing ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
+              {state.page.preparing && !state.selecting ? (
+                <DraftPreparation
+                  locale={locale}
+                  receipt={state.page}
+                  suspended={disabled}
+                  refresh={(signal) => picker.refresh(state.page, signal)}
+                />
+              ) : null}
               {!state.page.rows.length && !state.page.preparing ? (
                 <p>
                   {state.page.next || state.page.pages.at(-1)?.cursor
@@ -131,7 +139,7 @@ export function HostedDraftPickerView({
                 {m.own_drafts_retry({}, { locale })}
               </Button>
             ) : null}
-            {state.kind === 'failed' || (state.kind === 'page' && !state.page.pages.at(-1)?.cursor) ? (
+            {state.kind === 'failed' && state.pages.at(-1)?.cursor ? (
               <Button
                 type="button"
                 variant="outline"

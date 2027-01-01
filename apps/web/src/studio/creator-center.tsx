@@ -209,10 +209,14 @@ export function CreatorCenter({
 
 export function CreatorDrafts({
   page,
+  cursor,
+  preparation,
   canCreate,
   overview,
 }: {
   page: OwnDraftPageData;
+  cursor: string | null;
+  preparation: ReactNode;
   canCreate: boolean;
   overview: boolean;
 }) {
@@ -258,7 +262,7 @@ export function CreatorDrafts({
           </Link>
         ) : null}
       </ActionBar>
-      {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing()}</p> : null}
+      {preparation}
       {shown.length ? (
         <ol className="min-w-0 divide-y border-t">
           {shown.map((choice) => (
@@ -268,7 +272,7 @@ export function CreatorDrafts({
                 <Link
                   preload={false}
                   to="/studio"
-                  search={{ postId: choice.row.id }}
+                  search={{ postId: choice.row.id, ...(cursor ? { draftCursor: cursor } : {}) }}
                   aria-label={`${choice.title} · ${choice.detail} · ${m.rw_studio_resume()}`}
                   data-history-return-key={choice.row.id}
                   onClick={(event) => {
