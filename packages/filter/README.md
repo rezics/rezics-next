@@ -282,3 +282,25 @@ property definition. Catalogue code-facet values check at most 128 code units ea
 most 256 UTF-8 bytes each, with native length constraints counted in Unicode code points. Both retain at most
 64 values per list. No I/O. The growth check is the limit tests above: the same refusals at the same pointers
 whatever the release size.
+
+## Event timelines
+
+The [event criteria](src/event-search.ts) separate a reader's [selection](src/event-selection.ts) from the
+source, Context, calendar and work chosen by a page owner. A relation is an OR of target IDs. All
+relations must hold. A role must qualify that same participant. Concept expansion requires an explicit
+scheme. A well-formed property name grants no permission to index it. The native owner admits effective
+facets and targets under the current release and selected Context.
+
+[Calendar intervals](src/event-time.ts) retain Gregorian year, month or day precision. Input to Search
+uses astronomical years as above. For example, 300 BCE maps to `-0299`, and 1 BCE to `0000`.
+Starts and ends overlap a requested window inclusively. A bounded search excludes approximate dates unless
+`includeApproximate` is true. Numerical before/after margins use the original precision, while circa alone
+has no invented radius. Sort by the recorded start, including when a numerical margin crosses an earlier
+start. Unknown dates match an unbounded calendar only. Ties use ascending ID and unknown keys sort last.
+
+A story query must name one work and a positive completed unit. `revealAt` admits the event regardless of
+its earlier fictional date. A story can give each event its own numerical position for a fictional calendar
+or a yearless month/day and period. For mixed chronologies give every dated event a position, using month
+and day as display labels. Without a position, month/day keys form a separate run preceding positions in
+ascending order. Reveal order compares the disclosure unit first. Publication is a separate calendar event.
+See [the boundary cases](test/event-search.test.ts).
