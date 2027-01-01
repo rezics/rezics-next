@@ -5519,6 +5519,8 @@
   "economy_find_owned_item": "尋找物品",
   "economy_first_page": "第一頁",
   "economy_funding_awaiting_hold": "正在準備保留提款金額",
+  "economy_funding_check": "查詢測試請求",
+  "economy_funding_check_reversal": "查詢是否已沖正",
   "economy_funding_confirm": "提交測試請求",
   "economy_funding_confirmed": "已確認",
   "economy_funding_conflict": "無法執行測試請求。請重新整理錢包後再試一次。",

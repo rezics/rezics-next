@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -14,7 +15,8 @@ import { EconomyFacts, EconomyLink, EconomyNotice } from './frame';
 import type { FundingReadOutcome } from './wallet-actions';
 
 type FundingDirection = FundingCommand['direction'];
-type FundingPhase = Extract<FundingReadOutcome, { kind: 'found' }>['intent']['phase'];
+type FundingIntent = Extract<FundingReadOutcome, { kind: 'found' }>['intent'];
+type FundingPhase = FundingIntent['phase'];
 type FundingAsset = { id: string; scale: number; available: string };
 
 type WalletFundingProps = {
@@ -52,6 +54,8 @@ function settled(phase: FundingPhase) {
   return phase === 'confirmed' || phase === 'refused' || phase === 'reversed';
 }
 
+const followDelays = [5_000, 10_000, 15_000, 30_000, 60_000];
+
 function FundingProgress({
   asset,
   subject,
@@ -64,14 +68,43 @@ function FundingProgress({
 }: Omit<WalletFundingProps, 'submit' | 'openIntent' | 'intentId'> & { intentId: string }) {
   const visit = useId();
   const previousPhase = useRef<FundingPhase | null>(null);
+  const observed = useRef<FundingIntent | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const { data, isError, isPending, isFetching, refetch } = useQuery({
     queryKey: ['economy-test-funding', visit, subject, intentId],
-    queryFn: ({ signal }) => readIntent(intentId, signal),
+    queryFn: async ({ signal }): Promise<FundingReadOutcome> => {
+      const response = await readIntent(intentId, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+      if (response.kind !== 'found') return response;
+      const { intent } = response;
+      const prior = observed.current;
+      if (
+        signal.aborted ||
+        intent.intentId !== intentId ||
+        intent.assetId !== asset.id ||
+        (prior &&
+          (intent.direction !== prior.direction ||
+            intent.amount !== prior.amount ||
+            (prior.transactionId && intent.transactionId !== prior.transactionId)))
+      )
+        return { kind: 'unavailable' };
+      observed.current = intent;
+      return response;
+    },
     gcTime: 0,
     retry: false,
-    refetchInterval: ({ state }) => (state.data?.kind === 'found' && !settled(state.data.intent.phase) ? 5_000 : false),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
-  const phase = data?.kind === 'found' ? data.intent.phase : null;
+  const phase = !isError && data?.kind === 'found' ? data.intent.phase : null;
+  const following = !!phase && !settled(phase) && attempt < followDelays.length;
+  useVisibleRead(attempt, following && !isFetching ? (followDelays[attempt] ?? null) : null, () => {
+    setAttempt((n) => n + 1);
+    void refetch({ cancelRefetch: false });
+  });
+  function check() {
+    setAttempt(0);
+    void refetch({ cancelRefetch: false });
+  }
 
   useEffect(() => {
     if (!phase) return;
@@ -85,14 +118,13 @@ function FundingProgress({
     const failure = data?.kind === 'found' ? 'unavailable' : (data?.kind ?? 'unavailable');
     return (
       <div className="space-y-3">
-        <EconomyNotice kind={isError ? 'unavailable' : failure} retry={() => void refetch({ cancelRefetch: false })} />
+        <EconomyNotice kind={isError ? 'unavailable' : failure} retry={check} />
         {canSubmit && <EconomyLink href={newIntentHref}>{m.economy_funding_new()}</EconomyLink>}
       </div>
     );
   }
 
   const { intent } = data;
-  if (intent.assetId !== asset.id) return <EconomyNotice kind="unavailable" />;
   return (
     <>
       <EconomyFacts
@@ -120,19 +152,15 @@ function FundingProgress({
         ]}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button
-          className="ui-control-sm"
-          size="sm"
-          variant="outline"
-          disabled={isFetching}
-          onClick={() => void refetch({ cancelRefetch: false })}
-        >
-          {m.economy_refresh()}
-        </Button>
         {intent.transactionId && (
           <EconomyLink href={walletStatementEntryHref(locale, intent.assetId, intent.transactionId)}>
             {m.economy_funding_receipt()}
           </EconomyLink>
+        )}
+        {((!following && !settled(intent.phase)) || intent.phase === 'confirmed') && (
+          <Button className="ui-control-sm" size="sm" variant="outline" disabled={isFetching} onClick={check}>
+            {intent.phase === 'confirmed' ? m.economy_funding_check_reversal() : m.economy_funding_check()}
+          </Button>
         )}
         {canSubmit && <EconomyLink href={newIntentHref}>{m.economy_funding_new()}</EconomyLink>}
       </div>

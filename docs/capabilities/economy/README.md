@@ -68,6 +68,9 @@ available. It reads available funds separately with `wallet:read`. The reviewed 
 across an uncertain response. The client supplies the reviewed asset to the existing intent command, which rejects a
 different current binding. A private progress link reopens the account's own intent. Confirmed intents carry the
 original journal transaction UUID, including after a reversal. Pending intents do not have a posting receipt.
+The visible progress panel checks one intent after 5, 10, 15, 30 and 60 seconds at most. It stops on failure,
+a different asset, direction, amount or transaction, or a terminal result. The viewer can check again when
+automatic checks stop, including for a later reversal. Checking never resubmits the request.
 
 ## Native owner work
 
