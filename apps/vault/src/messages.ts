@@ -275,9 +275,9 @@ export const access = {
   help: 'Ask for the profile ID from Vault settings on the same server.',
   offline: 'Connect and sync with the same Vault server as the recipient to share access.',
   activity: 'Activity log',
-  load: 'Load activity',
+  loading: 'Reading activity…',
+  empty: 'No activity yet.',
   more: 'Load more',
-  reload: 'Refresh',
   end: 'All events loaded',
   actor: 'Profile',
   device: 'Device',
@@ -356,7 +356,6 @@ export const emergency = {
   accepted: 'Confirm your emergency contact',
   manage: 'Review emergency access',
   log: 'Emergency activity',
-  load: 'Load emergency activity',
   settings: 'Emergency access · Manage in Settings',
 };
 

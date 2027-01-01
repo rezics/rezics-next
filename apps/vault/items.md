@@ -159,7 +159,8 @@ A new request and confirmation are required. The warning does not extend website
 
 ## Share and revoke access
 
-Open **Access and activity** (**Access** on narrow screens). Pick a previous recipient by the
+Open **Access and activity** (**Access** on narrow screens). The activity log loads for the
+connected owner of a synced vault. Choose **Load more** for another page. Pick a previous recipient by the
 item they can access, or choose **Use recipient** on an existing share. Selecting a recipient
 clears the scope and permissions. For someone new, ask for their profile ID from **Settings**
 under **Profile and verification keys** on the same server. Choose **Use another profile**
