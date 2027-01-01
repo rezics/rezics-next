@@ -17877,7 +17877,7 @@
   "relation_review_slot": "Examiner cette relation",
   "relation_sign_in": "Connectez-vous pour contribuer à une relation.",
   "relation_slot_hint": "Ici, on ne compare que cette cible et ce rôle. Les autres cibles et rôles conservent leur sélection.",
-  "relation_stale": "Cette relation a changé. Votre brouillon et la comparaison sont conservés. Rechargez avant de confirmer à nouveau.",
+  "relation_stale": "Cette relation a changé. Votre brouillon est conservé. Vérifiez la comparaison actuelle avant de confirmer à nouveau.",
   "relation_target": "Sujet cible",
   "relation_target_credit_notice": "Les personnes déjà créditées le restent. Le brouillon actuel sera supprimé avec ses précisions et ses sources.",
   "relation_target_fresh": "Commencer un nouveau brouillon",

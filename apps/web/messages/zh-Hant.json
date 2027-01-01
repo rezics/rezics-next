@@ -17877,7 +17877,7 @@
   "relation_review_slot": "審閱這項關係",
   "relation_sign_in": "請登入以貢獻關係。",
   "relation_slot_hint": "這裡只比較這個對象與角色。其他對象與角色會保留各自的選擇。",
-  "relation_stale": "這項關係已變更。你的草稿與比較會保留。請先重新載入，再確認。",
+  "relation_stale": "關係已變更。草稿已保留。請查看目前的比較內容後再確認。",
   "relation_target": "目標條目",
   "relation_target_credit_notice": "原有署名會保留。目前的草稿及其中的限定資訊和引文將被捨棄。",
   "relation_target_fresh": "建立新草稿",

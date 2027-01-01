@@ -17877,7 +17877,7 @@
   "relation_review_slot": "Revisar esta relación",
   "relation_sign_in": "Inicia sesión para aportar una relación.",
   "relation_slot_hint": "Aquí solo se comparan este destino y este rol. Los demás destinos y roles conservan sus selecciones.",
-  "relation_stale": "Esta relación ha cambiado. Se conservan tu borrador y la comparación. Recarga antes de volver a confirmar.",
+  "relation_stale": "La relación ha cambiado. Conservamos el borrador. Revisa la comparación actual antes de volver a confirmar.",
   "relation_target": "Tema de destino",
   "relation_target_credit_notice": "Se conservan los créditos actuales. Se descartará el borrador actual con sus calificadores y citas.",
   "relation_target_fresh": "Iniciar otro borrador",

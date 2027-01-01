@@ -17877,7 +17877,7 @@
   "relation_review_slot": "审阅此关系",
   "relation_sign_in": "请登录以贡献关系。",
   "relation_slot_hint": "这里只比较此对象和此角色。其他对象和角色会保留各自的选择。",
-  "relation_stale": "此关系已更改。你的草稿和比较结果会保留。请重新加载后再确认。",
+  "relation_stale": "关系已更改。草稿已保留。请查看当前对比内容后再确认。",
   "relation_target": "目标条目",
   "relation_target_credit_notice": "原有署名会保留。当前草稿及其中的限定信息和引文将被丢弃。",
   "relation_target_fresh": "新建草稿",

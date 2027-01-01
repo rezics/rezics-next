@@ -17877,7 +17877,7 @@
   "relation_review_slot": "이 관계 검토",
   "relation_sign_in": "관계에 기여하려면 로그인하세요.",
   "relation_slot_hint": "여기서 비교하는 것은 이 대상과 역할뿐입니다. 다른 대상과 역할의 선택은 유지됩니다.",
-  "relation_stale": "이 관계가 바뀌었습니다. 초안과 비교 내용은 유지됩니다. 다시 확인하기 전에 새로고침하세요.",
+  "relation_stale": "관계가 변경되었습니다. 초안은 유지됩니다. 다시 확인하기 전에 현재 비교 내용을 검토하세요.",
   "relation_target": "대상 주제",
   "relation_target_credit_notice": "기존 크레딧은 그대로 유지됩니다. 한정자와 출처를 포함한 현재 초안이 삭제됩니다.",
   "relation_target_fresh": "새 초안 시작",

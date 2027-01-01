@@ -17877,7 +17877,7 @@
   "relation_review_slot": "Review this relation",
   "relation_sign_in": "Sign in to contribute a relation.",
   "relation_slot_hint": "Only this target and role are compared here. Other targets and roles keep their selections.",
-  "relation_stale": "This relation changed. Your draft and comparison are kept. Reload before confirming again.",
+  "relation_stale": "This relation changed. Your draft is kept. Check the current comparison before confirming again.",
   "relation_target": "Target subject",
   "relation_target_credit_notice": "Existing credits stay in place. This discards the current draft, including its qualifiers and citations.",
   "relation_target_fresh": "Start a new draft",

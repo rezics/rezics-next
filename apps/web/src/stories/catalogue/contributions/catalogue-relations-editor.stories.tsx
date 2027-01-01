@@ -157,8 +157,6 @@ async function selectPreferredRank(view: ReturnType<typeof within>) {
 async function adopt(canvasElement: HTMLElement) {
   const view = await confirm(canvasElement);
   await view.findByText(m.candidate_accepted());
-  await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
-  await userEvent.click(await view.findByRole('button', { name: m.candidate_review() }));
   await selectPreferredRank(view);
   await confirmAction(view, m.candidate_adopt());
   return view;
@@ -189,16 +187,17 @@ export const Journey: Story = {
     await userEvent.type(view.getByRole('textbox', { name: m.relation_citation() }), citation);
     await userEvent.click(view.getByRole('button', { name: m.relation_add_citation() }));
     await confirmAction(view, m.relation_propose(), async (confirmation) => {
-      await expect(confirmation.getByRole('link', { name: actor })).toBeVisible();
-      await expect(confirmation.getByRole('link', { name: character })).toBeVisible();
-      await expect(confirmation.getByRole('link', { name: citation })).toHaveAttribute('href', citation);
+      const source = confirmation.getByRole('link', { name: citation });
+      const proposed = within(source.closest<HTMLElement>('[data-relation-statement]')!);
+      await expect(proposed.getByRole('link', { name: actor })).toBeVisible();
+      await expect(proposed.getByRole('link', { name: character })).toBeVisible();
+      await expect(source).toHaveAttribute('href', citation);
     });
     await view.findByText(m.relation_proposed());
     await expect(view.queryByText(m.candidate_pending())).toBeNull();
     await view.findByRole('button', { name: m.candidate_accept() });
     await confirmAction(view, m.candidate_accept());
     await view.findByText(m.candidate_accepted());
-    await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
 
     const slot = within(await view.findByRole('region', { name: m.relation_review_slot() }));
     const reviewButtons = await slot.findAllByRole('button', { name: m.candidate_review() });
@@ -206,8 +205,7 @@ export const Journey: Story = {
       const row = button.closest('li');
       return row && within(row).queryByRole('link', { name: citation });
     });
-    if (!reviewSuggestion) throw new Error('The new citation is absent from the reloaded suggestions');
-    await userEvent.click(reviewSuggestion);
+    if (!reviewSuggestion) throw new Error('The new citation is absent from the current slot');
     await selectPreferredRank(view);
     await confirmAction(view, m.candidate_adopt());
     await view.findByText(m.candidate_selected());
@@ -327,7 +325,7 @@ export const StaleConflict: Story = {
   play: async ({ canvasElement }) => {
     const view = await confirm(canvasElement);
     await view.findByText(m.relation_stale());
-    await expect(view.getByRole('button', { name: m.candidate_accept() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.candidate_accept() })).toBeEnabled();
   },
 };
 export const Invalid: Story = {
@@ -342,7 +340,7 @@ export const UnavailableRetry: Story = {
   play: async ({ canvasElement }) => {
     const view = await review(canvasElement);
     await view.findByText(m.candidate_unavailable());
-    await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
+    await userEvent.click(view.getByRole('button', { name: m.statement_consent_retry_page() }));
     await view.findByRole('button', { name: m.candidate_review() });
   },
 };
