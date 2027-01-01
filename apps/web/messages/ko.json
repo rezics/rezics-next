@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "이 제안은 {context}에서 선택되지 않았습니다.",
   "prq_pending": "검토 대기",
   "prq_prepare": "제안 준비",
-  "prq_preparing": "준비가 진행 중입니다. 준비되면 다시 확인하거나 검토를 계속하세요.",
+  "prq_preparing": "제안 준비 중",
   "prq_previous": "이전 페이지",
   "prq_record": "원본 레코드",
   "prq_refresh": "처음부터 새로고침",

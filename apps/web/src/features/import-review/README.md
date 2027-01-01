@@ -131,7 +131,11 @@ and cannot unlock credit publication. Existing Client and Person identity tests 
 ## Bounds and retained verification
 
 One explicit directory action reads at most 20 entries. Queue pages and selections have a limit of 20.
-Continue only with the returned cursor. Read each distinct disclosed subject once per Context in a batch.
+An unfinished queue read follows at most 16 distinct continuations or pages filtered down to no visible rows.
+After explicit preparation, check its accepted receipt up to eight times and back off on the named busy response.
+Pause hidden or offline, honor Retry-After, and keep Stop and Resume on that exact scope. Refusals and ordinary
+failures stop. Never issue preparation from an unsuccessful GET. Read each distinct disclosed subject once per
+Context in a batch.
 
 The mounted route examples in `stories/staff/imports/review-queue.stories.tsx` share a recorded decision
 and independent selection with the actual subject editor through `kernel/fake/provider-review-visit.ts`.

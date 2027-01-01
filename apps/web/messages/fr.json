@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "Cette suggestion n’est pas retenue dans {context}.",
   "prq_pending": "En attente de décision",
   "prq_prepare": "Préparer les suggestions",
-  "prq_preparing": "La préparation est en cours. Vérifiez à nouveau lorsqu’elle est prête, ou continuez l’examen.",
+  "prq_preparing": "Préparation des suggestions",
   "prq_previous": "Page précédente",
   "prq_record": "Enregistrement source",
   "prq_refresh": "Actualiser depuis le début",

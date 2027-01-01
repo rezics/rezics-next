@@ -299,12 +299,6 @@ test('Actual named Context selection through native provider queue/preparation/e
     await click(mounted.host, m.prq_load());
     await until(() => mounted.host.textContent!.includes(m.prq_unavailable()));
     await click(mounted.host, m.prq_prepare());
-    await until(() => mounted.host.textContent!.includes(m.prq_preparing()));
-    await click(mounted.host, m.prq_retry());
-    await until(() =>
-      [...mounted.host.querySelectorAll('button')].some((entry) => entry.textContent === m.prq_continue()),
-    );
-    await click(mounted.host, m.prq_continue());
     await until(() => mounted.host.querySelectorAll('[role="checkbox"]').length === 2);
     expect(mounted.host.textContent).toContain('Book editors');
     expect(mounted.host.textContent).toContain('Wikidata');

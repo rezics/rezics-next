@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "“{context}”尚未选用这项建议。",
   "prq_pending": "待决定",
   "prq_prepare": "准备建议",
-  "prq_preparing": "准备仍在进行。就绪后可以再检查，也可以继续审核。",
+  "prq_preparing": "正在准备建议",
   "prq_previous": "上一页",
   "prq_record": "来源记录",
   "prq_refresh": "从头刷新",

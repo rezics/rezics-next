@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "Dieser Vorschlag ist in {context} nicht ausgewählt.",
   "prq_pending": "Entscheidung ausstehend",
   "prq_prepare": "Vorschläge vorbereiten",
-  "prq_preparing": "Die Vorbereitung läuft. Prüfe erneut, sobald sie bereit ist, oder fahre mit der Prüfung fort.",
+  "prq_preparing": "Vorschläge werden vorbereitet",
   "prq_previous": "Vorherige Seite",
   "prq_record": "Quelldatensatz",
   "prq_refresh": "Von vorn aktualisieren",

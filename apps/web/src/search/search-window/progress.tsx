@@ -65,7 +65,8 @@ export function SearchProgress({
         aria-describedby={describedBy}
         className="ui-control h-auto whitespace-normal"
         onClick={() => {
-          setChecks({ ...checks, mode, count: 0, stopped: watching });
+          // A cancelled request needs the same receipt again. Without cancellation, wait for its reply.
+          setChecks({ mode, count: 0, stopped: watching, ...(pending && !onStop ? { sent: receipt } : {}) });
           if (watching) onStop?.();
         }}
       >

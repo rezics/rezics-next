@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "Esta sugerencia no está seleccionada en {context}.",
   "prq_pending": "Pendiente de decisión",
   "prq_prepare": "Preparar sugerencias",
-  "prq_preparing": "La preparación está en curso. Vuelve a comprobar cuando esté lista, o sigue revisando.",
+  "prq_preparing": "Preparando sugerencias",
   "prq_previous": "Página anterior",
   "prq_record": "Registro de origen",
   "prq_refresh": "Actualizar desde el inicio",

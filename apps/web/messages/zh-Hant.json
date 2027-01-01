@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "「{context}」尚未選用這項建議。",
   "prq_pending": "待審核",
   "prq_prepare": "準備建議",
-  "prq_preparing": "準備仍在進行。可以等就緒後再檢查，或繼續審核。",
+  "prq_preparing": "正在準備建議",
   "prq_previous": "上一頁",
   "prq_record": "來源紀錄",
   "prq_refresh": "從頭重新整理",

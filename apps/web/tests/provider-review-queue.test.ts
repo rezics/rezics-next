@@ -30,7 +30,11 @@ test('preparation, bounded continuation, truthful empty and denial remain distin
     expect(markup).not.toContain(fixture.native.candidate.id);
   }
   const fixture = providerQueueFixture('preparing');
-  expect(await fixture.transport.read(fixture.scope)).toEqual({ state: 'preparing', next: 'opaque-continuation' });
+  expect(await fixture.transport.read(fixture.scope)).toEqual({
+    state: 'preparing',
+    next: 'opaque-continuation',
+    session: 'queue-session',
+  });
   expect((await fixture.transport.read(fixture.scope, 'opaque-continuation')).state).toBe('ready');
   expect(fixture.calls.some((call) => call.path.includes('cursor=opaque-continuation'))).toBe(true);
 });
@@ -84,19 +88,19 @@ test('A filtered queue with only deleted rows and a real next cursor shows prepa
   fixture.calls.length = 0;
 
   const read = await fixture.transport.read(fixture.scope, undefined, 'prepared-session');
-  expect(read).toEqual({ state: 'preparing', next: fixture.next });
+  expect(read).toEqual({ state: 'preparing', filtered: true, next: fixture.next, session: 'queue-session' });
   const html = renderToStaticMarkup(
     createElement(ProviderQueue, { transport: fixture.transport, initial: read, initialScope: fixture.scope }),
   );
   expect(html).toContain(m.prq_preparing());
   expect(html).toMatch(/<h2\b[^>]*data-content-item-slot="title"[^>]*>/);
-  expect(html).toContain(m.prq_continue());
+  expect(html).toContain(m.search_collection_check_stop());
   expect(html).not.toContain(m.prq_empty());
   expect(html).not.toContain(fixture.deleted.candidate.id);
   expect(html).not.toContain(fixture.native.candidate.id);
   expect(fixture.calls).toHaveLength(3); // One action batch, bounded page and Context definitions read.
   expect(fixture.calls.every((call) => call.method === 'GET' || call.path === '/v1/viewerActions')).toBe(true);
-  if (read.state !== 'preparing') throw new Error('Expected explicit continuation');
+  if (read.state !== 'preparing') throw new Error('Expected retained continuation');
   const continued = await fixture.transport.read(fixture.scope, read.next, 'prepared-session');
   expect(continued.state === 'ready' && continued.page.candidates.map((row) => row.candidate.id)).toEqual([
     fixture.native.candidate.id,

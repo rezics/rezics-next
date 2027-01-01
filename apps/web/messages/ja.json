@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "この提案は「{context}」で選択されていません。",
   "prq_pending": "決定待ち",
   "prq_prepare": "提案を準備",
-  "prq_preparing": "準備中です。準備ができたら再確認するか、確認を続けてください。",
+  "prq_preparing": "提案を準備しています",
   "prq_previous": "前のページ",
   "prq_record": "提供元の記録",
   "prq_refresh": "最初から更新",

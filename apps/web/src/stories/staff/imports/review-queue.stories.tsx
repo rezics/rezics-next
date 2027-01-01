@@ -242,13 +242,11 @@ export const MovedSuggestion: Story = {
   },
 };
 export const Preparing: Story = {
-  name: 'Continue a Preparing Queue',
+  name: 'Reach suggestions after preparation',
   tags: ['interaction'],
   args: { scenario: 'preparing' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.prq_retry() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.prq_continue() }));
     expect(
       await canvas.findByRole('link', {
         name: pickText(providerQueueFixture().native.publicRead.subject.labels, getLocale()).text,
@@ -278,10 +276,23 @@ export const Unavailable: Story = {
   name: 'Request Queue Preparation',
   tags: ['interaction'],
   args: { scenario: 'unavailable' },
-  play: async ({ canvasElement }) => {
+  loaders: [() => ({ fixture: providerQueueFixture('unavailable') })],
+  render: (args, { loaded }) => <QueueStory {...args} fixture={loaded.fixture} />,
+  play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    const release = fixture.deferNext('queue');
     await userEvent.click(canvas.getByRole('button', { name: m.prq_prepare() }));
-    expect(await canvas.findByText(m.prq_preparing())).toBeTruthy();
+    await waitFor(() => expect(fixture.effects).toContain('queue'));
+    await userEvent.click(canvas.getByRole('button', { name: m.search_collection_check_stop() }));
+    release();
+    const resume = await canvas.findByRole('button', { name: m.search_collection_check_start() });
+    await userEvent.click(resume);
+    await canvas.findByRole('link', {
+      name: pickText(providerQueueFixture().native.publicRead.subject.labels, getLocale()).text,
+    });
+    expect(canvas.queryByRole('button', { name: m.prq_prepare() })).toBeNull();
+    expect(writesFor(fixture).map((call) => call.path)).toEqual(['/v1/review-candidates:prepare']);
   },
 };
 export const Invalid: Story = {

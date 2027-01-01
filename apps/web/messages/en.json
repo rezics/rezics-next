@@ -16357,7 +16357,7 @@
   "prq_outside_selection": "This suggestion is not selected in {context}.",
   "prq_pending": "Awaiting decision",
   "prq_prepare": "Prepare suggestions",
-  "prq_preparing": "Preparation is in progress. Check again when ready, or continue reviewing.",
+  "prq_preparing": "Preparing suggestions",
   "prq_previous": "Previous page",
   "prq_record": "Source record",
   "prq_refresh": "Refresh from start",

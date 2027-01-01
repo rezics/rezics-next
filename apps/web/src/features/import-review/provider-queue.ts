@@ -1,3 +1,4 @@
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { readCandidateAuthority } from '../../subject/candidates';
 import {
   decideProviderCandidate as decideNativeProviderCandidate,
@@ -154,8 +155,17 @@ export type QueuePage = Omit<NativeQueuePage, 'candidates'> & {
   actions: { state: 'available'; context: string; operations: string[] } | { state: 'unavailable' };
 };
 export type QueueState =
-  | { state: 'idle' | 'loading' | 'denied' | 'missing' | 'invalid' | 'unavailable' }
-  | { state: 'preparing'; next?: string }
+  | { state: 'idle' | 'loading' | 'denied' | 'missing' | 'invalid' }
+  | { state: 'unavailable'; notReady?: true; retryAt?: number | undefined }
+  | {
+      state: 'preparing';
+      next?: string;
+      filtered?: true;
+      requested?: true;
+      waiting?: true;
+      retryAt?: number | undefined;
+      session?: string;
+    }
   | {
       state: 'ready';
       page: QueuePage;
@@ -173,7 +183,7 @@ export type QueueDecision = QueueScope & {
 };
 export type QueueDecisionResult = ProviderFailure | { ok: true; session?: string };
 export type QueueTransport = {
-  read(scope: QueueScope, cursor?: string, session?: string): Promise<QueueState>;
+  read(scope: QueueScope, cursor?: string, session?: string, signal?: AbortSignal): Promise<QueueState>;
   prepare(scope: QueueScope): Promise<QueueState>;
   decide(command: QueueDecision): Promise<QueueDecisionResult>;
   readings(commands: ProviderDecision[]): Promise<ProviderReading[]>;
@@ -256,8 +266,38 @@ export async function readProviderQueue(
       definitions,
       client.contexts({ id: scope.context }).definitions.get({ headers: { authorization } }),
     ]);
-    if (result.status === 202 && result.data && 'next' in result.data && !('candidates' in result.data))
-      return { state: 'preparing', next: result.data.next };
+    const headers = new Headers(result.headers);
+    const token = headers.get('rezics-session-token') ?? session;
+    const retryAt = parseRetryAfterDeadline(headers.get('retry-after'), Date.now());
+    if (result.status === 202 && result.data && 'next' in result.data && !('candidates' in result.data)) {
+      if (
+        typeof result.data.next !== 'string' ||
+        !result.data.next ||
+        result.data.next.length > 4096 ||
+        result.data.next === cursor
+      )
+        return { state: 'invalid' };
+      return {
+        state: 'preparing',
+        next: result.data.next,
+        ...(retryAt === undefined ? {} : { retryAt }),
+        ...(token ? { session: token } : {}),
+      };
+    }
+    if (result.status === 503 || result.status === 429) {
+      const body: unknown = result.error?.value;
+      const notReady =
+        result.status === 503 &&
+        body &&
+        typeof body === 'object' &&
+        'code' in body &&
+        body.code === 'semantic_not_ready';
+      return {
+        state: 'unavailable',
+        ...(notReady ? { notReady: true } : {}),
+        ...(retryAt === undefined ? {} : { retryAt }),
+      };
+    }
     if (result.status !== 200 || !result.data || !('candidates' in result.data)) return stateFor(result.status);
     if (result.data.candidates.length > providerSelectionLimit) return { state: 'unavailable' };
     const candidates = result.data.candidates.flatMap((row) =>
@@ -267,11 +307,12 @@ export async function readProviderQueue(
       if (result.data.next !== null) {
         // Only filtering actual rows explains this continuation; do not repair an inconsistent native empty page.
         if (!result.data.candidates.length || !result.data.next) return { state: 'unavailable' };
-        return { state: 'preparing', next: result.data.next };
+        if (typeof result.data.next !== 'string' || result.data.next.length > 4096 || result.data.next === cursor)
+          return { state: 'invalid' };
+        return { state: 'preparing', next: result.data.next, filtered: true, ...(token ? { session: token } : {}) };
       }
       if (!result.data.freshness.caught_up) return { state: 'unavailable' };
     }
-    const token = new Headers(result.headers).get('rezics-session-token') ?? session;
     const readings = await readProviderDecisionSubjects(
       client,
       authorization,
@@ -313,7 +354,19 @@ export async function prepareProviderQueue(
 ): Promise<QueueState> {
   try {
     const result = await client['review-candidates'].$prepare.post(scope, { headers: { authorization } });
-    return result.status === 202 ? { state: 'preparing' } : stateFor(result.status);
+    const headers = new Headers(result.headers);
+    const retryAt = parseRetryAfterDeadline(headers.get('retry-after'), Date.now());
+    if (result.status === 202 && result.data?.preparing === true) {
+      const token = headers.get('rezics-session-token');
+      return {
+        state: 'preparing',
+        requested: true,
+        ...(retryAt === undefined ? {} : { retryAt }),
+        ...(token ? { session: token } : {}),
+      };
+    }
+    if (result.status === 503 || result.status === 429) return { state: 'unavailable', retryAt };
+    return stateFor(result.status);
   } catch {
     return { state: 'unavailable' };
   }

@@ -104,9 +104,10 @@ export function ProviderQueueJourney({
           },
         }
       : {
-          read: (scope, cursor, nativeSession) =>
+          read: (scope, cursor, nativeSession, signal) =>
             admitted(() =>
               readProviderScopeAction({
+                ...(signal ? { signal } : {}),
                 data: {
                   scope,
                   ...(cursor !== undefined ? { cursor } : {}),
