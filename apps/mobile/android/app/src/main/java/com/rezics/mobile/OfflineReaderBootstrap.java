@@ -35,6 +35,7 @@ final class OfflineReaderBootstrap {
     private final Map<String, String> documentHeaders;
     private final Set<String> packagedAssets;
     private String servingUrl;
+    private String recoveryUrl;
     private boolean retired;
 
     private OfflineReaderBootstrap(Context context, String origin, Set<String> packagedAssets) {
@@ -65,16 +66,26 @@ final class OfflineReaderBootstrap {
         }
     }
 
+    // Recheck the selected copy at interception. A race must never turn recovery into a Web request.
+    synchronized void recoverLocally(OfflineChapterStore.Chapter chapter) {
+        recoveryUrl = origin + chapter.href();
+    }
+
     // WebView invokes shouldInterceptRequest off the UI thread.
     synchronized WebResourceResponse intercept(WebResourceRequest request) {
-        if (retired) return null;
         String url = request.getUrl().toString();
+        boolean recovery = request.isForMainFrame() && url.equals(recoveryUrl);
+        if (retired) return recovery ? failedRecovery() : null;
         boolean get = "GET".equals(request.getMethod());
         if (request.isForMainFrame()) {
             servingUrl = null;
-            if (!get || RezicsOfflineBookPlugin.isNetworkValidated(context) || !isRetainedReaderUrl(url)) return null;
+            recoveryUrl = null;
+            if (!get || RezicsOfflineBookPlugin.isNetworkValidated(context) || !isRetainedReaderUrl(url)) {
+                return recovery ? failedRecovery() : null;
+            }
             WebResourceResponse document = open(DOCUMENT, "text/html", "UTF-8", documentHeaders);
             if (document != null) servingUrl = url;
+            else if (recovery) return failedRecovery();
             return document;
         }
         if (servingUrl == null || !get || !url.startsWith(assetBaseUrl)) return null;
@@ -90,6 +101,11 @@ final class OfflineReaderBootstrap {
                 yield open(asset, mime == null ? "application/octet-stream" : mime, null, ASSET_HEADERS);
             }
         };
+    }
+
+    private static WebResourceResponse failedRecovery() {
+        // Capacitor routes failed main-frame responses back to the local retry page.
+        return new WebResourceResponse("text/plain", "UTF-8", 503, "Offline reader unavailable", ASSET_HEADERS, null);
     }
 
     OfflineChapterStore.Recovery recovery(OfflineChapterStore.Chapter chapter) {
