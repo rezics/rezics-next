@@ -1,9 +1,10 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { createPurchaseReaderOrigin, purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { Exposure } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { CurrentEntitlement, OrderPageData, Settlement } from './order';
@@ -11,7 +12,8 @@ import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover } from './subject-cover';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
 import { BenefitDetails, BenefitReader } from './benefit-details';
-import { OrderAccessRecovery } from './order-access-recovery';
+import { UUID } from './price';
+import { OrderAccessRecovery, useSettledOrderAccess } from './order-access-recovery';
 import { BuyerLink } from './buyer-link';
 import { BuyerRecord } from './buyer-layout';
 import { ReceiptAmounts } from './purchase-summary';
@@ -27,21 +29,45 @@ const recheckMs = 2_000;
 const recheckLimit = 15;
 const openSettlement = new Set<Settlement>(['pending', 'unknown']);
 
-/** Status polling updates settlement only; current access needs a fresh page read. */
-export function applyOrderStatus(order: OrderPageData, settlement: Settlement, offerId: string): OrderPageData {
-  if (order.offerId !== offerId || order.settlement === settlement) return order;
-  // Paid settlement is historical. A contradictory status can invalidate access, never erase the receipt.
-  return {
+/**
+ * Settlement can identify a grant to check, never authorize one. An association
+ * inconsistent with the loaded receipt also retires any pending grant result.
+ */
+export function applyOrderStatus(
+  order: OrderPageData,
+  settlement: Settlement,
+  offerId: string,
+  association?: unknown,
+  checkQueuedAccess = false,
+): OrderPageData {
+  if (order.offerId !== offerId) return order;
+  const paid = order.settlement === 'paid';
+  if (order.settlement === settlement) {
+    if (!paid || association === undefined) return order;
+    if (association === order.entitlementId && (!checkQueuedAccess || order.entitlement.kind === 'checking'))
+      return order;
+  }
+  const changed = order.entitlementId !== null && order.entitlementId !== association;
+  const next: OrderPageData = {
     ...order,
-    settlement: order.settlement === 'paid' ? 'paid' : settlement,
+    settlement: paid ? 'paid' : settlement,
     entitlement: { kind: 'refresh' },
     canUseBenefit: false,
   };
+  if (settlement !== 'paid') {
+    if (!paid && !order.entitlementId) next.entitlement = { kind: 'none' };
+    return next;
+  }
+  if (changed || (paid && order.entitlement.kind === 'refresh')) return { ...next, entitlementId: null };
+  if (association === null) return { ...next, entitlement: { kind: 'none' } };
+  if (typeof association !== 'string' || !UUID.test(association) || order.benefit?.kind !== 'mapped') return next;
+  return { ...next, entitlementId: association, entitlement: { kind: 'checking' } };
 }
 
 function entitlementLabel(entitlement: CurrentEntitlement): string {
   if (entitlement.kind === 'current')
     return entitlement.active ? m.order_entitlement_active() : m.order_entitlement_revoked();
+  if (entitlement.kind === 'checking') return m.order_access_recovery_pending();
   if (entitlement.kind === 'none') return m.orders_entitlement_none();
   if (entitlement.kind === 'refresh') return m.order_entitlement_refresh();
   return m.order_entitlement_unavailable();
@@ -65,7 +91,7 @@ export function OrderPage(props: OrderPageProps) {
   );
   const benefit = useBuyerCurrentOrigin('entitlement.get', address);
   // Keep the bound across viewer, admission and address ABA, including revisiting an order.
-  const budgets = useRef(new Map<string, { polls: { current: number }; accepted: boolean }>());
+  const budgets = useRef(new Map<string, { polls: { current: number }; accepted: boolean; checkedAccess?: boolean }>());
   let budget = budgets.current.get(props.order.id);
   if (!budget) {
     budget = { polls: { current: 0 }, accepted: false };
@@ -81,7 +107,7 @@ function OrderReceipt(
     locale: string;
     session: ReturnType<typeof useBuyerCurrentOrigin>;
     benefit: ReturnType<typeof useBuyerCurrentOrigin>;
-    budget: { polls: { current: number }; accepted: boolean };
+    budget: { polls: { current: number }; accepted: boolean; checkedAccess?: boolean };
   },
 ) {
   const { locale, session, benefit, budget } = props;
@@ -179,7 +205,7 @@ function OrderLifetime({
   origin: BuyerCurrentOrigin;
   benefitOrigin: BuyerCurrentOrigin | null;
   canUseBenefit: boolean;
-  enqueue: { accepted: boolean };
+  enqueue: { accepted: boolean; checkedAccess?: boolean };
   command: {
     operation: ReturnType<typeof createReconciliationRequest> | null;
     owner: BuyerCurrentOrigin;
@@ -252,68 +278,82 @@ function OrderLifetime({
     }
   }
   const shouldPoll =
-    signedIn && canReadOrder && (refreshQueued || (checkout !== 'canceled' && openSettlement.has(order.settlement)));
-  useEffect(() => {
+    signedIn &&
+    canReadOrder &&
+    (!benefitOrigin || benefitOrigin.observed.subject === origin.observed.subject) &&
+    (refreshQueued || (checkout !== 'canceled' && openSettlement.has(order.settlement)));
+  const [attempt, setAttempt] = useState(0);
+  const poll = useMemo(() => ({ attempt, setOrder, refreshQueued }), [attempt, setOrder, refreshQueued]);
+  const running = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
     if (!shouldPoll) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const controller = new AbortController();
-    const stop = () => {
-      stopped = true;
-      clearTimeout(timer);
-      controller.abort();
-    };
+    const stop = () => running.current?.abort();
     const release = origin.onRetire(stop);
-    const recheck = () => {
-      if (stopped || !current()) return;
-      if (polls.current >= recheckLimit) {
-        setGaveUp(true);
-        return;
-      }
-      timer = setTimeout(async () => {
-        if (stopped || !current()) return;
-        polls.current += 1;
-        try {
-          const response = await fetch(`/orders/${order.id}/status`, {
-            headers: { accept: 'application/json' },
-            cache: 'no-store',
-            redirect: 'manual',
-            signal: controller.signal,
-          });
-          if (stopped || !current()) return;
-          if (response.ok) {
-            const body: unknown = await response.json();
-            if (stopped || !current()) return;
-            if (
-              body &&
-              typeof body === 'object' &&
-              !Array.isArray(body) &&
-              'id' in body &&
-              body.id === order.id &&
-              'offerId' in body &&
-              body.offerId === order.offerId &&
-              'settlement' in body &&
-              (body.settlement === 'paid' ||
-                body.settlement === 'failed' ||
-                body.settlement === 'pending' ||
-                body.settlement === 'unknown')
-            ) {
-              const settlement = body.settlement;
-              setOrder((value) => (current() ? applyOrderStatus(value, settlement, order.offerId) : value));
-              if (!refreshQueued && !openSettlement.has(settlement)) return;
-            }
-          }
-        } catch {}
-        recheck();
-      }, recheckMs);
-    };
-    recheck();
     return () => {
       release();
       stop();
     };
-  }, [shouldPoll, order.id, order.offerId, refreshQueued, origin, setOrder]);
+  }, [origin, poll, shouldPoll]);
 
+  useVisibleRead(poll, shouldPoll && !gaveUp ? recheckMs : null, () => void recheck());
+  async function recheck() {
+    const buyer = origin.observed.subject;
+    if (!current() || !buyer || !shouldPoll) return;
+    if (polls.current >= recheckLimit) {
+      setGaveUp(true);
+      return;
+    }
+    const controller = new AbortController();
+    running.current = controller;
+    const live = () => !controller.signal.aborted && current();
+    polls.current += 1;
+    try {
+      const response = await fetch(`/orders/${order.id}/status`, {
+        headers: { accept: 'application/json', 'X-Receipt-Buyer': buyer },
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+      });
+      if (!live()) return;
+      if ([401, 403, 404].includes(response.status)) {
+        setGaveUp(true);
+        return;
+      }
+      if (response.ok) {
+        const body: unknown = await response.json();
+        if (!live()) return;
+        if (
+          body &&
+          typeof body === 'object' &&
+          !Array.isArray(body) &&
+          'id' in body &&
+          body.id === order.id &&
+          'offerId' in body &&
+          body.offerId === order.offerId &&
+          'settlement' in body &&
+          (body.settlement === 'paid' ||
+            body.settlement === 'failed' ||
+            body.settlement === 'pending' ||
+            body.settlement === 'unknown')
+        ) {
+          const settlement = body.settlement;
+          const association = 'entitlementId' in body ? body.entitlementId : undefined;
+          const checkQueuedAccess = refreshQueued && !enqueue.checkedAccess && settlement === 'paid';
+          if (checkQueuedAccess) enqueue.checkedAccess = true;
+          setOrder((value) =>
+            current() ? applyOrderStatus(value, settlement, order.offerId, association, checkQueuedAccess) : value,
+          );
+          if (!refreshQueued && !openSettlement.has(settlement)) return;
+        }
+      }
+    } catch {}
+    if (!live()) return;
+    if (polls.current >= recheckLimit) setGaveUp(true);
+    else setAttempt((n) => n + 1);
+  }
+
+  const enabled = hydrated && canReadOrder && signedIn;
+  const access = useSettledOrderAccess({ order, locale, origin, benefitOrigin, enabled, setOrder });
   const pending = openSettlement.has(order.settlement);
   const canceled = checkout === 'canceled' && order.settlement !== 'paid';
   const confirming = pending && !canceled;
@@ -387,7 +427,7 @@ function OrderLifetime({
             {m.order_current_access()}
           </h2>
           <p role="status" className="text-sm">
-            {entitlementLabel(order.entitlement)}
+            {entitlementLabel(access)}
           </p>
         </div>
         {canRetryAccess && (
@@ -397,14 +437,13 @@ function OrderLifetime({
             locale={locale}
             origin={origin}
             benefitOrigin={benefitOrigin}
-            enabled={hydrated && canReadOrder && signedIn}
+            enabled={enabled}
             setOrder={setOrder}
           />
         )}
 
-        {((gaveUp && pending) ||
-          (reconciliation === 'queued' && !canRetryAccess) ||
-          order.entitlement.kind === 'refresh' ||
+        {((gaveUp && (pending || (refreshQueued && !enqueue.checkedAccess && !canRetryAccess))) ||
+          access.kind === 'refresh' ||
           (paid && order.entitlement.kind === 'unavailable' && !canRetryAccess)) && (
           <Button
             variant="outline"

@@ -139,8 +139,12 @@ benefit's confirmation. Paid orders retain their receipt after revocation, and a
 override native paid settlement. Unavailable access, no entitlement and access requiring refresh remain distinct.
 An authoritative failed payment retains its explanation and return-to-offer link after a success return URL.
 The known benefit's primary reader link requires an active, associated current native entitlement, unrevoked state
-and matching captured terms. The Content reader reauthorizes the viewer and source when opened. Status polling
-updates only settlement and marks access for refresh; it cannot authorize a reader link.
+and matching captured terms. The Content reader reauthorizes the viewer and source when opened. A visible
+receipt checks settlement at most fifteen times after its initial read. A buyer-bound status can identify
+the associated entitlement on payment. It cannot authorize a reader link. When payment is confirmed, or a
+requested reconciliation first observes paid status, check the grant separately once for the original buyer
+and captured terms. This reads no new amounts and cannot repeat a payment. An absent grant leaves no access,
+a changed association requires a fresh receipt and an unavailable read retains explicit recovery.
 
 The five current-access examples use the existing `PatternStory` provider harness. The recorded-charge page example
 uses `PageStory` and the ordinary loader with explicitly constructed financial inputs; those amounts do not amend
