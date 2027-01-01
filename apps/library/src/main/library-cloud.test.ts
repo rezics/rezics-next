@@ -308,9 +308,9 @@ test('game pages keep the title and filters through sparse results and a pasted 
   const empty = await load(first.next!);
   expect(empty.matches).toEqual([]);
   const last = await load(empty.next!);
-  expect(last).toEqual({ matches: [{ id: manual, title: 'Night Train', description: 'North Pier' }], next: null });
+  expect(last).toEqual({ matches: [{ id: manual, type: row.type, title: 'Night Train', description: 'North Pier' }], next: null });
   expect(await searchPublicGames(ctx, 'https://rezics.com/en/subjects/' + manual, signal, undefined, fetcher)).toEqual({
-    matches: [{ id: manual, title: 'Night Train' }],
+    matches: [{ id: manual, type: row.type, title: 'Night Train' }],
     next: null,
   });
   const [start, after, end] = requests.slice(0, 3).map(({ init }) => JSON.parse(String(init.body)));
@@ -396,7 +396,7 @@ test('owned games use one private platform and status query, redact copy details
   expect(requests[2]!.url.searchParams.get('cursor')).toBe('private-window');
   expect(second).toMatchObject({
     status: 'ready',
-    page: { entries: [{ subjectId, title: 'Adventure' }], metadataUnavailable: true },
+    page: { entries: [{ subjectId, title: 'Adventure', type: 'schema:VideoGame' }], metadataUnavailable: true },
   });
   expect(JSON.stringify(second)).not.toContain('private');
   await expect(api.readOwnedGames(handle, manual, first.page.next!)).rejects.toThrow('first page');

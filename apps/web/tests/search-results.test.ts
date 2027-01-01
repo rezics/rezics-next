@@ -98,6 +98,34 @@ test('several formats cannot crowd the publisher out of a four-fact Edition', ()
   expect(facts.at(-1)?.id).toBe(otherId);
 });
 
+test('a single sparse game on another page keeps its type and reference, and game credits travel into choices', () => {
+  const presentation = {
+    locale: 'en',
+    hitTypes: { 'schema:VideoGame': { en: 'Game' }, 'wd:Q209163': { en: 'Add-on' } },
+    yearProperties: [],
+    scopeType: 'schema:VideoGame',
+  };
+  const sparse = { id: kokoro.id, type: 'schema:VideoGame', labels: { en: 'Harbour' } };
+  const detail = (hit: ResultHit) => analyzeResults({ ...presentation, hits: [hit] }).types[0]!.entries[0]!.detail;
+  expect(detail(sparse)).toContain('Game');
+  expect(detail(sparse)).not.toBe(detail({ ...sparse, id: otherId }));
+  expect(detail({ ...sparse, type: 'wd:Q209163' })).toContain('Add-on');
+  const hit = {
+    ...sparse,
+    facts: {
+      [published]: [{ kind: 'time' as const, year: 2026 }],
+      'wdt:P178': [{ kind: 'item' as const, id: otherId, labels: { en: 'North Quay' } }],
+      'schema:gamePlatform': [{ kind: 'item' as const, id: otherId, labels: { en: 'PC' } }],
+    },
+  };
+  const row = renderedDocument(renderToStaticMarkup(createElement(ResultList, { ...presentation, hits: [hit] })));
+  const choice = row.querySelector('[data-slot="list-row-link"]')!.getAttribute('aria-label')!;
+  for (const fact of ['Game', '2026', 'North Quay', 'PC']) {
+    expect(choice).toContain(fact);
+    expect(detail(hit)).toContain(fact);
+  }
+});
+
 test('digital releases with the same title use their own dates and distinguish ties by ID', () => {
   const type = 'wd:Q20631656';
   const hit = (id: string, day: number): ResultHit => ({

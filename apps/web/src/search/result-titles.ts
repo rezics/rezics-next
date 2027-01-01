@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { assetIdentity } from './asset-result';
 import { releaseDateText } from './release-search-date';
 import type { ResultHit, ResultPresentation } from './results';
-import { resultPreview } from './work-context/facts';
+import { gameIdentity, resultPreview } from './work-context/facts';
 
 export function isDistributionResult(type: string) {
   return type === 'wd:Q20631656' || type === 'rezics:SoftwareRelease';
@@ -41,13 +41,18 @@ export function resultTitles(
     seen.add(title);
     const asset = assetIdentity(hit);
     if (asset) assets.push({ ...asset, title });
-    if (isDistributionResult(hit.type)) {
-      const { dateFact } = resultPreview(hit, title, presentation);
+    if (isDistributionResult(hit.type) || gameIdentity(hit.type)) {
+      const { dateFact, facts } = resultPreview(hit, title, presentation);
       distributions.push({
         id: hit.id,
         title,
         type: hit.type,
-        date: dateFact && releaseDateText(dateFact.date, locale),
+        cue: metaText([
+          dateFact && releaseDateText(dateFact.date, locale),
+          ...facts
+            .filter((fact) => fact.property === 'wdt:P178' || fact.property === 'schema:gamePlatform')
+            .map((fact) => fact.text),
+        ]),
       });
       continue;
     }
@@ -126,7 +131,11 @@ export function resultTitles(
   const releasePeers = identityPeers(
     distributions,
     (row) => row.id,
-    (row) => [row.title, row.type, row.date ?? ''],
+    (row) => [row.title, row.type, row.cue],
   );
-  return { repeated, editions: printings, works, assetPeers, releasePeers };
+  // Independent pages cannot tell whether another page contains the same sparse game.
+  for (const row of distributions)
+    if (!row.cue && gameIdentity(row.type) && !releasePeers.has(row.id)) releasePeers.set(row.id, [row.id]);
+  const releases = new Map(distributions.map(({ id, cue }) => [id, cue]));
+  return { repeated, editions: printings, works, assetPeers, releasePeers, releases };
 }

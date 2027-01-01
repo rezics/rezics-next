@@ -96,9 +96,9 @@ covers artwork and plain text. A drag can select text. Linked credits and contro
 their own targets. Keep qualifiers and links with the corresponding admitted statement.
 Put aliases after the identifying facts. A named scope can supply the repeated type.
 
-**Choose a game or application release.** Put the published date below each title, including
-unique titles beside homonyms. Keep the available date precision. Add a short reference when
-the title, type and date still tie. Preserve the same identifying facts in the link name and
+**Choose a game or application release.** Distinguish games, releases and add-ons even in a
+named scope. Use the item's own published date, developer and platform at the available precision.
+Add a short reference when these cues tie or when a game lacks all three on a page of its own. Preserve the same identifying facts in the link name and
 [page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
 
 **Choose a Book.** Use the [reading layout](../../../../docs/design/lists.md#search-result-rows).

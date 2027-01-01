@@ -1,3 +1,4 @@
+import { gameCue } from '../../game-cue';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Identifier } from '../../identifier';
@@ -43,9 +44,9 @@ function Matches({ instances, openGame, page, title, owned, pending, next, insta
     }
     return index;
   }, [instances, installed]);
-  const entries = page.entries.map(({ subjectId, title }, index) => ({
+  const entries = page.entries.map(({ subjectId, ...choice }, index) => ({
     subjectId,
-    title,
+    ...choice,
     index,
     matches: bySubject.get(subjectId.toLowerCase()) ?? [],
   }));
@@ -75,11 +76,12 @@ function Matches({ instances, openGame, page, title, owned, pending, next, insta
         <p>{installed !== 'all' ? 'No linked installations on this page.' : 'No visible entries on this page.'}</p>
       )}
       <ul className="rows">
-        {visible.map(({ subjectId, title, index, matches }) => (
+        {visible.map(({ subjectId, title, index, matches, ...choice }) => (
           <li key={index} className="row-item row-content">
             <div className="row-text">
               <strong className="wrap-anywhere">
                 <bdi>{title || matches[0]?.name || 'Title unavailable'}</bdi>{' '}
+                {gameCue(choice) && <bdi className="muted">{gameCue(choice)} </bdi>}
                 {((!title && !matches.length) || peers.has(subjectId)) && (
                   <Identifier value={subjectId} peers={peers.get(subjectId)} label="Catalogue game" />
                 )}

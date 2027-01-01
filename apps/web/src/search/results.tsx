@@ -277,6 +277,7 @@ export function ResultRow({
   const book = hit.type === 'schema:Book' ? titles?.works.get(hit.id) : undefined;
   const repeated = titles?.repeated.has(title);
   const distribution = isDistributionResult(hit.type);
+  const release = titles?.releases.get(hit.id);
   const {
     subject,
     listPresentation,
@@ -308,7 +309,7 @@ export function ResultRow({
       }
     : !typeName.text && shelfTarget
       ? { text: shelfTarget, lang: locale }
-      : scopeType === hit.type && (!repeated || book || edition || distribution)
+      : release === undefined && scopeType === hit.type && (!repeated || book || edition)
         ? { text: '' }
         : typeName;
   const peers = asset ? titles?.assetPeers.get(hit.id) : titles?.releasePeers.get(hit.id);
@@ -316,11 +317,11 @@ export function ResultRow({
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
   const bookLayout = literary || hit.type === 'schema:BookSeries';
   const distinguish = !literary && !distribution && repeated && Boolean(rowType.text || date || short);
-  const choice = repeated
+  const choice = repeated || release !== undefined
     ? metaText([
         title,
         rowType.text,
-        book?.cue ?? edition?.cue ?? (date && releaseDateText(date, locale)),
+        book?.cue ?? edition?.cue ?? release ?? (date && releaseDateText(date, locale)),
         peers && short,
       ])
     : undefined;
