@@ -140,7 +140,10 @@ The native [search](../../../../services/kernel/src/content/memos/search.ts)
 seeks in the active owner's capture index. To go earlier, seek descending
 strictly before the start. To go later, seek ascending from the exclusive end.
 Ask for one row plus native lookahead. Open the resulting day with a separate
-20-row page and explicit continuations. A failed seek leaves the day in place.
+20-row page. Stop on a match or the end. A day text search can follow up to
+eight windows inside the same date, pausing between reads when hidden or
+offline. Keep the next unread window when paused. A failed seek leaves the
+day in place.
 Only an empty, complete seek establishes the end. There is no background scan,
 month total or inferred absence from a partial page.
 
@@ -149,7 +152,8 @@ month total or inferred absence from a partial page.
 The [month grid](memo-month.tsx) uses the same authority as the seven-day strip.
 Changing the visible month leaves the selected day, its query and the editor
 alone. Skipping to a month with notes seeks beyond the entire displayed month
-and selects the nearest capture. Choosing a date resets the day page.
+and moves the grid to the month of the nearest capture. Choose a different
+date to open its first page. Selecting the current date keeps its search.
 Keep the grid mounted when reviewing a week.
 
 Use the [count projection](../../../../services/kernel/src/content/knowledge-contract.md#organize-and-find-a-private-memo)
@@ -159,8 +163,9 @@ Keep counts independent of search, excerpts and pagination. Display 20+ for
 the capped value. Discard responses for a prior month, revision or owner.
 Compare the selected date with the first unfiltered day page. A partial
 or filtered page can also disprove a smaller count. Retire the conflicting
-snapshot and offer to refresh both reads. Neither a failed read nor a
-filtered page establishes an empty month.
+snapshot and read that month once more while visible, without changing
+the list. Offer a list refresh if the new projection still contradicts it.
+Neither a failed read nor a filtered page establishes an empty month.
 See [the calendar comparison](../../../../docs/research/product-visits/datemap.md).
 
 ### Start a report with blank fields

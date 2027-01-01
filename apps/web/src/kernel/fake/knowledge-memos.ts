@@ -431,6 +431,11 @@ function setup(scenario: Scenario) {
     original.tags = ['Reading group'];
     items.push(original);
     if (mode === 'calendar') {
+      // A day search can encounter a full native window without a single match.
+      for (let i = 0; i <= 128; i++) {
+        const note = i === 128 ? 'The final observation of the lighthouse.' : 'Field entry ' + (129 - i);
+        items.push(entry(version(fromPlainText(note), [], new Date(2026, 10, 1, 13, 0, -i).toISOString())));
+      }
       const follow = entry(
         version(
           fromPlainText('Compare the map with the second printing.'),
@@ -613,6 +618,7 @@ function setup(scenario: Scenario) {
     failedPage: mode === 'list-failed',
     failedMonth: mode === 'calendar',
     changedDay: mode === 'calendar',
+    delayedCount: mode === 'calendar',
     viewChange: change,
     viewReadFailed: false,
     viewRetry: undefined as { key: string; body: string } | undefined,
@@ -797,6 +803,11 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
             ).length,
           ),
         );
+      const changed = bounds.indexOf(new Date(2025, 9, 16).toISOString());
+      if (visit.delayedCount && !visit.changedDay && changed >= 0 && dayCounts[changed] === 3) {
+        visit.delayedCount = false;
+        dayCounts[changed] = 2;
+      }
       return { status: 200, items: [], next: null, examined: 0, dayCounts, headers };
     }
     if (visit.changedDay && input.from === new Date(2025, 9, 16).toISOString() && input.limit === 20) {

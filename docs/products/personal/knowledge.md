@@ -97,7 +97,8 @@ skip days without memos. Imported entries use the original capture date when
 you keep it. A flomo export has no time zone, so look on the day you imported it.
 If you appended the original date as text, you can search for it there.
 
-**Search this day** looks only within the selected local day. When two entries
+**Search this day** stays within the selected local day. It skips empty
+results for up to eight groups at a time. When two entries
 start alike, choose **Show match** on each to compare passages while keeping
 your draft open. Save your writing or choose **Set aside** before opening a
 passage in the editor.
@@ -106,10 +107,12 @@ filters and page.
 
 Choose **Month** to see counts by capture date in your device’s time zone.
 Use the month arrows to look around, or **Earlier with notes** and **Later
-with notes** to skip empty months. Select a date to open its list. **20+**
+with notes** to skip empty months. Browsing keeps your search until you
+choose another date to open its list. **20+**
 means more than twenty memos. The count includes all active memos on that
-day, even during a text search. If counts have changed, choose **Refresh
-list**. Close **Review week** to return to the same calendar.
+day, even during a text search. The calendar checks a changed count again.
+If the two views still disagree, **Refresh list** starts the day again.
+Close **Review week** to return to the same calendar.
 
 Choose **Write today** to start a new memo or return to your current draft.
 To build on an older memo, open it and choose **Copy to new memo**. Edit the

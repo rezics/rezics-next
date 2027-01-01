@@ -280,7 +280,7 @@ export const Calendar: Story = {
     docs: {
       description: {
         story:
-          'Open Journal and Month. Retry the interrupted calendar. Skip back to November 2026 and October 2025. Open October 16 after another device adds a memo. Refresh, inspect the original date, then open and close Review week.',
+          'Open Journal and Month. Retry the interrupted calendar. Skip back through November 2026 to October 2025 without leaving Month. Choose October 16. Another device adds a third memo. Reopen Month and check that the count catches up without refreshing the list. Close Month and open Review week. On November 1, search this day for lighthouse beyond the first 128 entries.',
       },
     },
   },
