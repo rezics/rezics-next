@@ -525,6 +525,21 @@ test('a studio proposes only its authorized game and a curator repairs an unboun
     await send('outsider', 'POST', studio + 'submissions', { ...proposal, package: { ...card, subjectId: edition } }),
     403,
   );
+  const other = label + '.coast-edition';
+  await status(
+    await send('steward', 'POST', collection + '/' + other + '/releases', {
+      package: { ...card, id: other, subjectId: edition },
+      release: { ...release, packageId: other },
+    }),
+    201,
+  );
+  await status(
+    await send('outsider', 'POST', studio + 'submissions', {
+      package: { ...proposal.package, id: other },
+      release: { ...proposal.release, packageId: other },
+    }),
+    403,
+  );
   await status(await send('outsider', 'POST', studio + 'submissions', proposal), 201);
   const approved = { ...proposal, submittedBy: accounts.outsider };
   await status(
