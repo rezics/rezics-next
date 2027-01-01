@@ -165,7 +165,7 @@ export const ResumedConflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.edition_publication_conflict());
-    await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_refresh() }));
+    await expect(canvas.queryByRole('button', { name: m.edition_publication_refresh() })).toBeNull();
     await canvas.findByText(m.edition_publication_edition_version({ revision: '2' }), { exact: false });
     await expect(canvas.queryByRole('button', { name: m.edition_publication_publish() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_accept_review() }));

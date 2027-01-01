@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "無法載入文章。請重試或使用修訂連結。",
   "edition_candidates_help": "選擇與條目相關的公開文章。建立草稿前可以先確認內文。",
   "edition_candidates_refused": "無法從這次修訂建立版次。請選擇另一篇文章或使用其他修訂連結。",
+  "edition_identity_changed": "已儲存版本 {revision}。請查看下方的新版本。",
   "edition_identity_date_missing": "無法取得修訂日期",
   "edition_identity_details": "技術參照",
   "edition_identity_missing": "主題缺少標題",

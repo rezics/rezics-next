@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "Couldn’t load your posts. Try again or use a revision link.",
   "edition_candidates_help": "Choose a public post linked to a subject. You can check the text before creating a draft.",
   "edition_candidates_refused": "This revision is unavailable for a new edition. Choose another post or use a different revision link.",
+  "edition_identity_changed": "Version {revision} was saved. Review the newer version below.",
   "edition_identity_date_missing": "Revision date unavailable",
   "edition_identity_details": "Technical references",
   "edition_identity_missing": "Subject title missing",

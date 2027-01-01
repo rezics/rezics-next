@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "投稿を読み込めません。再試行するか、改訂へのリンクを使ってください。",
   "edition_candidates_help": "項目に関連する公開投稿を選びます。下書きを作る前に本文を確認できます。",
   "edition_candidates_refused": "この改訂からは版を作成できません。別の投稿を選ぶか、別の改訂へのリンクを使ってください。",
+  "edition_identity_changed": "バージョン {revision} を保存しました。下の新しいバージョンを確認してください。",
   "edition_identity_date_missing": "改訂日は利用できません",
   "edition_identity_details": "技術的な参照情報",
   "edition_identity_missing": "対象のタイトルがありません",

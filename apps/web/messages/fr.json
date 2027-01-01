@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "Impossible de charger vos messages. Réessayez ou utilisez le lien d’une révision.",
   "edition_candidates_help": "Choisissez un message public associé à une fiche. Vous pourrez vérifier le texte avant de créer le brouillon.",
   "edition_candidates_refused": "Esta revisión no está disponible para una nueva edición. Elige otra publicación o usa otro enlace de revisión.",
+  "edition_identity_changed": "La version {revision} a été enregistrée. Vérifiez la version plus récente ci-dessous.",
   "edition_identity_date_missing": "Date de révision indisponible",
   "edition_identity_details": "Références techniques",
   "edition_identity_missing": "Titre du sujet manquant",

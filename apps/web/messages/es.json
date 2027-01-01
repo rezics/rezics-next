@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "No se pudieron cargar tus publicaciones. Inténtalo de nuevo o usa un enlace a una revisión.",
   "edition_candidates_help": "Elige una publicación pública vinculada a una ficha. Puedes revisar el texto antes de crear el borrador.",
   "edition_candidates_refused": "Cette révision est indisponible pour une nouvelle édition. Choisissez un autre message ou le lien d’une autre révision.",
+  "edition_identity_changed": "Se guardó la versión {revision}. Revisa la versión más reciente a continuación.",
   "edition_identity_date_missing": "Fecha de revisión no disponible",
   "edition_identity_details": "Referencias técnicas",
   "edition_identity_missing": "Falta el título del tema",

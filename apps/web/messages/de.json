@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "Deine Beiträge konnten nicht geladen werden. Versuche es erneut oder nutze einen Versionslink.",
   "edition_candidates_help": "Wähle einen öffentlichen Beitrag zu einem Eintrag. Vor dem Erstellen kannst du den Text prüfen.",
   "edition_candidates_refused": "Diese Version ist für eine neue Ausgabe nicht verfügbar. Wähle einen anderen Beitrag oder einen anderen Versionslink.",
+  "edition_identity_changed": "Version {revision} wurde gespeichert. Prüfe unten die neuere Version.",
   "edition_identity_date_missing": "Revisionsdatum nicht verfügbar",
   "edition_identity_details": "Technische Referenzen",
   "edition_identity_missing": "Titel des Eintrags fehlt",

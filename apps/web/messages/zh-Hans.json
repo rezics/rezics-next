@@ -5917,6 +5917,7 @@
   "edition_candidates_failed": "无法加载文章。请重试或使用修订链接。",
   "edition_candidates_help": "选择与条目相关的公开文章。创建草稿前可以先核对正文。",
   "edition_candidates_refused": "无法从这次修订创建版次。请选择另一篇文章或使用其他修订链接。",
+  "edition_identity_changed": "已保存版本 {revision}。请查看下方的新版本。",
   "edition_identity_date_missing": "无法获取修订日期",
   "edition_identity_details": "技术引用",
   "edition_identity_missing": "主题缺少标题",
