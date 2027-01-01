@@ -36,7 +36,7 @@ async function source(client: PoolClient, ids: string[]) {
 export async function benchmarkWindow(
   deps: BenchmarkReader,
   actor: Actor,
-  list: 'reports' | 'entries' | 'versions',
+  list: 'reports' | 'receipts' | 'entries' | 'versions',
   filter: Filter,
   deadline: number,
 ) {

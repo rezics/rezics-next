@@ -210,7 +210,12 @@ select only report rows and active contributors. [Disclosure](../../services/ker
 checks the complete set of public references before comparing the requested reports in order.
 The standalone page has `reports`, optional `comparison` and `nextCursor`. The HTTP response also
 has empty `items` and `providers` arrays. Neither path loads task data or looks up a provider.
-Withdrawal checks ownership even when a reference has since been hidden. Versions, entries
+Only the contributor with account read access can use `view=reports&mine=1` with an optional
+cursor. The [receipt list](../../services/kernel/src/content/benchmark-reports/receipts.sql)
+seeks 13 active rows in the account partition and checks references for up to 12. Its cursor
+belongs to this owner list. Return only report IDs, submission times and current availability
+in `receipts`, with empty reports, items and providers. A hidden reference keeps its report out
+of all evidence and comparison reads. Withdrawal checks ownership even when a reference has since been hidden. Versions, entries
 and reports move to [account Trash](accounts/deletion.md). Withdrawing a version stops new
 work and hides all its entries and judgments. Retracting an entry also hides its responses.
 Clearing or expiry preserves the source, submissions, votes and evidence in custody. Restore

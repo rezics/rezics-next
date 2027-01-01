@@ -171,6 +171,10 @@ Choose **Private** to keep the report to yourself or **Public** to let others in
 Choose **Save report**. To correct a score, open your report, choose **Withdraw report**
 and submit the corrected values. Withdrawing a report also removes it from comparisons.
 
+If a method or model release becomes unavailable, **Reports → My submissions** still
+shows your receipt. Check the submission time and report ID, then choose **Withdraw report**
+and confirm. This moves the report to Trash even when you can no longer open its scores.
+
 ## Inspect individual answers
 
 In **Versions**, choose a publisher and a version of their tasks. In **Rankings**,

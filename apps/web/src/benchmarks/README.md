@@ -40,6 +40,9 @@ use the unfiltered version.
   restores the original pair at the link you followed. **Start a new comparison with this report**
   makes the open report A and lists reports for its benchmark. Returning from a comparison to
   the directory restores the selected report, page and comparison link.
+- **My submissions** in Reports opens the contributor's private list. Match the report ID
+  and time before confirming a withdrawal. An unavailable report can still be withdrawn
+  from here. Never request Subject labels or substitute a partial set of results for it.
 - **Compare releases** on a report or report pair opens two choices from the disclosed results.
   A selected score starts in A. Apply the ordered pair to open a dedicated comparison.
   The Web-only `releaseA` and `releaseB` keys retain the choice. **Change releases** edits

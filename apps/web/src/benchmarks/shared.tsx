@@ -28,6 +28,7 @@ export function href(
     publish?: string;
     compare?: string;
     view?: 'reports';
+    mine?: '1';
     against?: string;
     scoreFor?: string;
     releaseA?: string;

@@ -20,7 +20,7 @@ import { Publish } from './publish';
 import type { Labels } from '../subject/public-labels';
 import { PublicationSummary, retryPublicationLabel } from './publication-summary';
 import { ReportEditor } from './report-editor';
-import { ReportDetail, ReportDirectory } from './reports';
+import { MySubmissions, MySubmissionsLink, ReportDetail, ReportDirectory } from './reports';
 import { Version, useResultSelection } from './version';
 import { BenchmarkUsage } from './usage';
 import { help, href, link, row, type Send } from './shared';
@@ -108,7 +108,7 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
         </div>
       ) : search.sheet ? (
         <DecisionSheet accountId={accountId} />
-      ) : search.publish && !viewer ? (
+      ) : (search.publish || search.mine) && !viewer ? (
         <p role="alert">{failure('denied')}</p>
       ) : (
         <Workspace search={search} accountId={accountId} viewer={viewer} />
@@ -185,7 +185,10 @@ function Workspace({
       if (result.reason === 'uncertain') setRetry(intent);
     } else {
       intent.confirmed?.();
-      if (intent.command.kind === 'report' || intent.command.kind === 'withdrawReport') {
+      if (search.mine && intent.command.kind === 'withdrawReport') {
+        setNotice(m.benchmark_receipt_withdrawn());
+        await read.refetch();
+      } else if (intent.command.kind === 'report' || intent.command.kind === 'withdrawReport') {
         departure.release();
         const subjectId = page?.reports?.[0]?.subjectId;
         const next =
@@ -194,8 +197,7 @@ function Workspace({
             : href({ view: 'reports', ...(subjectId ? { subjectId } : {}) });
         await router.navigate({ href: next, replace: true });
         return;
-      }
-      if (intent.command.kind === 'publish' || intent.command.kind === 'withdraw') {
+      } else if (intent.command.kind === 'publish' || intent.command.kind === 'withdraw') {
         departure.release();
         window.location.replace(
           intent.command.kind === 'publish'
@@ -203,12 +205,13 @@ function Workspace({
             : href(page?.detail ? { subjectId: page.detail.subjectId } : {}),
         );
         return;
+      } else {
+        setNotice(
+          intent.command.kind === 'run' || intent.command.kind === 'match' ? m.benchmark_queued() : m.benchmark_saved(),
+        );
+        if (cursor && ['pair', 'run', 'match', 'submit'].includes(intent.command.kind)) setHistory([]);
+        else await read.refetch();
       }
-      setNotice(
-        intent.command.kind === 'run' || intent.command.kind === 'match' ? m.benchmark_queued() : m.benchmark_saved(),
-      );
-      if (cursor && ['pair', 'run', 'match', 'submit'].includes(intent.command.kind)) setHistory([]);
-      else await read.refetch();
     }
     if (controller.signal.aborted) return;
     operation.current = null;
@@ -293,6 +296,7 @@ function Workspace({
         >
           {m.knowledge_retry()}
         </Button>
+        {viewer && search.view && search.id && <MySubmissionsLink />}
         {cursor && (
           <Button variant="outline" onClick={(event) => turnPage(event.currentTarget, history.slice(0, -1))}>
             {m.contribute_back()}
@@ -344,7 +348,14 @@ function Workspace({
           </div>
         )}
       </div>
-      {page.reports ? (
+      {page.receipts ? (
+        <MySubmissions
+          receipts={page.receipts}
+          send={send}
+          locked={locked || read.isFetching}
+          pageStart={directoryStart}
+        />
+      ) : page.reports ? (
         publish ? (
           <ReportEditor subjectId={search.subjectId} releaseId={search.releaseId} send={send} locked={locked} />
         ) : search.id ? (
@@ -408,7 +419,7 @@ function Workspace({
       {!publish && (
         <div className={row}>
           {!search.id && pager}
-          {search.id && (
+          {(search.id || search.mine) && (
             <Button variant="ghost" onClick={refresh} disabled={locked || read.isFetching}>
               {m.managed_refresh()}
             </Button>

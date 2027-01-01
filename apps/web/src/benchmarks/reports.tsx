@@ -7,6 +7,7 @@ import {
   type BenchmarkReport,
   type BenchmarkReportComparison,
   type BenchmarkReportQuery,
+  type BenchmarkReportReceipt,
 } from '@rezics/document/benchmark-reports';
 import { NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -23,9 +24,51 @@ import { readBenchmarks } from './api';
 import { DirectoryControls, DirectoryLookups } from './directory-controls';
 import { Attribution, difference, direction, Method, mismatchNames, ReportByline } from './report-facts';
 import { ReleaseDecision, ReleasePicker } from './release-decision';
-import { originName, Remove, CopyBenchmarkLink } from './evidence-controls';
+import { originName, ReceiptSummary, Remove, CopyBenchmarkLink } from './evidence-controls';
 import { openBenchmark, origin, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { columns, date, heading, help, href, link, number, row, type Send } from './shared';
+
+export function MySubmissionsLink() {
+  return (
+    <a className={link + ' underline'} href={href({ view: 'reports', mine: '1' })}>
+      {m.benchmark_receipts()}
+    </a>
+  );
+}
+
+export function MySubmissions({
+  receipts,
+  send,
+  locked,
+  pageStart,
+}: {
+  receipts: BenchmarkReportReceipt[];
+  send: Send;
+  locked: boolean;
+  pageStart: RefObject<HTMLElement | null>;
+}) {
+  return (
+    <section ref={pageStart} tabIndex={-1} className="grid min-w-0 scroll-mt-24 gap-3">
+      <PageHeading>{m.benchmark_receipts()}</PageHeading>
+      {!receipts.length && <p role="status">{m.benchmark_empty()}</p>}
+      <ul className="divide-y">
+        {receipts.map((receipt) => (
+          <li key={receipt.id} className={row + ' justify-between py-4'}>
+            <ReceiptSummary receipt={receipt} />
+            <div className={row}>
+              {receipt.available && (
+                <a className={link + ' underline'} href={reportAddress(receipt.id)}>
+                  {m.benchmark_report()}
+                </a>
+              )}
+              <Remove receipt={receipt} send={send} locked={locked} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function comparisonPreview(first: BenchmarkReport, candidate: BenchmarkReport) {
   const mismatches = benchmarkReportMismatches(first, candidate);
@@ -207,6 +250,7 @@ export function ReportDirectory({
       />
       <div className={row + ' justify-between'}>
         <DirectoryLookups query={directory} canPublish={canPublish} />
+        {accountId && <MySubmissionsLink />}
         <a className={link + ' underline'} href={sheetAddress()}>
           {m.benchmark_sheet()}
         </a>
