@@ -11,7 +11,6 @@ import {
   saveLimits,
   reviseStory,
   SaveRejected,
-  type GuestRoute,
   type SaveChange,
   start,
   type Chapter,
@@ -342,7 +341,16 @@ export class GamebookSession {
     if (name !== null && (name.trim().length > saveLimits.name || /[\u0000-\u001f\u007f]/.test(name))) return false;
     return this.commit(reading, { kind: 'marker', step, name: name?.trim() ?? null });
   }
-  async importTrial(trial: GuestRoute) {
+  discardTrial(id: string) {
+    const { offer } = this.source;
+    if (this.disposed || this.state.busy || this.pending || offer?.id !== id || offer.pending) return false;
+    if (!offer.dismiss()) return false;
+    // Both Contents and play observe this snapshot, including a new offer for the same edition.
+    this.show({ ...this.state });
+    return true;
+  }
+  async importTrial(id: string) {
+    const { offer } = this.source;
     const { reading, busy, refresh } = this.state;
     if (
       this.disposed ||
@@ -350,10 +358,11 @@ export class GamebookSession {
       busy ||
       refresh ||
       this.pending ||
-      !hasTrialProgress(trial)
+      offer?.id !== id ||
+      !hasTrialProgress(offer.route)
     )
       return false;
-    return this.commit(reading, { kind: 'import', trial }, this.source.offer?.pending);
+    return this.commit(reading, { kind: 'import', trial: offer.route }, offer.pending);
   }
   async restoreLocal() {
     const { reading, busy, conflict } = this.state;

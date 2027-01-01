@@ -46,7 +46,7 @@ function harbor(locale: Locale) {
   return { drawing, detail };
 }
 
-type Scenario = 'account' | 'trial' | 'handoff' | 'bookmarks' | 'revised';
+type Scenario = 'account' | 'trial' | 'handoff' | 'queued' | 'bookmarks' | 'revised';
 const load = (scenario: Scenario) => async (locale: Locale) => {
   const book = await openIllustratedStory(locale, (language) =>
     stormScenes.map((scene) => ({
@@ -67,6 +67,18 @@ const load = (scenario: Scenario) => async (locale: Locale) => {
   };
   const guest = withTrial(book.source, book.scope, undefined, storage);
   if (scenario === 'trial') return { ...book, source: guest };
+  if (scenario === 'queued') {
+    const first = new GamebookSession(book.scope, guest);
+    await first.open();
+    await first.rename(0, locale.startsWith('zh') ? '灯塔来信' : 'Letter from the lighthouse');
+    first.dispose();
+    withTrial(book.source, book.scope, 'pilot', storage);
+    const second = new GamebookSession(book.scope, withTrial(book.source, book.scope, undefined, storage));
+    await second.open();
+    await second.rename(0, locale.startsWith('zh') ? '海图上的记号' : 'Mark on the sea chart');
+    second.dispose();
+    return { ...book, source: withTrial(book.source, book.scope, 'pilot', storage) };
+  }
   if (scenario === 'bookmarks') {
     for (const [source, name] of [
       [guest, locale.startsWith('zh') ? '雨衣上的号码' : 'The number on the coat'],
@@ -119,5 +131,6 @@ type Story = StoryObj<typeof meta>;
 export const FirstEdition: Story = { args: { scenario: 'account' } };
 export const Trial: Story = { args: { scenario: 'trial' } };
 export const SignedInWithTwoPaths: Story = { args: { scenario: 'handoff' } };
+export const QueuedTrials: Story = { args: { scenario: 'queued' } };
 export const TwoOpeningBookmarks: Story = { args: { scenario: 'bookmarks' } };
 export const CorrectedEdition: Story = { args: { scenario: 'revised' } };

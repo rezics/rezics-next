@@ -54,7 +54,7 @@ export type ChapterProgram = v.InferOutput<typeof chapterProgram>;
 export type ChapterData = v.InferOutput<typeof chapterData>;
 export type LanguagePage = v.InferOutput<typeof languagePage>;
 export type SaveRequest = v.InferOutput<typeof saveRequest>;
-export type TrialOffer = { id: string; route: GuestRoute; pending?: SaveRequest; dismiss(): void };
+export type TrialOffer = { id: string; route: GuestRoute; pending?: SaveRequest; dismiss(): boolean };
 export type GamebookSource = {
   anchorKey?: string;
   trial?: 'tab' | 'page';

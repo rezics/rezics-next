@@ -170,7 +170,10 @@ Only the matching reader can accept or discard an offer. A transfer appends the 
 another path from the opening. A bookmark on the opening alone also transfers. If both
 copies have an opening bookmark, the account keeps its existing name. The trial stores its
 operation key and original counters before submission so reloading can verify a lost response.
-An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains
+An additional trial waits behind an unconfirmed one. In both Contents and play,
+discarding a trial immediately shows the next offer or returns focus to the story. Both commands
+identify the offer displayed when the reader chose the action. A delayed action cannot transfer
+or discard a later offer. Try discarding the first of [two queued trials](storm-ledger-pilot.stories.tsx). Neither the offer nor the play URL contains
 a copy of the account history. Closing the tab can lose untransferred visits.
 
 [Continue](../library/activity/README.md#interactive-reading) lists the last language saved with each edition.
