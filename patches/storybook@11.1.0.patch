@@ -89,3 +89,28 @@
  			data: index,
 +			bulkAction,
  			selectedStoryId,
+# A missing sibling must not start recovery for the selected story. Remove when static previews can opt out of speculative imports.
+--- a/dist/preview/_chunks/runtime-BBx0SwmO.js
++++ b/dist/preview/_chunks/runtime-BBx0SwmO.js
+@@ -4085,5 +4085,10 @@
+ 			this.channel.on(SET_CURRENT_STORY, this.onSetCurrentStory.bind(this));
+ 			this.channel.on(UPDATE_QUERY_PARAMS, this.onUpdateQueryParams.bind(this));
+-			this.channel.on(PRELOAD_ENTRIES, this.onPreloadStories.bind(this));
++			this.previewRecovery = globalWindow.document?.querySelector("script[data-rezics-preview]");
++			if (this.previewRecovery) this.channel.on(CURRENT_STORY_WAS_SET, (detail) => this.previewRecovery.dispatchEvent(new CustomEvent("rezics:story-selected", { detail })));
++			this.channel.on(PRELOAD_ENTRIES, (request) => {
++				if (this.previewRecovery && ["sibling", "hover", "search"].includes(request.source)) return;
++				return this.onPreloadStories(request);
++			});
+ 			this.channel.on(NAVIGATE_URL, this.onNavigateUrl.bind(this));
+ 		}
+@@ -4239,5 +4244,8 @@
+ 				await render.prepare();
+ 			} catch (err) {
+-				if (isSuperseded()) return;
++				if (isSuperseded()) {
++					this.previewRecovery?.dispatchEvent(new CustomEvent("rezics:story-discarded", { detail: err }));
++					return;
++				}
+ 				await this.teardownBeforeError(lastRender);
+ 				if (isSuperseded()) return;

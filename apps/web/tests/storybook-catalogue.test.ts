@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Page, type Route } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
 import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
@@ -400,6 +400,43 @@ describe('Storybook catalogue', () => {
       expect(await links.first().getAttribute('href')).toBe(discovery + 'choose-book-lengths');
     });
   }, 120_000);
+
+  test('only a missing selection interrupts a working static preview', async () => {
+    await withPage(async (page) => {
+      const missing = '**/ui/assets/shadcn-button-group.stories-*.js';
+      const first = Promise.withResolvers<{ route: Route; story: string | null }>();
+      await page.route(missing, (route) => route.fulfill({ status: 404 }));
+      await page.route(
+        missing,
+        (route) => first.resolve({ route, story: new URL(route.request().frame().url()).searchParams.get('id') }),
+        { times: 1 },
+      );
+      await page.goto(new URL('ui/index.html?path=/story/actions-button--variants', server.url).href);
+      const preview = page.frameLocator('#storybook-preview-iframe');
+      const notice = preview.locator('body > [role="status"]');
+      const group = page.locator('[data-item-id="actions-button-group--default"]');
+      await preview.getByRole('button', { name: 'outline', exact: true }).waitFor();
+      await page.locator('[data-item-id="actions-button-group"]').click();
+      await group.hover();
+
+      // Leave while the first explicit selection is loading. Its late 404 belongs to the old render.
+      await group.click();
+      const { route, story } = await first.promise;
+      expect(story).toBe('actions-button-group--default');
+      await page.locator('[data-item-id="actions-button--default"]').click();
+      await preview.getByRole('button', { name: 'Add to shelf 1' }).waitFor();
+      await route.fulfill({ status: 404 });
+      await preview.getByRole('button', { name: 'Add to shelf 1' }).click();
+      await preview.getByRole('button', { name: 'Add to shelf 2' }).waitFor();
+      expect(await notice.count()).toBe(0);
+
+      await group.click();
+      await notice.waitFor();
+      await page.locator('[data-item-id="actions-button--variants"]').click();
+      await preview.getByRole('button', { name: 'outline', exact: true }).waitFor();
+      expect(await notice.count()).toBe(0);
+    });
+  }, 60_000);
 
   test('the visitor toolbar replaces the reader without changing the book results story, locale or width', async () => {
     await withPage(async (page) => {

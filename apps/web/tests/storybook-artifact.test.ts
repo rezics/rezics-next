@@ -54,6 +54,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
 }
 
 test.each([
+  'patches/storybook.patch',
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
   'fixtures/storybook/images.ts',
@@ -94,6 +95,9 @@ test.each([
       const file = join(directory, path);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, 'original');
+    }
+    if (input === 'patches/storybook.patch') {
+      await writeFile(join(directory, 'package.json'), JSON.stringify({ patchedDependencies: { 'storybook@1': input } }));
     }
     const owner = join(directory, 'docs/owner.md');
     const topic = join(directory, 'docs/journeys/reading.md');
