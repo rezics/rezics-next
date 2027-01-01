@@ -49,6 +49,15 @@ function queue(tasks: AutomationPorts['tasks']) {
 }
 
 export const gameCommands = {
+  'verify-game-files': {
+    input: 'text',
+    argument: 'instance-id',
+    description:
+      'Check the installed release and recovery files offline. The result includes missing, changed and blocked counts with up to five example paths. No repair or launch.',
+    async run(core, argument, signal) {
+      return { value: await core.verifyOpenSourceGame(text(argument), { signal }) };
+    },
+  },
   'review-game-storage': {
     input: 'json',
     description:

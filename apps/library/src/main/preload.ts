@@ -13,6 +13,7 @@ import {
   modFolderChangedChannel,
   overlayPreferencesChannel,
   overlayStatusChannel,
+  gameVerificationProgressChannel,
   packageInstallProgressChannel,
   releaseActivationChannel,
   rezicsDeviceChannel,
@@ -79,6 +80,11 @@ const api: DesktopApi = {
     const receive = (_event: Electron.IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value);
     ipcRenderer.on(minecraftPreparationChannel, receive);
     return () => ipcRenderer.removeListener(minecraftPreparationChannel, receive);
+  },
+  onGameVerificationProgress(listener) {
+    const receive = (_event: Electron.IpcRendererEvent, ...value: Parameters<typeof listener>) => listener(...value);
+    ipcRenderer.on(gameVerificationProgressChannel, receive);
+    return () => ipcRenderer.removeListener(gameVerificationProgressChannel, receive);
   },
   onPackageInstallProgress(listener) {
     const receive = (_event: Electron.IpcRendererEvent, ...value: Parameters<typeof listener>) => listener(...value);

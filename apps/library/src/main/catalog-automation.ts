@@ -97,7 +97,8 @@ export const catalogCommands = {
   'repair-open-source-game': {
     input: 'text',
     argument: 'instance-id',
-    description: 'Repair or resume repair of the pinned executable for an installed open-source game.',
+    description:
+      'Replace publisher files with the pinned build after approval. Use verify-game-files for a read-only offline check.',
     async run(core, argument, signal, { tasks }) {
       const value = await tasks.repairGame(text(argument), core.repairOpenSourceGame, signal);
       return { value, installedChanged: true };

@@ -20,6 +20,7 @@ import {
   rezicsDeviceChannel,
   modFolderChangedChannel,
   installedChangedChannel,
+  gameVerificationProgressChannel,
   packageInstallProgressChannel,
   type Picker,
 } from '../shared/desktop';
@@ -82,6 +83,7 @@ export function createDesktopRpc(
   shelfOptions: DeviceOptions,
 ) {
   const selected = new Map<Picker, string>();
+  let verification: { attempt: string; abort: AbortController; settled: Promise<void> } | undefined;
   const packageInstalls = createPackageInstallations(tasks, (attemptId, progress) => {
     const contents = getWindow()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(packageInstallProgressChannel, attemptId, progress);
@@ -471,6 +473,33 @@ export function createDesktopRpc(
       if (instance) publishInstalled();
       return instance;
     },
+    async verifyOpenSourceGame(id, attemptId) {
+      const instanceId = text(id),
+        attempt = text(attemptId, 64);
+      if (verification) throw new Error('Wait for the current file check to finish.');
+      const abort = new AbortController();
+      const done = Promise.withResolvers<void>();
+      verification = { attempt, abort, settled: done.promise };
+      const contents = getWindow()?.webContents;
+      try {
+        return await core.verifyOpenSourceGame(instanceId, {
+          signal: abort.signal,
+          report(progress) {
+            if (!abort.signal.aborted && contents && !contents.isDestroyed())
+              contents.send(gameVerificationProgressChannel, attempt, progress);
+          },
+        });
+      } catch (error) {
+        if (abort.signal.aborted) return null;
+        throw error;
+      } finally {
+        verification = undefined;
+        done.resolve();
+      }
+    },
+    async cancelGameVerification(attemptId) {
+      if (verification?.attempt === text(attemptId, 64)) verification.abort.abort();
+    },
     async repairOpenSourceGame(id) {
       const instanceId = text(id);
       const instance = await metrics.repair(instanceId, () => tasks.repairGame(instanceId, core.repairOpenSourceGame));
@@ -550,6 +579,7 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      verification?.abort.abort();
       selected.clear();
       library.reset();
       resources.reset();
@@ -566,6 +596,7 @@ export function createDesktopRpc(
         steam.abandonRendererRequests(),
         manualMods.abandon(),
         cloud.abandonRendererRequests(),
+        verification?.settled,
         packageInstalls.abandon(),
         shelf.abandonRendererRequests(),
         device.abandonRendererRequests(),

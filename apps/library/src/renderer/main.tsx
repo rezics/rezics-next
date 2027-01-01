@@ -35,7 +35,6 @@ import {
   Play,
   Puzzle,
   Server,
-  Wrench,
 } from 'lucide-react';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -70,6 +69,7 @@ import { activeGameLabel, launchGame } from './library/shelf/game-launch';
 import { DropdownMenuItem } from '@rezics/ui/shadcn/dropdown-menu';
 import { ToolDetail, ToolDialogs, useCreativeTools } from '../plugins/creative-tools';
 import { LibraryLanguage, LanguageMenu } from './library-language';
+import { GameFileActions } from './game-verification';
 import { GameStorage } from './game-storage';
 import { useGameText } from './game-text';
 import { ArchivedInstances } from './archived-instances';
@@ -1591,11 +1591,19 @@ function GameWorkspace({
             </Button>
           )}
           {instance.openSource && (
-            <Button
-              id="open-source-repair"
-              variant="outline"
+            <GameFileActions
+              key={JSON.stringify([
+                instance.id,
+                instance.openSource.packageId,
+                instance.openSource.releaseId,
+                instance.openSource.version,
+              ])}
+              api={api}
+              name={name}
+              instanceId={instance.id}
+              installation={instance.openSource}
               disabled={archiveDisabled}
-              onClick={() => {
+              repair={() => {
                 setRepaired(false);
                 void repair.run(async () => {
                   await api.repairOpenSourceGame(instance.id);
@@ -1604,9 +1612,7 @@ function GameWorkspace({
                   refresh();
                 });
               }}
-            >
-              <Wrench aria-hidden="true" data-icon="inline-start" /> {t('Repair game', '修复游戏', '修復遊戲')}
-            </Button>
+            />
           )}
           {canLaunch && !session && localGame && !instance.modProfile && (
             <ProtectedPlay
@@ -1693,15 +1699,27 @@ function GameWorkspace({
       <Failure error={extensions.error} retry={extensions.reload} />
       {offline && instance.openSource && (
         <p className="muted">
-          Repair uses a local copy first. If it is missing or damaged, Launcher checks REZICS for the same release.
+          {t(
+            'You can verify game files offline. Repair can contact REZICS if the local recovery copy is missing or damaged.',
+            '验证游戏文件可离线进行。如果本地恢复副本缺失或损坏，修复时可能会连接 REZICS。',
+            '驗證遊戲檔案可離線進行。如果本機復原副本遺失或損毀，修復時可能會連線至 REZICS。',
+          )}
         </p>
       )}
       {action.pending && <Pending>Preparing game…</Pending>}
-      {repair.pending && <Pending>Verifying and repairing game files…</Pending>}
+      {repair.pending && (
+        <Pending>
+          {t('Verifying and repairing game files…', '正在验证和修复游戏文件…', '正在驗證和修復遊戲檔案…')}
+        </Pending>
+      )}
       <Failure error={repair.error} />
       {repaired && (
         <p className="muted" role="status">
-          Game verified and ready to play.
+          {t(
+            'Repair completed. Verify the game files again to check the result.',
+            '修复完成，可重新验证游戏文件以检查结果。',
+            '修復完成，可重新驗證遊戲檔案以檢查結果。',
+          )}
         </p>
       )}
       {selectedPanel !== 'saves' && backingUp && <Pending>Backing up saves…</Pending>}
