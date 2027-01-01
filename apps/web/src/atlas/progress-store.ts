@@ -262,6 +262,14 @@ export class ProgressStore {
     await this.apply(review, result.merged, true);
   }
 
+  // Only the panel that explicitly reviewed the copies may redisplay them after a stale decision.
+  private conflict(fresh?: Review) {
+    this.pause('conflict');
+    const { book, phase } = this.state;
+    if (phase !== 'conflict') return;
+    return { book, current: fresh?.book.local === book.local ? { ...fresh, book } : undefined };
+  }
+
   /** Only the reviewed revision can be written. A successful receipt is followed by a current read. */
   async apply(review: Review, value: Exploration, enable: boolean, clear = false) {
     const cloud = this.client();
@@ -275,7 +283,7 @@ export class ProgressStore {
       if (!review.book.auto) {
         const fresh = await this.review();
         if (!fresh) return;
-        if (fresh.book !== review.book || fresh.version !== review.version) return this.pause('conflict');
+        if (fresh.book !== review.book || fresh.version !== review.version) return this.conflict(fresh);
         if (enable && !fresh.writable) return this.pause('readonly');
       }
       const next = accepted(review.book, { generation: review.generation, exploration: review.exploration });
@@ -289,7 +297,8 @@ export class ProgressStore {
     try {
       const outcome = await cloud.write(review.version, value.runs.length && !clear ? value : null);
       if (ticket !== this.active || !this.current()) return;
-      if (outcome !== 'saved') return this.pause(outcome === 'conflict' ? 'conflict' : 'failed');
+      if (outcome === 'conflict') return this.conflict();
+      if (outcome !== 'saved') return this.pause('failed');
       const confirmed = await cloud.read();
       if (ticket !== this.active || !this.current()) return;
       if (!confirmed || !isExploration(confirmed.exploration) || !sameExploration(confirmed.exploration, value))

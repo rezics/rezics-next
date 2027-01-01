@@ -14,6 +14,7 @@ type Page = {
 };
 type Destination =
   | 'concept-works'
+  | 'atlas-gallery'
   | 'collection-publication'
   | 'creator-editions'
   | 'footprint-timeline'

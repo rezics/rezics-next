@@ -27,7 +27,7 @@ import {
 } from './gallery-parts';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useGalleryReturn } from './gallery-navigation';
-import { PublicationReview } from './publication';
+import { CurrentComparison, PublicationReview } from './publication';
 import { AtlasReader } from './reader';
 
 function AtlasMetadata({
@@ -330,6 +330,9 @@ function Selection({ view, session }: PageProps & { session: ReturnType<typeof u
             {m.tpl_gallery_latest()}
           </a>
         </p>
+      ) : null}
+      {write.compare && atlas.editable && !atlas.retired && atlas.latest > atlas.revision ? (
+        <CurrentComparison origin={atlas} />
       ) : null}
       <AtlasBody
         guest={!session.reader}

@@ -9,6 +9,9 @@ filter keeps the current gallery. The header searches titles and descriptions in
 text keeps the exact Subject. Switching to global search opens a blank query. Submitting text, changing
 the Subject or clearing filters starts on the first page. The address records the filters and page for browser
 history. Each page requests up to 20 summaries and previews at most two Subjects per result.
+The gallery and embed picker follow up to three further empty windows. The picker counts only
+published, active options. Back returns to the previous visible group. A remaining gap offers
+another page, and a failed read keeps the failed address for Retry.
 
 Signed-in readers can open [Exploration](progress.md) beside My atlases, including from an empty
 gallery. Returning to the gallery restores the original scope, filters, page and keyboard focus for
@@ -62,6 +65,7 @@ reader access to all releases. Retirement also stops editing and copying. Restor
 to private use. Publish again to share it.
 
 Each confirmation uses the publication version returned with the reviewed selection. After a change
-the page reads the selection again before offering more actions. If a request fails, retry the read
-or open the current version to review changes. A change of visitor, locale or reading scope discards
+the page reads the selection again before offering more actions. After a conflict or interrupted
+change, an older selection shows its differences from the current working version if you still
+have editing access. A failed read offers Retry. A change of visitor, locale or reading scope discards
 previous results. A denied read removes the affected content, history and actions together.

@@ -269,7 +269,9 @@ export const TransferReturn: Story = {
     await userEvent.keyboard('{ArrowDown}');
     await expect(transfer).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await userEvent.click(await main.findByRole('button', { name: m.subject_map_locate() }, { timeout: 6500 }));
+    const locate = await main.findByRole('button', { name: m.subject_map_locate() }, { timeout: 6500 });
+    await waitFor(() => expect(locate).toBeEnabled(), { timeout: 6500 });
+    await userEvent.click(locate);
     const portal = main.getByRole('button', { name: 'Old Town · Platform 6' });
     portal.focus();
     await userEvent.keyboard('{Enter}');

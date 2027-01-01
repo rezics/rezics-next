@@ -39,6 +39,10 @@ Members with Drive read access can switch between their own account and a visibl
 view requests only `subjectCapacity` and the public title. Administrators can also select a specific
 account, Realm, Zone or the platform and inspect the subject's resources through scoped usage.
 
+After a conflict or an interrupted save, open views of the same storage scope refresh once.
+A changed rule appears alongside the reviewed draft. Discarding a draft or submitting a new
+change remains explicit. A read cannot confirm an interrupted command.
+
 For [account limits](quota-policy.tsx), select one account or the category default. The editor reads the
 current values for that target. Compare the mode and both ceilings before confirming. A category change
 leaves account overrides in place. **Restore default** resumes inheritance on a single account. Limits
@@ -102,7 +106,9 @@ No caller supplies an upstream URL or storage key. Private state retires with th
 sources, idempotency keys and page history stay within the visit.
 
 - A visit reads capabilities once, then the visible window. Each list read replaces a page of at most 24
-  entries. The pager retains eight previous cursors. A filtered empty page can still offer a next page.
+  entries. Follow empty pages up to four reads, including folders with no eligible move destination.
+  Retain eight previous visible addresses and retry at the interrupted window. Another continuation
+  at the limit offers the next group.
   After an expired cursor, return to page one. Opening a file keeps its list and keyboard position on return.
 - Focus, reconnect and manual sync check current grants. The change sequence detects movement since the last
   snapshot. A stale sequence or backlog wider than a page causes a fresh snapshot of the visible windows.
