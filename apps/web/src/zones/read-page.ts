@@ -124,7 +124,7 @@ export async function readZonePage(
         page: isolatePublicZonePage(received, options.session === true && options.authorization !== undefined),
       };
     }
-    if (result.status === 503)
+    if (result.status === 503 || result.status === 429)
       return {
         kind: 'unavailable',
         retryAfter: retryAfter(result.response),

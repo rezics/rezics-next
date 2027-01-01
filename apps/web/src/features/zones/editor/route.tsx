@@ -12,7 +12,14 @@ import {
   type OwnerCapture,
   type OwnerReadObservation,
 } from './owner-lifetime';
-import { ZoneEditorSession, type Failure, type LifecycleMutation, type Loaded, type Mutation } from './model';
+import {
+  type Preview,
+  ZoneEditorSession,
+  type Failure,
+  type LifecycleMutation,
+  type Loaded,
+  type Mutation,
+} from './model';
 import { readConfiguration, readMountChoices, readSavedPreview, writeConfiguration, writeLifecycle } from './server';
 import { EditorFailure, EditorLoading, ZoneConfigurationEditor } from './view';
 
@@ -132,8 +139,23 @@ function AdmittedZoneEditor({
           data: { ...data, locale, expectedReader: reader.reader, admission: reader.admission },
           headers: { 'X-CSRF-Token': csrf },
         }),
-      preview: (route: string) =>
-        readSavedPreview({ data: { id, locale, route, expectedReader: reader.reader, admission: reader.admission } }),
+      preview: (route: string, previous?: Preview, signal?: AbortSignal) => {
+        const ready = previous?.kind === 'ready' ? previous.guestProgress : undefined;
+        const owner = previous?.kind === 'preparing' ? previous.cursor : ready?.ownerCursor;
+        const guest = previous?.kind === 'preparing' ? previous.guestCursor : ready?.cursor;
+        return readSavedPreview({
+          data: {
+            id,
+            locale,
+            route,
+            expectedReader: reader.reader,
+            admission: reader.admission,
+            ...(owner ? { cursor: owner } : {}),
+            ...(guest ? { guestCursor: guest } : {}),
+          },
+          ...(signal ? { signal } : {}),
+        });
+      },
       collections: (cursor: string) =>
         readMountChoices({ data: { locale, cursor, expectedReader: reader.reader, admission: reader.admission } }),
     };

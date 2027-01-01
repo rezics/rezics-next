@@ -391,14 +391,22 @@ includes unchecked links. Filter by unavailable path, missing guest link or head
 unconfirmed read or uncertain wording to investigate. An edit retires guest results.
 Save and check again. See [the bus stop example](../../research/product-visits/zoneanchors.md).
 
-The [editor session](../../../apps/web/src/features/zones/editor/model.ts) processes
-up to 16 paths per action, first saved pages and then distinct retained aliases used
-by local grids. Each admitted path costs one signed-in preview and at most one
-anonymous read. Skip undisclosed pages and unrelated addresses. Never follow a
-redirect, query, fragment or continuation to discover another page. No automatic
-sibling reads occur on arrival. An interrupted read leaves its path unconfirmed.
-Stop keeps completed checks and ignores late results. Continue takes the next
-window. Start again to retry, including after an unavailable read.
+The [editor session](../../../apps/web/src/features/zones/editor/model.ts) checks a saved page
+only after Preview or Check all. Check all includes the saved primary paths and the
+distinct retained aliases referenced by their local grids. It works serially through
+batches of 16 while visible and online, with at most 272 paths in the configured
+guide. Skip undisclosed pages and unrelated addresses. Never follow a redirect,
+query, fragment or result window to discover another page.
+
+Each path starts with one signed-in preview and at most one anonymous read. For
+a genuine `202`, wait for the native delay and follow up to four preparation steps
+on that same path. Keep signed-in and anonymous cursors separate. Each such step
+uses at most one signed-in preview and one anonymous read for the saved page
+comparison on the server. The ordinary anonymous stale-cursor restart policy can
+add one fresh request. A repeated preparation cursor or exhausted allowance
+does not confirm access. A service wait stops the guide pass and disables retry until
+its deadline. Stop keeps completed checks and ignores late results. Continue resumes
+the remaining work. Restart explicitly to recheck finished paths.
 
 The pass keeps outcomes and locators for this visit. A guide can have 16 pages,
 each with a main path and up to 16 aliases. Only primary pages supply

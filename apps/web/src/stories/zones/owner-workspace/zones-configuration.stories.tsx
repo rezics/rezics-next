@@ -28,6 +28,7 @@ type Mode =
   | 'denied'
   | 'actions'
   | 'source'
+  | 'preparing'
   | 'validation'
   | 'saved'
   | 'published'
@@ -56,6 +57,7 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
         failure: { kind: 'failure', status: 400, code: 'invalid_request' },
       };
     }
+    if (mode === 'preparing') fixture.mode.previewStatus = 202;
     if (mode === 'source') {
       fixture.mode.previewStatus = 503;
       fixture.mode.optionsAvailable = false;
@@ -129,6 +131,18 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
 }
 
 export const Configuration: Story = { render: () => <EditorStory /> };
+
+export const RetainedPreview: Story = {
+  name: 'Finish checking a saved page after preparation',
+  render: () => <EditorStory mode="preparing" />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.zone_editor_preview() }));
+    await view.findByRole('button', { name: m.search_collection_check_stop() });
+    await view.findByRole('group', { name: m.zone_editor_preview() }, { timeout: 8000 });
+    expect(view.queryByRole('button', { name: m.zone_editor_retry() })).toBeNull();
+  },
+};
 
 export const ConfigureHeaderMode: Story = {
   name: 'Save the Zone sidebar and header behavior',

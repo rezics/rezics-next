@@ -35,7 +35,17 @@ import { zoneHeadline, zonePageTitle } from '../../../zones/zone-title';
 import { ShareLinkField } from '../../../media/share-link-field';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
-import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { SearchProgress } from '../../../search/search-window/progress';
+import {
+  maxPreviewChecks,
+  previewDeadline,
+  previewProgress,
+  narrowsVisibility,
+  savedReaderHref,
+  type Visibility,
+  type ZoneEditorSession,
+} from './model';
 
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
@@ -325,6 +335,19 @@ export function ZoneConfigurationEditor({
     dirty && saved && draft ? pageChangeSummary({ saved: saved.configuration, draft: draft.configuration }) : null;
   const loading = !hydrated || state.busy;
   const disabled = !enabled || loading || !!state.conflict;
+  const readWaiting = useRetryWait(state.readRetryAt);
+  const pendingPreview = previewProgress(state.preview) ? state.preview : undefined;
+  const previewAt = useMemo(() => {
+    const pending = previewProgress(pendingPreview);
+    return pending ? previewDeadline(pending.retryAfter) : undefined;
+  }, [pendingPreview]);
+  useEffect(
+    () => () => {
+      session.stopGuideCheck();
+      session.stopPreview();
+    },
+    [session],
+  );
   const editDisabled = disabled || !loaded.permissions.configure;
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
@@ -1190,7 +1213,11 @@ export function ZoneConfigurationEditor({
                   saved={saved}
                   locale={locale}
                   guideChecks={!dirty ? state.guideChecks : undefined}
-                  onCheck={multiGuide && !dirty && state.preview?.kind !== 'changed' ? () => checkGuide() : undefined}
+                  onCheck={
+                    multiGuide && !dirty && !readWaiting && state.preview?.kind !== 'changed'
+                      ? () => checkGuide()
+                      : undefined
+                  }
                   selected={page}
                   disabled={disabled}
                   editable={loaded.permissions.configure}
@@ -1830,6 +1857,7 @@ export function ZoneConfigurationEditor({
                     locale={locale}
                     checks={state.guestChecks}
                     checking={state.checkingGuide}
+                    readWaiting={readWaiting}
                     disabled={disabled}
                     guideChecks={state.guideChecks}
                     linkSummary={linkSummary}
@@ -1894,32 +1922,50 @@ export function ZoneConfigurationEditor({
                 {state.preview?.kind === 'failure' && (
                   <EditorFailure failure={state.preview} locale={locale} context="preview" />
                 )}
-                {state.preview?.kind === 'preparing' && (
-                  <div role="status">
-                    <p>{m.zone_preparing_message()}</p>
-                    <p>{m.zone_editor_retry_after({ seconds: state.preview.retryAfter })}</p>
-                  </div>
+                {readWaiting && state.preview?.kind !== 'failure' && (
+                  <p role="status">
+                    {m.zone_editor_retry_after({
+                      seconds: String(Math.max(1, Math.ceil(((state.readRetryAt ?? Date.now()) - Date.now()) / 1000))),
+                    })}
+                  </p>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    className={actionButtonClass}
-                    variant={state.preview?.kind === 'ready' || guest === 'open' ? 'outline' : 'default'}
-                    disabled={disabled || dirty || !href}
-                    onClick={(event) => {
-                      if (!current()) return;
-                      previewRequest.current = event.currentTarget;
-                      editor.current
-                        ?.querySelector<HTMLElement>('#zone-preview-heading')
-                        ?.scrollIntoView({ block: 'start' });
-                      void session.preview(route);
-                    }}
-                  >
-                    {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
-                      ? m.zone_editor_retry()
-                      : simple && !multiGuide && savedVisibility !== 'private'
-                        ? m.zone_guide_check()
-                        : m.zone_editor_preview()}
-                  </Button>
+                  {pendingPreview ? (
+                    <SearchProgress
+                      key={JSON.stringify([state.generation, route, locale, saved?.zone.revision])}
+                      receipt={pendingPreview}
+                      locale={locale}
+                      retryAt={previewAt}
+                      progress={<span role="status">{m.zone_preparing_message()}</span>}
+                      limit={maxPreviewChecks}
+                      suspended={disabled || dirty || !href}
+                      canRead={() =>
+                        currentDraft() && session.snapshot().preview === pendingPreview && !session.snapshot().busy
+                      }
+                      read={() => void session.preview(route, pendingPreview)}
+                      onStop={() => session.stopPreview()}
+                    />
+                  ) : (
+                    <Button
+                      className={actionButtonClass}
+                      variant={state.preview?.kind === 'ready' || guest === 'open' ? 'outline' : 'default'}
+                      disabled={disabled || dirty || !href || readWaiting}
+                      onClick={(event) => {
+                        if (!current()) return;
+                        previewRequest.current = event.currentTarget;
+                        editor.current
+                          ?.querySelector<HTMLElement>('#zone-preview-heading')
+                          ?.scrollIntoView({ block: 'start' });
+                        void session.preview(route);
+                      }}
+                    >
+                      {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
+                        ? m.zone_editor_retry()
+                        : simple && !multiGuide && savedVisibility !== 'private'
+                          ? m.zone_guide_check()
+                          : m.zone_editor_preview()}
+                    </Button>
+                  )}
                   {canCopy && (
                     <Button
                       className={actionButtonClass}

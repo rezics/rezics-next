@@ -338,6 +338,7 @@ const guideLabels = { en: 'Saturday walking club' };
 const guideFixture: RoutedZoneFixture = {
   id: fixtureZoneId,
   guestUnavailable: 'guide',
+  guestPreparing: 'return',
   created: {
     zone: {
       id: fixtureZoneId,
@@ -365,11 +366,45 @@ export const GuestCannotOpen: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByRole('button', { name: m.zone_guide_check_all() }));
     const results = within(await view.findByRole('list', { name: m.zone_guide_check() }));
-    await waitFor(() => expect(results.getAllByText(m.zone_guide_opened())).toHaveLength(2));
+    await results.findByText(m.zone_guide_closed());
+    const stop = await view.findByRole('button', { name: m.zone_guide_stop() });
+    await userEvent.click(stop);
+    const resume = await view.findByRole('button', { name: m.zone_anchors_more({ count: 1 }) });
+    await userEvent.click(resume);
+    await waitFor(() => expect(results.getAllByText(m.zone_guide_opened())).toHaveLength(2), { timeout: 6000 });
     await userEvent.click(results.getByRole('button', { name: /\/guide/ }));
     expect(view.queryByRole('button', { name: m.zone_guide_copy_public() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_preview() }));
     await view.findByText(m.zone_editor_guest_missing(), { exact: false });
+  },
+};
+
+const aliasGuide = structuredClone(guideFixture.created!);
+const savedAliases = Array.from({ length: 14 }, (_, index) => 'walk-' + (index + 1));
+aliasGuide.configuration.pages[2]!.aliases = [...savedAliases, 'unreferenced'];
+for (const offset of [0, 7]) {
+  aliasGuide.configuration.pages[0]!.document.content.push({
+    type: 'LinkGrid',
+    props: {
+      id: 'walks-' + offset,
+      links: savedAliases.slice(offset, offset + 7).map((path) => ({
+        href: '/zones/' + fixtureZoneId + '/' + path,
+        label: path,
+      })),
+    },
+  });
+}
+
+export const CheckReferencedAliases: Story = {
+  name: 'Check all saved links beyond the first sixteen paths',
+  tags: ['!dev', 'interaction'],
+  render: () => <RoutedSettings fixture={{ id: fixtureZoneId, created: aliasGuide }} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.zone_guide_check_all() }));
+    const name = m.zone_anchors_summary({ opened: savedAliases.length, count: savedAliases.length });
+    await view.findByRole('button', { name }, { timeout: 10000 });
+    expect(view.queryByRole('button', { name: m.zone_anchors_more({ count: 1 }) })).toBeNull();
   },
 };
 

@@ -1,10 +1,14 @@
 import {
   MAX_ZONE_PAGES,
+  MAX_ZONE_PAGE_ALIASES,
   platformRegistry,
   validateZoneConfiguration,
   type CompositionViolation,
   type ZoneLanguage,
 } from '@rezics/composition';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { parseRetryAfterDeadline } from '../../../kernel/retry-after';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../../search/visited-pages';
 import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import type {
   ZoneConfigurationResponse,
@@ -55,15 +59,43 @@ export type LifecycleMutation = {
   operation: 'delete' | 'restore';
 };
 type GuestCheck = 'open' | 'missing' | 'unconfirmed';
+type GuestProgress = { cursor: string; ownerCursor?: string; retryAfter: string };
 export type Preview =
-  | (Result<ZonePageResponse> & { guest?: GuestCheck; guestLocators?: [string, boolean][] | undefined })
+  | (Result<ZonePageResponse> & {
+      guest?: GuestCheck;
+      guestProgress?: GuestProgress | undefined;
+      guestRetryAfter?: string;
+      guestLocators?: [string, boolean][] | undefined;
+    })
   | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
-  | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
+  | {
+      kind: 'preparing';
+      cursor?: string;
+      guestCursor?: string;
+      retryAfter: string;
+      ownerObservation?: OwnerReadObservation;
+    };
+export function previewProgress(preview: Preview | undefined) {
+  if (preview?.kind === 'preparing' && preview.cursor)
+    return { role: 'owner' as const, cursor: preview.cursor, retryAfter: preview.retryAfter };
+  if (preview?.kind === 'ready' && preview.guestProgress) return { role: 'guest' as const, ...preview.guestProgress };
+}
+export const maxPreviewChecks = 4;
+export function previewDeadline(retryAfter: string) {
+  const now = Date.now();
+  return parseRetryAfterDeadline(retryAfter, now) ?? now + 1000;
+}
+function previewFailureWait(preview: Preview) {
+  if (preview.kind === 'failure' && (preview.retryAfter || preview.status === 429))
+    return previewDeadline(preview.retryAfter ?? '1');
+  if (preview.kind === 'ready' && preview.guestRetryAfter) return previewDeadline(preview.guestRetryAfter);
+}
+
 export type Transport = {
   load(advanced?: boolean): Promise<Loaded>;
   mutate(input: Mutation): Promise<Result<ZoneOwned>>;
   lifecycle(input: LifecycleMutation): Promise<Result<LifecycleReading>>;
-  preview(route: string): Promise<Preview>;
+  preview(route: string, previous?: Preview, signal?: AbortSignal): Promise<Preview>;
   collections(cursor: string): Promise<Options['collections']>;
 };
 
@@ -104,6 +136,7 @@ export type EditorState = {
   violations: CompositionViolation[];
   conflict?: Loaded | undefined;
   preview?: Preview | undefined;
+  readRetryAt?: number | undefined;
   /** Saved page checks belong to this visit and revision, independently of the displayed draft. */
   guestChecks: ReadonlyMap<string, GuestCheck>;
   guideChecks?:
@@ -124,6 +157,11 @@ export class ZoneEditorSession {
   private attempt: { signature: string; input: Mutation | LifecycleMutation } | undefined;
   private readonly ownerCurrent: () => boolean;
   private readonly ownerObservation: OwnerReadObservation | undefined;
+  private activeRead: AbortController | undefined;
+  private previewHistory: CursorHistory | undefined;
+  private pausedPath:
+    | { path: string; saved: ZoneConfigurationResponse; previous: Preview; retryAt: number }
+    | undefined;
   private readonly ownerCanWrite: () => boolean;
   private readonly ownerCsrf: () => string;
   private readonly retireOwner: (() => void) | undefined;
@@ -172,6 +210,7 @@ export class ZoneEditorSession {
     if (!this.current()) return;
     // A single preview, edit or new saved basis retires the previous whole-guide evidence.
     const clearPass = patch.guestChecks || patch.draft || patch.conflict;
+    if (clearPass && !patch.guideChecks) this.pausedPath = undefined;
     this.state = { ...this.state, ...(clearPass ? { guideChecks: undefined } : {}), ...patch };
     this.listeners.forEach((listener) => listener());
   }
@@ -477,19 +516,34 @@ export class ZoneEditorSession {
   }
   private previewBasis() {
     const { saved, busy, conflict, preview } = this.state;
-    if (!this.current() || busy || conflict || this.dirty() || preview?.kind === 'changed' || saved?.zone.deletedAt)
+    if (
+      !this.current() ||
+      busy ||
+      conflict ||
+      (this.state.readRetryAt ?? 0) > Date.now() ||
+      this.dirty() ||
+      preview?.kind === 'changed' ||
+      saved?.zone.deletedAt
+    )
       return;
     return saved;
   }
   private async readPreview(
     saved: ZoneConfigurationResponse,
     route: string,
-    primary = route,
+    primary: string,
+    signal: AbortSignal,
+    previous?: Preview,
   ): Promise<Preview | undefined> {
     const checking = this.state.checkingGuide;
     try {
-      const preview = await this.transport.preview(route);
-      if (!this.current() || this.state.checkingGuide !== checking || !this.matchesOwner(preview)) return;
+      const preview = await this.transport.preview(route, previous, signal);
+      if (signal.aborted || !this.current() || this.state.checkingGuide !== checking || !this.matchesOwner(preview))
+        return;
+      const prior = previewProgress(previous);
+      const next = previewProgress(preview);
+      this.previewHistory = prior ? rememberCursor(this.previewHistory, prior.role + ':' + prior.cursor) : undefined;
+      if (next && seenCursor(this.previewHistory, next.role + ':' + next.cursor)) return unavailable;
       // A different saved head cannot identify blocks or filters in this editor's basis.
       if (
         preview.kind === 'ready' &&
@@ -504,49 +558,105 @@ export class ZoneEditorSession {
       return this.localFailure();
     }
   }
-  async preview(route: string) {
+  async preview(route: string, previous?: Preview) {
     const saved = this.previewBasis();
     const page = saved?.configuration.pages.find((item) => item.route === route);
-    if (!saved || !page) return;
+    if (!saved || !page || (previous && (previous !== this.state.preview || !previewProgress(previous)))) return;
+    const controller = new AbortController();
+    this.activeRead = controller;
     const guestChecks = new Map(this.state.guestChecks);
     guestChecks.delete(page.id);
-    this.update({ busy: true, preview: undefined, guestChecks, notice: undefined });
-    if (!this.current()) return;
-    const preview = await this.readPreview(saved, route);
-    if (!preview) return;
+    this.update({ busy: true, preview: previous, guestChecks, notice: undefined });
+    if (!this.current() || controller.signal.aborted) return;
+    const preview = await this.readPreview(saved, route, route, controller.signal, previous);
+    if (!preview || controller.signal.aborted || this.activeRead !== controller) return;
+    this.activeRead = undefined;
     const results = preview.kind === 'changed' ? new Map<string, GuestCheck>() : new Map(guestChecks);
-    if (preview.kind === 'ready' && preview.guest) results.set(page.id, preview.guest);
-    this.update({ preview, guestChecks: results, busy: false });
+    if (preview.kind === 'ready' && preview.guest && !preview.guestProgress) results.set(page.id, preview.guest);
+    this.update({ preview, guestChecks: results, busy: false, readRetryAt: previewFailureWait(preview) });
+  }
+  stopPreview() {
+    if (!this.activeRead || this.state.checkingGuide) return;
+    this.activeRead.abort();
+    this.activeRead = undefined;
+    this.update({ busy: false });
   }
   stopGuideCheck() {
-    if (this.state.checkingGuide) this.update({ checkingGuide: undefined, busy: false });
+    if (!this.state.checkingGuide) return;
+    this.activeRead?.abort();
+    this.activeRead = undefined;
+    this.update({ checkingGuide: undefined, busy: false });
   }
   async checkGuide(resume = false) {
     const saved = this.previewBasis();
     if (!saved || !canCheckGuide(saved)) return;
     const previous = resume ? this.state.guideChecks : undefined;
-    const work = guidePaths(saved);
+    const work = guidePaths(saved).slice(0, MAX_ZONE_PAGES * (1 + MAX_ZONE_PAGE_ALIASES));
     let guestChecks = new Map(previous ? this.state.guestChecks : undefined);
     let paths = new Map(previous?.paths);
     let guideChecks = { paths, remaining: work.length - paths.size };
-    // Finish primary paths first. A retained alias never supplies a main-path copy permission.
-    for (const { page, path, admitted } of work.slice(paths.size, paths.size + MAX_ZONE_PAGES)) {
-      const checkingGuide = { path };
-      this.update({ busy: true, checkingGuide, guestChecks, guideChecks, preview: undefined, notice: undefined });
-      if (!this.current() || this.state.checkingGuide !== checkingGuide) return;
-      const preview = admitted ? await this.readPreview(saved, path, page.route) : unavailable;
-      if (!this.current() || !preview || this.state.checkingGuide !== checkingGuide) return;
-      if (preview.kind === 'changed') {
-        this.update({ preview, guestChecks: new Map(), checkingGuide: undefined, busy: false });
-        return;
+    const controller = new AbortController();
+    this.activeRead = controller;
+    const { signal } = controller;
+    const active = () =>
+      !signal.aborted && this.current() && this.activeRead === controller && this.state.saved === saved;
+    if (!previous) this.pausedPath = undefined;
+    // A saved primary page or a directly referenced alias is one job. Do not crawl its links.
+    try {
+      for (const { page, path, admitted } of work.slice(paths.size)) {
+        const checkingGuide = { path };
+        this.update({ busy: true, checkingGuide, guestChecks, guideChecks, preview: undefined, notice: undefined });
+        if (!active()) return;
+        if (paths.size || (typeof window !== 'undefined' && (document.hidden || navigator.onLine === false))) {
+          await nextVisibleRead(signal, paths.size % MAX_ZONE_PAGES === 0 ? 150 : 0);
+          if (!active()) return;
+        }
+        const paused = this.pausedPath;
+        let preview =
+          paused?.saved === saved && paused.path === path
+            ? paused.previous
+            : admitted
+              ? await this.readPreview(saved, path, page.route, signal)
+              : unavailable;
+        if (!active() || !preview) return;
+        for (let count = 0; count < maxPreviewChecks; count++) {
+          const next = previewProgress(preview);
+          if (!next) break;
+          const retryAt = paused?.previous === preview ? paused.retryAt : previewDeadline(next.retryAfter);
+          this.pausedPath = { saved, path, previous: preview, retryAt };
+          await nextVisibleRead(signal, Math.max(150, retryAt - Date.now()));
+          if (!active()) return;
+          preview = await this.readPreview(saved, path, page.route, signal, preview);
+          if (!active() || !preview) return;
+        }
+        this.pausedPath = undefined;
+        if (
+          preview.kind === 'changed' ||
+          (preview.kind === 'failure' && (preview.status === 401 || preview.status === 403))
+        ) {
+          this.update({ preview, guestChecks: new Map(), checkingGuide: undefined, busy: false });
+          return;
+        }
+        const readRetryAt =
+          previewFailureWait(preview) ??
+          (preview.kind === 'failure' && preview.status >= 500 ? previewDeadline('1') : undefined);
+        if (readRetryAt !== undefined) {
+          // The service paused the pass. Retain earlier results, leaving this path unconfirmed.
+          this.update({ readRetryAt, guestChecks, guideChecks, checkingGuide: undefined, busy: false });
+          return;
+        }
+        const status = preview.kind === 'ready' && preview.guest ? preview.guest : 'unconfirmed';
+        const locators = preview.kind === 'ready' && preview.guestLocators ? new Map(preview.guestLocators) : undefined;
+        paths = new Map(paths).set(path, { status, locators });
+        guideChecks = { paths, remaining: work.length - paths.size };
+        if (page.route === path) guestChecks = new Map(guestChecks).set(page.id, status);
       }
-      const status = preview.kind === 'ready' && preview.guest ? preview.guest : 'unconfirmed';
-      const locators = preview.kind === 'ready' && preview.guestLocators ? new Map(preview.guestLocators) : undefined;
-      paths = new Map(paths).set(path, { status, locators });
-      guideChecks = { paths, remaining: work.length - paths.size };
-      if (page.route === path) guestChecks = new Map(guestChecks).set(page.id, status);
+      this.update({ guestChecks, guideChecks, checkingGuide: undefined, busy: false });
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    } finally {
+      if (this.activeRead === controller) this.activeRead = undefined;
     }
-    this.update({ guestChecks, guideChecks, checkingGuide: undefined, busy: false });
   }
   async moreCollections() {
     if (!this.current()) return;
