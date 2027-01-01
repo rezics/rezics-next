@@ -121,7 +121,7 @@ export function ConceptHierarchy({
       ) : hierarchy?.state === 'available' ? (
         <p>{m.concept_explore_page_empty({}, o)}</p>
       ) : null}
-      {visit.failed && (
+      {visit.failed && visit.retryAt === undefined && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

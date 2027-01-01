@@ -12,10 +12,7 @@ import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from '../concept-
 import type { ConceptHierarchyAddress, ConceptVisitDescriptor } from '../../pages/source-concept-reading/navigation';
 import { conceptGlobalVisitHref, type ConceptPublicVisit } from './public-visit';
 
-const compactAction = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'ui-control-sm justify-start text-start',
-);
+const compactAction = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm justify-start text-start');
 
 type SourceConceptSessionProps = {
   id: string;
@@ -85,8 +82,9 @@ export const SourceConceptSession = candidateSession(function SourceConceptSessi
       invalidHierarchy={invalidHierarchy}
       onHierarchyChange={onHierarchyChange}
       transport={{
-        read: (next) =>
+        read: (next, signal) =>
           readSubjectConcept({
+            ...(signal ? { signal } : {}),
             data: {
               id,
               locale,

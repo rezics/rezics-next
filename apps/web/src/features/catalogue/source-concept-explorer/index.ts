@@ -8,6 +8,7 @@ import { candidateFailure, type CandidateFailure } from '../../../subject/candid
 import { conditionConceptSuggestionFilter } from '../../../search/condition-targets';
 import { conditionMetadata, type ConditionMetadata } from '../../../search/condition-editor-model';
 import {
+  conceptFailure,
   emptyMembership,
   readConceptMembership,
   validMembershipCursor,
@@ -89,6 +90,7 @@ export type ConceptRead =
       broader: { rows: ConceptHierarchyRow[]; withheld: number };
       narrower: {
         state: ConceptHierarchyState;
+        retryAt?: number;
         rows: ConceptHierarchyRow[];
         cursor?: string;
         next: string | null;
@@ -477,7 +479,7 @@ export async function readSourceConcept(
             state: page.data.freshness.caught_up ? 'available' : 'lagging',
             rows: page.data.links.flatMap((row) => {
               const label = row.summary?.label;
-              if (!row.summary.id || row.summary.id !== row.subject || !label?.value) return [];
+              if (!row.summary?.id || row.summary.id !== row.subject || !label?.value) return [];
               return [
                 {
                   id: row.summary.id,
@@ -495,11 +497,10 @@ export async function readSourceConcept(
               page.data.freshness.caught_up === true && page.data.count?.exact === true && page.data.count.value === 0,
           };
         } else {
-          const code = page.data && 'code' in page.data ? page.data.code : undefined;
           if (page.status === 401 || page.status === 403 || page.status === 404) return candidateFailure(page.status);
           narrower = {
             ...narrower,
-            state: page.status === 503 && code === 'semantic_not_ready' ? 'preparing' : 'unavailable',
+            ...conceptFailure(page),
           };
         }
       } catch {

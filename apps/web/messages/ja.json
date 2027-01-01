@@ -3845,7 +3845,7 @@
   "concept_explore_denied": "このセッションでは、この概念を利用できません。",
   "concept_explore_hierarchy_lagging": "この下位ページは現在のソース変更に遅れている可能性があります。",
   "concept_explore_hierarchy_navigation": "階層ページ",
-  "concept_explore_hierarchy_preparing": "下位階層を準備中です。このページを再試行してください。",
+  "concept_explore_hierarchy_preparing": "下位階層を準備中です。",
   "concept_explore_hierarchy_unavailable": "下位概念のページを読み取れませんでした。要求したページを再試行してください。",
   "concept_explore_history_truncated": "保持されるページのリンクは、直近 {limit} 件だけです。",
   "concept_explore_identity": "正確なソースの識別情報",

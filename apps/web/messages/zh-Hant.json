@@ -3845,7 +3845,7 @@
   "concept_explore_denied": "此概念在這個工作階段中無法使用。",
   "concept_explore_hierarchy_lagging": "此下位頁面可能落後於目前來源變更。",
   "concept_explore_hierarchy_navigation": "階層分頁",
-  "concept_explore_hierarchy_preparing": "下位層級仍在準備中。請重試此頁。",
+  "concept_explore_hierarchy_preparing": "下位層級仍在準備中。",
   "concept_explore_hierarchy_unavailable": "無法讀取此下位概念頁面。請重試請求的頁面。",
   "concept_explore_history_truncated": "只保留最後 {limit} 個頁面連結。",
   "concept_explore_identity": "精確來源識別",

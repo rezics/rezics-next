@@ -3845,7 +3845,7 @@
   "concept_explore_denied": "이 세션에서는 이 개념을 이용할 수 없습니다.",
   "concept_explore_hierarchy_lagging": "이 하위 페이지는 현재 출처 변경보다 늦을 수 있습니다.",
   "concept_explore_hierarchy_navigation": "계층 페이지",
-  "concept_explore_hierarchy_preparing": "하위 계층을 준비 중입니다. 이 페이지를 다시 시도하세요.",
+  "concept_explore_hierarchy_preparing": "하위 계층을 준비 중입니다.",
   "concept_explore_hierarchy_unavailable": "하위 개념 페이지를 읽을 수 없습니다. 요청한 페이지를 다시 시도하세요.",
   "concept_explore_history_truncated": "최근 페이지 링크 {limit}개만 유지됩니다.",
   "concept_explore_identity": "정확한 출처 식별자",

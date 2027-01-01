@@ -3845,7 +3845,7 @@
   "concept_explore_denied": "Este concepto no está disponible en esta sesión.",
   "concept_explore_hierarchy_lagging": "Esta página de conceptos más específicos puede estar por detrás de los cambios actuales del origen.",
   "concept_explore_hierarchy_navigation": "Páginas de jerarquía",
-  "concept_explore_hierarchy_preparing": "La jerarquía más específica todavía se está preparando. Reintenta esta página.",
+  "concept_explore_hierarchy_preparing": "La jerarquía más específica todavía se está preparando.",
   "concept_explore_hierarchy_unavailable": "No se pudo leer esta página de conceptos más específicos. Reintenta la página solicitada.",
   "concept_explore_history_truncated": "Solo se conservan los últimos {limit} enlaces de página.",
   "concept_explore_identity": "Identidad exacta del origen",

@@ -3845,7 +3845,7 @@
   "concept_explore_denied": "Ce concept n’est pas disponible dans cette session.",
   "concept_explore_hierarchy_lagging": "Cette page des concepts plus spécifiques peut être en retard sur les changements actuels de la source.",
   "concept_explore_hierarchy_navigation": "Pages de hiérarchie",
-  "concept_explore_hierarchy_preparing": "La hiérarchie plus spécifique est en préparation. Réessayez cette page.",
+  "concept_explore_hierarchy_preparing": "La hiérarchie plus spécifique est en préparation.",
   "concept_explore_hierarchy_unavailable": "Cette page des concepts plus spécifiques n’a pas pu être lue. Réessayez la page demandée.",
   "concept_explore_history_truncated": "Seuls les {limit} derniers liens de page sont conservés.",
   "concept_explore_identity": "Identité exacte de la source",
