@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -169,10 +170,13 @@ test('current page: local choices emit no reads and retire on equal replacements
     noSelection();
     expect(calls).toHaveLength(beforeChoice);
     await choose();
-    read = async () => ({ kind: 'unavailable' });
+    read = async () => {
+      if (calls.at(-1)?.cursor === page.next) return { ...page, offers: [], next: 'next-window' };
+      throw new Error('Second window interrupted');
+    };
     await click(m.subject_purchase_next());
-    await flush();
-    expect(calls.at(-1)!.cursor).toBe('native/+?=#cursor');
+    await awaitVisibleRead(() => !!host.textContent?.includes(m.subject_purchase_unavailable()));
+    expect(calls.slice(beforeChoice).map((input) => input.cursor)).toEqual([page.next, 'next-window']);
     expect(rows()).toBe(0);
     noSelection();
     expect(host.textContent).toContain(m.subject_purchase_unavailable());
@@ -183,8 +187,9 @@ test('current page: local choices emit no reads and retire on equal replacements
     expect(host.textContent).toContain(m.subject_purchase_unavailable());
     await flush(() => retry.resolve(page));
     expect(progress()).toBeNull();
-    expect(calls.at(-1)!.cursor).toBe('native/+?=#cursor');
+    expect(calls.at(-1)!.cursor).toBe('next-window');
     expect(rows()).toBe(2);
+    expect(host.textContent).not.toContain(m.subject_purchase_next());
     read = async () => page;
     await click(m.subject_purchase_restart());
     await flush();
