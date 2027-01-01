@@ -357,7 +357,7 @@ All installed tabs remain reachable. Native references use the reserved `north-q
 
 ## Release decisions
 
-Use the [comparison and access contracts](../../../../../../docs/capabilities/catalogue/games.md#compare-editions-and-add-ons).
+Use the [comparison and access contracts](../../../../../../docs/capabilities/catalogue/game-releases.md#compare-editions-and-add-ons).
 The directory filters keep a block of up to four more native windows, projected to compact facets
 after a deliberate action. A further block replaces the previous one. Opening a match restores
 the native cursor and rereads the current row before navigation. Check compatible languages on
