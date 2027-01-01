@@ -6,7 +6,7 @@ import { catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRelationWindows, type RelationCoordinate } from '../relation-windows';
 import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { pickText } from '@rezics/composition';
@@ -43,7 +43,7 @@ export type CharacterRelationshipsTransport = {
 
 type ReadAction = 'next' | 'previous' | 'restart' | 'stream' | 'retry';
 type FailedRead = Extract<CharacterRelationshipsRead, { ok: false }> & {
-  key: string | undefined;
+  address: RelationCoordinate;
   next: string | undefined;
   action: ReadAction;
 };
@@ -95,15 +95,14 @@ function CharacterRelationshipsLive({
   const streamId = useId();
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
-  const query = useQuery({
-    queryKey: [...['character-relationships', id, locale], lifetime.generation],
-    queryFn: () => transport.read(initialStream, initialCursor),
-    initialData: initial,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+  const query = useRelationWindows<CharacterRelationshipsRead>({
+    queryKey: ['character-relationships', id, locale, lifetime.generation],
+    read: transport.read,
+    current: lifetime.active,
+    stream: initialStream,
+    cursor: initialCursor,
+    exact: !!visit || !!work,
+    initial,
   });
   const [page, setPage] = useState<Extract<CharacterRelationshipsRead, { ok: true }>>();
   const [failure, setFailure] = useState<FailedRead>();
@@ -126,6 +125,10 @@ function CharacterRelationshipsLive({
   const cursorIndex = useRef(visit?.index ?? 0);
   const rank = useRef<number | null>(cursorAddresses.current[0] === null ? cursorIndex.current + 1 : null);
   const cursor = useRef<string | undefined>(cursorAddresses.current[cursorIndex.current] ?? undefined);
+  const currentCursor = page || visit ? cursor.current : query.address.cursor;
+  useLayoutEffect(() => {
+    if (!visit && !page && query.data?.ok) cursorAddresses.current[0] = currentCursor ?? null;
+  }, [visit, page, query.data, currentCursor]);
   const pageRoot = useRef<HTMLElement>(null);
   const focusAttempted = useRef(false);
   const read = page ?? (query.data?.ok ? query.data : undefined);
@@ -175,7 +178,7 @@ function CharacterRelationshipsLive({
   const sliceRevision = useRef(0);
   const slice = useCatalogueLifetime(
     associationReadingKey(
-      { id, stream: stream?.key, cursor: cursor.current, work: selectedWork },
+      { id, stream: stream?.key, cursor: currentCursor, work: selectedWork },
       sliceRevision.current,
     ),
     lifetime,
@@ -186,7 +189,7 @@ function CharacterRelationshipsLive({
     {
       id,
       stream: stream?.key,
-      cursor: cursor.current,
+      cursor: currentCursor,
     },
   );
   useLayoutEffect(() => {
@@ -218,11 +221,12 @@ function CharacterRelationshipsLive({
     next?: string,
     event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
     action: ReadAction = 'retry',
+    retry?: RelationCoordinate,
   ) {
     if (!slice.active()) return;
     readFocus.cancel();
     if (running.current) return;
-    if (key !== stream?.key || next !== cursor.current) {
+    if (key !== stream?.key || next !== currentCursor) {
       slice.retire();
       sliceRevision.current++;
     }
@@ -245,16 +249,21 @@ function CharacterRelationshipsLive({
     );
     running.current = true;
     setBusy(true);
+    const start = retry ?? {
+      stream: key,
+      cursor: next,
+      session: session.current ?? (query.data?.ok ? query.data.session : undefined),
+    };
     try {
-      const value = await transport.read(
-        key,
-        next,
-        session.current ?? (query.data?.ok ? query.data.session : undefined),
-      );
+      const { value, address } = await query.load(start, {
+        exact: action === 'retry' && (!!visit || !!selectedWork),
+        prior:
+          action === 'stream' || action === 'restart' ? [] : cursorAddresses.current.slice(0, cursorIndex.current + 1),
+      });
       if (!lifetime.active()) return;
       if (!value.ok) {
         outcome = 'failure';
-        setFailure({ ...value, key, next, action });
+        setFailure({ ...value, address, next, action });
         return;
       }
       if (action !== 'retry') {
@@ -262,8 +271,8 @@ function CharacterRelationshipsLive({
         setReturnChanged(false);
       }
       setPage(value);
-      session.current = value.session ?? session.current;
-      cursor.current = next;
+      session.current = value.session ?? address.session;
+      cursor.current = address.cursor;
       setFailure(undefined);
       if (action === 'stream' || action === 'restart') {
         cursorAddresses.current = [null];
@@ -281,6 +290,7 @@ function CharacterRelationshipsLive({
         cursorIndex.current = advanced.index;
         if (rank.current !== null) rank.current++;
       }
+      cursorAddresses.current[cursorIndex.current] = address.cursor ?? null;
       const workValue =
         (action === 'stream' && value.stream?.key !== stream?.key) ||
         (!value.independentlyUnreadable && !value.rows.some((row) => row.holder === selectedWork))
@@ -292,7 +302,7 @@ function CharacterRelationshipsLive({
     } catch {
       if (!lifetime.active()) return;
       outcome = 'failure';
-      setFailure({ ok: false, reason: 'unavailable', key, next, action });
+      setFailure({ ok: false, reason: 'unavailable', address: start, next, action });
     } finally {
       if (!lifetime.active()) return;
       complete = true;
@@ -379,7 +389,11 @@ function CharacterRelationshipsLive({
       className={actionClass}
       variant="outline"
       disabled={busy}
-      onClick={(event) => void load(stream?.key ?? initialStream, cursor.current, event)}
+      onClick={(event) => {
+        const retry =
+          failure?.action === 'retry' ? failure.address : !page && !query.data?.ok ? query.address : undefined;
+        void load(retry?.stream ?? stream?.key ?? initialStream, retry?.cursor ?? currentCursor, event, 'retry', retry);
+      }}
     >
       {m.candidate_reload({}, o)}
     </Button>
@@ -422,7 +436,9 @@ function CharacterRelationshipsLive({
                 className={actionClass}
                 variant="outline"
                 disabled={busy}
-                onClick={(event) => void load(failure.key, failure.next, event, failure.action)}
+                onClick={(event) =>
+                  void load(failure.address.stream, failure.next, event, failure.action, failure.address)
+                }
               >
                 {m.subject_section_retry({}, o)}
               </Button>
@@ -437,7 +453,7 @@ function CharacterRelationshipsLive({
                 {m.character_relationships_restart({}, o)}
               </Button>
             )}
-            {reload}
+            {!expired && reload}
           </div>
         </>
       )}
@@ -458,7 +474,7 @@ function CharacterRelationshipsLive({
               onSelectWork={selectWork}
               {...(signedIn && currentRead ? { onCorrect: open } : {})}
               onTargetVisit={visitTarget}
-              current={cursor.current}
+              current={currentCursor}
               trail={{
                 page: rank.current,
                 prior: cursorAddresses.current.slice(0, cursorIndex.current).map((entry) => entry ?? undefined),
@@ -522,7 +538,7 @@ function CharacterRelationshipsLive({
                 requireCloseConfirmation={draft.confirmClose}
                 onOpeningFocus={(heading) => focusOpening(draft.instance, heading)}
                 onClose={() => closeDraft(draft.instance)}
-                onSelected={() => load(stream?.key, cursor.current)}
+                onSelected={() => load(stream?.key, currentCursor)}
               />
             </section>
           );

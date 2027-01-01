@@ -158,6 +158,14 @@ composition. Use the emitted canonical relation for each list, including scenes,
 usages, steps and gallery works. The selected forward stream enters the same position editor. A missing
 relation profile or qualified assertion stays unavailable for editing.
 
+For Work Parts, Producer history and Character Relationships, follow an empty native page
+only within the admitted stream. A turn checks at most four pages of twenty rows including
+the requested page. Pause further reads when hidden or offline. Stop on a readable row,
+exhaustion, a repeated address, changed stream, lost permission or failure. A read limit keeps the
+server's continuation. Back returns to a prior visible page. Keep the actual failed address and
+the session that admitted it for deliberate retry. Never use another window to prove an exact
+correction or to replace a missing saved assertion.
+
 The entry retains the current native Context and Realm address. The Work Parts editor accepts
 only a Global visit without a Realm. Explain an unsupported visit before opening any Global
 composition. [Context review](context.md#context-review) handles local selection separately.
@@ -208,9 +216,12 @@ metadata before offering membership. The contributor explicitly confirms the adm
 enter an optional native position string; the address never infers membership, season identity, credits or an
 ordinal. Confirmed admitted membership may enter the sealed `POST /v1/subjects` body. Otherwise the existing
 relation proposal, review and selection complete the link after the exact created ID is reread. A failed
-relationship is never reported as linked, and a retry does not create a second episode. Return uses a current
-parts-stream read and highlights the child on this page, or shows its located identity without scanning later
-pages. Standalone Screen creation remains unchanged.
+relationship is never reported as linked, and a retry does not create a second episode.
+On return with a created episode or season, look for the exact ID in current inverse
+`schema:isPartOf` pages, within the same four-page budget. Keep earlier populated pages
+reachable. Highlight the matching entry, or retain its direct link when the admitted page
+does not include it. Do not infer a membership from the return address. A separately selected
+stream takes precedence. Standalone Screen creation remains unchanged.
 
 Confirmed admitted series membership may enter Episode POST; a failed or omitted relationship is completed
 through the existing relation proposal and never reported as linked from the create response.

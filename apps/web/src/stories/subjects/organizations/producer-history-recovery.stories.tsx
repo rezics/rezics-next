@@ -14,10 +14,11 @@ import { PatternStory } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
-function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample }) {
+function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample | 'sparse' }) {
   const locale = getLocale();
   const example = useMemo(() => {
-    const value = producerRecoveryExample(scenario, locale);
+    const value = producerRecoveryExample(scenario === 'sparse' ? 'later' : scenario, locale);
+    if (scenario === 'sparse') value.first.rows = [];
     const row = value.first.rows[0];
     if (row?.summary?.label)
       row.summary.label.value +=
@@ -153,6 +154,17 @@ async function currentContinuation(reader: Reader) {
   await expect(back.pathname).toContain('/subjects/' + producerStudioId + '/');
 }
 
+export const FirstReadableHistory: Story = {
+  args: { scenario: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const reader = await historyReader(canvasElement);
+    await expect(
+      await reader.findByRole('link', { name: /^(Lantern Studio Inc|灯籠スタジオ株式会社)$/ }),
+    ).toBeVisible();
+    await expect(reader.queryByText(m.producer_history_empty())).toBeNull();
+    await expect(reader.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+  },
+};
 export const CurrentLaterPage: Story = {
   play: async ({ canvasElement }) => {
     const reader = await historyReader(canvasElement);

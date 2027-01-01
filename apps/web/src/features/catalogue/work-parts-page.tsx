@@ -9,7 +9,7 @@ import { RelationDraftNavigation } from './relation-draft-navigation';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useMemo, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRelationWindows, type RelationCoordinate } from './relation-windows';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
@@ -27,7 +27,7 @@ import { m } from '../../paraglide/messages.js';
 import { RelationEditor } from './relation-editor';
 import { useConsentFocus } from './statement-consent-focus';
 import { partCorrection, type WorkPartsRead, type PartStream, type PartRow } from './work-parts';
-import { locateCreatedChild, screenSeriesId } from './screen-episode-membership.ts';
+import { episodeMembershipProperty, locateCreatedChild, screenSeriesId } from './screen-episode-membership.ts';
 import {
   admitOrderingDrafts,
   advanceOrderingReview,
@@ -96,18 +96,24 @@ function WorkPartsPageLive({
   const orderingBoard = useRef<HTMLDivElement>(null);
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
-  const query = useQuery({
-    queryKey: ['work-parts', id, locale, initialStream, lifetime.generation],
-    queryFn: () => transport.read(initialStream),
-    initialData: initial,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+  const locatedChild = screenSeriesId(child);
+  const membership = 'inverse:' + episodeMembershipProperty;
+  const target = locatedChild && !initialStream ? locatedChild : undefined;
+  const query = useRelationWindows<WorkPartsRead>({
+    queryKey: ['work-parts', id, locale, initialStream, target, lifetime.generation],
+    read: transport.read,
+    current: lifetime.active,
+    stream: target ? membership : initialStream,
+    locate: target ? (value) => value.ok && !!locateCreatedChild(value.rows, target) : undefined,
+    initial,
   });
   const [page, setPage] = useState<Extract<WorkPartsRead, { ok: true }>>();
-  const [failure, setFailure] = useState<Extract<WorkPartsRead, { ok: false }>>();
+  const [failure, setFailure] = useState<
+    Extract<WorkPartsRead, { ok: false }> & {
+      address: RelationCoordinate;
+      requested: string | undefined;
+    }
+  >();
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<OpenDraft[]>([]);
   const nextDraftInstance = useRef(0);
@@ -125,7 +131,9 @@ function WorkPartsPageLive({
   const running = useRef(false);
   const session = useRef<string | undefined>(undefined);
   const cursor = useRef<string | undefined>(undefined);
+  const currentCursor = page ? cursor.current : query.address.cursor;
   const trail = useRef<PageTrail>(startTrail(undefined));
+  const position: PageTrail = page ? trail.current : { page: query.previous.length + 1, prior: query.previous };
   const read = page ?? (query.data?.ok ? query.data : undefined);
   const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
   const concealed = !!error || (!page && query.isError);
@@ -133,7 +141,7 @@ function WorkPartsPageLive({
   useLoadingFeedback(busy);
   const sliceRevision = useRef(0);
   // Slice controls retire separately from independently opened corrections.
-  const slice = useCatalogueLifetime(JSON.stringify([stream?.key, cursor.current, sliceRevision.current]), lifetime);
+  const slice = useCatalogueLifetime(JSON.stringify([stream?.key, currentCursor, sliceRevision.current]), lifetime);
   // Page changes can remount the source button. Only the same admitted assertion can replace it.
   function correctionId(streamKey: string, key: string) {
     return `${streamId}-correct-${streamKey}-${key}`;
@@ -157,12 +165,13 @@ function WorkPartsPageLive({
     key = stream?.key,
     next?: string,
     event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
+    retry?: RelationCoordinate,
   ) {
     if (!slice.active()) return;
     // A new read action cancels orientation even when the transport is already busy.
     readFocus.cancel();
     if (running.current) return;
-    if (key !== stream?.key || next !== cursor.current) {
+    if (key !== stream?.key || next !== currentCursor) {
       slice.retire();
       sliceRevision.current++;
     }
@@ -186,35 +195,41 @@ function WorkPartsPageLive({
     );
     running.current = true;
     setBusy(true);
+    const start = retry ?? {
+      stream: key,
+      cursor: next,
+      session: session.current ?? (query.data?.ok ? query.data.session : undefined),
+    };
     try {
-      const value = await transport.read(
-        key,
-        next,
-        session.current ?? (query.data?.ok ? query.data.session : undefined),
-      );
+      const { value, address } = await query.load(start, {
+        exact: !!currentCursor && next === currentCursor && key === stream?.key,
+        prior: key === stream?.key && next ? [...position.prior, currentCursor] : [],
+      });
       if (!lifetime.active()) return;
       if (!value.ok) {
         outcome = 'failure';
-        setFailure(value);
+        setFailure({ ...value, address, requested: next });
         setOrdering((previous) => concealOrderingCommands(previous));
         return;
       }
       setPage(value);
-      session.current = value.session ?? session.current;
+      session.current = value.session ?? address.session;
       trail.current =
-        next && key === stream?.key
-          ? advanceTrail(trail.current, cursor.current, next, trail.current.prior.includes(next) ? 'previous' : 'next')
-          : startTrail(next);
-      cursor.current = next;
+        retry && !read
+          ? position
+          : next && key === stream?.key
+            ? advanceTrail(position, currentCursor, next, position.prior.includes(next) ? 'previous' : 'next')
+            : startTrail(next);
+      cursor.current = address.cursor;
       setFailure(undefined);
       setPart([]);
       setOrdering((previous) =>
-        markOrderingPresence(admitOrderingDrafts(previous, value.stream, value.rows, next), value.rows),
+        markOrderingPresence(admitOrderingDrafts(previous, value.stream, value.rows, address.cursor), value.rows),
       );
     } catch {
       if (!lifetime.active()) return;
       outcome = 'failure';
-      setFailure({ ok: false, reason: 'unavailable' });
+      setFailure({ ok: false, reason: 'unavailable', address: start, requested: next });
       setOrdering((previous) => concealOrderingCommands(previous));
     } finally {
       if (!lifetime.active()) return;
@@ -322,7 +337,7 @@ function WorkPartsPageLive({
       return previous.filter((draft) => draft.instance !== instance);
     });
   }
-  const admittedOrdering = admitOrderingDrafts(ordering, stream, read?.rows ?? [], cursor.current);
+  const admittedOrdering = admitOrderingDrafts(ordering, stream, read?.rows ?? [], currentCursor);
   const fingerprint = orderingFingerprint(admittedOrdering);
   const nextOrderingReview = advanceOrderingReview(orderingReview, fingerprint);
   if (
@@ -332,14 +347,14 @@ function WorkPartsPageLive({
       nextOrderingReview.fingerprint !== orderingReview.fingerprint)
   )
     setOrderingReview(nextOrderingReview);
-  const pageOrdering = stream ? pageOrderingDrafts(admittedOrdering, stream.key, cursor.current) : [];
+  const pageOrdering = stream ? pageOrderingDrafts(admittedOrdering, stream.key, currentCursor) : [];
   const selectedOrdering = new Set(pageOrdering.filter((draft) => draft.included).map((draft) => draft.key));
   function toggleOrdering(row: PartRow, checked: boolean) {
     if (!slice.active() || !stream) return;
     const next = new Set(selectedOrdering);
     if (checked) next.add(orderingKey(row));
     else next.delete(orderingKey(row));
-    setOrdering(stageOrderingSelection(ordering, read?.rows ?? [], stream, next, cursor.current));
+    setOrdering(stageOrderingSelection(ordering, read?.rows ?? [], stream, next, currentCursor));
   }
   function changeOrdering(draft: OrderingDraft) {
     if (!lifetime.active()) return;
@@ -426,7 +441,17 @@ function WorkPartsPageLive({
     );
   }
   const createdChild = child ? locateCreatedChild(read?.rows ?? [], child) : undefined;
-  const locatedChild = screenSeriesId(child);
+  const createdRow = useRef<HTMLLIElement>(null);
+  const arrived = useRef(false);
+  useLayoutEffect(() => {
+    if (arrived.current || page || !createdChild || !createdRow.current || !lifetime.active()) return;
+    arrived.current = true;
+    const row = createdRow.current;
+    const view = row.ownerDocument.defaultView;
+    if (!view || view.scrollY > 0) return;
+    const box = row.getBoundingClientRect();
+    if (box.top > view.innerHeight - 120) row.scrollIntoView?.({ block: 'start' });
+  }, [createdChild, page, lifetime]);
   const failed =
     error?.reason === 'denied'
       ? m.candidate_denied({}, o)
@@ -484,7 +509,7 @@ function WorkPartsPageLive({
                   <>
                     {' '}
                     <a className={linkClassName} href={subjectHref({ id: locatedChild, label: '' }, locale).href}>
-                      {m.screen_episode_open_created({}, o)}
+                      {m.catalogue_create_open({}, o)}
                     </a>
                   </>
                 )}
@@ -582,11 +607,12 @@ function WorkPartsPageLive({
                     return (
                       <li
                         key={key}
+                        ref={highlighted ? createdRow : undefined}
                         data-slot="list-row"
                         data-created-child={highlighted ? '' : undefined}
                         aria-current={highlighted ? 'true' : undefined}
                         aria-labelledby={`${streamId}-part-${index}`}
-                        className={highlighted ? 'rounded-xl ring-2 ring-ring' : undefined}
+                        className={highlighted ? 'scroll-mt-24 rounded-xl ring-2 ring-ring' : undefined}
                       >
                         <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
                           <ContentItemHeading
@@ -749,7 +775,7 @@ function WorkPartsPageLive({
                       <WorkPartsOrderingBoard
                         stream={stream}
                         rows={read.rows}
-                        cursor={cursor.current}
+                        cursor={currentCursor}
                         labels={read.labels}
                         locale={locale}
                         drafts={admittedOrdering}
@@ -762,7 +788,7 @@ function WorkPartsPageLive({
                         onDiscard={() =>
                           setOrdering(
                             stream
-                              ? discardUnsentOrdering(ordering, stream.key, cursor.current)
+                              ? discardUnsentOrdering(ordering, stream.key, currentCursor)
                               : discardUnsentOrdering(ordering),
                           )
                         }
@@ -773,8 +799,8 @@ function WorkPartsPageLive({
                 <VisitedPageNavigation
                   section={m.work_parts_title({}, o)}
                   locale={locale}
-                  current={cursor.current}
-                  trail={trail.current}
+                  current={currentCursor}
+                  trail={position}
                   offered={read.next}
                   busy={busy}
                   onSelect={(cursor, _action, trigger, keyboard) =>
@@ -849,7 +875,7 @@ function WorkPartsPageLive({
               requireCloseConfirmation={draft.confirmClose}
               onOpeningFocus={(heading) => focusOpening(draft.instance, heading)}
               onClose={() => closeDraft(draft.instance)}
-              onSelected={() => load(stream?.key, cursor.current)}
+              onSelected={() => load(stream?.key, currentCursor)}
             />
           </section>
         ))}
@@ -867,7 +893,7 @@ function WorkPartsPageLive({
                 session: read?.session,
               }}
               onClose={() => setReviewing(undefined)}
-              onSelected={() => load(stream?.key, cursor.current)}
+              onSelected={() => load(stream?.key, currentCursor)}
             />
           </section>
         )}
@@ -877,9 +903,17 @@ function WorkPartsPageLive({
           className={actionClassName}
           variant="outline"
           disabled={busy}
-          onClick={(event) => void load(stream?.key, cursor.current, event)}
+          onClick={(event) => {
+            const address = failure?.address ?? query.address;
+            if (error?.reason === 'unavailable')
+              void load(address.stream, failure ? failure.requested : undefined, event, address);
+            else if (error) void load(address.stream, undefined, event);
+            else void load(stream?.key, currentCursor, event);
+          }}
         >
-          {m.candidate_reload({}, o)}
+          {error?.reason === 'unavailable' && (failure?.address.cursor ?? query.address.cursor) !== currentCursor
+            ? m.subject_section_retry({}, o)
+            : m.candidate_reload({}, o)}
         </Button>
       )}
     </article>

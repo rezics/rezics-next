@@ -31,6 +31,7 @@ import { PatternStory } from '../../page';
 
 type Scenario =
   | 'appearance'
+  | 'sparse'
   | 'seasons'
   | 'unnamed'
   | 'cast'
@@ -82,6 +83,7 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
     void fixture.transport.read(stream).then((result) => {
       if (!active) return;
       let current = result;
+      if (current.ok && scenario === 'sparse') current = { ...current, rows: [], next: 'visit-cursor' };
       if (current.ok && scenario === 'changed')
         current = { ...current, rows: current.rows.filter((row) => row.holder !== appearanceWorkA) };
       if (current.ok && (scenario === 'appearance' || scenario === 'late'))
@@ -293,6 +295,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const CurrentAppearanceAndWork: Story = {};
+export const FirstReadableAppearance: Story = {
+  args: { scenario: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByRole('link', { name: 'Autumn work' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(appearanceWorkB),
+    );
+    await expect(page.queryByText(m.character_relationships_empty())).toBeNull();
+    await expect(page.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+  },
+};
 export const SameTitleDifferentSeasons: Story = {
   args: { scenario: 'seasons' },
 };
