@@ -12,7 +12,10 @@ for the publication destination.
 The [general reader](subject-discussion-read.ts) requests one native [community window](../../../../../services/kernel/src/content/discussions-contract.md#subject-community-feed).
 Publication order keeps the mixed feed. Choosing recent activity on Discussion selects discussion openings only.
 Questions always uses the separate question selection. Changing order starts a fresh feed while retaining the
-directory cursor and publication choice. An empty window with a continuation still offers More.
+directory cursor and publication choice. If an admitted window is empty, replace its address with the next
+one up to three times while visible and online. Finish the feed before moving the directory so one replacement
+retains the other cursor. A direct return to an opening, reply or question keeps its supplied address.
+After three skips offer the next page. Repeated addresses offer a restart of the affected list.
 
 For discussion openings and questions, the reader’s current reply status and latest visible reply replace public
 card activity. A public count or time could include a reply withheld from this reader. Missing evidence leaves

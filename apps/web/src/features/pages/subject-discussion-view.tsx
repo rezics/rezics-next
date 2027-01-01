@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, ListFilter, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
-import { useAdmittedPageTrail } from '../../search/use-admitted-page-trail';
+import { useAdmittedWindow } from '../../search/use-admitted-page-trail';
 import { subjectCompanionHref } from '../../subject/subject-href';
 import { SelectionSearch } from '../../threads/selection-search';
 import { subjectSelectionSearch } from '../../threads/subject-selection-search';
@@ -327,6 +327,45 @@ function RealmPublicationNotice({
   );
 }
 
+type DiscussionPage =
+  | { state: 'ready'; items: readonly unknown[]; next: string | null }
+  | { state: 'expired' | 'unavailable' };
+
+function useDiscussionWindow(
+  window: DiscussionPage | undefined,
+  key: SubjectCommunityCursor,
+  address: string,
+  locale: string,
+  reader: string | null | undefined,
+  isCurrent: (() => boolean) | undefined,
+) {
+  const router = useRouter({ warn: false });
+  const scope = new URL(address, 'https://rezics.invalid');
+  const current = scope.searchParams.get(key) ?? undefined;
+  scope.searchParams.delete('communityCursor');
+  scope.searchParams.delete('realmsCursor');
+  return useAdmittedWindow(
+    JSON.stringify([locale, reader, key, scope.pathname, scope.search]),
+    current,
+    window?.state === 'ready' ? window.next : null,
+    window?.state === 'unavailable' ? 'pending' : window?.state === 'ready' ? 'ready' : 'reset',
+    key === 'communityCursor' ? 'subject-discussions' : 'subject-realms',
+    isCurrent && router && window?.state === 'ready' && !window.items.length
+      ? (target) => {
+          if (!isCurrent()) return;
+          const location = new URL(router.state.location.publicHref, 'https://rezics.invalid');
+          if (location.pathname !== scope.pathname || (location.searchParams.get(key) ?? undefined) !== current) return;
+          location.searchParams.set(key, target);
+          void router.navigate({
+            href: location.pathname + location.search + location.hash,
+            replace: true,
+            resetScroll: false,
+          });
+        }
+      : undefined,
+  );
+}
+
 function DiscussionWindow({
   window,
   locale,
@@ -335,19 +374,19 @@ function DiscussionWindow({
   anchor,
   empty,
   section,
-  reader,
+  navigation,
   children,
   unavailable,
   onRetry,
 }: {
-  window: { state: 'ready'; items: readonly unknown[]; next: string | null } | { state: 'expired' | 'unavailable' };
+  window: DiscussionPage;
   locale: string;
   address: string;
   cursorKey: SubjectCommunityCursor;
   anchor: string;
   empty: string;
   section: string;
-  reader: string | null | undefined;
+  navigation: ReturnType<typeof useDiscussionWindow>;
   children: ReactNode;
   unavailable: string;
   onRetry?: (() => Promise<void>) | undefined;
@@ -356,18 +395,15 @@ function DiscussionWindow({
   const router = useRouter({ warn: false });
   const scope = new URL(address, 'https://rezics.invalid');
   const current = scope.searchParams.get(cursorKey) ?? undefined;
-  // Both windows share the route. Moving in one must keep the other window's admitted positions.
-  scope.searchParams.delete('communityCursor');
-  scope.searchParams.delete('realmsCursor');
-  const trail = useAdmittedPageTrail(
-    JSON.stringify([locale, reader, cursorKey, scope.pathname, scope.search]),
-    current,
-    window.state === 'ready' ? window.next : null,
-    window.state === 'unavailable' ? 'pending' : window.state === 'ready' ? 'ready' : 'reset',
-    cursorKey === 'communityCursor' ? 'subject-discussions' : 'subject-realms',
-  );
-  if (window.state !== 'ready') {
-    const expired = window.state === 'expired';
+  const { trail, pending, cycle } = navigation;
+  if (pending)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {m.candidate_loading({}, options)}
+      </p>
+    );
+  if (window.state !== 'ready' || cycle) {
+    const expired = window.state === 'expired' || cycle;
     return (
       <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
         {expired ? m.subject_discussion_cursor_expired({}, options) : unavailable}
@@ -689,6 +725,19 @@ export function SubjectDiscussionView({
       : undefined;
   const first = realmReadingSelection(origin);
   const comparison = first.node === 'works' && !first.compare ? origin : undefined;
+  // The two lists share one URL. Complete the feed first, then advance the directory.
+  // A concrete opening, reply or question return must be recovered at the supplied address.
+  const anchor = routeHash?.replace(/^#/, '');
+  const follow = !anchor || anchor === feedAnchor || anchor === realmsAnchor ? rowActions?.origin.isCurrent : undefined;
+  const discussionWindow = useDiscussionWindow(feed, 'communityCursor', visitHref, locale, rowActions?.reader, follow);
+  const directoryWindow = useDiscussionWindow(
+    realms,
+    'realmsCursor',
+    visitHref,
+    locale,
+    rowActions?.reader,
+    discussionWindow.pending ? undefined : follow,
+  );
   const comparedClubs = useRef<HTMLElement>(null);
   const section = useRef<HTMLElement>(null);
   const [missingFrom, setMissingFrom] = useState<{ visit: string; question: boolean }>();
@@ -934,7 +983,7 @@ export function SubjectDiscussionView({
                     : m.subject_discussion_empty({}, options)
             }
             section={feedTitle}
-            reader={rowActions?.reader}
+            navigation={discussionWindow}
             unavailable={m.subject_discussion_unavailable({}, options)}
             onRetry={onRetry}
           >
@@ -991,7 +1040,7 @@ export function SubjectDiscussionView({
               anchor={realmsAnchor}
               empty={m.subject_discussion_realms_empty({}, options)}
               section={comparison ? m.rwreading_compare({}, options) : m.subject_discussion_realms({}, options)}
-              reader={rowActions?.reader}
+              navigation={directoryWindow}
               unavailable={m.subject_discussion_realms_unavailable({}, options)}
               onRetry={onRetry}
             >
