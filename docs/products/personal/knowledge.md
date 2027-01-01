@@ -521,13 +521,19 @@ file private. It lists even unselected paths, account and destination IDs,
 fingerprints and available confirmations. Keep your Markdown too.
 Check the notebook. **Create private pages** saves up to 32 pages including
 folders and links. Future readers with access can read them.
-**Review remaining files** rechecks the notebook before another batch.
+If the selection needs another batch, the notebook and saved pages are checked
+automatically. Review the remaining selection before creating more pages.
+**Review remaining files** returns to files you left out. **Check again**
+compares a completed selection with changes in the notebook.
 
 **After an interruption** resume or retry a missing reply before leaving
 the notebook. Leaving discards the retry. To return, open the same folder
 in **Import folder** in that notebook. Choose **Check a transfer record**
 and inspect **Verified pages**. A record from before the reply may help
-locate a matching page. Older records exclude later batches.
+locate a matching page. Older records exclude later batches. The check follows
+up to three groups of 512 outline pages or 128 possible matches each.
+Pause and continue in place. Hidden or offline visits wait before reading
+again. If a read fails, retry at the last checked entry.
 
 Check the outline before duplicating an unconfirmed, moved, edited or
 trashed page. Missing files never delete pages. New files can link to

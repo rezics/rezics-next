@@ -8,7 +8,7 @@ type ReadBatchOptions<T> = {
   more: (result: T) => boolean;
 };
 
-/** Run one bounded continuation. The caller owns the cursor and serializes invocations. */
+/** Callers serialize runs and wait at each inner read, including the first. */
 export async function followReadBatches<T>({ signal, current, limit, step, more }: ReadBatchOptions<T>): Promise<T> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 8) {
     throw new RangeError('limit must be an integer from 1 through 8');
@@ -25,9 +25,6 @@ export async function followReadBatches<T>({ signal, current, limit, step, more 
   assertActive();
   try {
     for (let count = 1; ; count++) {
-      await nextVisibleRead(signal);
-      assertActive();
-
       const result = await step(signal);
       assertActive();
       if (count === limit) return result;
@@ -41,4 +38,19 @@ export async function followReadBatches<T>({ signal, current, limit, step, more 
     assertActive();
     throw error;
   }
+}
+
+/** A pause can interrupt the visibility wait without terminating the scanner. */
+export async function waitForReadWindow(scope: AbortSignal, pause: AbortSignal) {
+  scope.throwIfAborted();
+  if (pause.aborted) return false;
+  const signal = AbortSignal.any([scope, pause]);
+  try {
+    await nextVisibleRead(signal);
+  } catch (error) {
+    scope.throwIfAborted();
+    if (!pause.aborted || error !== signal.reason) throw error;
+  }
+  scope.throwIfAborted();
+  return !pause.aborted;
 }

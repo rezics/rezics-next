@@ -17,14 +17,16 @@ export function RecordDownload({
   record,
   transfer,
   failed,
+  compact = false,
 }: {
+  compact?: boolean;
   record: FolderRecord;
   transfer: FolderTransfer | undefined;
   failed: () => void;
 }) {
   return (
     <div className="space-y-1">
-      <p className="text-muted-foreground">{m.knowledge_folder_record_hint()}</p>
+      {!compact && <p className="text-muted-foreground">{m.knowledge_folder_record_hint()}</p>}
       <Button
         className={knowledgeControl}
         variant="outline"

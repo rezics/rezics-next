@@ -71,14 +71,14 @@ mock.module('../src/knowledge/private-server', () => ({
   },
 }));
 const { folderFingerprint } = await import('../src/knowledge/folder-record');
-const { recoverFolder, readFolderOriginal } = await import('../src/knowledge/folder-recovery');
+const { checkFolderPages, recoverFolder, readFolderOriginal } = await import('../src/knowledge/folder-recovery');
 const { fingerprint } = (await folderFingerprint(body))!;
-function check(at?: number, local = source) {
+function check(at?: number, local = source, window?: { scope: AbortSignal; pause: AbortSignal }) {
   const record: FolderRecord = {
     format: 'rezics-folder-1', viewer: expected.viewer, notebookId, subjectId, files: [path],
     pages: [{ path, fingerprint, ...(at ? { receipt: receipt(at) } : {}) }],
   };
-  return recoverFolder(record, local, expected, () => book.current, () => {});
+  return recoverFolder(record, local, expected, () => book.current, () => {}, undefined, window);
 }
 
 test('a receipt needs its exact parent edge but no later siblings', async () => {
@@ -112,12 +112,15 @@ test('after 512 windows the last receipt and its comparison both use the exact l
   expect(book.windows).toEqual([0, 10240, 0]);
 });
 
-test('one unconfirmed title can require a 129th probe inside an already read page', async () => {
+test('a paused check resumes across 128 namesakes without asking again inside the same page', async () => {
   book.matches.add(129);
-  const scan = check();
-  expect(await scan.next()).toEqual({ done: false, value: { examined: 128, interrupted: false } });
-  expect(book.probes).toHaveLength(128);
-  const final = await scan.next();
+  const window = { scope: new AbortController().signal, pause: AbortSignal.abort() };
+  const scan = check(undefined, source, window);
+  const run = () => checkFolderPages(scan, window, () => book.current);
+  expect(await run()).toEqual({ done: false, value: { examined: 0, interrupted: false } });
+  expect(book.windows).toHaveLength(0);
+  window.pause = new AbortController().signal;
+  const final = await run();
   expect(final.done && final.value.verified.get(path)).toEqual(receipt(129));
   expect(book.probes).toEqual(Array.from({ length: 129 }, (_, index) => index + 1));
 });
@@ -128,8 +131,11 @@ test.each(['duplicate', 'edit', 'structure', 'sharing', 'retirement'])(
     book.total = 2;
     book.matches.add(1);
     book.interrupt = 2;
-    const scan = check();
-    expect(await scan.next()).toEqual({ done: false, value: { examined: 1, interrupted: true } });
+    const window = { scope: new AbortController().signal, pause: new AbortController().signal };
+    const scan = check(undefined, source, window);
+    expect(await checkFolderPages(scan, window, () => book.current)).toEqual({
+      done: false, value: { examined: 1, interrupted: true },
+    });
     book.interrupt = 0;
     if (change === 'duplicate') book.matches.add(2);
     if (change === 'edit') book.edited = 1;

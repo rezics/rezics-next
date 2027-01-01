@@ -1,3 +1,4 @@
+import { followReadBatches, waitForReadWindow } from '../search/read-batches';
 import { getLocale } from '../paraglide/runtime.js';
 import { rememberCursor, seenCursor, type CursorHistory } from '../search/visited-pages';
 import type { FolderStep } from './folder-plan';
@@ -130,7 +131,18 @@ async function checkDestination(
   return target;
 }
 
+export type FolderReadWindow = { scope: AbortSignal; pause: AbortSignal };
 export type FolderCheck = AsyncGenerator<{ examined: number; interrupted: boolean }, FolderRecovery>;
+
+export function checkFolderPages(scan: FolderCheck, window: FolderReadWindow, current: () => boolean) {
+  return followReadBatches({
+    current,
+    signal: window.scope,
+    limit: 3,
+    step: () => scan.next(),
+    more: (step) => !step.done && !step.value.interrupted && !window.pause.aborted,
+  });
+}
 
 // Suspend in place, even in the middle of a page. Only the completed check can supply a destination.
 export async function* recoverFolder(
@@ -140,9 +152,19 @@ export async function* recoverFolder(
   current: () => boolean,
   progress: (count: number) => void,
   inspect?: { path: string; recovery: FolderRecovery },
+  window?: FolderReadWindow,
 ): FolderCheck {
   const { notebookId } = record;
   const headers = { 'X-CSRF-Token': expected.csrfToken };
+  let examined = 0;
+  async function* wait() {
+    if (!window) return;
+    while (!(await waitForReadWindow(window.scope, window.pause)) || window.pause.aborted) {
+      if (!current()) throw new Error();
+      yield { examined, interrupted: false };
+    }
+  }
+  if (window) yield* wait();
   const destination = await checkDestination(record, expected, current, inspect?.recovery.destination);
   const { structureRevisionId } = destination;
   const verified = new Map<string, KnowledgeDocumentReceipt>();
@@ -154,13 +176,13 @@ export async function* recoverFolder(
   let original: FolderOriginal | undefined;
   let reads = 0;
   let probes = 0;
-  let examined = 0;
   let retained = 0;
 
   async function* pause(interrupted = false) {
     if (inspect || !current()) throw new Error();
     retained = verified.size;
     yield { examined, interrupted };
+    if (window) yield* wait();
     await checkDestination(record, expected, current, destination);
     reads = probes = 0;
   }
@@ -168,7 +190,9 @@ export async function* recoverFolder(
   async function* read<T extends { state: string }>(request: () => Promise<T>, kind?: 'outline' | 'probe') {
     for (;;) {
       if ((kind === 'outline' && reads === 512) || (kind === 'probe' && probes === 128)) yield* pause();
+      if (window && !(await waitForReadWindow(window.scope, window.pause))) yield* pause();
       if (!current()) throw new Error();
+      if (window?.pause.aborted) continue;
       if (kind === 'outline') reads++;
       if (kind === 'probe') probes++;
       const result = await request().catch(() => null);

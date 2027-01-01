@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Archive, FolderInput } from 'lucide-react';
@@ -10,10 +11,12 @@ import { folderDestination, FolderTransfer, type FolderDestination, type ImportS
 import { prepareFolderRecord, readFolderRecord, withReceipts, type FolderRecord } from './folder-record';
 import { FolderComparison } from './folder-comparison';
 import {
+  checkFolderPages,
   currentFolderTargets,
   recoverFolder,
   SharedFolder,
   type FolderCheck,
+  type FolderReadWindow,
   type FolderRecovery,
 } from './folder-recovery';
 import { RecordPicker, RecordDownload, RecoverySummary } from './folder-return';
@@ -29,7 +32,7 @@ type Props = {
   refresh: () => void;
 };
 
-type Check = { scan: FolderCheck; source: FolderSource; keepSelection: boolean };
+type Check = { scan: FolderCheck; window: FolderReadWindow; source: FolderSource; keepSelection: boolean };
 
 export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribeRetirement, refresh, locale }: Props) {
   const [open, setOpen] = useState(false);
@@ -38,6 +41,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
   const [comparison, compare] = useState<{ path: string; trigger: HTMLButtonElement }>();
   const [record, setRecord] = useState<FolderRecord>();
   const [checking, setChecking] = useState('');
+  const [scanning, setScanning] = useState<AbortController>();
   const [paused, setPaused] = useState<Check & { examined: number; interrupted: boolean }>();
   const [blocked, setBlocked] = useState(false);
   const [selected, select] = useState(new Set<string>());
@@ -94,7 +98,9 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
     return () => window.removeEventListener('beforeunload', warn);
   }, [active]);
   useLayoutEffect(() => {
-    if (!open || (!source && !error)) return;
+    if (!open || loading || (!source && !error)) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused !== start.current && !focused.matches(':disabled')) return;
     start.current?.focus({ preventScroll: true });
     start.current?.scrollIntoView({ block: 'start' });
   }, [source, destination, open, error, transfer, active, recovery, loading]);
@@ -106,6 +112,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
     setRecord(undefined);
     setRecovery(undefined);
     setChecking('');
+    setScanning(undefined);
     setPaused(undefined);
     setBlocked(false);
     select(new Set());
@@ -149,6 +156,12 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
     }
   }
 
+  // A completed batch can verify the remainder of the same selection. Never create the next batch here.
+  const remaining = !!(open && transfer && record && status === 'done' && later > 0);
+  useVisibleRead(transfer, remaining ? 0 : null, () => {
+    if (transfer && record) void check(withReceipts(record, transfer.saved));
+  });
+
   async function check(input?: File | FolderRecord) {
     if (!current() || !source || loading) return;
     const reader = input ? new AbortController() : job.current;
@@ -156,6 +169,8 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
     if (input) job.current?.abort();
     job.current = reader;
     const live = () => !reader.signal.aborted && current();
+    const pause = new AbortController();
+    setScanning(pause);
     setPaused(undefined);
     setLoading(true);
     setError('');
@@ -166,13 +181,24 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
         const index = input instanceof File ? await readFolderRecord(input, viewer, notebookId) : input;
         if (!live()) return;
         const updated = returningFolder(source, index.files);
-        const scan = recoverFolder(index, updated, { viewer, csrfToken }, live, (count) => {
-          if (live()) setChecking(m.knowledge_folder_progress_check({ count, total: index.pages.length }));
-        });
-        attempt = { scan, source: updated, keepSelection: !(input instanceof File) };
+        const window = { scope: reader.signal, pause: pause.signal };
+        const scan = recoverFolder(
+          index,
+          updated,
+          { viewer, csrfToken },
+          live,
+          (count) => {
+            if (live()) setChecking(m.knowledge_folder_progress_check({ count, total: index.pages.length }));
+          },
+          undefined,
+          window,
+        );
+        attempt = { scan, window, source: updated, keepSelection: !(input instanceof File) };
       }
       if (!attempt) throw new Error();
-      const step = await attempt.scan.next();
+      const { scan, window } = attempt;
+      window.pause = pause.signal;
+      const step = await checkFolderPages(scan, window, live);
       if (!live()) return;
       if (!step.done) {
         setPaused({ ...attempt, ...step.value });
@@ -191,12 +217,15 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
       if (transfer) refresh();
     } catch (e) {
       if (live()) {
-        if (!transfer) setRecovery(undefined);
-        if (!transfer) select(new Set());
+        if (!transfer && input instanceof File) {
+          setRecovery(undefined);
+          select(new Set());
+        }
         setError(e instanceof SharedFolder ? m.knowledge_folder_shared() : m.knowledge_folder_invalid());
       }
     } finally {
       if (live()) {
+        setScanning(undefined);
         setLoading(false);
         setChecking('');
       }
@@ -230,8 +259,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
           )))
       ) {
         if (reader.signal.aborted || !current()) return;
-        setBlocked(true);
-        setError(m.knowledge_folder_invalid());
+        void check(recovery.record);
         return;
       }
       const next = await prepareFolderRecord(target, viewer, source, steps, recovery?.record);
@@ -262,6 +290,10 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
 
   if (retired) return null;
 
+  const allSaved =
+    status === 'done' &&
+    later === 0 &&
+    source?.notes.every(({ path }) => transfer?.saved.has(path) || recovery?.verified.has(path));
   const label = m.knowledge_folder_open();
   return (
     <>
@@ -291,6 +323,11 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
             className="min-w-0 scroll-mt-20 space-y-3 text-sm outline-none [overflow-wrap:anywhere]"
           >
             {error && <p role="alert">{error}</p>}
+            {scanning && (
+              <Button className={knowledgeControl} variant="outline" onClick={() => scanning.abort()}>
+                {m.knowledge_folder_pause()}
+              </Button>
+            )}
             {paused && (
               <div className="space-y-2">
                 <p role="status">{m.knowledge_folder_scan({ count: paused.examined })}</p>
@@ -347,8 +384,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                 back={(choice) => {
                   compare(undefined);
                   if (choice === 'recheck') {
-                    setBlocked(true);
-                    setError(m.knowledge_folder_invalid());
+                    void check(recovery.record);
                     return;
                   }
                   if (choice === 'copy') select(new Set([...selected, comparison.path]));
@@ -364,11 +400,13 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
             )}
             {source && !destination && (
               <div hidden={!!comparison} className="space-y-3">
-                {!!source.notes.length && <p>{m.knowledge_page_import_literal()}</p>}
+                {!!source.notes.length && !recovery && <p>{m.knowledge_page_import_literal()}</p>}
                 {loading && <p role="status">{checking || m.knowledge_restore_preparing()}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <RecordPicker disabled={loading} load={(file) => void check(file)} />
-                  {recovery && (
+                  {!scanning && !paused && (!recovery || blocked) && (
+                    <RecordPicker disabled={loading} load={(file) => void check(file)} />
+                  )}
+                  {recovery && blocked && !paused && !loading && (
                     <Button
                       variant="ghost"
                       className={knowledgeControl}
@@ -379,7 +417,17 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                     </Button>
                   )}
                 </div>
-                {recovery && !blocked && <RecoverySummary recovery={recovery} />}
+                {recovery && !blocked && (
+                  <>
+                    <RecoverySummary recovery={recovery} />
+                    <RecordDownload
+                      compact
+                      record={recovery.record}
+                      transfer={undefined}
+                      failed={() => setError(m.knowledge_restore_unavailable())}
+                    />
+                  </>
+                )}
                 <fieldset hidden={blocked && !!recovery} disabled={loading || blocked} className="min-w-0 space-y-2">
                   <FolderReview
                     source={source}
@@ -393,13 +441,11 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                 </fieldset>
                 <footer className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border bg-popover pt-2 shadow-[0_24px_0_var(--popover)]">
                   {later > 0 && <p className="w-full">{m.knowledge_folder_large({ count: steps.length, later })}</p>}
-                  <Button
-                    className={knowledgeControl}
-                    disabled={loading || !steps.length || blocked}
-                    onClick={() => void review()}
-                  >
-                    {m.knowledge_folder_review({ count: selected.size })}
-                  </Button>
+                  {!!steps.length && !blocked && (
+                    <Button className={knowledgeControl} disabled={loading} onClick={() => void review()}>
+                      {m.knowledge_folder_review({ count: selected.size })}
+                    </Button>
+                  )}
                   <Button className={knowledgeControl} variant="ghost" onClick={clear}>
                     {m.notes_import_clear()}
                   </Button>
@@ -468,13 +514,14 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                     {m.knowledge_folder_end()}
                   </Button>
                 )}
-                {record && transfer && !active && !paused && (
+                {record && transfer && !active && !paused && (!remaining || error) && (
                   <Button
                     disabled={loading}
                     className={knowledgeControl}
+                    variant={allSaved ? 'ghost' : 'default'}
                     onClick={() => void check(withReceipts(record, transfer.saved))}
                   >
-                    {m.knowledge_folder_next()}
+                    {allSaved ? m.knowledge_folder_recheck() : m.knowledge_folder_next()}
                   </Button>
                 )}
                 <PlannedPages steps={steps} transfer={transfer} status={status} />
