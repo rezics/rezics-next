@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import { formatSize } from './file-size';
 import type { Instance, OpenSourceDownload } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -63,6 +64,7 @@ export function GameDownloads({
   const [selected, select] = useState<OpenSourceDownload>();
   const returnFocus = useRef<HTMLButtonElement>(null);
   const online = useConnection();
+  const t = useGameText();
   const offlineMode = useOfflineMode();
   const next = read.data?.nextCursor;
   if (empty && !selected) return null;
@@ -70,24 +72,45 @@ export function GameDownloads({
   return (
     <>
       {!empty && (
-        <section className="grid min-w-0 gap-2" aria-label="Paused game downloads">
+        <section
+          className="grid min-w-0 gap-2"
+          aria-label={t('Paused game downloads', '已暂停的游戏下载', '已暫停的遊戲下載')}
+        >
           <div className="section-heading">
-            <h2>Paused game downloads</h2>
+            <h2>{t('Paused game downloads', '已暂停的游戏下载', '已暫停的遊戲下載')}</h2>
             <Button size="sm" variant="outline" disabled={read.pending} onClick={read.reload}>
-              Refresh
+              {t('Refresh', '刷新', '重新整理')}
             </Button>
           </div>
-          {read.pending && <Pending>Checking saved downloads…</Pending>}
+          {read.pending && (
+            <Pending>{t('Checking saved downloads…', '正在检查已保存的下载…', '正在檢查已儲存的下載…')}</Pending>
+          )}
           <Failure error={read.error} retry={read.reload} />
-          {!read.pending && !read.error && !items.length && <p className="muted">No saved files on this page.</p>}
+          {!read.pending && !read.error && !items.length && (
+            <p className="muted">
+              {t('No saved files on this page.', '本页没有已保存的文件。', '本頁沒有已儲存的檔案。')}
+            </p>
+          )}
           {!!items.length && (
             <>
               <p className="muted">
                 {!online
-                  ? 'Connect to resume. You can discard saved files offline.'
+                  ? t(
+                      'Connect to resume. You can discard saved files offline.',
+                      '联网后可继续下载。离线时仍可丢弃已下载的文件。',
+                      '連線後可繼續下載。離線時仍可捨棄已下載的檔案。',
+                    )
                   : offlineMode
-                    ? 'Resuming contacts REZICS. Library stays in offline mode.'
-                    : 'Review the release online before resuming.'}
+                    ? t(
+                        'Resuming contacts REZICS. Library stays in offline mode.',
+                        '继续下载将连接 REZICS，游戏库仍处于离线模式。',
+                        '繼續下載將連線至 REZICS，遊戲庫仍處於離線模式。',
+                      )
+                    : t(
+                        'Review the release online before resuming.',
+                        '继续下载前请在线核对版本。',
+                        '繼續下載前請連線核對版本。',
+                      )}
               </p>
               <ul className="grid min-w-0 divide-y">
                 {items.map((download) => {
@@ -96,8 +119,12 @@ export function GameDownloads({
                   const target = [title, version, openSourceTarget(artifact), reference].join(' · ');
                   const saved =
                     bytes === artifact.size
-                      ? formatSize(bytes) + ' saved · Awaiting verification'
-                      : formatSize(bytes) + ' of ' + formatSize(artifact.size) + ' saved';
+                      ? formatSize(bytes) +
+                        t(' saved · Awaiting verification', ' 已保存 · 等待验证', ' 已儲存 · 等待驗證')
+                      : formatSize(bytes) +
+                        t(' of ', ' / ', ' / ') +
+                        formatSize(artifact.size) +
+                        t(' saved', ' 已保存', ' 已儲存');
                   return (
                     <li className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 py-3" key={key}>
                       <div className="grid min-w-0 flex-[1_1_16rem] gap-1 text-sm wrap-anywhere">
@@ -107,7 +134,11 @@ export function GameDownloads({
                         <span className="muted">
                           {version} · {openSourceTarget(artifact)} · <bdi>{reference}</bdi>
                         </span>
-                        {repairInstanceId && <span className="muted">Repair installation · {repairInstanceId}</span>}
+                        {repairInstanceId && (
+                          <span className="muted">
+                            {t('Repair installation ·', '修复安装 ·', '修復安裝 ·')} {repairInstanceId}
+                          </span>
+                        )}
                         <Progress value={bytes} max={artifact.size} aria-label={target} aria-valuetext={saved}>
                           <span className="text-xs tabular-nums">{saved}</span>
                         </Progress>
@@ -115,11 +146,15 @@ export function GameDownloads({
                       <div className="actions">
                         {repairInstanceId ? (
                           <ConfirmAction
-                            label="Resume repair"
-                            triggerProps={{ 'aria-label': 'Resume repair for ' + target }}
+                            label={t('Resume repair', '继续修复', '繼續修復')}
+                            triggerProps={{ 'aria-label': t('Resume repair for ', '继续修复 ', '繼續修復 ') + target }}
                             disabled={!online || read.pending}
-                            title={'Resume repair for ' + target + '?'}
-                            description={`Library checks installation ${repairInstanceId} again. If the server cannot resume, the entire file downloads again.`}
+                            title={t('Resume repair for ', '继续修复 ', '繼續修復 ') + target + '?'}
+                            description={t(
+                              `Library checks installation ${repairInstanceId} again. If the server cannot resume, the entire file downloads again.`,
+                              `将重新检查安装 ${repairInstanceId}。如果服务器不支持续传，将重新下载整个文件。`,
+                              `將重新檢查安裝 ${repairInstanceId}。如果伺服器不支援續傳，將重新下載整個檔案。`,
+                            )}
                             confirm={async () => {
                               const attempt = api.repairOpenSourceGame(repairInstanceId);
                               restoreTaskFocus();
@@ -132,21 +167,29 @@ export function GameDownloads({
                             ref={selected?.key === key ? returnFocus : undefined}
                             size="sm"
                             aria-haspopup="dialog"
-                            aria-label={'Resume ' + target}
+                            aria-label={t('Resume ', '继续下载 ', '繼續下載 ') + target}
                             disabled={!online || read.pending}
                             onClick={() => select(download)}
                           >
-                            Resume
+                            {t('Resume', '继续下载', '繼續下載')}
                           </Button>
                         )}
                         <ConfirmAction
-                          label="Discard"
-                          triggerProps={{ 'aria-label': 'Discard ' + target }}
-                          title={'Discard the saved download for ' + target + '?'}
+                          label={t('Discard', '丢弃', '捨棄')}
+                          triggerProps={{ 'aria-label': t('Discard ', '丢弃 ', '捨棄 ') + target }}
+                          title={
+                            t('Discard the saved download for ', '丢弃已保存的下载 ', '捨棄已儲存的下載 ') +
+                            target +
+                            '?'
+                          }
                           description={
-                            'This removes ' +
+                            t('This removes ', '将从此设备移除 ', '將從這部裝置移除 ') +
                             formatSize(bytes) +
-                            ' from this device. Installed games and saves stay in place.'
+                            t(
+                              ' from this device. Installed games and saves stay in place.',
+                              '。保留已安装的游戏和存档。',
+                              '。保留已安裝的遊戲和存檔。',
+                            )
                           }
                           destructive
                           disabled={read.pending}

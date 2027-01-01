@@ -68,6 +68,7 @@ import { GamePicker } from './library/unified';
 import { activeGameLabel, launchGame } from './library/shelf/game-launch';
 import { DropdownMenuItem } from '@rezics/ui/shadcn/dropdown-menu';
 import { ToolDetail, ToolDialogs, useCreativeTools } from '../plugins/creative-tools';
+import { LibraryLanguage, LanguageMenu } from './library-language';
 import { GameStorage } from './game-storage';
 import { useGameText } from './game-text';
 import { ArchivedInstances } from './archived-instances';
@@ -146,6 +147,7 @@ type View =
   | { type: 'create'; kind: string; destination?: string };
 
 function LibraryDesktop({ account }: { account: ReactNode }) {
+  const t = useGameText();
   const api = window.library;
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
@@ -233,9 +235,9 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
   const gamesOnly = active.rule === 'games' && !hasTools && !memberships.length;
   const workspaceTitle =
     active.id === 'all' && active.name === 'All'
-      ? 'All items'
+      ? t('All items', '全部项目', '所有項目')
       : gamesOnly && active.name === 'Games' && !active.excluded.length
-        ? 'All games'
+        ? t('All games', '全部游戏', '所有遊戲')
         : active.name;
   function entryActions(key: WorkspaceKey, name: string, detail?: string, kind?: LibraryResourceKind) {
     const pinned = active.pins.includes(key);
@@ -558,7 +560,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
         <Button
           className="rail-toggle"
           variant="ghost"
-          aria-label="Library sidebar"
+          aria-label={t('Library sidebar', '游戏库侧栏', '遊戲庫側邊欄')}
           aria-controls="library-rail"
           aria-expanded={railOpen}
           onClick={() => setRailOpen(!railOpen)}
@@ -581,7 +583,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             onClick={resetWorkspace}
           >
             <LibraryBig aria-hidden="true" />
-            Library
+            {t('Library', '游戏库', '遊戲庫')}
           </Button>
           {hasGames && (
             <Button
@@ -590,13 +592,13 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
               onClick={openCollections}
             >
               <Layers3 aria-hidden="true" />
-              Collections
+              {t('Collections', '收藏集', '收藏集')}
             </Button>
           )}
           {(hasGames || view.type === 'servers') && (
             <Button variant="ghost" aria-current={view.type === 'servers' ? 'page' : undefined} onClick={openServers}>
               <Server aria-hidden="true" />
-              Servers
+              {t('Servers', '服务器', '伺服器')}
             </Button>
           )}
           {(active.showExtensions || extensions) && (
@@ -606,41 +608,54 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
               onClick={() => setView({ type: 'extensions' })}
             >
               <Puzzle aria-hidden="true" />
-              Extensions
+              {t('Extensions', '扩展', '擴充功能')}
             </Button>
           )}
         </nav>
         <div className="top-utilities">
           <Button
             variant="ghost"
-            aria-label="Command palette"
-            title="Command palette (Ctrl+Shift+P)"
+            aria-label={t('Command palette', '命令面板', '命令面板')}
+            title={t('Command palette (Ctrl+Shift+P)', '命令面板 (Ctrl+Shift+P)', '命令面板 (Ctrl+Shift+P)')}
             aria-keyshortcuts="Control+Shift+P Meta+Shift+P"
             onClick={() => setPaletteOpen(true)}
           >
             <Search aria-hidden="true" />
           </Button>
           {!offline && (
-            <Button variant="ghost" aria-label="REZICS online" title="REZICS online" onClick={openOnline}>
+            <Button
+              variant="ghost"
+              aria-label={t('REZICS online', 'REZICS 在线', 'REZICS 線上')}
+              title={t('REZICS online', 'REZICS 在线', 'REZICS 線上')}
+              onClick={openOnline}
+            >
               <ExternalLink />
-              <span>REZICS online</span>
+              <span>{t('REZICS online', 'REZICS 在线', 'REZICS 線上')}</span>
             </Button>
           )}
           <Button
             variant="ghost"
-            aria-label="Task Hub"
-            title={attention ? 'Task Hub · Tasks need attention' : 'Task Hub · Downloads, backups and sync'}
+            aria-label={t('Task Hub', '任务中心', '工作中心')}
+            title={
+              attention
+                ? t('Task Hub · Tasks need attention', '任务中心 · 有任务需要处理', '工作中心 · 有工作需要處理')
+                : t(
+                    'Task Hub · Downloads, backups and sync',
+                    '任务中心 · 下载、备份与同步',
+                    '工作中心 · 下載、備份與同步',
+                  )
+            }
             aria-current={view.type === 'downloads' ? 'page' : undefined}
             onClick={openTasks}
           >
             <Download aria-hidden="true" />
             {runningTasks > 0 && <span>{runningTasks}</span>}
-            {attention && <span aria-label="Tasks need attention">!</span>}
+            {attention && <span aria-label={t('Tasks need attention', '有任务需要处理', '有工作需要處理')}>!</span>}
           </Button>
           <Button
             variant="ghost"
-            aria-label="Settings"
-            title="Settings"
+            aria-label={t('Settings', '设置', '設定')}
+            title={t('Settings', '设置', '設定')}
             aria-current={view.type === 'settings' ? 'page' : undefined}
             onClick={() => setView({ type: 'settings' })}
           >
@@ -852,9 +867,12 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
           <CollectionPage library={library} />
         ) : view.type === 'downloads' ? (
           <>
-            <h1 id="task-hub-heading" tabIndex={-1}>
-              Task Hub
-            </h1>
+            <div className="section-heading">
+              <h1 id="task-hub-heading" tabIndex={-1}>
+                {t('Task Hub', '任务中心', '工作中心')}
+              </h1>
+              <LanguageMenu />
+            </div>
             <DownloadsSurface api={api} manage={(provider) => manageView(provider, view, 'Task Hub')}>
               <MinecraftPreparationActivity
                 api={api}
@@ -878,11 +896,12 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
           </>
         ) : view.type === 'settings' ? (
           <>
-            <h1>Settings</h1>
+            <h1>{t('Settings', '设置', '設定')}</h1>
             <div className="stack">
               <Button variant="outline" className="self-start" onClick={workspaces.manage}>
                 <PanelsTopLeft /> Manage workspaces
               </Button>
+              <LanguageMenu />
               <AppearanceSettings />
               {offline && accountId && (
                 <CloudWorkspace
@@ -983,7 +1002,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             )}
             <OnlineSurface api={api} manage={(provider) => manageView(provider, view, 'REZICS online')}>
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
-                Open-source games
+                {t('Open-source games', '开源游戏', '開源遊戲')}
               </Button>
               <p className="muted">Your browser can use a different account from REZICS Library.</p>
               <Button
@@ -1153,28 +1172,46 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
                 tools.choose();
               }),
           },
-          { id: 'collections', title: 'Collections', open: openCollections },
+          { id: 'collections', title: t('Collections', '收藏集', '收藏集'), open: openCollections },
           {
             id: 'servers',
-            title: 'Servers',
+            title: t('Servers', '服务器', '伺服器'),
             keywords: 'Minecraft multiplayer saved recent browser',
             open: openServers,
           },
-          { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
+          {
+            id: 'create',
+            title: t('Add a game', '添加游戏', '新增遊戲'),
+            keywords: 'import local',
+            open: () => openCreate('local'),
+          },
           {
             id: 'support',
-            title: 'Game support',
+            title: t('Game support', '游戏支持', '遊戲支援'),
             keywords: 'minecraft java visual novels providers',
             open: () => support(game?.id),
           },
-          { id: 'extensions', title: 'Extensions', keywords: 'plugins', open: () => setView({ type: 'extensions' }) },
-          { id: 'downloads', title: 'Task Hub · Downloads and backups', open: openTasks },
-          { id: 'settings', title: 'Settings', open: () => setView({ type: 'settings' }) },
-          { id: 'archive', title: 'Archived instances', open: openArchive },
+          {
+            id: 'extensions',
+            title: t('Extensions', '扩展', '擴充功能'),
+            keywords: 'plugins',
+            open: () => setView({ type: 'extensions' }),
+          },
+          {
+            id: 'downloads',
+            title: t('Task Hub · Downloads and backups', '任务中心 · 下载与备份', '工作中心 · 下載與備份'),
+            open: openTasks,
+          },
+          { id: 'settings', title: t('Settings', '设置', '設定'), open: () => setView({ type: 'settings' }) },
+          { id: 'archive', title: t('Archived instances', '归档实例', '封存的執行個體'), open: openArchive },
           ...(!offline
             ? [
-                { id: 'online', title: 'REZICS online', open: openOnline },
-                { id: 'open-source', title: 'Open-source games', open: () => setView({ type: 'open-source' }) },
+                { id: 'online', title: t('REZICS online', 'REZICS 在线', 'REZICS 線上'), open: openOnline },
+                {
+                  id: 'open-source',
+                  title: t('Open-source games', '开源游戏', '開源遊戲'),
+                  open: () => setView({ type: 'open-source' }),
+                },
               ]
             : []),
         ]}
@@ -1424,7 +1461,7 @@ function GameWorkspace({
           {origin
             ? origin === 'picker'
               ? 'Back to results'
-              : 'Back to Library'
+              : t('Back to Library', '返回游戏库', '返回遊戲庫')
             : library.current && library.visible.some((item) => item.id === instance.id)
               ? library.current.title
               : workspaceTitle}
@@ -1433,7 +1470,7 @@ function GameWorkspace({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Favorite game"
+            aria-label={t('Favorite game', '收藏游戏', '收藏遊戲')}
             aria-pressed={library.index.favorites.has(instance.id)}
             disabled={library.locked}
             onClick={() => library.membership('favorites', instance, !library.index.favorites.has(instance.id))}
@@ -1441,7 +1478,13 @@ function GameWorkspace({
             <Heart fill={library.index.favorites.has(instance.id) ? 'currentColor' : 'none'} />
           </Button>
           {workspaceAction}
-          <Button size="icon-sm" variant="ghost" aria-label="Game support" title="Game support" onClick={support}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('Game support', '游戏支持', '遊戲支援')}
+            title={t('Game support', '游戏支持', '遊戲支援')}
+            onClick={support}
+          >
             <Puzzle />
           </Button>
           {openCloud && (
@@ -1485,8 +1528,8 @@ function GameWorkspace({
             )
           )}
           <Button
-            title="Collections and cover"
-            aria-label="Collections and cover"
+            title={t('Collections and cover', '收藏集和封面', '收藏集和封面')}
+            aria-label={t('Collections and cover', '收藏集和封面', '收藏集和封面')}
             className="max-md:size-11 max-md:p-0"
             variant="outline"
             size="sm"
@@ -1505,7 +1548,7 @@ function GameWorkspace({
           <h1>{instance.name}</h1>
           <div className="game-subtitle">
             <GameIcon instance={instance} />
-            <MetaLine className="muted" items={installationMetadata(instance, edition)} />
+            <MetaLine className="muted" items={installationMetadata(instance, edition, t)} />
             {!offline && instance.subjectId && (
               <Button
                 variant="link"
@@ -1513,7 +1556,7 @@ function GameWorkspace({
                 disabled={subjectAction.pending}
                 onClick={() => void subjectAction.run(() => api.openGameInfo(instance.id))}
               >
-                View on REZICS <ExternalLink aria-hidden="true" />
+                {t('View on REZICS', '在 REZICS 中查看', '在 REZICS 中檢視')} <ExternalLink aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -1527,7 +1570,7 @@ function GameWorkspace({
         <div className="actions max-w-full">
           {!offline && instance.openSource && (
             <Button variant="outline" onClick={openCatalogue}>
-              View release in catalogue
+              {t('View release in catalogue', '在目录中查看版本', '在目錄中檢視版本')}
             </Button>
           )}
           {instance.openSource && (
@@ -1545,7 +1588,7 @@ function GameWorkspace({
                 });
               }}
             >
-              <Wrench aria-hidden="true" data-icon="inline-start" /> Repair game
+              <Wrench aria-hidden="true" data-icon="inline-start" /> {t('Repair game', '修复游戏', '修復遊戲')}
             </Button>
           )}
           {canLaunch && !session && localGame && !instance.modProfile && (
@@ -1598,7 +1641,7 @@ function GameWorkspace({
               }
             >
               <Play aria-hidden="true" data-icon="inline-start" />
-              {activeSession ? activeGameLabel(activeSession) : (setup?.playLabel ?? 'Play')}
+              {activeSession ? activeGameLabel(activeSession) : (setup?.playLabel ?? t('Play', '开始游戏', '開始遊戲'))}
             </Button>
           )}
           {activeSession && !activeSession.lifetime && (
@@ -1699,21 +1742,23 @@ function GameWorkspace({
 export function LibraryApp({ development }: { development: boolean }) {
   const handoff = useRef(false);
   return (
-    <CSPProvider disableStyleElements>
-      {window.library ? (
-        <LoadingFeedbackProvider label="Loading">
-          <AppearanceProvider>
-            <Toaster />
-            <InstallHandoff.Provider value={handoff}>
-              <LibraryMode api={window.library} device={window.library} development={development}>
-                {(account) => <LibraryDesktop account={account} />}
-              </LibraryMode>
-            </InstallHandoff.Provider>
-          </AppearanceProvider>
-        </LoadingFeedbackProvider>
-      ) : (
-        <p role="alert">Open this page in the REZICS Library desktop app.</p>
-      )}
-    </CSPProvider>
+    <LibraryLanguage>
+      <CSPProvider disableStyleElements>
+        {window.library ? (
+          <LoadingFeedbackProvider label="Loading">
+            <AppearanceProvider>
+              <Toaster />
+              <InstallHandoff.Provider value={handoff}>
+                <LibraryMode api={window.library} device={window.library} development={development}>
+                  {(account) => <LibraryDesktop account={account} />}
+                </LibraryMode>
+              </InstallHandoff.Provider>
+            </AppearanceProvider>
+          </LoadingFeedbackProvider>
+        ) : (
+          <p role="alert">Open this page in the REZICS Library desktop app.</p>
+        )}
+      </CSPProvider>
+    </LibraryLanguage>
   );
 }

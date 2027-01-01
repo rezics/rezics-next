@@ -31,6 +31,39 @@ process start does not prove a player reached the title screen. Only [daily aggr
 with at least five consenting accounts per count are visible to approved studio analysts.
 Failed submissions are dropped without delaying launch or saving a local activity queue.
 
+### Choose an installed release
+
+Pass `{"instanceId":"game-id"}` to `installed-game-releases`. The receipt status and compatible replacements
+are independent. Follow `replacements.nextCursor` in `cursor`. Use `set-game-update-channel` with
+`instanceId` and `channel` of `stable`, `preview`, `test` or `pinned` to change suggestions only.
+Use the same review and installation steps for a side-by-side version. Keep the old instance to play it again.
+
+### Move, unlink or uninstall
+
+Read `list-installed` and close the game first. Give `review-game-storage` the selected `instanceId`
+and `action`. For `move`, include an absolute `directory` on the chosen volume. The result shows the
+source, destination where applicable, estimated allocated bytes eligible for release and copy size.
+`uninstall` preserves saves and edited files. `unlink` removes an external registration without deleting
+game files. `cleanup` finishes source cleanup after an interruption. See
+[storage recovery](../../docs/capabilities/launcher/distribution.md#manage-local-storage).
+
+After explicit confirmation, pass the **complete returned object** to `apply-game-storage`. A stale review
+requires another scan. An interrupted terminal request can leave a completed operation. Inspect
+`list-installed` and `list-archived-local-games` before retrying. Restore archived and unlinked entries
+with `restore-archived-local-games`. Use the exact release review and installation for an uninstalled game.
+
+### Control the queue
+
+`game-download-queue` returns the active plan, local window, effective speed limit, transfer tasks and recent
+game outcomes. Call `set-game-transfer-plan` with all five fields. For example,
+`{"limitKiB":8192,"playingKiB":512,"fromHour":22,"untilHour":7,"parallel":1}` schedules one game at a time
+from 22:00 to 07:00 local time with a lower in-game limit. Equal hours allow downloads all day.
+A zero rate adds no limit. Check `persistent` to see whether the plan survives restart.
+
+Use `prioritize-game-download <task-id>` or `pause-game-download <task-id>` on the running host.
+Priority affects queued games only. Pause reports that the request was accepted. Check the queue
+again for the result, then check for retained bytes. See the [Task Hub](../../docs/capabilities/launcher/tasks.md#plan-game-downloads).
+
 ### Resume or discard a download
 
 With the desktop open on this profile, terminal installs and repairs share its task queue. Keep

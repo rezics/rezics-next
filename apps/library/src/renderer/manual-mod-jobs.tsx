@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import type { Instance } from '@rezics/launcher-contract';
 import { usesProfileCollection } from '../plugins/thunderstore/workflow';
@@ -23,6 +24,7 @@ export function ManualModJobs({
   games: Instance[];
   openGame(instance: Instance, panel: string, focusId?: string): void;
 }) {
+  const t = useGameText();
   const [portable, setPortable] = useState(false);
   const [target, setTarget] = useState<Instance>();
   const [offset, setOffset] = useState(0);
@@ -39,19 +41,23 @@ export function ManualModJobs({
     previous.current = job;
   }, [job, read.pending]);
   if (read.error) return <Failure error={read.error} retry={read.reload} />;
-  if (!read.data) return <Pending>Reading mod file collections…</Pending>;
+  if (!read.data)
+    return <Pending>{t('Reading mod file collections…', '正在读取模组文件集…', '正在讀取模組檔案集…')}</Pending>;
   const { entries, total } = read.data;
   const canChoose = games.some((game) => game.kind !== 'visual-novel');
-  if (!job && !canChoose && !total) return empty ? <p className="muted">No tasks yet.</p> : null;
+  if (!job && !canChoose && !total)
+    return empty ? <p className="muted">{t('No tasks yet.', '暂无任务。', '尚無工作。')}</p> : null;
   return (
-    <section className="grid min-w-0 gap-2" aria-label="Mod file collections">
+    <section className="grid min-w-0 gap-2" aria-label={t('Mod file collections', '模组文件集', '模組檔案集')}>
       <div className="section-heading">
         <h2 tabIndex={-1} ref={heading}>
-          Mod file collections
+          {t('Mod file collections', '模组文件集', '模組檔案集')}
         </h2>
         {!job && canChoose && (
           <Button size="sm" variant="outline" onClick={() => setPortable(!portable)}>
-            {portable ? 'Back to collections' : 'Portable mod list'}
+            {portable
+              ? t('Back to collections', '返回文件集', '返回檔案集')
+              : t('Portable mod list', '便携模组清单', '可攜式模組清單')}
           </Button>
         )}
       </div>
@@ -123,7 +129,11 @@ export function ManualModJobs({
         </>
       ) : !total ? (
         <p className="muted">
-          Start from a shared profile or compare a portable mod list to collect files on this device.
+          {t(
+            'Start from a shared profile or compare a portable mod list to collect files on this device.',
+            '从共享配置开始，或对比便携模组清单，在此设备上收集文件。',
+            '從共用設定檔開始，或比對可攜式模組清單，在這部裝置上收集檔案。',
+          )}
         </p>
       ) : (
         <>

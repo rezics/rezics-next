@@ -1,4 +1,5 @@
 import { defaultTransfers } from '../shared/task-hub';
+import { LocaleProvider } from '@rezics/ui/locale';
 import { manualModFixture } from './stories/manual-mods';
 import { voyage } from './stories/game-downloads';
 import { expect, mock, test } from 'bun:test';
@@ -60,7 +61,15 @@ test('live activity beats a stale read and cancelled work keeps its game destina
         />
       );
     }
-    await act(async () => root.render(<Panel />));
+    const renderLanguage = (locale: string) =>
+      act(async () =>
+        root.render(
+          <LocaleProvider locale={locale}>
+            <Panel />
+          </LocaleProvider>,
+        ),
+      );
+    await renderLanguage('en');
     const backup = { id: 'first', instanceId: game.id, kind: 'backup', updatedAt: 10 } as const;
     await act(async () => {
       publish({
@@ -80,6 +89,15 @@ test('live activity beats a stale read and cancelled work keeps its game destina
     });
     expect(text()).toContain('Journey');
     expect(text()).toContain(voyage.title);
+    await renderLanguage('zh-Hans');
+    expect(text()).toContain('已暂停的游戏下载');
+    expect(text()).toContain(voyage.releaseId);
+    await renderLanguage('zh-TW');
+    expect(text()).toContain('已暫停的遊戲下載');
+    expect(text()).toContain(voyage.releaseId);
+    await renderLanguage('en');
+    expect(text()).toContain('7 GiB');
+    expect(text()).toContain(voyage.releaseId);
     expect(listOpenSourceDownloads).toHaveBeenCalledTimes(1);
     saved = false;
     await act(async () =>

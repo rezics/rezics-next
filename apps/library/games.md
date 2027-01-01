@@ -80,6 +80,9 @@ The command and desktop local game import reject an executable already registere
 even with a different working folder. Open the existing installation or restore it from the archive.
 Use `import-vn` for visual novels.
 
+[Game storage](packages.md#move-unlink-or-uninstall) distinguishes uninstall, unlink and move. An entry marked
+`removed: "uninstalled"` needs a confirmed install of the same published release to return to play.
+
 Use `list-installed` to select instances, `archive-local-games` to move them to Archived instances, and
 `list-archived-local-games` to find them there. Use `restore-archived-local-games` to bring them back.
 Both change commands take a JSON array of objects with an `instanceId`. Each result includes its input

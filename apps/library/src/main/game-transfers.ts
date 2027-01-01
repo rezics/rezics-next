@@ -1,8 +1,16 @@
+import { record } from './rpc-values';
 import { setTimeout as wait } from 'node:timers/promises';
 import { type GameTransferPlan, type LocalTask } from '../shared/task-hub';
 
-export function transferPlan(value: GameTransferPlan): GameTransferPlan {
-  const { limitKiB, playingKiB, fromHour, untilHour, parallel } = value;
+export function transferPlan(value: unknown): GameTransferPlan {
+  const { limitKiB, playingKiB, fromHour, untilHour, parallel } = record(value);
+  if (
+    typeof limitKiB !== 'number' ||
+    typeof playingKiB !== 'number' ||
+    typeof fromHour !== 'number' ||
+    typeof untilHour !== 'number'
+  )
+    throw new Error('Enter numeric bandwidth limits and local hours.');
   if (
     ![limitKiB, playingKiB].every(
       (rate) => Number.isSafeInteger(rate) && rate >= 0 && rate <= Number.MAX_SAFE_INTEGER / 1024,

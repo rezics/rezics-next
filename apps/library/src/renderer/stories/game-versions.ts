@@ -28,28 +28,53 @@ export function installedVoyage(): Partial<DesktopApi> {
     changes: 'Tests the ice channel route.',
     artifact: { ...artifact, sha256: '4'.repeat(64) },
   };
+  const originals = library.instances.slice();
+  const archive = new Set<string>();
+  let reviewed: import('@rezics/launcher-contract').GameStorageReview | undefined;
+  let location = '/Games/Voyage';
+  function refreshLibrary() {
+    library.instances = originals.filter((instance) => !archive.has(instance.id));
+  }
   return {
     readGameLibrary: async () => structuredClone(library),
     async reviewGameStorage(instanceId, action) {
-      return {
+      const game = originals.find((item) => item.id === instanceId)!;
+      return (reviewed = {
         instanceId,
-        title: installation.name,
+        title: game.name,
         action,
         revision: '5'.repeat(64),
-        source: '/Games/Voyage',
-        allocatedBytes: artifact.size * 2,
+        source: action === 'unlink' ? '/Steam/steamapps/common/Harbor Pilot/play.exe' : location,
+        allocatedBytes: action === 'unlink' ? 0 : artifact.size * 2,
         ...(action === 'move' && {
           destination: '/Volumes/Arcade/REZICS Games/' + instanceId,
           copyBytes: artifact.size * 2 + 123456,
         }),
-      };
+      });
     },
     async applyGameStorage() {
-      installation.removed = 'uninstalled';
-      library.instances = library.instances.filter((i) => i.id !== installation.id);
+      if (!reviewed) return;
+      if (reviewed.destination) {
+        location = reviewed.destination;
+        return;
+      }
+      const game = originals.find((item) => item.id === reviewed!.instanceId)!;
+      game.removed = reviewed.action === 'unlink' ? 'unlinked' : 'uninstalled';
+      archive.add(game.id);
+      refreshLibrary();
     },
     async listArchivedInstances() {
-      return installation.removed ? [{ ...installation, kind: 'local' as const }] : [];
+      return originals.filter((item) => archive.has(item.id)).map((game) => ({ ...game, kind: 'local' as const }));
+    },
+    async setLocalGameArchived(id, archived) {
+      const game = originals.find((item) => item.id === id)!;
+      if (archived) archive.add(id);
+      else {
+        archive.delete(id);
+        delete game.removed;
+      }
+      refreshLibrary();
+      return { status: archived ? 'archived' : 'restored', instance: game };
     },
     async readInstalledOpenSourceRelease() {
       const recommended = updateChannel === 'test' ? test : stable;
@@ -67,7 +92,13 @@ export function installedVoyage(): Partial<DesktopApi> {
       updateChannel = lane;
     },
     async reviewOpenSourceRelease(ref) {
-      if (ref.releaseId === releaseId) return { ...voyageReview(0), local: 'uninstalled' };
+      if (ref.releaseId === releaseId)
+        return {
+          ...voyageReview(0),
+          ...(archive.has(installation.id) && {
+            local: installation.removed === 'uninstalled' ? ('uninstalled' as const) : ('archived' as const),
+          }),
+        };
       const candidate = ref.releaseId === stable.id ? stable : test;
       const review = voyageReview(0, {
         ...voyage,

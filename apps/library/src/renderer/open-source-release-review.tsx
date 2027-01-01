@@ -50,6 +50,7 @@ export function OpenSourceReleaseReview({
   cancel: () => void;
   done: (instance: Instance) => void;
 }) {
+  const t = useGameText();
   const load = useCallback(async () => {
     const review = await api.reviewOpenSourceRelease({ packageId, releaseId });
     const { release, artifact } = review;
@@ -70,11 +71,15 @@ export function OpenSourceReleaseReview({
   }, [api, packageId, releaseId, download]);
   const review = useRemote(load);
   return (
-    <InstallReviewDialog title="Review game installation" cancel={controls.cancel}>
+    <InstallReviewDialog title={t('Review game installation', '确认游戏安装', '確認遊戲安裝')} cancel={controls.cancel}>
       {review.error && download && (
         <p className="text-sm wrap-anywhere">
-          <bdi>{download.title}</bdi> · {download.version} · <bdi>{download.releaseId}</bdi>. You can still discard this
-          download in Task Hub.
+          <bdi>{download.title}</bdi> · {download.version} · <bdi>{download.releaseId}</bdi>.{' '}
+          {t(
+            'You can still discard this download in Task Hub.',
+            '仍可在任务中心丢弃此下载。',
+            '仍可在工作中心捨棄此下載。',
+          )}
         </p>
       )}
       <OpenSourceReleaseReviewView
@@ -115,46 +120,58 @@ export function OpenSourceReleaseReviewView({
   return (
     <section className="my-2 grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
       <h4 className="text-sm font-semibold" id={heading} ref={headingRef} tabIndex={-1}>
-        Review game installation
+        {t('Review game installation', '确认游戏安装', '確認遊戲安裝')}
       </h4>
-      {review.pending && <Pending>Checking this release for your platform…</Pending>}
+      {review.pending && (
+        <Pending>
+          {t('Checking this release for your platform…', '正在核对适用于此平台的版本…', '正在核對適用於此平台的版本…')}
+        </Pending>
+      )}
       <Failure error={review.error} retry={review.reload} />
       {reviewed && (
         <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm lg:grid-cols-4">
           {focusHeading && (
-            <ReviewDetail label="Game" wide>
+            <ReviewDetail label={t('Game', '游戏', '遊戲')} wide>
               <strong>
                 <bdi>{reviewed.package.title}</bdi>
               </strong>
             </ReviewDetail>
           )}
-          <ReviewDetail label="Publisher">{reviewed.package.publisher}</ReviewDetail>
-          <ReviewDetail label="Release">
-            {reviewed.release.version} · {reviewed.release.channel ?? 'stable'} · <bdi>{reviewed.release.id}</bdi>
+          <ReviewDetail label={t('Publisher', '发布者', '發行者')}>{reviewed.package.publisher}</ReviewDetail>
+          <ReviewDetail label={t('Release', '版本', '版本')}>
+            {reviewed.release.version} ·{' '}
+            {reviewed.release.channel === 'test'
+              ? t('test', '测试', '測試')
+              : reviewed.release.channel === 'preview'
+                ? t('preview', '预览', '預覽')
+                : t('stable', '稳定', '穩定')}{' '}
+            · <bdi>{reviewed.release.id}</bdi>
           </ReviewDetail>
-          <ReviewDetail label="Compatible build">
+          <ReviewDetail label={t('Compatible build', '适用平台和大小', '適用平台和大小')}>
             {openSourceTarget(reviewed.artifact)} · {formatSize(reviewed.artifact.size)}
           </ReviewDetail>
-          <ReviewDetail label="Saves" wide>
+          <ReviewDetail label={t('Declared source licence', '声明的源码许可证', '聲明的原始碼授權條款')}>
+            {reviewed.release.provenance.license}
+          </ReviewDetail>
+          <ReviewDetail label={t('Saves', '存档', '存檔')} wide>
             {reviewed.artifact.saves ? (
               <>
                 {reviewed.artifact.saves.directory} · {reviewed.artifact.saves.format} ·{' '}
-                {reviewed.artifact.saves.portable ? 'Optional private backups for matching builds' : 'Local only'}
+                {reviewed.artifact.saves.portable ? t('Optional private backups for matching builds', '可选择为匹配的版本备份私人存档', '可選擇為相符的版本備份私人存檔') : t('Local only', '仅保存在本机', '僅儲存在本機')}
               </>
             ) : (
-              'Local only'
+              t('Local only', '仅保存在本机', '僅儲存在本機')
             )}
           </ReviewDetail>
-          <ReviewDetail label="Declared source licence">{reviewed.release.provenance.license}</ReviewDetail>
           {reviewed.release.changes && (
-            <ReviewDetail label="Release notes" wide>
+            <ReviewDetail label={t('Release notes', '更新说明', '更新說明')} wide>
               {reviewed.release.changes}
             </ReviewDetail>
           )}
-          <ReviewDetail label="Source repository" wide>
+          <ReviewDetail label={t('Source repository', '源码仓库', '原始碼儲存庫')} wide>
             {reviewed.release.provenance.repository}
           </ReviewDetail>
-          <ReviewDetail label="Source commit" wide>
+          <ReviewDetail label={t('Source commit', '源码提交', '原始碼提交')} wide>
             <code>{reviewed.release.provenance.commit}</code>
             <Button
               className="ml-2 inline-flex h-auto px-0"
@@ -171,13 +188,21 @@ export function OpenSourceReleaseReviewView({
                 )
               }
             >
-              Open source commit <ExternalLink aria-hidden="true" data-icon="inline-end" />
+              {t('Open source commit', '查看源码提交', '檢視原始碼提交')}{' '}
+              <ExternalLink aria-hidden="true" data-icon="inline-end" />
             </Button>
           </ReviewDetail>
-          <ReviewDetail label="Download locations" wide>
+          <ReviewDetail label={t('Download locations', '下载来源', '下載來源')} wide>
             <DownloadOrigins origins={artifactSources(reviewed.artifact).map((source) => new URL(source.url).origin)} />
           </ReviewDetail>
-          <ReviewDetail label={'Artifact SHA-256 · ' + reviewed.artifact.size.toLocaleString() + ' bytes'} wide>
+          <ReviewDetail
+            label={
+              t('Artifact SHA-256 · ', '安装文件 SHA-256 · ', '安裝檔案 SHA-256 · ') +
+              reviewed.artifact.size.toLocaleString() +
+              t(' bytes', ' 字节', ' 位元組')
+            }
+            wide
+          >
             <code>{reviewed.artifact.sha256}</code>
           </ReviewDetail>
         </dl>
