@@ -44,7 +44,9 @@ export class PlayPair extends WindowPair {
     if (stats) this.stats = stats;
     const state: DemoPanel = {
       state: 'live',
-      message: this.allowed ? 'Connected · Guest moves enabled' : 'Connected · Host controls the board',
+      message: this.allowed
+        ? (t) => t('Connected · Guest moves enabled', '已连接 · 访客可移动小船', '已連線 · 訪客可移動小船')
+        : (t) => t('Connected · Host controls the board', '已连接 · 仅主机可操作', '已連線 · 僅主機可操作'),
       control: this.allowed,
       ...(this.stats && { stats: this.stats }),
       ...(this.timing && { timing: this.timing }),
@@ -107,7 +109,7 @@ export class PlayPair extends WindowPair {
     source.addTrack(this.output.stream.getAudioTracks()[0]!);
     return source;
   }
-  override close(message = '') {
+  override close(message?: Panel['message']) {
     if (this.closed) return;
     void this.audio?.close();
     super.close(message);
