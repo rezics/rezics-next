@@ -128,6 +128,7 @@ export type BookScenario =
   | 'summary-sources'
   | 'summary-only'
   | 'summary-editor'
+  | 'summary-interrupted'
   | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
@@ -212,6 +213,7 @@ function createBookVisit(scenario: BookScenario) {
     ),
     summaryPostId: atlasEditorial.postId as string | null,
     summaryVersion: 0,
+    interruptedSummary: undefined as string | undefined,
     failed: false,
     isbnReads: 0,
     follows: new Set<string>(),
@@ -1230,7 +1232,9 @@ function currentSummary(postId: string | null) {
 function summaryManager(request: Request) {
   return (
     request.headers.has('authorization') &&
-    (selected.scenario === 'summary-editor' || selected.scenario === 'summary-withdrawn')
+    (selected.scenario === 'summary-editor' ||
+      selected.scenario === 'summary-interrupted' ||
+      selected.scenario === 'summary-withdrawn')
   );
 }
 
@@ -1389,8 +1393,19 @@ export const routes: FakeRoute[] = [
         (body.article && currentSummary(body.article.postId)?.revisionId !== body.article.revisionId)
       )
         return { status: 412, code: 'precondition_failed' };
+      if (selected.scenario === 'summary-interrupted' && selected.summaryVersion === 0) {
+        const key = request.headers.get('Idempotency-Key');
+        if (!key || (selected.interruptedSummary && selected.interruptedSummary !== key))
+          return { status: 412, code: 'precondition_failed' };
+        if (!selected.interruptedSummary) {
+          selected.interruptedSummary = key;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
+      }
       selected.summaryPostId = body.article?.postId ?? null;
       selected.summaryVersion++;
+      if (selected.scenario === 'summary-interrupted' && selected.summaryVersion === 1)
+        return { status: 503, code: 'dependency_unavailable' };
       return { status: 204 };
     },
   },

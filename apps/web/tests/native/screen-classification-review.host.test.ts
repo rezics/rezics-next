@@ -59,7 +59,6 @@ test('Screen corrections review admitted holders, copy evidence independently, a
   }
 
   await acceptAndSelect(fixture, fixture.screen, source, 'schema:genre');
-  await source.getByRole('button', { name: 'Load current selection', exact: true }).click();
   await readClassificationResults(scope, 'genre', 'keywords');
   expect(await readPublicStatements(fixture.stack, fixture.screen.id, 'schema:keywords')).toEqual([]);
   expect(await candidatePosts(fixture.stack, fixture.screen.id)).toHaveLength(2);

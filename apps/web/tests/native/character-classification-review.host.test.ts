@@ -68,7 +68,6 @@ test('Character classification correction reviews two changed fields, copies evi
   ]);
 
   await acceptAndSelect(fixture, character, source, 'schema:keywords');
-  await source.getByRole('button', { name: 'Load current selection', exact: true }).click();
   await readClassificationResults(scope, 'keywords', 'gender');
   expect(await readPublicStatements(fixture.stack, character.id, 'schema:gender')).toEqual([]);
   expect(await candidatePosts(fixture.stack, character.id)).toHaveLength(2);

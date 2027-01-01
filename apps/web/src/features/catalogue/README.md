@@ -360,6 +360,8 @@ that explicitly has no value.
 For character classifications, show the names beside numbered choices when available. A proposal for
 another target in a separately keyed relationship keeps the original selection. Compare with the
 chosen starting evidence before submission. Keep the current selection available inside the editor.
+After a fresh public read, recheck the exact page of an edited source if the summary omits it.
+A confirmed public selection refreshes the field results. A proposal alone leaves the selection unchanged.
 An empty target needs a choice before submission. A changed field can open the shared review directly
 beside the discard action. In the result, show the submitted value beside the current source if
 their targets differ. The resulting proposal compares only its own target and role.
