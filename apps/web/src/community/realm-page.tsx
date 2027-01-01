@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
@@ -59,7 +60,7 @@ import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { useCommunityModerationAdvice } from '../moderation/community/entry';
-import { realmReadingSelection, realmShelfReturn } from './realm-reading-return';
+import { isShelfRow, realmReadingSelection, realmShelfReturn } from './realm-reading-return';
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
@@ -337,6 +338,21 @@ function PublicationShelf({
     lifetime,
     !transport?.publications && reading.requireReaderOrigin,
     shelfGeneration,
+  );
+  useVisibleRead(
+    lease,
+    !frozen &&
+      !selection.cursor &&
+      !isShelfRow(returnTo) &&
+      !realm.published.length &&
+      realm.publicationNext &&
+      !publications.busy &&
+      !publications.continuation
+      ? 0
+      : null,
+    () => {
+      if (current()) void publications.fill();
+    },
   );
   const publicationFocus = useShelfContinuationFocus(publications, m.realm_published_heading());
   const returnFor = (id?: string) =>

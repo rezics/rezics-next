@@ -366,9 +366,7 @@ test('mounted selected review renders only current generated disclosure, seals u
     expect(button(m.realm_publication_publish())).toBeUndefined();
     payload = await shape();
     await act(async () => control.inspect());
-    await click(m.realm_publication_withdraw());
-    expect(writes).toHaveLength(1);
-    const original = structuredClone(writes[0]!);
+    const before = reads;
     payload = await shape('withdraw'); // Even a matching current verdict does not resolve a lost write.
     payload.current!.publicationId = terminal;
     for (const command of Object.values(payload.commands))
@@ -376,9 +374,14 @@ test('mounted selected review renders only current generated disclosure, seals u
         command.expectedHead = terminal;
         command.ifMatch = JSON.stringify(terminal);
       }
-    const before = reads;
-    await click(m.realm_publication_read());
+    await click(m.realm_publication_withdraw());
+    expect(writes).toHaveLength(1);
+    const original = structuredClone(writes[0]!);
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
     expect(reads - before).toBe(1);
+    expect(control.preparation?.current?.publicationId).toBe(terminal);
     expect(control.outcome?.kind).toBe('unavailable');
     await act(async () => control.change('reject'));
     expect(writes).toHaveLength(1);

@@ -1,3 +1,5 @@
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { seenCursor, type CursorHistory } from '../search/visited-pages';
 import { queryOptions, useQueryClient } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { personalRead, publicRead, readQueryKey } from '../kernel/query';
@@ -30,7 +32,7 @@ export type LocatedRealmResult = {
   admission: RealmPageAdmission;
 };
 
-type ShelfRead = { restart: boolean; cursor: string | null };
+type ShelfRead = { restart: boolean; cursor: string | null; exact?: boolean };
 type FailedShelfRead = ShelfRead & { kind: 'denied' | 'unavailable' | 'stale' };
 
 export type ShelfContinuationResult = {
@@ -64,7 +66,8 @@ export function useShelfList<T extends { id: string }>(
   useLoadingFeedback(busy && (!lifetime || lifetime.current()));
   const generation = useRef(0);
   const mounted = useRef(true);
-  const active = useRef<{ token: object; generation: number } | null>(null);
+  const active = useRef<{ controller: AbortController; generation: number } | null>(null);
+  const history = useRef<CursorHistory | undefined>(undefined);
   const latestRead = useRef<object | null>(null);
   const visit = useRef(lifetime);
   const reset = useRef(resetKey);
@@ -75,6 +78,7 @@ export function useShelfList<T extends { id: string }>(
     return () => {
       mounted.current = false;
       generation.current++;
+      active.current?.controller.abort();
       active.current = null;
     };
   }, []);
@@ -84,7 +88,9 @@ export function useShelfList<T extends { id: string }>(
     reset.current = resetKey;
     const start = initialRef.current;
     generation.current++;
+    active.current?.controller.abort();
     active.current = null;
+    history.current = undefined;
     setPage({
       ...start,
       category: null,
@@ -95,7 +101,7 @@ export function useShelfList<T extends { id: string }>(
     setBusy(false);
   }, [lifetime, resetKey]);
   const canPublish = () => mounted.current && (!lifetime || lifetime.current());
-  async function requestPage({ restart, cursor }: ShelfRead, intent?: object) {
+  async function requestPage({ restart, cursor, exact = false }: ShelfRead, intent?: object, limit = 4) {
     const previous = active.current;
     if (!canPublish() || (previous && previous.generation === generation.current)) return;
     const shelfTicket = lifetime
@@ -104,7 +110,7 @@ export function useShelfList<T extends { id: string }>(
         ? captureStandaloneShelfRead(queryClient, page.credentialMode)
         : null;
     if ((lifetime || requireReaderOrigin) && !shelfTicket) return;
-    const request = { token: {}, generation: generation.current };
+    const request = { controller: new AbortController(), generation: generation.current };
     active.current = request;
     latestRead.current = request;
     const started = generation.current;
@@ -122,7 +128,7 @@ export function useShelfList<T extends { id: string }>(
       (!requireReaderOrigin || !!lifetime || (!!shelfTicket && standaloneShelfReadIsCurrent(shelfTicket)));
     const current = () => owns() && latestRead.current === request;
     const fail = (kind: FailedShelfRead['kind']) => {
-      setFailedRead((previous) => (owns() ? { kind, restart, cursor } : previous));
+      setFailedRead((previous) => (owns() ? { kind, restart, cursor, exact } : previous));
       setPage((previous) =>
         owns() ? { ...previous, continuation: { intent, cursor, firstId: null, count: 0, current } } : previous,
       );
@@ -134,38 +140,61 @@ export function useShelfList<T extends { id: string }>(
     setBusy((previous) => (owns() ? true : previous));
     try {
       if (!owns()) return;
-      const result = await read({
-        credentialMode: page.credentialMode,
-        ...(cursor ? { cursor } : {}),
+      const known = restart ? new Set<string>() : new Set(page.items.map((item) => item.id));
+      const admitted: { item: T; cursor: string | null }[] = [];
+      let unavailable = 0;
+      let category = restart ? null : page.category;
+      // Preserve the actual source cursor of each row, including changed duplicates.
+      const turn = await readSparseWindows<ShelfPage<T>>({
+        cursor,
+        current,
+        signal: request.controller.signal,
+        limit: exact ? 1 : limit,
+        history: restart ? undefined : history.current,
+        read: async (target) => {
+          cursor = target;
+          const result = await read({ credentialMode: page.credentialMode, ...(target ? { cursor: target } : {}) });
+          if (!current()) throw new DOMException('Shelf retired', 'AbortError');
+          const { readerOrigin } = result;
+          if (
+            (requireReaderOrigin && !readerOrigin) ||
+            (readerOrigin && lifetime && (!shelfTicket || !lifetime.shelfReaderMatches(shelfTicket, readerOrigin))) ||
+            (readerOrigin &&
+              requireReaderOrigin &&
+              !lifetime &&
+              (!shelfTicket || !standaloneShelfReaderMatches(shelfTicket, readerOrigin)))
+          )
+            return { kind: 'unavailable' };
+          if (result.kind === 'page') {
+            if (category && (category.id !== result.category?.id || category.key !== result.category?.key))
+              return { kind: 'stale' };
+            category = result.category ?? null;
+            unavailable += result.unavailable;
+            for (const item of result.items) admitted.push({ item, cursor: target });
+          }
+          return result;
+        },
+        next: (result) =>
+          result.kind === 'page' && result.items.every((item) => known.has(item.id)) ? result.next : null,
       });
-      if (!owns()) return;
-      const readerOrigin = result.readerOrigin;
-      if (
-        (requireReaderOrigin && !readerOrigin) ||
-        (readerOrigin && lifetime && (!shelfTicket || !lifetime.shelfReaderMatches(shelfTicket, readerOrigin))) ||
-        (readerOrigin &&
-          requireReaderOrigin &&
-          !lifetime &&
-          (!shelfTicket || !standaloneShelfReaderMatches(shelfTicket, readerOrigin)))
-      ) {
-        fail('unavailable');
-        return;
-      }
+      if (!current()) return;
+      const result = turn.value;
       if (result.kind !== 'page') {
         fail(result.kind);
         if (result.kind === 'denied' && owns())
           setPage((previous) => (owns() ? { ...previous, items: [], unavailable: 0, category: null } : previous));
         return;
       }
-      setFailedRead((previous) => (owns() ? null : previous));
+      const cycle = !!result.next && seenCursor(turn.history, result.next);
+      history.current = turn.history;
+      setFailedRead((previous) => (owns() ? (cycle ? { kind: 'stale', restart, cursor, exact } : null) : previous));
       setPage((previous) => {
         if (!owns()) return previous;
         const items = new Map((restart ? [] : previous.items).map((item) => [item.id, item]));
         const cursors = new Map(restart ? [] : previous.cursors);
         let firstId: string | null = null;
         let count = 0;
-        // Inspect only this accepted native page; existing entries do not count as additions.
-        for (const item of result.items) {
+        for (const { item, cursor } of admitted) {
           if (!items.has(item.id)) {
             firstId ??= item.id;
             count++;
@@ -177,9 +206,9 @@ export function useShelfList<T extends { id: string }>(
           ...previous,
           items: [...items.values()],
           cursors,
-          next: result.next,
+          next: cycle ? null : result.next,
           category: result.category ?? null,
-          unavailable: (restart ? 0 : previous.unavailable) + result.unavailable,
+          unavailable: (restart ? 0 : previous.unavailable) + unavailable,
           continuation: { intent, cursor, firstId, count, current },
         };
       });
@@ -196,9 +225,14 @@ export function useShelfList<T extends { id: string }>(
     if (!restart && !page.next) return Promise.resolve();
     return requestPage({ restart, cursor: restart ? null : page.next }, intent);
   }
+  // The mounted Home read already consumed the first window of this turn.
+  function fill() {
+    if (page.items.length || !page.next || page.continuation || failedRead) return;
+    return requestPage({ restart: false, cursor: page.next }, undefined, 3);
+  }
   // Return reads replace one selected window, without refilling or walking preceding pages.
-  function restore(cursor: string, intent?: object) {
-    return requestPage({ restart: true, cursor }, intent);
+  function restore(cursor: string | null, intent?: object) {
+    return requestPage({ restart: true, cursor, exact: true }, intent);
   }
   function retry(intent?: object) {
     if (!failedRead) return Promise.resolve();
@@ -207,6 +241,7 @@ export function useShelfList<T extends { id: string }>(
   function update(change: (previous: typeof initial) => typeof initial) {
     if (!canPublish()) return;
     generation.current += 1;
+    active.current?.controller.abort();
     setBusy(false);
     const ticket = lifetime?.ticket();
     setPage((previous) => {
@@ -215,7 +250,7 @@ export function useShelfList<T extends { id: string }>(
       return { ...change(previous), category: previous.category, cursors: previous.cursors, continuation: null };
     });
   }
-  return { ...page, failure: failedRead?.kind ?? null, busy, load, restore, retry, update };
+  return { ...page, failure: failedRead?.kind ?? null, busy, load, fill, restore, retry, update };
 }
 
 export const addressedRealmQuery = (

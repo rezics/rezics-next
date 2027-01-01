@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Menu } from '@rezics/ui/menu';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import {
@@ -269,6 +270,9 @@ export function usePublicationControls(
     locked: !enabled || !draft.current() || state.busy || state.outcome?.kind === 'unavailable',
     ...actions,
     scope: `${realmId}:${reader}:${locale}:${source?.id ?? 'no-session-cache'}:${revision}:${draft.id}`,
+    observe: () => {
+      if (draft.getSnapshot() === state) void actions.inspect();
+    },
     current: draft.current,
   };
 }
@@ -512,6 +516,8 @@ function PublicationControlsVisit({
   const { preparation, preparationState, outcome, busy, action } = control;
   const redirected = preparation && preparation.subject.currentId !== preparation.subject.originalId;
   const unknown = outcome?.kind === 'unavailable';
+  const observe = open && !busy && !preparationState && (unknown || outcome?.kind === 'conflict');
+  useVisibleRead(outcome, observe ? 0 : null, control.observe);
   const loading = preparationState === 'loading';
   const failedRead = preparationState === 'denied' || preparationState === 'unavailable';
   const chooser = !fixedWork && !selected && !unknown && !failedRead;
@@ -728,9 +734,11 @@ function PublicationControlsVisit({
               )}
               {outcome?.kind === 'conflict' && (
                 <>
-                  <Button className="ui-control" onClick={inspect}>
-                    {m.realm_publication_review()}
-                  </Button>
+                  {(!open || failedRead) && !loading && (
+                    <Button className="ui-control" onClick={inspect}>
+                      {m.realm_publication_review()}
+                    </Button>
+                  )}
                   {!fixedWork && (
                     <Button className="ui-control" variant="outline" onClick={() => void refresh()}>
                       {m.realm_shelf_restart()}
@@ -738,7 +746,7 @@ function PublicationControlsVisit({
                   )}
                 </>
               )}
-              {open && canInspect && (
+              {open && canInspect && !observe && (
                 <Button className="ui-control-sm" size="sm" variant="outline" onClick={inspect}>
                   <RefreshCw aria-hidden />
                   {m.realm_publication_read()}

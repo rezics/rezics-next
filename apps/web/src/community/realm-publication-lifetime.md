@@ -1,7 +1,9 @@
 # Realm publication caller lifetime
 
 A Realm needs a configured catalogue before it can publish Subjects. A Book editor may supply a Realm ID
-or address for inspection. Address resolution identifies the destination only. A private preparation must
+or address for inspection. A complete ID or pasted local address starts a visible read after 240 ms.
+Typing a name still requires submission. Editing the destination retires its previous lookup and review.
+Address resolution identifies the destination only. A private preparation must
 supply a valid Context and current command advice before the editor can confirm a decision.
 
 Publication review extends the existing curation visit. Explicit selection reads one preparation for the original
@@ -11,9 +13,9 @@ separate. Only the admitted command buttons confirm a write; selection, inspecti
 Shelf heads do not supply review preconditions. The existing command remains responsible for current authorization,
 including receipt replay.
 
-A 409/412 consumes the preparation. Review explicitly reads a replacing preparation; a subsequent explicit decision
-uses that preparation's original subject, destination and quoted precondition with a fresh key. No adopted-only point
-read or automatic retry participates. An unavailable write retains its exact original sender, action, body, key,
+A 409/412 consumes the preparation. The open review checks the same original Subject and Realm once
+after a conflict or lost response. A later explicit decision uses the new preparation and a fresh key.
+Collapsing review pauses that read. Opening again or retrying a failed check never sends a command. An unavailable write retains its exact original sender, action, body, key,
 subject and precondition. Read-only inspection may explain current state but never resolves that write or changes its
 retry operands, even if its verdict matches. Definitive results release the original command.
 
@@ -74,8 +76,8 @@ precondition match the existing command contract. GET success never supplies com
 
 ## Cost and bounds
 
-- **Touches:** One generated preparation read per explicit selection or inspection and one existing native command
-  per confirmed decision or original retry. No per-row reads, polling, background conflict lookup or shelf scan.
+- **Touches** include one generated preparation per selection, inspection or uncertain result in an open review,
+  plus one existing native command per confirmed decision or original retry. The check cannot reset the shelf.
 - **Response and retained detail:** At most 128 KiB of serialized UTF-8 JSON for `{preparation}`, checked by both
   producer and installed reader before retaining it. Two Realm title outcomes and two selected Subject label/cover
   pairs fit the current presentation contract: each available title or label has at most 4096 characters (at most
@@ -86,7 +88,7 @@ precondition match the existing command contract. GET success never supplies com
 - **Focused coverage:** Kernel projection assertions cover 1/10/20 supplied summaries, original and terminal
   identities, multibyte label and complete credit retention, and whole-cover unavailability at its field boundary.
   Installed receiver assertions cover 1/10/20 supplied detail populations and reject an over-budget response.
-  Current-head conflict, explicit readmission, exact unknown retry, and source/session/locale/exposure replacement
+  Current-head conflict, visible readmission, exact unknown retry, and source/session/locale/exposure replacement
   remain pinned by the connected caller fixtures and visit owner.
 - **Deferred acceptance:** Native producer recordings, physical growth proof, and rendered phone/desktop, light/dark,
   eight-locale review remain with their existing owners. Generated declarations and focused source fixtures establish

@@ -1,15 +1,18 @@
-import { useId, useRef, type MouseEventHandler } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useId, useMemo, useRef, type MouseEventHandler } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export type MuteChoice =
   | { kind: 'checking' | 'rechecking' | 'updating' | 'unavailable' | 'uncertain' }
+  | { kind: 'waiting'; retryAt?: number }
   | { kind: 'current'; muted: boolean };
 
 function status(choice: MuteChoice) {
   switch (choice.kind) {
     case 'checking':
+    case 'waiting':
     case 'rechecking':
       return m.inbox_conversation_mute_loading();
     case 'updating':
@@ -29,16 +32,28 @@ export function mutedDiscussionsHref() {
 
 export function DiscussionMuteActions({
   choice,
+  visible = true,
   request,
   onSettingsClick,
 }: {
   choice: MuteChoice;
+  visible?: boolean;
   request: (muted?: boolean) => void;
   onSettingsClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   const statusId = useId();
   const checkButton = useRef<HTMLButtonElement>(null);
-  const busy = choice.kind === 'checking' || choice.kind === 'rechecking' || choice.kind === 'updating';
+  // An interrupted write can offer exactly one read. A failed check leaves a deliberate retry.
+  const delay = useMemo(
+    () => (choice.kind === 'waiting' && visible ? Math.max(0, (choice.retryAt ?? 0) - Date.now()) : null),
+    [choice, visible],
+  );
+  useVisibleRead(choice, delay, () => request());
+  const busy =
+    choice.kind === 'waiting' ||
+    choice.kind === 'checking' ||
+    choice.kind === 'rechecking' ||
+    choice.kind === 'updating';
   return (
     <>
       <p className="text-muted-foreground">{m.thread_mute_help()}</p>

@@ -181,9 +181,11 @@ renderer, native client or authority engine. Ordinary Realm routes and standalon
 the Community view takes an explicit application value and imports none of these private producer implementations.
 
 Content's `adapters/visit-reading.ts` binds existing generated Home operations or the existing BFF shelf/publication
-operations. It retains the credential captured by each sender and the native language chain. A continuation performs
-one explicit physical page read. Board and publication windows remain independent, sparse and ordered; unavailable
-Realm carriers never fall back to Global, and unpublished command preparation remains explicitly unavailable.
+operations. It retains the credential captured by each sender and the native language chain. Board and publication
+windows stay independent. A selected shelf follows up to three empty or duplicate-only pages, including after an
+explicit continuation. The mounted Home read counts as its first page. Each extra read waits for a visible, online
+visit and checks the same shelf and reader. A selected row or cursor returns to its exact window. Unavailable Realm
+carriers never fall back to Global, and unpublished command preparation remains explicitly unavailable.
 
 [Publication completion](application/publication-completion.ts) hands the acknowledgement to refresh. A saved receipt creates
 one refresh intent; only that intent's current admitted continuation and a committed render deliver completion once.

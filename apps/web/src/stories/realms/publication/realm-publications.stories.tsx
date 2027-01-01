@@ -42,7 +42,17 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Mode = 'ready' | 'empty' | 'denied' | 'unavailable' | 'stale' | 'loading' | 'conflict' | 'uncertain' | 'authority';
+type Mode =
+  | 'ready'
+  | 'sparse'
+  | 'empty'
+  | 'denied'
+  | 'unavailable'
+  | 'stale'
+  | 'loading'
+  | 'conflict'
+  | 'uncertain'
+  | 'authority';
 
 const subjects = classicBooks.map((book, index) => {
   const { types, label, cover } = classicSummary(book.id);
@@ -157,6 +167,18 @@ async function findBookShelves(canvasElement: HTMLElement) {
   return { view, shelf, destination };
 }
 
+export const BookById: Story = {
+  tags: ['interaction', '!dev'],
+  render: () => <BookShelves />,
+  play: async ({ canvasElement }) => {
+    const { view, destination } = await findBookShelves(canvasElement);
+    await userEvent.type(destination, realm.realmId);
+    await expect(await view.findByRole('button', { name: m.realm_publication_withdraw() })).toBeEnabled();
+    await expect(destination).toHaveFocus();
+    await userEvent.clear(destination);
+    await expect(view.queryByRole('button', { name: m.realm_publication_withdraw() })).toBeNull();
+  },
+};
 export const BookSameHomeSparse: Story = {
   render: () => <BookShelves />,
   play: async ({ canvasElement }) => {
@@ -247,6 +269,8 @@ function Example({
       return { kind: 'ready', preparation };
     },
     publications: async ({ cursor }) => {
+      if (mode === 'sparse' && cursor === 'publications-next')
+        return { kind: 'page', items: [], next: 'further', unavailable: 1 };
       if (mode === 'loading') return new Promise(() => {});
       if (mode === 'denied' || mode === 'unavailable' || mode === 'stale') return { kind: mode };
       return { kind: 'page', items: cursor ? admitted().slice(-1) : admitted(), next: null, unavailable: 0 };
@@ -302,7 +326,7 @@ function Example({
     visibility: 'public',
     viewer: null,
     boards: [],
-    published: paged ? admitted().slice(0, -1) : admitted(),
+    published: mode === 'sparse' ? [] : paged ? admitted().slice(0, -1) : admitted(),
     publicationNext: paged ? 'publications-next' : null,
   };
   return (
@@ -383,6 +407,15 @@ export const PreparationUnavailable: Story = {
   play: ({ canvasElement }) => selectWork(canvasElement),
 };
 export const Rest: Story = { render: () => <Example signedOut /> };
+export const Sparse: Story = {
+  render: () => <Example mode="sparse" signedOut />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(
+      await view.findByRole('link', { name: pickText(subjects.at(-1)!.labels, getLocale()).text }),
+    ).toBeVisible();
+  },
+};
 export const LaterItems: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
@@ -461,8 +494,7 @@ export const Conflict: Story = {
     const view = within(canvasElement);
     await withdraw(canvasElement);
     await view.findByText(m.realm_publication_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.realm_publication_review() }));
-    await userEvent.click(view.getByRole('button', { name: m.realm_publication_withdraw() }));
+    await userEvent.click(await view.findByRole('button', { name: m.realm_publication_withdraw() }));
     await view.findByText(m.realm_publication_removed());
   },
 };
@@ -472,6 +504,7 @@ export const Uncertain: Story = {
     const view = within(canvasElement);
     await withdraw(canvasElement);
     await view.findByText(m.realm_publication_uncertain());
+    await expect(await view.findByText(m.realm_publication_current_adopted())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.realm_publication_retry() }));
     await view.findByText(m.realm_publication_removed());
   },

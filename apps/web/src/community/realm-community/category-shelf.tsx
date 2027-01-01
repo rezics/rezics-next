@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { CommunityVisitApplication, RealmPublicationCategory } from '../contract/visit';
 import { ShelfContinuation, useShelfContinuationFocus } from '../publication-controls-view';
-import { realmReadingSelection, realmShelfReturn, realmShelfRow } from '../realm-reading-return';
+import { isShelfRow, realmReadingSelection, realmShelfReturn, realmShelfRow } from '../realm-reading-return';
 import { realmReference } from '../realm-place';
 import type { PublishedSubject, RealmHome } from '../realm-page-model';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
@@ -53,7 +53,7 @@ export function CategoryShelf({
     document.addEventListener('wheel', cancelFocus, { passive: true });
     queueMicrotask(async () => {
       if (!live || !current()) return;
-      if (cursor) await shelf.restore(cursor);
+      if (cursor || (returnFocus && isShelfRow(returnTo))) await shelf.restore(cursor ?? null);
       else await shelf.load(true);
     });
     return () => {
