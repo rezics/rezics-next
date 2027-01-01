@@ -165,7 +165,7 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState, catalogu
       }
       const outcomes = command.body.rows.map((choice) => ({
         ordinal: choice.ordinal,
-        status: choice.ordinal === 1 ? ('failed' as const) : ('applied' as const),
+        status: choice.skip ? ('skipped' as const) : choice.ordinal === 1 ? ('failed' as const) : ('applied' as const),
         applied: choice.skip ? [] : ['type'],
         retained: ['rate', 'tags'],
         score:

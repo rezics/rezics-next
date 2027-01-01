@@ -127,7 +127,7 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
     stage: VndbJourneySnapshot['stage'];
     trigger: HTMLElement | null;
   } | null>(null);
-  if (!journey.current) journey.current = createVndbJourney({ port, visit });
+  if (!journey.current) journey.current = createVndbJourney({ port, visit, onProgress: (state) => setSnap(state) });
   const [snap, setSnap] = useState<VndbJourneySnapshot>(() => journey.current!.snapshot());
   useEffect(() => () => journey.current?.retire(), [visit]);
   useEffect(() => {
@@ -300,10 +300,10 @@ function VndbImportSession({ visit, libraryReturn, address, onAddressChange }: V
                 <ImportAction
                   type="button"
                   variant="outline"
-                  disabled={locked && snap.stage !== 'applying'}
+                  disabled={snap.stopping || (locked && snap.stage !== 'applying')}
                   onClick={() => void act((current) => current.cancelAdmission(), 'stage')}
                 >
-                  {snap.busy ? m.library_bangumi_cancelling() : m.library_bangumi_cancel()}
+                  {snap.stopping ? m.library_bangumi_cancelling() : m.library_bangumi_cancel()}
                 </ImportAction>
               ) : null}
               {snap.stage !== 'results' ? (

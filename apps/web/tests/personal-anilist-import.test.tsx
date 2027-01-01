@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { chooseSelect, selectTrigger } from './support/select';
 import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -550,6 +551,7 @@ test('preview does not apply, explicit replacement and exact uncertain retry kee
   await click(m.library_anilist_confirm());
   expect(host.textContent).toContain(m.library_anilist_uncertain());
   await click(m.library_anilist_retry_command());
+  await awaitVisibleRead(() => !!host.querySelector('[data-anilist-stage="results"]'));
   expect(applies).toHaveLength(2);
   expect(applies[0]).toEqual(applies[1]);
   expect(applies[1]).toMatchObject({
@@ -621,6 +623,7 @@ test('native zero vote review, explicit replacement consent, exact uncertain ret
   await click(m.library_anilist_confirm());
   expect(host.textContent).toContain(m.library_anilist_uncertain());
   await click(m.library_anilist_retry_command());
+  await awaitVisibleRead(() => !!host.querySelector('[data-anilist-stage="results"]'));
   expect(applies).toHaveLength(2);
   expect(applies[0]).toEqual(applies[1]);
   expect(applies[1]).toMatchObject({
@@ -675,6 +678,7 @@ test('clear is explicit and results replace the supplied current vote observatio
   await clickLabel(m.library_import_source_privacy_confirm());
   await clickLabel(m.library_import_source_timestamps_confirm());
   await click(m.library_anilist_confirm());
+  await awaitVisibleRead(() => !!host.querySelector('[data-anilist-stage="results"]'));
   expect(host.textContent).toContain(m.library_anilist_score_outcome_applied());
   expect(host.textContent).toContain(m.library_anilist_score_readback_absent());
   replaceObservation = true;
@@ -762,6 +766,55 @@ test('partial acknowledgement, cancellation and evidence removal stay independen
   expect(removed.stage).toBe('removed');
   expect(removed.page).toEqual([]);
   expect(cancels[1]).toMatchObject({ remove: true });
+});
+
+test('AniList only advances a submitted group after a complete receipt and honors stop during an active group', async () => {
+  const count = ANILIST_APPLY + 1;
+  for (const scenario of ['refusal', 'retry-refused', 'incomplete', 'stop'] as const) {
+    const fixture = recordingPort(count);
+    const commands: AniListCommand[] = [];
+    const release = Promise.withResolvers<void>();
+    const journey = createAniListJourney({
+      visit: visit(),
+      port: {
+        ...fixture.port,
+        async apply(command) {
+          commands.push(command);
+          if (scenario === 'retry-refused' && commands.length === 1) return { kind: 'unknown', command };
+          if (scenario === 'refusal' || scenario === 'retry-refused') return { kind: 'denied' };
+          if (scenario === 'stop') await release.promise;
+          const result = await fixture.port.apply(command);
+          if (result.kind === 'applied' && scenario === 'incomplete') result.result.complete = false;
+          return result;
+        },
+      },
+    });
+    await journey.preview(envelope(count), 'POINT_10');
+    for (let ordinal = 0; ordinal < count; ordinal++) {
+      if (ordinal === ANILIST_PAGE) await journey.nextPage();
+      await journey.review(ordinal, subject);
+    }
+    const pending = journey.confirm();
+    if (scenario === 'stop') {
+      await journey.cancelAdmission();
+      expect(fixture.cancels).toEqual([]);
+      release.resolve();
+    }
+    let state = await pending;
+    if (scenario === 'retry-refused') {
+      expect(state.notice?.kind).toBe('unknown');
+      state = await journey.retryUnknown();
+      expect(commands[1]).toEqual(commands[0]);
+    }
+    expect(commands).toHaveLength(scenario === 'retry-refused' ? 2 : 1);
+    expect(state.remaining).toContain(ANILIST_APPLY);
+    expect(state.stage).toBe('results');
+    if (scenario === 'stop') {
+      expect(state.cancelled).toBe(true);
+      expect(fixture.cancels).toHaveLength(1);
+      expect(state.outcomes).toHaveLength(ANILIST_APPLY);
+    }
+  }
 });
 
 test('installed AniList adapter forwards score consent and preserves owner readback and outcomes', async () => {

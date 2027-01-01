@@ -187,7 +187,7 @@ export function AniListResultPage({
             data-anilist-outcome="unattempted"
             data-anilist-row={ordinal}
           >
-            <p>{m.library_anilist_result_unattempted()}</p>
+            <p>{m.library_import_unconfirmed_result()}</p>
           </ImportBatchItem>
         ))}
       </ImportBatchList>

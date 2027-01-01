@@ -205,6 +205,8 @@ function fixturePort(overrides: Partial<GoodreadsPort> = {}): GoodreadsPort {
   };
 }
 
+const { awaitVisibleRead } = await import('./support/await-visible-read');
+
 test('an unreadable CSV is described by the file field and a replacement can load', async () => {
   const preview = mock(fixturePort().preview);
   await mount(fixturePort({ preview }), session());
@@ -362,7 +364,7 @@ test('two source rows cannot confirm the same exact edition together', async () 
   expect(current?.querySelectorAll('li')).toHaveLength(1);
 });
 
-test('a conflict on retry requires a fresh preview of the same page before reviewing again', async () => {
+test('a conflict on retry observes the same page once and offers recovery on read failure', async () => {
   let calls = 0;
   const apply = mock<GoodreadsPort['apply']>(async () =>
     ++calls === 1 ? { kind: 'uncertain' } : { kind: 'refused', status: 409 },
@@ -389,10 +391,8 @@ test('a conflict on retry requires a fresh preview of the same page before revie
   await click(m.library_anilist_continue_confirm());
   await click(m.library_goodreads_apply());
   await click(m.library_anilist_retry_command());
-  expect(host().textContent).toContain(m.library_goodreads_apply_conflict());
+  await awaitVisibleRead(() => reads === 2);
   expect(() => button(m.library_anilist_retry_command())).toThrow();
-
-  await click(m.library_goodreads_refresh());
   expect(host().textContent).toContain(m.library_goodreads_apply_conflict());
   expect(() => button(m.library_anilist_return_review())).toThrow();
   await click(m.library_goodreads_refresh());

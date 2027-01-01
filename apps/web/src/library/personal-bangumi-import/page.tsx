@@ -53,7 +53,7 @@ export function PersonalBangumiImportPage({ visit }: { visit?: BangumiVisit | nu
 function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
   const port = useBangumiImportPort();
   const journey = useRef<BangumiJourney | null>(null);
-  if (!journey.current) journey.current = createBangumiJourney({ port, visit });
+  if (!journey.current) journey.current = createBangumiJourney({ port, visit, onProgress: (state) => setSnap(state) });
   const [snap, setSnap] = useState<BangumiJourneySnapshot>(() => journey.current!.snapshot());
   const [labelPanels, setLabelPanels] = useState<Record<string, BangumiLabelPanelState>>({});
   useEffect(() => () => visit.retire(), [visit]);
@@ -297,7 +297,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
             meta={snap.meta}
             busy={locked}
             cancelled={snap.cancelled}
-            canRetry={snap.outcomes.some((item) => item.status === 'failed')}
+            canRetry={!!snap.canRetry}
             onRetry={() => void act((current) => current.retryFailed())}
             onReview={() => act((current) => current.backToReview())}
             onRefresh={() => void act((current) => current.refresh())}
@@ -326,7 +326,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
             <ImportAction
               type="button"
               variant="outline"
-              disabled={snap.busy || snap.notice?.kind === 'unknown'}
+              disabled={snap.stopping || (snap.busy && snap.stage !== 'applying') || snap.notice?.kind === 'unknown'}
               onClick={() =>
                 void act(async (current) => {
                   const next = await current.cancelAdmission();
@@ -335,7 +335,7 @@ function BangumiImportSession({ visit }: { visit: BangumiVisit }) {
                 })
               }
             >
-              {snap.busy ? m.library_bangumi_cancelling() : m.library_bangumi_cancel()}
+              {snap.stopping ? m.library_bangumi_cancelling() : m.library_bangumi_cancel()}
             </ImportAction>
           ) : null}
           <ImportAction

@@ -411,7 +411,7 @@ function prepareCatalogue() {
   });
 }
 const retainedAddress = vndbReviewHref({ uploadId: retainedVndbId, offset: 0 });
-function prepareRetainedReview() {
+function prepareRetainedReview(pause = false) {
   const tidebound = vndbLifecycleReviewedRow();
   tidebound.ordinal = 1;
   tidebound.title = 'Tidebound';
@@ -422,10 +422,14 @@ function prepareRetainedReview() {
   orchard.target = { ...orchard.target!, targetId: game.id };
   orchard.match = { status: 'matched', candidates: [game.id] };
   orchard.decision = { ...tidebound.decision!, targetId: game.id, reviewId: reviewId(249) };
-  const releaseUpload = prepareRetainedVndb(viewerId, {
-    ...vndbLifecyclePage([orchard, tidebound]),
-    uploadId: retainedVndbId,
-  });
+  const releaseUpload = prepareRetainedVndb(
+    viewerId,
+    {
+      ...vndbLifecyclePage([orchard, tidebound]),
+      uploadId: retainedVndbId,
+    },
+    pause,
+  );
   const releaseCatalogue = prepareCatalogue();
   return () => {
     releaseCatalogue();
@@ -433,60 +437,62 @@ function prepareRetainedReview() {
   };
 }
 
-function retainedReview(accountId: string) {
+function retainedReview(accountId: string, pause = false) {
   return (
     <PageStory
       visitor="Signed In"
       accountId={accountId}
       prepareSessionOnEntry
-      prepareFixture={prepareRetainedReview}
+      prepareFixture={() => prepareRetainedReview(pause)}
       path={retainedAddress}
     />
   );
 }
 
+async function applyRetainedReview(canvasElement: HTMLElement, pause = false) {
+  const view = within(canvasElement);
+  await userEvent.click(await view.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 3 }) }));
+  await userEvent.click(await view.findByRole('button', { name: m.library_vndb_apply_selection({ count: 3 }) }));
+  const results = () =>
+    [...canvasElement.querySelectorAll('[data-vndb-result]')].map((row) => [
+      row.getAttribute('data-vndb-row'),
+      row.getAttribute('data-vndb-result'),
+    ]);
+  if (pause) {
+    const resume = await view.findByRole('button', { name: m.library_vndb_resume({ count: 2 }) });
+    await expect(results()).toEqual([
+      ['0', 'applied'],
+      ['1', 'unattempted'],
+      ['1', 'unattempted'],
+    ]);
+    await userEvent.click(resume);
+  }
+  await view.findByText(m.library_vndb_effect_progress({ applied: 3, total: 3 }));
+  await expect(results()).toEqual([
+    ['0', 'applied'],
+    ['1', 'applied'],
+    ['1', 'applied'],
+  ]);
+  const second = { ordinal: 1, reviewId: VNDB_LIFECYCLE_REVIEW };
+  await expect(retainedVndbBatches()).toEqual([
+    [{ ordinal: 0, reviewId: reviewId(249) }, second],
+    [second],
+    ...(pause ? [[second]] : []),
+    [{ ordinal: 1, scoreReviewId: VNDB_LIFECYCLE_SCORE_REVIEW }],
+  ]);
+}
+
 export const ImportDeadline: Story = {
-  name: 'Owner can resume after the first saved change',
+  name: 'Owner confirms once and the remaining changes finish after a partial receipt',
   render: () => retainedReview(viewerId),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 3 }) }));
-    await userEvent.click(await view.findByRole('button', { name: m.library_vndb_apply_selection({ count: 3 }) }));
-    await expect(await view.findByRole('button', { name: m.library_vndb_resume({ count: 2 }) })).toBeEnabled();
-  },
+  play: ({ canvasElement }) => applyRetainedReview(canvasElement),
 };
 
 export const ResumeRemaining: Story = {
-  ...ImportDeadline,
-  name: 'Resume preserves the saved state and sends the remaining state and vote once',
+  name: 'A deadline without progress pauses for Resume',
+  render: () => retainedReview(viewerId, true),
   tags: ['!dev'],
-  play: async (context) => {
-    await ImportDeadline.play?.(context);
-    const view = within(context.canvasElement);
-    const results = () =>
-      [...context.canvasElement.querySelectorAll('[data-vndb-result]')].map((row) => [
-        row.getAttribute('data-vndb-row'),
-        row.getAttribute('data-vndb-result'),
-      ]);
-    await expect(results()).toEqual([
-      ['0', 'applied'],
-      ['1', 'unattempted'],
-      ['1', 'unattempted'],
-    ]);
-    await userEvent.click(view.getByRole('button', { name: m.library_vndb_resume({ count: 2 }) }));
-    await view.findByText(m.library_vndb_effect_progress({ applied: 3, total: 3 }));
-    await expect(results()).toEqual([
-      ['0', 'applied'],
-      ['1', 'applied'],
-      ['1', 'applied'],
-    ]);
-    const second = { ordinal: 1, reviewId: VNDB_LIFECYCLE_REVIEW };
-    await expect(retainedVndbBatches()).toEqual([
-      [{ ordinal: 0, reviewId: reviewId(249) }, second],
-      [second],
-      [{ ordinal: 1, scoreReviewId: VNDB_LIFECYCLE_SCORE_REVIEW }],
-    ]);
-  },
+  play: ({ canvasElement }) => applyRetainedReview(canvasElement, true),
 };
 
 export const DifferentMember: Story = {
