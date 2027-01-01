@@ -20,12 +20,45 @@ type Request = TrashRequest extends infer U
     : never
   : never;
 
-export function TrashPanel({ owner, retainedFor }: { owner: SettingsSessionOwner; retainedFor?: string }) {
+export function TrashPanel({
+  owner,
+  retainedFor,
+  requested = false,
+}: {
+  owner: SettingsSessionOwner;
+  retainedFor?: string;
+  requested?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const staff = retainedFor !== undefined;
+  const panel = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!requested || staff || !element || !owner.isCurrent()) return;
+    // Let the native toggle mount the same list as an explicit opening of the summary.
+    element.open = true;
+    const frame = requestAnimationFrame(() => {
+      if (!element.isConnected || !element.open || !owner.isCurrent() || element.closest('[hidden], [inert]')) return;
+      const summary = element.querySelector('summary');
+      const focus = element.ownerDocument.activeElement;
+      if (
+        focus &&
+        focus !== element.ownerDocument.body &&
+        focus !== summary &&
+        focus.id !== 'main-content' &&
+        !focus.matches('a[href$="#trash"]')
+      )
+        return;
+      summary?.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [requested, staff, owner]);
   if (!owner.subject || !owner.isCurrent()) return null;
   return (
     <NativeDisclosure
+      id={staff ? undefined : 'trash'}
+      ref={panel}
       label={
         <>
           {staff ? (
@@ -37,7 +70,7 @@ export function TrashPanel({ owner, retainedFor }: { owner: SettingsSessionOwner
           <ChevronDown aria-hidden className="ms-auto size-4 shrink-0 group-open/disclosure:rotate-180" />
         </>
       }
-      className="border-t pt-2 [&>summary]:flex [&>summary]:min-h-11 [&>summary]:items-center [&>summary]:gap-2"
+      className="scroll-mt-20 border-t pt-2 [&>summary]:flex [&>summary]:min-h-11 [&>summary]:items-center [&>summary]:gap-2"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       {open && (
@@ -47,6 +80,19 @@ export function TrashPanel({ owner, retainedFor }: { owner: SettingsSessionOwner
           viewer={owner.subject}
           accountId={retainedFor ?? owner.subject}
           staff={staff}
+          onInitialRead={() => {
+            const element = panel.current;
+            if (!requested || staff || !element || !element.open || !owner.isCurrent()) return;
+            const summary = element.querySelector('summary');
+            const bounds = element.getBoundingClientRect();
+            if (
+              summary === element.ownerDocument.activeElement &&
+              bounds.top > 0 &&
+              bounds.top < window.innerHeight &&
+              bounds.bottom > window.innerHeight
+            )
+              element.scrollIntoView({ block: 'start' });
+          }}
         />
       )}
     </NativeDisclosure>
@@ -58,11 +104,13 @@ function Contents({
   viewer,
   accountId,
   staff,
+  onInitialRead,
 }: {
   owner: SettingsSessionOwner;
   viewer: string;
   accountId: string;
   staff: boolean;
+  onInitialRead: () => void;
 }) {
   const current = useSettingsLiveness(owner.isCurrent);
   const [ambient] = useState(() => createBrowserSettingsAmbient());
@@ -77,6 +125,12 @@ function Contents({
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const positioned = useRef(false);
+  useLayoutEffect(() => {
+    if (positioned.current || busy || (!page && !message)) return;
+    positioned.current = true;
+    onInitialRead();
+  }, [busy, page, message, onInitialRead]);
   const date = (value: string) =>
     new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
   const pageRequest = (cursor: string | null): Request => ({ verb: staff ? 'retained' : 'list', cursor });

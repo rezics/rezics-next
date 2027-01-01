@@ -120,6 +120,10 @@ A withheld target can still have an admitted removal. The receipt clears
 only a row matching its watch ID, kind and expected revision. Removing a
 newer subscription requires another command.
 
+After an uncertain stop or revision conflict, the visible panel checks its current kind and cursor
+once unless a retry deadline applies. Hide superseded rows while checking. Preserve the original
+revision, exact command and batch counts. A later subscription at the same ID needs a separate decision.
+
 Keep a refused replay unresolved. Drop any denied disclosure and offer a
 deliberate read to reacquire advice. A refresh cannot acknowledge a removal
 even if the row is gone. Only a validated receipt settles the original.

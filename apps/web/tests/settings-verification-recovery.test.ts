@@ -280,7 +280,8 @@ test('an unacknowledged lookalike stays uncertain and retired readers cannot pub
       read: async () => {
         reads++;
         if (reads === 2) throw new Error('Read connection lost');
-        if (reads === 5)
+        if (reads === 4) return { ...empty, viewerActions: [] };
+        if (reads === 7)
           return new Promise<VerificationSnapshot>((resolve) => {
             finish = resolve;
           });
@@ -300,8 +301,6 @@ test('an unacknowledged lookalike stays uncertain and retired readers cannot pub
   const originalInput = original!.input;
   const originalEvidence = JSON.stringify(originalInput);
   const capturedRetry = () => controller.retry();
-  expect(controller.snapshot().readStatus).toBe('idle');
-  await controller.reload();
   expect(controller.snapshot()).toMatchObject({ readStatus: 'error', phase: 'uncertain', current: null });
   expect(controller.snapshot().attempt).toBe(original);
   await controller.reload();
@@ -335,7 +334,7 @@ test('an unacknowledged lookalike stays uncertain and retired readers cannot pub
   const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
   const originalRetry = buttons.find((button) => button.includes(m.settings_verification_retry_original()));
   const currentRead = buttons.find((button) => button.includes(m.settings_verification_read_current()));
-  expect(originalRetry).toContain('disabled=""');
+  expect(originalRetry).toBeUndefined();
   expect(currentRead).toBeDefined();
   expect(currentRead).not.toContain('disabled=""');
   await controller.reload();
@@ -351,7 +350,7 @@ test('an unacknowledged lookalike stays uncertain and retired readers cannot pub
   await late;
   await controller.reload();
   expect(controller.snapshot()).toBe(retired);
-  expect(reads).toBe(5);
+  expect(reads).toBe(7);
 });
 
 test('a validated receipt survives a failed read, then yields to the newer current request', async () => {

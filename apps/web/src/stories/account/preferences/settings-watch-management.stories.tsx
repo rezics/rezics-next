@@ -111,12 +111,12 @@ export const RetryRemoval: Story = {
     });
     await expect(original?.key).toMatch(/^"[0-9a-f-]{36}"$/i);
 
-    await userEvent.click(watches.getByRole('button', { name: m.settings_watches_refresh() }));
     await expect(await watches.findByText(m.settings_watches_empty())).toBeVisible();
+    await expect(fixture.reads).toEqual(['thread', 'thread']);
     const retry = watches.getByRole('button', { name: m.settings_watches_retry_original() });
     await expect(retry).toBeEnabled();
     await userEvent.click(retry);
-    await expect(await watches.findByText(m.settings_watches_removed())).toBeVisible();
+    await expect(await watches.findByText(m.settings_watches_original_stopped())).toBeVisible();
     await expect(watches.queryByRole('link', { name: watchedThread.title })).not.toBeInTheDocument();
     await expect(fixture.reads).toEqual(['thread', 'thread']);
     await expect(fixture.attempts).toEqual([original, original]);

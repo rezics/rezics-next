@@ -5,6 +5,7 @@ import { safeRecoveryReturn } from './recovery-return';
 const settingsShortcuts = [
   { hash: 'contribution-progress', section: 'account' },
   { hash: 'muted-discussions', section: 'watches' },
+  { hash: 'trash', section: 'account' },
 ] as const;
 
 export function settingsSectionForHash(hash: string) {

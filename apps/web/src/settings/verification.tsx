@@ -643,7 +643,7 @@ export function VerificationCard({
         const retry = target('retry');
         if (!state.attempt.receipt && retry && 'disabled' in retry && !retry.disabled && visibleFocusTarget(retry))
           destination = retry;
-        else destination = target('recovery-heading');
+        else destination = target(state.current?.verificationRequest ? 'current-outcome' : 'recovery-heading');
       } else if (state.phase === 'refused') destination = target('refused-outcome');
       else if (state.readStatus === 'error') destination = target('read-outcome');
       else destination = target('current-outcome');
@@ -774,6 +774,21 @@ export function VerificationCard({
     setConfirmation(null);
   }
 
+  const retryAllowed = canRetryVerification(state.attempt, state.current);
+  const showRetry = !state.attempt?.receipt && (state.readStatus !== 'success' || retryAllowed);
+  const refreshStatus = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="ui-control text-muted-foreground"
+      id={`${id}-verification-read-current`}
+      disabled={pending || readWaiting}
+      onClick={() => void recover('read-current', () => controller.reload())}
+    >
+      {m.settings_verification_read_current()}
+    </Button>
+  );
+
   return (
     <ContentSection className="min-w-0">
       <ContentSectionHeader>
@@ -836,6 +851,113 @@ export function VerificationCard({
             ) : null}
           </div>
         ) : null}
+        {state.attempt && !pending ? (
+          <Alert>
+            <AlertTitle
+              id={`${id}-verification-recovery-heading`}
+              tabIndex={-1}
+              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {state.attempt.receipt
+                ? state.attempt.kind === 'request'
+                  ? m.settings_verification_request_received()
+                  : m.settings_verification_withdraw_received()
+                : state.attempt.kind === 'request'
+                  ? m.settings_verification_uncertain_request()
+                  : m.settings_verification_uncertain_withdraw()}
+            </AlertTitle>
+            <AlertDescription className="min-w-0 space-y-3">
+              <p>
+                {state.attempt.receipt
+                  ? m.settings_verification_check_guidance()
+                  : state.attempt.kind === 'request'
+                    ? verification
+                      ? m.settings_verification_request_match_unknown()
+                      : m.settings_verification_request_unconfirmed()
+                    : verification && verification.id !== state.attempt.requestId
+                      ? m.settings_verification_withdraw_changed()
+                      : m.settings_verification_withdraw_unconfirmed()}
+              </p>
+              <p>
+                {state.attempt.kind === 'request'
+                  ? m.settings_verification_request_action({
+                      subject: action?.subject ?? m.settings_verification_generic_subject(),
+                    })
+                  : m.settings_verification_withdraw_action({
+                      subject: action?.subject ?? m.settings_verification_generic_subject(),
+                    })}
+              </p>
+              {showRetry ? (
+                <>
+                  {state.readStatus !== 'success' ? <p>{m.settings_verification_check_guidance()}</p> : null}
+                  <p>
+                    {state.attempt.kind === 'request'
+                      ? m.settings_verification_retry_request_guidance()
+                      : m.settings_verification_retry_withdraw_guidance()}
+                  </p>
+                </>
+              ) : null}
+              {state.attempt.kind === 'request' ? (
+                <details>
+                  <NativeDisclosureSummary className={verificationSummaryClassName}>
+                    {m.settings_verification_original()}
+                  </NativeDisclosureSummary>
+                  <p>{relationshipLabel(state.attempt.input.relationship ?? 'self')}</p>
+                  <VerificationEvidence statement={state.attempt.input.statement} links={state.attempt.input.links} />
+                </details>
+              ) : boundedDiagnosticId(state.attempt.requestId) ? (
+                <ResourceDetails label={m.settings_verification_withdraw_details()}>
+                  <ResourceIdentifier full value={state.attempt.requestId} label={m.av_application()} />
+                </ResourceDetails>
+              ) : null}
+              {commandWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
+              {showRetry ? (
+                <Button
+                  type="button"
+                  className={verificationActionClassName}
+                  id={`${id}-verification-retry`}
+                  disabled={!retryAllowed || commandWaiting || !csrfToken}
+                  onClick={() => void recover('retry', () => controller.retry())}
+                >
+                  {state.attempt.kind === 'request'
+                    ? m.settings_verification_retry_original()
+                    : m.settings_verification_retry_withdraw()}
+                </Button>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {state.phase === 'refused' ? (
+          <Alert>
+            <AlertTitle
+              id={`${id}-verification-refused-outcome`}
+              tabIndex={-1}
+              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {action?.kind === 'withdraw'
+                ? m.settings_verification_withdraw_refused()
+                : m.settings_verification_request_refused()}
+            </AlertTitle>
+            <AlertDescription>
+              <p>
+                {action?.kind === 'withdraw'
+                  ? m.settings_verification_withdraw_action({ subject: action.subject })
+                  : m.settings_verification_request_action({
+                      subject: action?.subject ?? m.settings_verification_generic_subject(),
+                    })}
+              </p>
+              {state.readStatus !== 'success' ? <p>{m.settings_verification_check_guidance()}</p> : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {state.phase === 'review' && hasChanges && hasDraft ? (
+          <p role="status">{m.settings_verification_draft_preserved()}</p>
+        ) : null}
+        {state.commandFailure ? <CommandDetails failure={state.commandFailure} /> : null}
+        {state.failure && state.readStatus !== 'error' ? <CommandDetails failure={state.failure} /> : null}
+        {commandWaiting && !state.attempt ? <p role="status">{m.settings_retry_wait()}</p> : null}
+        {readWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
+        {state.attempt ? refreshStatus : null}
         {canRequest || hasDraft ? (
           <form
             ref={form}
@@ -1004,117 +1126,7 @@ export function VerificationCard({
             </Button>
           )
         ) : null}
-        {state.attempt && !pending ? (
-          <Alert>
-            <AlertTitle
-              id={`${id}-verification-recovery-heading`}
-              tabIndex={-1}
-              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {state.attempt.receipt
-                ? state.attempt.kind === 'request'
-                  ? m.settings_verification_request_received()
-                  : m.settings_verification_withdraw_received()
-                : state.attempt.kind === 'request'
-                  ? m.settings_verification_uncertain_request()
-                  : m.settings_verification_uncertain_withdraw()}
-            </AlertTitle>
-            <AlertDescription className="min-w-0 space-y-3">
-              <p>
-                {state.attempt.receipt
-                  ? m.settings_verification_check_guidance()
-                  : state.attempt.kind === 'request'
-                    ? m.settings_verification_request_unconfirmed()
-                    : m.settings_verification_withdraw_unconfirmed()}
-              </p>
-              <p>
-                {state.attempt.kind === 'request'
-                  ? m.settings_verification_request_action({
-                      subject: action?.subject ?? m.settings_verification_generic_subject(),
-                    })
-                  : m.settings_verification_withdraw_action({
-                      subject: action?.subject ?? m.settings_verification_generic_subject(),
-                    })}
-              </p>
-              {!state.attempt.receipt ? (
-                <>
-                  <p>{m.settings_verification_check_guidance()}</p>
-                  <p>
-                    {state.attempt.kind === 'request'
-                      ? m.settings_verification_retry_request_guidance()
-                      : m.settings_verification_retry_withdraw_guidance()}
-                  </p>
-                </>
-              ) : null}
-              {state.attempt.kind === 'request' ? (
-                <details>
-                  <NativeDisclosureSummary className={verificationSummaryClassName}>
-                    {m.settings_verification_original()}
-                  </NativeDisclosureSummary>
-                  <p>{relationshipLabel(state.attempt.input.relationship ?? 'self')}</p>
-                  <VerificationEvidence statement={state.attempt.input.statement} links={state.attempt.input.links} />
-                </details>
-              ) : boundedDiagnosticId(state.attempt.requestId) ? (
-                <ResourceDetails label={m.settings_verification_withdraw_details()}>
-                  <ResourceIdentifier full value={state.attempt.requestId} label={m.av_application()} />
-                </ResourceDetails>
-              ) : null}
-              {commandWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
-              {!state.attempt.receipt ? (
-                <Button
-                  type="button"
-                  className={verificationActionClassName}
-                  id={`${id}-verification-retry`}
-                  disabled={!canRetryVerification(state.attempt, state.current) || commandWaiting || !csrfToken}
-                  onClick={() => void recover('retry', () => controller.retry())}
-                >
-                  {state.attempt.kind === 'request'
-                    ? m.settings_verification_retry_original()
-                    : m.settings_verification_retry_withdraw()}
-                </Button>
-              ) : null}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {state.phase === 'refused' ? (
-          <Alert>
-            <AlertTitle
-              id={`${id}-verification-refused-outcome`}
-              tabIndex={-1}
-              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {action?.kind === 'withdraw'
-                ? m.settings_verification_withdraw_refused()
-                : m.settings_verification_request_refused()}
-            </AlertTitle>
-            <AlertDescription>
-              <p>
-                {action?.kind === 'withdraw'
-                  ? m.settings_verification_withdraw_action({ subject: action.subject })
-                  : m.settings_verification_request_action({
-                      subject: action?.subject ?? m.settings_verification_generic_subject(),
-                    })}
-              </p>
-              <p>{m.settings_verification_check_guidance()}</p>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {state.phase === 'review' && hasChanges && hasDraft ? (
-          <p role="status">{m.settings_verification_draft_preserved()}</p>
-        ) : null}
-        {state.failure && state.readStatus !== 'error' ? <CommandDetails failure={state.failure} /> : null}
-        {commandWaiting && !state.attempt ? <p role="status">{m.settings_retry_wait()}</p> : null}
-        {readWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
-        <Button
-          type="button"
-          variant="ghost"
-          className="ui-control text-muted-foreground"
-          id={`${id}-verification-read-current`}
-          disabled={pending || readWaiting}
-          onClick={() => void recover('read-current', () => controller.reload())}
-        >
-          {m.settings_verification_read_current()}
-        </Button>
+        {!state.attempt ? refreshStatus : null}
       </ContentSectionBody>
     </ContentSection>
   );

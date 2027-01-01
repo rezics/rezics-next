@@ -121,11 +121,21 @@ export type WatchState = Readonly<{
   actions: WatchActions | null;
   readProblem: NativeWatchProblem | null;
   writeProblem: NativeWatchProblem | null;
+  checkCurrent: boolean;
   readRetryAt: number;
   writeRetryAt: number;
   command: StopWatchIntent | null;
   batch: Readonly<{ total: number; attempted: number; confirmed: number }> | null;
-  write: 'idle' | 'sending' | 'uncertain' | 'rejected' | 'removed' | 'removed_current' | 'removed_original' | 'conflict' | 'denied';
+  write:
+    | 'idle'
+    | 'sending'
+    | 'uncertain'
+    | 'rejected'
+    | 'removed'
+    | 'removed_current'
+    | 'removed_original'
+    | 'conflict'
+    | 'denied';
   returnOutcome: WatchReturnOutcome | null;
   returnFocus: (WatchReturnReceipt & { outcome: WatchReturnOutcome }) | null;
   retired: boolean;
@@ -142,6 +152,7 @@ const initial: WatchState = {
   actions: null,
   readProblem: null,
   writeProblem: null,
+  checkCurrent: false,
   readRetryAt: 0,
   writeRetryAt: 0,
   command: null,
@@ -374,10 +385,12 @@ export class WatchController {
     this.waitingForChoices = false;
     const generation = ++this.generation;
     this.request = new AbortController();
-    const finished = !this.state.command && (this.state.batch || this.state.write.startsWith('removed'));
+    const finished =
+      !this.state.checkCurrent && !this.state.command && (this.state.batch || this.state.write.startsWith('removed'));
     // A failed refresh cannot lend its previous rows current read or command authority.
     this.update({
       read: 'loading',
+      checkCurrent: false,
       ...(finished ? { batch: null, write: 'idle' as const, writeProblem: null } : {}),
       rows: [],
       cursor: request.cursor,
@@ -519,7 +532,7 @@ export class WatchController {
   retryOriginal = async () => {
     if (!this.canRetryOriginal()) return;
     const command = this.state.command!;
-    this.update({ write: 'sending', returnOutcome: null, returnFocus: null });
+    this.update({ write: 'sending', checkCurrent: false, returnOutcome: null, returnFocus: null });
     await this.send(command, true);
   };
   private async send(command: StopWatchIntent, replay: boolean, sequence?: WatchSequence): Promise<void> {
@@ -581,7 +594,8 @@ export class WatchController {
         });
         if (pending) return this.send(pending, false, sequence);
       } else if (result.kind === 'uncertain') {
-        this.update({ write: 'uncertain', writeProblem: result.problem, writeRetryAt });
+        // The visible inventory can replace rows and current advice. Only a receipt resolves this command.
+        this.update({ write: 'uncertain', writeProblem: result.problem, writeRetryAt, checkCurrent: !writeRetryAt });
       } else if (result.kind === 'denied') {
         this.update({
           command: replay ? command : null,
@@ -599,6 +613,7 @@ export class WatchController {
         this.update({
           command,
           write: 'uncertain',
+          checkCurrent: result.kind === 'conflict' && !writeRetryAt,
           read: 'failed',
           rows: [],
           next: null,
@@ -612,6 +627,7 @@ export class WatchController {
         this.update({
           command: null,
           write: result.kind,
+          checkCurrent: result.kind === 'conflict' && !writeRetryAt,
           read: 'failed',
           rows: [],
           next: null,
@@ -623,7 +639,12 @@ export class WatchController {
       }
     } catch {
       if (this.current() && this.state.command === command)
-        this.update({ write: 'uncertain', writeProblem: { status: null, code: null }, writeRetryAt: 0 });
+        this.update({
+          write: 'uncertain',
+          checkCurrent: true,
+          writeProblem: { status: null, code: null },
+          writeRetryAt: 0,
+        });
     }
   }
 }

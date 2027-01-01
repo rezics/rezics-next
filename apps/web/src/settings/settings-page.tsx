@@ -357,10 +357,12 @@ function RetainedSettingsPanel({
 
 /** The Settings route owns the one-shot browser-history locator for a disclosed watch visit. */
 export function SettingsWatchesOwner({
+  active = true,
   io,
   mutedDiscussionsIO,
   initialReturn,
 }: {
+  active?: boolean;
   io?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   initialReturn?: WatchReturnReceipt | null;
@@ -406,7 +408,13 @@ export function SettingsWatchesOwner({
   // Keep both inventories mounted when the reader explicitly switches between the two anchors.
   const mutedFirst = location.hash === 'muted-discussions';
   const watches = (
-    <WatchesSection key="watches" io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />
+    <WatchesSection
+      key="watches"
+      active={active}
+      io={io}
+      initialReturn={localReturn.receipt}
+      onVisitTarget={visitWatchTarget}
+    />
   );
   const muted = <MutedDiscussionsSection key="muted" io={mutedDiscussionsIO} requested={mutedFirst} />;
   return (
@@ -754,7 +762,12 @@ function SettingsSections({
         </section>
       ) : null,
     watches: (
-      <SettingsWatchesOwner io={watchesIO} mutedDiscussionsIO={mutedDiscussionsIO} initialReturn={watchReturn} />
+      <SettingsWatchesOwner
+        active={selected === 'watches'}
+        io={watchesIO}
+        mutedDiscussionsIO={mutedDiscussionsIO}
+        initialReturn={watchReturn}
+      />
     ),
     privacy: (
       <div className="space-y-6">
@@ -853,7 +866,7 @@ function SettingsSections({
             {selected === 'account' && owner.isCurrent() && (
               <Fragment key={page.accountId}>
                 <SyncSelection owner={page.accountId} openGameSaves={gameSavesAdmitted ? openGameSaves : undefined} />
-                <TrashPanel owner={owner} />
+                <TrashPanel owner={owner} requested={hash === 'trash'} />
               </Fragment>
             )}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
