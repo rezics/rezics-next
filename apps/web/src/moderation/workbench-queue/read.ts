@@ -1,5 +1,5 @@
 import { withVerificationDeadline } from '../../account-verification/deadline';
-import { readNativeWindow } from '../../search/read-native-window';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import { triageCase, type Triage, type TriageFilter } from '../triage-model';
 import { reportRuleFields, type ReportRule } from '../report-rule';
 import type { QueryClient } from '@tanstack/react-query';

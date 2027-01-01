@@ -45,7 +45,11 @@ the exact target ID and consequences with any matching current public identity. 
 action even when the target is missing from the roster. Only show a role transition from a distinct
 current role supplied by the row. Cancel returns to the initiating control when available.
 
-Bind the page cursor to the viewer and organization. Use the selected-member read for the exact
+Bind the page cursor to the viewer and organization. Ordinary browsing can follow up to three more
+empty pages under the same authority to find members. Keep the address of the displayed page for
+Previous and for command review. Never follow a continuation during command recovery.
+
+Use the selected-member read for the exact
 reservation and version. Roster rows and advice cannot replace that read. Owner leave retains command
 locking and pool-preflight restrictions. Unsupported leave stays unavailable.
 

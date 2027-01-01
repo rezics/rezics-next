@@ -1,5 +1,5 @@
 import { readWithin } from '../kernel/read-deadline';
-import { readNativeWindow } from '../search/read-native-window';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import { triageCase, type TriageCase } from './triage-model';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';

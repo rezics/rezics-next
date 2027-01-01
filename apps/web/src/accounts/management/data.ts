@@ -2,7 +2,7 @@ import { referenceId } from '../../subject/pasted-reference';
 import type { KernelClient } from '@rezics/client';
 import type { ManagedAuthNavigation } from './auth-navigation';
 import type { AccountIdentity as Identity } from '../reference';
-import { readNativeWindow } from '../../search/read-native-window';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import { readWithin } from './read-deadline';
 
 export type { Identity };

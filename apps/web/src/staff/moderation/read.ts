@@ -1,4 +1,4 @@
-import { readNativeWindow } from '../../search/read-native-window';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
