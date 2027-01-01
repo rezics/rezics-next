@@ -26,9 +26,12 @@ export function run(args: string[], cwd?: string, visible = false) {
         stdio: visible ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'],
       })?.trim() ?? ''
     );
-  } catch {
+  } catch (error) {
     // Do not print subprocess arguments, environment, expanded Compose configuration or secret bindings.
-    throw Error(cmd + ' failed. Check the selected environment and operator credentials.');
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ETIMEDOUT') throw Error(cmd + ' timed out after 600 seconds.');
+    if (code === 'ENOENT') throw Error(cmd + ' could not start. Check the tool and working directory.');
+    throw Error(cmd + ' failed. Check the current release step.');
   }
 }
 export function read(path: string) {

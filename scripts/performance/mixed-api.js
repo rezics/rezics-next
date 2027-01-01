@@ -6,7 +6,7 @@ import execution from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
 import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchPage } from './search-evidence.js';
-import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
+import { arrivalBudget, arrivalCounts, arrivalTiming, offeredByOperation } from './arrival-budget.js';
 import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
@@ -173,6 +173,10 @@ const operations = Object.fromEntries(
   Object.keys(mixCounts).map((name) => [
     name,
     {
+      issued: new Counter(`mixed_${name}_issued`),
+      timedOut: new Counter(`mixed_${name}_timed_out`),
+      dispatchDelay: new Trend(`mixed_${name}_dispatch_delay_ms`, true),
+      service: new Trend(`mixed_${name}_service_ms`, true),
       valid: new Rate(`mixed_${name}_valid`),
       latency: new Trend(`mixed_${name}_ms`, true),
       successfulLatency: new Trend(`mixed_${name}_successful_ms`, true),
@@ -197,7 +201,13 @@ const bookSteps = bookJourney
   ? Object.fromEntries(
       ['first', 'second', 'detail'].map((step) => [
         step,
-        { valid: new Rate(`book_journey_${step}_valid`), latency: new Trend(`book_journey_${step}_ms`, true) },
+        {
+          valid: new Rate(`book_journey_${step}_valid`),
+          latency: new Trend(`book_journey_${step}_ms`, true),
+          arrival: new Trend(`book_journey_${step}_arrival_ms`, true),
+          issued: new Counter(`book_journey_${step}_issued`),
+          timedOut: new Counter(`book_journey_${step}_timed_out`),
+        },
       ]),
     )
   : undefined;
@@ -273,6 +283,9 @@ export const options = {
   systemTags: ['status', 'method', 'name', 'scenario', 'expected_response', 'error_code'],
   thresholds: {
     mixed_valid: ['rate==1'],
+    ...Object.fromEntries(Object.entries(offeredByOperation(mix, rate * seconds)).map(([name, count]) => [
+      `mixed_${name}_issued`, [`count==${count}`, 'count>0'],
+    ])),
     ...Object.fromEntries(Object.keys(operations).map((name) => [`mixed_${name}_valid`, ['rate==1']])),
     dropped_iterations: ['count==0'],
     mixed_settled: [`count>=${rate * seconds}`],
@@ -466,8 +479,20 @@ function traceStep(step, response, startedAtMs, finishedAtMs, correct, body) {
   };
 }
 
-function readBookJourney(row, steps) {
+function timeoutResponse(response) {
+  return response.error_code === 1050 || [408, 504].includes(response.status) ||
+    (response.status === 503 && value(response)?.code === 'deadline_exceeded');
+}
+
+function readBookJourney(row, steps, ordinal) {
+  const dispatched = Date.now();
+  function observe(step, end, response) {
+    const timing = arrivalTiming(execution.scenario.startTime, rate, ordinal, dispatched, end);
+    bookSteps[step].arrival.add(timing.arrivalMs);
+    bookSteps[step].timedOut.add(timeoutResponse(response) ? 1 : 0);
+  }
   const page = (step, expected, cursor) => {
+    bookSteps[step].issued.add(1);
     const start = Date.now();
     const response = request(
       'book.search.' + step,
@@ -484,9 +509,13 @@ function readBookJourney(row, steps) {
     const end = Date.now();
     const elapsed = end - start;
     if (steps) steps.push(traceStep(step, response, start, end, found, body));
+    observe(step, end, response);
     bookSteps[step].valid.add(found);
     bookSteps[step].latency.add(elapsed);
-    if (step === 'first') bookFirstPageWithinBudget.add(found && elapsed <= bookFirstPageBudgetMs ? 1 : 0);
+    if (step === 'first') {
+      const timing = arrivalTiming(execution.scenario.startTime, rate, ordinal, start, end);
+      bookFirstPageWithinBudget.add(found && timing.arrivalMs <= bookFirstPageBudgetMs ? 1 : 0);
+    }
     return { response, found, body };
   };
   const first = page('first', row.first);
@@ -494,6 +523,7 @@ function readBookJourney(row, steps) {
   const second = page('second', row.second, first.body.next);
   if (!second.found) return second;
   const id = second.body.hits[0].key.id;
+  bookSteps.detail.issued.add(1);
   const start = Date.now();
   const args = requestArgs('subject.read', `/v1/subjects/${id}`, 'GET');
   const admissionHeader = 'X-Rezics-Book-Detail-Admission';
@@ -510,6 +540,7 @@ function readBookJourney(row, steps) {
   bookSteps.detail.valid.add(found);
   const end = Date.now();
   bookSteps.detail.latency.add(end - start);
+  observe('detail', end, response);
   if (steps) steps.push(traceStep('detail', response, start, end, found, body));
   return { response, found };
 }
@@ -620,6 +651,7 @@ export function mixed({ run, seed, receipts }) {
       ? subjects[occurrence % subjects.length]
       : seed && { id: seed.id, text: seed.key };
   started.add(1);
+  operations[name].issued.add(1);
   const start = Date.now();
   let response, ok, createAck;
   const steps = scheduleTrace && name === 'search' && bookCase ? [] : undefined;
@@ -643,7 +675,7 @@ export function mixed({ run, seed, receipts }) {
       Number.isFinite(Date.parse(count.witness.at));
   } else if (name === 'search') {
     const languages = rawCorpus ? (occurrence % 2 ? ['en'] : ['zh-Hant', 'en']) : undefined;
-    const result = bookCase ? readBookJourney(bookCase, steps) : search(account, subject, timeout, languages);
+    const result = bookCase ? readBookJourney(bookCase, steps, index) : search(account, subject, timeout, languages);
     response = result.response;
     ok = result.found;
   } else if (name === 'create') {
@@ -663,9 +695,13 @@ export function mixed({ run, seed, receipts }) {
     ok = replay.id === receipt.id;
   }
   const end = Date.now();
-  latency.add(end - start);
-  operations[name].latency.add(end - start);
-  if (ok === true) operations[name].successfulLatency.add(end - start);
+  const timing = arrivalTiming(execution.scenario.startTime, rate, index, start, end);
+  latency.add(timing.arrivalMs);
+  operations[name].dispatchDelay.add(timing.dispatchDelayMs);
+  operations[name].service.add(timing.serviceMs);
+  operations[name].timedOut.add(timeoutResponse(response) ? 1 : 0);
+  operations[name].latency.add(timing.arrivalMs);
+  if (ok === true) operations[name].successfulLatency.add(timing.arrivalMs);
   settled.add(1);
   valid.add(ok === true);
   operations[name].valid.add(ok === true);
@@ -703,7 +739,7 @@ export function mixed({ run, seed, receipts }) {
         }),
     );
   }
-  if (p95Budget) operations[name].withinBudget.add(successfulInWindow === 1 && end - start < p95Budget);
+  if (p95Budget) operations[name].withinBudget.add(successfulInWindow === 1 && timing.arrivalMs < p95Budget);
   if (!ok) {
     const status = response.status;
     const reason =
@@ -764,6 +800,16 @@ export function handleSummary({ metrics }) {
     const v = values(`mixed_${name}_valid`);
     const inWindow = values(`mixed_${name}_success_in_window`).count ?? 0;
     return {
+      arrivals: arrivalCounts(
+        offered[name],
+        values(`mixed_${name}_issued`).count ?? 0,
+        v.passes ?? 0,
+        v.fails ?? 0,
+        values(`mixed_${name}_timed_out`).count ?? 0,
+        seconds,
+      ),
+      dispatchDelayMs: values(`mixed_${name}_dispatch_delay_ms`),
+      serviceMs: values(`mixed_${name}_service_ms`),
       successful: v.passes ?? 0,
       failed: v.fails ?? 0,
       successfulInWindow: inWindow,
@@ -788,7 +834,10 @@ export function handleSummary({ metrics }) {
   const fixtureCount = bookCases
     ? new Set([...bookCases.flatMap((row) => [...row.first, ...row.second]), ...bookDetails.map(({ id }) => id)]).size
     : subjects.length || (measureVisibility ? 1 : 0);
+  const lanes = Object.fromEntries(Object.keys(operations).map((n) => [n, operation(n)]));
   const report = {
+    arrivalClock: dropped ? 'unresolved-dropped-slots' : 'scheduled',
+    incompleteOperations: Object.keys(lanes).filter((key) => !lanes[key].arrivals.allCorrect),
     actorAndSubjectSha256: sha256(
       JSON.stringify([
         Array.from(accounts, (actor) => actor.id),
@@ -853,7 +902,19 @@ export function handleSummary({ metrics }) {
           searchSteps: Object.fromEntries(
             Object.keys(bookSteps).map((step) => [
               step,
-              { valid: values(`book_journey_${step}_valid`), latencyMs: values(`book_journey_${step}_ms`) },
+              {
+                arrivals: arrivalCounts(
+                  offered.search ?? 0,
+                  values(`book_journey_${step}_issued`).count ?? 0,
+                  values(`book_journey_${step}_valid`).passes ?? 0,
+                  values(`book_journey_${step}_valid`).fails ?? 0,
+                  values(`book_journey_${step}_timed_out`).count ?? 0,
+                  seconds,
+                ),
+                valid: values(`book_journey_${step}_valid`),
+                latencyMs: values(`book_journey_${step}_ms`),
+                arrivalMs: values(`book_journey_${step}_arrival_ms`),
+              },
             ]),
           ),
           publicationProbeReplay: {
@@ -895,7 +956,7 @@ export function handleSummary({ metrics }) {
     successfulAfterWindow: successful - inWindow,
     successfulRps: inWindow / seconds,
     latencyMs: values('mixed_ms'),
-    operations: Object.fromEntries(Object.keys(operations).map((n) => [n, operation(n)])),
+    operations: lanes,
     replayFallback,
     setupReceiptReplays: values('mixed_seed_replays').count ?? 0,
     previousCreateReceiptReplays: values('mixed_previous_create_replays').count ?? 0,

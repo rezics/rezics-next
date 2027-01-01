@@ -43,6 +43,7 @@ import { readLinkTargetNames } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import checkLinkDate from './link-date-check.sql';
+import { CREDIT_HOLDER_REFRESH } from '../search/query-events.ts';
 import { readLinkDate, readLinkDates } from './link-date.ts';
 import { installedKeys, readLinkEndpoints, type LinkCopy } from './link-endpoints.ts';
 import checkInstalled from './link-installed.sql';
@@ -189,7 +190,7 @@ type RelationProjectionInput = {
 type LinkKeysChanged = {
   subject: string;
   direction: 'holder' | 'target';
-  cause: 'name' | 'date' | 'type';
+  cause: 'name' | 'date' | 'type' | 'visibility';
   installed?: LinkCopy;
   revision: number;
   security_revision: number;
@@ -928,6 +929,7 @@ async function reconcileInstalledKeys(pool: Pool, copies: Installation[], sparse
       }))),
     });
     if (!stale.length) continue;
+    await refreshCreditHolders(pool, stale.filter((row) => row.recheck_search).map((row) => page[row.idx!]!.holder));
     const proofs = await readLinkEndpoints(pool, stale.flatMap((row) => {
       const copy = page[row.idx!]!;
       const named = row.outbound_order === 'name';
@@ -1032,6 +1034,7 @@ async function reconcileInstalledDate(pool: Pool, data: LinkKeysChanged, copy: L
     suppressed: copy.suppressed,
   });
   if (!stale.length) return;
+  if (stale.some((row) => row.recheck_search)) await refreshCreditHolders(pool, [copy.holder]);
   const date = stale.some((row) => row.refresh_holder) ? await readLinkDate(pool, copy.holder) : null;
   if (date && copy.target && stale.some((row) => row.side === 'inbound')) {
     await applyChanges(pool, [{
@@ -1176,13 +1179,32 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   }
 }
 
+// The visible search copy can have no names left. Use inverse membership as
+// a hint only, and give both indexes a new version on the holder's own home.
+async function refreshCreditHolders(pool: Pool, holders: Iterable<string>) {
+  const homes = new Map<number, Set<string>>();
+  for (const holder of holders) {
+    const route = routeOf(holder);
+    if (route === null) throw new TypeError('Invalid search holder route');
+    const partition = partitionOf(route);
+    const group = homes.get(partition) ?? new Set<string>();
+    group.add(holder);
+    homes.set(partition, group);
+  }
+  for (const [partition, group] of homes)
+    await runCommand(pool, { maintenance: true, partition }, async () => ({
+      value: null,
+      events: [...group].map((subject) => ({ type: CREDIT_HOLDER_REFRESH, subject, data: {} })),
+    }));
+}
+
 async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void> {
   const route = routeOf(data.subject)!;
   const [afterProperty, afterSource, afterStatement, afterFilter] = data.cursor;
   const inboundRows = await listInboundKeyReemit.run(pool, {
     route,
     subject_id: data.subject,
-    cause: data.cause,
+    cause: data.cause === 'visibility' ? 'type' : data.cause,
     after_property: typeof afterProperty === 'string' ? afterProperty : '',
     after_source: typeof afterSource === 'string' ? afterSource : NIL_UUID,
     after_statement: typeof afterStatement === 'string' ? afterStatement : NIL_UUID,
@@ -1197,10 +1219,16 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
     filter_value: string;
   }[];
   if (page.length === 0) return;
+  const visibility = data.cause === 'visibility';
+  if (visibility)
+    await refreshCreditHolders(pool, page
+      .filter((row) => row.context_id === GLOBAL_CONTEXT && row.filter_value === NIL_UUID)
+      .map((row) => row.source));
   const keys = data.cause === 'date'
     ? null
     : (await readLinkEndpoints(pool, [{ id: data.subject, named: true }])).get(data.subject);
-  if (!keys && data.cause !== 'date') return;
+  // A hidden endpoint has no public keys, but it still owes the next page.
+  if (!keys && data.cause !== 'date' && !visibility) return;
   const byRoute = new Map<number, typeof page>();
   for (const row of page) {
     const holderRoute = routeOf(row.source);
@@ -1220,9 +1248,12 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
       filter_value: row.filter_value,
     })),
   );
-  const found = links.length ? ((await readOutboundForTargetReemit.run(pool, { links })) as OutboundProjectionRow[]) : [];
+  const found = links.length && (!visibility || keys)
+    ? ((await readOutboundForTargetReemit.run(pool, { links })) as OutboundProjectionRow[])
+    : [];
   const current = found.filter(
-    (row) => row.target === data.subject && (data.cause === 'type' || row.outbound_order === data.cause),
+    (row) => row.target === data.subject &&
+      ((visibility && !!keys) || data.cause === 'type' || row.outbound_order === data.cause),
   );
   const date = current.some((row) => row.outbound_order === 'date') ? await readLinkDate(pool, data.subject) : null;
   const pending = current.filter((raw) => raw.outbound_order === 'date' || (keys && keys.revision > raw.target_revision));
@@ -1746,15 +1777,15 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
       } else if (event.type === LINKS_VISIBILITY_CHANGED) {
         const data = event.data as LinksVisibilityChanged;
         await applyVisibilityPage(pool, data);
-        // While the endpoint was hidden, other holders could install
-        // without its name or type. Its own outgoing page cannot see them.
-        if (data.visible && !data.cursor.length)
+        // Both transitions affect inbound search copies. On restore also
+        // repair keys installed while the target had no public name or type.
+        if (!data.cursor.length)
           await reemitTargetKeys(pool, {
             subject: data.subject,
             revision: data.revision,
             security_revision: data.security_revision,
             direction: 'target',
-            cause: 'type',
+            cause: 'visibility',
             cursor: [],
           });
       }

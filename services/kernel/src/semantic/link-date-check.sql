@@ -30,4 +30,13 @@ WITH clocks AS MATERIALIZED (
     AND l.source_revision=:revision::integer AND l.source_security_revision=:security::bigint
     AND l.suppressed=:suppressed::boolean
 )
-SELECT * FROM checks WHERE refresh_holder OR refresh_target;
+SELECT checks.*, v.recheck IS TRUE AS recheck_search
+FROM checks
+LEFT JOIN LATERAL (
+  SELECT true AS recheck FROM semantic.subject
+  WHERE route=:target_route::integer AND subject_id=:target::uuid AND security_revision > 0
+    AND checks.side='inbound' AND :context_id::uuid='00000000-0000-8000-8000-000000000000'::uuid
+    AND :filter_value::uuid='00000000-0000-0000-0000-000000000000'::uuid
+  LIMIT 1
+) v ON true
+WHERE refresh_holder OR refresh_target OR v.recheck IS TRUE;

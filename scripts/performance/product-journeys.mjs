@@ -10,7 +10,7 @@ import {
   scoreJourneys,
 } from '../../services/kernel/test/performance/support/scheduled-journeys.ts';
 import { productHttpFailure } from './product-failure.mjs';
-import { productArrivals } from './arrival-budget.js';
+import { offeredByOperation, productArrivals } from './arrival-budget.js';
 import {
   bookJourneyEvidenceText,
   bookJourneySearchBody,
@@ -334,6 +334,7 @@ async function executeBlock(rate, visits, evidence, overviews) {
           });
         } catch (error) {
           // Never include a path, cursor, response or bearer in the report.
+          if (error?.name === 'TimeoutError') throw new OutcomeError('timeout');
           throw error instanceof OutcomeError ? error : new Error('invalid or unavailable');
         }
       },
@@ -365,7 +366,14 @@ export function scoreProductBlock(rows, stages) {
       return { ...row, budgetMs, completedMs: row.dispatchedMs + stages[index][step], error: undefined };
     })
     .filter(Boolean);
-  return { complete: scoreJourneys(rows), milestones: scoreJourneys(milestones) };
+  const complete = scoreJourneys(rows);
+  const plan = productArrivals().map(({ name }) => name);
+  const required = offeredByOperation(plan, plan.length);
+  const incomplete = Object.keys(required).filter((name) =>
+    complete[name]?.offered !== required[name] || complete[name].timely !== required[name],
+  );
+  const ordered = rows.length === plan.length && rows.every((row, index) => row.name === plan[index]);
+  return { required, ordered, incomplete, complete, milestones: scoreJourneys(milestones) };
 }
 
 // This extra reader is outside the 100 originals. Never persist its cursor or retry its page.
@@ -421,7 +429,7 @@ async function main(args) {
   }
   const origin = process.env.KERNEL_URL;
   const rate = Number(process.env.PRODUCT_RATE ?? 20);
-  const incomplete = (report) => Object.values(report.complete).some((row) => row.offered !== row.timely);
+  const incomplete = (report) => !report.ordered || report.incomplete.length > 0;
   if (!args.length) {
     const result = await runProductBlock(origin, fixture, rate);
     console.log(JSON.stringify(result));

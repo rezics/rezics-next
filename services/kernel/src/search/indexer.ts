@@ -38,7 +38,7 @@ import {
   SUBJECT_PAGE_WORK_COMMITTED,
 } from '../semantic/events.ts';
 import { TEMPLATE_CHANGED } from '../templates/events.ts';
-import { DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
+import { CREDIT_HOLDER_REFRESH, DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
@@ -61,6 +61,11 @@ const SUBJECT_LISTED = 'com.rezics.library.subject.listed.v1';
 /** Lifecycle invalidations carry only the native subject/candidate identities.
  * Context lifecycle events have the same event names but are not subject mutations. */
 function subjectChanged(event: Envelope['events'][number]): boolean {
+  if (event.type === CREDIT_HOLDER_REFRESH) {
+    if (!event.subject || routeOf(event.subject) === null || lookupEventType(event.type)?.Check(event.data) !== true)
+      throw new TypeError('Invalid routed search holder refresh');
+    return true;
+  }
   if (event.type.startsWith('com.rezics.subject.') || event.type === SUBJECT_LISTED) return true;
   if (!['com.rezics.semantic.record.deleted.v1', 'com.rezics.semantic.record.restored.v1'].includes(event.type))
     return false;
@@ -394,6 +399,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             collections = new Set<string>(),
             templates = new Set<string>(),
             realms = new Set<string>();
+          const changedCreators = new Set<string>();
           let creatorChanged = false;
           for (const envelope of envelopes)
             for (const event of envelope.events) {
@@ -436,7 +442,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
               if (changedSubject) {
                 subjects.add(event.subject);
-                if (event.type !== SUBJECT_LISTED) creatorChanged = true;
+                if (event.type !== CREDIT_HOLDER_REFRESH) {
+                  changedCreators.add(event.subject);
+                  if (event.type !== SUBJECT_LISTED) creatorChanged = true;
+                }
               }
               if (envelope.partition === partition && subjectBirth(event)) births.add(event.subject);
               if (event.type === 'com.rezics.rating.public_figure.changed.v1') {
@@ -446,8 +455,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                   data.questionId === STANDARD_QUESTION_ID &&
                   data.populationId === GLOBAL_CONTEXT.id &&
                   data.subjectId === event.subject
-                )
+                ) {
                   subjects.add(event.subject);
+                  changedCreators.add(event.subject);
+                }
               }
               if (changedAccount) accounts.add(event.subject);
               if (
@@ -485,7 +496,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             // Listing counts and standard figures change the local document, never a credited
             // creator's name witness. Mixed batches retain the complete invalidation set.
             const readReverse = creatorChanged
-              ? Promise.resolve().then(() => projection.creditDependents({ creators: ids }))
+              ? Promise.resolve().then(() => projection.creditDependents({ creators: [...changedCreators] }))
               : Promise.resolve<CreditDependents>([]);
             const [local, remote] = await settleRelayInputs(
               pool,

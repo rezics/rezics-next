@@ -56,10 +56,19 @@ workload. This is a shared diagnostic budget for all request classes, not a repl
 It requires each operation to return correct results within the budget.
 Under `operations`, `arrivalBudget.withinBudget` counts correct responses below that duration that also
 finished inside the load window. `missedBudget` includes every other offered slot, including requests
-that never started. The denominator follows the ordered request mix through the greater of the planned
-and scheduled totals, including a partial final cycle. `meetsP95` requires at least 95% of those slots
+that never started. The denominator follows the fixed plan including its partial final cycle. The executor may offer
+an extra slot at the cutoff. No such slot contributes a completion. `meetsP95` requires at least 95% of those slots
 to qualify. The report also includes latency distributions for all responses and for successful responses.
 The workload enforces correctness, dropped-iteration, throughput and visibility thresholds independently.
+
+Each operation reports `arrivals` with planned, dispatched, completed, unissued, unfinished, correct,
+failed and timed-out counts. Timeouts are included in failures. Correct completions through drain
+per second are diagnostic only. Use `successfulRps` for in-window credit. `dispatchDelayMs` measures
+time waiting to issue and `serviceMs` measures time after dispatch. `latencyMs` starts at the due
+time. An executor drop makes the exact dispatch schedule unresolved. Discard timing claims for
+that offer even when observed calls were fast. The native Book report also counts misses and
+arrival tails for First, Next and linked Detail against every scheduled Search, including when
+an earlier step failed. The publication and queue samples remain independent.
 
 For first-public capacity acceptance, set `MIXED_PROFILE=capacity` and supply the original
 catalogue through `MIXED_PUBLIC_READ_FIXTURE`. Every 20 arrivals contain 15 detail reads, three

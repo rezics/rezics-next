@@ -304,3 +304,36 @@ while [ "$1" != --dir ]; do shift; done
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a native packaging timeout and an unavailable operator profile have distinct private diagnostics', async () => {
+  const temp = resolve(import.meta.dir, '../../.temp');
+  mkdirSync(temp, { recursive: true });
+  const root = mkdtempSync(join(temp, 'release-build-'));
+  const previous = process.env.PATH;
+  const prior = process.env.REZICS_SECRETS;
+  const output: string[] = [];
+  const log = console.error;
+  try {
+    writeFileSync(join(root, 'python3'), '#!/bin/sh\necho archive\necho private-marker >&2\nexec /bin/sleep 15\n', {
+      mode: 0o700,
+    });
+    process.env.PATH = root;
+    process.env.REZICS_SECRETS = join(root, 'private-marker');
+    console.error = (...values) => output.push(values.join(' '));
+    await expect(applications(['build', 'browser', '--timeout-seconds', '1'])).rejects.toThrow(
+      /packaging archive .*timed out/,
+    );
+    expect(output.join('\n')).toContain('last completed output: native browser');
+    expect(output.join('\n')).not.toContain('private-marker');
+    await expect(applications(['renew', 'vault', '--channel', 'beta', '--approve'])).rejects.toThrow(
+      /Preparing operator credentials failed/,
+    );
+  } finally {
+    console.error = log;
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
+    if (prior === undefined) delete process.env.REZICS_SECRETS;
+    else process.env.REZICS_SECRETS = prior;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
