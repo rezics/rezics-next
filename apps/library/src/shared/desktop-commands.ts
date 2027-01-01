@@ -98,6 +98,7 @@ export const hostDesktopCommands = [
   'listPackages',
   'listReleases',
   'readInstalledOpenSourceRelease',
+  'setGameUpdateChannel',
   'listOpenSourceDownloads',
   'discardOpenSourceDownload',
   'reviewOpenSourceRelease',

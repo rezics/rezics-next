@@ -104,6 +104,7 @@ export function instanceView(record: StoredInstance): Instance {
     ...(kind === 'local' && !openSource && record.modProfile && { modProfile: record.modProfile }),
     ...(minecraft && { minecraft }),
     ...(openSource && {
+      ...(record.updateChannel && { updateChannel: record.updateChannel }),
       openSource: { packageId: openSource.packageId, releaseId: openSource.releaseId, version: openSource.version },
     }),
   };
