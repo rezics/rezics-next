@@ -6,10 +6,19 @@ import { useRecordVisit } from './record-visit';
 
 // The route remounts for each reader, locale and filter. Only the server supplies the next cursor.
 export function useRecordPages(clearReceipt: () => void) {
-  const { pages, setPages, initialOffset, remember, returnTo } = useRecordVisit();
+  const { pages, setPages, positions, address, readWindow, initialOffset, remember, returnTo } = useRecordVisit();
   const [offset, setOffset] = useState(initialOffset);
   const [missing, setMissing] = useState(false);
   const navigating = useRef(false);
+  const cursor = pages[offset - 1];
+  async function readPage<T extends { next?: string | null | undefined }>(
+    signal: AbortSignal,
+    read: (cursor: string | undefined) => Promise<T>,
+    empty: (page: T) => boolean,
+  ): Promise<T> {
+    const prior = Array.from({ length: offset }, (_, index) => address(index, pages[index - 1]));
+    return readWindow(signal, { offset, cursor, prior }, read, empty, (page) => page.next);
+  }
   function choose(position: number, next?: string) {
     if (position === offset || position < 0 || (position > pages.length && !next)) return;
     clearReceipt();
@@ -17,6 +26,7 @@ export function useRecordPages(clearReceipt: () => void) {
     returnTo.current = null;
     navigating.current = true;
     if (next) {
+      if (next !== pages[position - 1]) positions.current.delete(position);
       const visited = pages.slice();
       visited[position - 1] = next;
       setPages(visited);
@@ -48,9 +58,27 @@ export function useRecordPages(clearReceipt: () => void) {
     (region.closest('[data-record-view]') ?? region).scrollIntoView({ block: 'start' });
   }
   function discardLaterPages(through = offset) {
+    for (const index of positions.current.keys()) if (index > through) positions.current.delete(index);
     setPages((previous) => previous.slice(0, through));
   }
-  return { offset, pages, discardLaterPages, cursor: pages[offset - 1], choose, visit, restore, missing };
+  function restart(retry: () => void) {
+    positions.current.clear();
+    if (offset) choose(0);
+    else retry();
+  }
+  return {
+    offset,
+    pages,
+    discardLaterPages,
+    cursor,
+    readPage,
+    restart,
+    addressed: !!address(offset, cursor),
+    choose,
+    visit,
+    restore,
+    missing,
+  };
 }
 
 export function RecordNavigation({
@@ -100,8 +128,8 @@ export function RecordNavigation({
           <Button type="button" variant="outline" disabled={disabled} onClick={retry}>
             {m.library_window_retry()}
           </Button>
-          {offset > 0 && (
-            <Button type="button" variant="outline" disabled={disabled} onClick={() => choose(0)}>
+          {position.addressed && (
+            <Button type="button" variant="outline" disabled={disabled} onClick={() => position.restart(retry)}>
               {m.library_entries_first_page()}
             </Button>
           )}

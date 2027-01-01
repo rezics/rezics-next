@@ -368,6 +368,8 @@ export const routes: FakeRoute[] = [
     path: '/v1/publicFavoriteRecords',
     story: ({ request }) => {
       if (!visit || new URL(request.url).searchParams.get('accountId') !== collection.curatorAccountId) return;
+      if (!new URL(request.url).searchParams.has('cursor'))
+        return { status: 200, entries: [], next: 'after-hidden-saves' };
       const entries = visit.flatMap(({ target, audience }) => {
         if (audience !== 'public' || !target) return [];
         const source =

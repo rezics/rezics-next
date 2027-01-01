@@ -66,7 +66,14 @@ export function RecordEntries({
   const query = useQuery({
     queryKey: ['library-records', viewer, sessionId, selection, cursor, locale],
     queryFn: ({ signal }) =>
-      loadRecordEntries({ signal, data: { ...selection, scope, viewer, ...(cursor ? { cursor } : {}) } }),
+      position.readPage(
+        signal,
+        (cursor) => {
+          if (!current()) throw new Error('Library reader changed');
+          return loadRecordEntries({ signal, data: { ...selection, scope, viewer, ...(cursor ? { cursor } : {}) } });
+        },
+        (page) => !page.records.length,
+      ),
     gcTime: 0,
     retry: false,
     refetchOnMount: 'always',

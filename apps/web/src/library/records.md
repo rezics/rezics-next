@@ -46,8 +46,10 @@ always start private.
 ### Revisiting older records
 
 Tracked entries and Everything follow Subject ID order. Following and Favorites show newest saves
-first. Each list reads one native window at a time. Offer the next window only when the server
-returns a continuation, including on a sparse page. Number the positions reached in this visit and
+first. Read one native window at a time. If a window supplies no rows, follow its continuation
+until a row appears, the list ends or four reads finish. Keep the last address for retry and Back.
+An unavailable source with an owner record still counts as a row. Offer the next group only when
+the server supplies another address. Number the groups reached in this visit and
 allow jumps back and forward between them. These numbers describe the visit. They give neither a
 total nor a stable offset in a changing list. Changing kind, audience, state, profile or reader starts
 a new visit. If a visibility change moves a record out of a filter, keep that filter, offer the new

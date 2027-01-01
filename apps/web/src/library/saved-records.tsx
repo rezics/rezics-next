@@ -125,10 +125,17 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     queryKey: ['saved-records', getLocale(), reader?.id, kind, accountId, audience, cursor],
     enabled: !!reader || (publicView && session.state === 'signed-out'),
     queryFn: ({ signal }) =>
-      readSavedRecords({
+      position.readPage(
         signal,
-        data: { subject: reader?.subject ?? null, kind, audience, accountId, cursor },
-      }),
+        (cursor) => {
+          if (reader && !reader.current()) throw new Error('Reader changed');
+          return readSavedRecords({
+            signal,
+            data: { subject: reader?.subject ?? null, kind, audience, accountId, cursor },
+          });
+        },
+        (page) => !page.entries.length,
+      ),
     retry: false,
     gcTime: 0,
     staleTime: 0,

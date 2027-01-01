@@ -111,7 +111,7 @@ function Books({
           {m.library_books_incomplete()}
         </p>
       )}
-      {!page.books.length && <p>{m.library_books_empty()}</p>}
+      {!page.books.length && <p>{page.next ? m.search_recovery_sparse() : m.library_books_empty()}</p>}
       {[...groups(page.books)].map(([id, rows]) => {
         const first = rows[0]!;
         const heading = first.workId ? first.workTitle || m.subject_value_unlabelled() : m.library_books_unlinked();
@@ -280,7 +280,7 @@ function Queue({
           </div>
         </div>
       )}
-      {!page.members.length && <p>{m.library_books_next_empty()}</p>}
+      {!page.members.length && <p>{page.next ? m.search_recovery_sparse() : m.library_books_next_empty()}</p>}
       <ol className="divide-y">
         {rows.map(({ member, book, title }, index) => {
           const collision =
@@ -425,7 +425,15 @@ export function ReadingShelf({ choice, port }: { choice: ShelfChoice; port: Shel
   const position = useRecordPages(() => notice(''));
   const read = useQuery({
     queryKey: ['reading-shelf', visit, position.cursor],
-    queryFn: ({ signal }) => port.load(position.cursor, signal),
+    queryFn: ({ signal }) =>
+      position.readPage(
+        signal,
+        (cursor) => {
+          if (!port.current()) throw new Error('Library reader changed');
+          return port.load(cursor, signal);
+        },
+        (page) => (page.view === 'books' ? !page.books.length && !page.unavailable : !page.members.length),
+      ),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: 'always',
