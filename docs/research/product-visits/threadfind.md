@@ -24,14 +24,14 @@ A title search does not promise that the particular reply can still be read.
 ## From a phrase to the right post
 
 In the [reading places example](../../../apps/web/src/stories/community/discussions/global-discussions.stories.tsx),
-search for *translation* under **Saved places**, select **Can resume**, then choose
-**Find next match**. The next page is empty. A title on the third page matches but
+search for *translation* under **Saved places** and select **Can resume**. The list
+looks ahead without waiting for a second command. The next page is empty. A title on the third page matches but
 its saved reply is unavailable. The fourth has *Which translation keeps the repeated
 line?* with a readable reply. **Previous** and **Clear filters** explain the skipped
 result. In **Unread markers** use *repeat* and **First unread post available**.
 Returning to **Saved places** brings back *translation*.
 
-Each action checks at most three subsequent pages, stopping at the first match,
+Each filter change checks at most three subsequent pages, stopping at the first match,
 an error or the end. An empty page can have a continuation. In the interrupted example,
 stop while the third page is pending, then retry there. Closing clears the search.
 This bounded scan uses fresh private list reads. It cannot rank an entire collection

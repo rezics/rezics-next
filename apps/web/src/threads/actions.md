@@ -50,16 +50,16 @@ the private result. Only the discussion itself offers marker changes.
 Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
 saved place. A page examines four markers. Discussions with a confirmed next post come first on this
 page. A hidden opening drops the entry. A lost
-marker offers a restart. A sparse window with more replies offers a continuation without claiming
-the reader is caught up. Opening another page, switching tabs and refreshing each make a new private
-read.
+marker offers a restart. A sparse reply window offers a continuation without claiming the reader is
+caught up. Opening another page or switching tabs makes a new private read.
 
-Each tab keeps its own title phrase and position filter during this visit. Typing filters
-the visible page. Choosing another page keeps both filters. To skip pages with no matching
-rows, choose [**Find next match**](../../../../docs/research/product-visits/threadfind.md).
-It checks up to three more pages in order. **Stop** interrupts the search. **Retry** reads
-the interrupted or failed page before you continue. Switching tabs keeps the page address
-but reads its contents again. Closing the dialog or losing access clears both searches
+Each tab keeps its own title phrase and position filter during this visit. Filter the visible page
+immediately. When no row matches after typing settles or an empty page has a continuation, check up to
+three further pages automatically. Keep the input mounted. Retire pending reads on an edit and recheck
+from the original page address when the new phrase could match a skipped row. Honor an explicit return
+to a previous page. [**Find next match**](../../../../docs/research/product-visits/threadfind.md) is
+for continuing past a match or beyond that limit. **Stop** interrupts the search. **Retry** reads
+the interrupted or failed page first. Switching tabs keeps the page address but reads its contents again. Closing the dialog or losing access clears both searches
 and their histories of up to eight prior cursors each. Search terms never enter a link or request.
 
 The [account marker](../../../../services/kernel/src/content/watches-contract.md#private-unread-markers) has a
