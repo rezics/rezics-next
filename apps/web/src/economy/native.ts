@@ -9,6 +9,7 @@ import {
   type MarketSearch,
   type WalletSearch,
 } from './address';
+import { tradeTermsDigest, type TradeStatus } from './trade-terms';
 import type { ShopAdmission } from './asset-shop';
 import type { CommandOutcome, EconomyCommand } from './commands';
 
@@ -305,6 +306,16 @@ async function spot(client: KernelClient, search: MarketSearch) {
     search.order ? orderFills(client, instrumentId, search.order, search.fills) : null,
   ]);
   return { directory, selected: { instrument, quote, orders, trades, order, fills } };
+}
+
+export async function readTradeStatus(client: KernelClient, tradeId: string): Promise<TradeStatus> {
+  try {
+    const trade = resultData(await client.economy.market.trades({ tradeId }).get({ fetch }));
+    if (trade.tradeId !== tradeId) return { kind: 'changed' };
+    return { kind: 'current', tradeId, terms: await tradeTermsDigest(trade), status: trade.status };
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
 }
 
 async function items(client: KernelClient, search: MarketSearch) {
