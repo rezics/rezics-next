@@ -364,8 +364,9 @@ test('a replacement public Collection export stays usable while retired clipboar
     await showBuiltin('other', null);
     expect(download()).toBeUndefined();
     await showBuiltin('viewer', 'next');
-    expect(download()).toBeUndefined();
-    expect(host.textContent).toContain(m.library_collection_export_dynamic_limit({}, localeOptions()));
+    expect(download().disabled).toBe(false);
+    expect(copy()).toBeUndefined();
+    expect(host.textContent).toContain(m.library_collection_export_dynamic_pages({}, localeOptions()));
     await showBuiltin('viewer', null);
     expect(markdown()).toBeUndefined();
     await act(async () => download().click());

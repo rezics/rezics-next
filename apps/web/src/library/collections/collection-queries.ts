@@ -29,6 +29,8 @@ import { isPublicCacheRender, publicPageCacheControl, recordPublicPageCachePolic
 import { refinementProperties } from '../../search/refinement/model';
 import type { CollectionFilterProperty } from './reader/collection-filters';
 
+export { validatePageInput as validateCollectionPageInput };
+
 function validatePageInput(input: unknown): {
   id: string;
   cursor?: string;

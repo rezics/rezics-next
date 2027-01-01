@@ -1,4 +1,4 @@
-import { LIBRARY_PAGE_LIMIT } from '../../read-query';
+import { PagedItemList } from './paged-item-list';
 import { downloadLocalBlob } from '../../../shell/local-download';
 import { useLayoutEffect, useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,6 +7,7 @@ import type { CollectionPublicContext } from './collection-public-document';
 import { collectionRenderPolicy, type CollectionPageResult } from './collection-load';
 import {
   captureCollectionExport,
+  captureCollectionWindow,
   CollectionExportAttempt,
   type CollectionExportCapture,
   type CollectionExportFile,
@@ -32,6 +33,7 @@ export function CollectionExport({
   context,
   laterPage = false,
   sessionViewer,
+  firstPageHref,
   request = nativeExportRequest,
 }: {
   page: CollectionPageResult;
@@ -39,6 +41,7 @@ export function CollectionExport({
   context: CollectionPublicContext;
   laterPage?: boolean;
   sessionViewer?: string;
+  firstPageHref?: string;
   request?: ExportRequest;
 }) {
   const { origin, locale } = context;
@@ -66,7 +69,8 @@ export function CollectionExport({
           : captureCollectionExport(publicPage)
         : null,
   };
-  const signature = JSON.stringify(captures);
+  const paged = builtin && !laterPage && !page.cursor && page.next !== null ? captureCollectionWindow(page) : null;
+  const signature = JSON.stringify([captures, paged]);
   const [lifetime, setLifetime] = useState({ page, publicPage, origin, locale, laterPage, signature, key: 0 });
   if (
     lifetime.page !== page ||
@@ -80,12 +84,18 @@ export function CollectionExport({
     setLifetime({ page, publicPage, origin, locale, laterPage, signature, key: lifetime.key + 1 });
   }
 
+  if (paged) return <PagedItemList key={lifetime.key} capture={paged} locale={locale} />;
   if (builtin && !capture)
     return (
       <p className="text-sm text-muted-foreground">
-        {laterPage || page.next !== null || page.members.length > LIBRARY_PAGE_LIMIT
+        {laterPage
           ? m.library_collection_export_dynamic_limit({}, { locale })
           : m.library_collection_export_dynamic_changed({}, { locale })}
+        {laterPage && firstPageHref ? (
+          <a href={firstPageHref} className="ms-2 underline underline-offset-2">
+            {m.library_collections_first_page()}
+          </a>
+        ) : null}
       </p>
     );
   if (!captures['item-list'] && !captures.markdown) return null;
