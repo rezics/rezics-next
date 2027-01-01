@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import { EVENT_LIMITS } from '@rezics/filter';
-import { EventCriteriaSchema } from '../event-schema.ts';
+import { eventSchemas } from '../event-schema.ts';
 import type { Static } from 'typebox';
 import { geoQueryBody, geoScopedClusterRequestSchema } from '../../geo/http-schema.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -12,6 +12,7 @@ import { facetSchemas, searchTextSchema } from './facets.ts';
 const closed = { additionalProperties: false } as const;
 export function searchRequest() {
   return memoizedValue(searchRequest, () => {
+    const { eventCriteriaSchema } = eventSchemas();
     const { facetPreviewRequestSchema } = facetSchemas();
     const cursor = t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength }));
     const geo = t.Object(
@@ -128,7 +129,7 @@ export function searchRequest() {
     const events = t.Object(
       {
         representation: t.Literal('events-v1'),
-        events: EventCriteriaSchema,
+        events: eventCriteriaSchema,
         text: predicates.text,
         languages: predicates.languages,
         filter: t.Optional(t.Object({ collection: t.Object({ id: t.String({ format: 'uuid' }) }, closed) }, closed)),
@@ -147,7 +148,7 @@ export function searchRequest() {
         representation: t.Optional(
           t.Union([discovery.properties.representation, releases.representation, events.properties.representation]),
         ),
-        events: t.Optional(EventCriteriaSchema),
+        events: t.Optional(eventCriteriaSchema),
         work: t.Optional(work),
         childCursor: cursor,
         geoClusters: t.Optional(geoScopedClusterRequestSchema),

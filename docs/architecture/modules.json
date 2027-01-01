@@ -5930,7 +5930,7 @@
         "@rezics/definitions/rating-target",
         "@rezics/definitions/vndb-work-tag-snapshot"
       ],
-      "allowedDependencies": ["document-schema"],
+      "allowedDependencies": ["calendar-contract", "document-schema"],
       "capabilities": ["definitions"]
     },
     {
@@ -6064,12 +6064,22 @@
       "capabilities": ["document-rendering"]
     },
     {
+      "id": "calendar-contract",
+      "kind": "contract",
+      "owner": "semantic",
+      "paths": ["packages/filter/src/calendar-date.ts"],
+      "publicEntries": ["@rezics/filter/calendar"],
+      "allowedDependencies": [],
+      "capabilities": ["calendar-intervals"]
+    },
+    {
       "id": "filter",
       "kind": "core",
       "owner": "semantic",
       "paths": ["packages/filter/src/**"],
+      "excludes": ["packages/filter/src/calendar-date.ts"],
       "publicEntries": ["@rezics/filter"],
-      "allowedDependencies": [],
+      "allowedDependencies": ["calendar-contract"],
       "capabilities": ["filtering"]
     },
     {

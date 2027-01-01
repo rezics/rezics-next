@@ -5,33 +5,27 @@
 
 ## Create and correct an Event
 
-Open **Create subject**, choose Event (`schema:Event`), check for an existing identity and add cited
-facts. Use Music Event for a concert or other performance that needs the music editor. Both types
-participate in Event discovery.
+Under **Create subject**, choose Event (`schema:Event`) and check for an existing identity.
+Use Music Event for performances needing the music editor. Both appear in Event discovery.
 
-- **Historical occurrence** — enter a point in time or a start and optional end. Choose year, month
-  or day to match the source. Enter `-300` for 300 BCE. The editor preserves the signed year and
-  unknown parts. Use Approximate date for a source saying “around” and the uncertainty controls
-  for a numeric range in the selected unit. A missing date can remain absent.
-- **Fictional occurrence** — select one Story work and enter the first completed episode, chapter or
-  part that discloses it. Story order records the order in which events happen. It is independent of
-  that disclosure point. A month and day can be supplied without inventing a year. Time of day
-  requires a day. Keep these qualifiers on the same statement and cite the chapter or episode.
-- **Connections** — select a released event type, topic, location, work, parent, predecessor or
-  effect. Give a participant a role on that participant’s assertion. A second role has a separate
-  selection. Do not create a new property for each role.
+- For history, cite a point or a start with an optional end. Match the source’s year, month
+  or day precision. Enter `-300` for 300 BCE. Mark “around” as approximate. Add numerical
+  margins in the selected unit only when known. Leave an unknown date empty.
+- For fiction, cite the Story work and first completed episode, chapter or part disclosing the
+  event. Record story order separately from disclosure order. You can add a month and day
+  without a year. Time of day requires a day. Keep these qualifiers on the same statement.
+- Choose a released kind, topic, location, work, parent, predecessor or effect. Qualify each
+  participation with its role. A second role needs a separate selection.
 
-Review the exact draft before creating it. To correct a date, edit the statement. To correct chronology,
-open the relation editor, select Story work and edit the existing relation. It retains the complete
-qualifiers and citations. The work is the value of the statement. Competing works share one review and
-selection head. A proposal and acceptance alone leave the public selection unchanged.
+Review the draft before creation. Correct dates on the statement. For chronology, edit the
+existing Story work relation to retain its qualifiers and citations. Competing works share one
+review and selection head. Acceptance alone leaves the public selection unchanged.
 
-The [relation picker](relation-editor-search.ts) sends declared target types. The
-[suggestion adapter](../../search/suggestion-query.ts) expands structural bases using the current release
-before prefix, pasted Subject and paged requests. It returns only the matched bases for visible results.
-A missing cover summary does not erase a valid work. An unknown or overly broad target set cannot
-silently become an unrestricted search. Editorial writes recheck the current Type and target independently.
-[Agent creation](../../../public/agents/skills/rezics-subjects/SKILL.md) uses the same released facts.
+The [relation picker](relation-editor-search.ts) declares target types. The
+[suggestion adapter](../../search/suggestion-query.ts) expands bases before prefix, pasted and
+paged requests. It returns matched bases even without a cover summary. Unknown or overly broad
+targets stop the search. Writes recheck types and targets. [Agent creation](../../../public/agents/skills/rezics-subjects/SKILL.md)
+uses the same released facts.
 
 ## Returning to a recovered proposal
 

@@ -293,7 +293,9 @@ fixed relation in place. A role must qualify that same participant. Concept expa
 scheme. A well-formed property name grants no permission to index it. The native owner admits effective
 facets and targets under the current release and selected Context.
 
-[Calendar intervals](src/event-time.ts) retain Gregorian year, month or day precision. Input to Search
+[Calendar intervals](src/calendar-date.ts) retain Gregorian year, month or day precision.
+The dependency-free `@rezics/filter/calendar` contract exposes the same native date conversion and
+span check to statement admission and [event ordering](src/event-time.ts). Input to Search
 uses astronomical years as above. For example, 300 BCE maps to `-0299`, and 1 BCE to `0000`.
 Starts and ends overlap a requested window inclusively. A bounded search excludes approximate dates unless
 `includeApproximate` is true. Numerical before/after margins use the original precision, while circa alone

@@ -1,4 +1,4 @@
-import type { CalendarDate, CalendarRange } from './calendar-date.ts';
+import type { CalendarEventDate, CalendarRange } from './calendar-date.ts';
 import type { CollectionLeaf, ConceptSelection, FilterRelease } from './filter.ts';
 
 export const EVENT_LIMITS = Object.freeze({
@@ -54,9 +54,6 @@ export type EventSearchRequest<Text = string> = {
   cursor?: string;
 };
 
-/** Dates use the astronomical year convention of CalendarRange. Uncertainty is in units of reported precision. */
-export type EventInstant = CalendarDate & { approximate?: boolean; before?: number; after?: number };
-export type CalendarEventDate = { axis: 'calendar'; start: EventInstant; end?: EventInstant };
 export type StoryEventDate = {
   axis: 'story';
   work: string;

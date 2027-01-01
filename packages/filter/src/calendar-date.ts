@@ -3,6 +3,10 @@ export type CalendarDate = { year: number; month?: number; day?: number };
 export type CalendarInterval = { lower: string; upper: string };
 export type CalendarRange = { gte?: string; lte?: string };
 
+/** Dates use the astronomical year convention of CalendarRange. Uncertainty is in units of reported precision. */
+export type EventInstant = CalendarDate & { approximate?: boolean; before?: number; after?: number };
+export type CalendarEventDate = { axis: 'calendar'; start: EventInstant; end?: EventInstant };
+
 const GREGORIAN = 'http://www.wikidata.org/entity/Q1985727';
 const YEAR_BIAS = 10_000_000_000_000_000n;
 
@@ -101,4 +105,68 @@ export function calendarRangeMatches(date: CalendarDate | undefined, range: Cale
     (bounds.lower === undefined || interval.upper >= bounds.lower) &&
     (bounds.upper === undefined || interval.lower <= bounds.upper)
   );
+}
+
+function magnitude(input: unknown): input is number {
+  return typeof input === 'number' && Number.isSafeInteger(input) && input >= 0;
+}
+
+/** Shift by whole units at the asserted precision without iterating a user-controlled number of days. */
+function shift(date: CalendarDate, amount: number): CalendarDate {
+  if (!amount) return date;
+  const n = BigInt(amount);
+  const year = BigInt(date.year);
+  if (date.month === undefined) return { year: Number(year + n) };
+  if (date.day === undefined) {
+    const index = BigInt(date.month - 1) + n;
+    const remainder = ((index % 12n) + 12n) % 12n;
+    return { year: Number(year + (index - remainder) / 12n), month: Number(remainder) + 1 };
+  }
+  // The proleptic Gregorian calendar repeats every 400 years. Only one cycle on either side
+  // of a positive reference year ever enters Date, including for BCE and extended years.
+  const anchor = 2000 + (date.year % 400);
+  const shifted = new Date(Date.UTC(anchor, date.month - 1, date.day + Number(n % 146097n)));
+  return {
+    year: Number(year + BigInt(shifted.getUTCFullYear() - anchor) + (n / 146097n) * 400n),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+  };
+}
+
+function instantInterval(value: unknown): CalendarInterval | undefined {
+  if (!object(value)) return;
+  const { approximate, before = 0, after = 0 } = value;
+  if (!isCalendarDate(value)) return;
+  if (Object.keys(value).some((key) => !['year', 'month', 'day', 'approximate', 'before', 'after'].includes(key)))
+    return;
+  if (approximate !== undefined && typeof approximate !== 'boolean') return;
+  if (!magnitude(before) || !magnitude(after)) return;
+  const first = shift(value, -before);
+  const last = shift(value, after);
+  if (!isCalendarDate(first) || !isCalendarDate(last)) return;
+  return { lower: calendarInterval(first).lower, upper: calendarInterval(last).upper };
+}
+
+/** Preserve uncertainty separately from precision. A bare circa qualifier never invents a numerical radius. */
+export function readEventInstant(content: unknown, approximate = false): EventInstant | undefined {
+  if (!object(content)) return;
+  const { before = 0, after = 0, ...point } = content;
+  if (!magnitude(before) || !magnitude(after)) return;
+  const date = readNativeCalendarDate(point);
+  if (!date) return;
+  const result = {
+    ...date,
+    ...(approximate ? { approximate } : {}),
+    ...(before ? { before } : {}),
+    ...(after ? { after } : {}),
+  };
+  return instantInterval(result) ? result : undefined;
+}
+
+export function eventInterval(date: CalendarEventDate): CalendarInterval | undefined {
+  const start = instantInterval(date.start);
+  if (!start || date.end === undefined) return start;
+  const end = instantInterval(date.end);
+  if (!end || start.lower > end.upper) return;
+  return { lower: start.lower, upper: end.upper };
 }

@@ -125,6 +125,25 @@ Mount the Collection in the private configuration operation. Its ID stays out of
 The release, selected assertions, source access and projection determine which rows a reader gets.
 Storybook uses a finite bilingual fixture and retains editor changes for that visit only.
 
+### Compare the readers
+
+Open [Event Search](../../../apps/web/src/stories/discover/search/events.stories.tsx) from
+[Browse by type](../../../apps/web/src/discovery/browse.tsx). Use the same criteria in the examples.
+
+1. On the mathematics page, enter `-300`. Include estimates to find Euclid. Open the source.
+   On a later page follow a title and return to that row.
+2. Within the Collection, restrict dates to 1993 through May 1995. Select a participant and
+   a role. Another participant’s role on the same Event cannot satisfy this pair.
+3. Compare story and disclosure order through episode 19. Select Last Order and move back to
+   episode 18. The selected name, suggestions and linked evidence for that later disclosure
+   must disappear. Publication dates still belong to the novel series.
+4. Change the page size, save and preview. Compare a topic scope with a Collection using that
+   topic. Try the Context predicate above. An unknown predicate must leave the source unchanged.
+
+Use the [native cases](../../../services/kernel/test/search/event-timeline-native.test.ts)
+for reader changes, selected evidence and preparation across pages.
+[Kernel Search](../../../services/kernel/src/search/docs/events.md) owns ordering and recovery.
+
 ## Check the result
 
 First check the saved private site as its owner. Check a second reader with and without

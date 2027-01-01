@@ -321,24 +321,9 @@ These cases require the corresponding grant, route and real owner evidence. Appl
 
 ### Follow an event across timelines
 
-Open [Event Search](../../apps/web/src/stories/discover/search/events.stories.tsx) from
-[Browse by type](../../apps/web/src/discovery/browse.tsx). Compare it with the
-[two Zone examples](../capabilities/zones/examples.md#build-a-history-or-a-story-timeline).
-
-1. On the mathematics page, enter year `-300`. Include estimates to find the approximate
-   Euclid entry. Open its source. On a later page follow a title and return to the same row.
-2. In the curated Collection, restrict dates to 1993 through May 1995. Select a participant
-   and a role. Another participant's role on the same Event cannot satisfy this pair.
-3. In the story, inspect episode 19 in story order and first-disclosure order. Narrow by Last
-   Order. Move back to episode 18. The selected name, suggestions and linked evidence for the
-   later disclosure must disappear. Publication dates still belong to the novel series.
-4. In the owner editor, change the page size, save and preview. Compare a topic scope with
-   a Collection using that topic. Include an approved Context predicate in a third visit.
-   An unrecognized predicate must fail and leave the source unchanged.
-
-Storybook demonstrates interaction. Use the [native cases](../../services/kernel/test/search/event-timeline-native.test.ts)
-for reader changes, selected evidence and continuation across bounded preparation windows.
-[Kernel Search](../../services/kernel/src/search/docs/events.md) owns the ordering and recovery rules.
+Compare [Event Search](../../apps/web/src/stories/discover/search/events.stories.tsx) with
+[the same Events in two Zones](../capabilities/zones/examples.md#compare-the-readers).
+Check date overlap, participant roles, disclosure and return to the selected row.
 
 ### Guest Collection search
 

@@ -21,7 +21,7 @@ import { aboutSearchSchemas } from './about-search.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
 import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
-import { EventSearchPageSchema } from '../event-schema.ts';
+import { eventSchemas } from '../event-schema.ts';
 import { admitEventSearch } from '../event-admission.ts';
 import { facetPreviewProblem, facetSchemas, selectFacetPreview, type FacetPreviewResponse } from './facets.ts';
 import { suggestResponse } from './suggest.ts';
@@ -122,7 +122,7 @@ function subjectSearchResponse() {
       DiscoveryKindDirectorySchema(),
       releaseGroupsResponse(),
       releaseChildrenResponse(),
-      EventSearchPageSchema,
+      eventSchemas().eventSearchPageSchema,
       QueryShareSchema,
     ]);
   });

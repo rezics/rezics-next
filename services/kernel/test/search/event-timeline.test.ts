@@ -3,7 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { EVENT_LIMITS, type EventCard, type EventCriteria } from '@rezics/filter';
 import { normalizeSourceStatement } from '../../src/semantic/scope-leaf-selection.ts';
 import type { SelectedEvent } from '../../src/semantic/index.ts';
-import { DEFAULT_CATALOGUE_PROPERTIES, publishedCatalogueProperties } from '../../src/search/catalogue-properties.ts';
+import { defaultCatalogueProperties, publishedCatalogueProperties } from '../../src/search/catalogue-properties.ts';
 import { parseEventRequest } from '../../src/search/event-admission.ts';
 import { eventCard, eventEvidence } from '../../src/search/event-cards.ts';
 import { openEventCursor } from '../../src/search/event-cursor.ts';
@@ -177,8 +177,8 @@ test('the ordered index uses only covered positive inputs and leaves negation an
       relations: [{ property: 'wdt:P710', in: [id(1)], role: id(2) }],
     },
   };
-  const enrolled = publishedCatalogueProperties(bundledRelease, DEFAULT_CATALOGUE_PROPERTIES);
-  expect(enrolled).toEqual(DEFAULT_CATALOGUE_PROPERTIES);
+  const enrolled = publishedCatalogueProperties(bundledRelease, defaultCatalogueProperties());
+  expect(enrolled).toEqual(defaultCatalogueProperties());
   const plan = parseEventRequest({ ...request, text: parseText('title -unpublished') }, bundledRelease);
   const narrowed = eventHitPlan(plan, 1, 10);
   expect(narrowed.query).toBeUndefined();

@@ -6,13 +6,7 @@ export {
   type BookClassificationSupport,
 } from './book-classification.ts';
 export { CollectionDiscoverySummarySchema } from './collection-discovery-schema.ts';
-export {
-  EventCardSchema,
-  EventCriteriaSchema,
-  EventRangeSchema,
-  EventRelationFilterSchema,
-  EventSelectionSchema,
-} from './event-schema.ts';
+export { eventSchemas } from './event-schema.ts';
 export { admitEventSearch, parseEventRequest } from './event-admission.ts';
 export type { EventSearchContext } from './service-contract.ts';
 export { CollectionCuratorSchema } from './collection-context-http.ts';

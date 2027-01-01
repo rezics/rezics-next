@@ -27,7 +27,7 @@ import { BOOK_CHARACTER_BANDS, type BookCharacterBand } from '@rezics/filter';
 import { t } from 'elysia';
 import type { Static, TLiteral, TOptional, TSchema, TUnion } from 'typebox';
 import { geoScopedClusterRequestSchema } from '../geo/http-schema.ts';
-import { EventSelectionSchema } from '../search/index.ts';
+import { eventSchemas } from '../search/index.ts';
 import { extendPageResponseSchema } from '../presentation/http/page-contract.ts';
 import { zoneCollectionResourceSchema } from './collection-port.ts';
 
@@ -216,7 +216,7 @@ function listSelection() {
     t.Object(
       {
         asset: t.Optional(assetFilter()),
-        events: t.Optional(EventSelectionSchema),
+        events: t.Optional(eventSchemas().eventSelectionSchema),
         tabs: t.Optional(t.Record(nodeKey, nodeKey, { ...closed, maxProperties: MAX_LIST_GROUPS })),
         characterBands: t.Optional(
           t.Record(

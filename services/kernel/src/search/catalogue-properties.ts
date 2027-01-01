@@ -1,13 +1,17 @@
 import { EVENT_TEMPORAL_PROPERTIES, relationFacetProperty, searchFactKind, type FilterRelease } from '@rezics/filter';
+import { memoizedValue } from '../memoized.ts';
 
 // Keep at least 12 homes per full cold enrollment offer (56 + 2 keys per property).
 const maxProperties = 8;
 
 // The remaining Event relationships and qualifier roles are resolved by the selected native read.
 export const EVENT_INDEX_RELATIONS = ['rezics:eventKind', 'wdt:P710', 'wdt:P921'] as const;
-export const DEFAULT_CATALOGUE_PROPERTIES = Object.freeze(
-  ['rezics:characterCount', ...EVENT_TEMPORAL_PROPERTIES, ...EVENT_INDEX_RELATIONS].sort(),
-);
+
+export function defaultCatalogueProperties() {
+  return memoizedValue(defaultCatalogueProperties, () =>
+    Object.freeze(['rezics:characterCount', ...EVENT_TEMPORAL_PROPERTIES, ...EVENT_INDEX_RELATIONS].sort()),
+  );
+}
 
 export function isCataloguePropertyList(value: unknown): value is readonly string[] {
   if (!Array.isArray(value) || !value.length || value.length > maxProperties) return false;

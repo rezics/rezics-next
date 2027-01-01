@@ -1,4 +1,4 @@
-import { isEventDate, readEventInstant } from '@rezics/filter';
+import { eventInterval, readEventInstant } from '@rezics/filter/calendar';
 import type { Violation } from './validate.ts';
 
 type Report = (pointer: string, code: Violation['code']) => void;
@@ -30,7 +30,7 @@ export function checkEventCreation(statements: Record<string, unknown>, add: Rep
   // Keep native calendars intact. Only comparable dates can establish that the span runs backwards.
   const from = readEventInstant(content(first(start)));
   const through = readEventInstant(content(first(end)));
-  if (from && through && !isEventDate({ axis: 'calendar', start: from, end: through }))
+  if (from && through && !eventInterval({ axis: 'calendar', start: from, end: through }))
     add('/statements/schema:endDate/0/value/content', 'out_of_range');
 }
 

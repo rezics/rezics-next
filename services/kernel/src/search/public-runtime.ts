@@ -1,5 +1,5 @@
 import { withBookProjectionDelivery } from '../semantic/book-projection-delivery.ts';
-import { DEFAULT_CATALOGUE_PROPERTIES, publishedCatalogueProperties } from './catalogue-properties.ts';
+import { defaultCatalogueProperties, publishedCatalogueProperties } from './catalogue-properties.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
@@ -1055,7 +1055,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         // An explicit list can still omit Event keys. Native keyset preparation then owns the order.
         const properties = publishedCatalogueProperties(
           current.release,
-          config.catalogueProperties ?? DEFAULT_CATALOGUE_PROPERTIES,
+          config.catalogueProperties ?? defaultCatalogueProperties(),
         );
         const resolved = await binding.resolve(
           {
