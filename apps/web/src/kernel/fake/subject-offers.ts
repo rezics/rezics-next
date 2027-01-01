@@ -69,7 +69,11 @@ export function subjectOffersStoryPage(state: SubjectPurchaseStoryState): Subjec
 
 let check: { subjectId: string; reads: number } | undefined;
 
-/** Only the mounted offer story stages a directory read and the buyer's subsequent checks. */
+export function offerCheckReads() {
+  return check?.reads;
+}
+
+/** Stage an incomplete initial projection followed by a definitive directory response. */
 export function prepareOfferCheck(subjectId: string) {
   const visit = { subjectId, reads: 0 };
   check = visit;

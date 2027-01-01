@@ -11,6 +11,7 @@ import {
   subjectOfferFixture,
   postSubjectOffer,
   prepareOfferCheck,
+  offerCheckReads,
   unavailableOffersSubjectId,
   subjectOffersStoryPage,
   type SubjectPurchaseStoryState,
@@ -129,13 +130,8 @@ function prepareSparseBook() {
   };
 }
 
-async function findOfferCheck({ canvasElement }: { canvasElement: HTMLElement }) {
-  await pageReady({ canvasElement });
-  return within(canvasElement).findByRole('button', { name: m.subject_purchase_check() });
-}
-
 export const SparseBook: Story = {
-  name: 'A guest checks for offers on a sparse book',
+  name: 'A sparse book finishes with no active offers',
   render: () => (
     <PageStory
       visitor="Signed Out"
@@ -145,33 +141,33 @@ export const SparseBook: Story = {
     />
   ),
   async play(context) {
-    await expect(await findOfferCheck(context)).toBeVisible();
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await waitFor(() => expect(offerCheckReads()).toBe(2), { timeout: 6000 });
+    await waitFor(() => expect(canvas.queryByText(m.subject_purchase_pending())).toBeNull());
+    await expect(canvas.queryByRole('button', { name: m.subject_purchase_check() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.subject_purchase_native() })).toBeNull();
   },
 };
 
 const preparePaidBook = () => prepareOfferCheck(purchaseSubjectId);
 export const CheckAgainInteraction: Story = {
-  name: 'Interaction · Check again before reviewing a paid edition',
+  name: 'Interaction · Wait for the first confirmed edition offer',
   tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} prepareFixture={preparePaidBook} />,
   async play(context) {
-    const check = await findOfferCheck(context);
-    const offers = within(check.closest<HTMLElement>('[data-slot="subject-purchase"]')!);
-    await expect(offers.queryByRole('status')).toBeNull();
-    check.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(await offers.findByText(m.subject_purchase_preparing())).toBeVisible();
-    await expect(offers.queryByRole('link')).toBeNull();
-    await expect(offers.queryByText(m.offer_buy())).toBeNull();
-    const retry = offers.getByRole('button', { name: m.subject_purchase_retry() });
-    await expect(retry).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(await offers.findByRole('link', { name: m.subject_purchase_native() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/offers/${subjectOfferFixture.id}`,
-    );
-    await waitFor(() => expect(offers.getByText(m.benefit_heading())).toBeVisible());
-    await expect(offers.queryByText(m.subject_purchase_preparing())).toBeNull();
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await waitFor(() => expect(offerCheckReads()).toBe(2), { timeout: 6000 });
+    await expect(canvas.queryByRole('button', { name: m.subject_purchase_check() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.subject_purchase_retry() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.subject_purchase_native() })).toBeNull();
+    const choices = await canvas.findByText(m.subject_purchase_heading(), { selector: 'summary' }, { timeout: 7500 });
+    await userEvent.click(choices);
+    const link = await canvas.findByRole('link', { name: m.subject_purchase_native() });
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/offers/${subjectOfferFixture.id}`);
+    await expect(offerCheckReads()).toBe(3);
+    await expect(canvas.queryByText(m.subject_purchase_pending())).toBeNull();
   },
 };
 

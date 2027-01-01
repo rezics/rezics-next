@@ -201,6 +201,12 @@ retry and restart performs one bounded directory read, preserving native offer o
 Missing or denied read authority remains distinct from an empty directory; there is no anonymous fallback or
 per-offer entitlement read.
 
+Before a first offer can be displayed, a visible directory may repeat the same initial read after 1.5, 3
+and 6 seconds. Keep provisional rows hidden. Stop at the first ready projection, denial, failed read or
+viewer change. Never replace a review or a displayed price this way. Access history and an opened access
+record use the same bound when their admitted response is still preparing, preserving the viewer and cursor
+or record ID. If preparation persists, let the viewer retry explicitly.
+
 Optional discovery leaves the Subject controls in place while loading, including when no offers are found.
 Checking an unchanged session or purchase grant preserves the page and selection. While refreshing offers
 or moving between pages, keep the last rows visible. Only the current settled page can open a native review

@@ -20,12 +20,14 @@ import { giveawayRequest, type GiveawayResult } from './giveaways/request';
 import { requestGiveaway } from './giveaways/native';
 import { shopRequest, type ShopResult } from './asset-shop';
 import { requestShop } from './asset-shop-native';
+import type { AuctionStatus } from './auction-terms';
 import type { TradeStatus } from './trade-terms';
 import { readCommand, type CommandOutcome } from './commands';
 import {
   readEconomy,
   readEconomyMenuDestinations,
   readSpotSettlements,
+  readAuctionStatus,
   readTradeStatus,
   runEconomyCommand,
   type SpotSettlementRead,
@@ -129,6 +131,19 @@ export const readEconomyTransferRecipient = createServerFn({ method: 'GET' })
     const authorization = await currentAuthorization(data.subject);
     if (!authorization) return { kind: 'denied' };
     return readWalletRecipient(kernelClient(data.locale, authorization), data.handle);
+  });
+
+export const readEconomyAuctionStatus = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    if (!isMarketId(input.auctionId)) throw new Error('Invalid auction receipt');
+    return { ...viewerInput(input), auctionId: input.auctionId };
+  })
+  .handler(async ({ data }): Promise<AuctionStatus> => {
+    const explicit = getRequest().headers.has('authorization');
+    const authorization = await currentAuthorization(data.subject);
+    if (!authorization || explicit) return { kind: 'denied' };
+    return readAuctionStatus(kernelClient(data.locale, authorization), data.auctionId);
   });
 
 export const readEconomyTradeStatus = createServerFn({ method: 'GET' })
