@@ -1,5 +1,4 @@
 import { forwardCreditReturn } from './forward-credit-return';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { CollectionVisitLink } from './collection-visit-link';
 import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
@@ -791,7 +790,9 @@ function CreditsPage({
   const boundary = useRef<HTMLDivElement>(null);
   const [changed, setChanged] = useState(false);
   useLayoutEffect(() => {
+    let frame = 0;
     const restore = () => {
+      window.cancelAnimationFrame(frame);
       const position = forwardCreditReturn(window.location.hash);
       const node = new URLSearchParams(window.location.search).get('node');
       if (!position || !node || !/^[A-Za-z0-9_-]{1,64}$/.test(node)) {
@@ -804,26 +805,35 @@ function CreditsPage({
         `[data-statement="${position.statement}"][data-credit-target="${position.target}"] a[href]`,
       );
       setChanged(!link);
-      const destination = link || stream || boundary.current;
-      if (!destination) return;
-      if (!link) destination.tabIndex = -1;
-      destination.focus({ preventScroll: true });
-      destination.scrollIntoView?.({ block: 'center' });
+      // Reordering can move the anchor. Focus it once the requested ordering has committed.
+      frame = window.requestAnimationFrame(() => {
+        const destination = link || boundary.current?.querySelector<HTMLElement>('[data-credit-change]') || stream;
+        if (!destination?.isConnected) return;
+        destination.focus({ preventScroll: true });
+        destination.scrollIntoView?.({ block: 'center' });
+      });
     };
     restore();
     window.addEventListener('hashchange', restore);
-    return () => window.removeEventListener('hashchange', restore);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', restore);
+    };
   }, [context, href]);
   return (
     <CreditOrder value={order}>
       <div ref={boundary} className="min-w-0 space-y-4">
-      {changed && <p role="status">{m.relation_credit_changed({}, { locale: locale as never })}</p>}
-      <ViewHeadingActions
-        label={label}
-        order={showOrder && <CreditOrderSelect locale={locale} order={order} change={change} />}
-        actions={actions}
-      />
-      {children}
+        <ViewHeadingActions
+          label={label}
+          order={showOrder && <CreditOrderSelect locale={locale} order={order} change={change} />}
+          actions={actions}
+        />
+        {changed && (
+          <p role="status" data-credit-change="" tabIndex={-1}>
+            {m.relation_credit_changed({}, { locale: locale as never })}
+          </p>
+        )}
+        {children}
       </div>
     </CreditOrder>
   );
