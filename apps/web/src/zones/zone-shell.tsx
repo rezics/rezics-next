@@ -62,6 +62,7 @@ import {
   zoneSubjectHref,
   zoneVisitFromRequest,
   zoneVisitHref,
+  zoneVisitIdentity,
   zoneVisitReturn,
   zoneVisitWithoutCursor,
   type ZoneVisit,
@@ -71,7 +72,8 @@ import type { ReceivedZonePage } from './receive';
 import { useZoneReaderCurrent } from './use-zone-withdrawal';
 import { useDocumentWithdrawal } from '../shell/use-document-withdrawal';
 import { BookPage, bookPageComponents, bookPageContext, renderBookTab } from './book-page';
-import { projectZoneSlots } from './slots';
+import { useAdmittedWindow } from '../search/use-admitted-page-trail';
+import { emptyZoneWindow, projectZoneSlots } from './slots';
 import { ZoneListFeeds } from './list-feed';
 import { ZoneStatistic, type ZoneStatisticData } from './zone-statistic';
 import { kernelClient } from '../kernel/client';
@@ -716,6 +718,7 @@ function ZonePageLinks({
 
 export function ZoneComposedPage({
   fragment = '',
+  routeWindow,
   siteHome,
   page,
   visit,
@@ -724,6 +727,7 @@ export function ZoneComposedPage({
   embedded,
 }: {
   fragment?: string;
+  routeWindow?: { reader: string | undefined; replace: (cursor: string) => void } | undefined;
   embedded?: boolean;
   siteHome?: boolean;
   page: ReceivedZonePage;
@@ -732,6 +736,29 @@ export function ZoneComposedPage({
   link?: PageLink;
 }) {
   const slots = projectZoneSlots(page, visit);
+  const next = routeWindow && !visit.focus?.includes('.') ? emptyZoneWindow(slots) : null;
+  const { cycle } = useAdmittedWindow(
+    JSON.stringify([zoneVisitIdentity(visit, page.zone.revision), routeWindow?.reader]),
+    visit.cursor,
+    next,
+    'ready',
+    routeWindow ? 'zone-window' : undefined,
+    routeWindow?.replace,
+  );
+  if (cycle) {
+    // Expose the existing list recovery for only the slots with the broken continuation.
+    for (const [key, read] of Object.entries(slots.reads)) {
+      if (
+        (slots.plan.reads[key]?.kind === 'search' || slots.plan.reads[key]?.kind === 'members') &&
+        read.status === 200 &&
+        read.body &&
+        typeof read.body === 'object' &&
+        'next' in read.body &&
+        read.body.next === next
+      )
+        slots.reads[key] = { status: 409, body: null };
+    }
+  }
   const layout = useMemo(() => zoneReadingLayout(page.document), [page.document]);
   const books = bookPageContext(page, visit, siteHome ? slots : undefined, layout, embedded);
   const Frame = embedded ? ZonePageLinks : ZoneShell;

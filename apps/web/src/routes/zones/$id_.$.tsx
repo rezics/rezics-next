@@ -62,11 +62,13 @@ function ConfiguredZoneRoute() {
   const { id } = Route.useParams();
   const route = routeOf(Route.useParams()._splat);
   const search = zoneLocationSearch(Route.useSearch());
+  const navigate = Route.useNavigate();
   const initial = Route.useLoaderData();
   const { credentialMode } = Route.useRouteContext();
   const locale = getLocale();
   const fragment = useLocation({ select: (location) => location.hash });
-  const nonce = useRouter().options.ssr?.nonce;
+  const router = useRouter();
+  const nonce = router.options.ssr?.nonce;
   const target = { route } as const;
   return (
     <ZoneReadBoundary
@@ -81,6 +83,17 @@ function ConfiguredZoneRoute() {
     >
       {(outcome) => (
         <ZoneComposedPage
+          routeWindow={
+            outcome.cursorRestarted
+              ? undefined
+              : {
+                  reader: outcome.reader,
+                  replace: (cursor) => {
+                    if (router.state.status === 'pending') return;
+                    void navigate({ search: { ...search, cursor }, replace: true, resetScroll: false, hash: true });
+                  },
+                }
+          }
           fragment={fragment}
           page={outcome.page}
           visit={{

@@ -126,7 +126,11 @@ focus locator. The reader checks the route and reopens the page under current au
 
 On a [visual novel release list](zone-membership.md#games-and-linked-releases), the next window
 can contain a match even if every release in the current window belongs to another kind of Game.
-Keep **Next** available whenever the slot supplies a continuation, including on an empty window.
+When every active list is empty and the unfinished slots agree on one successor, follow up to
+three more addresses through the visible route. Replace empty history entries. Preserve the
+selection and use the admitted address for Subject return. Keep a populated sibling, unresolved
+read, exact row return or restarted window in place. Keep **Next** for further valid windows
+and for readers without scripting. A repeated cursor stops the chain.
 
 On Back, prefer the link or heading the reader just left over an older focus in the address.
 Resolve a row only in its own mounted section. Repeated editorial items also require the

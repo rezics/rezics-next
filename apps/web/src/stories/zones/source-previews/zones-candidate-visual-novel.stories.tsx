@@ -138,12 +138,9 @@ export const ContinueReleases: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
-    await view.findByText(m.public_read_sparse());
-    const next = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="next-page"]');
-    if (!next) throw new Error('A sparse release window needs a continuation');
-    expect(next.href).toContain('cursor=next_window');
-    await userEvent.click(next);
-    await view.findByRole('link', { name: title(letterReleases[1]!) });
+    const release = await view.findByRole('link', { name: title(letterReleases[1]!) });
+    expect(view.queryByText(m.public_read_sparse())).toBeNull();
+    expect(decodeURIComponent(release.getAttribute('href') ?? '')).toContain('next_window');
   },
 };
 
