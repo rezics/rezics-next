@@ -330,7 +330,6 @@ export const KnownJoinedRealm: Story = {
     await expect(picker.queryByRole('button', { name: m.home_realm_select() })).toBeNull();
     await userEvent.clear(input);
     await userEvent.paste(`${window.location.origin}/${getLocale()}/realms/by-address/${circleAddress}`);
-    await userEvent.keyboard('{Enter}');
     const choose = await picker.findByRole('button', { name: m.home_realm_select() });
     await expect(choose).toHaveAccessibleDescription(expect.stringContaining(chamberRealm.title));
     await userEvent.click(choose);
@@ -354,16 +353,13 @@ export const PreviousRealmPage: Story = {
     const { picker, title } = await openJoinedDestinations(context);
     const more = () => picker.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(await more());
-    await picker.findByText(m.public_account_realms_more());
-    await expect(picker.getByRole('button', { name: visitedPageName('first') })).toBeEnabled();
-    await userEvent.click(await more());
     await picker.findByRole('button', { name: 'Poetry circle 3' });
     await userEvent.click(picker.getByRole('button', { name: visitedPageName('previous') }));
-    await picker.findByText(m.public_account_realms_more());
+    await expect(await more()).toBeEnabled();
     await userEvent.click(await more());
     await picker.findByRole('button', { name: 'Poetry circle 3' });
     const input = picker.getByRole('textbox', { name: m.realm_picker_input() });
-    await userEvent.type(input, `${chamberRealm.id}{Enter}`);
+    await userEvent.type(input, chamberRealm.id);
     await picker.findByRole('button', { name: m.home_realm_select() });
     await userEvent.click(picker.getByRole('button', { name: m.header_search_clear() }));
     await expect(input).toHaveFocus();

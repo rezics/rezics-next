@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { homeRealmAddress } from '../pages/realm-lookup';
 import { useId, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,9 +22,14 @@ export function HomeFeedRealmControl({
   origin: string;
 }) {
   const id = useId();
+  const [pasted, queue] = useState<{ selection: Selection; address: string }>();
   const [address, setAddress] = useState('');
   const options = { locale: locale as Locale };
   const busy = snapshot.status === 'loading';
+  useVisibleRead(pasted, pasted?.selection === selection && pasted.address === address && !busy ? 240 : null, () => {
+    queue(undefined);
+    void selection.lookup(address, origin);
+  });
   const failure = !['idle', 'ready', 'loading'].includes(snapshot.status);
   const messages = {
     invalid: m.home_realm_invalid,
@@ -38,6 +45,7 @@ export function HomeFeedRealmControl({
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
+          queue(undefined);
           void selection.lookup(address, origin);
         }}
       >
@@ -52,7 +60,18 @@ export function HomeFeedRealmControl({
           autoComplete="off"
           placeholder={m.home_realm_hint({}, options)}
           aria-describedby={`${id}-hint`}
-          onChange={(event) => setAddress(event.target.value)}
+          onChange={(event) => {
+            const value = event.target.value;
+            selection.editAddress();
+            setAddress(value);
+            queue(undefined);
+            if ((event.nativeEvent as InputEvent).inputType !== 'insertFromPaste' || !value.includes('/')) return;
+            try {
+              if (homeRealmAddress(value, origin)) queue({ selection, address: value });
+            } catch {
+              // Invalid or external URLs stay in the field for explicit correction.
+            }
+          }}
         />
         <Button
           className="ui-control max-sm:size-11 max-sm:px-0"
@@ -73,10 +92,25 @@ export function HomeFeedRealmControl({
             {m.home_realm_selected({}, options)}: {snapshot.selected.title}
             {snapshot.selected.address ? ` /realms/by-address/${snapshot.selected.address}` : ''}
           </p>
-          <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void selection.refresh()}>
+          <Button
+            className="ui-control"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              queue(undefined);
+              void selection.refresh();
+            }}
+          >
             {m.home_realm_refresh({}, options)}
           </Button>
-          <Button className="ui-control" variant="ghost" onClick={() => selection.clear()}>
+          <Button
+            className="ui-control"
+            variant="ghost"
+            onClick={() => {
+              queue(undefined);
+              selection.clear();
+            }}
+          >
             {m.home_realm_clear({}, options)}
           </Button>
         </div>

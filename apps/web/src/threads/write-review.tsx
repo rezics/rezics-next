@@ -8,6 +8,8 @@ import { ExistingReviewNotice } from './write-prompts';
 import { readReviewDestination } from './review-destination-read';
 import { readMyRealmsPageForReview } from '../community/my-realms-actions';
 import { findJoinedRealm } from '../community/joined-realm-actions';
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
 import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joined-realm-lookup';
 import { realmChoiceReferences, realmReference } from '../community/realm-place';
 import type { RealmLink } from '../community/realm-page-model';
@@ -106,17 +108,44 @@ function WriteReviewVisitView({
     try {
       const expected = await expectedReviewReader(ticket.visit);
       if (!reviewEntryReadIsCurrent(ticket)) return;
-      const result = await readMyRealmsPageForReview({
-        data: { expected, ...(cursor ? { cursor } : {}) },
+      const initial = pages;
+      const answer = await readSparseWindows({
+        cursor: cursor ?? null,
+        limit: realms.pages.slice(0, -1).some((page) => page.cursor === cursor) ? 1 : 4,
         signal: ticket.controller.signal,
+        current: () => reviewEntryReadIsCurrent(ticket),
+        prior: pages.slice(0, -1).map(({ cursor }) => cursor),
+        read: (after, signal) => {
+          pages = resolvedCursorPages(initial, after);
+          return readMyRealmsPageForReview({
+            data: { expected, ...(after ? { cursor: after } : {}) },
+            signal,
+          });
+        },
+        next: (value) =>
+          value.kind === 'ready' &&
+          value.page.signedIn &&
+          !value.page.cursorExpired &&
+          sameReviewReader(expected, value.provenance) &&
+          !value.page.realms.length
+            ? value.page.next
+            : null,
       });
+      const result = answer.value;
       if (!reviewEntryReadIsCurrent(ticket)) return;
       if (result.kind !== 'ready' || !result.page.signedIn || !sameReviewReader(expected, result.provenance)) {
+        setRealms({ state: 'failed', pages, expired: false });
+      } else if (answer.reason === 'cycle') {
         setRealms({ state: 'failed', pages, expired: false });
       } else if (result.page.cursorExpired) {
         setRealms({ state: 'failed', pages, expired: true });
       } else {
-        setRealms({ state: 'ready', pages, realms: result.page.realms, next: result.page.next });
+        setRealms({
+          state: 'ready',
+          pages,
+          realms: result.page.realms,
+          next: result.page.next && seenCursor(answer.history, result.page.next) ? null : result.page.next,
+        });
       }
     } catch {
       if (reviewEntryReadIsCurrent(ticket)) setRealms({ state: 'failed', pages, expired: false });

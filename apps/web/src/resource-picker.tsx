@@ -1,14 +1,25 @@
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { ResourceIdentifier } from './resource-identifier';
 import { VisitedPageNavigation } from './search/visited-page-navigation';
-import { cursorPageNavigation, firstCursorPage, type CursorPage } from './search/visited-pages';
+import { readSparseWindows, resolvedCursorPages } from './search/read-sparse-windows';
+import { seenCursor, cursorPageNavigation, firstCursorPage, type CursorPage } from './search/visited-pages';
 
 type Named = { title: string };
 type WindowPage = { next: string | null };
@@ -93,6 +104,22 @@ export function PickedName<T extends Named>({
 }
 
 type Props<T, P, Q> = ResourcePickerProps<T> & Options<T, P, Q>;
+// A typed address can still be a prefix. Only complete IDs or an intentional paste of
+// a reference accepted by the existing first-party parser can start an implicit read.
+export function suppliedReference(
+  event: ChangeEvent<HTMLInputElement>,
+  parse: (text: string, origin: string) => unknown,
+) {
+  const native = event.nativeEvent as InputEvent;
+  const text = event.currentTarget.value.trim();
+  return (
+    !native.isComposing &&
+    (native.inputType === 'insertFromPaste' ||
+      /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/iu.test(text)) &&
+    !!parse(text, window.location.origin)
+  );
+}
+
 /** A page or exact lookup belongs to one reader and locale. Only confirmation changes the parent. */
 export function ResourcePicker<T extends Named, P extends WindowPage, Q>(props: Props<T, P, Q>) {
   return <ScopedPicker {...props} key={JSON.stringify([props.viewer, getLocale()])} />;
@@ -115,6 +142,7 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
   const { messages, reference } = options;
   const selected = value?.viewer === viewer ? value : null;
   const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, show] = useState(false);
   function toggle(next: boolean) {
     show(next);
@@ -134,31 +162,38 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
           </p>
           {selected ? <PickedName value={selected} reference={reference} fallback={messages.fallback} /> : emptyLabel}
         </div>
-        <Dialog open={open && !disabled} onOpenChange={toggle}>
-          <DialogTrigger
-            render={
-              <Button
-                data-resource-picker-trigger=""
-                aria-invalid={!!errorId}
-                aria-describedby={errorId}
-                className="ui-control h-auto whitespace-normal"
-                type="button"
-                variant="outline"
-                disabled={disabled}
-              />
-            }
-          >
-            {selected ? messages.change : messages.choose}
-          </DialogTrigger>
-          <DialogContent className="gap-3 sm:max-w-xl">
-            <DialogTitle>{label}</DialogTitle>
+        <Button
+          ref={trigger}
+          data-resource-picker-trigger=""
+          aria-haspopup="dialog"
+          aria-expanded={open && !disabled}
+          aria-invalid={!!errorId}
+          aria-describedby={errorId}
+          className="ui-control h-auto whitespace-normal"
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => toggle(true)}
+        >
+          {selected ? messages.change : messages.choose}
+        </Button>
+        <ResponsiveDialog
+          open={open && !disabled}
+          onOpenChange={toggle}
+          closeLabel={m.exposure_close()}
+          finalFocus={() => (trigger.current?.isConnected ? trigger.current : false)}
+          title={label}
+          description={<span className="sr-only">{messages.directory}</span>}
+          className="sm:max-w-xl"
+        >
+          <div className="grid min-w-0 gap-3">
             {directoryControls}
             {open && !disabled && <ResourceOptions key={directoryKey} {...options} viewer={viewer} choose={choose} />}
             <Button variant="ghost" className="ui-control justify-self-end" type="button" onClick={() => toggle(false)}>
               {m.action_cancel()}
             </Button>
-          </DialogContent>
-        </Dialog>
+          </div>
+        </ResponsiveDialog>
         {selected && (
           <Button
             type="button"
@@ -189,11 +224,18 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
 }) {
   const id = useId();
   const [text, setText] = useState('');
-  const [history, changePage] = useState(() => firstCursorPage());
-  const [read, display] = useState<{ page: P | null; at: CursorPage[]; source: typeof source }>();
+  const [typed, schedule] = useState<string>();
+  const [{ pages: history, retained }, changePage] = useState(() => ({ pages: firstCursorPage(), retained: false }));
+  const [read, display] = useState<{
+    page: P | null;
+    at: CursorPage[];
+    request: CursorPage[];
+    source: typeof source;
+    cycle: boolean;
+  }>();
   const current = read?.source === source ? read : undefined;
   const page = current?.page;
-  const pendingPage = current?.at !== history;
+  const pendingPage = current?.request !== history;
   const [candidate, select] = useState<ResourceChoice<T> | null>(null);
   const [looking, search] = useState(false);
   const [error, report] = useState('');
@@ -202,20 +244,41 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
   useEffect(() => {
     if (page !== undefined || candidate || error) panel.current?.scrollIntoView?.({ block: 'nearest' });
   }, [page, candidate, error]);
+  const empty = useEffectEvent((page: P) => !items(page).length);
   useEffect(() => {
     const request = new AbortController();
-    void source.page(viewer, history.at(-1)?.cursor, request.signal).then(
-      (result) => {
-        if (!request.signal.aborted) display({ page: result, at: history, source });
+    void readSparseWindows({
+      signal: request.signal,
+      // Previous must not advance back to the page it just left if its old rows disappear.
+      limit: retained ? 1 : 4,
+      cursor: history.at(-1)?.cursor ?? null,
+      prior: history.slice(0, -1).map(({ cursor }) => cursor),
+      read: (cursor, signal) => source.page(viewer, cursor ?? undefined, signal).catch(() => null),
+      next: (value) => (value && empty(value) ? value.next : null),
+    }).then(
+      ({ value, cursor, history: visited }) => {
+        if (!request.signal.aborted)
+          display({
+            page: value,
+            at: resolvedCursorPages(history, cursor),
+            request: history,
+            source,
+            cycle: !!value?.next && seenCursor(visited, value.next),
+          });
       },
       () => {
-        if (!request.signal.aborted) display({ page: null, at: history, source });
+        if (!request.signal.aborted) display({ page: null, at: history, request: history, source, cycle: false });
       },
     );
     return () => request.abort();
-  }, [source, viewer, history]);
-  useEffect(() => () => pending.current?.abort(), []);
-  function edit(input: string) {
+  }, [source, viewer, history, retained]);
+  useLayoutEffect(() => {
+    edit('');
+    return () => pending.current?.abort();
+  }, [source]);
+  useVisibleRead(typed, typed && typed === text && !looking ? 240 : null, () => void lookup());
+  function edit(input: string, complete = false) {
+    schedule(complete ? input : undefined);
     pending.current?.abort();
     search(false);
     select(null);
@@ -223,6 +286,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
     setText(input);
   }
   async function lookup() {
+    if (looking || !text.trim()) return;
     edit(text);
     const query = parse(text, window.location.origin);
     if (!query) return report(messages.invalid);
@@ -241,12 +305,13 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
     (item) => reference(item).id,
     (item) => [item.title, reference(item).detail],
   );
-  const paging = cursorPageNavigation(current?.at ?? history, page?.next, turn);
+  const paging = cursorPageNavigation(current?.at ?? history, current?.cycle ? null : page?.next, turn);
   const cycle = !!page?.next && !paging.offered;
   function turn(pages: CursorPage[]) {
     panel.current?.focus({ preventScroll: true });
     edit('');
-    changePage(pages);
+    const retained = !!current?.at.slice(0, -1).some((page) => page.cursor === pages.at(-1)?.cursor);
+    changePage({ pages, retained });
   }
   return (
     <div ref={panel} tabIndex={-1} className="grid min-w-0 scroll-mb-24 scroll-mt-24 gap-2">
@@ -255,7 +320,11 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
       ) : !page ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {messages.failed}
-          <Button type="button" variant="outline" onClick={() => changePage([...history])}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => changePage({ pages: [...(current?.at ?? history)], retained })}
+          >
             {messages.retry}
           </Button>
         </div>
@@ -323,7 +392,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
           autoComplete="off"
           maxLength={2048}
           value={text}
-          onChange={(event) => edit(event.target.value)}
+          onChange={(event) => edit(event.target.value, suppliedReference(event, parse))}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();
