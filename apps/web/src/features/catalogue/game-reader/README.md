@@ -310,9 +310,9 @@ routes. `pages-library-games--series` opens the three linked works on the North 
 `pages-library-games--game-release` opens an exact release with download destinations. The separate
 `pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
 `pages-library-visual-novel-detail--main` mounts the ordinary game route for The Ferryman’s Letters.
-Its genre tags show Visual novel and Narrative adventure. When the work has a Characters destination,
-show the work type and the available Characters and Releases links under the title. Otherwise show the
-type with publication facts and keep any Releases link in Details.
+Its genre tags show Visual novel and Narrative adventure. Place **Choose a release** with Characters under the title when the work has a usable
+release or an unresolved window. Hide a known empty release list. On Global entries, offer a package
+lookup and a local Library chooser. Only Library knows which exact copies are present.
 Browser Back restores the corresponding link unless the reader has moved on. The work shares the North Quay
 setting, has an author and download, and makes no claim about a work platform. Contents retains admitted
 downloads even without any authored parts. Omit the empty first stream when it is complete and the work

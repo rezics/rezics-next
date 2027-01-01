@@ -48,3 +48,18 @@ export function parseLauncherReleaseActivation(href: string): LauncherReleaseAct
     return;
   }
 }
+
+/** The catalogue can ask Library to show copies. Only a release ticket can request online review. */
+export type LibraryActivation = LauncherReleaseActivation | { kind: 'copies'; subjectId: string };
+
+const copiesPrefix = `${launcherReleaseActivationScheme}://copies/v1/`;
+
+export function libraryCopiesHref(id: string) {
+  return subjectId.test(id) ? copiesPrefix + id : undefined;
+}
+
+export function parseLibraryActivation(href: string): LibraryActivation | undefined {
+  if (!href.startsWith(copiesPrefix)) return parseLauncherReleaseActivation(href);
+  const id = href.slice(copiesPrefix.length);
+  if (libraryCopiesHref(id) === href) return { kind: 'copies', subjectId: id };
+}

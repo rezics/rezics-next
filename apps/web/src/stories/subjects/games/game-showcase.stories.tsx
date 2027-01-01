@@ -1260,7 +1260,7 @@ export const GameRelease: Story = {
 async function openGameRelease(canvasElement: HTMLElement, id: string) {
   const page = within(canvasElement);
   const wait = { timeout: 15_000 };
-  const releases = await page.findByRole('link', { name: m.subject_releases() }, wait);
+  const releases = await page.findByRole('link', { name: m.game_choose_release() }, wait);
   await userEvent.click(releases);
   const title = gameSummary(id, getLocale()).label.value;
   const release = () => page.getByRole('link', { name: (name) => name.startsWith(title) });
