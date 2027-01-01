@@ -3,13 +3,8 @@ import { constants, type Stats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import {
-  managedHome,
-  managedSaveDirectory,
-  pathOverlaps,
-  type LocalInstance,
-  type StoredInstance,
-} from './instances.ts';
+import { managedHome, pathOverlaps, type LocalInstance, type StoredInstance } from './instances.ts';
+import { managedSaveDirectory } from './open-source-release/receipt.ts';
 import { localSaveNames } from './local-save-names.ts';
 import { checkSaveLocation } from './plugins/local-game-plugin.ts';
 import { pathnameId, storagePath } from './storage.ts';
@@ -41,7 +36,7 @@ export async function localSaveFolder(
   if (!context) return;
   const { game, dataDir } = context;
   const { id, executable, workingDirectory, openSource } = game;
-  const declared = managedSaveDirectory(game);
+  const declared = managedSaveDirectory(openSource?.artifact);
   if (
     openSource &&
     (!declared ||

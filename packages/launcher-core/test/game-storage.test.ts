@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { localSaveFolder } from '../src/local-cloud-save.ts';
 import { Instances, type LocalInstance } from '../src/instances.ts';
 import { applyStorage, storageReview } from '../src/open-source-release/storage.ts';
 import { fixtureDirectories } from './fixtures/directories.ts';
@@ -60,6 +61,26 @@ test('a move resumes cleanup after switching the record, leaving personal files 
     expect(await readFile(join(folder, 'saves', 'chapter'), 'utf8')).toBe('mine');
     expect(await readFile(join(folder, 'custom.dat'), 'utf8')).toBe('personal');
   }
+});
+
+test('moving an empty declared save folder keeps its scope and expires the old folder review', async () => {
+  const { instances, home, work, record } = await install();
+  const saves = { directory: 'saves/linux', format: 'story-1', portable: true };
+  record.openSource = { ...receipt, artifact: { ...artifact, saves } };
+  await mkdir(join(work, saves.directory));
+  await instances.write(record);
+  const folder = (game: LocalInstance) =>
+    localSaveFolder({ game, dataDir: dirname(dirname(home)), activeGames: async () => [] });
+  const before = await folder(record);
+  expect(before?.path).toBe(join(work, saves.directory));
+  const review = await storageReview(record, home, 'move', await dirs.create());
+  await applyStorage(record, home, review, (next) => instances.write(next));
+  const moved = await instances.storageRecord(id);
+  const after = await folder(moved);
+  expect(after?.path).toBe(join(review.destination!, 'game', saves.directory));
+  expect(after?.source).toBe(before?.source);
+  expect(after?.revision).not.toBe(before?.revision);
+  expect(await instances.saveRoots(moved)).toEqual([{ id: 'selected', path: after?.path }]);
 });
 
 test('uninstall rechecks file identities and keeps modified files through an exact reinstall', async () => {

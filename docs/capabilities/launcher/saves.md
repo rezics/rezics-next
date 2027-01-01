@@ -231,8 +231,10 @@ for this visit. **Use local saves only** closes that review. Nothing uploads at 
 Local history and offline restore remain available when disconnected.
 
 Both builds must declare portable saves on the same package and release with the same format.
-Moving the same managed installation keeps earlier eligible snapshots. A move expires an open
-folder review. The Linux and Windows directories may differ. Only the declared directory travels. Other scopes
+Changing update channels leaves saves in place. Each installed release keeps separate history.
+A change to a published save declaration requires review even if the executable is identical.
+Moving the same managed installation keeps earlier eligible snapshots and creates the declared
+folder even before first play. A move expires an open folder review. The Linux and Windows directories may differ. Only the declared directory travels. Other scopes
 remain visible but unavailable for transfer. The archive repeats the scope so a mismatch stops
 before import. Re-check the exact receiving folder before confirming. Imported-game file rules
 below also apply to managed backups.
