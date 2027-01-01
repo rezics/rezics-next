@@ -14,7 +14,8 @@ export const zoneDirectoryFixtureEntries: ZoneDirectoryPage['zones'] = Object.en
   .sort((left, right) => left.id.localeCompare(right.id));
 const continuation = 'static-zone-sample-page-2';
 const sparseCursor = 'static-zone-sample-sparse';
-export const sparseZoneDirectoryPath = `/zones?cursor=${sparseCursor}`;
+const emptyCursor = 'static-zone-sample-empty';
+export const sparseZoneDirectoryPath = `/zones?cursor=${emptyCursor}`;
 let active = 0;
 let large = 0;
 const largeFrontiers = Array.from(
@@ -94,6 +95,7 @@ export const routes: FakeRoute[] = [
           }));
         return { status: 200, zones, next: continuationFor(largeFrontiers[frontier + 1]) };
       }
+      if (cursor === emptyCursor) return { status: 200, zones: [], next: sparseCursor };
       if (cursor === sparseCursor) {
         const { id, name } = editions.visualNovel;
         return { status: 200, zones: [{ id, labels: name, primaryLanguage: 'en', sections: [] }], next: null };

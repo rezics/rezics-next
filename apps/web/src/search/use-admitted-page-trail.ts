@@ -27,6 +27,8 @@ type Destination =
   | 'subject-discussions'
   | 'subject-realms'
   | 'publication-signals'
+  | 'zone-window'
+  | 'zone-directory'
   | 'catalogue-reports';
 // Some routes key the entire editor by address. Preserve one path per independent list
 // across that remount, never records or a path from another reader or filter.

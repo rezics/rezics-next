@@ -23939,7 +23939,7 @@
   "zone_panel_right": "Sommaire ou filtres",
   "zone_panels": "Navigation de la page",
   "zone_preparing_heading": "Préparation de cette page de Zone",
-  "zone_preparing_message": "Cette page est en cours de préparation. Réessayez dans un instant.",
+  "zone_preparing_message": "Cette page est en cours de préparation.",
   "zone_reader_missing": "Cette page a peut-être été déplacée ou requiert une autorisation. Si vous y avez accès, connectez-vous pour réessayer ce lien.",
   "zone_recovery_composition": "Vérifiez les blocs et l’apparence de cette page dans l’éditeur de page. Contrôlez les champs obligatoires, les valeurs autorisées et les limites de la page.",
   "zone_recovery_correct": "Aller à {field}",

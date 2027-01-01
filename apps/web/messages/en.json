@@ -23939,7 +23939,7 @@
   "zone_panel_right": "Contents or filters",
   "zone_panels": "Page navigation",
   "zone_preparing_heading": "Preparing this Zone page",
-  "zone_preparing_message": "This page is being prepared. Please try again in a moment.",
+  "zone_preparing_message": "This page is being prepared.",
   "zone_reader_missing": "This page may have moved or require access. If you have access, sign in to try this link again.",
   "zone_recovery_composition": "Review this page's blocks and appearance in the page editor. Check required fields, allowed values, and page limits.",
   "zone_recovery_correct": "Go to {field}",

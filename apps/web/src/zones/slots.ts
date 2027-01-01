@@ -58,6 +58,25 @@ function uniqueSlotBody(body: unknown, cursor?: string) {
   return body;
 }
 
+// The POST cursor advances the entire page. Never skip a populated sibling or an unresolved slot.
+export function emptyZoneWindow(slots: ZoneSlotProjection) {
+  let next: string | null = null;
+  for (const [key, descriptor] of Object.entries(slots.plan.reads)) {
+    if (descriptor.kind !== 'search' && descriptor.kind !== 'members') continue;
+    const read = slots.reads[key];
+    if (read?.status === 204) continue;
+    if (!read || read.status !== 200 || !isRecord(read.body)) return null;
+    const rows = descriptor.kind === 'search' ? read.body.subjects : read.body.members;
+    if (!Array.isArray(rows) || rows.length !== 0) return null;
+    // projectZoneSlots has already checked the shape and the opening cursor.
+    const successor = read.body.next;
+    if (successor === null) continue;
+    if (typeof successor !== 'string' || (next !== null && successor !== next)) return null;
+    next = successor;
+  }
+  return next;
+}
+
 /** Project native Zone reads onto existing TypeList/Members slots without a second scope engine. */
 export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): ZoneSlotProjection {
   const plan = planReads(platformRegistry, page.document as CompositionDocument, {
