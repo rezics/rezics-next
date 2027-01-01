@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { entityPickerPeers, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -108,7 +109,7 @@ export function FilteredDiscussionSubject(props: Props) {
   const { realmId, filter, inputId, choices, value, onChange, checking, onChecking } = props;
   const id = useId();
   const editor = useThreadCreationVisit();
-  const [position, setPosition] = useState<{ owner: string; cursor: string }>();
+  const [position, setPosition] = useState<{ owner: string; cursor: string; visited: string[] }>();
   const visit = useClassificationVisit(realmId, {
     publicRealm: props.publicRealm,
     operation: filter.source === 'managed' ? 'realm.discussion_classifications' : 'realm.discussion_subjects',
@@ -133,31 +134,36 @@ export function FilteredDiscussionSubject(props: Props) {
   const current =
     loaded.isSuccess && visit.enabled && visit.resultCurrent() && result?.kind === 'ready' ? result : null;
   const canContinue = visit.enabled && loaded.isSuccess && result?.kind === 'continue' && visit.resultCurrent();
-  const loadingNext = visit.enabled && position?.owner === visit.positionOwner && loaded.isPending;
+  const visited = position?.owner === visit.positionOwner ? position.visited : [];
+  const repeated = canContinue && visited.includes(result.cursor);
+  const follow = canContinue && !checking && !repeated && visited.length < 8;
+  useVisibleRead(result, follow ? 150 : null, () => {
+    if (result?.kind !== 'continue' || !visit.resultCurrent()) return;
+    setPosition({ owner: visit.positionOwner, cursor: result.cursor, visited: [...visited, result.cursor] });
+  });
   useLayoutEffect(() => {
     const source = advancing.current;
-    if (!source || !visit.settled) return;
+    if (!source || !visit.settled || follow) return;
     advancing.current = null;
     if (!visit.enabled || source.isConnected || source.ownerDocument.activeElement !== source.ownerDocument.body)
       return;
     source.ownerDocument.getElementById(current ? id : inputId)?.focus({ preventScroll: true });
-  }, [visit.enabled, visit.settled, current, id, inputId]);
-  if (!checking && (canContinue || loadingNext))
+  }, [visit.enabled, visit.settled, follow, current, id, inputId]);
+  if (follow) return null;
+  if (!checking && canContinue && !repeated)
     return (
       <Button
         type="button"
         variant="link"
         className="ui-control mb-3 h-auto max-w-full px-0 text-start whitespace-normal"
-        disabled={loadingNext}
-        focusableWhenDisabled
         onClick={(event) => {
           if (result?.kind !== 'continue' || !visit.resultCurrent()) return;
           const target = event.currentTarget;
           advancing.current = target.ownerDocument.activeElement === target ? target : null;
-          setPosition({ owner: visit.positionOwner, cursor: result.cursor });
+          setPosition({ owner: visit.positionOwner, cursor: result.cursor, visited: [result.cursor] });
         }}
       >
-        {loadingNext ? m.access_loading() : m.rfc_link_continue()}
+        {m.rfc_link_continue()}
       </Button>
     );
   if (!current && !checking)
@@ -166,7 +172,7 @@ export function FilteredDiscussionSubject(props: Props) {
         <span role="status" className="text-muted-foreground">
           {m.rfc_link_unavailable()}
         </span>
-        {visit.enabled && result?.kind === 'stale' && position?.owner === visit.positionOwner && (
+        {visit.enabled && (result?.kind === 'stale' || repeated) && position?.owner === visit.positionOwner && (
           <Button
             type="button"
             variant="link"

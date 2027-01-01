@@ -1491,7 +1491,7 @@ test('a writer can inspect a current title or an exact reply without changing th
   }
 }, 15_000);
 
-test('a linked subject beyond an empty opening window is rechecked at the fresh position on opt-in', async () => {
+test('a linked subject appears past an empty window without another action and is rechecked only on opt-in', async () => {
   const transport = await import('../src/community/realm-community/linked-subject-transport');
   const { browser, link, model, dispose, m } = await mountModelFilter(true);
   const directory = spyOn(transport, 'readDiscussionSubjects').mockImplementation(async ({ data }) => {
@@ -1517,12 +1517,12 @@ test('a linked subject beyond an empty opening window is rechecked at the fresh 
       [...browser.host.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === m.rfc_link_continue(),
       );
-    await browser.settle(() => !!more());
-    expect(link()).toBeUndefined();
-    expect(browser.host.textContent).not.toContain(model.name);
-    expect(directory.mock.calls[0]![0].data.threadCursor).toBeUndefined();
-    await act(async () => browser.user.click(more()!));
     await browser.settle(() => !!link());
+    expect(more()).toBeUndefined();
+    expect(link()!.ownerDocument.getElementById(link()!.getAttribute('for')!)?.getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect(directory.mock.calls.map(([{ data }]) => data.threadCursor)).toEqual([undefined, 'fresh-position']);
     await browser.fill('Model question', 'The thirteenth opening is readable.');
     const before = directory.mock.calls.length;
     await act(async () => browser.user.click(link()!));

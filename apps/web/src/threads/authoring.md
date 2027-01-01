@@ -112,9 +112,10 @@ ordinary discussion.
 
 Offer this only to the personal author of a new Realm discussion. Read the directory
 with the same viewer and filter. Start without return cursors. The linked view needs a readable opening
-for the exact ID and type. If the first twelve associations yield no readable opening, offer another
-bounded read whenever `nextThreadCursor` is present. Keep only that visit's position and recheck the
-same window on selection. Retry a failed read in place and restart an expired position. The managed
+for the exact ID and type. When a window of twelve associations has no readable opening, follow up to
+eight fresh `nextThreadCursor` values in this visible visit. Stay silent until there is a choice. At the
+limit offer to check more. A repeated or expired position needs a restart. Retry a failed read in place.
+Keep only this visit's position and recheck the same window on explicit selection. The managed
 view verifies the explicit Subject even if no opening matches every condition. Discard a late result after a change of
 reader, role, writing session, filing or selected Subjects. A refusal or redirect offers a jump to the
 ordinary subject search. Never substitute a same-name match or infer manager approval.

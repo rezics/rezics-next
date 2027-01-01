@@ -1,5 +1,5 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { linkedModel } from '../../../kernel/fake/realm-discovery';
+import { linkedModel, prepareSubjectVisit } from '../../../kernel/fake/realm-discovery';
 import { prepareChangedDiscussionForm, prepareMissingSection } from '../../../kernel/fake/discussion-form';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { comparingEditions } from '../../../kernel/fake/managed-classification';
@@ -313,6 +313,15 @@ export const ModelReference = {
   },
 };
 
+function prepareSparseModel() {
+  const requests = prepareStoryServerRequests();
+  const release = prepareSubjectVisit('sparse');
+  return () => {
+    release();
+    requests();
+  };
+}
+
 export const LinkedModelReference = {
   tags: ['interaction'],
   parameters: { admitted: ['realm_discussion_directory'] },
@@ -327,7 +336,7 @@ export const LinkedModelReference = {
         credentialMode="session"
         accountId={participationAccountId}
         path={`/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(home)}`}
-        prepareFixture={prepareStoryServerRequests}
+        prepareFixture={prepareSparseModel}
       />
     );
   },
