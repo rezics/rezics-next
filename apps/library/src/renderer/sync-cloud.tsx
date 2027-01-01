@@ -99,6 +99,9 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
   const [message, report] = useState('');
   const action = useAction();
   const queue = useRemote(useCallback(() => api.syncPending(), [api]));
+  useEffect(() => {
+    if (!action.pending) return api.onInstalledChanged?.(queue.reload);
+  }, [api, action.pending, queue.reload]);
   useLoadingFeedback(action.pending, 'activity');
   const pending = action.pending || queue.pending;
   const entries = queue.data?.entries;
@@ -257,9 +260,6 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
       <div className="grid min-w-0 gap-3 border-t border-border pt-4">
         <div className="section-heading">
           <h3>Sync queue {entries && '(' + entries.length + ')'}</h3>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={queue.reload}>
-            Refresh queue
-          </Button>
         </div>
         <Failure error={queue.error} retry={queue.reload} />
         {queue.pending && !entries && <Pending>Reading this device’s queue…</Pending>}
@@ -289,7 +289,7 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
                       void run(async () => {
                         try {
                           await api.syncSend(comparison.review);
-                          report('Delivery confirmed. Compare again to see any later changes.');
+                          report('Delivery confirmed.');
                           showSnapshot(undefined);
                           if (entry.kind === 'settings') showPreferences(undefined);
                         } finally {
