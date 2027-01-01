@@ -186,8 +186,9 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const type = dialog.getByRole('combobox', { name: m.home_kind_label() });
   await waitFor(() => expect(type).toBeEnabled());
   await chooseSelectOptionByName(type, kind.text);
-  await userEvent.type(dialog.getByRole('textbox', { name: m.home_realm_label() }), homeStorySpace.address);
-  await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
+  const input = dialog.getByRole('textbox', { name: m.home_realm_label() });
+  await userEvent.click(input);
+  await userEvent.paste('/realms/by-address/' + homeStorySpace.address);
   await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
   const question = homeQuestionStoryPage().ratingQuestions[0]!;
   await chooseQuestion(dialog, question.label);

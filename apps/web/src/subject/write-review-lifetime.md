@@ -5,13 +5,18 @@ locale and mounted return address.
 A visit uses a successful signed-in record with a reader Subject. A missing CSRF token permits read-only preparation.
 
 Change destination opens My Realms. A paged or unavailable directory also offers exact lookup.
-Each request reads one native membership page of up to 20 entries. Empty windows with a continuation keep More Realms available. The
-[cursor history](../search/visited-pages.ts) keeps eight previous addresses. Previous rereads that window.
+Each request reads one native membership page of up to 20 entries. The opening or forward read
+follows at most three empty continuations while visible and online. The
+[cursor history](../search/visited-pages.ts) keeps eight previous addresses. Previous rereads
+that window alone so newly hidden rows cannot bounce the reader forward.
 The first-page action covers both moves on page two. Retry reads the failed address, while expired or repeated
 continuations offer a restart. No membership rows are accumulated.
 
 The [joined Realm lookup](../community/joined-realm-lookup.tsx) accepts an ID, an address such as
 `r/reading-circle` or a Realm link via [realmPickerQuery](../community/realm-picker.tsx).
+A complete ID or pasted valid reference starts one lookup after a 240 ms pause.
+Typed address prefixes wait for Search. A pending membership can be checked three
+more times on that same visit. Only the reader chooses a destination.
 The [server](../community/joined-realm-actions.ts) resolves an address at most once, confirms the active Realm
 and checks the signed-in reader's [membership and participation](../community/realm-page-model.ts).
 Only a confirmed member can choose that result. The server supplies the reader Subject and a SHA-256 CSRF

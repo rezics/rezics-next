@@ -1,6 +1,6 @@
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { pathOwner, pathPage, pathZone, preparePaths, studioNamespace } from '../../../kernel/fake/paths';
@@ -93,13 +93,18 @@ export const ZonePageTarget: Story = {
     await chooseSelectValue(dialog.getByRole('combobox', { name: m.access_resource() }), 'zone-page');
     const group = within(await dialog.findByRole('group', { name: m.library_following_kind_zone() }));
     await userEvent.click(group.getByRole('button', { name: m.paths_choose() }));
-    const picker = await group.findByRole('combobox', { name: m.zones_owner_title() });
+    const modal = async () =>
+      within(
+        await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.library_following_kind_zone() }),
+      );
+    const picker = await (await modal()).findByRole('combobox', { name: m.zones_owner_title() });
     await userEvent.click(picker);
     const directory = within(canvasElement.ownerDocument.body);
     const editions = await directory.findByRole('option', { name: /editions/ });
     await expect(directory.getByRole('option', { name: /notes/ })).toBeInTheDocument();
     await userEvent.click(editions);
-    await userEvent.click(group.getByRole('button', { name: m.paths_use_target() }));
+    await userEvent.click((await modal()).getByRole('button', { name: m.paths_use_target() }));
+    await waitFor(() => expect(group.getByRole('button', { name: m.catalogue_terms_action() })).toHaveFocus());
     const select = await dialog.findByRole('combobox', { name: m.zone_editor_page() });
     await chooseSelectValue(select, pathPage);
     const form = () => new FormData(select.closest('form')!);
@@ -107,11 +112,13 @@ export const ZonePageTarget: Story = {
     await expect(form().get('targetId')).toBe(pathPage);
     await userEvent.click(group.getByRole('button', { name: m.catalogue_terms_action() }));
     await expect(form().get('targetId')).toBeNull();
-    const link = group.getByRole('textbox', { name: m.paths_zone_page_link() });
-    await userEvent.type(link, '/en/zones/' + pathZone + '/editions{Enter}');
-    await expect(await group.findByRole('button', { name: m.paths_use_target() })).toBeVisible();
+    const second = await modal();
+    const link = second.getByRole('textbox', { name: m.paths_zone_page_link() });
+    await userEvent.click(link);
+    await userEvent.paste('/en/zones/' + pathZone + '/editions');
+    await expect(await second.findByRole('button', { name: m.paths_use_target() })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await expect(group.getByRole('button', { name: m.catalogue_terms_action() })).toHaveFocus();
+    await waitFor(() => expect(group.getByRole('button', { name: m.catalogue_terms_action() })).toHaveFocus());
     await expect(form().get('targetId')).toBe(pathPage);
   },
 };
@@ -126,7 +133,7 @@ export const OpenNamespace: Story = {
     await expect(await page.findByRole('button', { name: m.exposure_open() })).toBeVisible();
     await userEvent.clear(input);
     await expect(page.queryByRole('button', { name: m.exposure_open() })).toBeNull();
-    await userEvent.type(input, '/de/my/paths?namespaceId=' + studioNamespace + '{Enter}');
+    await userEvent.paste('/de/my/paths?namespaceId=' + studioNamespace);
     await userEvent.click(await page.findByRole('button', { name: m.exposure_open() }));
     await expect(await page.findByRole('heading', { name: 'Aurora Studio' })).toBeVisible();
   },
