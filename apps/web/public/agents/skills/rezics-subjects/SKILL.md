@@ -135,6 +135,29 @@ language, a translated title and a credit qualifier cannot establish that match.
    `subject_inspect`. Restart an expired visit from the last completed checkpoint. If that
    position lost its binding, have the owner review the gap before taking a new baseline.
 
+### Trace events and cite dates
+
+Use `subject_search_events` for a timeline. For example, set
+`events` to `{"axis":"calendar","range":{"gte":"1993","lte":"1995-05"}}`.
+Both endpoints include their full precision. For BCE convert historical numbers to astronomical
+years, so 300 BCE is `-0299`. Report only the precision the source supplies. If the reader wants
+estimates in a bounded window set `includeApproximate` and mark them in the answer.
+
+Use `collectionId` for a curated list. Set `events.contextId` for a particular editorial Context.
+Resolve relation IDs before filtering. Each entry in `events.relations` must hold. For example
+`{"property":"wdt:P710","in":["<person UUID>"],"role":"<role UUID>"}` requires a role on that
+participant's own statement. For a topic use `wdt:P921` and add
+`concept: { scheme: "<scheme UUID>", includeChildren: true }` only for a verified scheme.
+
+For fictional events confirm the work and completed episode, chapter or part. Use
+`{"axis":"story","work":"<work UUID>","through":18,"order":"chronology"}` or `order: "reveal"`.
+Keep the same cut when following links. Unrestricted Subject pages and external references can
+contain spoilers. Do not infer a year from the publication date.
+
+Repeat with unchanged arguments and `next` as `cursor` through preparation and sparse pages.
+Stop at `next: null`. If access or a cursor fails, retain the criteria and explain the gap.
+Check each claim against the cited statement or source before presenting it as established.
+
 ### Find a scene or an open recording
 
 Use `subject_search_about` for descriptive phrases in selected About articles. Add

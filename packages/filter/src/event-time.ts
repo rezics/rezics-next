@@ -56,6 +56,8 @@ function shift(date: CalendarDate, amount: number): CalendarDate {
 
 function instantInterval(value: unknown): CalendarInterval | undefined {
   if (!record(value) || !isCalendarDate(value)) return;
+  if (Object.keys(value).some((key) => !['year', 'month', 'day', 'approximate', 'before', 'after'].includes(key)))
+    return;
   if (value.approximate !== undefined && typeof value.approximate !== 'boolean') return;
   if (value.before !== undefined && !magnitude(value.before)) return;
   if (value.after !== undefined && !magnitude(value.after)) return;

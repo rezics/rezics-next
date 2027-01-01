@@ -21,6 +21,7 @@ import {
 } from './subject-search.ts';
 import { subjectTermsTools } from './subject-terms.ts';
 import { subjectAboutRequest } from '../about-search.ts';
+import { subjectEventsTool } from './subject-events.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
 import { subjectCandidateTools } from './subject-candidates.ts';
 import { subjectLifecycleTools } from './subject-lifecycle.ts';
@@ -238,6 +239,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
       (input) => search(input, requireLibrary),
       { access: 'read', operations: ['subject.search'] },
     ),
+    subjectEventsTool(context),
     tool(
       'subject_search_about',
       'Find Subjects through their current public About posts. Prefer one language with normal fallback. ' +

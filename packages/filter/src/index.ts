@@ -9,3 +9,4 @@ export * from './game-genre.ts';
 export * from './event-search.ts';
 export * from './event-selection.ts';
 export * from './event-time.ts';
+export * from './event-page.ts';

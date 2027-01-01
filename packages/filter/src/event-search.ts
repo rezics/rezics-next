@@ -3,6 +3,12 @@ import type { CollectionLeaf, ConceptSelection } from './filter.ts';
 
 export const EVENT_LIMITS = Object.freeze({
   page: 20,
+  cardRelations: 64,
+  sources: 32,
+  label: 4096,
+  description: 16_384,
+  url: 8192,
+  cursor: 4864,
   defaultPage: 10,
   relations: 12,
   targets: 16,

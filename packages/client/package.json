@@ -22,6 +22,7 @@
     "./interactive-post": "./src/interactive-post.ts",
     "./music-library": "./src/music-library.ts",
     "./about-search": "./src/about-search.ts",
+    "./event-search": "./src/event-search.ts",
     "./subject-choice": "./src/subject-choice.ts",
     "./video": "./src/video.ts",
     "./distribution": "./src/distribution.ts",
