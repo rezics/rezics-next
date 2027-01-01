@@ -17,8 +17,10 @@ authorization and deadline authority. Public reading never grants command author
 
 One visit retains exact idempotency keys through transport uncertainty. Duplicate delete/restore activation is
 latched synchronously. A successful write is not repeated when its follow-up page read fails. An uncertain restore
-first uses the existing page refresh and retries only the same post command and key when the returned post remains
-restorable. A restore conflict preserves its existing exact-review link. Local deletion keeps only the existing
+or conflict checks the same current page once. Show the readable result without attributing it to an
+unconfirmed command. Only a failed read offers a refresh. If the post remains deleted after an uncertain
+response, an explicit Restore checks eligibility again and uses the exact original key. A restore conflict
+preserves its existing exact-review link. Local deletion keeps only the existing
 content-free placeholder, original opening-title behavior and measured minimum height; it invents no native receipt
 or restore deadline. Dirty editor state and its Composer-owned departure, upload and submission protocol remain
 inside the mounted `InlinePostEditor`; the route caller fences only the supplied write and success callbacks.

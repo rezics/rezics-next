@@ -1,3 +1,4 @@
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { ArrowLeft } from 'lucide-react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -1200,7 +1201,7 @@ export function ThreadReadingPost({
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
   const [editKey, setEditKey] = useState('');
   const [titleReadback, setTitleReadback] = useState<{ owner: PostCommandLifetime; pending: boolean }>();
-  const [restoreError, setRestoreError] = useState('');
+  const [restoreError, setRestoreError] = useState<{ message: string; retryRead?: boolean }>();
   const [existingReviewId, setExistingReviewId] = useState<string>();
   const [, updateIntent] = useState(0);
   const [removedMinHeight, setRemovedMinHeight] = useState<number>();
@@ -1347,19 +1348,31 @@ export function ThreadReadingPost({
   const titleReadbackCurrent = titleReadback?.owner === lifetime;
   const feedbackLifetime = useRef(lifetime);
   useEffect(() => {
-    setRestoreError('');
+    setRestoreError(undefined);
     setExistingReviewId(undefined);
     feedbackLifetime.current = lifetime;
   }, [lifetime]);
   const restoreMenuFocus = useRef(false);
-  const restorePostFocus = useRef(false);
+  // A newly visible post intentionally gets a new command lifetime. Keep
+  // only the keyboard destination through that transition within this read.
+  const focusOwner = useMemo(() => ({}), [readAuthority, sessionSource, sessionRevision, viewerId, post.id]);
+  const restorePostFocus = usePageResultFocus(focusOwner);
+  function rememberRestoreFocus() {
+    const source = itemElement.current?.ownerDocument.activeElement;
+    if (source instanceof HTMLElement) restorePostFocus.capture(source);
+  }
+  useLayoutEffect(() => {
+    // The page can supply a new row before it reconnects the list.
+    if (itemElement.current?.closest('[inert]')) return;
+    if (!editing && post.availability === 'available') restorePostFocus.settle(itemElement.current);
+    else if (restoreError) restorePostFocus.settle(null);
+  }, [editing, post.availability, restoreError, restorePostFocus]);
   const ownsPost = viewerId !== undefined && post.availability === 'available' && authorId === viewerId;
   const fic = placeId !== PAGE_GLOBAL_CONTEXT && post.availability === 'available' && isFicDocument(post.body);
 
   useEffect(() => {
     if (!current()) {
       restoreMenuFocus.current = false;
-      restorePostFocus.current = false;
       return;
     }
     if (restoreMenuFocus.current && !editing) {
@@ -1370,10 +1383,6 @@ export function ThreadReadingPost({
         restoreMenuFocus.current = false;
         itemElement.current?.focus();
       }
-    }
-    if (restorePostFocus.current && !editing && post.availability === 'available') {
-      restorePostFocus.current = false;
-      itemElement.current?.focus();
     }
   }, [editing, post.availability, lifetime, ticket]);
 
@@ -1437,7 +1446,7 @@ export function ThreadReadingPost({
     }
   }
 
-  async function refreshCurrentPost(owner = lifetime, ownerTicket = ticket) {
+  async function refreshCurrentPost(owner = lifetime, ownerTicket = ticket, conflict = false) {
     if (!current(owner, ownerTicket)) return;
     const command = owner.intent;
     const read = ++command.read;
@@ -1450,17 +1459,20 @@ export function ThreadReadingPost({
       const refreshedPost = page.posts.posts.find((item) => item.id === owner.binding.postId);
       if (refreshedPost?.availability === 'erased') command.restoreApplied = false;
       if (!current(owner, ownerTicket) || command.read !== read) return;
-      setRestoreError('');
+      setRestoreError(undefined);
       return refreshedPost;
     } catch {
       if (current(owner, ownerTicket) && command.read === read) {
-        setRestoreError(
-          command.restoreApplied
-            ? m.thread_post_restore_read_failure()
-            : command.restoreUncertain
-              ? m.thread_post_restore_unknown()
-              : m.thread_post_delete_read_failure(),
-        );
+        setRestoreError({
+          retryRead: true,
+          message: conflict
+            ? m.thread_post_restore_conflict()
+            : command.restoreApplied
+              ? m.thread_post_restore_read_failure()
+              : command.restoreUncertain
+                ? m.thread_post_restore_unknown()
+                : m.thread_post_delete_read_failure(),
+        });
       }
       return;
     }
@@ -1483,9 +1495,27 @@ export function ThreadReadingPost({
     )
       return;
     command.restorePending = true;
+    rememberRestoreFocus();
     if (current(owner, ownerTicket)) {
-      setRestoreError('');
+      setRestoreError(undefined);
       setExistingReviewId(undefined);
+    }
+    async function reconcile(conflict: boolean) {
+      // The read can establish visibility, not which request restored the post.
+      // A still-deleted post requires a deliberate Restore under its current deadline.
+      const observed = await refreshCurrentPost(owner, ownerTicket, conflict);
+      if (!current(owner, ownerTicket) || command.episode !== expectedEpisode) return;
+      if (observed?.availability === 'available') {
+        command.restoreUncertain = false;
+        command.restoreKey = undefined;
+        command.eraseApplied = false;
+        command.eraseKey = undefined;
+        invalidateReview(observed);
+        return;
+      }
+      if (observed?.availability === 'erased') {
+        setRestoreError({ message: conflict ? m.thread_post_restore_conflict() : m.thread_post_still_deleted() });
+      }
     }
     try {
       // A confirmed write is never repeated because its subsequent read failed.
@@ -1514,10 +1544,9 @@ export function ThreadReadingPost({
         if (result.reason === 'conflict') {
           command.restoreKey = undefined;
           setExistingReviewId(result.existingReviewId);
-          setRestoreError(m.thread_post_restore_conflict());
-        } else {
-          setRestoreError(command.restoreUncertain ? m.thread_post_restore_unknown() : m.thread_post_restore_failure());
-        }
+          await reconcile(true);
+        } else if (command.restoreUncertain) await reconcile(false);
+        else setRestoreError({ message: m.thread_post_restore_failure() });
         return;
       }
       command.restoreApplied = true;
@@ -1525,13 +1554,12 @@ export function ThreadReadingPost({
       command.restoreUncertain = false;
       command.restoreKey = undefined;
       if (!current(owner, ownerTicket)) return;
-      restorePostFocus.current = true;
       const restored = await refreshCurrentPost(owner, ownerTicket);
       if (current(owner, ownerTicket)) invalidateReview(restored);
     } catch {
       if (current(owner, ownerTicket) && command.episode === expectedEpisode) {
         command.restoreUncertain = true;
-        setRestoreError(m.thread_post_restore_unknown());
+        await reconcile(false);
       }
     } finally {
       command.restorePending = false;
@@ -1595,7 +1623,7 @@ export function ThreadReadingPost({
     if (!current()) return;
     if (removedMinHeight === undefined) setRemovedMinHeight(itemElement.current?.getBoundingClientRect().height);
     if (!current()) return;
-    setRestoreError('');
+    setRestoreError(undefined);
     setExistingReviewId(undefined);
     if (!current()) return;
     const refreshed = await refreshCurrentPost(lifetime, ticket);
@@ -1642,12 +1670,18 @@ export function ThreadReadingPost({
         menuButton={menuButton}
         openingActions={openingActions}
         {...(removedMinHeight !== undefined ? { minHeight: removedMinHeight } : {})}
-        restoreError={feedbackLifetime.current === lifetime ? restoreError : ''}
+        restoreError={feedbackLifetime.current === lifetime ? restoreError?.message : undefined}
         existingReviewId={feedbackLifetime.current === lifetime ? existingReviewId : undefined}
         restored={intent.restoreApplied}
         deadlineUnknown={intent.locallyDeleted && !('restorableUntil' in post && post.restorableUntil)}
-        {...(feedbackLifetime.current === lifetime && restoreError
-          ? { onRefresh: () => void refreshCurrentPost(lifetime, ticket) }
+        {...(feedbackLifetime.current === lifetime && restoreError?.retryRead
+          ? {
+              onRefresh: () => {
+                if (!current()) return;
+                rememberRestoreFocus();
+                void refreshCurrentPost(lifetime, ticket);
+              },
+            }
           : {})}
         onCopyLink={copyLink}
         {...(canRestore ? { onRestore: () => void restoreRemovedPost(lifetime, ticket, intent.episode) } : {})}

@@ -34,6 +34,7 @@ import {
   missingDiscussionId,
   questionReplies,
   questionThread,
+  prepareReplyRecovery,
   resetConversationExamples,
   resetQuestionExamples,
   seedAcceptedQuestionAnswer,
@@ -99,6 +100,41 @@ const participantWithSaves = {
     },
   },
 };
+function recoveryExample(outcome: 'lost' | 'conflict') {
+  return {
+    ...participant,
+    accountId: conversationDiscussionReplies[0]!.authorId,
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const clear = prepareReplyRecovery(outcome);
+      return () => {
+        clear();
+        release();
+      };
+    },
+  };
+}
+export const RestoreLost: Story = {
+  args: recoveryExample('lost'),
+};
+export const RestoreConflict: Story = {
+  args: recoveryExample('conflict'),
+};
+
+export const CheckRestore: Story = {
+  ...RestoreLost,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvas, canvasElement }) => {
+    const restore = await canvas.findByRole('button', { name: m.thread_post_restore() });
+    restore.focus();
+    await userEvent.keyboard('{Enter}');
+    const current = () => canvasElement.querySelector('#post-' + conversationDiscussionReplies[0]!.id);
+    await waitFor(() => expect(current()).toHaveTextContent('The pause before the fox answers'));
+    await waitFor(() => expect(current()).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.thread_post_refresh() })).toBeNull();
+  },
+};
+
 export const PopulatedDiscussion: Story = {
   ...participantWithSaves,
   play: async ({ canvas, canvasElement }) => {

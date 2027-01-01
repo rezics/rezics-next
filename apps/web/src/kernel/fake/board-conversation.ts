@@ -696,7 +696,16 @@ export function concludeDiscussion() {
 }
 
 /** Each PageStory mount starts with a stable review state; only explicit commands change it. */
+let recovery: { outcome: 'lost' | 'conflict'; until: string } | undefined;
+export function prepareReplyRecovery(outcome: NonNullable<typeof recovery>['outcome']) {
+  recovery = { outcome, until: new Date(Date.now() + 86400000).toISOString() };
+  return () => {
+    recovery = undefined;
+  };
+}
+
 export function resetConversationExamples() {
+  recovery = undefined;
   rankingState = undefined;
   accepted.clear();
   position = undefined;
@@ -847,6 +856,21 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     cursor === conversationThreadCursor ? [] : currentReplies.map((item) => withVotes(item, viewerId)),
     isQuestion ? questionAuthors : authors,
   );
+  const first = conversationDiscussionReplies[0]!;
+  if (recovery && page.replies.items[0]?.id === first.id) {
+    const { id, threadId, route, parentId } = first;
+    page.replies.items[0] = {
+      id,
+      threadId,
+      route,
+      parentId,
+      availability: 'erased',
+      removed: true,
+      sha256: null,
+      body: null,
+      ...(viewerId === first.authorId ? { restorableUntil: recovery.until } : {}),
+    };
+  }
   page.query.cursor = cursor;
   page.replies.next = largeThread
     ? pageCursor('replies', end, total)
@@ -1332,6 +1356,16 @@ export const routes: FakeRoute[] = [
       ].some((item) => item.id === match?.[1])
         ? { status: 200, cursor: null }
         : undefined,
+  },
+  {
+    method: 'POST',
+    path: '/v1/posts/' + conversationDiscussionReplies[0]!.id + ':restore',
+    story: ({ request }) => {
+      if (!recovery || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
+      if (recovery.outcome === 'conflict') return { status: 409, code: 'conflict' };
+      recovery = undefined;
+      return { status: 503, code: 'dependency_unavailable' };
+    },
   },
   {
     method: 'POST',
