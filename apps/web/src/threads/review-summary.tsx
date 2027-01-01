@@ -1,4 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
@@ -130,16 +131,27 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
   const link = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
+  const report = useRef<HTMLParagraphElement>(null);
   const previewStart = useRef<HTMLDivElement>(null);
   const restore = useRef(false);
   const active = useRef<AbortController>(undefined);
   const settled = useEffectEvent(onSettled);
   const management = loaded?.selection.management;
+  const mayRetry =
+    retry &&
+    management &&
+    management.selectionId === retry.expectedSelectionId &&
+    (retry.article !== null || management.canClear);
   const place = context.place.kind === 'realm' ? context.place.title : m.board_directory_global();
   useEffect(() => {
     const request = new AbortController();
     active.current = request;
-    void load(client, scope, request.signal).then(
+    async function read() {
+      if (refresh) await nextVisibleRead(request.signal);
+      request.signal.throwIfAborted();
+      return load(client, scope, request.signal);
+    }
+    void read().then(
       (result) => {
         if (!request.signal.aborted) setLoaded(result);
       },
@@ -156,7 +168,9 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
     settled();
     if (restore.current) {
       restore.current = false;
-      trigger.current?.focus();
+      const target = report.current ?? trigger.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }, [loaded]);
   useEffect(() => {
@@ -171,16 +185,18 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
   function close() {
     setPreview(undefined);
     setEdit(undefined);
+    setRetry(undefined);
     setMessage('');
-    trigger.current?.focus();
+    if (retry) requestAnimationFrame(() => trigger.current?.focus());
+    else trigger.current?.focus();
   }
 
-  function reload(message = '') {
+  function reload(message = '', uncertain?: SummaryChange) {
     setMessage(message);
     setLoaded(undefined);
     setEdit(undefined);
     setPreview(undefined);
-    setRetry(undefined);
+    setRetry(uncertain);
     restore.current = true;
     setRefresh((value) => value + 1);
   }
@@ -211,7 +227,8 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
   async function change() {
     const request = active.current;
     if (!management || !scope.viewerId || !csrf || pending || !request || request.signal.aborted) return;
-    const article = edit === 'clear' ? null : preview?.selection.article;
+    if (retry && !mayRetry) return;
+    const article = retry ? retry.article : edit === 'clear' ? null : preview?.selection.article;
     if (article === undefined || (article === null && !management.canClear)) return;
     const intent = retry ?? {
       ...scope,
@@ -221,7 +238,7 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
       idempotencyKey: crypto.randomUUID(),
     };
     setPending(true);
-    setMessage('');
+    if (!retry) setMessage('');
     try {
       const result = await changeReviewSummary({
         data: intent,
@@ -229,18 +246,12 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
         signal: request.signal,
       });
       if (request.signal.aborted) return;
-      if (result === 'unknown') {
-        setRetry(intent);
-        setMessage(m.subject_summary_uncertain());
-        return;
-      }
-      reload(result === 'changed' ? '' : m.subject_summary_changed());
+      if (result === 'unknown') return reload(m.subject_summary_uncertain(), intent);
+      reload(result === 'changed' ? m.subject_summary_saved() : m.subject_summary_changed());
     } catch (error) {
+      if (request.signal.aborted) return;
       if (isPlatformClosedError(error)) setFatal(error);
-      else {
-        setRetry(intent);
-        setMessage(m.subject_summary_uncertain());
-      }
+      else reload(m.subject_summary_uncertain(), intent);
     } finally {
       setPending(false);
     }
@@ -257,7 +268,7 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
         credentialMode={scope.viewerId ? 'session' : 'anonymous'}
         locale={getLocale()}
         loading={false}
-        onRetry={() => reload()}
+        onRetry={() => reload(message, retry)}
         render={(page, current) => {
           if (page.state !== 'ready') return null;
           const article = { page, identity, readingIdentity: visit, isReadingCurrent: current };
@@ -287,10 +298,11 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
             className="ui-control px-0"
             ref={trigger}
             aria-expanded={!!edit}
-            disabled={pending || !!retry}
+            disabled={pending || !!mayRetry}
             onClick={() => {
               if (edit) close();
               else {
+                setRetry(undefined);
                 setMessage('');
                 setEdit('choose');
               }
@@ -303,7 +315,7 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
               className="space-y-3 py-2"
               aria-busy={pending}
               onKeyDown={(event) => {
-                if (event.key === 'Escape' && !pending && !retry) {
+                if (event.key === 'Escape' && !pending) {
                   event.preventDefault();
                   close();
                 }
@@ -353,13 +365,11 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
                   className="ui-control"
                   onClick={() => (preview || edit === 'clear' ? void change() : void inspect())}
                 >
-                  {retry
-                    ? m.subject_section_retry()
-                    : edit === 'clear'
-                      ? m.subject_summary_clear()
-                      : preview
-                        ? m.subject_summary_follow()
-                        : m.subject_summary_preview()}
+                  {edit === 'clear'
+                    ? m.subject_summary_clear()
+                    : preview
+                      ? m.subject_summary_follow()
+                      : m.subject_summary_preview()}
                 </Button>
                 {management.canClear && !preview && edit === 'choose' && (
                   <Button
@@ -375,24 +385,45 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
                     {m.subject_summary_clear()}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="ui-control"
-                  disabled={pending}
-                  onClick={() => (retry ? reload() : close())}
-                >
-                  {retry ? m.subject_summary_reload() : m.action_cancel()}
+                <Button type="button" variant="ghost" className="ui-control" disabled={pending} onClick={close}>
+                  {m.action_cancel()}
                 </Button>
               </div>
             </div>
           )}
         </div>
       )}
-      {message && (
-        <p className="max-w-prose text-sm" role="status">
-          {message}
-        </p>
+      {(message || retry) && (
+        <div className="max-w-prose space-y-2 text-sm">
+          <p
+            ref={report}
+            role="status"
+            tabIndex={-1}
+            className="scroll-mt-20 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {message}
+            {loaded === undefined
+              ? ' ' + m.subject_summary_checking()
+              : loaded === null
+                ? ' ' + m.subject_section_failed()
+                : null}
+          </p>
+          {loaded === null && (
+            <Button type="button" variant="outline" className="ui-control" onClick={() => reload(message, retry)}>
+              {m.subject_summary_reload()}
+            </Button>
+          )}
+          {mayRetry && scope.viewerId && csrf && (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" disabled={pending} className="ui-control" onClick={() => void change()}>
+                {m.subject_summary_retry()}
+              </Button>
+              <Button type="button" variant="ghost" disabled={pending} className="ui-control" onClick={close}>
+                {m.action_cancel()}
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </>
   );

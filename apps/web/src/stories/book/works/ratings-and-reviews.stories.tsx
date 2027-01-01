@@ -160,6 +160,27 @@ export const ManageSummary: Story = {
   render: () => <BookStory view="reviews" state="summary-editor" />,
 };
 
+export const InterruptedSummary: Story = {
+  name: 'Current selection after an interrupted change',
+  render: () => <BookStory view="reviews" state="summary-interrupted" />,
+  play: async (context) => {
+    await atView(context, 'reviews');
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_summary_manage() }));
+    const clear = () => canvas.findByRole('button', { name: m.subject_summary_clear() });
+    await userEvent.click(await clear());
+    await userEvent.click(await clear());
+    const retry = await canvas.findByRole('button', { name: m.subject_summary_retry() });
+    await expect(await canvas.findByText(m.subject_summary_uncertain())).toBeVisible();
+    await userEvent.click(retry);
+    await expect(await canvas.findByRole('button', { name: m.subject_summary_choose() })).toBeEnabled();
+    const report = await canvas.findByText(m.subject_summary_uncertain());
+    await waitFor(() => expect(report).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.subject_summary_retry() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.subject_summary_reload() })).toBeNull();
+  },
+};
+
 export const FollowedReviews: Story = {
   name: 'Editorial picks and accounts I follow',
   render: () => <BookStory state="following-reviews" view="reviews" />,

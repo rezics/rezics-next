@@ -140,6 +140,11 @@ Future published changes by the author will appear here. If the preview or selec
 confirmation, check it again. **Manage summary** can replace the Post or remove the selection,
 even after the source becomes unreadable. The Post itself stays intact.
 
+After a change, read the current selection in the same place. If the response was interrupted,
+keep the change unconfirmed even if the current selection matches. Offer an explicit retry of
+the same request only while the moderator still has the same selection and permission. A failed
+read can be reloaded separately.
+
 One [Content selection](../../../services/kernel/src/content/reviews-contract.md#living-review-summaries) belongs to
 the canonical Subject and the actual Global or Realm review population. Two Realms using the same
 catalogue Context can choose different Posts. Only an explicit new decision can follow future edits.
