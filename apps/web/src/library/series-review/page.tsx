@@ -56,7 +56,7 @@ export function SeriesReviewPage() {
       const review = await checkSeriesProposal({
         headers,
         signal,
-        data: { viewer, proposal, includeQueue: canAdd(), ...(cursor && { cursor }) },
+        data: { viewer, proposal, includeQueue: !cursor && canAdd(), ...(cursor && { cursor }) },
       });
       if (!current()) throw new Error('Library reader changed');
       if ('kind' in review) return review;

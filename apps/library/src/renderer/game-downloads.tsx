@@ -78,9 +78,6 @@ export function GameDownloads({
         >
           <div className="section-heading">
             <h2>{t('Paused game downloads', '已暂停的游戏下载', '已暫停的遊戲下載')}</h2>
-            <Button size="sm" variant="outline" disabled={read.pending} onClick={read.reload}>
-              {t('Refresh', '刷新', '重新整理')}
-            </Button>
           </div>
           {read.pending && (
             <Pending>{t('Checking saved downloads…', '正在检查已保存的下载…', '正在檢查已儲存的下載…')}</Pending>

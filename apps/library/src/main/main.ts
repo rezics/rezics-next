@@ -27,6 +27,7 @@ import { installWindowPicker } from './window-picker';
 import type { RpcResult } from '../shared/desktop';
 import {
   automaticBackupChannel,
+  extensionActivityChannel,
   extensionsChangedChannel,
   footprintRecordingChangedChannel,
   installedChangedChannel,
@@ -231,6 +232,10 @@ async function start() {
       libraryWindow.webContents.send(minecraftPreparationChannel, value);
     }
   });
+  const stopActivity = core.workbench.onActivityChanged(() => {
+    if (libraryWindow && !libraryWindow.webContents.isDestroyed())
+      libraryWindow.webContents.send(extensionActivityChannel);
+  });
   const stopTasks = host.tasks.subscribe((snapshot, finished) => {
     if (libraryWindow && !libraryWindow.webContents.isDestroyed()) {
       libraryWindow.webContents.send(tasksChannel, snapshot, finished);
@@ -329,6 +334,7 @@ async function start() {
     stopDownloads();
     stopPreparation();
     stopBackup();
+    stopActivity();
     stopTasks();
     stopLaunchReport();
     void packagesClosed

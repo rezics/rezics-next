@@ -212,6 +212,22 @@ export const readPersonalLibraryCurrent = createServerFn({ method: 'GET' })
       : result;
   });
 
+/** One current Shelf page after an observed change. Leave navigation and Continue independent. */
+export const readShelfAfterBulk = createServerFn({ method: 'GET' })
+  .validator(validateInput)
+  .handler(
+    async ({ data }): Promise<Pick<PersonalLibraryCurrentRead, 'sessionSubject' | 'requested' | 'page'> | null> => {
+      setResponseHeader('cache-control', 'private, no-store');
+      const request = getRequest();
+      const locale = requestLocale(request);
+      const requested = personalLibraryAddress(data, locale ?? 'en');
+      const result = await loadPersonalLibrary(kernelClient(locale), request, env as Partial<SessionEnv>, data);
+      const actor = prepared(request);
+      if (!actor || !result.signedIn) return null;
+      return { sessionSubject: actor.subject, requested, page: await nameLibraryPage(result, requested.locale) };
+    },
+  );
+
 /** Refresh the exact Shelf window for selection review without restarting a rejected cursor. */
 export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
   .validator((input: { search: ShelfSearch; viewer: string; inventory?: true }) => {

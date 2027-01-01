@@ -187,7 +187,6 @@ export const LinkedProfile: Story = {
     await canvas.findByRole('button', { name: 'REZICS online' });
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await userEvent.click(await canvas.findByRole('button', { name: 'Profile and sync' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Read private profiles' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Compare Minecraft mods' }));
     await canvas.findByRole('button', { name: 'Collect missing files' });
   },

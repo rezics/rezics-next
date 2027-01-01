@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import {
   knowledgeRestoreExpired,
@@ -24,6 +25,7 @@ type State = {
   commandState: string;
   intent: KnowledgeLifecycleIntent | null;
   revision: number;
+  progressChecks: number;
 };
 const initial: State = {
   visit: null,
@@ -32,6 +34,7 @@ const initial: State = {
   commandState: 'idle',
   intent: null,
   revision: 0,
+  progressChecks: 0,
 };
 
 /** One private visit owns metadata, review and exact retries; none enter a shared cache. */
@@ -80,10 +83,10 @@ export function useKnowledgeLifecycle({
     retireRef.current(readState);
   }
 
-  async function reread(visit: Visit) {
+  async function reread(visit: Visit, following = false) {
     if (!address || !operations || admission !== 'available' || visit.reading || !isCurrent(visit)) return;
     visit.reading = true;
-    update(visit, { readState: 'preparing' });
+    if (!following) update(visit, { readState: 'preparing' });
     try {
       const result = await operations.read(address, expected);
       if (!isCurrent(visit)) return;
@@ -94,7 +97,13 @@ export function useKnowledgeLifecycle({
         }
         setState((previous) =>
           previous.visit === visit
-            ? { ...previous, observation: result, readState: 'ready', revision: previous.revision + 1 }
+            ? {
+                ...previous,
+                observation: result,
+                readState: 'ready',
+                revision: previous.revision + 1,
+                progressChecks: following ? previous.progressChecks + 1 : 0,
+              }
             : previous,
         );
       } else if (result.state === 'denied' || result.state === 'retired' || result.state === 'signed-out') {
@@ -126,6 +135,12 @@ export function useKnowledgeLifecycle({
 
   const { observation, readState, commandState, intent, revision } = snapshot;
   const lifecycle = observation?.lifecycle ?? null;
+  const followingRestore =
+    readState === 'ready' && !!lifecycle?.restoreProgress && !intent && snapshot.progressChecks < 24;
+  useVisibleRead(revision, followingRestore ? Math.min(1_000 * 2 ** snapshot.progressChecks, 15_000) : null, () => {
+    const visit = snapshot.visit;
+    if (visit && !visit.inFlight) void reread(visit, true);
+  });
   const allowed = (action: 'trash' | 'restore') =>
     (action === 'trash' ? trashAdmission : restoreAdmission) === 'available';
 
@@ -178,6 +193,7 @@ export function useKnowledgeLifecycle({
   const unresolved = !!intent && commandState !== 'confirm';
   return {
     enabled,
+    followingRestore,
     lifecycle,
     readState,
     commandState,

@@ -1,3 +1,4 @@
+import { BulkResultUpdates } from './bulk-updates';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { PageMove, PageTrail } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
@@ -39,6 +40,8 @@ type Props = {
   busy?: boolean;
   readRetry?: () => void;
   readFailed?: boolean;
+  refreshCurrent?: boolean;
+  cancelNeedsRead?: boolean;
 };
 
 function recordedCount(...parts: Array<number | null | undefined>) {
@@ -54,8 +57,11 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
   const [status, setStatus] = useState<LibraryBulkOutcome['state'] | 'all'>('all');
   const trigger = useRef<HTMLButtonElement>(null);
   const issue = useRef<HTMLLIElement>(null);
-  // Replacing a page clears the local filter. A failed read retains the same admitted rows.
-  useLayoutEffect(() => setStatus('all'), [focusOwner, outcomes]);
+  // A fresh observation of this same page keeps the chosen status while it still applies.
+  useLayoutEffect(() => setStatus('all'), [focusOwner]);
+  useLayoutEffect(() => {
+    if (status !== 'all' && !outcomes.some((row) => row.state === status)) setStatus('all');
+  }, [status, outcomes]);
   const counts = new Map<LibraryBulkOutcome['state'], number>();
   for (const { state } of outcomes) counts.set(state, (counts.get(state) ?? 0) + 1);
   const states = [...counts].map(([value, count]) => ({
@@ -167,10 +173,12 @@ export function LibraryBulkOperationRecoveryView({
   trail,
   readRetry,
   readFailed = false,
+  refreshCurrent = false,
+  cancelNeedsRead = false,
 }: Props) {
   const report = useRef<HTMLHeadingElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  useLoadingFeedback(busy);
+  useLoadingFeedback(busy && read.state !== 'available');
   const focus = useRef(searchWindowFocus());
   const sequence = useRef(0);
   const focusIdentity = useRef(focusOwner);
@@ -325,15 +333,25 @@ export function LibraryBulkOperationRecoveryView({
                 activate(trigger, keyboard, () => readPage(addressOperationId, target, move))
               }
             />
-            <Button
-              className="ui-control-sm shrink"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={(event) => activate(event.currentTarget, !event.detail, () => readAgain(addressOperationId))}
-            >
-              {m.library_vndb_browse_refresh()}
-            </Button>
+            {!readFailed ? (
+              <BulkResultUpdates
+                key={cancelState}
+                operation={operation}
+                observed={!cancelNeedsRead}
+                busy={busy}
+                update={() => readAgain(addressOperationId)}
+              />
+            ) : refreshCurrent ? (
+              <Button
+                className="ui-control-sm shrink"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={(event) => activate(event.currentTarget, !event.detail, () => readAgain(addressOperationId))}
+              >
+                {m.library_vndb_browse_refresh()}
+              </Button>
+            ) : null}
           </div>
         </div>
         {readFailed ? (
@@ -353,7 +371,7 @@ export function LibraryBulkOperationRecoveryView({
           </div>
         ) : null}
         {read.outcomes.length > 0 ? (
-          <OutcomePage key={operation.id} outcomes={read.outcomes} focusOwner={focusOwner} />
+          <OutcomePage key={JSON.stringify([operation.id, cursor])} outcomes={read.outcomes} focusOwner={focusOwner} />
         ) : read.next ? (
           <ResultEmptyState locale={getLocale()} headingLevel={3} continuation />
         ) : (

@@ -322,7 +322,6 @@ export const ReturnWithDraft: Story = {
     confirm.focus();
     await userEvent.keyboard('{Enter}');
     await body.findByText(m.library_loans_receipt());
-    await userEvent.click(body.getByRole('button', { name: m.library_loans_refresh() }));
     await body.findByText(m.library_loans_no_open_copy());
     await userEvent.click(body.getByRole('button', { name: m.library_copy_loan_back() }));
     await expect(body.getByRole('button', { name: m.library_loans_inspect() })).toHaveFocus();

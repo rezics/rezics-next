@@ -1,6 +1,6 @@
 import { BookOpen, FileText, LoaderCircle, MessageCircle, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { SearchProgress } from '../../search/search-window';
+import { SearchProgress } from '../../search/search-window/progress';
 import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 import { m } from '../../paraglide/messages.js';
 import type { ChapterRecordResult } from './chapter-record';

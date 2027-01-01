@@ -71,11 +71,11 @@ the originating Subject or Realm when it leads there. Preserve the original view
 return goes to a listing, link the Subject separately. Keep a distinct community visible. Each route
 out of the composer respects the same unsaved writing decision. Show available rules beside writing on desktop and in flow
 on a phone. Omit the rules panel when there are no rules. Show a failed community or rules read inline.
-Optional Subjects, polls and review citations follow the body. The preview starts with the same delivery
-action as the form, the destination and the supplied writing. Return restores the editor
+Optional Subjects, polls and review citations follow the body. The preview shows the destination and
+the supplied writing without committing to a delivery choice. Return restores the editor
 selection when the same writing is still current.
 
-An author can save a new discussion or Subject question privately in the account. The opening needs a title
+Choose **Save private draft** beside Publish to save a discussion or Subject question in the account. It needs a title
 and body. This choice and an attached poll are mutually exclusive, including an unfinished poll. A review
 does not offer this choice. Saving binds the draft visibility to the original request and retry. Only an
 acknowledged draft matching the author, place, writing and references leads to the private drafts list.

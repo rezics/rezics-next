@@ -19,12 +19,14 @@ export function usePageResultFocus(owner: unknown) {
     };
     document.addEventListener('focusin', moved, true);
     document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('visibilitychange', cancel);
     document.addEventListener('keydown', cancel, true);
     pending.current = {
       source,
       release() {
         document.removeEventListener('focusin', moved, true);
         document.removeEventListener('pointerdown', cancel, true);
+        document.removeEventListener('visibilitychange', cancel);
         document.removeEventListener('keydown', cancel, true);
       },
     };

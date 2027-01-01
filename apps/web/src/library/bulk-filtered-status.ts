@@ -1,4 +1,4 @@
-import { bulkResultPages } from './bulk-result-pages';
+import { bulkResultPages, bulkResultRequest, type BulkResultRequest } from './bulk-result-pages';
 import type { CursorPage } from '../search/visited-pages';
 import type { FilterDocument } from '@rezics/filter';
 import type { Kernel } from '@rezics/client';
@@ -13,7 +13,7 @@ export type FilteredStatusCapture = Readonly<{ body: string; sourceId: string; f
 export type FilteredStatusFailure = 'preparing' | 'unsupported' | 'denied' | 'limit' | 'unavailable';
 export type FilteredStatusResult =
   | { kind: 'ready'; operation: FilteredStatusOperation; confirmation?: string }
-  | { kind: FilteredStatusFailure };
+  | { kind: FilteredStatusFailure; retryAfterMs?: number | undefined };
 export type FilteredStatusCall = Readonly<{ token: string; headers: Readonly<Record<string, string>> }>;
 export type FilteredStatusCaptureCall = Readonly<{
   body: string;
@@ -89,6 +89,8 @@ export type FilteredStatusState = {
   operation?: FilteredStatusOperation;
   read?: BulkRead;
   pages?: CursorPage[];
+  retryAfterMs?: number | undefined;
+  request?: BulkResultRequest;
   reading?: boolean;
 };
 
@@ -167,7 +169,7 @@ export class FilteredStatusJourney {
       }
       const result = await this.sender.preview(this.previewCall);
       if (!this.current('preview') || !episode()) return;
-      if (result.kind !== 'ready') this.state = { phase: result.kind };
+      if (result.kind !== 'ready') this.state = { phase: result.kind, retryAfterMs: result.retryAfterMs };
       else if (!matches(result.operation, this.capture) || !result.confirmation) this.state = { phase: 'unavailable' };
       else {
         this.confirmCall = Object.freeze({ token: result.confirmation, headers: this.original.headers });
@@ -194,13 +196,14 @@ export class FilteredStatusJourney {
       return;
     const episode = this.episode();
     this.busy = true;
-    this.state = { ...this.state, phase: 'confirming' };
+    this.state = { operation: this.state.operation!, phase: 'confirming' };
     this.changed();
     try {
       const result = await this.sender.confirm(this.confirmCall);
       if (!this.current('confirm') || !episode()) return;
       if (
         result.kind === 'ready' &&
+        result.operation.phase !== 'preview' &&
         result.operation.id === this.state.operation?.id &&
         matches(result.operation, this.capture) &&
         result.operation.expiresAt === this.state.operation.expiresAt &&
@@ -224,7 +227,8 @@ export class FilteredStatusJourney {
     const original = this.state.operation;
     const episode = this.episode();
     this.busy = true;
-    this.state = { ...this.state, reading: true };
+    const request = bulkResultRequest(this.state, cursor);
+    this.state = { ...this.state, request, reading: true };
     this.changed();
     try {
       let read = await this.sender.read({
@@ -235,7 +239,8 @@ export class FilteredStatusJourney {
       if (!this.current('read') || !episode()) return;
       if (
         read.state === 'ready' &&
-        (!matches(read.operation, this.capture) ||
+        ((this.state.phase === 'confirmed' && read.operation.phase === 'preview') ||
+          !matches(read.operation, this.capture) ||
           read.operation.id !== original.id ||
           JSON.stringify(read.operation.selectionSource) !== JSON.stringify(original.selectionSource) ||
           read.operation.expiresAt !== original.expiresAt ||
@@ -249,11 +254,7 @@ export class FilteredStatusJourney {
         ...(read.state === 'ready'
           ? {
               operation: read.operation,
-              pages: bulkResultPages(
-                this.state.pages,
-                this.state.read?.state === 'ready' ? this.state.read.page.next : null,
-                cursor,
-              ),
+              pages: bulkResultPages(this.state.pages, request.offered, cursor),
             }
           : {}),
       };

@@ -150,8 +150,10 @@ When the summary reports missing finish dates, the link above the months opens
 [History’s all-years review](../../../apps/web/src/library/activity/private-diary/README.md#reviewing-missing-finish-dates).
 Returning from a correction reads the same goal year again. Its target stays independent of journal changes.
 
-The page shows edit and clear actions only when the current native viewer actions allow them. A stale command keeps its
-proposed target until the owner explicitly refreshes and reviews the current revision. An uncertain command retains its
+The page shows edit and clear actions only when the current native viewer actions allow them.
+A stale revision, refused proposal, key conflict or erased receipt starts one read of that year's current target
+and metric. Keep its distinct outcome and the proposed value for review. Load the current revision before a new
+command, then wait for explicit confirmation. A failed read retries only the read. An uncertain command retains its
 original body and idempotency key for exact retry. Receipt resolution precedes current-state readback. Replacing the
 selected year, metric or current viewer retires callbacks and private page state.
 

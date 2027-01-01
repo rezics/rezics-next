@@ -1,15 +1,8 @@
+import { useDeviceVersion } from '../device-changes';
 import { Popover, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Folders,
-  RefreshCw,
-  Search as SearchIcon,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Folders, Search as SearchIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { findCopies, indexMatch, openMatch, sample, type Match, type Search } from './find';
@@ -36,7 +29,9 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
   const [copy, read] = useState<Awaited<ReturnType<typeof openMatch>>>();
   const [editing, edit] = useState<number>();
   const [last, remember] = useState<{ row: Match; index: number }>();
-  const [version, refresh] = useState(0);
+  const clips = useDeviceVersion('clips');
+  const sets = useDeviceVersion('sets');
+  const setVersion = query.set ? sets : 0;
   const search = useRef<HTMLInputElement>(null);
   const host = useRef<HTMLElement>(null);
   const target = useRef<HTMLButtonElement>(null);
@@ -46,6 +41,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
 
   useEffect(() => {
     if (!query.phrase.trim()) return;
+    fail('');
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(() => {
@@ -62,7 +58,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
       controller.abort();
       clearTimeout(timer);
     };
-  }, [port, query, history, version]);
+  }, [port, query, history, clips, setVersion]);
 
   const unavailable = useCallback((message: string) => {
     edit(undefined);
@@ -165,19 +161,6 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
         <Button size="sm" variant="ghost" className="ui-control-sm" onClick={back}>
           <ArrowLeft aria-hidden /> Clip library
         </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="ui-touch-target"
-          aria-label="Refresh results"
-          title="Refresh results"
-          onClick={() => {
-            reset(query);
-            refresh(version + 1);
-          }}
-        >
-          <RefreshCw />
-        </Button>
       </header>
       <h1>Find in saved copies</h1>
       <div className="search">
@@ -242,7 +225,14 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
           Search the words on this device, including clip annotations and highlight notes. Unfinished drafts stay out.
         </p>
       )}
-      {error && <div role="alert">{error}</div>}
+      {error && (
+        <div className="row">
+          <p role="alert">{error}</p>
+          <Button size="sm" variant="outline" onClick={() => turn([...history])}>
+            Retry search
+          </Button>
+        </div>
+      )}
       {!!term && !result && !error && <p role="status">Searching saved copies…</p>}
       {result && (
         <>
@@ -262,7 +252,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
                 {result.matches.length === 1 ? 'copy' : 'copies'} on this page
               </small>
               {result.matches.map((entry, i) => {
-                const resumed = last?.row.id === entry.id ? last : undefined;
+                const resumed = last?.row.id === entry.id && last.row.revision === entry.revision ? last : undefined;
                 const item = resumed?.row ?? entry;
                 return (
                   <div className="listing" key={item.id}>

@@ -35,7 +35,7 @@ export async function readDraftMediaStates(
   );
 }
 
-/** Manual state inspection, never a publish command or permission/claimability check. */
+/** Status reads cannot claim an image or publish a post. */
 export const checkDraftMediaStates = createServerFn({ method: 'GET' })
   .validator((input: unknown): string[] => {
     if (!Array.isArray(input) || input.length > 32 || input.some((id) => typeof id !== 'string'))

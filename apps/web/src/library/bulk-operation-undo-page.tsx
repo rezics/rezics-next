@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { browserObservation } from '../reader/lifetime/index';
@@ -103,6 +104,11 @@ function UndoReader({
   const state = allowed && visible?.version === version ? visible.state : undefined;
   const busy = model.current?.busy ?? false;
   const write = restore();
+  // A new admission retires the prior evidence. Recover once without replaying any restore.
+  const retired = state?.read === 'unavailable' && !state.readRetry;
+  useVisibleRead(state, retired && !busy ? 0 : null, () => {
+    if (current() && model.current?.state === state) void model.current?.read();
+  });
 
   return (
     <BulkOperationUndoView

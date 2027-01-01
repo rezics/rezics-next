@@ -671,6 +671,36 @@ export const ReaderStatus: Story = {
   ),
 };
 
+export const ReaderAdd: Story = {
+  ...ReaderStatus,
+  tags: ['!dev', 'interaction'],
+  name: 'Review a private destination and see delayed results',
+  play: async (context) => {
+    await variantReady(context, variants.ReaderPublicMany.title);
+    const canvas = within(context.canvasElement);
+    const destination = () => context.canvasElement.querySelector<HTMLButtonElement>('[data-move-destination]');
+    await waitFor(() => expect(destination()).toBeEnabled());
+    await userEvent.click(canvas.getByText(m.collection_reading_bulk_actions()));
+    await userEvent.click(destination()!);
+    const preview = canvas.getByRole('button', { name: m.library_filtered_add_preview() });
+    await waitFor(() => expect(preview).toBeEnabled());
+    await userEvent.click(preview);
+    await expect(await canvas.findByText(m.library_filtered_add_preparing())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_filtered_add_confirm() })).toBeNull();
+    const confirm = await canvas.findByRole('button', { name: m.library_filtered_add_confirm() }, { timeout: 5000 });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await expect(
+      canvas.getByText(m.library_bulk_collection_preview_audience({ visibility: m.library_visibility_private() })),
+    ).toBeVisible();
+    await userEvent.click(confirm);
+    await expect(await canvas.findByText(m.library_filtered_add_full(), {}, { timeout: 5000 })).toBeVisible();
+    await expect(
+      canvas.getByText(m.library_filtered_add_progress({ added: 2, skipped: 1, failed: 1, pending: 0 })),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_bulk_pause_updates() })).toBeNull();
+  },
+};
+
 export const AnotherReader: Story = {
   name: 'Visit another member’s collection',
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.ReaderPublicMany.id}`} />,

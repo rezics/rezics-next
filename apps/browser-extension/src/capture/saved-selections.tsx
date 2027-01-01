@@ -1,5 +1,6 @@
+import { useDeviceVersion } from '../device-changes';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, Trash2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { RecoverSelection } from './recover-selection';
@@ -92,6 +93,7 @@ export function SavedSelections({
   back: () => void;
 }) {
   const { listSelections, reopenSelection, forgetSelection } = useCapture();
+  const changes = useDeviceVersion('selections');
   const [history, setHistory] = useState<string[]>([]);
   const [result, show] = useState<Awaited<ReturnType<typeof listSelections>>>();
   const [recovery, recover] = useState<{ row: KeptHighlights; entries: SelectionEntry[] }>();
@@ -111,21 +113,26 @@ export function SavedSelections({
   }
 
   useEffect(() => {
-    let active = true;
     heading.current?.focus();
     window.scrollTo(0, 0);
+  }, [history]);
+
+  useEffect(() => {
+    let active = true;
+    fail('');
+    ask(undefined);
     void listSelections(history.at(-1)).then(
       (data) => {
         if (active) show(data);
       },
       () => {
-        if (active) fail('Could not load selections. Refresh to try again.');
+        if (active) fail('Could not load selections.');
       },
     );
     return () => {
       active = false;
     };
-  }, [history, listSelections]);
+  }, [history, listSelections, changes]);
 
   function cancel() {
     ask(undefined);
@@ -175,19 +182,6 @@ export function SavedSelections({
         <Button className="ui-control-sm" variant="ghost" size="sm" disabled={busy} onClick={back}>
           <ArrowLeft aria-hidden /> Highlights
         </Button>
-        <Button
-          className="ui-touch-target"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Refresh saved selections"
-          disabled={busy}
-          onClick={() => {
-            tell('');
-            page([...history]);
-          }}
-        >
-          <RefreshCw />
-        </Button>
       </div>
       <h1 tabIndex={-1} ref={heading}>
         Saved selections
@@ -196,7 +190,10 @@ export function SavedSelections({
       {notice && <p role="status">{notice}</p>}
       {error && (
         <p ref={problem} className="scroll-mt-20" tabIndex={-1} role="alert">
-          {error}
+          {error}{' '}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => page([...history])}>
+            Retry loading selections
+          </Button>
         </p>
       )}
       {!result && !error && <p role="status">Loading selections…</p>}

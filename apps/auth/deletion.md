@@ -22,7 +22,8 @@ email or fallback account ID at confirmation and provide a local Security exit b
 identifies no prerequisite. Operator guidance uses the existing transfer route. Organization ownership uses
 supported management, with Security as fallback when no trusted selected target exists.
 
-Entry, retained-document return and deliberate read Retry each send one advice POST, with the five-second
+Entry, retained-document return, an unknown execution in the current review and deliberate read Retry
+each send one advice POST with the five-second
 private-read lifetime and no automatic retry. Admitted advice mounts one clients and one consents inventory page,
 20 rows each; further pages require navigation. Retirement aborts that lifetime and invalidates both inventories.
 Return, read Retry, focus, dismissal and navigation send no command or extra session GET.
@@ -57,14 +58,18 @@ Lost, timed-out or unreadable execution stays unknown through later refusal, abs
 advice, dismissal and replacement. Restored submitted hints supply no command evidence. Only original acknowledgement
 resolves uncertainty; it survives private retirement as generic completed history, with cleanup/downstream custody
 pending. Late results cannot complete replacement views, clear another continuation/key or reveal former identity.
-Another deliberate exact retry requires fresh review and typed confirmation; current advice grants no authority.
+An unknown execution clears old authority and checks current advice once for the same person and
+operation. The review stays blank until the person confirms the same deletion again. If the check fails,
+offer a read retry. A proven refusal never starts this automatic check. Advice grants no authority.
 Native delete execute confirmation is the current handle; this page's localized phrase remains a client-only gate.
 
 Submission costs two POSTs normally. Approval retries exact `503 unavailable` once; explicit deletion recovery may
 retry execution once while current, preserving its identical key, descriptor and reference. Malformed output,
 transport loss, timeout and proven refusal never retry. A later refusal cannot resolve earlier uncertainty.
 Thus command cost is at most four POSTs: 10 seconds normally, 20 with both independent retries. Admitted entry adds
-one advice and two inventory reads: five requests normally, seven maximum. Each admitted return/read Retry adds
+one advice and two inventory reads, for five requests normally or seven with both retries. An unknown
+execution can add one same-view advice read and up to two inventory reads, ten requests total.
+Each admitted return or read Retry adds
 three reads and zero commands; authentication-required advice reads no inventory. Counts are population-independent.
 See [native account deletion costs](../../services/auth/management.md#personal-account-deletion-review).
 

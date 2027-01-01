@@ -1,3 +1,4 @@
+import { bulkPreparation, type BulkPreparation } from './bulk-preparation';
 import type { Kernel, KernelClient } from '@rezics/client';
 import type { FilteredAddCapture } from './bulk-filtered-add';
 
@@ -23,7 +24,9 @@ export type FilteredAddFailure =
   | 'forbidden'
   | 'unavailable'
   | 'uncertain';
-export type FilteredAddResult = { state: 'ready'; operation: FilteredAddOperation } | { state: FilteredAddFailure };
+export type FilteredAddResult =
+  | { state: 'ready'; operation: FilteredAddOperation }
+  | ({ state: FilteredAddFailure } & BulkPreparation);
 export type FilteredAddRead =
   | { state: 'ready'; operation: FilteredAddOperation; page: FilteredAddPage }
   | { state: 'unavailable' | 'forbidden' | 'expired' };
@@ -48,10 +51,10 @@ export async function sendFilteredAdd(
       operationId === undefined
         ? await client.libraryOperations.post(command.capture.request, options)
         : await client.libraryOperations({ operationId }).$confirm.post({}, options);
-    if (result.data && 'operation' in result.data && !result.error)
+    if ((result.status === 200 || result.status === 201) && result.data && 'operation' in result.data && !result.error)
       return { state: 'ready', operation: result.data.operation };
-    if (result.status === 202 && result.data && 'preparing' in result.data && result.data.preparing === true)
-      return { state: 'preparing' };
+    const preparing = operationId === undefined && bulkPreparation(result);
+    if (preparing) return { state: 'preparing', ...preparing };
     if (result.status === 401 || result.status === 403 || result.status === 404) return { state: 'forbidden' };
     if (result.status === 409 || result.status === 410) return { state: 'changed' };
     if (result.status === 413) return { state: 'limit' };

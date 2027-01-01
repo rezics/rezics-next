@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { within } from '@testing-library/dom';
 import { m } from '../src/paraglide/messages.js';
 import { harness, access, viewer, csrfToken, credential } from './knowledge-history-harness';
@@ -242,8 +243,9 @@ test('expiry and denied restore never disclose the editor; replaced visits ignor
   }
 });
 
-test('subtree trash and durable restore survive reload; refresh alone reopens a fresh private head without publishing', async () => {
+test('subtree restoration follows progress across reload and opens a fresh head without replay or publication', async () => {
   let page = await harness();
+  const timers = controlledReadTimers(1_000, 2_000, 4_000, 8_000, 15_000);
   let value: KnowledgeLifecycle = active;
   let reads = 0;
   let heads = 0;
@@ -302,37 +304,43 @@ test('subtree trash and durable restore survive reload; refresh alone reopens a 
     await view.findText(m.knowledge_lifecycle_restore_counts({ processed: '64', pending: '3' }));
     expect(intents[2]).toEqual(intents[1]);
     const result = within(document.body);
-    expect(result.getByRole('heading', { name: m.knowledge_lifecycle_restore(), level: 3 })).toBeDefined();
+    expect(result.queryByRole('heading', { name: m.knowledge_lifecycle_restore(), level: 3 })).toBeNull();
     expect(result.queryByRole('button', { name: m.knowledge_lifecycle_restore(), hidden: true })).toBeNull();
     expect(result.queryByRole('button', { name: m.knowledge_private_retry_exact(), hidden: true })).toBeNull();
-    expect(result.getByRole('button', { name: m.knowledge_lifecycle_refresh() })).toBe(
-      view.button(m.knowledge_lifecycle_refresh()),
-    );
+    expect(result.queryByRole('button', { name: m.knowledge_lifecycle_refresh() })).toBeNull();
+    expect(result.queryByRole('button', { name: m.knowledge_lifecycle_reread() })).toBeNull();
     const before = reads;
     await page.flush();
     expect(reads).toBe(before);
     expect(heads).toBe(1);
     await page.close();
+    expect(timers.timers.size).toBe(0);
     page = await harness();
     view = await page.mount(address, ops, admitted);
     await view.findText(m.knowledge_lifecycle_restoring());
     view.expectMissingText(m.knowledge_private_document_title());
     view.expectMissingText(m.knowledge_publication_heading());
     value = { ...restoring, restoreProgress: { processedDocuments: '9007199254740993', pendingPlacements: '1' } };
-    await view.click(view.button(m.knowledge_lifecycle_refresh()));
+    await timers.fireNext();
     await view.findText(m.knowledge_lifecycle_restore_counts({ processed: '9007199254740993', pending: '1' }));
     expect(heads).toBe(1);
     unavailable = true;
-    await view.click(view.button(m.knowledge_lifecycle_refresh()));
+    await timers.fireNext();
     await view.findText(m.knowledge_lifecycle_unavailable());
     view.expectMissingText(m.knowledge_private_document_title());
     view.expectMissingText(m.knowledge_lifecycle_restore());
     expect(heads).toBe(1);
+    expect(timers.timers.size).toBe(0);
     unavailable = false;
     await view.click(view.button(m.knowledge_lifecycle_reread()));
     await view.findText(m.knowledge_lifecycle_restoring());
-    value = { ...active, generation: '3' };
+    for (let count = 0; count < 24; count++) await timers.fireNext();
+    expect(timers.timers.size).toBe(0);
+    expect(heads).toBe(1);
     await view.click(view.button(m.knowledge_lifecycle_refresh()));
+    await view.findText(m.knowledge_lifecycle_restoring());
+    value = { ...active, generation: '3' };
+    await timers.fireNext();
     view.expectMissingText(m.knowledge_private_document_title());
     release({ state: 'ready', ...binding, head: { ...head, title: 'Fresh restored subtree' } });
     await page.flush();
@@ -341,6 +349,7 @@ test('subtree trash and durable restore survive reload; refresh alone reopens a 
     expect(intents).toHaveLength(3);
     expect(publications).toBe(0);
   } finally {
+    timers.restore();
     await page.close();
   }
 });

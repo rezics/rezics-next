@@ -1,7 +1,7 @@
 import { expectSelectValue } from '../../support/select-option';
 import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
   exactLoanStoryIds,
@@ -92,7 +92,7 @@ export const CounterReturns: Story = {
     docs: {
       description: {
         story:
-          'Find River Lee. Keep both matches on the first page and both on the next, including the undated loan. During review another session returns the journal and renews the cloth binding. The first return loses its acknowledgement. Retry the original command, refresh, then review the remaining copies.',
+          'Find River Lee. Keep both matches on the first page and both on the next, including the undated loan. During review another session returns the journal and renews the cloth binding. The first return loses its acknowledgement. Retry the original command. Check the saved return, then review the remaining copies.',
       },
     },
   },
@@ -218,6 +218,7 @@ export const UnknownExactRetry: Story = {
     const main = within(await within(canvasElement).findByRole('main'));
     const review = await main.findByRole('button', { name: m.library_loans_inspect() });
     await userEvent.click(review);
+    await waitFor(() => expect(main.getByRole('button', { name: m.library_loans_return() })).toBeEnabled());
     await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
     await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
     await expect(await main.findByText(m.library_loans_unknown())).toBeVisible();
@@ -281,7 +282,6 @@ export const SelectedCopyCreation: Story = {
     await userEvent.type(main.getByRole('textbox', { name: m.library_loans_borrower_name() }), 'Mina, reading group');
     await userEvent.click(main.getByRole('button', { name: m.library_loans_submit() }));
     await expect(await main.findByText(m.library_loans_receipt())).toBeVisible();
-    await userEvent.click(main.getByRole('button', { name: m.library_loans_refresh() }));
     await expect(await main.findByText(m.library_loans_open_copy())).toBeVisible();
     await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
     await expect(inspect).toHaveFocus();
@@ -294,13 +294,9 @@ export const SelectedCopyCreation: Story = {
     await expect(await main.findByText(m.library_loans_receipt())).toHaveFocus();
     const returned = main.getByText(m.library_loans_returned(), { selector: 'dt' });
     await expect(returned.nextElementSibling).toHaveTextContent(loanStoryBoundary.today);
-    await expect(main.getByText(m.library_loans_read_distinct())).toBeVisible();
-    await expect(main.queryByRole('button', { name: m.library_loans_create() })).toBeNull();
-
-    await userEvent.click(main.getByRole('button', { name: m.library_loans_refresh() }));
     const available = await main.findByText(m.library_loans_no_open_copy());
     await expect(available).toBeVisible();
-    await expect(available).toHaveFocus();
+    await expect(main.getByText(m.library_loans_receipt())).toHaveFocus();
     await expect(main.queryByRole('button', { name: m.library_loans_return() })).toBeNull();
     await expect(main.getByRole('button', { name: m.library_loans_create() })).toBeEnabled();
     await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
@@ -310,7 +306,7 @@ export const SelectedCopyCreation: Story = {
     docs: {
       description: {
         story:
-          'Record a loan from the exact copy, refresh and reopen review to mark it returned. Each receipt requires a fresh read before the next operation becomes available.',
+          'Record a loan from the exact copy. After its current state appears, reopen review to mark it returned. Check the receipt and the new availability together.',
       },
     },
   },
@@ -347,7 +343,7 @@ export const ExactLoanOverdue: Story = {
     await expect(main.getByRole('heading', { name: m.library_loan_exact_heading() })).toBeVisible();
     await expect(main.getByText(illustrativeLoan().dueOn!)).toBeVisible();
     await expect(main.getByRole('link', { name: m.library_copy_exact_back_to_loans() })).toBeVisible();
-    await expect(main.getByRole('button', { name: m.library_loans_calendar_download() })).toBeEnabled();
+    await waitFor(() => expect(main.getByRole('button', { name: m.library_loans_calendar_download() })).toBeEnabled());
     const includeLink = main.getByRole('checkbox', { name: m.library_loans_calendar_include_link() });
     await expect(includeLink).not.toBeChecked();
     await expect(includeLink).toHaveAccessibleDescription(m.library_loans_calendar_link_help());

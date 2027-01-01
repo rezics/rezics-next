@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -179,6 +180,7 @@ test('production route replaces three windows, retries exact reads independently
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
+  const clock = controlledReadTimers(1000);
   const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
   const click = async (label: string) => {
     const button = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === label);
@@ -254,7 +256,9 @@ test('production route replaces three windows, retries exact reads independently
     expect(reads.at(-1)?.cursor).toBeUndefined();
     await click('2');
     changed = true;
-    await click(m.library_vndb_browse_refresh());
+    await clock.fireNext();
+    expect(reads.at(-1)?.cursor).toBe('b');
+    expect(commands).toHaveLength(1);
     expect(host.textContent).toContain(m.library_bulk_recovery_outcome_success());
     await click('1');
     expect(reads.at(-1)).toEqual({ operationId });
@@ -310,6 +314,7 @@ test('production route replaces three windows, retries exact reads independently
     });
     expect(host.textContent).not.toContain('subject-b-');
   } finally {
+    clock.restore();
     late = undefined;
     setLocale(locale, { reload: false });
     await act(async () => root.unmount());

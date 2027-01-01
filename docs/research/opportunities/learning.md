@@ -266,7 +266,7 @@ The passage supplies context. For dictionary answers or automatic vocabulary ext
 **Direct.** [A reader saves articles and papers but struggles to retrieve them](https://www.reddit.com/r/PKMS/comments/1xv9bxc/).
 [Another wants to organize old chats](https://www.reddit.com/r/ChatGPT/comments/1xfd2pd/chat_organisation_solutions/).
 A researcher with both kinds of material can try
-[Web clipper → Subjects → Search this device](../../../apps/browser-extension/README.md#finding-saved-work)
+[Web clipper → Subjects → On this device](../../../apps/browser-extension/README.md#finding-saved-work)
 in Connect. Search a term in the saved conversation title or source and a clip note.
 Switch result lists. Open the right conversation on page two, then look inside for
 the reply. The initial search cannot find words that occur only in a message body.

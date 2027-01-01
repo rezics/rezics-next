@@ -13,6 +13,7 @@ export function accountStorage(
   fetcher: typeof fetch = fetch,
 ) {
   let inventory: Inventory | undefined;
+  let latest = 0;
   const origin = new URL(ctx.catalogUrl).origin;
   async function inspect(write = false) {
     const grant = await ctx.authorize(write ? ['private_file:read', 'private_file:write'] : ['private_file:read']);
@@ -25,9 +26,11 @@ export function accountStorage(
   const handlers: AccountStorage = {
     async inspectAccountStorage() {
       inventory = undefined;
+      const request = ++latest;
       const { grant, list } = await inspect();
-      inventory = { owner: grant.accountId, id: randomUUID(), list };
-      return { ...list, review: inventory.id };
+      const review = randomUUID();
+      if (request === latest) inventory = { owner: grant.accountId, id: review, list };
+      return { ...list, review };
     },
     async removeAccountSave(review, snapshotId) {
       const prior = inventory;

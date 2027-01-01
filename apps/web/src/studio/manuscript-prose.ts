@@ -21,8 +21,12 @@ const prose = new Set([
   'tableHeader',
 ]);
 
+export function proseNode(node: DocumentNode) {
+  return prose.has(node.type);
+}
+
 export function portableProse(node: DocumentNode) {
-  return prose.has(node.type) && !node.marks?.some((mark) => mark.type === 'link');
+  return proseNode(node) && !node.marks?.some((mark) => mark.type === 'link');
 }
 
 /** Block identities and reference targets belong to the source, even for a copy from this document. */

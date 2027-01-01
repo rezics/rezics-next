@@ -1,12 +1,13 @@
+import { BulkResultUpdates } from './bulk-updates';
+import { bulkWorkPending } from './bulk-result-pages';
 import { useLayoutEffect, useRef } from 'react';
 import { dismissMenuForNavigation } from '@rezics/ui/menu';
-import { OperationReference } from './bulk-operation-presentation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { BulkLibraryRemovalController, BulkLibraryRemovalReview } from './bulk-library-removal-controller';
 import type { BulkLibraryRemovalTargetOutcome } from './bulk-library-removal';
 import { SelectionReviewList } from './selection-review-view';
-import { OperationDetailsLink } from './bulk-operation-presentation';
+import { OperationDetailsLink, OperationReference, phaseLabel } from './bulk-operation-presentation';
 import { hasOutstandingTargets, selectionResultState } from './selection-review';
 import { SelectionResultView } from './selection-result-view';
 
@@ -62,11 +63,6 @@ export function BulkLibraryRemovalAction({
           {m.library_bulk_entry_remove_preview_error()}
         </p>
       ) : null}
-      {controller.changed ? (
-        <p role="status" className="text-sm">
-          {m.library_bulk_entry_remove_review_required()}
-        </p>
-      ) : null}
     </>
   );
 }
@@ -79,7 +75,12 @@ export function BulkLibraryRemovalReviewView({
   pending: boolean;
 }) {
   const review = controller.review;
-  if (!review) return null;
+  if (!review)
+    return controller.changed ? (
+      <p role="status" className="text-sm">
+        {m.library_bulk_entry_remove_review_required()}
+      </p>
+    ) : null;
   return <BulkLibraryRemovalReview review={review} controller={controller} pending={pending} />;
 }
 
@@ -103,6 +104,8 @@ function BulkLibraryRemovalReview({
   const changed = review.targets.flatMap((target, index) =>
     review.conflict?.changedIds.includes(target.subjectId) ? [{ ...target, number: index + 1 }] : [],
   );
+  const pendingWork = !!review.operation && bulkWorkPending(review.operation);
+  const observe = review.phase === 'complete' || review.phase === 'uncertain' || review.phase === 'recovering';
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
@@ -148,9 +151,6 @@ function BulkLibraryRemovalReview({
               }
             />
           ) : null}
-          <Button className="ui-control" variant="outline" onClick={() => window.location.reload()}>
-            {m.library_archive_entry_results_refresh()}
-          </Button>
         </div>
       ) : null}
       {review.phase === 'previewing' ? <p role="status">{m.library_bulk_entry_remove_previewing()}</p> : null}
@@ -180,9 +180,26 @@ function BulkLibraryRemovalReview({
       ) : null}
       {review.phase === 'confirming' ? <p role="status">{m.library_bulk_entry_remove_confirming()}</p> : null}
       {review.phase === 'uncertain' ? <p role="alert">{m.library_bulk_entry_remove_confirmation_uncertain()}</p> : null}
-      {review.phase === 'recovering' ? <p role="status">{m.library_bulk_entry_remove_recovering()}</p> : null}
+      {pendingWork && review.operation ? (
+        <p role="status">
+          {phaseLabel(review.operation.phase)} ·{' '}
+          {m.library_bulk_status_result_count({
+            status: m.library_bulk_recovery_count_success(),
+            count: review.operation.counts.applied,
+          })}
+        </p>
+      ) : review.phase === 'recovering' ? (
+        <p role="status">{m.library_bulk_entry_remove_recovering()}</p>
+      ) : null}
       {review.readError ? <p role="alert">{m.library_bulk_entry_remove_read_error()}</p> : null}
-      {review.operationId ? (
+      {review.operation && observe && !review.readError ? (
+        <BulkResultUpdates
+          operation={review.operation}
+          observed={!!review.observed}
+          busy={pending || controller.busy || !controller.canRecover}
+          update={() => void controller.recover()}
+        />
+      ) : review.operationId && review.readError ? (
         <Button
           className="ui-control"
           variant="outline"
@@ -192,9 +209,22 @@ function BulkLibraryRemovalReview({
           {m.library_bulk_entry_remove_recover()}
         </Button>
       ) : null}
+      {controller.retryShelf ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {review.phase !== 'stale' ? <p role="status">{m.library_bulk_status_result_shelf()}</p> : null}
+          <Button
+            className="ui-control"
+            variant="outline"
+            disabled={pending || controller.busy}
+            onClick={controller.retryShelf}
+          >
+            {m.library_window_retry()}
+          </Button>
+        </div>
+      ) : null}
       {review.outcomes.length ? (
         <SelectionResultView results={results} />
-      ) : review.phase === 'complete' && !review.readError ? (
+      ) : review.phase === 'complete' && review.observed && !pendingWork && !review.readError ? (
         <p>{m.library_bulk_entry_remove_empty()}</p>
       ) : null}
     </section>

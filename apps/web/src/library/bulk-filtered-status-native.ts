@@ -1,17 +1,16 @@
+import { bulkPreparation } from './bulk-preparation';
 import type { Kernel, KernelClient } from '@rezics/client';
 import type { FilteredStatusResult } from './bulk-filtered-status';
 type Admission = Extract<Kernel['~Routes']['v1']['libraryOperations']['post']['body'], { action: 'set_status' }>;
 const failure = (status: number): FilteredStatusResult => ({
   kind:
-    status === 202
-      ? 'preparing'
-      : status === 413
-        ? 'limit'
-        : status === 400 || status === 422
-          ? 'unsupported'
-          : status === 401 || status === 403 || status === 404
-            ? 'denied'
-            : 'unavailable',
+    status === 413
+      ? 'limit'
+      : status === 400 || status === 422
+        ? 'unsupported'
+        : status === 401 || status === 403 || status === 404
+          ? 'denied'
+          : 'unavailable',
 });
 
 export async function previewFilteredStatusNative(
@@ -25,6 +24,8 @@ export async function previewFilteredStatusNative(
   });
   if ((result.status === 200 || result.status === 201) && !result.error && result.data && 'operation' in result.data)
     return { kind: 'ready', operation: result.data.operation };
+  const preparing = bulkPreparation(result);
+  if (preparing) return { kind: 'preparing', ...preparing };
   return failure(result.status);
 }
 export async function confirmFilteredStatusNative(

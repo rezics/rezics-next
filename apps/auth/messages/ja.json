@@ -28,7 +28,7 @@
   "auth_account_delete_prerequisites_description": "削除の前に、これらの要件を完了してください。この一覧では、アカウントを削除できるかどうかは分かりません。",
   "auth_account_delete_prerequisites_heading": "アカウントを削除する前に",
   "auth_account_delete_privacy_contact": "削除の前後を問わず、データのコピーをご希望の場合は、プライバシー窓口 {contact} にご連絡ください。",
-  "auth_account_delete_recovery_description": "先ほどの削除リクエストは完了している可能性があります。更新すると確認を再チェックしますが、削除は送信しません。確認で許可されている場合は、確認文を入力して同じリクエストをもう一度確定してください。",
+  "auth_account_delete_recovery_description": "現在の要件を確認しても、削除リクエストは再送されません。同じリクエストを再送するには、確認フレーズをもう一度入力してください。",
   "auth_account_delete_recovery_precision": "戻った後に分かるのは、送信済みであることを示す保存済みのヒントだけです。削除がどこまで進んだかは、このページでは分かりません。",
   "auth_account_delete_recovery_refresh": "削除のレビューを更新",
   "auth_account_delete_recovery_refreshing": "削除の確認を更新しています…",

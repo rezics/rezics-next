@@ -4,7 +4,7 @@ import { admitWriting, exportWriting, portableWritingLimits } from '../threads/p
 import { hostedImportLimits, readUtf8 } from './hosted-import-archive';
 import type { ManuscriptSelection } from './manuscript-editor-visit';
 import type { ManuscriptView } from './manuscript-contract';
-import { portableProse } from './manuscript-prose';
+import { portableProse, proseNode } from './manuscript-prose';
 
 const hash = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
 const checkpoint = v.strictObject({
@@ -29,13 +29,12 @@ async function fingerprint(values: unknown[]) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** Stable across sign-ins. A fingerprint compares the open destination, never identifies a read address. */
-export async function chapterBasis(
+export function chapterCoordinates(
   accountId: string,
   { catalogueId, placement }: Extract<ManuscriptSelection, { kind: 'chapter' }>,
   saved: ManuscriptView | null,
-): Promise<Base> {
-  const target = await fingerprint([
+) {
+  return [
     'chapter',
     accountId,
     catalogueId,
@@ -43,7 +42,16 @@ export async function chapterBasis(
     placement?.occurrenceId ?? null,
     placement?.language ?? null,
     placement?.translation ?? false,
-  ]);
+  ];
+}
+
+/** Stable across sign-ins. A fingerprint compares the open destination, never identifies a read address. */
+export async function chapterBasis(
+  accountId: string,
+  selection: Extract<ManuscriptSelection, { kind: 'chapter' }>,
+  saved: ManuscriptView | null,
+): Promise<Base> {
+  const target = await fingerprint(chapterCoordinates(accountId, selection, saved));
   return { target, base: saved ? await fingerprint([target, saved.revisionId, saved.sha256]) : null };
 }
 
@@ -51,21 +59,26 @@ function checksum({ target, base, created, title, body }: Omit<v.InferOutput<typ
   return fingerprint([target, base, created, title, body]);
 }
 
-function prose(node: DocumentNode): boolean {
-  return portableProse(node) && (node.content?.every(prose) ?? true);
+function prose(node: DocumentNode, accept = portableProse): boolean {
+  return accept(node) && (node.content?.every((child) => prose(child, accept)) ?? true);
 }
 
 /** Accept only a lossless round trip. No external targets, attachment reads or component payloads. */
-function decode(source: string) {
+function decode(source: string, accept = portableProse) {
   const { body, nodes, repairs } = admitWriting(source, 'json');
   if (
     nodes > hostedImportLimits.documentNodes ||
     Object.values(repairs).some(Boolean) ||
-    !prose(body.doc) ||
+    !prose(body.doc, accept) ||
     serializeDocument(body) !== source
   )
     return null;
   return body;
+}
+
+/** In the exact same chapter a portable, unchanged link can keep its destination. */
+export function tabProse(source: string) {
+  return decode(source, proseNode);
 }
 
 export async function chapterBackup(basis: Base, working: Writing) {

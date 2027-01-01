@@ -41,11 +41,13 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
 
 export function Subjects({
   webOrigin,
+  active,
   clip,
   pendingLink,
   setId,
 }: {
   webOrigin: string;
+  active: boolean;
   clip?: SavedClip;
   pendingLink?: boolean;
   setId?: (id: string, hint?: string, tie?: boolean) => void;
@@ -268,7 +270,7 @@ export function Subjects({
           </div>
         </NativeDisclosure>
       )}
-      {term && <Related key={term} term={term} />}
+      {term && <Related key={term} term={term} active={active} />}
     </section>
   );
 }

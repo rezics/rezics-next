@@ -881,3 +881,82 @@ test('a changed outline can be left behind to combine two edits in the same priv
   expect(visit.snapshot()).toMatchObject({ dirty: false, review: null, outlineConflict: 'detached' });
   expect(unexpected).toEqual([]);
 });
+
+test('a first chapter resumes in the same tab without issuing a save, but a lost save stays review-only', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { protectChapter } = await import('./use-chapter-recovery');
+  const target = { kind: 'chapter', catalogueId } as const;
+  const open = () => chapterTab(viewer, target, null, 'tab', window.sessionStorage);
+  const draft = { title: 'Crossing', body: fromPlainText('Fog at dawn.', 'blocks') };
+  const first = setup(target);
+  const second = setup(target, { createDocument: async () => lost });
+  const third = setup(target);
+  try {
+    await first.visit.open();
+    const capture = protectChapter(first.visit, open(), true, () => {});
+    first.visit.edit(draft);
+    window.dispatchEvent(new Event('pagehide'));
+    capture.dispose();
+    expect(first.unexpected).toEqual([]);
+    await second.visit.open();
+    const successor = protectChapter(second.visit, open(), true, () => {});
+    expect(second.visit.snapshot()).toMatchObject({ dirty: true, working: draft });
+    expect(second.unexpected).toEqual([]);
+    await second.visit.save();
+    successor.dispose();
+    expect(second.visit.snapshot().phase).toBe('uncertain');
+    await third.visit.open();
+    const issues: unknown[] = [];
+    const recovery = protectChapter(third.visit, open(), true, (problem) => issues.push(problem));
+    expect(third.visit.snapshot().dirty).toBe(false);
+    expect(issues[0]).toMatchObject({ copy: { uncertain: true, writing: draft } });
+    expect(third.unexpected).toEqual([]);
+    recovery.dispose();
+  } finally {
+    for (const editor of [first, second, third]) editor.visit.dispose();
+    await dom.restore();
+  }
+});
+
+test('the chapter, placement, language, baseline and permission govern a tab copy, even after another writer wins', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { chapterSlots, setChapterRecovery, chapterPermission } = await import('../editor/browser-writing-preference');
+  try {
+    const storage = window.sessionStorage;
+    const placement = {
+      occurrenceId: id(18),
+      title: chapter.title,
+      language: 'en',
+      revisionId: structure,
+      target: exactTarget(chapter),
+    };
+    const target = { kind: 'chapter', catalogueId, documentId: chapter.documentId, placement } as const;
+    const read = () => chapterTab(viewer, target, chapter, 'tab', storage);
+    const older = read();
+    const replacement = read();
+    expect(replacement.keep({ ...chapter, title: 'Evening' }, false)).toBe(true);
+    expect(older.keep(chapter, false)).toBe(false);
+    older.clear();
+    expect(read().copy?.writing.title).toBe('Evening');
+    const changed = { ...chapter, revisionId: id(28) };
+    expect(chapterTab(viewer, target, changed, 'tab', storage).copy?.same).toBe(false);
+    const translated = { ...target, placement: { ...placement, language: 'es' } };
+    const other = chapterTab(viewer, translated, chapter, 'tab', storage);
+    expect(other.copy).toBeUndefined();
+    expect(other.keep(chapter, false)).toBe(true);
+    const third = { ...target, placement: { ...placement, occurrenceId: id(19) } };
+    expect(chapterTab(viewer, third, chapter, 'tab', storage).keep(chapter, false)).toBe(false);
+    const raw = storage.getItem(chapterSlots[0])!;
+    expect(setChapterRecovery(false)).toBe(true);
+    expect(storage.getItem(chapterSlots[0])).toBeNull();
+    expect(setChapterRecovery(true)).toBe(true);
+    storage.setItem(chapterSlots[0], raw);
+    expect(chapterTab(viewer, target, chapter, chapterPermission()!, storage).copy).toBeUndefined();
+  } finally {
+    await dom.restore();
+  }
+});

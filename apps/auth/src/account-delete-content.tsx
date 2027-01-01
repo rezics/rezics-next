@@ -178,7 +178,7 @@ export function DeleteAccountContent({
       attempt={attempt}
       visible={recoveryVisible}
       refreshing={loadState === 'loading'}
-      onRefresh={refreshAdvice}
+      onRefresh={loadState === 'failure' ? refreshAdvice : undefined}
     />
   );
   const page = (content: ReactNode) => (
@@ -280,6 +280,10 @@ export function DeleteAccountContent({
 
   function refreshAdvice() {
     if (pending || submitting.current || refreshing.current || loadState === 'loading') return;
+    readCurrentReview();
+  }
+
+  function readCurrentReview() {
     clearAuthority('denied', 'loading');
     refreshing.current = true;
     setRequiresAdviceRefresh(true);
@@ -539,6 +543,11 @@ export function DeleteAccountContent({
       }
       clearAuthority('signed-out');
       window.location.assign(accountOperationStepUpUrl('delete'));
+      return;
+    }
+    if (result.reason === 'unknown' && activeAttempt.phase === 'execution') {
+      // This reads the same viewer’s current advice. Only the original response can settle the send.
+      readCurrentReview();
       return;
     }
     setRequiresAdviceRefresh(true);

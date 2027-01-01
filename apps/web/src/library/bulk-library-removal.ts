@@ -1,3 +1,4 @@
+import { bulkWorkPending } from './bulk-result-pages';
 import { createKernelClient, type Kernel } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -6,7 +7,7 @@ import type { PersonalLibraryEntry } from './shelf/entries-read';
 import type { ShelfRemovalIdentity } from './shelf/shelf-selection';
 import { shelfRemovalSelectionSignature } from './shelf/shelf-selection';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, viewerCredential } from '../session/request';
+import { prepareSession, requestCsrfToken, viewerCredential } from '../session/request';
 
 export const bulkLibraryRemovalTargetLimit = 1_000;
 export const bulkLibraryRemovalCommandByteLimit = 64 * 1024;
@@ -204,9 +205,10 @@ export function landedBulkLibraryRemovalEntries<Target extends ShelfRemovalIdent
 async function nativeClient(headers: Readonly<Record<string, string>>) {
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();
-  if (headers['x-csrf-token'] !== request.headers.get('x-csrf-token'))
-    throw new Error('Shelf operation request headers changed');
   if (await prepareSession(request, env as Partial<SessionEnv>)) throw new Error('Sign in to use Shelf operations');
+  const csrf = headers['x-csrf-token'];
+  if (!csrf || csrf !== request.headers.get('x-csrf-token') || csrf !== requestCsrfToken(request))
+    throw new Error('Shelf operation request headers changed');
   const authorization = viewerCredential(request);
   if (!authorization) throw new Error('Sign in to use Shelf operations');
   const origin = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN;
@@ -303,7 +305,8 @@ const confirmNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict:
     return responseData(result).operation;
   });
 
-const readNativeBulkLibraryRemoval = createServerFn({ method: 'GET', strict: false })
+// Keep the admission headers and the private operation reference out of the browser URL.
+const readNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict: false })
   .validator((data: BulkLibraryRemovalReadCall) => data)
   .handler(async ({ data }): Promise<BulkLibraryRemovalReadResult> => {
     const { client } = await nativeClient(data.headers);
@@ -312,24 +315,35 @@ const readNativeBulkLibraryRemoval = createServerFn({ method: 'GET', strict: fal
         fetch: { cache: 'no-store', redirect: 'manual' },
       }),
     ).operation;
+    if (
+      operation.id !== data.operationId ||
+      operation.action !== 'remove_from_library' ||
+      operation.selectionKind !== 'explicit'
+    )
+      throw new Error('Unexpected Shelf removal');
+    if (bulkWorkPending(operation)) return { operation, outcomes: [] };
     const outcomes: BulkLibraryRemovalTargetOutcome[] = [];
     const seen = new Set<string>();
     let cursor: string | null | undefined;
     do {
       const page = responseData(
         await client.libraryOperations({ operationId: data.operationId }).outcomes.get({
-          query: cursor ? { limit: 100, cursor } : { limit: 100 },
+          query: cursor ? { limit: 20, cursor } : { limit: 20 },
           fetch: { cache: 'no-store', redirect: 'manual' },
         }),
       );
+      if (page.outcomes.length > 20) throw new Error('Oversized Shelf outcome page');
       for (const outcome of page.outcomes) {
         if (!outcome.subjectId) throw new Error('Expected a Subject outcome');
         outcomes.push({ ...outcome, subjectId: outcome.subjectId });
       }
       cursor = page.next;
-      if (!cursor || seen.has(cursor)) break;
+      if (!cursor) break;
+      if (seen.has(cursor) || seen.size >= bulkLibraryRemovalTargetLimit / 20 - 1 || cursor.length > 4096)
+        throw new Error('Invalid Shelf removal page sequence');
       seen.add(cursor);
     } while (cursor);
+    if (outcomes.length !== operation.counts.targets) throw new Error('Incomplete Shelf removal outcomes');
     return { operation, outcomes };
   });
 

@@ -1,3 +1,4 @@
+import { deviceChanged } from '../device-changes';
 import type { Clipping } from '@rezics/web-clipper';
 import { carry, type Transfer } from './snapshots';
 import { setLimit, validSelection } from './selection';
@@ -131,7 +132,7 @@ export function getClip(id: string) {
   return transaction<SavedClip>('clips', 'readonly', (store, done, fail) => {
     const request = store.get(id);
     request.onsuccess = () => {
-      if (!request.result) fail('This clip was deleted. Refresh the list.');
+      if (!request.result) fail('This clip was deleted.');
       else done(request.result);
     };
   });
@@ -176,6 +177,7 @@ export function copyAnnotation(request: Transfer) {
       try {
         const next = carry(request, source.result, target.result);
         store.put(next);
+        store.transaction.addEventListener('complete', () => deviceChanged('clips'));
         done(next);
       } catch (error) {
         fail(error instanceof Error ? error.message : 'Could not update the saved copy.');
@@ -205,6 +207,7 @@ export function updateClip(clip: SavedClip, action: 'save' | 'delete' | 'duplica
       function write() {
         if (action === 'delete') store.delete(clip.id);
         else store.put(next);
+        store.transaction.addEventListener('complete', () => deviceChanged('clips'));
         done(next);
       }
       if (clip.revision || action !== 'save') return write();
@@ -450,6 +453,7 @@ export function writeSet(change: SetChange) {
           sets.put(change.save);
         };
       } else sets.put(change.save);
+      store.transaction.addEventListener('complete', () => deviceChanged('sets'));
       done();
     };
   });

@@ -21,7 +21,10 @@ export type Edit =
   | { type: 'apply'; release: ReleaseRef; sites: string[]; enabled: boolean }
   | { type: 'uninstall'; release: ReleaseRef };
 
+export const catalogueChanged = 'Your catalogue changed. Review this release again.';
+
 export type ManagerCommand =
+  | { type: 'status' }
   | { type: 'load' }
   | { type: 'dismiss'; id: string }
   | { type: 'edit'; revision: string; edit: Edit };

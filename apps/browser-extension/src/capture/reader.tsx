@@ -1,5 +1,5 @@
 import { clipTime } from './clip-time';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -144,6 +144,7 @@ export function Reader({
   item,
   webOrigin,
   initialStart,
+  changed,
   refresh,
   saveMarks,
   saveSeparate,
@@ -159,6 +160,7 @@ export function Reader({
   item: SavedClip;
   webOrigin: string;
   initialStart?: number;
+  changed?: SavedClip;
   refresh?: (item: SavedClip) => void;
   saveMarks: (marks: Highlight[]) => Promise<boolean>;
   saveSeparate?: (marks: Highlight[]) => Promise<boolean>;
@@ -198,6 +200,14 @@ export function Reader({
   const selected = marks.find((mark) => mark.start === start);
   const offset = parts.slice(0, part).reduce((sum, part) => sum + part.length, 0);
   const end = offset + parts[part]!.length;
+  const adopt = useEffectEvent((next: SavedClip) => {
+    if (next.revision > item.revision) refresh?.(next);
+  });
+  // The text for an ID is immutable. Keep the viewport, and never replace
+  // the marks beneath a pending highlight, export or bookmark choice.
+  useEffect(() => {
+    if (changed && !busy && !picking && !draft && !copying) adopt(changed);
+  }, [changed, busy, picking, draft, copying]);
   useLayoutEffect(() => {
     if (copying || picking || draft) {
       window.scrollTo(0, 0);

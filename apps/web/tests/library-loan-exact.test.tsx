@@ -193,15 +193,14 @@ test('an exact loan retries its original return and refreshes the same record in
     expect(new Headers(retry![0].headers).get('x-csrf-token')).toBe('csrf-reader-a');
     expect(page.host.textContent).toContain(m.library_loans_receipt());
     expect(Object.fromEntries(back())).toEqual({ filter: 'open', direction: 'lent', dueThrough: '2026-11-14' });
-    expect(page.requests).toHaveLength(1);
-    await page.click(page.button(m.library_loan_exact_refresh()));
+    expect(page.button(m.library_loan_exact_refresh())).toBeUndefined();
     expect(page.requests.map(({ data }) => data)).toEqual([{ id: loanId }, { id: loanId }]);
     await page.settle(1, ready({ ...originalLoan, loan: returned }));
     expect(page.host.textContent).toContain(m.library_loans_returned());
-    expect(page.host.textContent).not.toContain(m.library_loans_receipt());
+    expect(page.host.textContent).toContain(m.library_loans_receipt());
     expect(page.button(m.library_loans_return())).toBeUndefined();
     expect(page.host.querySelector('[data-slot="loan-calendar-form"]')).toBeNull();
-    expect(document.activeElement).toBe(page.host.querySelector('h1'));
+    expect(document.activeElement?.textContent).toBe(m.library_loans_receipt());
   } finally {
     await page.close();
   }

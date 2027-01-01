@@ -1,4 +1,4 @@
-import { bulkResultPages } from './bulk-result-pages';
+import { bulkResultPages, bulkResultRequest, type BulkResultRequest } from './bulk-result-pages';
 import type { CursorPage } from '../search/visited-pages';
 import type { Kernel } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
@@ -32,7 +32,7 @@ export function filteredRemovalRequest(source: FilteredRemovalSource): FilteredR
 export type FilteredRemovalCall = Readonly<{ capture: string; headers: Readonly<Record<string, string>> }>;
 export type FilteredRemovalPreview =
   | { state: 'ready'; operation: FilteredRemovalOperation; confirmation: string }
-  | { state: 'preparing' | 'unavailable' | 'unsupported' | 'refused' | 'uncertain' };
+  | { state: 'preparing' | 'unavailable' | 'unsupported' | 'refused' | 'uncertain'; retryAfterMs?: number | undefined };
 export type FilteredRemovalConfirmation =
   | { state: 'ready'; operation: FilteredRemovalOperation }
   | { state: 'refused' | 'uncertain' };
@@ -74,6 +74,8 @@ export type FilteredRemovalState = {
   page?: { outcomes: BulkUndoOutcome[]; next: string | null } | undefined;
   reading?: boolean;
   pages?: CursorPage[];
+  retryAfterMs?: number | undefined;
+  request?: BulkResultRequest;
   readFailure?: BulkUndoRead['state'] | undefined;
 };
 
@@ -162,7 +164,10 @@ export class FilteredLibraryRemoval {
         return;
       }
       if (result.state !== 'ready') {
-        this.publish({ phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state });
+        this.publish({
+          phase: result.state === 'uncertain' ? 'preview_uncertain' : result.state,
+          retryAfterMs: result.retryAfterMs,
+        });
         return;
       }
       if (!this.matches(result.operation)) {
@@ -186,14 +191,16 @@ export class FilteredLibraryRemoval {
       return;
     const operation = this.state.operation;
     const admitted = this.admission.capture('confirm');
-    this.publish({ ...this.state, phase: 'confirming' });
+    this.publish({ operation: this.state.operation!, phase: 'confirming' });
     try {
       const result = await this.transport.confirm(this.confirmationCall);
       if (
         !this.current('confirm') ||
         !admitted() ||
         result.state !== 'ready' ||
+        result.operation.phase === 'preview' ||
         result.operation.id !== operation.id ||
+        JSON.stringify(result.operation.selectionSource) !== JSON.stringify(operation.selectionSource) ||
         !this.matches(result.operation)
       ) {
         this.publish({ ...this.state, phase: 'confirmation_uncertain' });
@@ -206,10 +213,12 @@ export class FilteredLibraryRemoval {
   }
   async read(cursor?: string) {
     if (!this.current('read') || this.busy || !this.state.operation) return;
-    const id = this.state.operation.id;
+    const original = this.state.operation;
+    const id = original.id;
     const admitted = this.admission.capture('read');
     this.reading = true;
-    this.publish({ ...this.state, reading: true, page: undefined, readFailure: undefined });
+    const request = bulkResultRequest(this.state, cursor);
+    this.publish({ ...this.state, request, reading: true, readFailure: undefined });
     let result: BulkUndoRead;
     try {
       result = await this.transport.read({ id, viewer: this.viewer, ...(cursor === undefined ? {} : { cursor }) });
@@ -222,11 +231,16 @@ export class FilteredLibraryRemoval {
       return;
     }
     if (result.state !== 'ready') {
-      this.publish({ ...this.state, reading: false, readFailure: result.state });
+      this.publish({ ...this.state, reading: false, page: undefined, readFailure: result.state });
       return;
     }
-    if (result.operation.id !== id || !this.matches(result.operation)) {
-      this.publish({ ...this.state, reading: false, readFailure: 'unavailable' });
+    if (
+      (this.state.phase === 'running' && result.operation.phase === 'preview') ||
+      result.operation.id !== id ||
+      !this.matches(result.operation) ||
+      JSON.stringify(result.operation.selectionSource) !== JSON.stringify(original.selectionSource)
+    ) {
+      this.publish({ ...this.state, reading: false, page: undefined, readFailure: 'unavailable' });
       return;
     }
     // Keep the reviewed operation and exact uncertain confirmation; recovery cannot rebase them.
@@ -234,7 +248,7 @@ export class FilteredLibraryRemoval {
       ...this.state,
       reading: false,
       page: result.page,
-      pages: bulkResultPages(this.state.pages, this.state.page?.next, cursor),
+      pages: bulkResultPages(this.state.pages, request.offered, cursor),
       readFailure: undefined,
       observedOperation: result.operation,
     });

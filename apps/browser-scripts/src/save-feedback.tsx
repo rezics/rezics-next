@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { Catalogue } from './catalogue';
+import { catalogueChanged, type Catalogue } from './catalogue';
 import { DraftName, sameSource } from './draft';
 import { latest, readRelease, sameRelease, type Release } from './release';
 import { href } from './review';
@@ -42,7 +42,7 @@ function locateField(source: string, key: string): Correction | undefined {
 
 export function rejectedSave(message: string, revision: string, source: string): SaveFailure {
   // The host reports a stale revision before checking the submitted text.
-  const needsReload = message.endsWith('Refresh and review this release again.');
+  const needsReload = message === catalogueChanged;
   let proposed: Release | undefined;
   try {
     proposed = readRelease(source);
@@ -121,9 +121,7 @@ export function SaveFeedback({
         {waiting ? (
           <>
             <strong>Catalogue changed</strong>
-            <p>
-              {failure.reloadError ?? 'Reload the catalogue to check the latest releases. Your draft will stay here.'}
-            </p>
+            <p>{failure.reloadError ?? 'Could not load the current releases. Your draft is still open.'}</p>
           </>
         ) : collision ? (
           <>
@@ -160,7 +158,7 @@ export function SaveFeedback({
           disabled={busy}
           onClick={() => (waiting ? reload() : field.current && editField(field.current, correction))}
         >
-          {waiting ? 'Reload catalogue' : (correction?.label ?? 'Return to draft')}
+          {waiting ? 'Retry loading catalogue' : (correction?.label ?? 'Return to draft')}
         </Button>
         {saved ? (
           <a className="link ui-touch-target" href={href('catalogue', saved)}>

@@ -14,6 +14,12 @@ The switch affects every tab and account using this browser profile. Other users
 local storage. Switching it off keeps existing copies. [Writing recovery](../threads/writing-recovery.md#browser-only-writing-recovery)
 covers the title and body. Choose **More tools → Clear draft** in the editor to remove a draft.
 
+**Recover unfinished chapters in the same tab** is a separate browser setting. A previous opt-out
+from automatic writing recovery also starts this setting off. Turning off chapter recovery clears
+this tab’s copies and invalidates copies elsewhere in this browser profile. Anyone with access to
+this tab’s storage may read the unencrypted text, including concealed passages.
+[Chapter recovery and limits](../studio/manuscript-workspace.md#recovery-and-private-access)
+
 ## Online status and activity
 
 Open **Settings → Privacy** to manage the signed-in account's [Presence controls](../accounts/presence.tsx).

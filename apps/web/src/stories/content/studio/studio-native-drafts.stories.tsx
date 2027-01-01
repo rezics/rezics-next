@@ -45,6 +45,7 @@ const licence = 'LicenseRef-rezics-terms';
 const sampleBody = fromPlainText(
   'A private opening draft with its destination, licence and saved body held together for exact review.',
   'blocks',
+  () => 'first-private-paragraph',
 ) as DocumentSnapshot;
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 const failed = (kind: 'unavailable' | 'uncertain'): StudioResult<never> => ({
@@ -113,6 +114,7 @@ async function prepare(scenario: Scenario): Promise<Prepared> {
   let createCalls = 0;
   let pageCalls = 0;
   const port: StudioPort = {
+    draftDeviceAccount: () => accountId,
     isCurrent: () => true,
     async documents({ cursor }) {
       if (scenario === 'unavailable-retry') {

@@ -225,6 +225,7 @@ export function PersonalLibraryPage({
   continueScope,
   titlePreparation,
   scorePreparation,
+  refreshAfterBulk,
   entriesAdmitted = true,
   continueAdmitted = true,
   isCurrent,
@@ -256,6 +257,7 @@ export function PersonalLibraryPage({
     prepare: (key: string) => Promise<import('./personal-library-server').ShelfScorePreparationReceipt>;
     refresh: () => Promise<void>;
   };
+  refreshAfterBulk?: () => Promise<(() => void) | null>;
   entriesAdmitted?: boolean;
   continueAdmitted?: boolean;
   isCurrent?: () => boolean;
@@ -818,6 +820,8 @@ export function PersonalLibraryPage({
         ) : (
           <ShelfEntries
             statusFile={statusFile}
+            requestedCursor={cursor}
+            refreshAfterBulk={refreshAfterBulk}
             {...(pageNumber ? { pageNumber } : {})}
             paginationEnd={
               !expired && (!numbered || !page.entries.length || page.entries.length > 4) ? pagination(false) : null
@@ -832,7 +836,7 @@ export function PersonalLibraryPage({
               page.state,
               sort.orderBy,
               sort.direction,
-              effectiveCursor,
+              cursor,
             ])}
             mutationLease={mutationLease}
             {...(titlePreparation || scorePreparation

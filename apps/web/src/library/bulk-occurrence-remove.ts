@@ -1,4 +1,4 @@
-import { bulkResultPages } from './bulk-result-pages';
+import { bulkResultPages, bulkResultRequest, type BulkResultRequest } from './bulk-result-pages';
 import type { CursorPage } from '../search/visited-pages';
 import {
   collectionTargetIdentity,
@@ -139,6 +139,7 @@ export type BulkOccurrenceRemoveJourneyState = Readonly<{
   read?: BulkUndoRead;
   reading?: boolean;
   pages?: CursorPage[];
+  request?: BulkResultRequest;
 }>;
 export type BulkOccurrenceRemoveReader = (address: OperationAddress) => Promise<BulkUndoRead>;
 
@@ -247,12 +248,16 @@ export class BulkOccurrenceRemoveJourney {
     }
     const manifest = this.manifestValue;
     const call = this.confirmCall!;
-    this.state = { ...this.state, phase: 'confirming' };
+    this.state = { operation: this.state.operation!, phase: 'confirming' };
     this.changed();
     try {
       const operation = await manifest.sender.confirm(call);
       if (!this.current('confirm')) return false;
-      if (operation.id !== call.operationId || !matchesOccurrenceRemoval(this.captureValue, operation)) {
+      if (
+        operation.phase === 'preview' ||
+        operation.id !== call.operationId ||
+        !matchesOccurrenceRemoval(this.captureValue, operation)
+      ) {
         this.state = { ...this.state, phase: 'confirmation_uncertain' };
         this.changed();
         return false;
@@ -277,7 +282,8 @@ export class BulkOccurrenceRemoveJourney {
       ...(cursor === undefined ? {} : { cursor }),
     };
     this.reading = true;
-    this.state = { ...this.state, reading: true };
+    const request = bulkResultRequest(this.state, cursor);
+    this.state = { ...this.state, request, reading: true };
     this.changed();
     let result: BulkUndoRead;
     try {
@@ -289,7 +295,9 @@ export class BulkOccurrenceRemoveJourney {
     if (!this.current('read')) return false;
     if (
       result.state === 'ready' &&
-      (result.operation.id !== operationId || !matchesOccurrenceRemoval(this.captureValue, result.operation))
+      ((this.state.phase === 'confirmed' && result.operation.phase === 'preview') ||
+        result.operation.id !== operationId ||
+        !matchesOccurrenceRemoval(this.captureValue, result.operation))
     ) {
       if (this.state.phase === 'previewed') {
         this.state = { phase: 'changed' };
@@ -304,11 +312,7 @@ export class BulkOccurrenceRemoveJourney {
       read: result,
       ...(result.state === 'ready'
         ? {
-            pages: bulkResultPages(
-              this.state.pages,
-              this.state.read?.state === 'ready' ? this.state.read.page.next : null,
-              cursor,
-            ),
+            pages: bulkResultPages(this.state.pages, request.offered, cursor),
           }
         : {}),
     };

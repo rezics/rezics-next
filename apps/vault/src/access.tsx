@@ -1,3 +1,4 @@
+import { ActivityLog } from './activity';
 import { Reference } from './references';
 import { useState } from 'react';
 import type { AuditPage, View } from '@rezics/vault';
@@ -93,13 +94,10 @@ export function Destroy({ view, kind, target, name }: Destruction) {
 
 function Activity({ vault }: { vault: string }) {
   const client = useClient();
-  const [page, setPage] = useState<AuditPage>();
-  const [finished, setFinished] = useState(false);
-  const { run, pending, error } = useTask();
   return (
     <FormSection title={access.activity}>
-      <ol className="grid gap-3">
-        {page?.events.map((event) => (
+      <ActivityLog<AuditPage['events'][number]> limit={100} load={(cursor) => client.audit(vault, cursor ?? 0)}>
+        {(event) => (
           <li key={event.seq}>
             <strong>
               #{event.seq} · {event.action}
@@ -124,25 +122,8 @@ function Activity({ vault }: { vault: string }) {
               )}
             </NativeDisclosure>
           </li>
-        ))}
-      </ol>
-      <Failure message={error} />
-      {finished && <p role="status">{access.end}</p>}
-      <Button
-        disabled={pending}
-        variant="outline"
-        className="justify-self-start"
-        onClick={() =>
-          run(async () => {
-            const previous = finished ? undefined : page;
-            const next = await client.audit(vault, previous?.next ?? 0);
-            setPage({ next: next.next, events: [...(previous?.events ?? []), ...next.events] });
-            setFinished(!next.events.length);
-          })
-        }
-      >
-        {!page ? access.load : finished ? access.reload : access.more}
-      </Button>
+        )}
+      </ActivityLog>
     </FormSection>
   );
 }
@@ -156,7 +137,9 @@ export function Access({ view, connected }: { view: View; connected: boolean }) 
         <h1 className="text-2xl font-bold tracking-tight">{access.manage}</h1>
       </header>
       <Sharing view={view} connected={connected} />
-      {connected && <Activity vault={dir.id} />}
+      {connected && view.published && (
+        <Activity key={JSON.stringify([dir.owner, dir.id, dir.epoch, dir.head])} vault={dir.id} />
+      )}
       <FormSection title={access.destroy} description={access.destroyDetail}>
         <Destroy view={view} kind="vault" target={dir.id} name={view.name} />
       </FormSection>

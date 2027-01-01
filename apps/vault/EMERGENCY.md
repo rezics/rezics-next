@@ -50,8 +50,8 @@ Only a configured relay can send mail or push messages. Review decisions inside 
 - **Revoke emergency access** removes the arrangement, its envelopes and future access through it.
   A recipient may keep any keys, exports or data already obtained. After an unexpected release,
   review shared access and devices, and replace affected credentials.
-- Both people can review recent and older decisions under **Emergency activity**, including completed
-  and withdrawn arrangements. Changing settings requires a connection.
+- Opening **Emergency activity** loads recent decisions for either person, including completed
+  and withdrawn arrangements. Choose **Load more** for older decisions. Changing settings requires a connection.
 
 ## Delivery and recovery
 

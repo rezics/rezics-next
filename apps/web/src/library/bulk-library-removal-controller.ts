@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { bulkWorkPending } from './bulk-result-pages';
 import { useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../session/browser-state';
 import { displayLibraryTitle } from './title';
@@ -37,6 +39,8 @@ export type BulkLibraryRemovalReview = Readonly<{
   outcomes: readonly BulkLibraryRemovalTargetOutcome[];
   phase: BulkLibraryRemovalPhase;
   readError?: boolean;
+  observed?: boolean;
+  shelf?: 'waiting' | 'observed' | 'failed' | undefined;
   conflict?: RemovalConflict;
 }>;
 
@@ -50,6 +54,7 @@ export type BulkLibraryRemovalControllerOptions = Readonly<{
   readAdmitted: boolean;
   pending: boolean;
   mutationLease: ShelfMutationLease;
+  refreshAfterBulk?: (() => Promise<(() => void) | null>) | undefined;
   onLanded: (targets: readonly ShelfRemovalIdentity[]) => void;
 }>;
 
@@ -67,6 +72,7 @@ export type BulkLibraryRemovalController = Readonly<{
   retryPreview: () => Promise<void>;
   confirm: () => Promise<void>;
   recover: () => Promise<void>;
+  retryShelf?: (() => void) | undefined;
 }>;
 
 const pageOwned = (phase: BulkLibraryRemovalPhase) =>
@@ -169,14 +175,34 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     if (review && pageOwned(review.phase) && currentSignature() !== review.signature) invalidate(true);
   }, [options.rows, options.selected, options.locale, options.isCurrent]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
       releaseRef.current?.();
-    },
-    [],
+    };
+  }, []);
+
+  const refreshShelf = async () => {
+    const review = reviewRef.current;
+    const refresh = optionsRef.current.refreshAfterBulk;
+    if (!refresh || !review || (review.shelf !== 'waiting' && review.shelf !== 'failed')) return;
+    const allowed = () => mounted.current && reviewCurrent(review, review.phase === 'stale');
+    const release = acquire(allowed);
+    if (!release) return;
+    const commit = await refresh().catch(() => null);
+    release();
+    if (!allowed()) return;
+    updateReview({ ...review, shelf: commit ? 'observed' : 'failed' });
+    commit?.();
+  };
+  useVisibleRead(
+    reviewState?.manifest,
+    reviewState?.shelf === 'waiting' && !busy && !options.pending ? 0 : null,
+    () => void refreshShelf(),
   );
 
+  const currentShelfRead = () => (optionsRef.current.refreshAfterBulk ? ('waiting' as const) : undefined);
   const preview = async () => {
     const current = optionsRef.current;
     if (
@@ -185,7 +211,9 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
       current.pending ||
       current.selectionBlocked ||
       !current.selected.length ||
-      (reviewRef.current !== null && reviewRef.current.phase !== 'complete')
+      (reviewRef.current !== null &&
+        reviewRef.current.phase !== 'complete' &&
+        !(reviewRef.current.phase === 'stale' && reviewRef.current.shelf === 'observed'))
     )
       return;
     const entries = currentEntries();
@@ -221,7 +249,12 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
       const operation = await manifest.sender.preview(manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
       if (!operation || 'changedIds' in operation) {
-        updateReview({ ...review, phase: 'stale', ...(operation ? { conflict: operation } : {}) });
+        updateReview({
+          ...review,
+          phase: 'stale',
+          shelf: currentShelfRead(),
+          ...(operation ? { conflict: operation } : {}),
+        });
         return;
       }
       updateReview({
@@ -250,7 +283,12 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
       const operation = await review.manifest.sender.preview(review.manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
       if (!operation || 'changedIds' in operation) {
-        updateReview({ ...review, phase: 'stale', ...(operation ? { conflict: operation } : {}) });
+        updateReview({
+          ...review,
+          phase: 'stale',
+          shelf: currentShelfRead(),
+          ...(operation ? { conflict: operation } : {}),
+        });
         return;
       }
       updateReview({
@@ -279,18 +317,28 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
         () => reviewCurrent(review, false) && readCurrent(),
       );
       if (!result || !reviewCurrent(review, false) || !readCurrent()) return;
-      if (result.operation.action !== 'remove_from_library' || result.operation.selectionKind !== 'explicit')
+      if (
+        result.operation.id !== review.operationId ||
+        result.operation.action !== 'remove_from_library' ||
+        result.operation.selectionKind !== 'explicit' ||
+        (returnPhase === 'complete' && result.operation.phase === 'preview')
+      )
         throw new Error('The native library removal operation changed identity.');
       const outcomes = outcomesForBulkLibraryRemovalTargets(review.targets, result.outcomes);
+      const landed = landedBulkLibraryRemovalEntries(review.targets, outcomes);
+      const changed = landed.length > 0 || outcomes.some((row) => row.state === 'conflict');
       updateReview({
         ...review,
         operation: result.operation,
         outcomes,
-        phase: result.operation.phase === 'preview' ? 'ready' : 'complete',
+        phase: returnPhase === 'uncertain' ? 'uncertain' : result.operation.phase === 'preview' ? 'ready' : 'complete',
+        observed: true,
+        shelf:
+          changed && returnPhase === 'complete' && !bulkWorkPending(result.operation) ? currentShelfRead() : undefined,
         readError: false,
       });
-      const landed = landedBulkLibraryRemovalEntries(review.targets, outcomes);
-      if (landed.length && reviewCurrent({ ...review, phase: 'complete' }, false)) optionsRef.current.onLanded(landed);
+      if (returnPhase !== 'uncertain' && landed.length && reviewCurrent({ ...review, phase: 'complete' }, false))
+        optionsRef.current.onLanded(landed);
     } catch {
       if (reviewCurrent(review, false) && readCurrent()) {
         updateReview({ ...review, phase: returnPhase, readError: true });
@@ -313,7 +361,7 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     if (!writeCurrent()) return;
     const release = acquire(writeCurrent);
     if (!release) return;
-    updateReview({ ...review, phase: 'confirming', readError: false });
+    updateReview({ ...review, phase: 'confirming', readError: false, observed: false });
     try {
       const operation = await sendCapturedBulkLibraryRemovalConfirmation(
         review.manifest,
@@ -321,11 +369,17 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
         () => reviewCurrent(review, true) && writeCurrent(),
       );
       if (!operation || !reviewCurrent(review, false)) return;
-      const confirmed = { ...review, operation, phase: 'complete' as const };
-      updateReview(confirmed);
-      await readOperation(confirmed, 'complete');
+      if (
+        operation.id !== review.operationId ||
+        operation.phase === 'preview' ||
+        operation.action !== 'remove_from_library' ||
+        operation.selectionKind !== 'explicit'
+      )
+        throw new Error('Unexpected Shelf removal acknowledgement');
+      updateReview({ ...review, operation, phase: 'complete', observed: false, readError: false });
     } catch {
-      if (reviewCurrent(review, false)) updateReview({ ...review, phase: 'uncertain' });
+      if (reviewCurrent(review, false))
+        updateReview({ ...review, phase: 'uncertain', observed: false, readError: false });
     } finally {
       release();
     }
@@ -358,7 +412,13 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
       !options.pending &&
       !options.selectionBlocked &&
       !busy &&
-      (!activeReview || activeReview.phase === 'complete'),
+      (!activeReview ||
+        (activeReview.phase === 'stale' && activeReview.shelf === 'observed') ||
+        (activeReview.phase === 'complete' &&
+          activeReview.observed === true &&
+          activeReview.shelf !== 'waiting' &&
+          !!activeReview.operation &&
+          !bulkWorkPending(activeReview.operation))),
     canRetryPreview:
       activeReview?.phase === 'preview-uncertain' &&
       selectionMatches &&
@@ -377,5 +437,6 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     retryPreview,
     confirm,
     recover,
+    retryShelf: activeReview?.shelf === 'failed' && options.refreshAfterBulk ? () => void refreshShelf() : undefined,
   };
 }

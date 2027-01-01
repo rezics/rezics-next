@@ -84,7 +84,7 @@ a contribution, even when `enabled` is true.
 ## Extension activity
 
 In **Extensions**, open **Extension activity** to see the latest 100 actions in this local profile,
-including those requested through the host. Choose **Refresh activity** to read newer entries.
+including those requested through the host. An open activity list updates when an entry is recorded or the history is cleared.
 Each entry shows when the action finished, its outcome and the extension or contribution ID when
 available. Reviews, installs, settings, activation, safe mode, repair, rollback, removal, commands
 and mod operations share this history. An install includes a replacement or reload.

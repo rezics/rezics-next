@@ -75,7 +75,7 @@ export function workbenchRpc(
       const entry = (await workbench.listActivity()).find(
         (row) => row.at === at && row.action === action && row.target === target && row.outcome === outcome,
       );
-      if (!entry) throw new Error('Refresh activity before copying a diagnostic.');
+      if (!entry) throw new Error('This entry is no longer in the activity history.');
       await writeClipboard(JSON.stringify(entry));
     },
     async chooseWorkbenchExtension() {

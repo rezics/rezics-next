@@ -98,9 +98,9 @@ export async function openMatch(port: Pick<CaptureServices, 'readSelection' | 'g
     item.title !== row.title ||
     item.revision !== row.revision
   )
-    throw Error('This copy changed. Refresh results before opening it.');
+    throw Error('This copy changed. Retry the search before opening it.');
   const copy = indexMatch(item, search, row);
-  if (copy.row.count !== row.count) throw Error('This copy changed. Refresh results before opening it.');
+  if (copy.row.count !== row.count) throw Error('This copy changed. Retry the search before opening it.');
   return copy;
 }
 

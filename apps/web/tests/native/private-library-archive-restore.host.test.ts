@@ -1385,12 +1385,6 @@ async function restoreOwnerLibrary() {
     .getByRole('button', { name: `3. ${await message('en', 'library_archive_review_step')}`, exact: true })
     .click();
   await page.getByRole('button', { name: await message('en', 'library_archive_entry_review'), exact: true }).click();
-  await page
-    .getByRole('checkbox', {
-      name: await message('en', 'library_archive_entry_confirm'),
-      exact: true,
-    })
-    .check();
   const finishLabelReplies = observeArchiveLabelServerReplies(page);
   await page.getByRole('button', { name: await message('en', 'library_archive_entry_apply'), exact: true }).click();
   const results = page.getByRole('region', { name: await message('en', 'library_archive_results_step'), exact: true });
@@ -1609,24 +1603,14 @@ async function restoreOwnerLibrary() {
   );
   await mapOccurrence.click();
   await page.getByLabel(await message('en', 'library_copy_edition')).fill(prepared.subjectId);
-  await page.getByRole('button', { name: 'Read current profile choices', exact: true }).click();
   const pair = page.getByRole('combobox', { name: await message('en', 'library_archive_progress_pair') });
   await pair.waitFor({ state: 'visible', timeout: 30_000 });
   await pair.click();
   await page.getByRole('option', { name: /^Amount · pages?$/i }).click();
   await page.getByRole('button', { name: 'Review this exact mapping', exact: true }).click();
   await page
-    .getByRole('checkbox', {
-      name: await message('en', 'library_archive_progress_consent'),
-      exact: true,
-    })
-    .check();
-  await page.getByRole('button', { name: 'Confirm and create this Session', exact: true }).click();
-  await page.getByRole('button', { name: 'Read current Session and exact units', exact: true }).waitFor({
-    state: 'visible',
-    timeout: 60_000,
-  });
-  await page.getByRole('button', { name: 'Read current Session and exact units', exact: true }).click();
+    .getByRole('button', { name: await message('en', 'library_archive_progress_confirm'), exact: true })
+    .click();
   const openRestoredSession = page.getByRole('link', {
     name: await message('en', 'library_archive_progress_open_session'),
     exact: true,

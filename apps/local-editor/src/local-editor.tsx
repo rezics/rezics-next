@@ -32,7 +32,7 @@ import type { MoveRequest } from './scene-move.ts';
 import { ProofDialog } from './proof-dialog.tsx';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
-import { ComparisonReturn, type PausedComparison, type Review } from './comparison-return.tsx';
+import { ComparisonReturn, restartReview, type PausedComparison, type Review } from './comparison-return.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
 import { CompareFileDialog } from './compare-file-dialog.tsx';
 import { ManuscriptNavigation } from './manuscript-navigation.ts';
@@ -82,6 +82,7 @@ const isMac = navigator.platform.startsWith('Mac');
 export function LocalEditor({ files }: { files: EditorFilePort }) {
   const [session] = useState(() => new LocalSession(files));
   const [, render] = useReducer((version: number) => version + 1, 0);
+  const [reviewId, nextReview] = useReducer((version: number) => version + 1, 0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [pause, setPause] = useState<PausedComparison | 'replaced'>();
   const paused = pause === 'replaced' ? undefined : pause;
@@ -89,13 +90,18 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   else if (paused && paused.conflict !== session.conflict) setPause('replaced');
 
   // Keep the pause until a successful check hands the choices back to Compare.
-  const openReview = useCallback((review: Review) => {
+  const openReview = useCallback((review: Review | null) => {
     setPause(undefined);
+    if (review) nextReview();
     setDialog(review);
   }, []);
   const [task, setTask] = useState<boolean | null>(null);
   const [windowError, setWindowError] = useState(false);
+  const earlierFile = useRef<HTMLInputElement>(null);
   const manuscript = useRef<ManuscriptControls>(null);
+  useEffect(() => {
+    if (session.resolved) manuscript.current?.focusView();
+  }, [session.resolved]);
   const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
   const [outlineVisit, setOutlineVisit] = useState<number | null>(null);
   const open = outlineVisit === session.visit;
@@ -266,7 +272,10 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       compactClass: 'max-[72rem]:px-1.5 max-[72rem]:[&>span:last-child]:hidden',
       icon: <FileDiff />,
       title: 'Compare with an earlier file',
-      onSelect: () => setDialog('compare'),
+      onSelect: () => {
+        flushSync(() => setDialog('compare'));
+        earlierFile.current?.click();
+      },
     },
     {
       label: 'File links',
@@ -472,6 +481,11 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
 
       {windowError && <Alert variant="destructive">Save your work before closing the editor.</Alert>}
       {session.failure && <Alert variant="destructive">{describeFailure(session.failure)}</Alert>}
+      {session.resolved && (
+        <p role="status" className="border-b bg-muted px-4 py-2">
+          The file matched your last save. Your draft stayed unchanged.
+        </p>
+      )}
       {session.conflict && (
         <section className="shrink-0 border-b bg-muted/50 px-3 py-2 sm:px-4" aria-label="External file change">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -575,6 +589,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       {dialog === 'proof' && <ProofDialog session={session} onClose={() => setDialog(null)} />}
       {dialog === 'compare' && (
         <CompareFileDialog
+          input={earlierFile}
           session={session}
           onClose={() => {
             setDialog(null);
@@ -608,14 +623,16 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       )}
       {dialog && typeof dialog === 'object' && 'conflict' in dialog ? (
         <ComparisonDialog
+          key={`review-${reviewId}`}
           name={session.name}
           comparison={dialog}
           onApply={async (draft, signal) => {
             const current = await session.recheck(dialog, signal);
-            if (signal.aborted) return 'stale';
+            if (signal.aborted) return 'changed';
             if (!current || !session.isCurrent(dialog)) {
-              render();
-              return 'stale';
+              const latest = session.comparison();
+              openReview(latest?.visit === dialog.visit ? restartReview(latest, dialog) : null);
+              return 'changed';
             }
             return manuscript.current?.apply(draft) ? 'applied' : 'invalid';
           }}

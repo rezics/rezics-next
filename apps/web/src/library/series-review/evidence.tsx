@@ -60,10 +60,8 @@ export function Evidence({
   checked,
   choose,
   disabled,
-  checking,
-  checkDisabled,
-  checkOrder,
-  cancelOrder,
+  following,
+  toggleOrder,
   error,
 }: {
   row: Suggestion;
@@ -71,10 +69,8 @@ export function Evidence({
   checked: boolean;
   choose: (checked: boolean) => void;
   disabled: boolean;
-  checking: boolean;
-  checkDisabled: boolean;
-  checkOrder: () => void;
-  cancelOrder: () => void;
+  following: boolean;
+  toggleOrder: (() => void) | undefined;
   error: string;
 }) {
   const locale = getLocale();
@@ -126,21 +122,17 @@ export function Evidence({
           {row.orderNote?.kind === 'incomplete' ? (
             <>
               <p className="pt-1">{m.series_review_order_pending()}</p>
-              {row.orderNote.next && (
+              {toggleOrder && (
                 <Button
                   className="ui-control-sm h-auto max-w-full whitespace-normal"
                   size="sm"
                   variant="outline"
-                  disabled={!checking && checkDisabled}
                   onClick={() => {
-                    if (checking) cancelOrder();
-                    else {
-                      feedback.current?.focus();
-                      checkOrder();
-                    }
+                    feedback.current?.focus();
+                    toggleOrder();
                   }}
                 >
-                  {checking ? m.action_cancel() : m.series_review_order_continue()}
+                  {following ? m.library_bulk_pause_updates() : m.series_review_order_continue()}
                   <span className="sr-only"> · {nameOf(row, peers)}</span>
                 </Button>
               )}

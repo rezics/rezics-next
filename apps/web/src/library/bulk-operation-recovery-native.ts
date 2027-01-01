@@ -52,7 +52,7 @@ export async function readNativeOperation(
       ...options,
       query: { limit: 20, ...(cursor === undefined ? {} : { cursor }) },
     });
-    if (page.error || !page.data) return { state: failure(page.status) };
+    if (page.error || !page.data || !boundedPage(page.data)) return { state: failure(page.status) };
     return { state: 'ready', operation: result.data.operation, page: page.data };
   } catch {
     return { state: 'unavailable' };

@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers.ts';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
@@ -237,13 +238,18 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
       pending.resolve(response(4096));
     });
     expect(observed.page.state).toBe('loaded');
-    await act(async () => observed.acknowledge());
-    expect(observed.page.state).toBe('stale');
-    expect(calls).toBe(1);
-    pending = deferred<ShelfSummaryCurrentRead>();
-    await act(async () => {
-      void observed.retry();
-    });
+    const updates = controlledReadTimers(200);
+    try {
+      await act(async () => observed.acknowledge());
+      await act(async () => observed.acknowledge());
+      expect(observed.page.state).toBe('stale');
+      expect(calls).toBe(1);
+      pending = deferred<ShelfSummaryCurrentRead>();
+      expect(updates.timers.size).toBe(1);
+      await updates.fireNext();
+    } finally {
+      updates.restore();
+    }
     expect(calls).toBe(2);
     const stale = pending;
     pending = deferred<ShelfSummaryCurrentRead>();
@@ -253,7 +259,7 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
     await act(async () => {
       stale.resolve(response(17));
     });
-    expect(observed.page.state).toBe('preparing');
+    expect(observed.page.state).toBe('loading');
     retired = true;
     await act(async () => {
       pending.resolve(response(9999));

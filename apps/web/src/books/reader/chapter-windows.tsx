@@ -2,7 +2,7 @@ import type { ChapterSearchPage, ChapterPreparing } from '@rezics/client/chapter
 import { Button } from '@rezics/ui/shadcn/button';
 import { hashKey, useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { SearchProgress } from '../../search/search-window';
+import { SearchProgress } from '../../search/search-window/progress';
 import { m } from '../../paraglide/messages.js';
 
 type Choice = ChapterSearchPage['labels'][number];

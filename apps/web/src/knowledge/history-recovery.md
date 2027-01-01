@@ -338,14 +338,15 @@ reopen editing. A former unresolved command remains unknown for its original doc
 the replacement; exact retries are retained only within the same live visit. Focused controller fixtures cover late
 completion, replacement reads, current refresh and review/credential retirement; existing acceptance stays intact.
 
-Reload reads the same owner metadata and recovers progress without submitting a command. The progress panel has an
-explicit refresh control; neither it nor the controller starts polling, performs background writes, traverses a
-subtree or starts another restore while progress exists. Acknowledged commands reread lifecycle once through the
-existing flow. Receipts never optimistically open the editor; failed refreshes keep it closed. The route does not
-provide a trash inventory.
+After an acknowledgement or reload, read the owner metadata at the same address. While it reports restoration,
+keep the latest counts visible and follow that read serially for up to 24 checks. Wait one second after the
+first observation and double each delay up to 15 seconds. Count only visible online time. Stop on a settled
+state, failed read, retired visit or exhausted budget. Offer a fresh check after exhaustion and a retry on
+read failure. Never replay a write or walk the subtree from the browser. A receipt alone cannot reopen the editor.
 
-Trashed and restoring documents render metadata and their native restore deadline at the same private URL, without
-the title, body, history, transfer or publication controls. Expired windows disable new restore reviews; a late
+Trashed and restoring documents omit the title, body, history, transfer and publication controls. Before
+restoration show the native deadline. During restoration show the work remaining without the former trash
+instructions or a second acknowledgement. Expired windows disable new restore reviews; a late
 request can still receive the native not-found response. Exact retries remain possible after local expiry because
 only native authorization and retention determine whether an earlier receipt can be recovered. Restore never
 implies a publication selection. After a fresh active lifecycle read, the existing editor reads the private head
@@ -354,8 +355,7 @@ reads the new private head. Returning to the notebook rereads its outline with t
 
 Unsaved edits and other pending authoring operations prevent lifecycle review. Confirmation locks editing and
 other mutations. Document actions stay open through confirmation and unresolved commands so the writer can
-cancel a review or retry the exact request. During subtree recovery the restore receipt can still name the action,
-but only refresh is available. Pending or uncertain lifecycle commands join the existing departure protection.
+cancel a review or retry the exact request. Pending or uncertain lifecycle commands join the existing departure protection.
 Cancelling an unsubmitted review keeps the draft. Refresh cannot interrupt a reviewed or unresolved command.
 
 ## Check recovery

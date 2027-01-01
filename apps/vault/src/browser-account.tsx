@@ -3,7 +3,7 @@ import type { State } from '@rezics/vault';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { accountIssuer, browserClient, readBrowserAccount } from './browser';
-import { Failure } from './ui';
+import { Failure, observeLifecycle } from './ui';
 
 /** The bundled browser owns this account screen. Leave the unlocked Vault tab in place. */
 export function PausedBrowserAccount({ state, disabled = false }: { state: State; disabled?: boolean }) {
@@ -29,19 +29,40 @@ export function BrowserAccount({ next }: { next: () => void }) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const check = () => refresh((value) => value + 1);
-    window.addEventListener('focus', check, { signal });
-    setFailed(false);
-    setAccount(undefined);
-    void readBrowserAccount(signal).then(
-      (id) => {
-        if (!signal.aborted) setAccount(id);
-      },
-      () => {
-        if (!signal.aborted) setFailed(true);
-      },
-    );
-    return () => controller.abort();
+    let frame = 0;
+    let request: AbortController | undefined;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      request?.abort();
+      request = undefined;
+    };
+    const check = () => {
+      stop();
+      if (document.hidden || document.documentElement.hasAttribute('data-vault-covered')) return;
+      frame = requestAnimationFrame(() => {
+        setAccount(undefined);
+        setFailed(navigator.onLine === false);
+        if (navigator.onLine === false) return;
+        request = new AbortController();
+        const current = request.signal;
+        void readBrowserAccount(current).then(
+          (id) => {
+            if (!current.aborted) setAccount(id);
+          },
+          () => {
+            if (!current.aborted) setFailed(true);
+          },
+        );
+      });
+    };
+    observeLifecycle(signal, stop, check);
+    window.addEventListener('online', check, { signal });
+    window.addEventListener('offline', check, { signal });
+    check();
+    return () => {
+      stop();
+      controller.abort();
+    };
   }, [revision]);
 
   return (
@@ -67,16 +88,20 @@ export function BrowserAccount({ next }: { next: () => void }) {
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() =>
-              window.open(accountIssuer + (account ? '/security' : '/login'), '_blank', 'noopener,noreferrer')
-            }
-          >
-            {account ? 'Manage account and sessions' : 'Sign in to REZICS'}
-          </Button>
-          <Button variant="outline" onClick={() => refresh((value) => value + 1)}>
-            Check again
-          </Button>
+          {account !== undefined && (
+            <Button
+              onClick={() =>
+                window.open(accountIssuer + (account ? '/security' : '/login'), '_blank', 'noopener,noreferrer')
+              }
+            >
+              {account ? 'Manage account and sessions' : 'Sign in to REZICS'}
+            </Button>
+          )}
+          {failed && (
+            <Button variant="outline" onClick={() => refresh((value) => value + 1)}>
+              Try again
+            </Button>
+          )}
         </div>
       </section>
       <section className="grid gap-3 border-t pt-5">

@@ -152,10 +152,15 @@ finds published openings with newer private edits. Check the outline release sep
 
 ## Pick up where you left off
 
-In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
-then **Resume editing here** to return to the passage you edited. If the outline changed,
+In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**
+to return to your last edit when that passage is still present. If the outline changed,
 reselect the placement in the table of contents before replacing it. Inside **Chapter
 drafts**, filter titles on this page or choose **Find in drafts** for saved text across pages.
+
+If the tab reloads mid-sentence, return to the same chapter. When the saved version still matches,
+[chapter recovery](../../../apps/web/src/studio/manuscript-workspace.md#recovery-and-private-access)
+puts eligible writing back automatically. **Save draft** keeps a version in your account.
+Manage local copies in **Settings → Privacy → Local drafts**.
 
 If a save is interrupted, keep the editor open. Copy your writing for safekeeping and choose
 **Retry the same operation**. If another session saved a different version, choose **Compare with

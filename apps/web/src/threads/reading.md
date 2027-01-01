@@ -17,7 +17,10 @@ Use one ordered Subject read for up to three opening Posts, including their own 
 Expand one branch through the existing composed reading page and reply composer. Keep guest admission,
 Realm choices, reader retirement and the unsent-writing decision with their existing owners. Re-read
 the range before replacing a changed branch. A published receipt links directly to the discussion while
-the ordered range catches up. Never derive a total from a page or a withheld count.
+the ordered range catches up. On the newest page, follow a missing confirmed opening with up to
+five visible reads. Keep the mounted branches intact. Stop on interaction, a new draft, a different
+range or reader, or a failed read. Only offer a refresh after failure or exhaustion. Never resend
+a comment or derive a total from a page or a withheld count.
 
 The composer inserts an ordinary labelled link to the current whole second on this timeline.
 Only a disclosed, matching moment on this work, place and timeline seeks in place and leaves the

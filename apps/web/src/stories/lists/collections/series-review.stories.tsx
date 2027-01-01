@@ -4,9 +4,7 @@ import { useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
 import { Value } from 'typebox/value';
 import accounts from '../../../kernel/recorded/accounts.json';
-import { planCopy } from '../../../library/reading-plan';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale } from '../../../paraglide/runtime.js';
 import type { Review as Reviewed, ReviewPort, Selection, Suggestion } from '../../../library/series-review/contract';
 import { SeriesReviewer } from '../../../library/series-review/view';
 import { PageStory, PatternStory } from '../../page';
@@ -161,7 +159,7 @@ export const RecoverReceipt: StoryObj = {
     await userEvent.click(canvas.getByRole('button', { name: (name) => name.startsWith(m.library_member_move_up()) }));
     await userEvent.click(canvas.getByRole('button', { name: m.series_review_add({ count: 2 }) }));
     await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_add_retry_action() }));
-    await userEvent.click(await canvas.findByRole('button', { name: planCopy[getLocale()].reviewRest }));
+    await expect(await canvas.findByRole('heading', { name: m.series_review_added() })).toBeVisible();
     await waitFor(() => expect(canvas.getAllByRole('checkbox')).toHaveLength(1));
     const remaining = canvas.getByRole('checkbox');
     await expect(remaining).not.toBeChecked();
@@ -176,11 +174,6 @@ export const ContinueOrder: StoryObj = {
     const choices = await canvas.findAllByRole('checkbox');
     await userEvent.click(choices[2]!);
     await userEvent.click(choices[0]!);
-    const next = () =>
-      canvas.findByRole('button', { name: (name) => name.startsWith(m.series_review_order_continue()) });
-    await userEvent.click(await next());
-    await expect(canvas.getByText(m.series_review_order_pending())).toBeVisible();
-    await userEvent.click(await next());
     await expect(await canvas.findByText(m.series_review_gap({ before: '2', after: '4' }))).toBeVisible();
     await expect(choices[2]!).toBeChecked();
     await expect(choices[0]!).toBeChecked();

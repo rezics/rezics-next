@@ -1,3 +1,4 @@
+import { BulkUpdatesVisible } from '../../bulk-updates';
 import { albumTracksChoice, matchesReadingType } from './collection-reading-view';
 import type { CollectionCapability } from '@rezics/definitions';
 import { printedChapterPosition } from '../../../books/reader/chapter-number';
@@ -45,11 +46,18 @@ import { completedBookPositions, type CollectionViewerProjection } from './colle
 
 /** Native disclosures keep command owners mounted, including drafts and uncertain original intents. */
 export function CollectionReadingTools({ actions }: { actions: ReactNode }) {
+  const [open, setOpen] = useState(false);
   if (!actions) return null;
   return (
     <div className="min-w-0 space-y-2 border-t border-border pt-3" data-collection-reading-tools>
-      <NativeDisclosure label={m.collection_reading_bulk_actions()} data-collection-reading-disclosure="actions">
-        <div className="min-w-0 space-y-4">{actions}</div>
+      <NativeDisclosure
+        label={m.collection_reading_bulk_actions()}
+        data-collection-reading-disclosure="actions"
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <BulkUpdatesVisible value={open}>
+          <div className="min-w-0 space-y-4">{actions}</div>
+        </BulkUpdatesVisible>
       </NativeDisclosure>
     </div>
   );

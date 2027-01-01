@@ -100,7 +100,10 @@ the full name on the link. Put the entry menu and selection in opposite bottom c
 On covers narrower than 88px, move selection to the top corner so the two 44px targets stay separate.
 Keep the primary link independent of both controls. On a phone the list leaves dates to the
 [shelf record](#inspect-a-shelf-record).
-The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
+The summary reads again when Entry-list admission arrives or its dispatch credentials change.
+After a saved state, removal or undo, immediately discard any earlier count response. Coalesce newly
+acknowledged bulk outcomes into one fresh count read after 200 visible online milliseconds.
+Keep a retry for an unavailable count or dependency. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
 **Browse** action alongside imports admitted for their registered preview operations. Browse opens the public

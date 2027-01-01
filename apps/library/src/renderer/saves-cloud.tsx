@@ -2,6 +2,7 @@ import { useGameText, type GameText } from './game-text';
 import { formatSize } from './file-size';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { StorageInventory } from './save-inventory';
 import { Identifier } from './identifier';
 import { editionNames } from './library/model/library-model';
 import { isVisualNovelSaveRoot, type Instance, type RestorePreview, type Snapshot } from '@rezics/launcher-contract';
@@ -10,7 +11,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   privateSaveKind,
   saveKindNames,
@@ -234,10 +235,11 @@ function Backups({
   const data = inventory.data;
   const [review, setReview] = useState<SaveReview>();
   const [status, setStatus] = useState('');
+  const [account, setAccount] = useState(false);
   const [imported, setImported] = useState<Snapshot>();
   const [preview, setPreview] = useState<RestorePreview & { fromReceipt?: boolean }>();
   const [recoveryId, setRecoveryId] = useState<string>();
-  const [world, setWorld] = useState<string | null>(null);
+  const [chosenWorld, setWorld] = useState<string | null>(null);
   const [limit, setLimit] = useState(10);
   const action = useAction();
   const disabled = action.pending || inventory.pending;
@@ -246,13 +248,26 @@ function Backups({
   const needsFolder = localGame && !data?.folder;
   const worlds = (data?.worlds ?? []).map((w) => ({ value: w.id, label: w.name }));
 
+  const world = chosenWorld ?? (worlds.length === 1 ? worlds[0]!.value : null);
+  useEffect(() => {
+    if (account || action.pending) return;
+    return api.onSaveHistoryChanged?.((changed) => {
+      if (changed === instanceId) inventory.reload();
+    });
+  }, [account, action.pending, api, instanceId, inventory.reload]);
+
   function begin(kind: SaveAction, id: string) {
     if (!data) return;
     void action.run(async () => {
       setStatus('');
       setPreview(undefined);
       setRecoveryId(undefined);
-      setReview(await api.previewCloudSave(instanceId, data.profileId, kind, id));
+      try {
+        setReview(await api.previewCloudSave(instanceId, data.profileId, kind, id));
+      } catch (error) {
+        inventory.reload();
+        throw error;
+      }
     });
   }
 
@@ -290,6 +305,22 @@ function Backups({
     refresh();
   }
 
+  const all = (
+    <Button variant="outline" className="justify-self-start" disabled={disabled} onClick={() => setAccount(true)}>
+      All account backups
+    </Button>
+  );
+  if (account)
+    return (
+      <StorageInventory
+        api={api}
+        back={() => {
+          setAccount(false);
+          setStatus('');
+          inventory.reload();
+        }}
+      />
+    );
   return (
     <>
       {stop && (
@@ -297,6 +328,7 @@ function Backups({
           {t('Use local saves only', '仅使用本地存档', '僅使用本機存檔')}
         </Button>
       )}
+      {inventory.error && !review && !preview && all}
       {inventory.pending && <Pending>Checking backups…</Pending>}
       <Failure error={inventory.error} retry={inventory.reload} />
       <Failure error={action.error} />
@@ -398,9 +430,7 @@ function Backups({
                 <SaveUsageLine usage={data} />
               </p>
             </div>
-            <Button variant="ghost" disabled={disabled} onClick={inventory.reload}>
-              Refresh
-            </Button>
+            {all}
           </div>
           {((data.quotaFiles !== null && data.usedFiles + data.reservedFiles >= data.quotaFiles) ||
             (data.quotaBytes !== null && data.chargedBytes + data.reservedBytes >= data.quotaBytes)) && (
@@ -409,9 +439,6 @@ function Backups({
                 ? 'All backup slots are occupied. '
                 : 'No space for new uploads. '}
               {data.reservedFiles > data.trashFiles && 'You can still resume a partial upload. '}
-              <a className="underline" href="#account-storage">
-                Review all backups
-              </a>
             </p>
           )}
           {localGame && (
@@ -514,7 +541,12 @@ function Backups({
           <h3>Local backups</h3>
           <div className="actions">
             {minecraft && (
-              <Select items={worlds} value={world} onValueChange={setWorld} disabled={disabled || !worlds.length}>
+              <Select
+                items={worlds}
+                value={world}
+                onValueChange={setWorld}
+                disabled={disabled || !worlds.length || (worlds.length === 1 && world === worlds[0]!.value)}
+              >
                 <SelectTrigger aria-label="World to back up">
                   <SelectValue placeholder={worlds.length ? 'Choose a world' : 'No worlds available'} />
                 </SelectTrigger>
@@ -593,15 +625,25 @@ function ManagedBackups(props: CloudProps & { instance: Instance }) {
   const [enabled, enable] = useState(false);
   const t = useGameText();
   const saves = props.instance.openSource?.saves;
+  const [account, setAccount] = useState(false);
+  if (account) return <StorageInventory api={props.api} back={() => setAccount(false)} />;
+  const all = (
+    <Button variant="outline" className="justify-self-start" onClick={() => setAccount(true)}>
+      All account backups
+    </Button>
+  );
   if (!saves?.portable)
     return (
-      <p>
-        {t(
-          'This release keeps saves on this computer. Open Save history to back up or restore.',
-          '此版本使用本地存档。打开存档历史以备份或恢复。',
-          '此版本使用本機存檔。開啟存檔歷史以備份或還原。',
-        )}
-      </p>
+      <>
+        <p>
+          {t(
+            'This release keeps saves on this computer. Open Save history to back up or restore.',
+            '此版本使用本地存档。打开存档历史以备份或恢复。',
+            '此版本使用本機存檔。開啟存檔歷史以備份或還原。',
+          )}
+        </p>
+        {all}
+      </>
     );
   return (
     <>
@@ -631,6 +673,7 @@ function ManagedBackups(props: CloudProps & { instance: Instance }) {
           <Button variant="outline" className="justify-self-start" onClick={() => enable(true)}>
             {t('Check private backups', '检查私有备份', '檢查私人備份')}
           </Button>
+          {all}
         </>
       )}
     </>
@@ -648,7 +691,7 @@ export function CloudPanel(props: CloudProps) {
       ) : instance && privateSaveKind(instance) ? (
         <Backups key={instance.id} {...props} instance={instance} />
       ) : (
-        <p>Select a linked imported game, visual novel or Minecraft installation to manage its private backups.</p>
+        <StorageInventory api={props.api} />
       )}
     </section>
   );

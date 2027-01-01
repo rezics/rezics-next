@@ -26,6 +26,7 @@ export function CollectionFilteredActions({
       <CollectionFilteredStatus page={page} address={address} ready={readReady} isCurrent={isCurrent} />
       <BulkFilteredAdd
         sourceTitle={page.title}
+        members={page.filteredMembers ?? page.members}
         source={source}
         address={address}
         disabled={!canTarget}
