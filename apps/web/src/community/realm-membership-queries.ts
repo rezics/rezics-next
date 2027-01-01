@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import type { FollowState } from '../library/follow-control';
 import { refreshFollowing } from '../library/mine-following-refresh';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
@@ -78,7 +79,7 @@ export type MembershipRefresh =
   | { kind: 'settled' | 'denied'; viewer: RealmViewer }
   | { kind: 'pending' | 'unavailable' | 'cancelled' };
 
-const refreshDelays = [0, 500, 1500, 3000] as const;
+export const membershipDelays = [0, 500, 1500, 3000] as const;
 
 /** Membership publication can be visible before its workflow finishes the carrying Space follow. */
 export async function refreshJoinedRealmFollow(
@@ -86,15 +87,20 @@ export async function refreshJoinedRealmFollow(
   subject: string,
   realmId: string,
   isCurrent: () => boolean,
+  signal: AbortSignal,
 ) {
   const query = { queryKey: ['follow-state', subject, realmId], type: 'active' } as const;
-  for (const delay of refreshDelays) {
-    if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
-    if (!isCurrent()) return;
+  for (const delay of membershipDelays) {
+    try {
+      await nextVisibleRead(signal, delay);
+    } catch {
+      return;
+    }
+    if (signal.aborted || !isCurrent()) return;
     const edges = client.getQueriesData<FollowState>(query);
     if (!edges.length || edges.every(([, edge]) => edge?.state === 'ready' && edge.following)) return;
     await client.refetchQueries(query, { cancelRefetch: false });
-    if (!isCurrent()) return;
+    if (signal.aborted || !isCurrent()) return;
     if (client.getQueriesData<FollowState>(query).some(([, edge]) => edge?.state === 'ready' && edge.following)) {
       refreshFollowing(client, subject, false);
       return;
@@ -108,26 +114,29 @@ export async function refreshRealmMembership(
   target: 'member' | 'none' | undefined,
   options: { signal?: AbortSignal; pause?: (ms: number) => Promise<void>; guard?: () => boolean } = {},
 ): Promise<MembershipRefresh> {
-  let last: 'pending' | 'unavailable' = 'pending';
-  const pause = options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const signal = options.signal ?? new AbortController().signal;
   const current = () => !options.signal?.aborted && (options.guard?.() ?? true);
-  for (const delay of refreshDelays) {
+  for (const delay of membershipDelays) {
     if (!current()) return { kind: 'cancelled' };
-    if (delay) await pause(delay);
+    try {
+      if (!options.pause) await nextVisibleRead(signal, delay);
+      else if (delay) await options.pause(delay);
+    } catch {
+      return { kind: 'cancelled' };
+    }
     if (!current()) return { kind: 'cancelled' };
     try {
       if (!current()) return { kind: 'cancelled' };
       const viewer = await read();
       if (!current()) return { kind: 'cancelled' };
-      if (!viewer) last = 'unavailable';
+      if (!viewer) return { kind: 'unavailable' };
       else if (viewer.state === 'banned') return { kind: 'denied', viewer };
       else if (viewer.state !== 'pending' && (target === undefined || viewer.state === target))
         return { kind: 'settled', viewer };
-      else last = 'pending';
     } catch {
       if (!current()) return { kind: 'cancelled' };
-      last = 'unavailable';
+      return { kind: 'unavailable' };
     }
   }
-  return { kind: last };
+  return { kind: 'pending' };
 }
