@@ -15,6 +15,13 @@ the original input and submit it to `install-open-source-release`. Start the ret
 with `start-game` on the running host. If `launch-report` calls for repair, run
 `repair-open-source-game <instance-id>` to restore that installation's pinned build.
 
+Run `installed-game-releases` with the installed `instanceId` and optional `cursor` to browse other builds.
+The first page also returns a suggestion when one fits the host and selected rollout. Read its notes
+before switching versions. A paused or partial rollout can point back to a previous build with its own
+save and mod requirements. Use `set-game-update-channel` with `instanceId` and `channel` to select
+`stable`, `preview`, `test` or `pinned`. Pinning turns off suggestions. A channel change never installs
+a new version. Resuming a ZIP requires both the reviewed archive and the matching index identity.
+
 ### Optional game diagnostics
 
 Desktop build reporting starts off. To participate for one signed-in account, set

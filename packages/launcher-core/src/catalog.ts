@@ -220,15 +220,17 @@ export class Catalog {
 
   async channel(id: string, channel: GameChannel, signal: AbortSignal) {
     const url = this.packageUrl(id, '/channels/' + v.parse(v.picklist(gameChannels), channel));
+    const notes = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
     return v.parse(
       v.object({
         packageId: v.literal(id),
         releaseId,
         channel: v.literal(channel),
         previousReleaseId: v.exactOptional(releaseId),
+        previousCompatibilityNotes: v.exactOptional(notes),
         rollout: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
         paused: v.boolean(),
-        compatibilityNotes: v.pipe(v.string(), v.maxLength(4096)),
+        compatibilityNotes: notes,
       }),
       await getJson(this.fetcher, url, signal),
     );

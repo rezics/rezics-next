@@ -18,7 +18,9 @@ export const voyage: OpenSourceDownload = {
 
 export function voyageReview(bytes: number, saved = voyage): OpenSourceReleaseReview {
   const { packageId, releaseId, title, version } = saved;
-  const artifact = { ...saved.artifact, url: 'https://downloads.example.org/voyage.exe' };
+  const { payload, ...build } = saved.artifact;
+  const url = 'https://downloads.example.org/voyage' + (payload ? '.zip' : '.exe');
+  const artifact = { ...build, url, ...(payload && { payload: { ...payload, url: url + '.index' } }) };
   return {
     package: { id: packageId, title, publisher: 'Tidewater Studio', summary: '', kind: 'native-game' },
     release: {
