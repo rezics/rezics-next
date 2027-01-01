@@ -209,9 +209,19 @@ test('exact citations survive publication updates, close on withdrawal and reope
   expect(withheldCopy.value.document.provenance).toBeNull();
   expect(withheldCopy.value.document.sha256).toBe(copied.value.document.sha256);
   const exportCopy = (projection: string) =>
-    fixture.call('GET', '/v1/knowledge/documents/' + copy.documentId +
-      '/export?revisionId=' + copyHead.revisionId + '&expectedPublicationId=' + copied.value.document.publicationId +
-      '&expectedProjectionSha256=' + projection, undefined, { anonymous: true });
+    fixture.call(
+      'GET',
+      '/v1/knowledge/documents/' +
+        copy.documentId +
+        '/export?revisionId=' +
+        copyHead.revisionId +
+        '&expectedPublicationId=' +
+        copied.value.document.publicationId +
+        '&expectedProjectionSha256=' +
+        projection,
+      undefined,
+      { anonymous: true },
+    );
   expect((await exportCopy(copied.value.document.projectionSha256)).status).toBe(412);
   expect(await exportCopy(withheldCopy.value.document.projectionSha256)).toMatchObject({
     status: 200,

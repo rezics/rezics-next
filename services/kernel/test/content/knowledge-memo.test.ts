@@ -91,7 +91,9 @@ test('one untitled line survives a lost acknowledgement and a tied capture time 
   expect(first.status, JSON.stringify(first.value)).toBe(200);
   expect(retry).toEqual(first);
   expect(await check()).toEqual(first);
-  expect((await call('POST', base + '?receiptOnly=true', { body: fromPlainText('New edit') }, { key })).status).toBe(422);
+  expect((await call('POST', base + '?receiptOnly=true', { body: fromPlainText('New edit') }, { key })).status).toBe(
+    422,
+  );
   const created = first.value;
   expect(Object.keys(created).sort()).toEqual(['memoId', 'revisionId', 'versionId']);
   expect((await call('POST', base, { body: fromPlainText('Different') }, { key })).status).toBe(422);
@@ -453,7 +455,10 @@ test('a named correction can be removed without changing its target, but lost ac
   const sourcePath = `${base}/${source.memoId}`;
   const linked = await command(
     sourcePath,
-    { expectedVersionId: source.versionId, relation: { add: target.memoId, expectedTargetVersionId: target.versionId } },
+    {
+      expectedVersionId: source.versionId,
+      relation: { add: target.memoId, expectedTargetVersionId: target.versionId },
+    },
     200,
     'PUT',
   );

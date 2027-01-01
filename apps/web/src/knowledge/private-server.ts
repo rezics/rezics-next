@@ -785,7 +785,10 @@ export const readNotebookBodies = createServerFn({ method: 'POST' })
         .knowledge.notebooks({ notebookId: data.notebookId })
         .documents.$search.post(
           { q: data.q, ...(data.cursor ? { cursor: data.cursor } : {}) },
-          { headers: { authorization: identity.authorization }, fetch: { ...notebookFetch, signal: getRequest().signal } },
+          {
+            headers: { authorization: identity.authorization },
+            fetch: { ...notebookFetch, signal: getRequest().signal },
+          },
         );
       return admitBodyPage(result.status, result.error ? null : result.data, data.notebookId, data);
     } catch {

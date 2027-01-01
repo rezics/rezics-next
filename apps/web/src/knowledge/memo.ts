@@ -585,7 +585,10 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   return { state: 'detail', detail: { ...ids, ...capture, savedAt, body, links, pinned, tags: labels } };
 }
 
-export async function writeMemo(client: KernelClient, { change, binding, receiptOnly }: MemoIntent): Promise<MemoOutcome> {
+export async function writeMemo(
+  client: KernelClient,
+  { change, binding, receiptOnly }: MemoIntent,
+): Promise<MemoOutcome> {
   const memos = client.accounts({ accountId: binding.viewer }).knowledge.memos;
   const options = { headers: { 'idempotency-key': JSON.stringify(binding.idempotencyKey) }, fetch };
   function send() {

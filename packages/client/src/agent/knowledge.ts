@@ -1,6 +1,12 @@
 import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
-import { knowledgeContent, prepareKnowledgeContent, revisionContent, sha256, unpackKnowledge } from './knowledge-document.ts';
+import {
+  knowledgeContent,
+  prepareKnowledgeContent,
+  revisionContent,
+  sha256,
+  unpackKnowledge,
+} from './knowledge-document.ts';
 import { lifecycleTools } from './knowledge-lifecycle.ts';
 import { memoTools } from './knowledge-memos.ts';
 import { outlineTools } from './knowledge-outline.ts';

@@ -94,10 +94,14 @@ export function transferTools(context: AgentContext) {
       'Return the public export of an exact publication after checking its identity and disclosed body. Use projectionSha256, sourceSha256 and sha256 from knowledge_get. Review again if the disclosed references or provenance change.',
       t.Object({ ...identity, publicationId: id, sourceSha256: sha256, projectionSha256: sha256 }, closed),
       async ({ documentId, revisionId, publicationId, sourceSha256, sha256, projectionSha256 }) => {
-        const response = await context.kernel().knowledge.documents({ id: documentId }).export.get({
-          query: { revisionId, expectedPublicationId: publicationId, expectedProjectionSha256: projectionSha256 },
-        });
-        if (response.status === 412) changed('The public disclosure changed. Read the publication again before exporting.');
+        const response = await context
+          .kernel()
+          .knowledge.documents({ id: documentId })
+          .export.get({
+            query: { revisionId, expectedPublicationId: publicationId, expectedProjectionSha256: projectionSha256 },
+          });
+        if (response.status === 412)
+          changed('The public disclosure changed. Read the publication again before exporting.');
         const value = result(response);
         if (
           !Value.Check(publicDocument, value) ||

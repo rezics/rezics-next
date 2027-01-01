@@ -61,7 +61,11 @@ function options({ authorization, signal }: ReadNextViewer) {
 /** The native selector identifies one private Collection, even after a rename or a duplicate title. */
 async function selectReadNext(client: KernelClient, viewer: ReadNextViewer, subjectId?: string) {
   const { accountId } = viewer;
-  if (!uuid.test(accountId) || viewer.authorization?.trim() === '' || (subjectId !== undefined && !uuid.test(subjectId)))
+  if (
+    !uuid.test(accountId) ||
+    viewer.authorization?.trim() === '' ||
+    (subjectId !== undefined && !uuid.test(subjectId))
+  )
     throw new ReadNextError(400);
   const result = await client.collections.get({
     query: {

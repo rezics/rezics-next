@@ -118,10 +118,7 @@ const nativeContent = t.Object(
   closed,
 );
 export const knowledgeContent = t.Union([markdownContent, nativeContent]);
-export const revisionContent = t.Union([
-  t.Object({ ...markdownContent.properties, blockIds }, closed),
-  nativeContent,
-]);
+export const revisionContent = t.Union([t.Object({ ...markdownContent.properties, blockIds }, closed), nativeContent]);
 
 /** The Markdown importer generates fresh block IDs. Replay of a command must send the same bytes. */
 function stableMarkdown(markdown: string, profile: 'text' | 'blocks', ids?: readonly string[]) {

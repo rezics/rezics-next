@@ -11,6 +11,7 @@ export function collectionDeletionReceipt(headers: Headers, member: boolean) {
     !Number.isInteger(revision) ||
     revision < 1 ||
     revision > 2_147_483_647
-  ) return;
+  )
+    return;
   return { deletionId, revision };
 }
