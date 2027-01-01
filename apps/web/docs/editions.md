@@ -17,8 +17,11 @@ empty success. The consumer-local adapter in `content-editions/creator-editions.
 The [native listing route](../../../services/kernel/src/content/edition-routes.ts) owns current admission and
 disclosure. A missing or refused listing cannot establish an empty inventory.
 
-One page activation, refresh or retry reads one native page. The shared page navigator numbers admitted
-positions and the offered continuation, including on sparse pages. It retains at most eight earlier addresses
+Creator inventory and post selection follow an empty page through up to three
+additional native reads. Each skipped address is replaced. An exact return
+to an edition stays at its original address. A repeated cursor, read failure
+or fourth window stops the search. The navigator numbers visible groups
+and the offered continuation. It retains at most eight earlier addresses
 within the same account, session and locale. A direct cursor has no known rank. Restart, refresh and retry
 remain available when applicable. The reader makes no refill, count, per-row, body or title enrichment reads.
 Unavailable continuations retain same-page retry and explicit first-page recovery. Restart drops only the cursor.

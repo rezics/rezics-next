@@ -1,5 +1,5 @@
 import { browserSessionOwner } from '../reader/lifetime';
-import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { useAdmittedWindow } from '../search/use-admitted-page-trail';
 import { VisitedPageNavigation, type PageActivation } from '../search/visited-page-navigation';
 import type { PageTrail, PageMove } from '../search/visited-pages';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
@@ -56,7 +56,7 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
     browserSessionOwner.getServerSnapshot,
   );
   const moving = useRouterState({ select: (state) => state.status === 'pending' });
-  const trail = useAdmittedPageTrail(
+  const { trail, pending, cycle } = useAdmittedWindow(
     JSON.stringify([owner.revision, session.subject, getLocale()]),
     cursor,
     page.kind === 'ready' ? page.next : null,
@@ -66,6 +66,12 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
         ? 'ready'
         : 'reset',
     'creator-editions',
+    !originToken && page.kind === 'ready' && !page.editions.length
+      ? (target) => {
+          if (moving || owner !== browserSessionOwner.getSnapshot()) return;
+          void router.navigate({ href: creatorEditionsContinuationHref(target), replace: true });
+        }
+      : undefined,
   );
   const [origin, setOrigin] = useState<CreatorEditionOriginResolution | null>(null);
   const [returnedEdition, setReturnedEdition] = useState<'checking' | 'present' | 'missing' | undefined>();
@@ -235,7 +241,13 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
           {...(origin.kind === 'current' ? { editionId: origin.receipt.editionId } : {})}
         />
       ) : null}
-      <CreatorEditionsView page={page} cursor={cursor} trail={trail} busy={moving} onMove={moveInventory} />
+      <CreatorEditionsView
+        page={pending ? { kind: 'loading' } : cycle ? { kind: 'stale' } : page}
+        cursor={cursor}
+        trail={trail}
+        busy={moving}
+        onMove={moveInventory}
+      />
     </div>
   );
 }

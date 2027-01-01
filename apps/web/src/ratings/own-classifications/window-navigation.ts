@@ -1,3 +1,4 @@
+import type { SparseTurn } from '../../search/use-sparse-navigation';
 import { classificationAddressKey } from './inventory';
 import { classificationPair } from './selection';
 import type { ClassificationFrontier } from './types';
@@ -6,12 +7,16 @@ import type { ClassificationFrontier } from './types';
 export class ClassificationWindows {
   path: (string | null)[] = [];
   private firstPage: number | null = null;
+  sparse: SparseTurn = {};
+  private replacing = false;
   selected: string | null = null;
   staged: ClassificationFrontier | null = null;
   focus = false;
 
   retire() {
     this.path = [];
+    this.sparse = {};
+    this.replacing = false;
     this.firstPage = null;
     this.selected = null;
     this.staged = null;
@@ -31,7 +36,9 @@ export class ClassificationWindows {
     return index > 0 ? { cursor: this.path[index - 1]! } : null;
   }
 
-  stage(target: ClassificationFrontier, keyboard: boolean) {
+  stage(target: ClassificationFrontier, keyboard: boolean, replacing = false) {
+    this.replacing = replacing;
+    if (!replacing) this.sparse = {};
     this.staged = target;
     this.focus = keyboard;
   }
@@ -53,6 +60,8 @@ export class ClassificationWindows {
       this.firstPage = 1;
     } else if (index >= 0) {
       this.path = this.path.slice(0, index + 1);
+    } else if (this.replacing && this.staged && this.path.length) {
+      this.path = [...this.path.slice(0, -1), frontier.cursor];
     } else if (this.staged && this.path.length) {
       if (this.firstPage !== null && this.path.length === 9) this.firstPage++;
       this.path = [...this.path, frontier.cursor].slice(-9);
@@ -61,6 +70,7 @@ export class ClassificationWindows {
       this.firstPage = null;
     }
     this.staged = null;
+    this.replacing = false;
     this.focus = false;
     return focus;
   }

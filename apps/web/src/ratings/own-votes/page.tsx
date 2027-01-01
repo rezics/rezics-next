@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useSparseNavigation, type SparseTurn } from '../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { LockKeyhole } from 'lucide-react';
@@ -76,6 +78,7 @@ export function CurrentViewerOwnVotesPage({
   );
   const coordinates = useOwnVotesCoordinates(origin.coordinateAuthority, origin.cursor);
   const confirmMovement = useRef<OwnVotesDepartureControl | null>(null);
+  const sparseTurn = useMemo<SparseTurn>(() => ({}), [origin.coordinateAuthority]);
   const acceptRead = useCallback(
     (candidate: unknown) => {
       const pending = coordinates.pending;
@@ -145,6 +148,7 @@ export function CurrentViewerOwnVotesPage({
       try {
         await router.navigate({
           to: '/library/ratings',
+          replace: !!destination.replaceEmpty,
           search: {
             ...(audience ? { audience } : {}),
             ...(destination.cursor === null ? {} : { cursor: destination.cursor }),
@@ -227,6 +231,7 @@ export function CurrentViewerOwnVotesPage({
       onDeparturePair={returnVisit.inspect}
       {...(origin.isCurrent() ? { onNavigate: (destination: OwnVotesCoordinateMove) => void move(destination) } : {})}
       trail={coordinates.trail}
+      sparseTurn={sparseTurn}
       firstAvailable={cursor !== null || invalidAddress}
       confirmMovement={confirmMovement}
     />
@@ -259,6 +264,7 @@ export function OwnVotesWorkspace({
   returnIndex,
   onDeparturePair,
   onNavigate,
+  sparseTurn,
   trail = startTrail(cursor ?? undefined),
   firstAvailable = cursor !== null,
   confirmMovement,
@@ -285,6 +291,7 @@ export function OwnVotesWorkspace({
   onDeparturePair?: (pair: VotePair | null) => void;
   onNavigate?: (move: OwnVotesCoordinateMove) => void;
   trail?: PageTrail;
+  sparseTurn?: SparseTurn;
   firstAvailable?: boolean;
   confirmMovement?: OwnVotesDepartureRef | undefined;
 }) {
@@ -526,7 +533,7 @@ export function OwnVotesWorkspace({
         return;
       }
       if (result.kind === 'conflict' && !unresolved) {
-        // Keep the pair for an explicit read, never for replay of a refused clear.
+        // Keep the exact pair for observation. A new clear requires a fresh decision.
         setFeedback({ kind: 'conflict' });
         return;
       }
@@ -590,13 +597,18 @@ export function OwnVotesWorkspace({
           if (!unresolved) {
             removeAfterAcknowledgement(active, beforeRemoval, {
               kind: 'review-current',
+              refused: conflict,
               value: voteDisplayScale(activeEntry.question).value(result.units),
             });
             return;
           }
         } else replaceFromReadback(result, active);
         if (!unresolved) {
-          setFeedback({ kind: 'review-current', value: voteDisplayScale(activeEntry.question).value(result.units) });
+          setFeedback({
+            kind: 'review-current',
+            refused: conflict,
+            value: voteDisplayScale(activeEntry.question).value(result.units),
+          });
           clearIntent();
         } else {
           setFeedback({ ...feedback, reading: { kind: 'ready', units: result.units, audience: result.audience } });
@@ -605,7 +617,12 @@ export function OwnVotesWorkspace({
       }
       if (result.kind === 'missing' || result.kind === 'cleared') {
         if (unresolved) setFeedback({ ...feedback, reading: { kind: 'ready', units: null } });
-        else removeAfterAcknowledgement(active, beforeRemoval, conflict ? { kind: 'review-missing' } : undefined);
+        else
+          removeAfterAcknowledgement(
+            active,
+            beforeRemoval,
+            conflict ? { kind: 'review-missing', refused: true } : undefined,
+          );
         return;
       }
       failed();
@@ -615,6 +632,10 @@ export function OwnVotesWorkspace({
       failed();
     }
   }
+
+  useVisibleRead(intent, feedback?.kind === 'conflict' && !feedback.failed && !busy ? 75 : null, () => {
+    if (intent && intentRef.current === intent) void reviewOriginal();
+  });
 
   const removalMessage =
     !selectedPair && feedback?.kind === 'saved'
@@ -626,6 +647,25 @@ export function OwnVotesWorkspace({
           : feedback?.kind === 'review-missing'
             ? m.library_my_ratings_review_missing()
             : null;
+  const sparse = useSparseNavigation({
+    turn: sparseTurn,
+    cursor,
+    next:
+      visibleState === 'ready' &&
+      visiblePage &&
+      !visiblePage.votes.length &&
+      !locked &&
+      !feedback &&
+      !returnOutcome &&
+      !returnPending &&
+      onNavigate
+        ? visiblePage.next
+        : null,
+    prior: trail.prior,
+    replace: (next) => {
+      if (presentationCurrent()) onNavigate?.({ kind: 'continue', cursor: next, replaceEmpty: true });
+    },
+  });
   const message = (() => {
     if (!indexedPageValid) return m.library_my_ratings_unavailable();
     switch (visibleState) {
@@ -747,7 +787,15 @@ export function OwnVotesWorkspace({
           ) : null}
           {visiblePage.votes.length === 0 ? (
             removalMessage ? null : (
-              <p role="status">{visiblePage.next ? m.library_my_ratings_sparse() : m.library_my_ratings_empty()}</p>
+              <p role="status">
+                {sparse.pending
+                  ? m.library_my_ratings_preparing()
+                  : sparse.cycle
+                    ? m.library_my_ratings_invalid_cursor()
+                    : visiblePage.next
+                      ? m.library_my_ratings_sparse()
+                      : m.library_my_ratings_empty()}
+              </p>
             )
           ) : (
             <OwnVotesInspection
@@ -802,6 +850,9 @@ export function OwnVotesWorkspace({
           )}
           {removalMessage ? (
             <p ref={removalStatus} role="status" tabIndex={-1}>
+              {(feedback?.kind === 'review-missing' || feedback?.kind === 'review-current') && feedback.refused && (
+                <>{m.rating_conflict_notice()} </>
+              )}
               {removalMessage}
             </p>
           ) : null}
@@ -810,10 +861,15 @@ export function OwnVotesWorkspace({
               {m.library_my_ratings_retry_page()}
             </Button>
           ) : null}
+          {sparse.cycle && cursor && trail.page === 1 && (
+            <Button variant="outline" onClick={() => onNavigate?.({ kind: 'first', cursor: null })}>
+              {m.library_my_ratings_first()}
+            </Button>
+          )}
           {trail.page !== null ? (
             <VisitedPageNavigation
               current={cursor ?? undefined}
-              offered={visiblePage.next}
+              offered={sparse.cycle || sparse.pending ? null : visiblePage.next}
               section={m.library_my_ratings_heading()}
               locale={locale}
               trail={trail}
@@ -853,7 +909,7 @@ export function OwnVotesWorkspace({
                   {m.library_my_ratings_previous()}
                 </Link>
               ) : null}
-              {visiblePage.next ? (
+              {visiblePage.next && !sparse.cycle && !sparse.pending ? (
                 <Link
                   className={windowLink}
                   to="/library/ratings"

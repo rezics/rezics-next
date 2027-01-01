@@ -1,3 +1,4 @@
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { type MouseEvent } from 'react';
@@ -26,13 +27,27 @@ export function EditionCandidateList({
   onChoose: (event: MouseEvent<HTMLButtonElement>, source: EditionSourceIdentity) => void;
 }) {
   const cursor = pages.at(-1)?.cursor ?? null;
-  const { data, isPending, isError, refetch } = useQuery({
+  const {
+    data: observed,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['edition-candidates', accountId, kind, cursor],
-    queryFn: () => read({ accountId, kind, cursor }),
+    queryFn: ({ signal }) =>
+      readSparseWindows({
+        cursor,
+        signal,
+        prior: pages.slice(0, -1).map(({ cursor }) => cursor),
+        read: (address) => read({ accountId, kind, cursor: address }).catch(() => null),
+        next: (value) => (value && !value.entries.length ? value.next : null),
+      }),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+  const visible = resolvedCursorPages(pages, observed?.cursor);
+  const data = observed?.reason === 'cycle' ? null : observed?.value;
   const next = data?.next;
   const labels = {
     review: m.board_directory_reviews(),
@@ -63,7 +78,11 @@ export function EditionCandidateList({
       ) : isError || !data ? (
         <div role="alert">
           <p>{m.edition_candidates_failed()}</p>
-          <Button type="button" variant="outline" onClick={() => void refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => (visible !== pages ? onMove({ kind, pages: visible }) : void refetch())}
+          >
             {m.edition_publication_retry()}
           </Button>
         </div>
@@ -101,7 +120,7 @@ export function EditionCandidateList({
       <VisitedPageNavigation
         section={labels[kind]}
         busy={isPending}
-        {...cursorPageNavigation(pages, next, (pages) => onMove({ kind, pages }))}
+        {...cursorPageNavigation(visible, next, (pages) => onMove({ kind, pages }))}
       />
     </div>
   );

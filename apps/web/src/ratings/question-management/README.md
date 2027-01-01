@@ -86,11 +86,15 @@ directory cursors bind the exact selected question. Caption coordinates belong t
 Inactive loader metadata is not cached, so an old loader source cannot be replayed before a fresh preparation.
 No previous page bodies are cached. Returning always uses the existing readers, including caption readmission.
 
-Each stream retains at most eight predecessor cursors, current and one staged target. At the admitted 4096 JavaScript
-code-unit cursor bound this is at most 40,960 code units per stream, 81,920 total (163,840 UTF-16 bytes excluding
-object overhead). Path work is O(8), independent of native population size. Presentation holds only the current
-20-question directory and 20-caption window, plus the existing exact selected inspection. There is no prefetch,
-refill, point-read enrichment, additional observer, browser storage or page archive.
+Each stream retains at most eight predecessor cursors, current and one staged
+target. An unselected directory or a deliberate directory move follows up to
+three empty addresses through the same route, replacing each skipped address.
+A deep link to a question keeps its selected inspection. History follows up
+to three empty continuations within the original caption read. One turn
+therefore checks at most four windows of 20 rows. No page bodies accumulate.
+At 4096 code units per cursor, ten positions plus three skipped addresses per
+stream cost at most 106,496 code units across both streams. The caption reader
+uses the shared bounded cursor check. A repeat restarts only on request.
 
 Directory movement uses the existing Router departure blocker. Caption movement requests the same OwnVotesDeparture
 decision locally; Stay changes neither coordinates, drafts nor selection. Leave is applied only after the original

@@ -1,8 +1,9 @@
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, cursorPageNavigation, firstCursorPage, startTrail } from '../search/visited-pages';
 import { useOperation } from '../session/reader';
 import { voteReferences, VoteReference } from './vote-references';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -40,6 +41,7 @@ function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
   const filter = audience === 'all' ? undefined : audience;
   const origin = useOwnVotesCurrentOrigin(null, cursor, false, false, 0, filter);
   const departure = useRef<OwnVotesDepartureControl | null>(null);
+  const sparseTurn = useMemo(() => ({}), [origin.coordinateAuthority]);
   if (position && position.owner !== origin.coordinateAuthority) {
     setPosition(undefined);
     return null;
@@ -55,6 +57,7 @@ function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
       page={origin.page}
       cursor={cursor}
       trail={trail}
+      sparseTurn={sparseTurn}
       locale={origin.locale}
       headingRef={null}
       isCurrent={origin.isCurrent}
@@ -66,12 +69,14 @@ function OwnerRecords({ audience }: Pick<RecordsProps, 'audience'>) {
         setPosition({
           owner: origin.coordinateAuthority,
           cursor: move.cursor,
-          trail: advanceTrail(
-            trail,
-            cursor ?? undefined,
-            move.cursor ?? undefined,
-            move.kind === 'continue' ? 'next' : move.kind,
-          ),
+          trail: move.replaceEmpty
+            ? trail
+            : advanceTrail(
+                trail,
+                cursor ?? undefined,
+                move.cursor ?? undefined,
+                move.kind === 'continue' ? 'next' : move.kind,
+              ),
         });
       }}
       execute={executeOwnVoteIntent}
@@ -110,20 +115,30 @@ function PublicRecords({ accountId }: { accountId: string }) {
   const cursor = pages.at(-1)?.cursor ?? null;
   const query = useQuery({
     queryKey: ['public-ratings', accountId, cursor, locale],
-    queryFn: ({ signal }) => readPublicRatings({ data: { accountId, cursor }, signal }),
+    queryFn: ({ signal }) =>
+      readSparseWindows({
+        cursor,
+        signal,
+        prior: pages.slice(0, -1).map(({ cursor }) => cursor),
+        read: (address, signal) =>
+          readPublicRatings({ data: { accountId, cursor: address }, signal }).catch(() => null),
+        next: (value) => (value && !value.votes.length ? value.next : null),
+      }),
     gcTime: 0,
     retry: false,
   });
-  const page = query.data;
+  const observation = query.data;
+  const visible = resolvedCursorPages(pages, observation?.cursor);
+  const page = observation?.reason === 'cycle' ? null : observation?.value;
   if (query.isPending) return <p role="status">{m.rating_public_loading()}</p>;
   if (!page || query.isError)
     return (
       <div className="space-y-2">
         <p role="alert">{m.rating_public_unavailable()}</p>
-        <Button variant="outline" onClick={() => void query.refetch()}>
+        <Button variant="outline" onClick={() => (visible !== pages ? setPages(visible) : void query.refetch())}>
           {m.library_my_ratings_retry_page()}
         </Button>
-        {cursor && (
+        {visible.at(-1)?.cursor && (
           <Button variant="outline" onClick={() => setPages(firstCursorPage())}>
             {m.library_my_ratings_first()}
           </Button>
@@ -172,7 +187,7 @@ function PublicRecords({ accountId }: { accountId: string }) {
         })}
       </ol>
       <VisitedPageNavigation
-        {...cursorPageNavigation(pages, page.next, setPages)}
+        {...cursorPageNavigation(visible, page.next, setPages)}
         section={m.library_record_ratings()}
         locale={locale}
       />

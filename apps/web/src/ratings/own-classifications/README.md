@@ -59,12 +59,15 @@ body, precondition and idempotency key until explicit retry or visit retirement.
 
 The shared command-intent owner supplies command keys. Explicit retry replays the same frozen intent; separate
 current readback cannot acknowledge that intent, including an absent or opposite current ballot. Malformed readback
-stays unavailable. Acknowledged, stale or denied commands require fresh exact page inspection before another edit.
+stays unavailable. Acknowledged or stale commands request one fresh read of the
+same page, carrying the original request and outcome into that reading when the
+same viewer, credential and pair remain admitted. If the row disappeared show
+only the outcome. A refusal keeps editing locked until fresh admission.
 Use the [shared ballot controls](../classification-ballot.tsx) for edits, discard and withdrawal confirmation.
 After dispatch, show the immutable request separately from the loaded assessment and any later check.
 A new check or retry clears the previous check. Unknown commands keep new edits locked. Changing the
-selected record or private visit destroys drafts and intent. Retain only the resolved outcome per exact
-pair until the page changes, so reopening an old snapshot still requires a fresh read before editing.
+selected record or private visit destroys drafts and intent. An old snapshot
+keeps its resolved outcome per pair and requires a fresh read before editing.
 
 Decision: inspection and its one existing editor follow the exact supplied occurrence in normal list flow; opening
 keeps focus and viewport on the same button, which changes from Review assessment to Close assessment.
@@ -99,9 +102,12 @@ but do not count as unsaved work, and confirmed Leave retires the current reader
 
 ## Cost
 
-- **Touches:** one prepared native page read per mounted admission, explicit next/retry or return; one deliberately
-  selected native command and a separately requested exact readback. The transport bounds response bytes before
-  public-client JSON materialization. No polling, per-row hydration, accumulation, sorting, searching or refill.
+- **Touches:** one prepared native page read per address. An unpinned empty window
+  automatically replaces its address up to three times, preserving the last
+  visible page for Back. A repeated continuation stops the turn. A deliberate
+  command has at most one automatic page observation. An uncertain command
+  keeps its separately requested exact check. The transport bounds response
+  bytes before public-client JSON materialization. No per-row hydration or accumulation.
 - **Bound:** native raw page 20 plus at most one selected promotion, cursor 4096 characters, at most one selected
   editor/intent and no retained page history. Native identity/type/property bounds are 256 characters, label 2000,
   release 128, href 128 and digests 64. The producer and source presentation cap serialized UTF-8 response bytes at

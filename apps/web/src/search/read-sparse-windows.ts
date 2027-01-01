@@ -1,5 +1,12 @@
 import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
-import { RECENT_CURSOR_LIMIT, rememberCursor, seenCursor, type CursorHistory } from './visited-pages';
+import {
+  RECENT_CURSOR_LIMIT,
+  rememberCursor,
+  seenCursor,
+  advanceCheckpoint,
+  type CursorHistory,
+  type CursorPage,
+} from './visited-pages';
 
 type Request<T> = {
   cursor: string | null;
@@ -50,4 +57,15 @@ export async function readSparseWindows<T>(request: Request<T>): Promise<Result<
     if (reads === limit) return { value, cursor, reads, reason: 'limit', history };
     cursor = offered;
   }
+}
+
+/** A skipped address replaces the requested page, keeping its previous visible group. */
+export function resolvedCursorPages(pages: CursorPage[], cursor: string | null | undefined): CursorPage[] {
+  const requested = pages.at(-1);
+  if (!cursor || requested?.cursor === cursor) return pages;
+  const page = requested?.cursor ? requested.page : 1;
+  return [
+    ...pages.slice(0, -1),
+    { cursor, ...(page === undefined ? {} : { page }), checkpoint: advanceCheckpoint(requested?.checkpoint, cursor) },
+  ];
 }

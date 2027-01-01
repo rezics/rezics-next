@@ -27,6 +27,8 @@ import {
   readQuestionManagementForViewer,
   readQuestionManagementHistory,
 } from './actions';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { QuestionManagementWindows, QuestionWindow } from './window-navigation';
 import { OwnVotesDeparture, type OwnVotesDepartureControl } from '../own-votes/departure';
 import {
@@ -1200,6 +1202,7 @@ export function QuestionManagementPage({
   navigate: (
     search: { selectedQuestionId?: string; cursor?: string },
     createdFocusEpoch?: number,
+    replaceEmpty?: boolean,
   ) => void | Promise<unknown>;
   onSelectQuestion: (questionId: string) => void;
   sessionObservation: BrowserObservationSnapshot;
@@ -1229,7 +1232,6 @@ export function QuestionManagementPage({
     localWindows.current = new QuestionManagementWindows(initial, sessionObservation, locale);
   }
   const windows = retainedWindows ?? localWindows.current!;
-  const historyCursor = windows.history.requested;
   const confirmMovement = useRef<OwnVotesDepartureControl | null>(null);
   const movementPending = useRef(false);
   const cancelDirectoryMovement = useRef<(() => void) | null>(null);
@@ -1709,6 +1711,33 @@ export function QuestionManagementPage({
   };
 
   const selectedHistoryId = address?.selectedQuestionId ?? null;
+  const sparse = useSparseNavigation({
+    turn: windows.directory.sparse,
+    cursor: address?.cursor ?? null,
+    prior: windows.directory.trail.prior,
+    next:
+      address &&
+      read?.state === 'ready' &&
+      !read.page.directory.ratingQuestions.length &&
+      (!selectedHistoryId || windows.directory.moved) &&
+      !dirty &&
+      !busy &&
+      !owner.draft &&
+      !navigationBusy &&
+      !requiresFreshInspection &&
+      !postAcknowledgementRead &&
+      !Object.keys(intents).length
+        ? read.page.directory.next
+        : null,
+    replace: (cursor) => {
+      if (!isVisitCurrent() || movementPending.current) return;
+      void navigate(
+        { ...(selectedHistoryId ? { selectedQuestionId: selectedHistoryId } : {}), cursor },
+        undefined,
+        true,
+      );
+    },
+  });
   useEffect(() => {
     const candidate = owner;
     const source = read;
@@ -1717,6 +1746,8 @@ export function QuestionManagementPage({
     candidate.controllers.add(controller);
     if (
       !selectedHistoryId ||
+      sparse.pending ||
+      sparse.cycle ||
       sessionCurrent !== true ||
       !source ||
       source.state !== 'ready' ||
@@ -1728,26 +1759,49 @@ export function QuestionManagementPage({
       candidate.controllers.delete(controller);
       return () => controller.abort();
     }
-    const cursor = historyCursor;
+    const cursor = windows.history.requested;
     setHistoryPending(true);
     setHistory((current) =>
       windows.history.target && current?.state === 'ready' && current.questionId === selectedHistoryId
         ? current
         : { state: 'loading', questionId: selectedHistoryId, cursor },
     );
-    void readQuestionManagementHistory({
-      data: { visit: initial, questionId: selectedHistoryId, cursor },
+    const current = () =>
+      !controller.signal.aborted && generation.current === historyGeneration && isVisitCurrent(candidate);
+    void readSparseWindows<QuestionManagementHistoryRead>({
+      cursor,
+      prior: windows.history.trail.prior,
       signal: controller.signal,
-    })
-      .then((result) => {
-        if (!controller.signal.aborted && generation.current === historyGeneration && isVisitCurrent(candidate)) {
-          setHistoryPending(false);
-          if (result.state === 'ready') windows.history.accept(result.cursor);
-          setHistory(result);
+      current,
+      read: async (address, signal) => {
+        try {
+          const result = await readQuestionManagementHistory({
+            data: { visit: initial, questionId: selectedHistoryId, cursor: address },
+            signal,
+          });
+          if (result.cursor === address && result.questionId === selectedHistoryId) return result;
+        } catch {
+          // Preserve the exact address that failed.
         }
+        return { state: 'unavailable', questionId: selectedHistoryId, cursor: address };
+      },
+      next: (result) => (result.state === 'ready' && !result.page.labels.length ? result.page.next : null),
+    })
+      .then(({ value, cursor: last, reason }) => {
+        if (!current()) return;
+        setHistoryPending(false);
+        if (reason === 'cycle') {
+          setHistory({ state: 'stale-cursor', questionId: selectedHistoryId, cursor: last });
+          return;
+        }
+        if (value.state === 'ready') {
+          if (!windows.history.accept(cursor)) return;
+          windows.history.current = last;
+        } else if (last !== cursor) windows.history.target = { cursor: last };
+        setHistory(value);
       })
       .catch(() => {
-        if (!controller.signal.aborted && generation.current === historyGeneration && isVisitCurrent(candidate)) {
+        if (current()) {
           setHistoryPending(false);
           setHistory({ state: 'unavailable', questionId: selectedHistoryId, cursor });
         }
@@ -1759,7 +1813,7 @@ export function QuestionManagementPage({
       controller.abort();
       candidate.controllers.delete(controller);
     };
-  }, [historyCursor, historyRetry, initial, locale, owner, read, selectedHistoryId, sessionCurrent]);
+  }, [historyRetry, initial, locale, owner, read, selectedHistoryId, sessionCurrent, sparse.pending, sparse.cycle]);
 
   const reportDirty = useCallback((value: boolean) => setDirty(value), []);
 
@@ -1785,14 +1839,19 @@ export function QuestionManagementPage({
   )
     return <QuestionManagementNotice realmId={initial.realmId} message={m.rw_governance_ratings_stale()} />;
   const keepDuringRequiredInspection = requiresFreshInspection && read?.state === 'ready';
-  if (sessionCurrent === null || (busy && !keepDuringRequiredInspection) || (initial.state === 'preparing' && !read))
+  if (
+    sparse.pending ||
+    sessionCurrent === null ||
+    (busy && !keepDuringRequiredInspection) ||
+    (initial.state === 'preparing' && !read)
+  )
     return (
       <QuestionManagementNotice realmId={initial.realmId} message={m.home_questions_loading()}>
         <GovernanceLoading />
       </QuestionManagementNotice>
     );
-  if (initial.state === 'unavailable' || !read || read.state !== 'ready') {
-    const staleCursor = read?.state === 'stale-cursor';
+  if (sparse.cycle || initial.state === 'unavailable' || !read || read.state !== 'ready') {
+    const staleCursor = sparse.cycle || read?.state === 'stale-cursor';
     const denied = read?.state === 'denied';
     return (
       <QuestionManagementNotice

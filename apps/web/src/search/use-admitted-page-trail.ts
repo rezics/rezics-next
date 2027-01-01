@@ -1,9 +1,17 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef } from 'react';
+import { useSparseNavigation, type SparseTurn } from './use-sparse-navigation';
 import { advanceTrail, startTrail, type PageTrail } from './visited-pages';
 
 type Cursor = string | undefined;
-type Page = { scope: string; cursor: Cursor; next: string | null; trail: PageTrail };
+type Page = {
+  scope: string;
+  cursor: Cursor;
+  next: string | null;
+  trail: PageTrail;
+  following: boolean;
+  turn: SparseTurn;
+};
 type Destination =
   | 'collection-publication'
   | 'creator-editions'
@@ -32,6 +40,18 @@ export function useAdmittedPageTrail(
   status: 'ready' | 'pending' | 'reset' = 'ready',
   destination?: Destination,
 ) {
+  return useAdmittedWindow(scope, cursor, next, status, destination).trail;
+}
+
+/** A route can replace an admitted empty address, preserving its visible page number. */
+export function useAdmittedWindow(
+  scope: string,
+  cursor: Cursor,
+  next: string | null,
+  status: 'ready' | 'pending' | 'reset',
+  destination: Destination | undefined,
+  replaceEmpty?: (cursor: string) => void,
+) {
   const router = useRouter({ warn: false });
   const accepted = useRef<Page | undefined>(undefined);
   const saved = destination && router ? routed.get(router)?.[destination] : accepted.current;
@@ -44,12 +64,23 @@ export function useAdmittedPageTrail(
         : prior.trail.prior.includes(cursor)
           ? advanceTrail(prior.trail, prior.cursor, cursor, 'previous')
           : prior.next === cursor
-            ? advanceTrail(prior.trail, prior.cursor, cursor, 'next')
+            ? prior.following
+              ? prior.trail
+              : advanceTrail(prior.trail, prior.cursor, cursor, 'next')
             : startTrail(cursor);
 
+  const turn: SparseTurn =
+    prior && (prior.cursor === cursor || (prior.following && prior.next === cursor)) ? prior.turn : {};
+  const sparse = useSparseNavigation({
+    turn,
+    cursor: cursor ?? null,
+    next: status === 'ready' && replaceEmpty ? next : null,
+    prior: trail.prior,
+    replace: (target) => replaceEmpty?.(target),
+  });
   useLayoutEffect(() => {
     if (status === 'pending') return;
-    const page = status === 'ready' ? { scope, cursor, next, trail } : undefined;
+    const page = status === 'ready' ? { scope, cursor, next, trail, turn, following: sparse.pending } : undefined;
     if (destination && router) {
       const paths: Partial<Record<Destination, Page>> = routed.get(router) ?? {};
       if (page) paths[destination] = page;
@@ -57,5 +88,5 @@ export function useAdmittedPageTrail(
       routed.set(router, paths);
     } else accepted.current = page;
   });
-  return trail;
+  return { trail, ...sparse };
 }

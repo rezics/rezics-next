@@ -1,3 +1,5 @@
+import { useSparseNavigation, type SparseTurn } from '../../search/use-sparse-navigation';
+import { ClassificationAnswer } from '../classification-ballot';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { ChevronDown } from 'lucide-react';
@@ -13,7 +15,7 @@ import { classificationAddressKey, classificationSearch, indexOwnClassifications
 import { classificationPair, OWN_CLASSIFICATIONS_PATH } from './selection';
 import type { ClassificationCommands, ClassificationReceipt } from './editor';
 import { ClassificationInspection, ClassificationAvailability, OwnState, classificationControl } from './inspection';
-import { classificationActionAllowed } from './intent';
+import { classificationActionAllowed, type ClassificationIntent } from './intent';
 import type { ClassificationFrontier, OwnClassificationsPage, OwnClassificationsState } from './types';
 
 const control = classificationControl;
@@ -29,6 +31,7 @@ export function OwnClassificationsWorkspace({
   onNext,
   previous,
   trail = startTrail(frontier.cursor ?? undefined),
+  sparseTurn,
   focusHeading = false,
   commands,
 }: {
@@ -38,10 +41,11 @@ export function OwnClassificationsWorkspace({
   locale: string;
   isCurrent: () => boolean;
   onRetry: (frontier: ClassificationFrontier) => Promise<unknown>;
-  onNext: (frontier: ClassificationFrontier, keyboard?: boolean) => void;
+  onNext: (frontier: ClassificationFrontier, keyboard?: boolean, replaceEmpty?: boolean) => void;
   previous?: { cursor: string | null } | null;
   trail?: PageTrail | undefined;
   focusHeading?: boolean;
+  sparseTurn?: SparseTurn | undefined;
   commands?: ClassificationCommands | undefined;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
@@ -102,12 +106,45 @@ export function OwnClassificationsWorkspace({
       admitted = null;
     }
   }
+  const [receipt, setReceipt] = useState<{
+    address: string;
+    locale: string;
+    viewer: string;
+    credential: string;
+    pair: string;
+    generation: number;
+    result: 'acknowledged' | 'stale';
+    request: ClassificationIntent['body'];
+  }>();
+  const observed =
+    receipt &&
+    receipt.address === address &&
+    receipt.locale === locale &&
+    receipt.generation !== generation &&
+    receipt.viewer === admitted?.viewer.accountId &&
+    receipt.credential === commands?.read.credential
+      ? receipt
+      : undefined;
+  useLayoutEffect(() => {
+    if (!receipt) return;
+    if (
+      !active ||
+      receipt.address !== address ||
+      receipt.locale !== locale ||
+      state === 'signed-out' ||
+      state === 'denied' ||
+      (admitted && (admitted.viewer.accountId !== receipt.viewer || commands?.read.credential !== receipt.credential))
+    )
+      setReceipt(undefined);
+  }, [receipt, active, address, locale, state, admitted, commands?.read.credential]);
   const selectedKey =
     selection?.generation === generation
       ? selection.key
-      : commands && frontier.selected
-        ? classificationPair(frontier.selected)
-        : null;
+      : observed && index?.has(observed.pair)
+        ? observed.pair
+        : commands && frontier.selected
+          ? classificationPair(frontier.selected)
+          : null;
   const available = admitted?.items.filter((row) => row.state === 'available') ?? [];
   const names = (row: (typeof available)[number]) => [
     row.subject.label ?? m.subject_value_unlabelled({}, options),
@@ -160,6 +197,7 @@ export function OwnClassificationsWorkspace({
     if (moving.current?.token === token) moving.current = null;
     if (!leave || !selectionCurrent()) return;
     cancelFocus();
+    setReceipt(undefined);
     select({ generation, key });
     if (key === null && returnOpener) {
       const version = focusVersion.current;
@@ -179,6 +217,7 @@ export function OwnClassificationsWorkspace({
     if (moving.current?.token === token) moving.current = null;
     if (!leave || !current()) return;
     // Each cursor is bound to the original promotion, including an unpinned visit.
+    setReceipt(undefined);
     commands?.retire?.();
     onNext({ cursor, selected: frontier.selected }, keyboard);
   }
@@ -187,6 +226,15 @@ export function OwnClassificationsWorkspace({
     const search = new URLSearchParams(classificationSearch(address));
     return search.size ? `${path}?${search}` : path;
   }
+  const sparse = useSparseNavigation({
+    turn: sparseTurn,
+    cursor: frontier.cursor,
+    next: admitted && !admitted.items.length && !frontier.selected && !observed ? admitted.next : null,
+    prior: trail.prior,
+    replace: (cursor) => {
+      if (current()) onNext({ ...frontier, cursor }, false, true);
+    },
+  });
   const feedback = () => {
     if (state === 'signed-out') return m.own_classifications_signed_out({}, options);
     if (state === 'denied') return m.own_classifications_denied({}, options);
@@ -231,6 +279,13 @@ export function OwnClassificationsWorkspace({
           <p role="status" className="text-sm leading-relaxed text-muted-foreground">
             {m.own_classifications_coverage({}, options)}
           </p>
+          {observed && !index?.has(observed.pair) && (
+            <p role="status">
+              {observed.result === 'acknowledged'
+                ? m.own_classifications_acknowledged({}, options)
+                : m.own_classifications_changed({}, options)}
+            </p>
+          )}
           {selected?.state === 'available' &&
             frontier.selected &&
             selectedKey === classificationPair(frontier.selected) &&
@@ -248,9 +303,13 @@ export function OwnClassificationsWorkspace({
             )}
           {admitted.items.length === 0 ? (
             <p role="status">
-              {admitted.next === null
-                ? m.own_classifications_empty({}, options)
-                : m.own_classifications_sparse({}, options)}
+              {sparse.pending
+                ? m.subject_classification_assessment_preparing({}, options)
+                : sparse.cycle
+                  ? m.own_classifications_stale({}, options)
+                  : admitted.next === null
+                    ? m.own_classifications_empty({}, options)
+                    : m.own_classifications_sparse({}, options)}
             </p>
           ) : null}
           <ol
@@ -306,7 +365,21 @@ export function OwnClassificationsWorkspace({
                         </>
                       )}
                     </h2>
-                    <OwnState row={row} locale={locale} snapshot={expanded || receipts.has(pair)} />
+                    {observed?.pair === pair && (
+                      <div className="space-y-1">
+                        <p role="status">
+                          {observed.result === 'acknowledged'
+                            ? m.own_classifications_acknowledged({}, options)
+                            : m.own_classifications_changed({}, options)}
+                        </p>
+                        <ClassificationAnswer kind="request" value={observed.request} locale={options.locale} />
+                      </div>
+                    )}
+                    <OwnState
+                      row={row}
+                      locale={locale}
+                      snapshot={observed?.pair !== pair && (expanded || receipts.has(pair))}
+                    />
                     <div className="text-sm text-muted-foreground empty:hidden">
                       <ClassificationAvailability row={row} locale={locale} />
                     </div>
@@ -343,7 +416,24 @@ export function OwnClassificationsWorkspace({
                       titleId={titleId}
                       row={row}
                       commands={commands}
-                      receipts={{ previous: receipts.get(pair), record: (kind) => receipts.set(pair, kind) }}
+                      receipts={{
+                        previous: receipts.get(pair),
+                        record: (result, request) => {
+                          receipts.set(pair, result);
+                          if (commands && (result === 'acknowledged' || result === 'stale')) {
+                            setReceipt({
+                              address,
+                              locale,
+                              viewer: commands.read.page.viewer.accountId,
+                              credential: commands.read.credential,
+                              pair,
+                              generation,
+                              result,
+                              request,
+                            });
+                          } else setReceipt(undefined);
+                        },
+                      }}
                       locale={locale}
                       isCurrent={selectionCurrent}
                       refresh={() => {
@@ -361,11 +451,16 @@ export function OwnClassificationsWorkspace({
             })}
           </ol>
           <div key={`navigation:${generation}`} className="flex flex-wrap items-center gap-2 empty:hidden">
+            {sparse.cycle && frontier.cursor && trail.page === 1 && (
+              <Button className={control} onClick={(event) => void move(null, event.detail === 0)}>
+                {m.library_collections_first_page({}, options)}
+              </Button>
+            )}
             {trail.page !== null ? (
               <VisitedPageNavigation
                 current={frontier.cursor ?? undefined}
                 trail={trail}
-                offered={admitted.next}
+                offered={sparse.pending || sparse.cycle ? null : admitted.next}
                 section={m.own_classifications_title({}, options)}
                 locale={locale}
                 onSelect={(cursor, _movement, _trigger, keyboard) => void move(cursor ?? null, keyboard)}
@@ -386,7 +481,7 @@ export function OwnClassificationsWorkspace({
                     {m.library_collections_first_page({}, options)}
                   </Button>
                 ) : null}
-                {admitted.next !== null ? (
+                {admitted.next !== null && !sparse.pending && !sparse.cycle ? (
                   <Button className={control} onClick={(event) => void move(admitted.next, event.detail === 0)}>
                     {m.own_classifications_next({}, options)}
                   </Button>

@@ -94,8 +94,9 @@ it from **Retired questions**. To remove a score, clear the answer. Zero counts 
 
 In **My ratings**, open **My questions · Only you**. Search by the start of the name
 and choose a question to see your scores from highest to lowest. Each page shows its
-own count. Keep going if a page is empty and offers **Next page**. After a merge, clearing
-an original answer leaves any answer on the destination intact.
+own count. The list checks up to four pages to find scores. If they’re all empty,
+**Next page** can continue the search. After a merge, clearing an original answer
+leaves any answer on the destination intact.
 
 Only you can see these questions and scores. They stay out of group averages and review
 quotes. The **Private** filter under **Shared questions** refers to a different choice,

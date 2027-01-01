@@ -294,7 +294,7 @@ function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
     };
   }
   if (mode === 'empty') return { viewer: { accountId: subjectId }, votes: [], next: null };
-  if (mode === 'sparse') return { viewer: { accountId: subjectId }, votes: [], next: 'sealed-continuation' };
+  if (mode === 'sparse' && !cursor) return { viewer: { accountId: subjectId }, votes: [], next: 'sealed-continuation' };
   if (mode === 'retired')
     return {
       viewer: { accountId: subjectId },
@@ -430,11 +430,15 @@ function StoryScreen() {
         trail={
           mode === 'previous'
             ? { page: null, prior: ['sealed-prior-cursor'] }
-            : cursor === null
+            : cursor === null || mode === 'sparse' || mode === 'dependency'
               ? { page: 1, prior: [] }
               : { page: 2, prior: [undefined] }
         }
-        {...((mode === 'separate' || mode === 'copy' || mode === 'copy-changed') && {
+        {...((mode === 'sparse' ||
+          mode === 'dependency' ||
+          mode === 'separate' ||
+          mode === 'copy' ||
+          mode === 'copy-changed') && {
           onNavigate: ({ cursor: next }: { cursor: string | null }) => {
             const response = copyPages?.[next ? 1 : 0] ?? fixture(mode, next);
             // A new admitted observation of the first window after a rename.
@@ -509,6 +513,18 @@ export default meta;
 type StoryType = StoryObj<typeof meta>;
 
 export const MyQuestions: StoryType = { render: () => <Story mode="personal" /> };
+export const SparseAnswers: StoryType = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Story mode="personal" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = m.rating_personal_title() + ' · ' + m.rating_personal_only();
+    await userEvent.click(await canvas.findByRole('link', { name }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Setting.*picture/ }));
+    await expect(await canvas.findByRole('link', { name: 'Snow Country' })).toBeVisible();
+    await expect(canvas.queryByText(m.library_my_ratings_sparse())).toBeNull();
+  },
+};
 export const EmbeddedMyQuestions: StoryType = { render: () => <Story mode="personal-embedded" /> };
 export const RecoverPrivateClear: StoryType = { render: () => <Story mode="personal-uncertain" /> };
 export const RecoverOriginalAfterMerge: StoryType = {
@@ -831,12 +847,21 @@ export const ClearAfterVisibilityChange: StoryType = {
     const canvas = await inspectFirst(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear() }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
-    await expect(dialog.getByText((text) => text.includes(m.library_visibility_private()))).toBeVisible();
+    await waitFor(() =>
+      expect(dialog.getByText((text) => text.includes(m.library_visibility_private()))).toBeVisible(),
+    );
     await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
-    await expect(await canvas.findByText(m.rating_conflict_notice())).toBeVisible();
-    const check = canvas.getByRole('button', { name: m.library_my_ratings_review_original() });
-    await waitFor(() => expect(check).toHaveFocus());
-    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
+    await expect(
+      await canvas.findByText(
+        m.library_my_ratings_review_current({ value: new Intl.NumberFormat(getLocale()).format(0) }),
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByText(m.rating_conflict_notice())).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: m.library_my_ratings_clear() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_review_original() })).toBeNull();
+    await expect(
+      within(canvas.getByText('Kokoro').closest('li')!).getByText(m.library_visibility_public()),
+    ).toBeVisible();
   },
 };
 
@@ -920,14 +945,7 @@ export const DependencyRecovery: StoryType = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.library_my_ratings_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_retry_page() }));
-    await expect(canvas.getByText(m.library_my_ratings_sparse())).toBeVisible();
-    await expect(
-      canvas.getByRole('link', {
-        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_my_ratings_heading()].join(
-          ' · ',
-        ),
-      }),
-    ).toBeVisible();
+    await expect(await canvas.findByText('Kokoro')).toBeVisible();
   },
 };
 export const ReturnRefreshing: StoryType = { render: () => <Story mode="return-refreshing" /> };
