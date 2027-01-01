@@ -1,3 +1,4 @@
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { currentShelfWorkContext } from '../shelf/shelf-work-context/context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,6 +21,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 const catalogueOperations = ['library_label.list'] as const;
 type Loaded = Extract<LabelShelfPageData, { state: 'loaded' }>;
 type Picked = ConsolidationPicked;
+type MoveBatch = { pause: AbortController; refresh?: [string, string] };
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationWorkspaceProps = {
   page: Loaded;
@@ -58,6 +60,10 @@ export function ConsolidationWorkspace({
   const [visit, setVisit] = useState<ConsolidationVisit | null>(null);
   const [outcome, setOutcome] = useState<VisitOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const batch = useRef<MoveBatch | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [pausing, setPausing] = useState(false);
   const [, render] = useState(0);
   const launcher = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -74,6 +80,7 @@ export function ConsolidationWorkspace({
   useEffect(() => {
     alive.current = true;
     const release = envelope.subscribeRetirement(() => {
+      batch.current?.pause.abort();
       visitRef.current?.retire();
       setPicked([]);
       setCataloguePage(null);
@@ -83,6 +90,7 @@ export function ConsolidationWorkspace({
     });
     return () => {
       alive.current = false;
+      batch.current?.pause.abort();
       sequence.current++;
       visitRef.current?.retire();
       release();
@@ -119,6 +127,7 @@ export function ConsolidationWorkspace({
     visitRef.current?.retire();
     visitRef.current = null;
     setVisit(null);
+    setChanged(false);
     setOutcome(null);
   };
   const reset = () => {
@@ -190,6 +199,7 @@ export function ConsolidationWorkspace({
     const previous = visitRef.current;
     if (previous && (!refresh || !previous.reviewNeedsRefresh)) return;
     previous?.retire();
+    setChanged(refresh);
     const next = new ConsolidationVisit(
       new ConsolidationReview(
         page.label.id,
@@ -198,12 +208,90 @@ export function ConsolidationWorkspace({
       ),
       envelope,
       transport,
-      (source, target) => latest.current.refreshAssignments(source, target),
+      (source, target) => {
+        // The full run already returns current item evidence. Refresh both shelves
+        // once when it finishes or stops instead of competing with every step.
+        if (batch.current) batch.current.refresh = [source, target];
+        else latest.current.refreshAssignments(source, target);
+      },
     );
     visitRef.current = next;
     setVisit(next);
     setOutcome(null);
     void perform(() => next.nextPage());
+  }
+  useVisibleRead(
+    open,
+    open && !busy && !visit && !query && !catalogueRequest && admission.allowed('library_label.list') ? 0 : null,
+    () => void loadTargets({ query: '' }),
+  );
+  const followReview =
+    visit && !visit.isRetired && !visit.confirmation && !visit.review.complete && outcome === 'accepted';
+  const refreshConflict = visit?.hasRetainedCommand && visit.reviewNeedsRefresh;
+  const refreshStep = visit?.stepNeedsRefresh && !visit.stepRefreshFailed;
+  useVisibleRead(
+    followReview ? visit?.review.reviewed : visit,
+    open && !busy && (followReview || refreshConflict || refreshStep) ? 0 : null,
+    () => {
+      if (!visit || !current() || visitRef.current !== visit) return;
+      if (refreshStep) {
+        if (envelope.capture('result')?.isCurrent()) {
+          setChanged(true);
+          void perform(() => visit.readResult());
+        }
+      } else if (refreshConflict) startReview(true);
+      else void perform(() => visit.nextPage());
+    },
+  );
+
+  async function moveAll(plan: ConsolidationVisit): Promise<VisitOutcome> {
+    const authority = envelope.capture('apply');
+    if (!authority?.isCurrent() || plan.hasRetainedCommand || batch.current) return 'unavailable';
+    const run: MoveBatch = { pause: new AbortController() };
+    batch.current = run;
+    setMoving(true);
+    setOutcome(null);
+    const signal = run.pause.signal;
+    try {
+      if (!plan.confirmation) {
+        const outcome = await plan.confirm();
+        if (outcome !== 'accepted') return outcome;
+        render((value) => value + 1);
+      }
+      const receipt = plan.confirmation;
+      const first = plan.nextItem;
+      if (!receipt || receipt.status !== 'active' || first === null || !plan.remainingRun) return 'accepted';
+      for (let item = first; item < receipt.itemCount; item++) {
+        try {
+          await nextVisibleRead(signal);
+        } catch (error) {
+          if (signal.aborted) break;
+          throw error;
+        }
+        if (
+          signal.aborted ||
+          !current() ||
+          !authority.isCurrent() ||
+          visitRef.current !== plan ||
+          plan.isRetired ||
+          plan.hasRetainedCommand ||
+          plan.nextItem !== item ||
+          Date.parse(receipt.expiresAt) <= Date.now()
+        )
+          break;
+        const outcome = await plan.apply();
+        if (outcome !== 'accepted' || !plan.movedExactly(first, item)) return outcome;
+        render((value) => value + 1);
+      }
+      return 'accepted';
+    } finally {
+      batch.current = null;
+      if (current() && !plan.isRetired) {
+        setMoving(false);
+        setPausing(false);
+        if (run.refresh) latest.current.refreshAssignments(...run.refresh);
+      }
+    }
   }
   const selected = (entry: LabelShelfEntry) =>
     picked.some(
@@ -355,6 +443,17 @@ export function ConsolidationWorkspace({
           visit={visit}
           outcome={outcome}
           busy={busy}
+          changed={changed}
+          moving={moving}
+          pausing={pausing}
+          onPause={() => {
+            batch.current?.pause.abort();
+            setPausing(true);
+          }}
+          onMoveAll={() => {
+            setChanged(false);
+            if (visit) void perform(() => moveAll(visit));
+          }}
           locale={locale}
           restoreToken={restore?.headers['x-csrf-token']}
           isCurrent={current}
@@ -366,6 +465,7 @@ export function ConsolidationWorkspace({
           onQueryChange={(value) => {
             sequence.current++;
             setQuery(value);
+            setCatalogueRequest(null);
             setCataloguePage(null);
           }}
           onSearch={() => void loadTargets({ query })}
@@ -386,9 +486,11 @@ export function ConsolidationWorkspace({
             if (visit) void perform(() => visit.nextPage());
           }}
           onConfirm={() => {
+            setChanged(false);
             if (visit) void perform(() => visit.confirm());
           }}
           onApply={() => {
+            setChanged(false);
             if (visit) void perform(() => visit.apply());
           }}
           onCancel={() => {

@@ -7,6 +7,7 @@ import { env } from 'cloudflare:workers';
 import type { KernelClient } from '@rezics/client';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
+import { prepareExpectedReader, matchesExpectedReader } from '../../session/expected-reader';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import {
   PERSONAL_SHELF_PAGE_LIMIT,
@@ -136,26 +137,23 @@ function validatePreparationKey(value: unknown, label: string): string {
   return value;
 }
 
-function validateTitlePreparationInput(input: unknown): { search: ShelfSearch; key: string } {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid title preparation');
-  const value = input as Record<string, unknown>;
-  const rawSearch = value.search;
-  if (!rawSearch || typeof rawSearch !== 'object' || Array.isArray(rawSearch))
-    throw new Error('Invalid title preparation address');
+function validatePreparationInput(input: unknown) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid shelf preparation');
+  const { search: rawSearch, viewer, locale, key } = input as Record<string, unknown>;
+  if (
+    !rawSearch ||
+    typeof rawSearch !== 'object' ||
+    Array.isArray(rawSearch) ||
+    typeof viewer !== 'string' ||
+    !viewer ||
+    typeof locale !== 'string' ||
+    !locale
+  )
+    throw new Error('Invalid shelf preparation address');
   const search = validateInput(rawSearch);
-  if (search.orderBy !== 'title') throw new Error('Invalid title preparation address');
-  return { search, key: validatePreparationKey(value.key, 'title preparation') };
-}
-
-function validateScorePreparationInput(input: unknown): { search: ShelfSearch; key: string } {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid score preparation');
-  const value = input as Record<string, unknown>;
-  const rawSearch = value.search;
-  if (!rawSearch || typeof rawSearch !== 'object' || Array.isArray(rawSearch))
-    throw new Error('Invalid score preparation address');
-  const search = validateInput(rawSearch);
-  if (search.orderBy !== 'personalScore') throw new Error('Invalid score preparation address');
-  return { search, key: validatePreparationKey(value.key, 'score preparation') };
+  if (search.orderBy !== 'title' && search.orderBy !== 'personalScore')
+    throw new Error('Invalid shelf preparation order');
+  return { search, viewer, locale, key: validatePreparationKey(key, 'shelf preparation') };
 }
 
 /** Each native reader prepares its own request. No WeakMap entry or asserted viewer is shared between readers. */
@@ -303,38 +301,23 @@ export const readShelfLabelReviewPage = createServerFn({ method: 'GET' })
     }
   });
 
-/** One explicit native title-preparation command, bound to its current address and viewer. */
-export const preparePersonalLibraryTitle = createServerFn({ method: 'POST' })
-  .validator(validateTitlePreparationInput)
+/** Bind every derivative preparation step to the initiating shelf before dispatch. */
+export const preparePersonalLibraryOrder = createServerFn({ method: 'POST' })
+  .validator(validatePreparationInput)
   .handler(async ({ data }) => {
-    const request = getRequest();
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale(request) ?? 'en';
-    const requested = personalLibraryAddress(data.search, locale);
-    if (await prepareSession(request, env as Partial<SessionEnv>)) throw new Error('Library session unavailable');
-    const authorization = viewerCredential(request);
-    const subject = sessionSubject(request);
-    if (!authorization || !subject) throw new Error('Library session unavailable');
-    const preparation = await prepareShelfTitleStep(kernelClient(locale), authorization, data.key);
-    const current = sessionSubject(request) === subject && viewerCredential(request) === authorization;
-    return { sessionSubject: current ? subject : null, requested, preparation };
-  });
-
-/** One explicit native score-preparation command, bound to its current address and viewer. */
-export const preparePersonalLibraryScore = createServerFn({ method: 'POST' })
-  .validator(validateScorePreparationInput)
-  .handler(async ({ data }) => {
     const request = getRequest();
-    setResponseHeader('cache-control', 'private, no-store');
     const locale = requestLocale(request) ?? 'en';
-    const requested = personalLibraryAddress(data.search, locale);
-    if (await prepareSession(request, env as Partial<SessionEnv>)) throw new Error('Library session unavailable');
-    const authorization = viewerCredential(request);
-    const subject = sessionSubject(request);
-    if (!authorization || !subject) throw new Error('Library session unavailable');
-    const preparation = await prepareShelfScoreStep(kernelClient(locale), authorization, data.key);
-    const current = sessionSubject(request) === subject && viewerCredential(request) === authorization;
-    return { sessionSubject: current ? subject : null, requested, preparation };
+    const expected = { expectedReader: data.viewer, expectedCredential: request.headers.get('x-csrf-token') ?? '' };
+    const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, expected);
+    if (!authorization || locale !== data.locale) throw new Error('Library session unavailable');
+    const prepare = data.search.orderBy === 'title' ? prepareShelfTitleStep : prepareShelfScoreStep;
+    const preparation = await prepare(kernelClient(locale), authorization, data.key);
+    return {
+      sessionSubject: matchesExpectedReader(request, expected) ? data.viewer : null,
+      requested: personalLibraryAddress(data.search, locale),
+      preparation,
+    };
   });
 
 /** Refresh only the existing bounded Continue source, with that reader's actual preparation. */

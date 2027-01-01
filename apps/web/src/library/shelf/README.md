@@ -324,12 +324,10 @@ the existing application defaults. Layouts use an exact absolute-IRI type scope 
 otherwise use `all`. Settings edits `all` and individual admitted types. Grid sizes map `small`/`medium`/`large` to the current `s`/`m`/`l`
 controls. `last_activity`, `added` and `finished` map to the currently admitted native Library date orders. Saved
 `title` is available in Settings in both directions and uses the native localized title order and its
-explicit bounded preparation step. An acknowledged
-step triggers the current native page read. If the page still needs preparation, the owner can start a new step
-or retry the page. Priority order is selectable for a visit but is not a saved preference.
+[bounded preparation](../../../../../docs/capabilities/library/visits.md#personal-shelf-ordering). Priority order is selectable for a visit but is not a saved preference.
 Saved `rating` maps losslessly to the `personalScore` address and direction for each state, including `all`, and is an
 offered Settings choice. Native preparation or Content currentness can still refuse a visit: preparation uses the
-bounded score-installation step; currentness keeps date-order recovery. Release-date and progress orders remain saved and
+same bounded sequence of score installation steps; currentness keeps date-order recovery. Release-date and progress orders remain saved and
 are described as unavailable. The table maps the
 currently supplied cover, title, type, status, active progress, added, finished and last-activity fields. Unsupported
 creator, rating and started columns remain in the native preference array and never appear as Library controls.

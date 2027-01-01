@@ -25,12 +25,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function prepareOwner(empty = false) {
+function prepareOwner(empty = false, ruleWindows = false) {
   setCollectionStoryMode(empty ? 'first-guide' : 'many', empty);
   setLibraryNavigationStoryState({
     builtins: empty ? 'none' : 'everything-liked',
     collectionCount: empty ? 0 : 2,
     directoryPages: !empty,
+    ruleWindows,
     pinCount: 0,
     previews: 'recorded',
   });
@@ -49,6 +50,46 @@ export const MyLists: Story = {
   ),
 };
 
+const filteredWindows = () => prepareOwner(false, true);
+export const FilteredWindows: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/collections/mine?layout=previews"
+      prepareFixture={filteredWindows}
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement);
+    await page.findAllByText('Le cinéma de la rive gauche');
+    const links = () => Array.from(canvasElement.querySelectorAll<HTMLAnchorElement>('[data-collection-pager] a'));
+    const link = async (cursor: string) => {
+      await waitFor(() => expect(links().some((row) => row.href.includes('cursor=' + cursor))).toBe(true));
+      return links().find((row) => row.href.includes('cursor=' + cursor))!;
+    };
+    await userEvent.click(await link('directory-40'));
+    const back = await link('directory-20');
+    await expect(links().some((row) => row.href.includes('cursor=directory-40'))).toBe(false);
+    await userEvent.click(back);
+    await page.findAllByText('Le cinéma de la rive gauche');
+  },
+};
+export const LimitedWindows: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/collections/mine?layout=previews&cursor=directory-80"
+      prepareFixture={filteredWindows}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.collection_lists_page_empty())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-collection-pager] a[href*="cursor=directory-160"]')).toBeVisible();
+  },
+};
 export const FirstList: Story = {
   render: () => (
     <PageStory visitor="Signed In" credentialMode="session" path="/collections/mine" prepareFixture={first} />

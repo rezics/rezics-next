@@ -28,6 +28,7 @@ export type LibraryNavigationStoryState = {
   collectionCount: number;
   likedVisit?: { accountId: string; subjectId: string };
   directoryPages?: boolean;
+  ruleWindows?: boolean;
   shelfCollections?: ReturnType<typeof mixedShelfCollections>;
   collectionTitles?: readonly string[];
   previews?: 'recorded' | 'pending' | 'unavailable';
@@ -270,7 +271,25 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
           return left === right ? a.id.localeCompare(b.id) : left < right ? -1 : 1;
         })
     : directory;
-  const all = [...dynamic, ...stored];
+  // In the private Lists fixture whole native account pages may contain only saved rules.
+  const rules = (start: number, count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...directoryHeaders[0]!,
+      id: reviewId(5400 + start + index),
+      title: 'Saved rule ' + (start + index),
+      membershipKind: 'dynamic' as const,
+    }));
+  const all =
+    state.ruleWindows && !needle
+      ? [
+          ...rules(0, 20),
+          ...stored.slice(0, 20),
+          ...rules(20, 20),
+          ...stored.slice(20, 40),
+          ...rules(40, 80),
+          ...stored.slice(40),
+        ]
+      : [...dynamic, ...stored];
   const offset = Number(params.get('cursor')?.match(/^directory-(\d+)$/)?.[1] ?? 0);
   const end = offset + limit;
   const collections = all.slice(offset, end).map((collection) => {

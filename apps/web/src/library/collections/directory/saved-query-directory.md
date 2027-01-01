@@ -95,8 +95,9 @@ native outcomes.
 | Inspect permitted public output | ordinary anonymous Collection route → `loadEditableCollectionPage`                        | same metadata/members GETs, without owner management or private rule reads                                          |
 | Delete and return               | `SavedQueryManagementController` → `captureCollectionDelete` → `deleteCollectionRecord`   | `collections({collectionId}).delete` with original revision/key, then admitted directory address                    |
 
-The directory never refills sparse pages. Its returned opaque frontier remains available even when no saved-query
-row occurs on that page. An operational failure retries the attempted address; only native stale-cursor rejection
+The shared Library directory never refills sparse pages. Its returned opaque frontier remains available
+even when no saved-query row occurs on that page. The [manual Lists filter](../../../../../../docs/capabilities/library/collections.md#lists-in-web)
+can follow a window with no displayable list. An operational failure retries the attempted address; only native stale-cursor rejection
 permits the existing first-page restart. `saved-query-publication-journey.test.tsx` pins the generated sparse directory
 read/retry; `saved-query-results.test.ts` pins default-route return admission through correction and deletion.
 Existing editor, management, publication and current-viewer tests retain their command and retirement assertions.

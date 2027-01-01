@@ -8,6 +8,7 @@ import * as start from '../.storybook/react-start';
 import type { ConsolidationTransport, ReviewPage, SelectedAssignment } from '../src/library/label-consolidation/client';
 import type { LabelShelfEntry } from '../src/library/shelf/label-shelf-read';
 
+const { awaitVisibleRead } = await import('./support/await-visible-read');
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library', width: 390, height: 844 });
 const restoreDomGlobals = installReactGlobals(window, {
@@ -214,10 +215,7 @@ test('the shelf recovers lost confirmation, refreshes a competing move and expos
       (box as unknown as HTMLElement).click();
     });
   await click(m.library_consolidation_open());
-  const form = window.document.querySelector('form')!;
-  await act(async () => {
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  });
+  await awaitVisibleRead(() => window.document.querySelectorAll('input[type="radio"]').length === 2);
   const radios = window.document.querySelectorAll('input[type="radio"]');
   expect(radios).toHaveLength(2);
   await act(async () => {
@@ -251,25 +249,23 @@ test('the shelf recovers lost confirmation, refreshes a competing move and expos
     'review',
     { targetLabelId: 'target', items: Array.from({ length: 5 }, (_, n) => selected(n)), limit: 4 },
   ]);
-  expect(
-    Array.from(window.document.querySelectorAll('button')).some(
-      (node) => node.textContent === m.library_consolidation_confirm(),
-    ),
-  ).toBe(false);
-  await click(m.library_consolidation_next_review());
-  await click(m.library_consolidation_confirm());
+  const move = m.library_consolidation_move_all({ count: 5 });
+  await awaitVisibleRead(() =>
+    Array.from(window.document.querySelectorAll('button')).some((node) => node.textContent === move),
+  );
+  expect(calls).toHaveLength(2);
+  await click(move);
   await click(m.library_entry_reading_close());
   expect(selectionActions()).toContain(m.library_consolidation_discard_review());
   expect(selectionActions()).not.toContain(m.library_selection_clear());
   await click(m.library_consolidation_open());
   await click(m.library_consolidation_replay());
   expect(calls[2]).toEqual(calls[3]);
-  await click(m.library_consolidation_apply());
-  expect(refreshes).toEqual([]);
+  expect(calls).toHaveLength(4);
+  await click(move);
+  await awaitVisibleRead(() => calls.length === 6);
   expect(calls[4]).toEqual(['apply', ['plan', 0, expect.any(String)]]);
-  expect(window.document.querySelector('footer')?.textContent).toContain(m.library_consolidation_step_changed());
   expect(window.document.querySelector('footer')?.textContent).not.toContain(m.library_consolidation_replay());
-  await click(m.library_consolidation_result());
   expect(calls[5]).toEqual(['result', 'plan']);
   expect(refreshes).toEqual([['source', 'target']]);
   const footer = window.document.querySelector('footer')!;

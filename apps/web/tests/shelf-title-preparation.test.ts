@@ -1,6 +1,6 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { ShelfTitlePreparationSteps } from '../src/library/shelf/shelf-title-preparation';
+import { ShelfOrderPreparationSteps } from '../src/library/shelf/shelf-order-preparation';
 import * as start from '../.storybook/react-start';
 
 mock.module('@tanstack/react-start', () => start);
@@ -9,8 +9,8 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
 const { prepareShelfTitleStep, prepareShelfScoreStep } = await import('../src/library/shelf/personal-library-server');
 
-test('title preparation retries the exact key and allocates the next key only for the next explicit step', async () => {
-  const steps = new ShelfTitlePreparationSteps();
+test('shelf preparation retries the exact key and advances only after a complete receipt', async () => {
+  const steps = new ShelfOrderPreparationSteps();
   const keys: string[] = [];
   let calls = 0;
   const prepare = async (key: string) => {

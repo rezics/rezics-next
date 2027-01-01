@@ -115,13 +115,19 @@ out of global search, saved rules and sign-in or account-switch destinations. Se
 
 The personal shelf reads one native FULL page of twenty entries. Priority and localized title orders use the native
 sort and opaque continuation. Web preserves the returned row order and never derives title keys from displayed labels.
-Title reads and preparation use the same native `Accept-Language` selection. Preparing title order exposes one explicit
-bounded preparation step and its progress. Query, language, current-viewer and relevant Entry changes retire the prior
+Title reads and preparation use the same native `Accept-Language` selection. Title and personal-score orders use the same
+[preparation controls](../../../apps/web/src/library/shelf/shelf-order-preparation.tsx). Query, language, current-viewer and relevant Entry changes retire the prior
 page under the existing address/current-viewer fence. Layout changes keep the same query. Unsupported saved sorts
 retain their existing recovery, while an explicit supported URL sort is preserved.
 
-The reader starts each title preparation step. A retry keeps the same idempotency key. Only the
-next deliberately started step gets a new key. [Priority](records.md#private-rich-personal-entries)
+The reader starts up to eight serial preparation steps at once. Each step covers up to 100 keys.
+Pause takes effect after the active step. Each new step needs a valid pending receipt from the last
+one, the same viewer, admission, language and address, a visible page and a network connection.
+Cleanup can prepare zero entries. The count covers the last step. At the limit the reader can continue.
+An unconfirmed step stops the sequence. Only a deliberate retry reuses its original key.
+Installation triggers a current shelf read. The receipt alone cannot establish current availability.
+
+[Priority](records.md#private-rich-personal-entries)
 shows the supplied rank beside each work only in priority order. Unranked stays last in either direction.
 
 ### Web personal-score availability
@@ -132,7 +138,7 @@ entry’s own units and the supplied `scoreQuestion`. Liked uses the separate
 or a local sort.
 
 A `503 dependency_unavailable` naming preparation offers the bounded `libraryShelfScorePreparation`
-step. An identity repair or ineligible voter standing instead offers date ordering. Keep empty,
+sequence. An identity repair or ineligible voter standing instead offers date ordering. Keep empty,
 final and expired-cursor outcomes distinct. Preserve the selected direction, state, Type, display
 and opaque cursor when retrying. A new predicate retires the old results. The sort menu follows the
 current address and returns focus only for the same viewer and the resulting visit.

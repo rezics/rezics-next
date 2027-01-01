@@ -1,5 +1,13 @@
 import { ListsStart, NewListLink } from '../collection-lists-start';
-import { collectionPosition, CollectionPageTrail, useCollectionPages, type PageLink } from './collection-page-trail';
+import { useSparseNavigation, type SparseTurn } from '../../../search/use-sparse-navigation';
+import {
+  shownDirectoryPages,
+  skipDirectoryPage,
+  collectionPosition,
+  CollectionPageTrail,
+  useCollectionPages,
+  type PageLink,
+} from './collection-page-trail';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
 import { useRegisterHeaderSearchPreset } from '../../../search/header-search/preset';
@@ -150,6 +158,7 @@ export function MineCollectionsCurrentViewer({
   const authorityKey = admittedAddress.addressError
     ? null
     : mineCollectionsWindowAuthority(origin, locale, address.title);
+  const sparseTurn = useMemo<SparseTurn>(() => ({}), [path, authorityKey, address.layout]);
   useLayoutEffect(() => {
     windows?.observe(authorityKey, address.cursor, address.layout, locationKey);
   }, [windows, authorityKey, address.cursor, address.layout, locationKey]);
@@ -185,6 +194,7 @@ export function MineCollectionsCurrentViewer({
       seed={lifetime.seed}
       {...(windows ? { windows } : {})}
       authorityKey={authorityKey}
+      sparseTurn={sparseTurn}
     />
   );
 }
@@ -229,6 +239,7 @@ function MineCollectionsViewerRead({
   seed,
   windows,
   authorityKey,
+  sparseTurn,
 }: {
   subject: string;
   address: MineCollectionsAddress;
@@ -242,6 +253,7 @@ function MineCollectionsViewerRead({
   seed: boolean;
   windows?: MineCollectionsWindowsVisit;
   authorityKey: string | null;
+  sparseTurn: SparseTurn;
 }) {
   // A retired admission/address cannot reuse a previous lifetime's private cache, including ABA returns.
   const [lifetime] = useState(() => crypto.randomUUID());
@@ -303,7 +315,6 @@ function MineCollectionsViewerRead({
       : { state: 'closed' as const };
   const current = useRef(false);
   current.current = !!accepted && pins.state === 'loaded';
-  const preparingWindow = !!accepted?.preparation && accepted.page.state === 'preparing';
   const admittedCollections =
     !!accepted &&
     collectionsAdmitted &&
@@ -313,22 +324,68 @@ function MineCollectionsViewerRead({
     origin.collectionsCurrent() &&
     accepted.page.signedIn &&
     (!accepted.page.state || accepted.page.state === 'loaded');
+  const path = useContext(DirectoryPath);
+  const router = useRouter();
+  const navigate = useNavigate();
+  const [stay, setStay] = useState(false);
+  const scope = JSON.stringify([path, authorityKey, address.layout]);
+  const shown = shownDirectoryPages(router, scope);
+  const movement = windows?.getSnapshot().movement;
+  const cursor = address.cursor ?? null;
+  // Library displays both kinds. My lists alone can have a window of only built-ins and saved rules.
+  const sparse = useSparseNavigation({
+    turn: sparseTurn,
+    cursor,
+    prior: shown,
+    next:
+      path === '/collections/mine' &&
+      windows &&
+      authorityKey &&
+      !stay &&
+      admittedCollections &&
+      accepted &&
+      !accepted.page.cursorReset &&
+      movement?.action !== 'previous' &&
+      !shown.includes(cursor) &&
+      !accepted.page.collections.some(manualList)
+        ? accepted.page.next
+        : null,
+    replace: (target) => {
+      if (!windows || !authorityKey || !origin.mounted() || !origin.isCurrent() || !origin.collectionsCurrent()) return;
+      if (
+        document.activeElement?.closest('input,textarea,[contenteditable=true],[role=dialog]') ||
+        !windows.skipEmpty(authorityKey, cursor, target)
+      ) {
+        setStay(true);
+        return;
+      }
+      skipDirectoryPage(router, scope, cursor, target);
+      void navigate({
+        to: path,
+        search: { layout: address.layout, ...(address.title ? { title: address.title } : {}), cursor: target },
+        replace: true,
+        resetScroll: false,
+      });
+    },
+  });
+  const preparingWindow = sparse.pending || (!!accepted?.preparation && accepted.page.state === 'preparing');
   useEffect(() => {
     if (!windows || !authorityKey || preparingWindow) return;
-    if (admittedCollections && accepted) {
+    if (admittedCollections && accepted && !sparse.cycle) {
       windows.accept(authorityKey, address.cursor ?? null, accepted.page.cursorReset === true);
       return;
     }
     if (
       origin.mounted() &&
       origin.collectionsCurrent() &&
-      (query.isError || (!!accepted && accepted.page.state !== 'loaded'))
+      (query.isError || sparse.cycle || (!!accepted && accepted.page.state !== 'loaded'))
     )
       windows.failMovement(authorityKey, address.cursor ?? null);
   }, [
     windows,
     authorityKey,
     preparingWindow,
+    sparse.cycle,
     admittedCollections,
     accepted,
     address.cursor,
@@ -344,14 +401,16 @@ function MineCollectionsViewerRead({
   return (
     <MineCollectionsPageView
       page={
-        accepted && collectionsAdmitted && origin.collectionsCurrent()
-          ? accepted.page
-          : {
-              signedIn: true,
-              state: !collectionsAdmitted ? 'denied' : query.isError || query.data ? 'unavailable' : 'preparing',
-              collections: [],
-              next: null,
-            }
+        sparse.pending || sparse.cycle
+          ? { signedIn: true, state: sparse.cycle ? 'unavailable' : 'preparing', collections: [], next: null }
+          : accepted && collectionsAdmitted && origin.collectionsCurrent()
+            ? accepted.page
+            : {
+                signedIn: true,
+                state: !collectionsAdmitted ? 'denied' : query.isError || query.data ? 'unavailable' : 'preparing',
+                collections: [],
+                next: null,
+              }
       }
       preparingWindow={preparingWindow}
       pins={pins}
@@ -379,6 +438,10 @@ function MineCollectionsViewerRead({
       {...(address.cursor ? { cursor: address.cursor } : {})}
     />
   );
+}
+
+function manualList(row: MineCollection) {
+  return !row.builtinKind && row.membershipKind !== 'dynamic';
 }
 
 function browseRecords(
@@ -565,9 +628,7 @@ export function MineCollectionsPageView({
       (collectionPosition(trail.positionRef.current) ?? collectionRegion.current)?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent, trail.positionRef]);
   // Native order and cursors belong to the whole account window. A sparse window can still continue.
-  const matches = lists
-    ? page.collections.filter((row) => !row.builtinKind && row.membershipKind !== 'dynamic')
-    : page.collections;
+  const matches = lists ? page.collections.filter(manualList) : page.collections;
   const navigationCollections = loaded ? (page.navigationCollections ?? matches) : [];
   const { collections, comparisons, pinLabels } = distinguishCollections(
     loaded ? browseRecords(matches, returnHref, viewerId) : [],
