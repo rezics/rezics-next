@@ -1,4 +1,5 @@
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -23,9 +24,14 @@ type State = {
   busy?: true;
   page?: SavedEditions;
   failure?: ReaderFailure['kind'];
-  erased?: boolean;
+  notice?: string;
 };
-type Deletion = { item: SavedEdition; key: string; error?: ReaderFailure['kind']; saving?: true };
+type Deletion = {
+  item: SavedEdition;
+  key: string;
+  stage?: 'deleting' | 'checking' | 'checkFailed' | 'retry' | 'refused';
+  delay?: number;
+};
 type Props = {
   locale: Locale;
   preview: boolean;
@@ -178,18 +184,18 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
   const operation = useRef<AbortController>(null);
 
   const load = useCallback(
-    async (position: Position, erased = false) => {
+    async (position: Position, notice?: string) => {
       if (!current()) return;
       operation.current?.abort();
       const controller = new AbortController();
       operation.current = controller;
-      set({ busy: true, position, erased });
+      set({ busy: true, position, notice });
       try {
         const page = await source.list(position.before, controller.signal);
-        if (current() && !controller.signal.aborted) set({ page, position, erased });
+        if (current() && !controller.signal.aborted) set({ page, position, notice });
       } catch (error) {
         if (current() && !controller.signal.aborted)
-          set({ position, failure: error instanceof ReaderFailure ? error.kind : 'unavailable', erased });
+          set({ position, failure: error instanceof ReaderFailure ? error.kind : 'unavailable', notice });
       }
     },
     [source, current],
@@ -215,33 +221,81 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
     section.current?.focus({ preventScroll: true });
     void load(to);
   }
-  async function remove() {
-    if (!deletion || deletion.saving || !current()) return;
+  function closeDeletion() {
+    operation.current?.abort();
+    confirm(undefined);
+  }
+  function refreshAfterDeletion(notice: string) {
+    closeDeletion();
+    trigger.current = null;
+    setManage(true);
+    void load(newest, notice);
+  }
+  function denied(error: unknown) {
+    if (!(error instanceof ReaderFailure && error.kind === 'denied')) return false;
+    closeDeletion();
+    trigger.current = null;
+    set({ position: newest, failure: 'denied' });
+    return true;
+  }
+  useVisibleRead(deletion, deletion?.stage === 'checking' ? (deletion.delay ?? 0) : null, () => void checkProgress());
+  async function checkProgress() {
+    if (!deletion || deletion.stage !== 'checking' || !current()) return;
     const { item, key } = deletion;
     const controller = new AbortController();
     operation.current = controller;
-    confirm({ item, key, saving: true });
+    try {
+      const status = await source.status(item, controller.signal);
+      if (!current() || controller.signal.aborted) return;
+      // An older replica cannot authorize retrying the original deletion.
+      if (
+        status.generation < item.generation ||
+        (status.generation === item.generation && status.revision < item.revision)
+      ) {
+        confirm({ item, key, stage: 'checkFailed' });
+        return;
+      }
+      if (status.generation === item.generation && status.revision === item.revision && status.writable) {
+        confirm({ item, key, stage: 'retry' });
+        return;
+      }
+      const result = !status.revision
+        ? copy.absent
+        : status.generation !== item.generation || status.revision !== item.revision
+          ? copy.changed
+          : story.readOnly;
+      refreshAfterDeletion(copy.uncertain + ' ' + result);
+    } catch (error) {
+      if (!current() || controller.signal.aborted || denied(error)) return;
+      confirm({ item, key, stage: 'checkFailed' });
+    }
+  }
+  async function remove() {
+    if (!deletion || (deletion.stage && deletion.stage !== 'retry') || !current()) return;
+    const { item, key } = deletion;
+    const controller = new AbortController();
+    operation.current = controller;
+    confirm({ item, key, stage: 'deleting' });
     try {
       await source.trash(item, key, controller.signal);
       if (!current() || controller.signal.aborted) return;
-      confirm(undefined);
-      trigger.current = null;
-      setManage(true);
-      void load(newest, true);
+      refreshAfterDeletion(copy.erased);
     } catch (error) {
-      if (!current() || controller.signal.aborted) return;
-      if (error instanceof ReaderFailure && error.kind === 'denied') {
-        confirm(undefined);
-        trigger.current = null;
-        set({ position: newest, failure: 'denied' });
-        return;
+      if (!current() || controller.signal.aborted || denied(error)) return;
+      if (error instanceof ReaderFailure) {
+        if (error.kind === 'conflict') return refreshAfterDeletion(copy.changed);
+        if (error.kind !== 'uncertain') {
+          confirm({ item, key, stage: 'refused' });
+          return;
+        }
       }
-      confirm({ item, key, error: error instanceof ReaderFailure ? error.kind : 'uncertain' });
+      const delay = error instanceof ReaderFailure && error.retryAfter ? Math.max(0, error.retryAfter - Date.now()) : 0;
+      confirm({ item, key, stage: 'checking', delay });
     }
   }
   if (preview && (failure === 'denied' || busy || page?.items.length === 0)) return null;
   // Only the initial empty section yields to active progress. A direct visit, retry or deletion needs a result.
-  if (!linked && !requested && !state.erased && page && !page.before && !page.items.length && !page.usedRecords)
+  if (!linked && !requested && !state.notice && page && !page.before && !page.items.length && !page.usedRecords)
     return null;
   const label = narrataPlayLabel(locale);
   const showManagement = !preview && (manage ?? (!!page && usage(page) >= 0.9));
@@ -310,7 +364,7 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
         )}
       </div>
       <div className="text-sm text-muted-foreground empty:hidden" role="status">
-        {state.erased && <p>{copy.erased}</p>}
+        {state.notice && <p>{state.notice}</p>}
         {busy && <p>{story.loading}</p>}
         {failure && <p>{failure === 'denied' ? story.denied : copy.unavailable}</p>}
         {page && !page.items.length && <p>{copy.empty}</p>}
@@ -401,7 +455,7 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
           closeLabel={m.library_entry_reading_close({}, { locale })}
           finalFocus={() => trigger.current ?? section.current ?? false}
           onOpenChange={(open) => {
-            if (!open && !deletion?.saving) confirm(undefined);
+            if (!open && deletion?.stage !== 'deleting') closeDeletion();
           }}
         >
           {deletion && (
@@ -431,9 +485,19 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
                   <ResourceIdentifier full label={copy.edition} value={deletion.item.releaseId} locale={locale} />
                 </div>
               </div>
-              {deletion.error && (
-                <p role="alert" className="text-destructive">
-                  {deletion.error === 'uncertain' ? copy.uncertain : story[deletion.error]}
+              {deletion.stage && (
+                <p role="status" className="text-sm">
+                  {deletion.stage === 'deleting'
+                    ? story.loading
+                    : deletion.stage === 'refused'
+                      ? copy.refused
+                      : copy.uncertain +
+                        ' ' +
+                        (deletion.stage === 'checking'
+                          ? story.loading
+                          : deletion.stage === 'retry'
+                            ? copy.stillSaved
+                            : copy.unavailable)}
                 </p>
               )}
               <div className="flex flex-wrap justify-end gap-2">
@@ -441,33 +505,32 @@ export function SavedStories({ locale, preview, linked, source, current, onRetir
                   type="button"
                   variant="outline"
                   className="ui-control"
-                  disabled={!!deletion.saving}
-                  onClick={() => confirm(undefined)}
+                  disabled={deletion.stage === 'deleting'}
+                  onClick={closeDeletion}
                 >
                   {account.cancel}
                 </Button>
-                {deletion.error && deletion.error !== 'uncertain' ? (
+                {deletion.stage === 'checkFailed' || deletion.stage === 'checking' ? (
                   <Button
                     type="button"
-                    className="ui-control"
-                    onClick={() => {
-                      confirm(undefined);
-                      trigger.current = null;
-                      move(newest);
-                    }}
+                    className="ui-control h-auto whitespace-normal"
+                    disabled={deletion.stage === 'checking'}
+                    onClick={() => confirm({ item: deletion.item, key: deletion.key, stage: 'checking' })}
                   >
                     {story.reload}
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    className="ui-control h-auto whitespace-normal"
-                    disabled={!!deletion.saving}
-                    onClick={() => void remove()}
-                  >
-                    {deletion.error === 'uncertain' ? story.verify : copy.remove}
-                  </Button>
+                  deletion.stage !== 'refused' && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="ui-control h-auto whitespace-normal"
+                      disabled={deletion.stage === 'deleting'}
+                      onClick={() => void remove()}
+                    >
+                      {deletion.stage === 'retry' ? copy.retryDelete : copy.remove}
+                    </Button>
+                  )
                 )}
               </div>
             </div>

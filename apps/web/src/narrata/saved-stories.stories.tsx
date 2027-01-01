@@ -11,7 +11,7 @@ const current = () => true;
 const onRetire = () => () => {};
 function shelf(
   chinese: boolean,
-  scenario: 'preview' | 'manage' | 'interrupted' | 'read-only' | 'same-title',
+  scenario: 'preview' | 'manage' | 'interrupted' | 'unchanged' | 'read-only' | 'same-title',
 ): SavesTransport {
   const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + n.toString(16).padStart(12, '0');
   const current = id(742);
@@ -70,7 +70,7 @@ function shelf(
     saved.splice(2, 0, { ...earlier, releaseId: earlier.releaseId.replace('-6c1e-', '-6d1e-') });
   }
   if (scenario === 'read-only') saved.shift();
-  let interrupt = scenario === 'interrupted';
+  let interrupt = scenario === 'interrupted' || scenario === 'unchanged';
   const receipts = new Set<string>();
   return {
     async list() {
@@ -80,11 +80,23 @@ function shelf(
         writable: scenario !== 'read-only',
         maxRecords: 4096,
         maxBytes: 8388608,
-        usedBytes: saved.length * (scenario === 'interrupted' ? 2689000 : 21520),
+        usedBytes: saved.length * (interrupt ? 2689000 : 21520),
         usedRecords: saved.length * 5,
       };
     },
+    async status(item) {
+      const record = saved.find((row) => row.catalogueId === item.catalogueId && row.releaseId === item.releaseId);
+      return {
+        generation: record?.generation ?? item.generation + 1,
+        revision: record?.revision ?? 0,
+        writable: scenario !== 'read-only',
+      };
+    },
     async trash(item, key) {
+      if (interrupt && scenario === 'unchanged') {
+        interrupt = false;
+        throw new ReaderFailure('uncertain');
+      }
       if (receipts.has(key)) return;
       const at = saved.indexOf(item);
       if (at < 0) throw new ReaderFailure('conflict');
@@ -129,5 +141,6 @@ type Story = StoryObj<typeof meta>;
 export const Manage: Story = { args: { scenario: 'manage' } };
 export const Preview: Story = { args: { scenario: 'preview' } };
 export const LostConfirmation: Story = { args: { scenario: 'interrupted' } };
+export const StillSaved: Story = { args: { scenario: 'unchanged' } };
 export const ReadOnly: Story = { args: { scenario: 'read-only' } };
 export const MatchingEarlierEditions: Story = { args: { scenario: 'same-title' } };

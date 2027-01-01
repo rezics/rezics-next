@@ -1,5 +1,6 @@
 import type { Locale } from '../paraglide/runtime';
-import { savedEditions, type SavesTransport } from './saved-editions';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
+import { savedEditions, saveStatus, type SavesTransport } from './saved-editions';
 import { readingAnchors } from './reading-anchors';
 import { freeReadingHref } from './reading-address';
 import type { BookLanguagePreference } from '../books/reader/languages';
@@ -33,7 +34,10 @@ function transport(
     command?: SaveRequest,
     reading = signal,
   ): Promise<unknown> {
-    if (!viewer && (action === 'progress' || action === 'hints' || action === 'saves' || command))
+    if (
+      !viewer &&
+      (action === 'progress' || action === 'hints' || action === 'saves' || action === 'progress-state' || command)
+    )
       throw new ReaderFailure('denied');
     try {
       const response = await fetch(base + action + '?' + new URLSearchParams({ locale, ...params }), {
@@ -58,7 +62,13 @@ function transport(
         throw new ReaderFailure('denied');
       }
       if (response.status === 400) throw new ReaderFailure('unavailable');
-      if (!response.ok) throw new ReaderFailure(command ? 'uncertain' : 'unavailable');
+      if (!response.ok)
+        throw new ReaderFailure(
+          command ? 'uncertain' : 'unavailable',
+          false,
+          parseRetryAfterDeadline(response.headers.get('retry-after'), Date.now()) ??
+            (response.status === 429 ? Date.now() + 30_000 : undefined),
+        );
       return await response.json();
     } catch (error) {
       if (error instanceof ReaderFailure) throw error;
@@ -74,6 +84,10 @@ export function savedStories(viewer: Viewer, locale: Locale, preview: boolean): 
         savedEditions,
         await request('saves', { ...(before && { before }), ...(preview && { preview: '1' }) }),
       );
+    },
+    async status({ catalogueId, releaseId }, signal) {
+      const request = transport(narrataApiPrefix + catalogueId + '/' + releaseId + '/', locale, viewer, signal);
+      return v.parse(saveStatus, await request('progress-state', {}));
     },
     async trash({ catalogueId, releaseId, generation, revision }, key, signal) {
       const request = transport(narrataApiPrefix + catalogueId + '/' + releaseId + '/', locale, viewer, signal);

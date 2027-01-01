@@ -4,6 +4,7 @@ import { hostedId } from '../books/reader/native-api';
 
 const integer = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 export const earlierSaves = v.pipe(v.string(), v.regex(/^[1-9]\d{0,15}$/));
+export const saveStatus = v.strictObject({ generation: integer, revision: integer, writable: v.boolean() });
 const progress = {
   catalogueId: hostedId,
   releaseId: hostedId,
@@ -47,5 +48,6 @@ export type SavedEdition = v.InferOutput<typeof item>;
 export type SavedEditions = v.InferOutput<typeof savedEditions>;
 export type SavesTransport = {
   list(before: string | null, signal: AbortSignal): Promise<SavedEditions>;
+  status(item: SavedEdition, signal: AbortSignal): Promise<v.InferOutput<typeof saveStatus>>;
   trash(item: SavedEdition, key: string, signal: AbortSignal): Promise<void>;
 };
