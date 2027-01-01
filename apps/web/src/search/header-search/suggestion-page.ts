@@ -71,6 +71,7 @@ const suggestionPage: v.GenericSchema<SuggestionResult> = v.strictObject({
 
 /** Point reads have no search timestamp. Only explicit catalogue reads can advance. */
 const pickerPage = v.strictObject({
+  pickerTargets: v.exactOptional(v.record(v.string(), v.array(v.string()))),
   subjects: v.pipe(v.array(subject), v.maxLength(8)),
   types: v.record(v.string(), textMap),
   next: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(SEARCH_CURSOR_LIMIT))),

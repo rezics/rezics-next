@@ -4,7 +4,7 @@ import type { SessionEnv } from '../session/client';
 import { conditionTypeExtends } from './condition-targets';
 import { parseSearchResourceScope } from './advanced-scope';
 import { suggestSubjects } from './subject-suggestions';
-import { suggestionParameters } from './suggestion-query';
+import { withPickerTargets, suggestionParameters } from './suggestion-query';
 
 const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -164,18 +164,25 @@ export async function suggestionResponse(
       const { kernelClient, requestLocale } = await import('../kernel/client.ts');
       const { readRelease } = await import('../subject/definitions.ts');
       const locale = searchParams.get('locale') ?? requestLocale(request) ?? 'en';
-      const parameters = suggestionParameters(id ?? searchParams.get('q')!, searchParams, locale);
+      const current = searchParams.get('picker') === 'relation' ? await readRelease() : undefined;
+      const { parameters, targets } = suggestionParameters(
+        id ?? searchParams.get('q')!,
+        searchParams,
+        locale,
+        current?.types,
+      );
+      const release = current ? () => Promise.resolve(current) : readRelease;
       const client = kernelClient(locale, viewerCredential(request) ?? undefined);
       const signal = request.signal;
       const page =
         id !== null
           ? await (
               await import('../subject/picker-point')
-            ).readPickerPoint(client, parameters, { locale, signal, id: id.toLowerCase() }, readRelease)
+            ).readPickerPoint(client, parameters, { locale, signal, id: id.toLowerCase() }, release)
           : await (
               await import('./picker-reads')
-            ).readPickerMatches(client, parameters, { signal, cursor: cursor ?? undefined }, readRelease);
-      return privateNoStore(Response.json(page));
+            ).readPickerMatches(client, parameters, { signal, cursor: cursor ?? undefined }, release);
+      return privateNoStore(Response.json(withPickerTargets(page, targets)));
     }
     if (searchParams.has('picker') && (conceptIds.length || entityIds.length))
       throw problem(400, 'invalid_request', 'Use a picker only for suggestions');
