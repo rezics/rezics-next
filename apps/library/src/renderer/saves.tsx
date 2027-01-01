@@ -69,6 +69,7 @@ function VisualNovelRestoreFolders({
   disabled: boolean;
   change: (choices: VisualNovelRestoreChoice[]) => void;
 }) {
+  const t = useGameText();
   const fields = useId();
   const items = [
     ...plan.destinations.map(({ id }) => ({ value: id, label: saveFolderNames[id] })),
@@ -83,7 +84,10 @@ function VisualNovelRestoreFolders({
         return (
           <Field key={id}>
             <FieldLabel htmlFor={field}>{saveFolderNames[id]} destination</FieldLabel>
-            <MetaLine className="muted" items={[`${formatFileCount(files)} in backup`, formatSize(bytes)]} />
+            <MetaLine
+              className="muted"
+              items={[formatFileCount(files, t) + t(' in backup', '（备份中）', '（備份中）'), formatSize(bytes)]}
+            />
             {replacement && (
               <FieldDescription id={field + '-change'} className="wrap-anywhere">
                 The save path has changed since this backup.
@@ -194,9 +198,13 @@ export function Saves({
   const issues = history.data?.issues;
   const snapshots = history.data?.snapshots;
   const references = useMemo(() => {
-    const groups = identityPeers(snapshots ?? [], (row) => row.id, snapshotFacts);
+    const groups = identityPeers(
+      snapshots ?? [],
+      (row) => row.id,
+      (row) => snapshotFacts(row, t),
+    );
     return new Map(Array.from(groups, ([id, group]) => [id, identifierPreview(id, group)] as const));
-  }, [snapshots]);
+  }, [snapshots, t]);
   const sourceReference =
     typeof status === 'string' ? undefined : (status.reference ?? references.get(status.snapshot.id));
   const recoveryId = typeof status === 'string' ? null : status.recoverySnapshotId;
@@ -232,7 +240,7 @@ export function Saves({
   const savesBusy = running || backupState === 'running';
   const worldAvailable = world === allWorlds || worlds.data?.some((entry) => entry.id === world);
   const scopeItems = [
-    { value: allWorlds, label: 'All worlds' },
+    { value: allWorlds, label: t('All worlds', '所有世界', '所有世界') },
     ...(worlds.data ?? []).map(({ id, name }) => ({ value: id, label: name })),
   ];
 
@@ -362,7 +370,9 @@ export function Saves({
       </div>
       {running && (
         <Alert role="status">
-          <AlertDescription>Close the game before changing its saves.</AlertDescription>
+          <AlertDescription>
+            {t('Close the game before changing its saves.', '请先关闭游戏再更改存档。', '請先關閉遊戲再變更存檔。')}
+          </AlertDescription>
         </Alert>
       )}
       <form onSubmit={backup}>
@@ -479,7 +489,7 @@ export function Saves({
       )}
       {!deleting && <Failure error={action.error} />}
       {failedRestore && !failedRow && (
-        <div tabIndex={-1} ref={focusResult}>
+        <div className="rounded-lg p-1" tabIndex={-1} ref={focusResult}>
           <Failure error={failedRestore.message} />
         </div>
       )}
@@ -499,15 +509,30 @@ export function Saves({
                       · <bdi>{edition}</bdi>
                     </>
                   )}{' '}
-                  · {status.snapshot.selection?.id ?? (minecraft ? 'All worlds' : 'Selected saves')}
+                  ·{' '}
+                  <bdi>
+                    {status.snapshot.selection?.id ??
+                      (minecraft
+                        ? t('All worlds', '所有世界', '所有世界')
+                        : t('Selected saves', '所选存档', '所選存檔'))}
+                  </bdi>
                 </p>
                 <p>
-                  Restored from {status.snapshot.label && <strong>{status.snapshot.label} · </strong>}
+                  {t('Restored from', '恢复来源', '還原來源')}{' '}
+                  {status.snapshot.label && (
+                    <strong>
+                      <bdi>{status.snapshot.label}</bdi> ·{' '}
+                    </strong>
+                  )}
                   {date.format(new Date(status.snapshot.createdAt))}
                   {sourceReference && (
                     <>
                       {' '}
-                      <Identifier value={status.snapshot.id} preview={sourceReference} label="Backup" />
+                      <Identifier
+                        value={status.snapshot.id}
+                        preview={sourceReference}
+                        label={t('Backup', '备份', '備份')}
+                      />
                     </>
                   )}
                 </p>
@@ -518,16 +543,23 @@ export function Saves({
                   </p>
                 )}
                 {status.minecraftVersionRisk ? (
-                  <p>
-                    {status.minecraftVersionRisk.source === 'world' ? 'World saved in' : 'Backup from'} Minecraft{' '}
-                    {status.minecraftVersionRisk.backupVersion}. This instance still uses{' '}
-                    {status.minecraftVersionRisk.targetVersion}.
-                  </p>
+                  <p>{minecraftVersionNotice(status.minecraftVersionRisk, t, 'receipt')}</p>
                 ) : (
-                  status.snapshot.minecraft && <p>Backup from Minecraft {status.snapshot.minecraft.version}</p>
+                  status.snapshot.minecraft && (
+                    <p>
+                      {t('Backup from Minecraft', '备份来自 Minecraft', '備份來自 Minecraft')}{' '}
+                      {status.snapshot.minecraft.version}
+                    </p>
+                  )
                 )}
                 {status.targets.some((target) => target.sharedWith?.length) && (
-                  <p>The restore also changed saves used by other installations.</p>
+                  <p>
+                    {t(
+                      'The restore also changed saves used by other installations.',
+                      '此次恢复也更改了其他安装使用的存档。',
+                      '此次還原也變更了其他安裝使用的存檔。',
+                    )}
+                  </p>
                 )}
                 {recoveryId &&
                   (history.pending ? (
@@ -580,20 +612,33 @@ export function Saves({
           </AlertDescription>
         </Alert>
       )}
-      {action.pending && <Pending>Working on saves…</Pending>}
-      {history.pending && !history.data && <Pending>Loading save history…</Pending>}
+      {action.pending && <Pending>{t('Working on saves…', '正在处理存档…', '正在處理存檔…')}</Pending>}
+      {history.pending && !history.data && (
+        <Pending>{t('Loading save history…', '正在加载存档历史…', '正在載入存檔歷史…')}</Pending>
+      )}
       {issues && issues.length > 0 && (
         <div className="space-y-1">
           <p className="font-medium">
-            {issues.length} {issues.length === 1 ? 'backup record' : 'backup records'} could not be read
+            {t(
+              `${issues.length} ${issues.length === 1 ? 'backup record' : 'backup records'} could not be read`,
+              `无法读取 ${issues.length} 条备份记录`,
+              `無法讀取 ${issues.length} 筆備份紀錄`,
+            )}
           </p>
           <details>
-            <NativeDisclosureSummary moreLabel="Show more" lessLabel="Show less" />
+            <NativeDisclosureSummary
+              moreLabel={t('Show more', '展开', '展開')}
+              lessLabel={t('Show less', '收起', '收合')}
+            />
             <ul className="mt-2 divide-y divide-border text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {issues.map(({ id, reason }) => (
                 <li className="grid py-1.5" key={id}>
-                  <Identifier value={id} full label="Unreadable backup" />
-                  <span>{reason === 'invalid-metadata' ? 'Invalid metadata' : 'Metadata unavailable'}</span>
+                  <Identifier value={id} full label={t('Unreadable backup', '无法读取的备份', '無法讀取的備份')} />
+                  <span>
+                    {reason === 'invalid-metadata'
+                      ? t('Invalid metadata', '元数据无效', '中繼資料無效')
+                      : t('Metadata unavailable', '无法获取元数据', '無法取得中繼資料')}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -601,7 +646,11 @@ export function Saves({
         </div>
       )}
       {history.data?.snapshots.length === 0 && issues?.length === 0 && (
-        <EmptyState density="compact" headingLevel={3} title="No local backups yet." />
+        <EmptyState
+          density="compact"
+          headingLevel={3}
+          title={t('No local backups yet.', '尚无本地备份。', '尚無本機備份。')}
+        />
       )}
       {preview && (
         <RestoreReview
@@ -631,7 +680,7 @@ export function Saves({
           {snapshots?.map((snapshot) => (
             <li className="row-item" key={snapshot.id}>
               {snapshot.id === failedRow?.id && (
-                <div className="mt-2" tabIndex={-1} ref={focusResult}>
+                <div className="mt-2 rounded-lg p-1" tabIndex={-1} ref={focusResult}>
                   <Failure error={failedRestore?.message} />
                 </div>
               )}
@@ -748,6 +797,39 @@ function focusResult(node: HTMLElement | null) {
   node?.scrollIntoView({ block: 'center' });
 }
 
+function minecraftVersionNotice(
+  { source, backupVersion, targetVersion }: NonNullable<RestorePreview['minecraftVersionRisk']>,
+  t: GameText,
+  step: 'preview' | 'receipt',
+) {
+  const origin =
+    source === 'world'
+      ? t(
+          `This backup includes a world saved in Minecraft ${backupVersion}.`,
+          `此备份包含用 Minecraft ${backupVersion} 保存的世界。`,
+          `此備份包含用 Minecraft ${backupVersion} 儲存的世界。`,
+        )
+      : t(
+          `This backup records Minecraft ${backupVersion}.`,
+          `此备份记录的版本是 Minecraft ${backupVersion}。`,
+          `此備份記錄的版本是 Minecraft ${backupVersion}。`,
+        );
+  return (
+    origin +
+    (step === 'receipt'
+      ? t(
+          ` This instance still uses Minecraft ${targetVersion}.`,
+          `此实例仍使用 Minecraft ${targetVersion}。`,
+          `此實例仍使用 Minecraft ${targetVersion}。`,
+        )
+      : t(
+          ` This instance uses Minecraft ${targetVersion}. Opening restored worlds in the older version can damage them.`,
+          `此实例使用 Minecraft ${targetVersion}。用旧版本打开恢复的世界可能会损坏这些世界。`,
+          `此實例使用 Minecraft ${targetVersion}。用舊版本開啟還原的世界可能會損壞這些世界。`,
+        ))
+  );
+}
+
 export function RestoreReview({
   api,
   instance,
@@ -791,8 +873,9 @@ export function RestoreReview({
   }
   return (
     <div
-      className="grid min-w-0 gap-3 border-t py-4 outline-offset-4 [overflow-wrap:anywhere]"
-      aria-label="Restore preview"
+      className="grid min-w-0 gap-3 border-t px-2 py-4 outline-offset-4 [overflow-wrap:anywhere]"
+      role="region"
+      aria-label={t('Restore preview', '恢复预览', '還原預覽')}
       tabIndex={-1}
       ref={focusResult}
     >
@@ -825,7 +908,11 @@ export function RestoreReview({
             {peers.has(instanceId) && (
               <>
                 {' '}
-                <Identifier value={instanceId} peers={peers.get(instanceId)} label="Installation" />
+                <Identifier
+                  value={instanceId}
+                  peers={peers.get(instanceId)}
+                  label={t('Installation', '安装', '安裝')}
+                />
               </>
             )}
           </>
@@ -833,7 +920,13 @@ export function RestoreReview({
       </p>
       {minecraft && !preview.snapshot.minecraft && (
         <p className="[overflow-wrap:anywhere]">
-          {preview.snapshot.selection ? `World ${preview.snapshot.selection.id}` : 'All worlds'}
+          {preview.snapshot.selection ? (
+            <>
+              {t('World', '世界', '世界')} <bdi>{preview.snapshot.selection.id}</bdi>
+            </>
+          ) : (
+            t('All worlds', '所有世界', '所有世界')
+          )}
         </p>
       )}
       {preview.visualNovel && (
@@ -851,11 +944,7 @@ export function RestoreReview({
       {versionRisk && (
         <Alert variant="destructive">
           <AlertDescription className="[overflow-wrap:anywhere]">
-            {versionRisk.source === 'world'
-              ? `This backup includes a world saved in Minecraft ${versionRisk.backupVersion}.`
-              : `This backup records Minecraft ${versionRisk.backupVersion}.`}{' '}
-            This instance uses Minecraft {versionRisk.targetVersion}. Opening restored worlds in the older version can
-            damage them.
+            {minecraftVersionNotice(versionRisk, t, 'preview')}
           </AlertDescription>
         </Alert>
       )}
@@ -881,14 +970,18 @@ export function RestoreReview({
                               · <bdi>{installSourceLabel(other.installSource)}</bdi>
                             </>
                           )}
-                          {other.archived && ' · Archived'}{' '}
+                          {other.archived && ' · ' + t('Archived', '已归档', '已封存')}{' '}
                           {peers.has(other.id) && (
-                            <Identifier value={other.id} peers={peers.get(other.id)} label="Installation" />
+                            <Identifier
+                              value={other.id}
+                              peers={peers.get(other.id)}
+                              label={t('Installation', '安装', '安裝')}
+                            />
                           )}
                         </span>
                         {other.path !== path && (
                           <span>
-                            Overlapping folder · <bdi>{other.path}</bdi>
+                            {t('Overlapping folder', '重叠文件夹', '重疊資料夾')} · <bdi>{other.path}</bdi>
                           </span>
                         )}
                       </li>
@@ -901,7 +994,7 @@ export function RestoreReview({
                   <dt className="font-medium">{t('Current save', '当前存档', '目前存檔')}</dt>
                   <dd>
                     {current ? (
-                      <MetaLine items={[formatFileCount(current.files), formatSize(current.bytes)]} />
+                      <MetaLine items={[formatFileCount(current.files, t), formatSize(current.bytes)]} />
                     ) : (
                       t('No save at this location', '此处没有存档', '此處沒有存檔')
                     )}
@@ -910,7 +1003,7 @@ export function RestoreReview({
                 <div>
                   <dt className="font-medium">{t('After restore', '恢复后', '還原後')}</dt>
                   <dd>
-                    <MetaLine items={[formatFileCount(files), formatSize(bytes)]} />
+                    <MetaLine items={[formatFileCount(files, t), formatSize(bytes)]} />
                   </dd>
                 </div>
               </dl>
@@ -922,8 +1015,8 @@ export function RestoreReview({
         <p>
           {t(
             'Launcher will keep the saves it replaces in a separate “Before restore” backup.',
-            '启动器会先将被替换的存档另存为“恢复前”备份。',
-            '啟動器會先將被取代的存檔另存為「還原前」備份。',
+            '启动器会先将被替换的存档另存为“Before restore”备份。',
+            '啟動器會先將被取代的存檔另存為「Before restore」備份。',
           )}
         </p>
       )}
@@ -963,19 +1056,21 @@ export function RestoreReview({
               '恢复到较旧的 Minecraft 版本？',
               '還原至較舊的 Minecraft 版本？',
             )}
-            description={t(
-              `${preview.reference ? 'Backup ' + preview.reference.text + '. ' : ''}Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`,
-              '在 ' +
-                versionRisk.targetVersion +
-                ' 中打开来自 Minecraft ' +
-                versionRisk.backupVersion +
-                ' 的世界可能损坏该世界。启动器会先备份被替换的存档。',
-              '在 ' +
-                versionRisk.targetVersion +
-                ' 中開啟來自 Minecraft ' +
-                versionRisk.backupVersion +
-                ' 的世界可能損壞該世界。啟動器會先備份被取代的存檔。',
-            )}
+            description={
+              <>
+                {preview.reference && (
+                  <>
+                    {t('Backup', '备份', '備份')} <bdi className="wrap-anywhere">{preview.reference.text}</bdi>
+                    {t('. ', '。', '。')}
+                  </>
+                )}
+                {t(
+                  `Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`,
+                  `用 Minecraft ${versionRisk.targetVersion} 打开来自 ${versionRisk.backupVersion} 的世界可能会损坏这些世界。启动器会先备份被替换的存档。`,
+                  `用 Minecraft ${versionRisk.targetVersion} 開啟來自 ${versionRisk.backupVersion} 的世界可能會損壞這些世界。啟動器會先備份被取代的存檔。`,
+                )}
+              </>
+            }
             disabled={!preview.review || savesBusy || action.pending || (shared && !approved)}
             destructive
             confirm={submit}
@@ -1006,23 +1101,23 @@ function backupTitle(snapshot: Snapshot) {
   return snapshot.visualNovelSession ? name + ' · ' + sessionSetupName(snapshot.visualNovelSession) : name;
 }
 
-function minecraftFacts({ minecraft, selection }: Snapshot) {
+function minecraftFacts({ minecraft, selection }: Snapshot, t: GameText) {
   if (!minecraft) return [];
   return [
-    selection ? 'World · ' + selection.id : 'All worlds',
+    selection ? t('World', '世界', '世界') + ' · ' + selection.id : t('All worlds', '所有世界', '所有世界'),
     'Minecraft ' + minecraft.version,
     [minecraftLoaderNames[minecraft.loader], minecraft.loaderVersion].filter(Boolean).join(' '),
-    minecraft.mods.length > 0 && minecraft.mods.length + ' mods',
+    minecraft.mods.length > 0 && minecraft.mods.length + t(' mods', ' 个模组', ' 個模組'),
   ];
 }
 
-function snapshotFacts(snapshot: Snapshot) {
+function snapshotFacts(snapshot: Snapshot, t: GameText) {
   return [
     backupTitle(snapshot),
     date.format(new Date(snapshot.createdAt)),
-    formatFileCount(snapshot.files),
+    formatFileCount(snapshot.files, t),
     formatSize(snapshot.bytes),
-    ...minecraftFacts(snapshot),
+    ...minecraftFacts(snapshot, t),
   ];
 }
 
@@ -1033,6 +1128,7 @@ export function SnapshotDetails({
   snapshot: Snapshot;
   reference?: BackupReference | undefined;
 }) {
+  const t = useGameText();
   const created = date.format(new Date(snapshot.createdAt));
   return (
     <div className="row-text">
@@ -1040,20 +1136,21 @@ export function SnapshotDetails({
         <strong className="wrap-anywhere">
           <bdi>{backupTitle(snapshot)}</bdi>
         </strong>
-        {reference && <Identifier value={snapshot.id} preview={reference} label="Backup" />}
-        {snapshot.pinned && <Badge variant="secondary">Pinned</Badge>}
+        {reference && <Identifier value={snapshot.id} preview={reference} label={t('Backup', '备份', '備份')} />}
+        {snapshot.pinned && <Badge variant="secondary">{t('Pinned', '已置顶', '已釘選')}</Badge>}
       </div>
       <MetaLine
         className="muted"
-        items={[snapshot.label && created, formatFileCount(snapshot.files), formatSize(snapshot.bytes)]}
+        items={[snapshot.label && created, formatFileCount(snapshot.files, t), formatSize(snapshot.bytes)]}
       />
-      {snapshot.minecraft && <MetaLine className="muted" items={minecraftFacts(snapshot)} />}
+      {snapshot.minecraft && <MetaLine className="muted" items={minecraftFacts(snapshot, t)} />}
     </div>
   );
 }
 
-function formatFileCount(files: number) {
-  return `${integers.format(files)} ${files === 1 ? 'file' : 'files'}`;
+function formatFileCount(files: number, t: GameText) {
+  const count = integers.format(files);
+  return t(`${count} ${files === 1 ? 'file' : 'files'}`, `${count} 个文件`, `${count} 個檔案`);
 }
 
 export function trashForecast(after: ReturnType<typeof trashProjection>, bytes: number, t: GameText) {
