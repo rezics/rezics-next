@@ -16,7 +16,6 @@ import {
   type RunProps,
 } from './progress-fields';
 import { fields, markTarget, saveRun, selectRun } from './progress-model';
-
 import { ExplorationPlace, type LocationSource } from './exploration-place';
 
 type RecordProps = RunProps & { location?: LocationSource | undefined };
@@ -72,6 +71,7 @@ function Marks({ run, session, location }: RecordProps) {
                   size="sm"
                   variant="outline"
                   className={action}
+                  aria-label={m.subject_map_locate() + ' · ' + m.atlas_progress_target({ number: start + index + 1 })}
                   aria-expanded={selected === mark.target}
                   onClick={() => select(selected === mark.target ? null : mark.target)}
                 >
