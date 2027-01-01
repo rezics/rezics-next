@@ -23399,7 +23399,7 @@
   "wikiqueue_returned": "검토한 제안으로 이동",
   "wikiqueue_review_selection": "공개할 값 선택 검토",
   "wikitimeline_empty": "불러온 버전 중 이 필터에 맞는 항목이 없습니다.",
-  "wikitimeline_filter": "불러온 버전 필터링",
+  "wikitimeline_filter": "개정 내역 필터링",
   "wikitimeline_proposals": "제안 기록",
   "wikitimeline_reset": "모든 버전 표시",
   "wikitimeline_reviews": "검토 결정",

@@ -434,12 +434,12 @@ test('Subject history list pagination and revision explanation belong to the ori
     await h.until(ready);
     const obsoleteCursor = h.queued(h.button(m.changes_more()));
     await h.click(m.changes_more());
+    await h.until(() => h.host.querySelectorAll('ol li').length === 3);
     const afterRefill = envelopes.length;
     obsoleteCursor();
     await h.settle();
     expect(envelopes).toHaveLength(afterRefill);
-    expect(envelopes.at(-1)!.data).toMatchObject({ cursor: changesCursor, session: 'changes-session' });
-    await h.click(m.changes_more());
+    expect(envelopes.at(-2)!.data).toMatchObject({ cursor: changesCursor, session: 'changes-session' });
     expect(envelopes.at(-1)!.data).toMatchObject({ cursor: changesLastCursor, session: 'changes-session' });
     expect(h.host.querySelectorAll('ol li')).toHaveLength(3);
     expect(h.host.textContent).toContain(m.changes_revision({ revision: '2' }));

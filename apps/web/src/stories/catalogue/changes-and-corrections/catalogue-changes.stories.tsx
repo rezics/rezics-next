@@ -186,7 +186,6 @@ export const FilterLoadedHistory: Story = {
     const adoptions = controls.getByRole('button', { name: m.changes_adoptions_only() });
     const proposals = controls.getByRole('button', { name: m.wikitimeline_proposals() });
     const reviews = controls.getByRole('button', { name: m.wikitimeline_reviews() });
-    const more = () => history.getByRole('button', { name: m.changes_more() });
     const selected = m.changes_revision({ revision: '5' });
     const forward = region.matches(':dir(rtl)') ? '{ArrowLeft}' : '{ArrowRight}';
     adoptions.focus();
@@ -203,21 +202,14 @@ export const FilterLoadedHistory: Story = {
 
     await userEvent.click(adoptions);
     expect(history.queryByRole('region', { name: selected })).toBeNull();
-    expect(history.getByText(m.changes_adoptions_empty_page())).toBeVisible();
+    expect(await history.findByText(m.changes_adoption())).toBeVisible();
+    expect(adoptions).toHaveFocus();
     expect(history.queryByText(m.changes_empty())).toBeNull();
-    more().focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(region.querySelector('[data-changes-focus="batch"]')).toHaveFocus());
-    expect(history.queryByRole('listitem')).toBeNull();
-    expect(more()).toBeEnabled();
 
     await userEvent.click(reviews);
     expect(adoptions).toHaveAttribute('aria-pressed', 'false');
     expect(history.getByText(m.changes_acceptance())).toBeVisible();
-    more().focus();
-    await userEvent.keyboard('{Enter}');
-    const rejection = await history.findByText(m.changes_rejection());
-    expect(rejection.closest('li')?.querySelector('[data-changes-focus="batch"]')).toHaveFocus();
+    expect(history.getByText(m.changes_rejection())).toBeVisible();
     expect(history.getAllByRole('listitem')).toHaveLength(2);
     expect(history.queryByRole('button', { name: m.changes_more() })).toBeNull();
     await userEvent.click(adoptions);
@@ -281,12 +273,8 @@ export const ContinueAndExplain: Story = {
     };
     targets();
     await userEvent.click(await revisions.findByRole('button', { name: m.changes_more() }));
-    await waitFor(() => expect(revisions.getByRole('button', { name: m.changes_more() })).toBeEnabled());
-    expect(revisions.getAllByRole('listitem')).toHaveLength(2);
     expect(revisions.getByText(m.changes_proposal())).toBeTruthy();
     expect(revisions.getByText(m.changes_acceptance())).toBeTruthy();
-    targets();
-    await userEvent.click(await revisions.findByRole('button', { name: m.changes_more() }));
     const revision = await revisions.findByRole('button', {
       name: new RegExp(m.changes_revision({ revision: '2' })),
     });
@@ -660,9 +648,6 @@ export const IndependentHistory: Story = {
       expect(own.queryByText(m.changes_current_notice())).toBeNull();
       assertHistoryGeometry(page);
       const revisions = within(own.getByRole('region', { name: m.changes_revisions() }));
-      await userEvent.click(revisions.getByRole('button', { name: m.changes_more() }));
-      await waitFor(() => expect(revisions.getByRole('button', { name: m.changes_more() })).toBeEnabled());
-      expect(revisions.getAllByRole('listitem')).toHaveLength(2);
       await userEvent.click(revisions.getByRole('button', { name: m.changes_more() }));
       const terms = await revisions.findByRole('button', { name: new RegExp(m.changes_revision({ revision: '2' })) });
       terms.focus();

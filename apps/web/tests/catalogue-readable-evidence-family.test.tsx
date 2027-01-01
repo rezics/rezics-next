@@ -72,7 +72,7 @@ function readingText(region: Element): string {
   return copy.textContent ?? '';
 }
 
-test('Changes filters adoption decisions locally and keeps the native continuation when the current page has no matches', async () => {
+test('Changes follows an empty adoption filter without losing the explanation or moving focus', async () => {
   await mounted(async ({ host, render }) => {
     const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
       await import('@tanstack/react-router');
@@ -141,21 +141,20 @@ test('Changes filters adoption decisions locally and keeps the native continuati
     await act(async () => revision(5)!.click());
     expect(host.textContent).toContain(m.changes_limited());
 
+    toggle.focus();
     await act(async () => toggle.click());
     expect(revision(5)).toBeUndefined();
     expect(host.textContent).not.toContain(m.changes_limited());
-    expect(host.textContent).toContain(empty);
     expect(host.textContent).not.toContain(end);
-    expect(reads).toEqual([[undefined, undefined]]);
+    expect(reads).toEqual([
+      [undefined, undefined],
+      [changesCursor, initial.session],
+    ]);
     expect(detailReads).toEqual([5]);
-
-    await loadMore();
     expect(revision(4)).toBeUndefined();
     expect(revision(3)).toBeDefined();
     expect(host.textContent).not.toContain(empty);
-    expect(host.ownerDocument.activeElement).toBe(
-      revision(3)?.closest('li')?.querySelector('[data-changes-focus="batch"]'),
-    );
+    expect(host.ownerDocument.activeElement).toBe(toggle);
 
     await loadMore();
     expect(revision(3)).toBeDefined();
