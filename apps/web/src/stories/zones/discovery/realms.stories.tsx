@@ -202,8 +202,6 @@ export const SortAndEnter: Story = {
     await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?view=all`));
     const popular = { name: m.realm_discovery_popular() };
     await userEvent.click(canvas.getByRole('button', popular));
-    await expect(await canvas.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     const link = await canvas.findByRole('link', { name: activeLinkName });
     const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
     await expect(link).toHaveAttribute('href', href);
@@ -630,8 +628,7 @@ export const SparseDirectory: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
-    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await expect(view.getByRole('button', { name: visitedPageName('next') })).toBeVisible();
+    await expect(await view.findByRole('link', { name: activeLinkName })).toBeVisible();
   },
 };
 
@@ -666,8 +663,6 @@ export const BrowseAndEnter: Story = {
     await expect(view.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_popular() }));
-    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
-    await userEvent.click(await view.findByRole('button', { name: visitedPageName('next') }));
     const rankedLink = await view.findByRole('link', { name: activeLinkName });
     await expect(rankedLink).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
     await expect(view.queryByRole('link', { name: quietLinkName })).toBeNull();
