@@ -26,10 +26,10 @@ export type SourceDirectory =
   | { status: 'ready'; choices: SourceChoice[]; next: string | null }
   | { status: SourceProblem };
 
-export type PlatformChoice = { id: string; title: string; description?: string };
+export type PlatformChoice = { id: string; title: string; type?: string; cue?: string; description?: string };
 export type CataloguePage = { matches: PlatformChoice[]; next: string | null };
 export type SourceResults = {
-  entries: { subjectId: string; title: string | null }[];
+  entries: { subjectId: string; title: string | null; type?: string; cue?: string }[];
   metadataUnavailable: boolean;
   next: string | null;
 };

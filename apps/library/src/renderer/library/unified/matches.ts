@@ -3,9 +3,7 @@ import type { SourceResults } from '../../../shared/library-cloud';
 import { matchesInstallation, type InstallationFilter } from '../../installation-filter';
 import { gameTerms } from '../model/library-model';
 
-export type GameMatch = {
-  subjectId: string;
-  title: string | null;
+export type GameMatch = SourceResults['entries'][number] & {
   occurrences: number;
   copies: Instance[];
 };
@@ -21,13 +19,13 @@ export function matchGames(
 ) {
   if (!entries.length) return [];
   const subjects = new Map<string, GameMatch>();
-  for (const { subjectId, title } of entries) {
+  for (const { subjectId, title, ...choice } of entries) {
     const id = subjectId.toLowerCase();
     const existing = subjects.get(id);
     if (existing) {
       existing.occurrences++;
       existing.title ??= title;
-    } else subjects.set(id, { subjectId: id, title, occurrences: 1, copies: [] });
+    } else subjects.set(id, { subjectId: id, title, ...choice, occurrences: 1, copies: [] });
   }
 
   const needle = normalize(query);

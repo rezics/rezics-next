@@ -1,3 +1,4 @@
+import { gameCue } from '../../game-cue';
 import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { installedFrom, type Instance } from '@rezics/launcher-contract';
 import type { LibraryRef } from '@rezics/library-contract';
@@ -85,7 +86,7 @@ export function Games({
         const reference = saved.get(subjectId);
         const group = peers.get(subjectId);
         const name = title || copies[0]?.name || 'Title unavailable';
-        const label = name + (!title || group ? ' ' + shortenIdentifier(subjectId, group) : '');
+        const label = [name, gameCue(game)].filter(Boolean).join(' · ') + (!title || group ? ' ' + shortenIdentifier(subjectId, group) : '');
         const first = copies[0];
         return (
           <li key={subjectId} className="row-item flex min-w-0 items-start gap-3 py-3">
@@ -98,6 +99,7 @@ export function Games({
                   <bdi>{name}</bdi>{' '}
                   {(!title || group) && <Identifier value={subjectId} label="Catalogue Subject" peers={group} />}
                 </strong>
+                {gameCue(game) && <bdi className="muted">{gameCue(game)}</bdi>}
                 <span className="muted">
                   {installations === 'loading'
                     ? 'Checking installations…'

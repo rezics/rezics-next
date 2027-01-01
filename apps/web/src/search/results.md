@@ -96,9 +96,9 @@ covers artwork and plain text. A drag can select text. Linked credits and contro
 their own targets. Keep qualifiers and links with the corresponding admitted statement.
 Put aliases after the identifying facts. A named scope can supply the repeated type.
 
-**Choose a game or application release.** Put the published date below each title, including
-unique titles beside homonyms. Keep the available date precision. Add a short reference when
-the title, type and date still tie. Preserve the same identifying facts in the link name and
+**Choose a game or application release.** Distinguish games, releases and add-ons even in a
+named scope. Use the item's own published date, developer and platform at the available precision.
+Add a short reference when these cues tie or when a game lacks all three on a page of its own. Preserve the same identifying facts in the link name and
 [page analysis](#page-analysis) so keyboard and screen reader users can select the exact release.
 
 **Choose a Book.** Use the [reading layout](../../../../docs/design/lists.md#search-result-rows).
@@ -141,8 +141,10 @@ date and printing into same-title links, shelf actions and expanded analysis.
 For Books still tied by credit and date, compare returned lengths and a short description.
 Use a short reference for unresolved ties. Never replace a destination with a matching label.
 
-**Personal shelf.** For the exact Book or Edition, place the admitted status or add icon beside the
-resource menu. Omit this control for guests, unknown entries and unavailable grants. Use the
+**Personal shelf.** For the exact Book, Edition or Game, place the admitted status or add icon beside
+the resource menu. Omit the control for guests, unknown entries and unavailable grants. For a signed-in
+Game result show an unavailable status if its entry was not confirmed. A play state never proves a
+recorded Copy, a download right or an installation on this device. Each uses its own evidence. Use the
 [batch for a typed page](result-shelf-entries.ts) or the mixed page's own viewer facts and current
 permission check. Never carry entry state between different records, readers or observations.
 Both actions open the exact record at `slot=collections`. Opening writes nothing. A title shared by
@@ -261,7 +263,10 @@ sparse batches. The address stays stable while reading. No ordinary scroll creat
   or absolute page number. Return to the first results using the cursor-free address.
 - Browser return reads the selected native address with no-store. The first successful read
   rechecks the exact browser entry if loading began before traversal completed. Restore at most the two adjacent
-  batches that intersected the viewport when the link opened. An unfinished preparation
+  batches that intersected the viewport when the link opened. When an independent read returns
+  a different continuation, follow that address at most once per boundary. Require the same
+  ordered successor IDs, exhaustion and checkpoint. Do not retain the extra response.
+  A changed successor cannot be prepended to the current results. An unfinished preparation
   gains no position. Each explicit Retry can follow another preparation token or retry the same one.
   The [cursor history](visited-pages.ts) keeps twelve recent tokens and a doubling checkpoint
   that detects longer cycles. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.

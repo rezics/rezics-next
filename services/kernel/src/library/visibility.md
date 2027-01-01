@@ -87,7 +87,7 @@ meaning is current. Entry and vote command writers remain unchanged.
 Home and Collections own publication of their private page envelopes. Other callers must narrow the
 returned data to their own decision.
 
-`POST /v1/libraryEntryStates` is a private, read-only [Book and Edition lookup](book-entry-states.ts).
+`POST /v1/libraryEntryStates` is a private, read-only [Book, Edition and Game lookup](book-entry-states.ts).
 A current account with both Entry read and update scopes supplies up to 50 distinct Subject IDs from
 one visible result page. The server confirms each exact disclosed creative work and its actual type,
 then uses the bounded viewer action reader and rechecks the Subject observation. The response includes

@@ -19401,6 +19401,7 @@
   "search_share_unavailable": "Teilen ist nicht verfügbar. Ihre Suche bleibt erhalten; versuchen Sie es erneut.",
   "search_share_unsupported": "Diese Suche enthält Bedingungen, die sich nicht in einem Link teilen lassen. Bearbeiten Sie die Suche, führen Sie sie aus und versuchen Sie es dann erneut.",
   "search_shelf_options": "Regaloptionen",
+  "search_shelf_unknown": "Regalstatus nicht verfügbar",
   "search_sort_distance": "Entfernung",
   "search_sort_label": "Sortieren nach",
   "search_sort_rating": "Am besten bewertet",

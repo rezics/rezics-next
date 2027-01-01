@@ -98,6 +98,30 @@ export function useContinuousSearch<Page>({
     setReading(undefined);
   }, [owner, active]);
 
+  // Native continuations are opaque and freshly issued. To join two independently
+  // read batches, follow at most one replacement address and compare the entire
+  // ordered successor. Never use a token's spelling as proof that the order changed.
+  async function adjacent(left: SearchBatch<Page>, right: SearchBatch<Page>, signal: AbortSignal) {
+    const token = left.report.next;
+    if (!reader || !visit || !token || !right.cursor || token === left.cursor || signal.aborted) return false;
+    if (token === right.cursor) return true;
+    if (!visit.nextAllowed(token, left.cursor) || pages.some((batch) => batch.cursor === token)) return false;
+    const page = await reader.read(token, signal);
+    if (signal.aborted || !visit.current() || ownerRef.current !== owner) return false;
+    const report = describe(page);
+    if (report.kind === 'blocked') {
+      reader.accept?.(page);
+      return false;
+    }
+    if (report.kind === 'retry') throw new Error('The neighboring Search batch is not ready');
+    return (
+      report.checkpoint === right.report.checkpoint &&
+      !!report.next === !!right.report.next &&
+      report.ids.length === right.report.ids.length &&
+      report.ids.every((id, index) => id === right.report.ids[index])
+    );
+  }
+
   function move(intent: Move, guard?: () => boolean, trigger?: HTMLElement) {
     if (!active || !reader || !visit?.current() || inflight.current || busy) return;
     const { direction, target } = intent;
@@ -131,7 +155,7 @@ export function useContinuousSearch<Page>({
           finish({ preparing, failure: { ...intent, page, target: retry } });
           return;
         }
-        if (guard && !guard()) return;
+        if (!backwards && guard && !guard()) return;
         const batch = { page, cursor: target, report };
         if (report.checkpoint && first?.report.checkpoint && report.checkpoint !== first.report.checkpoint) {
           // The producer moved to a fresh snapshot. Keep only that response and retire the old focus intent.
@@ -139,7 +163,9 @@ export function useContinuousSearch<Page>({
           setReading({ owner, pages: [batch] });
           return;
         }
-        if (sameKeys(batch, pages) || (backwards && report.next !== first?.cursor)) {
+        const joined = !sameKeys(batch, pages) && (!backwards || (first && (await adjacent(batch, first, controller.signal))));
+        if (!current() || (backwards && guard && !guard())) return;
+        if (!joined) {
           finish({ failure: { ...intent, repeated: true } });
           return;
         }
@@ -232,7 +258,7 @@ export function useContinuousSearch<Page>({
     setReading({ owner, pages, restoring: true });
     async function neighbor(cursor: string | null | undefined, before: boolean) {
       if (cursor === undefined || !reader || !initial) return;
-      if (!before && initial.report.next !== cursor) return;
+      if (!before && !initial.report.next) return;
       const page = await reader.read(cursor ?? undefined, controller.signal);
       const report = describe(page);
       if (report.kind === 'blocked') {
@@ -242,12 +268,15 @@ export function useContinuousSearch<Page>({
       if (
         report.kind !== 'ready' ||
         !report.ids.length ||
-        report.checkpoint !== initial.report.checkpoint ||
-        (before && report.next !== initial.cursor)
+        report.checkpoint !== initial.report.checkpoint
       )
         return;
       const batch = { cursor: cursor ?? undefined, page, report };
-      return sameKeys(batch, pages) ? undefined : batch;
+      if (sameKeys(batch, pages) || controller.signal.aborted) return;
+      const joined = before
+        ? await adjacent(batch, initial, controller.signal)
+        : await adjacent(initial, batch, controller.signal);
+      return joined ? batch : undefined;
     }
     void Promise.all([
       neighbor(restore.before, true).catch(() => undefined),
@@ -255,7 +284,8 @@ export function useContinuousSearch<Page>({
     ]).then(([before, after]) => {
       if (controller.signal.aborted || !visit?.current() || ownerRef.current !== owner) return;
       inflight.current = undefined;
-      setReading({ owner, pages: [...(before ? [before] : []), ...pages, ...(after ? [after] : [])] });
+      const overlap = before && after && sameKeys(before, [after]);
+      setReading({ owner, pages: overlap ? pages : [...(before ? [before] : []), ...pages, ...(after ? [after] : [])] });
     });
   }, [owner, visit?.ready, visit?.restore, busy, state, active, source]);
 

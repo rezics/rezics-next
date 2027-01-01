@@ -19401,6 +19401,7 @@
   "search_share_unavailable": "无法分享。你的查询已保留，请重试。",
   "search_share_unsupported": "此查询含有无法通过链接分享的条件。请编辑并运行此查询，然后再试。",
   "search_shelf_options": "书架选项",
+  "search_shelf_unknown": "书架状态未知",
   "search_sort_distance": "距离",
   "search_sort_label": "排序方式",
   "search_sort_rating": "评分最高",

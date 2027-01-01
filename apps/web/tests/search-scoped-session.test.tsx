@@ -51,11 +51,12 @@ test('a portable Work predicate still needs the current Search grants, including
   );
 });
 
-test('anonymous catalogue browsing keeps both application and game choices and no unrelated conditions', () => {
+test('game and application lists preserve the granted reader without changing their Subject filters', () => {
   const works = ['schema:SoftwareApplication', 'schema:VideoGame'];
   const browse = searchLoaderDeps({ 'f.type': works });
   for (const state of [browse, ...works.map((type) => searchLoaderDeps({ type }))]) {
-    expect(searchUsesSession(state)).toBe(false);
+    expect(searchUsesSession(state)).toBe(true);
+    expect(searchSessionLifetime('en', state, 'reader-a')).not.toBe(searchSessionLifetime('en', state, 'reader-b'));
     expect(publicCatalogueSearchRequest(state, ['en'])?.filter).toEqual({
       type: { in: state.type ? [state.type] : works },
     });

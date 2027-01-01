@@ -43,6 +43,32 @@ export function WorkLibraryAction({
   const options = { locale: locale as Locale };
   const destination = href + (href.includes('?') ? '&' : '?') + 'slot=collections';
   const saved = entry?.state === 'present';
+  if (subjectType === 'schema:VideoGame' && compact) {
+    if (entry?.state === 'pending') return <span hidden data-shelf-pending />;
+    const label = saved && entry.entryState ? readerStateText(subjectType, entry.entryState, locale) : null;
+    if (!label && entry?.state !== 'absent')
+      return (
+        <span className="max-w-28 text-xs text-balance text-muted-foreground" data-shelf-unknown>
+          {m.search_shelf_unknown({}, options)}
+        </span>
+      );
+    const command = label || m.feed_action_library({}, options);
+    return (
+      <a
+        href={destination}
+        data-slot="feed-library-action"
+        aria-label={metaText([command, title])}
+        title={command}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+          'ui-touch-target relative z-10 shrink-0 text-muted-foreground hover:text-foreground',
+          label && 'h-auto min-h-8 w-auto max-w-28 px-1 text-xs font-normal text-balance whitespace-normal',
+        )}
+      >
+        {label || <LibraryIcon aria-hidden />}
+      </a>
+    );
+  }
   if (isBookShelf(subjectType)) {
     if (entry?.state === 'pending') return <span hidden data-shelf-pending />;
     const state = saved && entry.entryState ? readerStateText(subjectType, entry.entryState, locale) : null;

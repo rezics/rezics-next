@@ -13,7 +13,8 @@ An invalid predicate stays on the correction path.
 
 An ordinary portable link can still require account grants. The exact
 [native Books request](search-request.ts) can run anonymously with a basic title and Type
-or the released Book character bands. Other results, including negated text and a Work's
+or the released Book character bands. Games, applications and visual novels keep their exact Subject request and use the current reader,
+including on preview and continuation. Other results, including negated text and a Work's
 `schema:exampleOfWork` predicate, use the observed reader. Every kind or facet request
 also verifies that reader. A separate optional facet failure leaves the basic Books page
 usable. A refusal of a required predicate retires both the rows and their continuation.

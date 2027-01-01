@@ -1,5 +1,6 @@
 import type { FakeRoute } from '../fake-modules';
-import { reviewBooks, reviewDate } from '../fixtures/collection-showcase';
+import { isResultShelf } from '../../features/feed/home-work-library/catalogue';
+import { reviewBooks, reviewDate, reviewMedia } from '../fixtures/collection-showcase';
 import type { BookEntrySnapshot } from './book-discovery-shelf';
 import { storyAccountId, storyViewerId } from './identities';
 import { recordedBookState } from './library-entry-states';
@@ -22,6 +23,8 @@ export function prepareBookSearchShelf() {
   for (const [book, role] of [
     [reviewBooks[0]!, 'active'],
     [reviewBooks[2]!, 'planned'],
+    [reviewMedia[0]!, 'active'],
+    [reviewMedia[1]!, 'planned'],
   ] as const) {
     entries.set(book.id, {
       subjectId: book.id,
@@ -46,7 +49,7 @@ export function bookSearchShelfRoutes(visible: (id: string) => string | undefine
         const { subjectIds } = (await request.json()) as { subjectIds: string[] };
         const rows = subjectIds.flatMap((subjectId) => {
           const type = visible(subjectId);
-          if (type !== 'schema:Book' && type !== 'bf:Instance') return [];
+          if (!isResultShelf(type)) return [];
           const current = bookSearchEntry(subjectId);
           return [
             {
@@ -65,7 +68,7 @@ export function bookSearchShelfRoutes(visible: (id: string) => string | undefine
       story: async ({ request, match }) => {
         const subjectId = match![1]!;
         const type = visible(subjectId);
-        if (!type || (method !== 'GET' && type !== 'schema:Book' && type !== 'bf:Instance')) return;
+        if (!type || (method !== 'GET' && !isResultShelf(type))) return;
         if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
         const current = bookSearchEntry(subjectId);
         if (method === 'GET')

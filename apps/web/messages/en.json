@@ -19401,6 +19401,7 @@
   "search_share_unavailable": "Sharing is unavailable. Your query is preserved; try again.",
   "search_share_unsupported": "This query has conditions that cannot be shared in a link. Edit the query, run it, then try again.",
   "search_shelf_options": "Shelf options",
+  "search_shelf_unknown": "Shelf status unavailable",
   "search_sort_distance": "Distance",
   "search_sort_label": "Sort by",
   "search_sort_rating": "Top rated",

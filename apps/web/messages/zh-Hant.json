@@ -19401,6 +19401,7 @@
   "search_share_unavailable": "無法分享。你的查詢已保留，請再試一次。",
   "search_share_unsupported": "此查詢含有無法透過連結分享的條件。請編輯查詢、執行搜尋，然後再試一次。",
   "search_shelf_options": "書架選項",
+  "search_shelf_unknown": "書架狀態未知",
   "search_sort_distance": "距離",
   "search_sort_label": "排序方式",
   "search_sort_rating": "評分最高",

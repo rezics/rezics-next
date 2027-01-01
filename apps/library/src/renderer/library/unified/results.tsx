@@ -92,7 +92,7 @@ export function Results({ api, active, library, source, remote, restart, openGam
   const result = page?.result;
   const selection = page?.selection;
   const games = useMemo(() => {
-    const entries = publicGame ? [{ subjectId: publicGame.id, title: publicGame.title }] : (result?.entries ?? []);
+    const entries = publicGame ? [{ ...publicGame, subjectId: publicGame.id }] : (result?.entries ?? []);
     return installations === 'ready'
       ? matchGames(entries, instances, filter, query)
       : matchGames(entries, [], 'all', query);
