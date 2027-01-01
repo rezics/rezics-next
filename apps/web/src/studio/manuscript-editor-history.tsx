@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { VersionPages } from './version-pages';
 import { bylineCopy } from './manuscript-byline-copy';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -186,6 +187,7 @@ export function ManuscriptList(props: Listing) {
   const visible = matchingTitles(page?.items ?? [], filter, locale);
   const [exact, setExact] = useState<ManuscriptView>();
   const [historyQuery, setHistoryQuery] = useState<string>();
+  const [scan, setScan] = useState<{ remaining: number; checked?: ManuscriptPage }>();
   const canFindEarlier =
     props.kind === 'history' &&
     !!props.scene &&
@@ -354,6 +356,22 @@ export function ManuscriptList(props: Listing) {
     const focusChapter = movement === 'first' && (error || missing) && request.focusChapter;
     load({ navigation: { ...from, staged }, ...(focusChapter ? { focusChapter } : {}) });
   }
+  const advance = Boolean(
+    searchingHistory &&
+    scan &&
+    scan.remaining > 0 &&
+    !exact &&
+    !loading &&
+    !error &&
+    page &&
+    versionAddress(page.navigation, 'next', page.nextCursor) &&
+    (!earlier?.length || scan.checked === page),
+  );
+  useVisibleRead(page, advance ? 150 : null, () => {
+    if (!advance || !scan || !current()) return;
+    setScan({ remaining: scan.remaining - 1 });
+    move('next');
+  });
   function inspect(target: HostedDocumentTarget, button: HTMLButtonElement) {
     if (target.catalogueId !== catalogueId) return;
     // A draft list can inspect only one of its own admitted rows. History may also read the outline pin.
@@ -461,14 +479,16 @@ export function ManuscriptList(props: Listing) {
               {m.studio_book_history_pinned({}, options)}
             </Button>
           )}
-          {canFindEarlier && !exact && (searchingHistory || !!earlier?.length) && (
+          {canFindEarlier && !exact && (searchingHistory || !!earlier?.length || !!page?.nextCursor) && (
             <ToolbarButton
               label={searchingHistory ? m.header_search_close({}, options) : historyFindCopy[locale].title}
               icon={searchingHistory ? <X /> : <Search />}
               className="h-auto whitespace-normal"
               disabled={loading}
               onClick={() => {
-                if (current()) setHistoryQuery(searchingHistory ? undefined : '');
+                if (!current()) return;
+                setScan(undefined);
+                setHistoryQuery(searchingHistory ? undefined : '');
               }}
             />
           )}
@@ -582,7 +602,7 @@ export function ManuscriptList(props: Listing) {
         <div role="status" tabIndex={-1} ref={notice}>
           {m.arc_entry_chapters_missing({}, options)}
         </div>
-      ) : page && (!page.items.length || (searchingHistory && !earlier?.length)) ? (
+      ) : page && !advance && (!page.items.length || (searchingHistory && !earlier?.length)) ? (
         <p>{documentId ? m.studio_book_history_page_empty({}, options) : m.studio_workspace_empty_page({}, options)}</p>
       ) : null}
       {props.kind === 'chapters' && page && (page.items.length > 6 || page.nextCursor || cursor || filter) ? (
@@ -594,14 +614,31 @@ export function ManuscriptList(props: Listing) {
           total={page.items.length}
         />
       ) : null}
-      {props.kind === 'history' && searchingHistory && earlier?.length ? (
+      {advance && !earlier?.length && (
+        <Button type="button" variant="outline" className="ui-control" onClick={() => setScan(undefined)}>
+          {m.search_collection_check_stop({}, options)}
+        </Button>
+      )}
+      {props.kind === 'history' &&
+      searchingHistory &&
+      page &&
+      earlier &&
+      (earlier.length > 0 || (!scan && page.nextCursor)) ? (
         <div hidden={!!exact}>
           <HistoryFind
             binding={binding}
             head={props.head}
             rows={earlier}
             query={historyQuery}
-            change={setHistoryQuery}
+            resume={!!scan}
+            advancing={advance}
+            start={() => setScan({ remaining: 2 })}
+            finished={() => setScan((previous) => previous && { ...previous, checked: page })}
+            stop={() => setScan(undefined)}
+            change={(query) => {
+              setScan(undefined);
+              setHistoryQuery(query);
+            }}
             disabled={loading}
             current={current}
             denied={denied}
@@ -814,7 +851,10 @@ export function ManuscriptList(props: Listing) {
             next={page.nextCursor}
             section={title}
             busy={loading}
-            onMove={move}
+            onMove={(direction) => {
+              if (scan) setScan({ remaining: direction === 'next' ? 2 : 0 });
+              move(direction);
+            }}
           />
         )}
       </div>

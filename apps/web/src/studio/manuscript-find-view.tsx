@@ -262,24 +262,28 @@ export function ManuscriptFind({
       </p>
       {page && !changed && (
         <>
-          {!reference && !busy && hits.length > 0 && page.position === 1 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                ref={reviewing ? selected : undefined}
-                className="ui-control"
-                onClick={() => {
-                  if (!current()) return;
-                  const results = reviewing ? page : startReview(page);
-                  open({ hit: results.hits[0]!, results }, citation);
-                }}
-              >
-                <ListChecks />
-                {reviewing ? pass.resume : pass.start}
-              </Button>
-              <p className="studio-help min-w-0 flex-1 basis-64">{pass.help}</p>
-            </div>
-          )}
+          {!reference &&
+            !busy &&
+            hits.length > 0 &&
+            (reviewing || hits.length > 1 || page.next) &&
+            page.position === 1 && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  ref={reviewing ? selected : undefined}
+                  className="ui-control"
+                  onClick={() => {
+                    if (!current()) return;
+                    const results = reviewing ? page : startReview(page);
+                    open({ hit: results.hits[0]!, results }, citation);
+                  }}
+                >
+                  <ListChecks />
+                  {reviewing ? pass.resume : pass.start}
+                </Button>
+                <p className="studio-help min-w-0 flex-1 basis-64">{pass.help}</p>
+              </div>
+            )}
           <ol className={reference ? 'min-h-0 overflow-y-auto overscroll-contain empty:hidden' : 'min-w-0'}>
             {hits.map((hit, index) => {
               const { item, passage } = hit;

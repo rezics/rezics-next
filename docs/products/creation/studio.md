@@ -139,9 +139,9 @@ In **Works**, enter part of a saved title. Under **All openings**,
 choose **Private draft** or **Published** to narrow the list. **Private opening update**
 finds published openings with newer private edits. Check the outline release separately.
 
-1. **Search more books** keeps the title and opening filter as you move to the next
-   group. Each group spans up to five pages, including empty ones. The numbers above
-   the results cover that group only. If indexing is incomplete, more books may
+1. Studio looks through empty groups for a match. Each group spans up to five pages.
+   **Search more books** keeps the title and opening filter when you want the next group.
+   The numbers above the results cover the current group only. If indexing is incomplete, more books may
    appear later. **Retry this page** resumes an interrupted search.
 2. For [three books with the same title](../../research/product-visits/findmanuscript.md),
    compare dates and the short references. Choose **Chapter drafts** on the right
@@ -239,8 +239,8 @@ original. Add it to the outline when you’re ready.
 
 Remember a line, but not the chapter? In **Overview**, choose **Chapter drafts** beside the
 book, then **Find in drafts**. Enter a word or phrase and choose **Search**. Studio searches
-saved chapter text, including drafts outside the outline. Use **Continue search** to read
-further. Two chapters with the same title have separate excerpts and document references.
+saved chapter text, including drafts outside the outline. Empty batches advance automatically.
+Use **Continue search** to resume a long search. Two chapters with the same title have separate excerpts and document references.
 
 To work through a repeated phrase across chapters, choose **Review in order**.
 Use **Keep and next** for a deliberate repetition. For a correction, edit the
@@ -288,7 +288,7 @@ Press Escape to clear the search and resume browsing. **Back to current chapter*
 the open chapter into view. [Try returning after sign-in](../../journeys/writing.md#try-return-to-the-end-of-a-long-manuscript).
 
 If you remember a sentence you cut, choose **Find in earlier versions** in that chapter's
-history. [Search the page](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),
+history. [Search earlier versions](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),
 then **Inspect version** to check the wording. To keep your new ending, save your edits
 and use **Insert scene** to choose just the passage you want.
 

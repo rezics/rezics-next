@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
 import type { ProjectMarker } from '../features/catalogue/cite/project-review';
 import { readWithin } from '../kernel/read-deadline';
@@ -94,7 +95,10 @@ export async function findDraftText(
   }
 
   const limit = draftGroupSize;
-  let remainingReads = 42;
+  // First fill one result group. Continue beyond the first two header pages only to reach a match.
+  const batchReads = 42;
+  const seen = new Set<string | null>();
+  let reads = 0;
   let { next, checked, hits } = page;
   const progress = (): DraftResults => ({
     query: page.query,
@@ -107,7 +111,11 @@ export async function findDraftText(
     hits,
   });
   try {
-    while (active() && next && remainingReads-- && hits.length < limit) {
+    while (active() && next && reads < batchReads * 3 && hits.length < limit) {
+      if (reads && reads % batchReads === 0 && hits.length) break;
+      await nextVisibleRead(signal, reads && reads % batchReads === 0 ? 150 : 0);
+      if (!active()) return;
+      reads++;
       const { cursor, remaining, start }: Address = next;
       const item = remaining[0];
       if (!item) {
@@ -115,7 +123,8 @@ export async function findDraftText(
           manuscriptNative.listDocuments({ ...address, cursor }, signal),
         );
         if (items.some((row) => row.catalogueId !== catalogueId || row.documentId === catalogueId)) return denied();
-        if (cursor && cursor === nextCursor) throw new SearchStopped('changed');
+        seen.add(cursor);
+        if (nextCursor && seen.has(nextCursor)) throw new SearchStopped('changed');
         const candidates = items.filter((row) => row.documentId !== reference?.writingId);
         next =
           candidates.length || nextCursor ? { cursor: nextCursor, remaining: candidates, start: 0, checked } : null;

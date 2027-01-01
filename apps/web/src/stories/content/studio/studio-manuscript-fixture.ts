@@ -100,6 +100,7 @@ type Scenario =
   | 'first-save-changed'
   | 'interrupted'
   | 'many'
+  | 'long-search'
   | 'trial'
   | 'trial-opening'
   | 'trial-review'
@@ -732,8 +733,21 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
-  if (scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {
-    for (let day = 1; day <= 22; day++) {
+  const longSearch = scenario === 'long-search';
+  if (longSearch) {
+    for (let revision = 1; revision <= 7; revision++)
+      await save(id(301), {
+        title: 'Night 1 · Departure',
+        body: fromPlainText(
+          revision === 1 ? 'A painted egret on the old harbour wall.' : `Mara took the ferry at ${revision} o’clock.`,
+          'blocks',
+        ),
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+  }
+  if (longSearch || scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {
+    for (let day = 1; day <= (longSearch ? 46 : 22); day++) {
       await save(id(300 + day), {
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
         licence: 'LicenseRef-rezics-terms',
@@ -1088,12 +1102,18 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       publicationId,
       createdAt: date,
     };
-    if ((scenario === 'many' || scenario === 'returning-author') && method === 'GET' && pathname === documents) {
+    if (
+      (longSearch || scenario === 'many' || scenario === 'returning-author') &&
+      method === 'GET' &&
+      pathname === documents
+    ) {
       const rows = [...versions.values()]
         .map((history) => history[0]!)
         .filter((row) => row.documentId !== catalogueId)
         .sort((a, b) => b.revisionId.localeCompare(a.revisionId));
       const cursor = searchParams.get('cursor');
+      if (longSearch && cursor === 'remaining') return page(rows.slice(20, 40), 'first-nights');
+      if (longSearch && cursor === 'first-nights') return page(rows.slice(40));
       if (cursor === 'remaining') return page(rows.slice(20));
       return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
     }
@@ -1324,6 +1344,13 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         items: snapshot.items.slice(start, end),
         nextCursor: end < snapshot.items.length ? String(end) : null,
       });
+    }
+    if (longSearch && method === 'GET' && pathname === `${documents}/${id(301)}/revisions`) {
+      const history = versions.get(id(301))!;
+      const cursor = searchParams.get('cursor');
+      if (!cursor) return page(history.slice(0, 7), 'quiet');
+      if (cursor === 'quiet') return page([], 'harbour');
+      if (cursor === 'harbour') return page(history.slice(7));
     }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)

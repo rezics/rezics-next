@@ -17,6 +17,7 @@ import { discoverySettings } from '../../../studio/manuscript-discovery';
 import { manuscriptDiscoveryCopy } from '../../../studio/manuscript-discovery-copy';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
+import { historyFindCopy } from '../../../studio/history-find-copy';
 import { findCopy } from '../../../studio/manuscript-find-copy';
 import { passCopy } from '../../../studio/manuscript-find-pass-copy';
 import { PageStory } from '../../page';
@@ -128,6 +129,7 @@ const fixtures = {
   firstSave: prepareManuscript('first-save-changed'),
   interrupted: prepareManuscript('interrupted'),
   many: prepareManuscript('many'),
+  deep: prepareManuscript('long-search'),
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
   placed: prepareManuscript('placed'),
@@ -154,7 +156,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
   return (
     <PageStory
       path={
-        scenario === 'many' || scenario === 'conflict' || scenario === 'citations'
+        scenario === 'many' || scenario === 'deep' || scenario === 'conflict' || scenario === 'citations'
           ? bookPath + '&chapter=drafts'
           : scenario === 'firstSave' || scenario === 'interrupted'
             ? bookPath + '&chapter=new'
@@ -321,6 +323,33 @@ export const PenNames: Story = {
 export const ManyChapters: Story = {
   name: 'Return from page two of drafts',
   render: () => <ManuscriptPage scenario="many" />,
+};
+
+export const AcrossDrafts: Story = {
+  name: 'Find the brass lantern, then an earlier harbour wall',
+  render: () => <ManuscriptPage scenario="deep" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const locale = getLocale();
+    const find = findCopy[locale];
+    await click(workspace, find.title);
+    const input = await workspace.findByRole('searchbox', { name: find.prompt });
+    await userEvent.type(input, 'brass lantern{Enter}');
+    const hit = await workspace.findByRole('button', { name: /brass lantern/i }, { timeout: 10000 });
+    await expect(workspace.queryByRole('button', { name: passCopy[locale].start })).toBeNull();
+    await userEvent.click(hit);
+    await waitFor(() => expect(canvasElement.ownerDocument.getSelection()?.toString()).toBe('brass lantern'), {
+      timeout: 5000,
+    });
+    await openDocumentAction(m.studio_workspace_versions());
+    await click(page, historyFindCopy[locale].title);
+    const earlier = await page.findByRole('searchbox', { name: historyFindCopy[locale].title });
+    await userEvent.type(earlier, 'egret{Enter}');
+    const match = await page.findByText('egret', { selector: 'mark' }, { timeout: 5000 });
+    await expect(match.parentElement).toHaveTextContent('A painted egret on the old harbour wall.');
+    await expect(page.getByRole('button', { name: m.studio_book_history_inspect() })).toBeVisible();
+  },
 };
 
 export const PastedCitations: Story = {

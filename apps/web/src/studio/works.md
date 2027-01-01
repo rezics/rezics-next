@@ -51,12 +51,13 @@ publication history and chapter drafts.
 ### Find a book across pages
 
 In [Works](../../../../docs/products/creation/studio.md#find-a-book-in-works), typing a title
-or choosing an opening status starts at the beginning of the admitted inventory. Book 21
-after a full page and an empty one previously took two manual advances. Now one
-[search step](work-search.ts) follows up to five native pages, reusing the current page
-when opening the search. Each page admits up to 20 summaries, with a 20-second deadline
-per additional read. Changes to the title and opening filters scan this group locally.
-Search sends no query text and requests no book bodies.
+or choosing an opening status starts at the beginning of the admitted inventory. The first
+[search group](work-search.ts) follows up to five pages, reusing the opening page when possible.
+A settled filter with no matches checks up to four more groups and stops on the first matching
+page, an interruption or exhaustion. Stop or resume at the last admitted point. The search yields
+between reads while hidden or offline. Each page admits up to 20 summaries, with a 20-second
+deadline per additional read. Editing the filter in the first group stays local. Editing it later
+returns to the beginning. Search sends no query text and requests no book bodies.
 
 [Search results](work-search-view.tsx) show up to 12 matches at a time. The range counts
 visible books traversed, including nonmatches. It can shift after catalogue changes.

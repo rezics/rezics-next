@@ -72,23 +72,24 @@ the unsaved conflict. A subsequent explicit conditional save can conflict again.
 ### Find a cut passage
 
 Two earlier chapter saves can share a title and date. [Find in drafts](#find-a-passage-in-saved-chapters)
-reads only current heads. Once the writer knows the chapter, [search this history page](history-find.tsx)
+reads only current heads. Once the writer knows the chapter, [search earlier versions](history-find.tsx)
 without opening each revision or changing the editor. A result says where words occur. It cannot tell
 the writer which passage belongs in the book.
 
-Each explicit step takes at most five earlier headers in displayed order, excluding the editor's
-saved revision. Use one [exact owner read](../../../../services/kernel/src/content/manuscript.md#selecting-the-document)
-at a time within a 20-second deadline. Recheck author, Book, chapter, private visibility, revision,
+A submitted search follows up to three pages of 20 headers in displayed order, including
+empty pages and excluding the editor’s saved revision. Each [exact owner read](../../../../services/kernel/src/content/manuscript.md#selecting-the-document)
+has a 20-second deadline. Start only one read at a time while visible and online. Recheck author, Book, chapter, private visibility, revision,
 digest and observed head. Stop on the first matching version, failure or cancellation. A retry
 starts at the first unfinished header. Denial ends the visit. A newer head triggers the ordinary
 stale review. Ignore late replies on cancellation, query change, navigation or departure.
 
-At most 10 MiB of canonical bodies pass through a step. Apply the [scene limits](history-scene.ts)
+At most 40 MiB of canonical bodies pass through one page. Apply the [scene limits](history-scene.ts)
 before indexing each body, count oversized versions separately and search only the
 [scene picker’s visible block labels](chapter-scene.ts). Normalize and lowercase a literal phrase
 of up to 256 UTF-16 units in the interface locale. Keep one match's header and up to six block
-numbers to show five and signal more. Drop bodies between reads. Changing pages keeps only
-the phrase, even on an empty page with a continuation. No query, result or search index persists.
+numbers to show five and signal more. Show one bounded excerpt from the first admitted label when
+its match offsets map safely. Drop bodies between reads. Choosing a page reapplies a submitted
+phrase. Going backwards stays on that page. No query, result or search index persists.
 Inspection reads the exact save again. Insertion still requires its own selection and checks.
 
 ### Inserting an earlier scene
@@ -236,10 +237,11 @@ retires it. Reference remains a separate read-only lookup.
 ### Cost and authority
 
 The [scan](manuscript-find.ts) issues one admitted read at a time with a 20-second deadline,
-up to 42 reads or 12 excerpts per step. Two full pages of 20 chapters fit in that read budget.
-An empty page can still have a continuation. A failed read retains its address for retry.
-Use **Continue search** when a step has no matches and more headers remain. Once a step has
-matches, numbered choices resume at the first unread address or return to a retained group.
+up to 42 reads or 12 excerpts per batch. Two full pages of 20 chapters fit in that read budget.
+When no matches surface, the same visible search continues for up to two more batches.
+A failed read retains its address for retry. Changing the phrase or leaving aborts the scan.
+**Continue search** resumes a stopped or exhausted budget if unread headers remain. Once a group
+has matches, numbered choices resume at the first unread address or return to a retained group.
 Up to eight previous result groups are available. The scan keeps their starting addresses
 with up to one page of headers each. It retains no chapter bodies between reads.
 

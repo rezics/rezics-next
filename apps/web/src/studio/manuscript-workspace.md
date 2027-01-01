@@ -520,10 +520,10 @@ saved revision you started from. Copying and saving leave the outline, visibilit
 ### Find a passage you cut
 
 Open **Version history → Find in earlier versions** in the chapter. Enter a few words and
-choose **Search**. Studio checks up to five earlier versions on this page and stops at the
-first matching save. **Continue search** checks the next versions on that page. If a read
-stops, try again from the interrupted version. Choosing a different page number keeps the words.
-Choose **Search** there to keep looking. An empty page can still lead to older saves.
+choose **Search**. Studio looks across up to three pages, even through an empty one, and
+stops at the first matching save. Check the excerpt and block numbers. **Continue search**
+can look for another match on the same page. Choosing a page repeats your submitted search
+there. If a read stops, try again from the interrupted version.
 
 [Search](manuscript-contract.md#find-a-cut-passage) uses the same text as the **Blocks** list.
 Words can span formatting within one block. Blocks with hidden text, links or unsupported

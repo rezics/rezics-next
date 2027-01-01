@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { readWithin } from '../kernel/read-deadline';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import {
@@ -15,7 +16,7 @@ export type WorkFilter = {
   opening: 'any' | 'draft' | 'protected' | 'published' | 'changed';
 };
 
-type Boundary = { cursor: string | null; before: number; partial: boolean };
+type Boundary = { cursor: string | null; before: number; partial: boolean; empty?: boolean };
 type Page = { page: HostedOwnerInventory; cursor: string | null };
 type Location = { first: Boundary; previous: Boundary[] };
 export type WorkRange = Location & {
@@ -47,9 +48,14 @@ export function filterWorks(range: WorkRange, filter: WorkFilter, locale: Locale
   const cursor = pages.at(-1)?.page.nextCursor;
   const next =
     cursor && !range.issue
-      ? { first: { cursor, before: first.before + checked, partial }, previous: [...previous, first].slice(-8) }
+      ? {
+          first: { cursor, before: first.before + checked, partial },
+          previous: [...previous, { ...first, empty: !matches.length }].slice(-8),
+        }
       : null;
-  const back = previous.at(-1);
+  // Keep sparse cursors for cycle detection without sending Previous to a group known to be empty.
+  const index = previous.findLastIndex((boundary) => !boundary.empty);
+  const back = previous[index];
   return {
     works,
     matches,
@@ -57,7 +63,7 @@ export function filterWorks(range: WorkRange, filter: WorkFilter, locale: Locale
     partial,
     checked,
     next,
-    prior: back && { first: back, previous: previous.slice(0, -1) },
+    prior: back && { first: back, previous: previous.slice(0, index) },
   };
 }
 
@@ -68,6 +74,7 @@ export async function searchWorks(
   signal: AbortSignal,
   show: (range: WorkRange) => void,
   reuseOpening: boolean,
+  until?: { filter: WorkFilter; locale: Locale },
 ) {
   const { first, previous } = start;
   const opening = reuseOpening ? visit.snapshot() : null;
@@ -81,6 +88,8 @@ export async function searchWorks(
     while (!signal.aborted && visit.isCurrent() && pages.length < windowPages) {
       const cursor = pages.length ? pages.at(-1)!.page.nextCursor : first.cursor;
       if (pages.length && !cursor) break;
+      await nextVisibleRead(signal);
+      if (signal.aborted || !visit.isCurrent()) return;
       const result =
         opening?.kind === 'ready' && opening.cursor === cursor
           ? { ok: true as const, value: opening.page }
@@ -96,6 +105,7 @@ export async function searchWorks(
       }
       pages.push({ page, cursor });
       report();
+      if (until && filterWorks({ first, previous, pages }, until.filter, until.locale).matches.length) break;
     }
   } catch {
     report('unavailable');
