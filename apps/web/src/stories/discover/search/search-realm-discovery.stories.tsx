@@ -1,6 +1,6 @@
 import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { RealmDiscoveryState } from '../../../community/realm-discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -83,20 +83,13 @@ export const SparseContinuation: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(within(canvasElement).getByRole('main'));
-    const more = await canvas.findByRole('button', { name: visitedPageName('next') });
-    await expect(sparseRead).not.toHaveBeenCalled();
-    await userEvent.click(more);
-    const continuation = await canvas.findByRole('button', { name: visitedPageName('next') });
-    await expect(continuation).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(sparseRead).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sparseRead).toHaveBeenCalledTimes(2));
     await expect(sparseRead.mock.calls[0]?.[0].data).toEqual({
       locale: getLocale(),
       sort: 'popular',
       cursor: firstCursor,
     });
-    await userEvent.click(continuation);
     await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
-    await expect(sparseRead).toHaveBeenCalledTimes(2);
     await expect(sparseRead.mock.calls[1]?.[0].data.cursor).toBe(nextCursor);
   },
 };
@@ -122,7 +115,6 @@ export const ContinuationRetry: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(within(canvasElement).getByRole('main'));
-    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
     await userEvent.click(await canvas.findByRole('button', { name: m.search_facet_retry() }));
     await expect(retryRead).toHaveBeenCalledTimes(2);
     await expect(retryRead.mock.calls.map(([call]) => call.data.cursor)).toEqual([firstCursor, firstCursor]);
