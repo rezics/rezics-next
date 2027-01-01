@@ -236,12 +236,14 @@ On the game page, select **Choose a release**. Open **Filters**, choose a platfo
 then select **Apply**. Type part of a release title to narrow the list further. Remove a single choice
 from the summary or use **Clear filters** to keep only the title search.
 
-The count covers the current page. Opening Filters checks up to four later pages for more choices.
+The count covers the current page. Opening Filters or narrowing the list by title checks up to four
+later pages for more choices.
 Use **Check more releases** to continue. **See the next matching release** reopens the matching
 page, where current evidence decides which rows are visible. A failure leaves ordinary pagination available.
 **Next page** keeps your criteria even when this page has no matches.
-An empty page can also have a next page. Open an exact release and use Back or **Return to the source
-page** in the same tab to return to that page and its selection. The reader checks the current data again
+The list skips up to three empty pages while keeping your choices and page number.
+Open an exact release and use Back or **Return to the source page** in the same tab to return to that
+page and its selection. The reader checks the current data again
 and drops the selection if it would hide the release you opened.
 
 If the language is missing, **Show releases with no language listed** can reveal other matches.

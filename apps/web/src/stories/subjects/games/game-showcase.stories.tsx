@@ -874,13 +874,29 @@ export const ReleasePages: Story = {
     },
   },
 };
+export const ReleaseTitleInteraction: Story = {
+  args: { view: 'editions', state: 'release-pages' },
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const wait = { timeout: 15_000 };
+    const input = await page.findByRole('searchbox', { name: m.thread_saved_discussions_search() }, wait);
+    await userEvent.type(input, 'reissue');
+    const match = await page.findByRole('button', { name: m.game_later_match() }, wait);
+    await expect(input).toHaveFocus();
+    await userEvent.click(match);
+    const name = gameSummary(gameReleases[3]!.id, getLocale()).label.value;
+    await page.findByRole('link', { name: (title: string) => title.startsWith(name) }, wait);
+    await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
+  },
+};
 export const ReleasePageInteraction: Story = {
   args: { view: 'editions', state: 'release-pages' },
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const wait = { timeout: 15_000 };
-    const controls = within(await page.findByRole('group', { name: m.favorites_filter_page() }, wait));
+    const controls = within(await page.findByRole('group', { name: m.game_release_filter() }, wait));
     const filters = controls.getByRole('button', { name: m.search_filters() });
     await userEvent.click(filters);
     const dialog = within(
@@ -904,17 +920,15 @@ export const ReleasePageInteraction: Story = {
     await page.findByRole('heading', { level: 1, name }, wait);
     canvasElement.ownerDocument.defaultView!.history.back();
     await waitFor(() => expect(page.getByRole('link', reissue)).toHaveFocus(), wait);
-    const restored = within(page.getByRole('group', { name: m.favorites_filter_page() }));
+    const restored = within(page.getByRole('group', { name: m.game_release_filter() }));
     await expect(restored.getByRole('searchbox')).toHaveValue('reissue');
     await expect(restored.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 2 }));
     await expect(restored.getByText(language)).toBeVisible();
     await expect(restored.getByText('Windows')).toBeVisible();
     await userEvent.click(page.getByRole('link', { name: visitedPageName('next') }));
-    await page.findByText(m.public_read_sparse(), {}, wait);
-    await userEvent.click(page.getByRole('link', { name: visitedPageName('next') }));
     await page.findByText(m.favorites_filter_count({ shown: 0, total: 2 }), {}, wait);
     await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
-    // Skip the sparse page using the exact address retained across a detail visit.
+    // The empty window has no page number. Return to the exact address retained across the detail visit.
     const earlier = page.getByRole('link', { name: visitedPageName(2) });
     await expect(earlier).toHaveAttribute('href', next.getAttribute('href'));
     await userEvent.click(earlier);

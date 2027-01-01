@@ -1,3 +1,4 @@
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 import { useEffect, useId, useMemo, useState, useRef } from 'react';
 import { Search, X } from 'lucide-react';
@@ -216,7 +217,7 @@ function useLaterFacets(source: Source | undefined, locale: string, level: numbe
   }>({ pages: [], depth: 0 });
   const first = source?.scan?.cursor;
   useEffect(() => {
-    setBlock((current) => (current.depth || current.busy || current.incomplete ? { pages: [], depth: 0 } : current));
+    setBlock((current) => (current.history || current.busy || current.incomplete ? { pages: [], depth: 0 } : current));
     return () => {
       controller.current?.abort();
       controller.current = undefined;
@@ -224,7 +225,7 @@ function useLaterFacets(source: Source | undefined, locale: string, level: numbe
   }, [first, source?.work, locale, level]);
   async function more() {
     const scan = source?.scan;
-    if (!scan || !source || controller.current || block.busy || (!block.next && (block.depth || block.incomplete)))
+    if (!scan || !source || controller.current || block.busy || (!block.next && (block.history || block.incomplete)))
       return;
     const request = new AbortController();
     controller.current = request;
@@ -235,7 +236,10 @@ function useLaterFacets(source: Source | undefined, locale: string, level: numbe
     let history = block.history;
     const trail = [...(block.trail ?? []), ...block.pages.map((page) => page.cursor)].slice(-12);
     try {
-      while (cursor && pages.length < 4) {
+      let reads = 0;
+      while (cursor && reads < 4) {
+        await nextVisibleRead(request.signal);
+        reads++;
         const current: string = cursor;
         const page: EditionFacetPage | undefined = await scan.load(current, request.signal);
         if (request.signal.aborted) return;
@@ -253,7 +257,7 @@ function useLaterFacets(source: Source | undefined, locale: string, level: numbe
             { item: { id: item.id, label: { text: item.label.text }, statement: item.statement }, attributes: facts },
           ];
         });
-        pages.push({ cursor: current, rows });
+        if (page.items.length) pages.push({ cursor: current, rows });
         history = rememberCursor(history, current);
         cursor = page.next;
         if (cursor && (cursor === first || seenCursor(history, cursor))) {
@@ -460,6 +464,13 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const filtered = !!query || !!filters.usage || properties.some((property) => !!filters[property]);
   const selection = filtered ? { title, filters } : undefined;
   const matches = (item: Edition) => !filtered || matchesSelection(item, filters, query);
+  // Title-only searches also need the later-page evidence offered when opening Filters.
+  const scan = source?.scan;
+  useVisibleRead(
+    JSON.stringify([scan?.cursor, query]),
+    scan && filtered && !later.history && !later.busy && !later.incomplete ? 250 : null,
+    () => void later.more(),
+  );
   if (
     !source ||
     (!filtered && !initial && !source.scan && (!items.length || (items.length === 1 && !source.paginated)))
@@ -565,7 +576,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
         )
       )}
       {later.incomplete && <span>{m.game_release_unknown({}, o)}</span>}
-      {!later.busy && (later.next || (!later.depth && filtered && !later.incomplete)) && (
+      {!later.busy && later.next && (
         <Button
           type="button"
           variant="link"
@@ -580,7 +591,7 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
   const controls = (
     <>
       <EditionControls
-        scan={source.scan && !later.depth && !later.incomplete ? later.more : undefined}
+        scan={source.scan && !later.history && !later.incomplete ? later.more : undefined}
         scope={scope}
         {...(source.software ? { placeholder: m.save_to_rezics_find({}, o) } : {})}
         searchLabel={source.book ? m.literary_edition_find({}, o) : m.thread_saved_discussions_search({}, o)}
