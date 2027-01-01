@@ -50,6 +50,7 @@ export function Recovery({
       </span>
     );
   if (!problem) return null;
+  if (problem === 'conflict' && !refresh) return <p role="status">{account.changed}</p>;
   const retryLabel =
     retrySelection &&
     reading &&

@@ -15,6 +15,7 @@ import { env } from 'cloudflare:workers';
 import { Value } from 'typebox/value';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { problemCode } from '../kernel/problem-code';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { MediaProblem } from '../media/kernel';
@@ -24,7 +25,9 @@ import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } fr
 
 export type Viewer = { accountId: string; csrf: string };
 export type Failure = 'missing' | 'denied' | 'conflict' | 'invalid' | 'cursor' | 'unavailable' | 'uncertain';
-export type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Failure; duplicateStandingId?: string };
+export type Outcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; reason: Failure; duplicateStandingId?: string; delay?: number };
 const fail = (reason: Failure) => ({ ok: false, reason }) as const;
 const id = v.pipe(v.string(), v.uuid());
 const read = v.strictObject({ accountId: id, query: v.custom<OpeningQuery>(isOpeningQuery) });
@@ -95,11 +98,20 @@ const command = createServerFn({ method: 'POST', strict: false })
       fetch: session.fetch,
     });
     if (action.kind === 'saveStanding' && result.status === 409 && result.error) {
-      const conflict = v.safeParse(v.object({ code: v.literal('conflict'), duplicateStandingId: id }), result.error.value);
+      const conflict = v.safeParse(
+        v.object({ code: v.literal('conflict'), duplicateStandingId: id }),
+        result.error.value,
+      );
       if (conflict.success && conflict.output.duplicateStandingId !== action.standingId)
         return { ok: false, reason: 'conflict', duplicateStandingId: conflict.output.duplicateStandingId };
     }
-    if (result.error || result.status !== 200) return refusal(result.status, true);
+    if (result.error || result.status !== 200) {
+      const failure = refusal(result.status, true);
+      const now = Date.now();
+      const retry = parseRetryAfterDeadline(result.response.headers.get('retry-after'), now);
+      const delay = retry === undefined ? (result.status === 429 ? 30_000 : 0) : retry - now;
+      return delay > 0 ? { ...failure, delay } : failure;
+    }
     const expected = 'id' in action ? action.id : 'standingId' in action ? action.standingId : undefined;
     if (!Value.Check(openingReceiptSchema, result.data) || (expected && expected !== result.data.id))
       return fail('uncertain');

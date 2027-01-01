@@ -159,11 +159,8 @@ export const ProgressChanged: Story = {
     const canvas = within(canvasElement);
     const copy = narrataReaderCopy(getLocale());
     await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.conflict);
-    await expect(
-      canvas.getByRole('button', { name: /Inspect the flooded rail switch|检查被淹没的道岔/ }),
-    ).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: copy.reload }));
+    await expect(await canvas.findByText(storyAccountCopy(getLocale()).changed)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: copy.reload })).toBeNull();
     await waitFor(() =>
       expect(canvas.getByRole('button', { name: /Read the storm ledger|阅读风暴日志/ })).toBeEnabled(),
     );
