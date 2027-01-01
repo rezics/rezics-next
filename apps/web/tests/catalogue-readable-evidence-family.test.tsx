@@ -1,3 +1,5 @@
+import { awaitVisibleRead } from './support/await-visible-read';
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -326,28 +328,25 @@ test('Value keeps a genuinely omitted decision incomplete through both actual Ne
     const { m } = await import('../src/paraglide/messages.js');
     const fixture = valueExplanationFixture('paged');
     await render(h(ValueExplanation, { locale: 'en', transport: fixture.transport }));
-    for (const cursor of [valueCursor, valueLastCursor]) {
-      expect(readingText(host)).toContain(m.value_not_returned());
-      expect(readingText(host)).toContain('9780156012195');
-      expect(readingText(host)).not.toContain(m.candidate_rejected_state());
-      expect(readingText(host)).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
-      await click(m.value_more());
-      expect(fixture.calls.at(-1)).toMatchObject({ cursor, session: 'value-session', method: 'GET' });
-    }
+    await awaitVisibleRead(() => readingText(host).includes(m.value_accepted()));
+    expect(fixture.calls.filter(({ path }) => path.endsWith('/candidates')).map(({ cursor }) => cursor)).toEqual([
+      null,
+      valueCursor,
+      valueLastCursor,
+    ]);
+    expect(readingText(host)).toContain('9780156012195');
+    expect(readingText(host)).not.toContain(m.candidate_rejected_state());
+    expect(readingText(host)).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
     expect(readingText(host)).toContain(m.value_accepted());
     expect(readingText(host)).toContain(m.context_replaced());
     expect(readingText(host)).not.toContain(m.value_not_returned());
     expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.value_more())).toBe(false);
     expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(3);
-    const technical = host.querySelector('details')!;
-    expect(technical.open).toBe(false);
-    expect(technical.textContent).toContain(fixture.selected.id);
     const requests = fixture.calls.length;
-    technical.open = true;
+    const technical = await openResourceDetails(host, m.catalogue_technical_details());
+    expect(technical.textContent).toContain(fixture.selected.id);
+    await closeResourceDetails(technical);
     expect(fixture.calls).toHaveLength(requests);
-    await click(m.value_restart());
-    expect(fixture.calls.at(-1)?.cursor).toBeNull();
-    expect(readingText(host)).toContain(m.value_not_returned());
 
     const omitted = await fixture.transport();
     if (omitted.kind !== 'ready') throw new Error('Expected current reading with omitted review');
@@ -367,7 +366,9 @@ test('Value keeps a genuinely omitted decision incomplete through both actual Ne
     );
     expect(readingText(host)).toContain(m.value_not_returned());
     expect(readingText(host)).not.toContain(m.candidate_rejected_state());
-    expect([...host.querySelectorAll('button')].map((node) => node.textContent)).toEqual([m.candidate_reload()]);
+    expect([...host.querySelectorAll('button:not([data-opens-details])')].map((node) => node.textContent)).toEqual([
+      m.candidate_reload(),
+    ]);
     await click(m.candidate_reload());
     expect(reloads).toBe(1);
     expect(nextRequests).toEqual([]);

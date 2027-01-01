@@ -85,14 +85,6 @@ export const ContinueReview: Story = {
   args: { scenario: 'paged' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(m.value_not_returned())).toBeVisible();
-    const more = await canvas.findByRole('button', { name: m.value_more() });
-    more.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.value_more() })).toBeEnabled());
-    await expect(canvas.getByText(m.value_not_returned())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.value_restart() })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.value_more() }));
     await expect(await canvas.findByText(m.value_accepted())).toBeVisible();
     await expect(canvas.getByText('9780156012195')).toBeVisible();
     await expect(canvas.queryByText('UNSELECTED PRIVATE ALTERNATIVE')).toBeNull();
@@ -210,6 +202,7 @@ export const IndependentEvidence: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 2, name: evidenceLabels[0] });
     await canvas.findByRole('heading', { level: 2, name: evidenceLabels[1] });
+    await waitFor(() => expect(canvas.getAllByText(m.value_accepted())).toHaveLength(2));
     const articles = [...canvasElement.querySelectorAll<HTMLElement>('article[data-slot="value-explanation"]')];
     expect(articles).toHaveLength(2);
     const ids = articles.flatMap((article) => [...article.querySelectorAll('h2')].map((heading) => heading.id));
@@ -227,9 +220,9 @@ export const IndependentEvidence: Story = {
       await expect(own.getByRole('link', { name: longEvidenceUrl })).toHaveAttribute('href', longEvidenceUrl);
       expect(article.querySelector('a[href^="javascript:"]')).toBeNull();
       expect(article.querySelector('a a, a button, a summary')).toBeNull();
-      const technical = article.querySelector<HTMLDetailsElement>('details')!;
-      expect(technical.open).toBe(false);
-      // Browser geometry witnesses are authored for the actual consumer; they have not been run.
+      const technical = own.getByRole('button', { name: m.catalogue_technical_details() });
+      await expect(technical).toHaveAttribute('aria-expanded', 'false');
+      const touch = matchMedia('(width < 48rem), (pointer: coarse)').matches;
       for (const node of article.querySelectorAll<HTMLElement>(
         'h2, [data-content-item-slot="preview"], ol > li, a, button, summary',
       )) {
@@ -239,7 +232,9 @@ export const IndependentEvidence: Story = {
         expect(node.scrollWidth).toBeLessThanOrEqual(node.clientWidth + 1);
       }
       for (const control of article.querySelectorAll<HTMLElement>('a, button, summary')) {
-        expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+          touch || !control.matches('button') ? 44 : control === technical ? 32 : 36,
+        );
         control.focus();
         await expect(control).toHaveFocus();
       }
@@ -249,21 +244,25 @@ export const IndependentEvidence: Story = {
     }
     const first = within(articles[0]!);
     const second = within(articles[1]!);
-    const firstDetails = articles[0]!.querySelector<HTMLDetailsElement>('details')!;
-    firstDetails.querySelector('summary')!.focus();
+    const firstDetails = first.getByRole('button', { name: m.catalogue_technical_details() });
+    const secondDetails = second.getByRole('button', { name: m.catalogue_technical_details() });
+    firstDetails.focus();
     await userEvent.keyboard('{Enter}');
-    expect(firstDetails.open).toBe(true);
-    expect(articles[1]!.querySelector<HTMLDetailsElement>('details')!.open).toBe(false);
-    await userEvent.click(first.getByRole('button', { name: m.value_more() }));
-    await waitFor(() => expect(first.getByRole('button', { name: m.value_more() })).toBeEnabled());
-    await expect(second.getByText(m.value_not_returned())).toBeVisible();
-    await userEvent.click(first.getByRole('button', { name: m.value_more() }));
+    const technicalDialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.catalogue_technical_details(),
+    });
+    await waitFor(() => expect(technicalDialog).toBeVisible());
+    await expect(firstDetails).toHaveAttribute('aria-expanded', 'true');
+    await expect(secondDetails).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(firstDetails).toHaveFocus());
     await expect(await first.findByText(m.value_accepted())).toBeVisible();
-    expect(first.queryByRole('button', { name: m.value_more() })).toBeNull();
-    await expect(second.getByRole('button', { name: m.value_more() })).toBeEnabled();
+    await expect(await second.findByText(m.value_accepted())).toBeVisible();
+    await expect(first.queryByRole('button', { name: m.value_more() })).toBeNull();
     await userEvent.click(second.getByRole('button', { name: m.candidate_reload() }));
-    await expect(await second.findByText(m.value_not_returned())).toBeVisible();
+    await expect(await second.findByText(m.value_accepted())).toBeVisible();
     await expect(first.getByText(m.value_accepted())).toBeVisible();
+    await await expect(firstDetails).toHaveAttribute('aria-expanded', 'false');
     for (const bytes of ['UNSELECTED PRIVATE ALTERNATIVE', 'PRIVATE SOURCE', 'PRIVATE RECORD']) {
       expect(canvasElement.innerHTML).not.toContain(bytes);
     }

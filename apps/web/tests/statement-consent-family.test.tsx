@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -361,12 +362,10 @@ test('Statement consent composes the complete family with isolated confirmation,
         .every((call) => call.authorization === null),
     ).toBe(true);
 
-    // Sparse reads never advance automatically; both failure shapes retain the exact page and token.
+    // The same activation reaches a later assertion and focuses it without granting permission.
     const continued = consentFixture('more');
     await show(panel(continued));
-    await click(button(host, m.statement_consent_open()));
-    await until(() => !!host.querySelector('[data-consent-part="empty"]'));
-    await keyboardClick(button(host, m.statement_consent_continue()));
+    await keyboardClick(button(host, m.statement_consent_open()));
     await until(() => !!host.querySelector('[data-consent-part="assertion"]'));
     expect(window.document.activeElement).toBe(host.querySelector('[data-consent-part="assertion"]')?.parentElement);
 
@@ -374,17 +373,19 @@ test('Statement consent composes the complete family with isolated confirmation,
     for (const intent of ['current', 'away-back', 'pointer', 'retired'] as const) {
       const more = consentFixture('more');
       const delayed = deferred();
+      const entered = deferred();
       const transport: ConsentTransport = {
         ...more.transport,
         read: async (...args) => {
-          if (args[0]) await delayed.promise;
+          if (args[0]) {
+            entered.resolve();
+            await delayed.promise;
+          }
           return more.transport.read(...args);
         },
       };
       await show(panel(more, transport));
-      await keyboardClick(button(host, m.statement_consent_open()));
-      expect(window.document.activeElement).toBe(host.querySelector('[data-consent-part="empty"] p'));
-      const next = button(host, m.statement_consent_continue());
+      const next = button(host, m.statement_consent_open());
       if (intent === 'pointer') await click(next);
       else if (intent === 'away-back') {
         await act(async () => {
@@ -394,6 +395,8 @@ test('Statement consent composes the complete family with isolated confirmation,
           next.focus();
         });
       } else await keyboardClick(next);
+      await entered.promise;
+      expect(host.querySelector('[data-consent-part="empty"]')).toBeNull();
       if (intent === 'retired') {
         await show(panel(consentFixture()));
         outside.focus();
@@ -431,13 +434,7 @@ test('Statement consent composes the complete family with isolated confirmation,
         },
       };
       await show(panel(more, sparse));
-      await click(button(host, m.statement_consent_open()));
-      await until(() => !!host.querySelector('[data-consent-part="empty"]'));
-      expect(pageInputs).toEqual([[undefined, undefined]]);
-      expect(window.document.activeElement).not.toBe(host.querySelector('[data-consent-part="empty"] p'));
-      expect(host.textContent).toContain(m.statement_consent_empty_page());
-      expect(host.textContent).not.toContain(m.statement_consent_empty());
-      await keyboardClick(button(host, m.statement_consent_continue()));
+      await keyboardClick(button(host, m.statement_consent_open()));
       await until(() => !!host.querySelector('[data-consent-part="recovery"]'));
       const recovery = host.querySelector('[data-consent-part="recovery"]')?.parentElement;
       expect(recovery?.tagName).toBe('SECTION');
@@ -460,16 +457,15 @@ test('Statement consent composes the complete family with isolated confirmation,
       failNext = true;
       await show(panel(more, sparse));
       await click(button(host, m.statement_consent_open()));
-      await until(() => !!host.querySelector('[data-consent-part="empty"]'));
-      await keyboardClick(button(host, m.statement_consent_continue()));
       await until(() => !!host.querySelector('[data-consent-part="recovery"]'));
       await keyboardClick(button(host, m.statement_consent_restart()));
-      await until(() => !!host.querySelector('[data-consent-part="empty"]'));
-      expect(window.document.activeElement).toBe(host.querySelector('[data-consent-part="empty"] p'));
-      expect(pageInputs.slice(-3)).toEqual([
+      await until(() => !!host.querySelector('[data-consent-part="assertion"]'));
+      expect(window.document.activeElement).toBe(host.querySelector('[data-consent-part="assertion"]')?.parentElement);
+      expect(pageInputs.slice(-4)).toEqual([
         [undefined, undefined],
         ['next-page', 'consent-session'],
         [undefined, 'consent-session'],
+        ['next-page', 'consent-session'],
       ]);
     }
     const exhausted = consentFixture('empty');
@@ -496,8 +492,30 @@ test('Statement consent composes the complete family with isolated confirmation,
     await show(panel(terminal));
     await open();
     expectDestinations(terminal, true);
-    await confirm('retract');
-    await until(() => !!host.querySelector('[data-consent-part="terminal"]'));
+    const removal = controlledReadTimers(700, 1800, 4200);
+    try {
+      await confirm('retract');
+      await until(() => !!host.querySelector('[data-consent-part="terminal"]'));
+      const baseline = terminal.calls.length;
+      for (let check = 0; check < 3; check++) {
+        expect(host.textContent).toContain(m.statement_consent_checking());
+        expect(host.innerHTML).not.toContain('Nora Chen');
+        expect(hasButton(host, m.statement_consent_refresh_public())).toBe(false);
+        await removal.fireNext();
+        await until(() => removal.timers.size === 1 || hasButton(host, m.statement_consent_refresh_public()));
+      }
+      expect(removal.timers.size).toBe(0);
+      expect(terminal.calls.slice(baseline)).toHaveLength(3);
+      for (const call of terminal.calls.slice(baseline))
+        expect(call).toMatchObject({
+          method: 'GET',
+          authorization: null,
+          session: 'consent-session',
+          path: `/v1/subjects/${terminal.address.id}`,
+        });
+    } finally {
+      removal.restore();
+    }
     expectDestinations(terminal, false);
     expect(host.textContent).toContain(m.statement_consent_terminal());
     expect(host.textContent).toContain(m.statement_consent_pending());
@@ -564,9 +582,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       );
       await show(boundary('original-reader'));
       if (stage === 'read') {
-        await click(button(host, m.statement_consent_open()));
-        await until(() => !!host.querySelector('[data-consent-part="empty"]'));
-        await keyboardClick(button(host, m.statement_consent_continue()));
+        await keyboardClick(button(host, m.statement_consent_open()));
       } else {
         await open();
         if (stage === 'change') await confirm('disclose');
@@ -619,8 +635,8 @@ test('Statement consent composes the complete family with isolated confirmation,
     await click(label(host));
     await click(button(host, m.statement_consent_confirm()));
     expect(changes).toBe(1);
-    await click(button(host, m.candidate_reload()));
     await until(() => hasButton(host, m.statement_consent_share()) && !hasButton(host, m.candidate_reload()));
+    expect(host.textContent).toContain(m.statement_consent_conflict());
     await act(async () => {
       staleOpen();
       staleOwnership();
