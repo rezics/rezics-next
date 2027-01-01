@@ -18,6 +18,8 @@ import {
   reportTitle,
   withdrawnReplyId,
   inboxReadRecoveryStory,
+  inboxTriageStory,
+  inboxTriageVisit,
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
   largeInboxNoticeCount,
@@ -178,18 +180,18 @@ export const Unavailable: Story = {
   play: rowsReady,
 };
 export const SparseUnread: Story = {
+  beforeEach: inboxTriageVisit,
   render: () => <InboxStory fixture="sparse-unread" />,
   play: async ({ canvasElement }) => {
     const main = within(await inboxMain(canvasElement));
-    await main.findByText(m.inbox_selection_sparse());
+    await main.findByRole('list', { name: m.inbox_heading() });
+    await waitFor(() => expect(inboxTriageStory.sparseCounts).toBe(2));
+    await waitFor(() => expect(main.queryByText(m.inbox_unread_mismatch())).toBeNull());
     const unread = main.getByRole('button', { name: m.inbox_triage_filter_unread() });
     unread.focus();
     await expect(unread).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await main.findByText(m.inbox_triage_no_unread_loaded());
-    const next = await main.findByRole('button', { name: m.inbox_next_page() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(unread).toHaveAttribute('aria-pressed', 'true'));
     await main.findByRole('list', { name: m.inbox_heading() });
   },
 };

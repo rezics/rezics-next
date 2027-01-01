@@ -17,12 +17,14 @@ An account mismatch at the page boundary retires the list and all row commands. 
 supplies the current viewer, applied filters and page actions. Kind-filtered pages allow explicit
 individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
-whole page. Next replaces the displayed page, including when it is sparse. Only an empty first page of All without
+whole page. After an empty admission, follow up to three fresh continuations while visible and online. Keep the
+filter and displayed page number. Stop at a row, a repeat, a failure or the end. Keep direct addresses,
+returns, Previous and a page emptied by acknowledgement in place. Only an empty first page of All without
 a kind or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
 when an older page fails. Retry stays in the same keyboard position as Next.
 
 Count pages from the latest page. Offer direct jumps to the latest page and recent addresses in the current
-filter. Next follows the single native continuation. A direct visit to an opaque address has no known page number.
+filter. Next starts with the single native continuation. Skipped addresses share the eight-address limit. A direct visit to an opaque address has no known page number.
 Keep at most eight previous addresses and the current page number during a visit to a source, detail or setting.
 This private same-tab trail contains no rows and never enters the URL. Every jump requests a fresh page.
 
@@ -56,8 +58,8 @@ cursor permits individual actions only. Distinguish retrying the original range 
 reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
-viewer-scoped native summary and a deliberate retry when that read fails or its exact total falls below the unread
-rows on the current page. Only another summary read can supply the total. A valid Retry-After is stored once as an
+viewer-scoped native summary. If a ready exact count falls below the unread rows on a settled page, read the
+count once while visible. Keep a deliberate retry on failure or a continuing mismatch. Only another summary read can supply the total. A valid Retry-After is stored once as an
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
@@ -197,7 +199,8 @@ The decoder is the capture path for current actor, thread/board titles and addit
 examined rows stay with Content `growth-notice-inbox`; composed Inbox reports request, retained-row and cursor-byte
 bounds and links that producer evidence.
 
-**Cost:** Each Inbox page dispatches one private list request for at most 20 items and zero actor/target requests. Next,
+**Cost:** Each Inbox page dispatches one private list request for at most 20 items and zero actor/target requests.
+An empty initial or forward page can make three further serial reads with the same size limit. Next,
 Previous and browser return each issue a fresh native page read at the selected exact address; a query admission ID
 prevents an earlier cached response from substituting for that read. Pagination retains at most eight prior addresses,
 each paired with All/Unread and its mounted viewer episode, plus one current address and one return receipt. The native

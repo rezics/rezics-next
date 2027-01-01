@@ -416,6 +416,7 @@ export function MessagingWorkspace({
   const checkingDirect = !!search.to && !!recipient && (!direct.data || direct.data.kind !== 'ready' || !!existingId);
   const targetFault = recipient?.accountId === viewerAccountId;
   const hasConversations = conversations.length > 0;
+  const advance = { ...list.advance, entry: router.state.location.state.__TSR_key };
   const directoryLinks = (
     <div className="flex min-w-0 flex-wrap gap-2">
       <Link
@@ -450,6 +451,7 @@ export function MessagingWorkspace({
           className={`min-w-0 overflow-y-auto overscroll-contain px-1 @3xl:pe-4 ${split ? 'hidden @3xl:block' : ''}`}
         >
           <MessagingDirectory
+            advance={mode === 'invite' ? undefined : advance}
             conversations={conversations}
             replyStatus={(conversation) => compositions.status(conversation)}
             selectedId={conversationId}
@@ -587,6 +589,7 @@ export function MessagingWorkspace({
                   existingDirect={!!collision}
                   loadError={list.olderError}
                   {...(recipient ? { recipient } : {})}
+                  advance={advance}
                   groups={conversations}
                   viewerAccountId={viewerAccountId}
                   groupRecipientLimit={31}
@@ -638,14 +641,15 @@ function BrowserAlertChoice({
 }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<'blocked' | 'unavailable' | null>(null);
+  const [problem, setProblem] = useState<{ kind: 'blocked' | 'unavailable'; requested: boolean } | null>(null);
+  if (problem && problem.requested === enabled) setProblem(null);
 
   async function change(next: boolean) {
     setBusy(true);
     setProblem(null);
     try {
       const outcome = await update(next);
-      if (outcome === 'blocked' || outcome === 'unavailable') setProblem(outcome);
+      if (outcome === 'blocked' || outcome === 'unavailable') setProblem({ kind: outcome, requested: next });
     } finally {
       setBusy(false);
     }
@@ -665,7 +669,7 @@ function BrowserAlertChoice({
       </div>
       {problem ? (
         <p id={`${id}-status`} role="status" className="text-sm text-muted-foreground">
-          {problem === 'blocked'
+          {problem.kind === 'blocked'
             ? m.messaging_browser_notifications_blocked()
             : m.messaging_browser_notifications_failed()}
         </p>

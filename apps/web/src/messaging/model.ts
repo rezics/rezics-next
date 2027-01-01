@@ -25,7 +25,9 @@ export type Page<T> = { items: T[]; next: string | null };
 export type ThreadList = Page<Conversation> & { viewerAccountId: string };
 
 export type FailureKind = 'closed' | 'denied' | 'unavailable' | 'invalid';
-export type Result<T> = { kind: 'ready'; data: T } | { kind: FailureKind };
+export type Result<T> =
+  | { kind: 'ready'; data: T }
+  | { kind: FailureKind; status?: number; retryAt?: number | undefined };
 export type MessagingCommand =
   | { kind: 'start-direct'; accountId: string; clientMessageId: string; body: string }
   | { kind: 'create-group'; title: string; accountIds: string[]; clientMessageId: string }

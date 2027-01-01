@@ -438,12 +438,9 @@ test('All/Unread restarts without a cursor, sparse unread is not empty, and inva
     expect(queries).toEqual([{ selection: 'all' }]);
     await view.click(m.inbox_triage_filter_unread());
     await tick();
-    expect(queries).toEqual([{ selection: 'all' }, { selection: 'unread' }]);
-    expect(view.host.textContent).toContain(m.inbox_selection_sparse());
-    expect(view.host.textContent).toContain(m.inbox_triage_no_unread_loaded());
+    for (let i = 0; i < 5 && !view.host.textContent?.includes(m.inbox_invalid_cursor()); i++) await tick();
+    expect(queries.slice(0, 2)).toEqual([{ selection: 'all' }, { selection: 'unread' }]);
     expect(view.host.textContent).not.toContain(m.inbox_empty());
-    await view.click(m.inbox_next_page());
-    await tick();
     expect(queries.at(-1)).toEqual({ selection: 'unread', cursor: 'sparse-next' });
     expect(view.host.textContent).toContain(m.inbox_invalid_cursor());
   } finally {
@@ -740,9 +737,16 @@ test('a failed unread summary stays unavailable on a usable page, and Retry-Afte
 });
 
 test('ready zero and lower-bound summaries stay distinct from the selected page, and signed-out is not a zero count', async () => {
-  countSpy.mockImplementation(async () => nativeCount(0));
+  let counts = 0;
+  countSpy.mockImplementation(async () => {
+    counts++;
+    return nativeCount(0);
+  });
   const divergent = await mount(async () => readyInboxPage([notice('visible')], null, 'alice'));
   try {
+    for (let i = 0; i < 12 && counts < 2; i++) await tick();
+    await tick();
+    expect(counts).toBe(2);
     expect(divergent.host.textContent).not.toContain(m.inbox_unread_none());
     expect(divergent.host.textContent).toContain(m.inbox_unread_retry());
     expect(divergent.host.textContent).toContain('Private reply visible');
@@ -866,7 +870,7 @@ test('Previous and browser return re-admit the exact unread address and restore 
   }
 });
 
-test('Mention re-admits a now read notice and keeps the preceding sparse page', async () => {
+test('Mention re-admits a now read notice without retaining the preceding empty window', async () => {
   const queries: InboxPageQuery[] = [];
   let nextReads = 0;
   const view = await mountRouted(
@@ -885,10 +889,8 @@ test('Mention re-admits a now read notice and keeps the preceding sparse page', 
     await view.settle(() => view.host.textContent?.includes('unfiltered') === true);
     expect(view.host.textContent).toContain('Achievement notices');
     await view.click(m.inbox_kind_mention());
-    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
-    expect(view.host.textContent).not.toContain('Achievement notices');
-    await view.click(m.inbox_next_page());
     await view.settle(() => view.host.textContent?.includes('Selected mention') === true);
+    expect(view.host.textContent).not.toContain('Achievement notices');
     expect(view.host.textContent).not.toContain(m.inbox_triage_mark_help());
     const destination = view.host.querySelector<HTMLAnchorElement>('[data-notice-id="older-mention"] a[href]');
     expect(destination).not.toBeNull();
@@ -902,10 +904,13 @@ test('Mention re-admits a now read notice and keeps the preceding sparse page', 
     expect(document.activeElement).toBe(
       view.host.querySelector('[data-notice-id="older-mention"] a[data-slot="list-row-link"]'),
     );
-    await view.click(m.inbox_previous_page());
-    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    expect(view.host.textContent).not.toContain(m.inbox_previous_page());
     await view.click(m.inbox_triage_filter_unread());
-    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    await view.settle(
+      () =>
+        queries.some((query) => query.selection === 'unread' && query.cursor === 'mention-older') &&
+        !!view.host.querySelector('[data-notice-id="older-mention"]'),
+    );
     await view.click(m.inbox_kind_mention());
     await view.settle(() => view.host.textContent?.includes('unfiltered') === true);
     expect(view.host.textContent).toContain('Achievement notices');
@@ -914,8 +919,8 @@ test('Mention re-admits a now read notice and keeps the preceding sparse page', 
       { selection: 'all', kind: 'mention' },
       { selection: 'all', kind: 'mention', cursor: 'mention-older' },
       { selection: 'all', kind: 'mention', cursor: 'mention-older' },
-      { selection: 'all', kind: 'mention' },
       { selection: 'unread', kind: 'mention' },
+      { selection: 'unread', kind: 'mention', cursor: 'mention-older' },
       { selection: 'unread' },
     ]);
   } finally {
@@ -1336,8 +1341,6 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     ).toBeUndefined();
     await view.settle(() => view.host.textContent?.includes('ordinary-reply') === true);
     await view.click(m.inbox_kind_mention());
-    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
-    await view.click(m.inbox_next_page());
     await view.settle(() => options() !== null);
     expect(options()?.getAttribute('aria-expanded')).toBe('false');
     await act(async () => options()!.click());
@@ -1412,8 +1415,6 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
   );
   const oldLink = () => view.host.querySelector<HTMLAnchorElement>(`[data-notice-id="reply-notice"] a[href="${href}"]`);
   try {
-    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
-    await view.click(m.inbox_next_page());
     await view.settle(() => !!oldLink());
     expect(view.host.textContent).toContain(origin.target.threadTitle);
     await act(async () => oldLink()!.click());
@@ -1441,8 +1442,8 @@ test('Back to a later Unread window drops a revoked reply and offers a deliberat
     await view.settle(() => summary.textContent === m.inbox_unread_count({ count: '4' }));
     expect(countReads).toBe(2);
     await view.click(m.inbox_start_first_page());
-    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
-    expect(queries).toEqual([first, later, later, first]);
+    await view.settle(() => queries.length === 5 && !!view.host.querySelector('[data-notice-id="current-neighbor"]'));
+    expect(queries).toEqual([first, later, later, first, later]);
     expect(acknowledge).not.toHaveBeenCalled();
     expect(seenCommands).toHaveLength(bulkWrites);
   } finally {

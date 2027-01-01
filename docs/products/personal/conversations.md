@@ -51,9 +51,16 @@ are separate actions. If the result is uncertain, choose **Retry the same operat
 The saved copy opens with its private draft ID. Use that ID in **Private drafts** when
 titles and message counts repeat. A new import leaves saved drafts untouched.
 
+If a draft or publication changes elsewhere, Studio reads the current draft. An unchanged
+editor can reopen it directly. If you have local edits, save them separately or download
+a copy before reloading. An interrupted update may show a later revision. Only the original
+operation can confirm what was saved.
+
 ## Find a saved reply
 
-Use the header in **Private drafts** to narrow the list by title. If several copies
+Use the header in **Private drafts** to narrow the list by title. The search checks titles
+in this tab, one page at a time. It stops on the first page with matches, at the end
+or after 32 pages. Stop or resume the search beside the list. If several copies
 look alike, choose **Find in messages**. Select up to three drafts on this page,
 enter a phrase and choose **Search**. Only those drafts are checked. Move to another
 page to choose a different group. Use **Read again** if a draft could not be opened.
@@ -64,7 +71,8 @@ one message. **Read branch** opens that answer with its earlier history. Check t
 message when a passage spans paragraphs or can't be highlighted. **Continue this branch**
 starts a reply to the chosen message.
 
-Return via **Private drafts**. Search again to read the selected drafts afresh.
+Return via **Private drafts**. During the same visit the page reopens your submitted search
+and reads the chosen drafts still on that page. Unsubmitted searches stay in the form.
 If the draft changed, check the new text before continuing. **Close** clears the
 message search. Search skips spoilers and drafts you haven’t selected.
 
