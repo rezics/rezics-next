@@ -5078,6 +5078,35 @@ END $$;
 
 
 --
+-- Name: sync_knowledge_subjects(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.sync_knowledge_subjects() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Creation writes the document first. Later revisions become current on the head update.
+  IF TG_OP='INSERT' THEN
+    IF NOT EXISTS (SELECT 1 FROM content.knowledge_document d
+      WHERE d.route=NEW.route AND d.document_id=NEW.document_id AND d.head_revision_id=NEW.revision_id)
+    THEN RETURN NULL; END IF;
+  ELSE
+    DELETE FROM content.knowledge_document_subject WHERE route=NEW.route AND document_id=NEW.document_id;
+  END IF;
+  INSERT INTO content.knowledge_document_subject(route,owner_account_id,subject_id,document_id)
+    SELECT d.route,n.owner_account_id,link.subject_id,d.document_id
+    FROM content.knowledge_document d
+    JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
+    JOIN content.knowledge_revision r ON r.route=d.route AND r.document_id=d.document_id AND r.revision_id=d.head_revision_id
+    CROSS JOIN LATERAL unnest(r.subject_ids) link(subject_id)
+    WHERE d.route=NEW.route AND d.document_id=NEW.document_id AND NOT d.account_erased AND NOT n.account_erased
+      AND d.purge_started_at IS NULL AND NOT d.purge_completed
+    ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: track_classification_link(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -7781,6 +7810,18 @@ CREATE TABLE content.knowledge_document (
     CONSTRAINT knowledge_document_purge_started_at_check CHECK (((purge_started_at IS NULL) OR isfinite(purge_started_at))),
     CONSTRAINT knowledge_document_retained_public_generation_check CHECK (((retained_public_generation IS NULL) OR (retained_public_generation >= 0))),
     CONSTRAINT knowledge_document_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: knowledge_document_subject; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_document_subject (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    document_id uuid NOT NULL
 );
 
 
@@ -11773,6 +11814,14 @@ ALTER TABLE ONLY content.knowledge_document
 
 
 --
+-- Name: knowledge_document_subject knowledge_document_subject_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_document_subject
+    ADD CONSTRAINT knowledge_document_subject_pkey PRIMARY KEY (route, owner_account_id, subject_id, document_id);
+
+
+--
 -- Name: knowledge_lifecycle_frontier knowledge_lifecycle_frontier_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -14172,6 +14221,13 @@ CREATE INDEX knowledge_document_hold ON content.knowledge_document USING btree (
 
 
 --
+-- Name: knowledge_document_subject_source; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_document_subject_source ON content.knowledge_document_subject USING btree (route, document_id);
+
+
+--
 -- Name: knowledge_document_title; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -16505,6 +16561,20 @@ CREATE TRIGGER sync_knowledge_storage AFTER UPDATE OF deleted_at, purge_started_
 
 
 --
+-- Name: knowledge_document sync_knowledge_subjects_head; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER sync_knowledge_subjects_head AFTER UPDATE OF head_revision_id, account_erased, purge_started_at, purge_completed, notebook_id ON content.knowledge_document FOR EACH ROW EXECUTE FUNCTION content.sync_knowledge_subjects();
+
+
+--
+-- Name: knowledge_revision sync_knowledge_subjects_initial; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER sync_knowledge_subjects_initial AFTER INSERT ON content.knowledge_revision FOR EACH ROW EXECUTE FUNCTION content.sync_knowledge_subjects();
+
+
+--
 -- Name: post sync_post_storage; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -17398,6 +17468,14 @@ ALTER TABLE ONLY content.knowledge_document
 
 ALTER TABLE ONLY content.knowledge_document
     ADD CONSTRAINT knowledge_document_notebook_fk FOREIGN KEY (route, notebook_id) REFERENCES content.knowledge_notebook(route, notebook_id);
+
+
+--
+-- Name: knowledge_document_subject knowledge_document_subject_source_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_document_subject
+    ADD CONSTRAINT knowledge_document_subject_source_fk FOREIGN KEY (route, document_id) REFERENCES content.knowledge_document(route, document_id) ON DELETE CASCADE;
 
 
 --

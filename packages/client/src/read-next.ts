@@ -1,3 +1,4 @@
+import { collectionDeletionReceipt } from './collection-receipt.ts';
 import { isCatalogueTarget } from '@rezics/operations/resource';
 import type { KernelClient } from './index.ts';
 import { decodeKernelFailure } from './problem.ts';
@@ -60,7 +61,11 @@ function options({ authorization, signal }: ReadNextViewer) {
 /** The native selector identifies one private Collection, even after a rename or a duplicate title. */
 async function selectReadNext(client: KernelClient, viewer: ReadNextViewer, subjectId?: string) {
   const { accountId } = viewer;
-  if (!uuid.test(accountId) || viewer.authorization?.trim() === '' || (subjectId !== undefined && !uuid.test(subjectId)))
+  if (
+    !uuid.test(accountId) ||
+    viewer.authorization?.trim() === '' ||
+    (subjectId !== undefined && !uuid.test(subjectId))
+  )
     throw new ReadNextError(400);
   const result = await client.collections.get({
     query: {
@@ -175,7 +180,7 @@ export async function changeReadNext(
   client: KernelClient,
   viewer: ReadNextViewer,
   input: ReadNextChange,
-): Promise<{ collectionId: string; revision: number }> {
+): Promise<{ collectionId: string; revision: number; memberId: string; deletionId?: string }> {
   const owner = { ...viewer };
   const change = { ...input };
   const { idempotencyKey, revision: expected } = change;
@@ -230,8 +235,9 @@ export async function changeReadNext(
       fetch,
     });
     if (result.status !== 204 || result.error) throw writeFailure(result);
-    const next = receiptRevision(result.response, 'Library-Collection-Member-Deletion-Revision', previous);
-    return { collectionId, revision: next };
+    const receipt = collectionDeletionReceipt(result.response.headers, true);
+    if (!receipt || receipt.revision <= previous) throw new ReadNextError(502);
+    return { collectionId, memberId: change.memberId, ...receipt };
   }
   const result =
     change.action === 'add'
@@ -251,5 +257,5 @@ export async function changeReadNext(
     (change.action === 'add' ? member.subjectId !== change.subjectId : member.id !== change.memberId)
   )
     throw new ReadNextError(502);
-  return { collectionId, revision: next };
+  return { collectionId, memberId: member.id, revision: next };
 }

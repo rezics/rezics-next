@@ -131,8 +131,12 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
         const latest = await readDeviceMemo(entry, active);
         if (!active() || controller.signal.aborted) break;
         if (latest.state !== 'ready') {
-          setError(latest.state === 'changed' ? copy.outdated : copy.unavailable);
-          break;
+          if (!retry) {
+            setError(latest.state === 'changed' ? copy.outdated : copy.unavailable);
+            break;
+          }
+          // Reconcile the submitted snapshot without authorizing another create or deleting a newer local version.
+          intent = { ...intent, receiptOnly: true };
         }
         const result = await operations.write(intent).catch(() => ({ state: 'uncertain' as const }));
         if (!active()) return;

@@ -159,7 +159,7 @@ export function readingShelfTools(context: AgentContext) {
     ),
     tool(
       'library_read_next_add',
-      'Confirm one exact book and the current queue revision from library_read_next before appending. Use revision 0 before creation. Each separate addition creates an occurrence.',
+      'Confirm one exact book and the current queue revision from library_read_next before appending. Use revision 0 before creation. Keep the returned memberId for this occurrence, including repeated books.',
       t.Object({ ...reviewed, subjectId: id, revision: t.Integer({ minimum: 0, maximum: 2_147_483_647 }) }, closed),
       ({ key, revision, subjectId }) => {
         requireOperations(context, 'collection.list', 'subject.get', 'collection_member.create');
@@ -183,7 +183,7 @@ export function readingShelfTools(context: AgentContext) {
     ),
     tool(
       'library_read_next_remove',
-      'After reviewing the queue revision and occurrence, confirm removal of this memberId and deletion of any note on it. Other occurrences and plans remain.',
+      'After reviewing the queue revision and occurrence, confirm removal of this memberId and deletion of any note on it. Keep collectionId, memberId, deletionId and revision for collection_member_restore. Other occurrences and plans remain.',
       t.Object({ ...occurrence, removeNoteConfirmed: t.Literal(true) }, closed),
       ({ key, revision, memberId }) =>
         changeReadNext(context.kernel(), viewer(), { action: 'remove', idempotencyKey: key, revision, memberId }),

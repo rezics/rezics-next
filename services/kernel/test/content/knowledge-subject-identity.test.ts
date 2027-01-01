@@ -96,6 +96,31 @@ test('private Knowledge attachments stay on their originals through published me
         expectedStructureRevisionId: third.structureRevisionId,
         parentPlacementId: null,
       });
+      const linkedInput = {
+        title: 'Scene in a different notebook',
+        body: fromPlainText('Unpublished scene'),
+        licence: 'MIT',
+        subjectIds: [survivor],
+      };
+      const linked = await create(`/v1/knowledge/notebooks/${third.notebookId}/documents`, {
+        ...linkedInput,
+        expectedStructureRevisionId: document.structureRevisionId,
+        parentPlacementId: document.placementId,
+      });
+      const attached = (id: string, limit = 20) => `${scope(id, limit)}&view=documents`;
+      const linkedPage = {
+        notebookId: third.notebookId,
+        notebookTitle: 'Original notes',
+        title: linkedInput.title,
+        documentId: linked.documentId,
+        placementId: linked.placementId,
+        revisionId: linked.revisionId,
+      };
+      expect(await call('GET', attached(survivor))).toMatchObject({
+        status: 200,
+        value: { documents: [linkedPage], notebooks: [], next: null },
+      });
+      expect((await call('GET', attached(survivor), undefined, outsider)).status).toBe(404);
       const selectedBody = {
         body: fromPlainText('Selected public original notes'),
         licence: 'MIT',
@@ -104,7 +129,7 @@ test('private Knowledge attachments stay on their originals through published me
       const selected = await create(`/v1/knowledge/notebooks/${third.notebookId}/documents`, {
         ...selectedBody,
         title: 'Selected original manuscript',
-        expectedStructureRevisionId: document.structureRevisionId,
+        expectedStructureRevisionId: linked.structureRevisionId,
         parentPlacementId: null,
       });
       const publicPath = `/v1/knowledge/documents/${selected.documentId}`;
@@ -371,6 +396,18 @@ test('private Knowledge attachments stay on their originals through published me
 
       const merged = await publish({ kind: 'merge', survivor, redirected: original, release: release.digest });
       await expectPublicSelection('after merge publication');
+      const page = (await call('GET', attached(survivor, 1))).value;
+      expect(page.next).toEqual(expect.any(String));
+      const afterPage = `${attached(survivor, 1)}&cursor=${encodeURIComponent(page.next)}`;
+      const nextPage = (await call('GET', afterPage)).value;
+      expect([...page.documents, ...nextPage.documents]).toEqual(
+        expect.arrayContaining([
+          linkedPage,
+          expect.objectContaining({ documentId: selected.documentId, revisionId: unselected.value.revisionId }),
+        ]),
+      );
+      expect(nextPage.next).toBeNull();
+      expect((await call('GET', afterPage, undefined, outsider)).status).toBe(404);
       for (const id of [survivor, original]) {
         const { notebooks } = await listed(id);
         expect(notebooks).toHaveLength(3);
@@ -389,6 +426,17 @@ test('private Knowledge attachments stay on their originals through published me
 
       await publish({ kind: 'unmerge', original, undoJob: merged, verificationReceipt: null, release: release.digest });
       await expectPublicSelection('after unmerge publication');
+      expect((await call('GET', afterPage)).status).toBe(409);
+      expect((await call('GET', attached(survivor))).value.documents).toEqual([linkedPage]);
+      const detached = await call('POST', `/v1/knowledge/documents/${linked.documentId}/revisions:revise`, {
+        ...linkedInput,
+        expectedHeadRevisionId: linked.revisionId,
+        subjectIds: [],
+      });
+      expect(detached.status).toBe(200);
+      expect((await call('GET', attached(survivor))).value.documents).toEqual([]);
+      const reopened = await call('GET', `${inventory}/${third.notebookId}/documents/${linked.documentId}`);
+      expect(reopened.value.document.placement.placementId).toBe(linked.placementId);
       expect(await call('GET', continued(beforeUnmerge))).toMatchObject({
         status: 409,
         value: { code: 'stale_cursor' },
@@ -413,6 +461,11 @@ test('private Knowledge attachments stay on their originals through published me
         [route, accountId],
       );
       expect(notebooksAfterErasure.rowCount).toBe(0);
+      const links = await pool.query(
+        'SELECT 1 FROM content.knowledge_document_subject WHERE route=$1 AND owner_account_id=$2 LIMIT 1',
+        [route, accountId],
+      );
+      expect(links.rowCount).toBe(0);
       const remainingRevisions = await pool.query(
         `SELECT document_id,revision_id,author_account_id FROM content.knowledge_revision
          WHERE route=$1 AND document_id=ANY($2::uuid[])`,

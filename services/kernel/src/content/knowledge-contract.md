@@ -43,6 +43,11 @@ a separate body history. A public URL, search result or change event carries no 
 
 ## Private memo operations
 
+An interrupted private create can send the same input and key to the create endpoint
+with `receiptOnly=true`. Check current owner access and the original receipt digest.
+A matching receipt returns the original identifiers. An absent receipt returns 404
+without running a new write. Absence does not rule out an in-flight command.
+
 [Memo routes](memos/routes.ts) live at `/v1/accounts/{accountId}/knowledge/memos`. Only the current
 personal account can use them. Read admission requires `account:read` and writes require `account:update`.
 Check the active account, authentication epoch and erasure fences. A notebook role, delegated actor or
@@ -333,6 +338,10 @@ current eligible publication, optionally pinned by `revisionId`. The equivalent 
 upgrades a public request to owner bytes. Both use `private, no-store` and record source session positions.
 The wrapper and Document have independent validators; the wrapper digest excludes only its own `sha256` field.
 Its selection digest names the actual exported Document representation, including any disclosure redaction.
+
+Public export accepts `revisionId` alone or with both `expectedPublicationId` and
+`expectedProjectionSha256`. A reviewed export compares the entire disclosure used
+to build the envelope and returns 412 on change, even for a provenance-only change.
 
 `GET /v1/knowledge/documents/{id}` supplies `document.projectionSha256` for a reviewed copy. It hashes the RFC 8785
 JSON of that public document excluding `canonicalBytes` and `projectionSha256`. The included `sha256` covers the

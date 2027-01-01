@@ -443,6 +443,10 @@ the exact action. Clearing and removing also require the host's `allowDiscard` g
   set `memberId` to the placement ID. Pass another placement ID as `after`, use null for the
   front or omit it for the end. For `library_read_next_remove`, confirm the `memberId` and
   deletion of any note with `removeNoteConfirmed: true`, even if the last read showed no note.
+  Keep the returned `memberId` after appending or moving. To undo removal, review the current
+  private audience and use `collection_member_restore` with the receipt's `collectionId`,
+  `memberId`, `deletionId` and deletion `revision`, a fresh key and confirmation. Re-adding
+  the book creates another occurrence and cannot restore its note.
 
 Read the book or queue again after a change. Review a conflict before issuing a new command.
 Retry an uncertain write only with the original payload, account and key.

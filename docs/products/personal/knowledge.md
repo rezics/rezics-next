@@ -33,6 +33,8 @@ use **Delete from this browser** on an individual original to remove it.
 Check any links you left out first. A newer browser edit prevents removal.
 
 If a reply was lost, retry the same action before continuing with the rest.
+If another tab edited or deleted the original, retry only checks whether the
+reviewed copy reached your account. A newer edit stays in the browser.
 Leaving the review loses that retry. Check Recent before making another copy.
 
 ### Keep a file instead
@@ -431,6 +433,9 @@ Select the words and review the plain text before inserting it.
 **Back to saved memo** reopens the memo you started from, even after adding
 other memos and saving in this visit. After a reload, find it in Notes again.
 
+On the Subject page, choose **Your writing** → **Linked pages** to open a saved
+page from any of your notebooks, including a page nested under a different topic.
+A new revision that removes the link also removes the page from this list.
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.

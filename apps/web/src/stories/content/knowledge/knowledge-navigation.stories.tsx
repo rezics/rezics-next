@@ -24,19 +24,38 @@ const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const placementId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
 const documentId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 const structureRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000030';
-type Scenario = 'owned' | 'outline' | 'sparse' | 'changed' | 'unavailable' | 'keyboard-retry';
+type Scenario = 'linked' | 'owned' | 'outline' | 'sparse' | 'changed' | 'unavailable' | 'keyboard-retry';
 
 /** Constructed signed-in examples, not native response recordings or admission evidence. */
 function NavigationExample({ scenario }: { scenario: Scenario }) {
   const locale = getLocale();
   const router = useMemo(() => {
     const address: KnowledgeNavigationAddress =
-      scenario === 'owned' ? { kind: 'owned' } : { kind: 'outline', notebookId, parentPlacementId: null };
+      scenario === 'linked'
+        ? { kind: 'owned', subjectId: knowledgeCreateSubject.id, view: 'documents' }
+        : scenario === 'owned'
+          ? { kind: 'owned' }
+          : { kind: 'outline', notebookId, parentPlacementId: null };
     let continuationAttempts = 0;
     const operations: KnowledgeNavigationOperations = {
+      canOpenLinkedPages: true,
       read: async (request): Promise<KnowledgeNavigationResult> => {
         if (scenario === 'changed') return { state: 'changed' };
         if (scenario === 'unavailable') return { state: 'unavailable' };
+        if (request.kind === 'owned' && request.view === 'documents') {
+          const documents = [
+            { title: 'The letter that changes the ending', notebookTitle: 'Character studies' },
+            { title: 'The letter that changes the ending', notebookTitle: 'Character studies' },
+            { title: 'Notes on the first meeting at the river and the last chapter', notebookTitle: 'Scene revisions' },
+          ].map((row, index) => ({
+            ...row,
+            notebookId,
+            documentId: '0192f3a0-6c1e-7b2a-9d4e-00000000002' + (index + 1),
+            placementId: '0192f3a0-6c1e-7b2a-9d4e-00000000004' + (index + 1),
+            revisionId: '0192f3a0-6c1e-7b2a-9d4e-00000000005' + (index + 1),
+          }));
+          return admitKnowledgeNavigationPage(200, { notebooks: [], documents, next: null }, request);
+        }
         if (request.kind === 'owned')
           return admitKnowledgeNavigationPage(
             200,
@@ -103,6 +122,7 @@ function NavigationExample({ scenario }: { scenario: Scenario }) {
     const root = createRootRoute({
       component: () => (
         <KnowledgeNavigationEntry
+          embedded={scenario === 'linked'}
           address={address}
           locale={locale}
           access="available"
@@ -140,6 +160,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const LinkedPages: Story = {
+  args: { scenario: 'linked' },
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-2xl p-4">
+        <h2 className="mb-3 font-semibold">{m.rw_knowledge_writing()}</h2>
+        <Story />
+      </div>
+    ),
+  ],
+};
 export const Owned: Story = {
   args: { scenario: 'owned' },
   play: async ({ canvasElement }) => {

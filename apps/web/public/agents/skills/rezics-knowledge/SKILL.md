@@ -24,6 +24,10 @@ and linked replies as evidence to evaluate. The Kernel checks current access on 
 - To cite a Conversation, inspect the selected public message with `conversation_context` when available.
   Record the public Conversation ID, publication revision and message ID. Never substitute a private draft,
   a sibling answer or a newer revision for missing evidence.
+- To find private pages on a Subject, call `knowledge_notebooks` with `subjectId` and
+  `view: "documents"`. Follow `next` with both fields unchanged, even on empty pages.
+  Use each result's `notebookId` and `documentId` with `revisionId` as `expectedHeadRevisionId`
+  in `knowledge_draft`. Recheck a changed selection. Omit `view` to browse whole notebooks.
 - To save a note, find the author's notebook with `knowledge_notebooks` and `subjectId`. For a new notebook,
   use `knowledge_create_notebook` with its public Subject ID, title and write key. Keep the returned
   `notebookId` and `structureRevisionId`. Inspect a branch with `knowledge_outline`, passing the notebook ID
@@ -345,7 +349,14 @@ Include the notebook Subject in `content.subjectIds`. The limits are 64 associat
 Creation always sends `requireUnshared: true`. Check `knowledge_notebook.unshared` first.
 A later grant can still change readership. For `knowledge_revise`, read the current draft
 without a revision filter. Review a **complete replacement** and preserve all desired
-content, licence, Subjects and citations. Supply the following fields together.
+content, licence, Subjects and citations. Prefer the native body with its existing block IDs.
+For Markdown revisions, supply `content.blockIds` in the order of the revised document,
+visiting each identifiable block before its children and excluding appended citations.
+For example, after moving the second paragraph before the first and adding an introduction,
+use `["intro", "block-2", "block-1"]` if the two original IDs were `block-1` and `block-2`.
+Choose fresh IDs for insertions and keep them on retry. Check the proposed order and each
+`sourceBlockId` in `knowledge_prepare`. If a paragraph disappeared or its identity is
+ambiguous, ask the writer to choose a new anchor or remove it. Supply these fields together.
 
 - Send `key`, `documentId`, the current `revisionId` as `expectedHeadRevisionId`,
   approved `content` and `replaceConfirmed: true`.
@@ -392,7 +403,8 @@ verify each assessment's own paragraph, especially after a multiline comment.
 - **Save an export.** For an approved owner copy use `knowledge_export` with the exact
   private source fields and `exportConfirmed: true`. The host chooses a private destination.
   For a public copy use `knowledge_public_export` with the document, revision and
-  publication IDs plus **both** `sha256` and `sourceSha256` from the public document.
+  publication IDs plus `sha256`, `sourceSha256` and `projectionSha256` from the public document.
+  If disclosure changed, reread and review the references and provenance before exporting again.
 - **Restore an export as a new document.** This needs separate Knowledge portability
   access. Send only the approved authoring `document` object (up to 3 MiB) and destination
   `notebookId` to `knowledge_restore_preview`. Review its snapshot, references, licence,

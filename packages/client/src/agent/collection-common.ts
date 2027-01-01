@@ -1,3 +1,4 @@
+import { collectionDeletionReceipt } from '../collection-receipt.ts';
 import { parseFilter } from '@rezics/filter';
 import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
@@ -144,15 +145,12 @@ export function deletionReceipt(response: { status: number; data: unknown; respo
     result(response);
     uncertain();
   }
-  const prefix = member ? 'Library-Collection-Member-Deletion-' : 'Library-Collection-Deletion-';
-  const deletionId = response.response.headers.get(prefix + 'Id');
-  const raw = response.response.headers.get(prefix + 'Revision');
-  const value = Number(raw);
-  if (!Value.Check(id, deletionId) || !raw || String(value) !== raw || !Value.Check(revision, value))
+  const receipt = collectionDeletionReceipt(response.response.headers, member);
+  if (!receipt)
     throw new AgentError('Removal was applied without a usable restore receipt. Check Trash before proceeding.', {
       code: 'missing_receipt',
       effect_status: 'applied',
       next: 'read_state',
     });
-  return { deletionId, revision: value };
+  return receipt;
 }

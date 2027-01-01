@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, AccessClient, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
@@ -20,22 +21,23 @@ import {
   type KnowledgeDependencies,
 } from './knowledge-model.ts';
 import { knowledgeOwnedSubjectNotebookPage } from './knowledge-store.ts';
+import subjectPages from './knowledge-subject-pages.sql';
 import { snapshot } from './reads.ts';
 
 type NotebookKey = Readonly<{ createdAt: string; notebookId: string }>;
 type NotebookContinuation = Readonly<{
   basis: string;
   frontier: IdentitySubjectScopeFrontier | null;
-  within: (NotebookKey & { pageBasis: string }) | null;
+  within: ((NotebookKey | { documentId: string }) & { pageBasis: string }) | null;
 }>;
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const isDigest = (key: unknown): key is string => typeof key === 'string' && /^[0-9a-f]{64}$/.test(key);
 
-function readContinuation(keys: readonly CursorKey[], route: number): NotebookContinuation {
+function readContinuation(keys: readonly CursorKey[], route: number, documents: boolean): NotebookContinuation {
   const [basis, after, seen, pageBasis, createdAt, notebookId] = keys;
   if (
-    (keys.length !== 3 && keys.length !== 6) ||
+    (keys.length !== 3 && keys.length !== (documents ? 5 : 6)) ||
     !isDigest(basis) ||
     typeof after !== 'string' ||
     typeof seen !== 'number' ||
@@ -47,6 +49,12 @@ function readContinuation(keys: readonly CursorKey[], route: number): NotebookCo
   if (keys.length === 3) {
     if (frontier === null) throw new KnowledgeInvalidCursorError();
     return { basis, frontier, within: null };
+  }
+  if (documents) {
+    const documentId = keys[4];
+    if (!isDigest(pageBasis) || typeof documentId !== 'string' || routeOf(documentId) !== route)
+      throw new KnowledgeInvalidCursorError();
+    return { basis, frontier, within: { pageBasis, documentId } };
   }
   if (
     !isDigest(pageBasis) ||
@@ -66,7 +74,11 @@ function continuationKeys(continuation: NotebookContinuation): CursorKey[] {
     basis,
     frontier?.after ?? '',
     frontier?.seen ?? 0,
-    ...(within ? [within.pageBasis, within.createdAt, within.notebookId] : []),
+    ...(!within
+      ? []
+      : 'documentId' in within
+        ? [within.pageBasis, within.documentId]
+        : [within.pageBasis, within.createdAt, within.notebookId]),
   ];
 }
 
@@ -74,7 +86,7 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
   deps: KnowledgeDependencies,
   actor: AccountActor,
   deadline: number,
-  request: Readonly<{ subjectId: string; limit: number; cursor?: string }>,
+  request: Readonly<{ subjectId: string; limit: number; cursor?: string; documents: boolean }>,
 ) {
   const { accountId, clientId, requestedBy, authnEpoch, scopes } = actor;
   const { subjectId, limit } = request;
@@ -90,13 +102,14 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
       scopes: digest([...scopes].sort()),
       route,
       subjectId,
+      documents: request.documents,
       limit,
     },
   };
   const token =
     request.cursor === undefined ? null : decodeCursor(deps.tokens, binding, request.cursor, deps.clock().getTime());
   if (token && !token.ok) throw new KnowledgeInvalidCursorError();
-  const continuation = token?.ok ? readContinuation(token.after, route) : null;
+  const continuation = token?.ok ? readContinuation(token.after, route, request.documents) : null;
   const context = { actor, deadline };
   const accessContext = { pool: deps.pool, deadline };
   const ownerCheck = await accessCheck(deps.access, actor, 'account:read', { route, id: accountId }, accessContext);
@@ -174,6 +187,41 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
     const pageBasis = digest([window.pageBasis, originals]);
     const within = continuation?.within ?? null;
     if (within && within.pageBasis !== pageBasis) throw new KnowledgeStaleCursorError();
+    const nextWindow = window.next && { basis: scope.basis, frontier: window.next, within: null };
+    if (request.documents) {
+      const rows = await nativeSourceQuery(client, subjectPages, {
+        route,
+        owner: accountId,
+        originals,
+        after_id: within && 'documentId' in within ? within.documentId : '00000000-0000-0000-0000-000000000000',
+        page_size: limit + 1,
+      });
+      const examined = rows.slice(0, limit);
+      const documents = examined.flatMap((row) =>
+        row.notebook_id && row.notebook_title && row.placement_id && row.revision_id && row.title
+          ? [
+              {
+                notebookId: row.notebook_id,
+                notebookTitle: row.notebook_title,
+                placementId: row.placement_id,
+                documentId: row.document_id,
+                revisionId: row.revision_id,
+                title: row.title,
+              },
+            ]
+          : [],
+      );
+      const next =
+        rows.length > limit
+          ? {
+              basis: scope.basis,
+              frontier: continuation?.frontier ?? null,
+              within: { pageBasis, documentId: examined.at(-1)!.document_id },
+            }
+          : nextWindow;
+      return { rows: [], documents, next };
+    }
+    if (within && 'documentId' in within) throw new KnowledgeInvalidCursorError();
     const rows = await knowledgeOwnedSubjectNotebookPage(client, route, accountId, originals, within, limit + 1);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
@@ -184,8 +232,8 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
             frontier: continuation?.frontier ?? null,
             within: { pageBasis, createdAt: last.created_at_key, notebookId: last.notebook_id },
           }
-        : window.next && { basis: scope.basis, frontier: window.next, within: null };
-    return { rows: page, next };
+        : nextWindow;
+    return { rows: page, documents: undefined, next };
   });
   if (result.anchor.epoch !== proposed.anchor.epoch) scopeChanged();
   const next = result.value.next
@@ -196,5 +244,5 @@ export async function readKnowledgeOwnedSubjectNotebookPage(
         deps.clock().getTime(),
       )
     : null;
-  return { rows: result.value.rows, next, anchor: result.anchor };
+  return { rows: result.value.rows, documents: result.value.documents, next, anchor: result.anchor };
 }

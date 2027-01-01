@@ -7332,6 +7332,49 @@ ALTER TABLE content.thread
     FOREIGN KEY (route, thread_id, first_post_id)
     REFERENCES content.post(route, thread_id, post_id) DEFERRABLE INITIALLY DEFERRED;
 
+CREATE TABLE content.knowledge_document_subject (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    document_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY content.knowledge_document_subject
+    ADD CONSTRAINT knowledge_document_subject_pkey PRIMARY KEY (route, owner_account_id, subject_id, document_id);
+
+CREATE INDEX knowledge_document_subject_source ON content.knowledge_document_subject USING btree (route, document_id);
+
+ALTER TABLE ONLY content.knowledge_document_subject
+    ADD CONSTRAINT knowledge_document_subject_source_fk FOREIGN KEY (route, document_id) REFERENCES content.knowledge_document(route, document_id) ON DELETE CASCADE;
+
+CREATE FUNCTION content.sync_knowledge_subjects() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Creation writes the document first. Later revisions become current on the head update.
+  IF TG_OP='INSERT' THEN
+    IF NOT EXISTS (SELECT 1 FROM content.knowledge_document d
+      WHERE d.route=NEW.route AND d.document_id=NEW.document_id AND d.head_revision_id=NEW.revision_id)
+    THEN RETURN NULL; END IF;
+  ELSE
+    DELETE FROM content.knowledge_document_subject WHERE route=NEW.route AND document_id=NEW.document_id;
+  END IF;
+  INSERT INTO content.knowledge_document_subject(route,owner_account_id,subject_id,document_id)
+    SELECT d.route,n.owner_account_id,link.subject_id,d.document_id
+    FROM content.knowledge_document d
+    JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
+    JOIN content.knowledge_revision r ON r.route=d.route AND r.document_id=d.document_id AND r.revision_id=d.head_revision_id
+    CROSS JOIN LATERAL unnest(r.subject_ids) link(subject_id)
+    WHERE d.route=NEW.route AND d.document_id=NEW.document_id AND NOT d.account_erased AND NOT n.account_erased
+      AND d.purge_started_at IS NULL AND NOT d.purge_completed
+    ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+
+CREATE TRIGGER sync_knowledge_subjects_head AFTER UPDATE OF head_revision_id, account_erased, purge_started_at, purge_completed, notebook_id ON content.knowledge_document FOR EACH ROW EXECUTE FUNCTION content.sync_knowledge_subjects();
+
+CREATE TRIGGER sync_knowledge_subjects_initial AFTER INSERT ON content.knowledge_revision FOR EACH ROW EXECUTE FUNCTION content.sync_knowledge_subjects();
+
 -- migrate:down
 DO $$ BEGIN
     RAISE EXCEPTION 'The initial database baseline cannot be rolled back';
