@@ -51,6 +51,11 @@ const api = {
     profileId,
     remote: remote.find((x) => x.snapshotId === id),
     ticket: id,
+    after: {
+      slots: 128,
+      trashFiles: 126,
+      trashBytes: usage.trashBytes + remote.find((x) => x.snapshotId === id)!.bytes,
+    },
   }),
 } as unknown as CloudProps['api'];
 

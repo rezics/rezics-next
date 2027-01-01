@@ -1,4 +1,5 @@
-import { useGameText } from './game-text';
+import type { trashProjection } from '../shared/saves-cloud';
+import { useGameText, type GameText } from './game-text';
 import { formatSize } from './file-size';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -745,12 +746,12 @@ export function RestoreReview({
       <h3>
         {preview.fromReceipt
           ? t('Saves replaced by this restore', '本次恢复替换的存档', '本次還原取代的存檔')
-          : 'Restore destinations'}
+          : t('Restore destinations', '恢复位置', '還原位置')}
       </h3>
       <SnapshotDetails snapshot={preview.snapshot} reference={preview.reference} />
       {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">
-        Restore to{' '}
+        {t('Restore to', '恢复至', '還原至')}{' '}
         <strong>
           <bdi>{instanceName}</bdi>
         </strong>
@@ -813,7 +814,9 @@ export function RestoreReview({
               <strong>{path}</strong>
               {!!sharedWith?.length && (
                 <div className="grid gap-2 rounded-lg bg-muted/60 p-3 text-sm">
-                  <strong>Other installations using these saves</strong>
+                  <strong>
+                    {t('Other installations using these saves', '其他使用这些存档的安装', '其他使用這些存檔的安裝')}
+                  </strong>
                   <ul className="grid gap-2">
                     {sharedWith.map((other) => (
                       <li key={JSON.stringify([other.id, other.path])} className="grid min-w-0 gap-1">
@@ -842,17 +845,17 @@ export function RestoreReview({
               )}
               <dl className="grid gap-2 sm:grid-cols-2">
                 <div>
-                  <dt className="font-medium">Current save</dt>
+                  <dt className="font-medium">{t('Current save', '当前存档', '目前存檔')}</dt>
                   <dd>
                     {current ? (
                       <MetaLine items={[formatFileCount(current.files), formatSize(current.bytes)]} />
                     ) : (
-                      'No save at this location'
+                      t('No save at this location', '此处没有存档', '此處沒有存檔')
                     )}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-medium">After restore</dt>
+                  <dt className="font-medium">{t('After restore', '恢复后', '還原後')}</dt>
                   <dd>
                     <MetaLine items={[formatFileCount(files), formatSize(bytes)]} />
                   </dd>
@@ -863,7 +866,13 @@ export function RestoreReview({
         })}
       </ul>
       {preview.targets.some(({ path }) => preview.currentSaves[path]) && (
-        <p>Launcher will keep the saves it replaces in a separate “Before restore” backup.</p>
+        <p>
+          {t(
+            'Launcher will keep the saves it replaces in a separate “Before restore” backup.',
+            '启动器会先将被替换的存档另存为“恢复前”备份。',
+            '啟動器會先將被取代的存檔另存為「還原前」備份。',
+          )}
+        </p>
       )}
       {preview.visualNovel && !preview.review && (
         <p className="muted" role="status">
@@ -882,16 +891,38 @@ export function RestoreReview({
             disabled={savesBusy || action.pending}
             onCheckedChange={(value) => setConfirmed(value ? preview : undefined)}
           />
-          <FieldLabel htmlFor={confirmId}>I understand this changes saves for the listed installations.</FieldLabel>
+          <FieldLabel htmlFor={confirmId}>
+            {t(
+              'I understand this changes saves for the listed installations.',
+              '我明白此操作会更改上述安装的存档。',
+              '我瞭解此操作會變更上述安裝的存檔。',
+            )}
+          </FieldLabel>
         </Field>
       )}
       <div className="actions">
         {versionRisk ? (
           <ConfirmAction
             key={versionRisk.targetVersion}
-            label="Restore this backup"
-            title="Restore to an older Minecraft version?"
-            description={`${preview.reference ? 'Backup ' + preview.reference.text + '. ' : ''}Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`}
+            label={t('Restore this backup', '恢复此备份', '還原此備份')}
+            title={t(
+              'Restore to an older Minecraft version?',
+              '恢复到较旧的 Minecraft 版本？',
+              '還原至較舊的 Minecraft 版本？',
+            )}
+            description={t(
+              `${preview.reference ? 'Backup ' + preview.reference.text + '. ' : ''}Opening worlds from Minecraft ${versionRisk.backupVersion} in ${versionRisk.targetVersion} can damage them. Launcher backs up any live saves it replaces.`,
+              '在 ' +
+                versionRisk.targetVersion +
+                ' 中打开来自 Minecraft ' +
+                versionRisk.backupVersion +
+                ' 的世界可能损坏该世界。启动器会先备份被替换的存档。',
+              '在 ' +
+                versionRisk.targetVersion +
+                ' 中開啟來自 Minecraft ' +
+                versionRisk.backupVersion +
+                ' 的世界可能損壞該世界。啟動器會先備份被取代的存檔。',
+            )}
             disabled={!preview.review || savesBusy || action.pending || (shared && !approved)}
             destructive
             confirm={submit}
@@ -903,14 +934,14 @@ export function RestoreReview({
             onClick={() => void action.run(submit)}
           >
             {shared
-              ? 'Restore shared saves'
+              ? t('Restore shared saves', '恢复共享存档', '還原共用存檔')
               : preview.visualNovel?.choices.some(({ targetId }) => targetId === null)
-                ? 'Restore selected folders'
-                : 'Restore this backup'}
+                ? t('Restore selected folders', '恢复所选文件夹', '還原所選資料夾')
+                : t('Restore this backup', '恢复此备份', '還原此備份')}
           </Button>
         )}
         <Button variant="ghost" disabled={action.pending} onClick={() => setPreview(undefined)}>
-          Cancel
+          {t('Cancel', '取消', '取消')}
         </Button>
       </div>
     </div>
@@ -970,6 +1001,40 @@ export function SnapshotDetails({
 
 function formatFileCount(files: number) {
   return `${integers.format(files)} ${files === 1 ? 'file' : 'files'}`;
+}
+
+export function trashForecast(after: ReturnType<typeof trashProjection>, bytes: number, t: GameText) {
+  const amount = after.trashBytes.toLocaleString();
+  const freed = bytes.toLocaleString();
+  return t(
+    'Occupied slots after moving · ' +
+      after.slots +
+      '. Backups in Trash · ' +
+      after.trashFiles +
+      ' (' +
+      amount +
+      ' bytes). Clearing ends recovery. Permanent removal releases one slot and ' +
+      freed +
+      ' reserved bytes.',
+    '移动后仍占 ' +
+      after.slots +
+      ' 个名额，回收站中有 ' +
+      after.trashFiles +
+      ' 个备份（' +
+      amount +
+      ' 字节）。清空后无法恢复。永久删除完成后释放一个名额和 ' +
+      freed +
+      ' 字节。',
+    '移動後仍佔 ' +
+      after.slots +
+      ' 個名額，資源回收筒中有 ' +
+      after.trashFiles +
+      ' 個備份（' +
+      amount +
+      ' 位元組）。清空後無法還原。永久刪除完成後釋出一個名額和 ' +
+      freed +
+      ' 位元組。',
+  );
 }
 
 export function SaveUsageLine({ usage }: { usage: SaveUsage }) {

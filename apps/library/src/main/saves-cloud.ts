@@ -24,6 +24,7 @@ import { lstat, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   privateSaveKind,
+  trashProjection,
   type CloudApi,
   type SaveInventory,
   type SaveReview,
@@ -346,7 +347,10 @@ export function createCloud(
               'This backup requires a different release or save format. Both copies are unchanged.',
             );
           worldId = target.worldId;
-          review = { action, ticket, profileId, remote: target, ...(action === 'download' && folder && { folder }) };
+          review =
+            action === 'download'
+              ? { action, ticket, profileId, remote: target, ...(folder && { folder }) }
+              : { action, ticket, profileId, remote: target, after: trashProjection(data, target.bytes) };
         }
         await session.check();
         const profileVersion = action === 'upload' ? await session.profileVersion() : undefined;
@@ -389,7 +393,13 @@ export function createCloud(
           { kind: action === 'delete' ? 'sync' : action, instanceId, signal: session.signal },
           async (control) => {
             const { signal } = control;
-            const { snapshots } = await session.list(signal);
+            const usage = await session.list(signal);
+            const { snapshots } = usage;
+            if (
+              review.action === 'delete' &&
+              JSON.stringify(review.after) !== JSON.stringify(trashProjection(usage, review.remote.bytes))
+            )
+              throw new SaveProblem(changed);
             const worldId =
               review.action === 'upload' ? scopeOf(profileId, kind, review.local).worldId : review.remote.worldId;
             if (saved.revision !== revision(snapshots, worldId)) throw new SaveProblem(changed);

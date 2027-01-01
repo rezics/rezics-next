@@ -20,7 +20,14 @@ import {
 } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
-import { readRestorePreview, RestoreReview, saveFolderNames, SaveUsageLine, SnapshotDetails } from './saves';
+import {
+  trashForecast,
+  readRestorePreview,
+  RestoreReview,
+  saveFolderNames,
+  SaveUsageLine,
+  SnapshotDetails,
+} from './saves';
 
 function details(save: StoredSave, t: GameText) {
   const scope = save.worldId
@@ -72,7 +79,13 @@ function TransferReview({
   ];
   return (
     <div className="version-list stack wrap-anywhere" aria-label="Cloud backup review">
-      <h3>{remove ? 'Move this cloud copy to Trash?' : upload ? 'Review upload' : 'Review download'}</h3>
+      <h3>
+        {remove
+          ? t('Move this cloud copy to Trash?', '将此云端副本移到回收站？', '將此雲端副本移到資源回收筒？')
+          : upload
+            ? 'Review upload'
+            : 'Review download'}
+      </h3>
       <bdi>{[instance.name, edition].filter(Boolean).join(' · ')}</bdi>
       <NativeDisclosure label="Verify backup">
         <p>
@@ -131,7 +144,11 @@ function TransferReview({
           {chooseBase && (
             <>
               <p>
-                Choose the copy you continued playing, or keep this save separate. All previous copies stay available.
+                {t(
+                  'Choose the copy you continued playing, or keep this save separate. All previous copies stay available.',
+                  '选择继续游玩的副本，或单独保存此次进度。所有先前副本都会保留。',
+                  '選擇繼續遊玩的副本，或單獨儲存此次進度。所有先前副本都會保留。',
+                )}
               </p>
               <Select items={options} value={parent} onValueChange={setParent} disabled={disabled}>
                 <SelectTrigger aria-label="Earlier cloud backup">
@@ -155,8 +172,16 @@ function TransferReview({
           <MetaLine items={['#' + review.remote.generation, ...details(review.remote, t)]} />
           <p>
             {remove
-              ? 'You can restore this generation from account Trash for 30 days unless you clear it sooner. One slot and the full backup size stay reserved, even after clearing, until permanent removal. Other generations, local backups and live saves stay in place.'
-              : 'Verify this copy and add it to local Save history. Preview the destinations separately before replacing live saves.'}
+              ? t(
+                  'You can restore this generation from account Trash for 30 days unless you clear it sooner. Other generations and local saves stay in place. ',
+                  '本备份可在回收站中保留 30 天，提前清空后无法恢复。其他备份和本地存档会保留。',
+                  '本備份可在資源回收筒中保留 30 天，提前清空後無法還原。其他備份和本機存檔會保留。',
+                ) + trashForecast(review.after, review.remote.bytes, t)
+              : t(
+                  'Verify this copy and add it to local Save history. Preview the destinations separately before replacing live saves.',
+                  '验证副本并添加到本地存档历史。替换当前存档前需另行预览目标位置。',
+                  '驗證副本並新增至本機存檔歷史。取代目前存檔前需另行預覽目的地。',
+                )}
           </p>
         </>
       )}
@@ -176,12 +201,12 @@ function TransferReview({
             onClick={() => apply(parent === 'separate' ? null : parent, confirmed)}
           >
             {remove
-              ? 'Move to Trash'
+              ? t('Move to Trash', '移到回收站', '移到資源回收筒')
               : upload
                 ? upload.matching
                   ? 'Resume upload'
                   : 'Upload backup'
-                : 'Download to Save history'}
+                : t('Download to Save history', '下载到存档历史', '下載至存檔歷史')}
           </Button>
         )}
         <Button variant="outline" disabled={disabled} onClick={cancel}>
@@ -340,7 +365,7 @@ function Backups({
                     void action.run(async () => setPreview(await readRestorePreview(api, instanceId, imported.id)))
                   }
                 >
-                  Preview restore
+                  {t('Preview restore', '预览恢复', '預覽還原')}
                 </Button>
                 <Button
                   variant="outline"
@@ -355,7 +380,7 @@ function Backups({
                   Export
                 </Button>
                 <Button variant="ghost" disabled={disabled} onClick={() => setImported(undefined)}>
-                  Keep in history
+                  {t('Keep in history', '保留在历史中', '保留在歷史中')}
                 </Button>
               </div>
             )}

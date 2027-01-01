@@ -81,13 +81,11 @@ export async function localSaveFolder(
         return [info.dev.toString(), info.ino.toString()];
       }),
     );
-    const source = digest([
-      id,
-      executable,
-      workingDirectory,
-      path,
-      ...(openSource ? [openSource.packageId, openSource.releaseId, openSource.artifact.saves?.format] : []),
-    ]);
+    // A verified move may change the managed home. Keep the original release's
+    // backups eligible, but bind every pending review to the live location below.
+    const source = openSource
+      ? digest([id, openSource.packageId, openSource.releaseId, openSource.artifact.saves?.format, declared])
+      : digest([id, executable, workingDirectory, path]);
     return { path, source, revision: digest([game, identities]) };
   } catch {
     return;
