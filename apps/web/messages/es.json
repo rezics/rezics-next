@@ -12705,6 +12705,7 @@
   "library_record_link_default_help": "Guardar añade el contenido a Favoritos de forma privada.",
   "library_record_ratings": "Puntuaciones",
   "library_record_snapshot_warning": "Se publica una lista independiente con todos los títulos coincidentes, incluso los de registros privados. Hacer privado un registro después no elimina el título de esta lista.",
+  "library_record_unconfirmed": "El guardado sigue sin confirmarse.",
   "library_record_visibility": "¿Quién puede ver esta actividad?",
   "library_records": "Visibilidad de los registros",
   "library_records_help": "Solo tú ves los registros privados. Los públicos aparecen al mostrar las colecciones en tu perfil. Las posiciones de lectura y las notas siguen siendo privadas.",

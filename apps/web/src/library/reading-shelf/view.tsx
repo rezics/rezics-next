@@ -12,6 +12,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ListPlus, LockKeyhole } from 'lucide-react';
 import { useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
@@ -440,6 +441,9 @@ export function ReadingShelf({ choice, port }: { choice: ShelfChoice; port: Shel
   });
   const page = read.isSuccess && !read.isFetching && port.current() ? read.data : null;
   const locked = read.isFetching || pending || !!retry;
+  useVisibleRead(retry, retry && !pending ? 0 : null, () => {
+    if (port.current()) void read.refetch();
+  });
   function refresh(reset: boolean) {
     if (reset && position.offset) position.choose(0);
     else void read.refetch();
@@ -503,21 +507,24 @@ export function ReadingShelf({ choice, port }: { choice: ShelfChoice; port: Shel
             className="flex scroll-mt-24 flex-wrap items-center gap-2 text-sm"
           >
             <p className="w-full">
-              {retry.label} · {m.library_move_unknown()}
+              {page && retry.label + ' · '}
+              {m.library_record_unconfirmed()}
             </p>
-            <Button disabled={pending || !port.can(retry.change.action)} onClick={() => void write(retry)}>
+            <Button
+              disabled={pending || read.isFetching || !port.can(retry.change.action)}
+              onClick={() => void write(retry)}
+            >
               {m.settings_privacy_retry_original()}
             </Button>
             <Button
               variant="outline"
-              disabled={pending}
+              disabled={pending || read.isFetching}
               onClick={() => {
                 setRetry(undefined);
                 select(null);
-                refresh(choice.view === 'next');
               }}
             >
-              {m.library_entry_management_refresh()}
+              {m.settings_watches_dismiss_retry()}
             </Button>
           </div>
         )}

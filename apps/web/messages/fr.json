@@ -12705,6 +12705,7 @@
   "library_record_link_default_help": "Les éléments sont enregistrés en privé dans les favoris.",
   "library_record_ratings": "Notes",
   "library_record_snapshot_warning": "Cette liste publiée séparément inclut tous les titres correspondants, même ceux issus des activités privées. Rendre une activité privée plus tard ne retire pas le titre de cette liste.",
+  "library_record_unconfirmed": "L’enregistrement reste à confirmer.",
   "library_record_visibility": "Qui peut voir cette activité ?",
   "library_records": "Visibilité des activités",
   "library_records_help": "Vous seul voyez vos activités privées. Les activités publiques apparaissent si vous affichez les collections sur votre profil. Vos positions de lecture et notes personnelles restent privées.",

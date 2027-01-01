@@ -53,7 +53,9 @@ the server supplies another address. Number the groups reached in this visit and
 allow jumps back and forward between them. These numbers describe the visit. They give neither a
 total nor a stable offset in a changing list. Changing kind, audience, state, profile or reader starts
 a new visit. If a visibility change moves a record out of a filter, keep that filter, offer the new
-audience and forget subsequent positions.
+audience and forget subsequent positions. An unconfirmed entry change rechecks the same page.
+A matching state cannot confirm delivery. Retry only the same request for the same incarnation, or
+dismiss the retry to continue from the current page.
 
 Opening an owner record in this tab keeps the observed cursors, position and exact source or destination
 in memory for the same live reader and history entry. Back must read that page again. Restore focus to

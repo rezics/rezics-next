@@ -12705,6 +12705,7 @@
   "library_record_link_default_help": "新增收藏仅自己可见。",
   "library_record_ratings": "评分",
   "library_record_snapshot_warning": "发布的是独立的作品名单，包含所有匹配项，也可能包含来自私密记录的作品。以后把记录改为私密，作品也不会从已发布的名单中移除。",
+  "library_record_unconfirmed": "保存结果尚未确认。",
   "library_record_visibility": "谁能看到这条记录？",
   "library_records": "记录可见范围",
   "library_records_help": "私密记录仅自己可见。在个人主页开启展示收藏集后，访客可以看到公开记录。阅读位置和私人笔记始终保密。",

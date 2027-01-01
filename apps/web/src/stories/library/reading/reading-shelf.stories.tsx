@@ -41,6 +41,7 @@ function library(example: Example) {
       startedAt: `202${7 - n}-01-09T00:00:00Z`,
       completedAt: n === 1 ? null : `202${7 - n}-02-11T00:00:00Z`,
     }));
+    const unplanned = example === 'retry' && index === 1;
     return {
       subjectId,
       title: example === 'next' && (index === 2 || index === 3) ? 'English translation' : name,
@@ -51,10 +52,10 @@ function library(example: Example) {
       characterCount: index === 0 ? 160000 : null,
       cover: null,
       entryKnown: true,
-      state: index === 0 ? 'completed' : 'planned',
-      revision: 1,
-      incarnationId: bookId(300 + index),
-      planned: index !== 0,
+      state: index === 0 ? 'completed' : unplanned ? null : 'planned',
+      revision: unplanned ? null : 1,
+      incarnationId: unplanned ? null : bookId(300 + index),
+      planned: index !== 0 && !unplanned,
       started: index === 0,
       read: index === 0,
       owned: index === 0,
@@ -93,7 +94,7 @@ function library(example: Example) {
     note: index === 0 ? 'Read before the club meets.' : null,
   }));
   let revision = 1;
-  let fail = example === 'retry';
+  let interrupted: string | undefined;
   const port: ShelfPort = {
     current: () => true,
     can: () => true,
@@ -119,15 +120,13 @@ function library(example: Example) {
       };
     },
     async send(change) {
-      if (fail) {
-        fail = false;
-        return 'unknown';
-      }
+      if (change.idempotencyKey === interrupted) return 'saved';
       if (change.action === 'plan' || change.action === 'clear') {
         const row = books.find((row) => row.subjectId === change.subjectId)!;
         row.state = change.action === 'plan' ? 'planned' : null;
         row.planned = !!row.state;
         row.revision = row.state ? 2 : null;
+        row.incarnationId = row.state ? bookId(720) : null;
       } else {
         if (change.revision !== revision) return 'changed';
         revision++;
@@ -156,6 +155,10 @@ function library(example: Example) {
               item,
             );
         }
+      }
+      if (example === 'retry' && !interrupted) {
+        interrupted = change.idempotencyKey;
+        return 'unknown';
       }
       return 'saved';
     },
