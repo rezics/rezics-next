@@ -15,6 +15,8 @@ type Request<T> = {
   /** Offer another address only for an admitted window with no useful result. */
   next: (value: T) => string | null | undefined;
   current?: () => boolean;
+  /** A collapsed branch keeps the requested page and stops before another read. */
+  follow?: () => boolean;
   prior?: readonly (string | null | undefined)[];
   history?: CursorHistory | undefined;
   limit?: number;
@@ -47,7 +49,6 @@ export async function readSparseWindows<T>(request: Request<T>): Promise<Result<
   }
 
   for (let reads = 1; ; reads++) {
-    if (reads > 1) await nextVisibleRead(signal);
     check();
     const value = await read(cursor, signal);
     check();
@@ -57,7 +58,12 @@ export async function readSparseWindows<T>(request: Request<T>): Promise<Result<
       return { value, cursor, reads, reason: 'ready', history };
     if (seenCursor(history, offered) || prior?.includes(offered))
       return { value, cursor, reads, reason: 'cycle', history };
-    if (reads === limit) return { value, cursor, reads, reason: 'limit', history };
+    if (reads === limit || request.follow?.() === false) return { value, cursor, reads, reason: 'limit', history };
+    await nextVisibleRead(signal);
+    if (request.follow?.() === false) {
+      check();
+      return { value, cursor, reads, reason: 'limit', history };
+    }
     cursor = offered;
   }
 }

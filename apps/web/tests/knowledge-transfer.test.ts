@@ -221,6 +221,37 @@ test('a structure conflict revisits the exact parent once and needs a new confir
   expect(f.commands[1]!.expectedStructureRevisionId).not.toBe(f.commands[0]!.expectedStructureRevisionId);
 });
 
+test('empty destination windows retain only the supplying page and cannot select a destination or claim an empty cycle', async () => {
+  const f = fixture();
+  for (const cycle of [false, true]) {
+    const reads: KnowledgeNavigationRequest[] = [];
+    const visit = new KnowledgeTransferVisit(source, {
+      ...f.operations,
+      navigate: async (request) => {
+        reads.push(request);
+        return {
+          state: 'ready',
+          page: {
+            kind: 'owned',
+            notebooks: request.cursor && !cycle ? [notebook] : [],
+            next: request.cursor && !cycle ? null : 'first-admitted',
+          },
+        };
+      },
+    });
+    await visit.openCopy();
+    expect(reads).toEqual([{ kind: 'owned' }, { kind: 'owned', cursor: 'first-admitted' }]);
+    expect(visit.positions).toHaveLength(1);
+    expect(visit.positions[0]?.cursor).toBe('first-admitted');
+    expect(visit.snapshot()).toMatchObject({
+      navigationState: cycle ? 'unavailable' : 'ready',
+      notebook: null,
+      page: cycle ? null : { notebooks: [notebook] },
+    });
+    expect(f.commands).toHaveLength(0);
+  }
+});
+
 test('one rejected continuation restarts the same selection without allowing a stale destination', async () => {
   const f = fixture();
   const reads: KnowledgeNavigationRequest[] = [];

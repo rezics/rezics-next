@@ -669,7 +669,7 @@ Fixture titles and document bodies stay in their authored language.
 ## In-place notebook outline
 
 All `KnowledgeNavigationEntry` outline readers share an in-place nested outline with independent
-parent-placement pages, More and exact failed-cursor Retry; the private editor declares that outline through
+parent-placement pages, More and exact failed-cursor Retry. The private editor declares that outline through
 [Shell contextual navigation](../shell/README.md#current-workspace-navigation), retaining one central draft canvas.
 Organization commands and structure history remain an explicitly opened secondary panel with their existing
 bounded destination reader and immutable command intents. The owned-notebook directory remains replacing.
@@ -682,17 +682,23 @@ disclosure retains its already revealed branches while hidden; closing the shell
 mounted outline according to Shell ownership.
 
 A branch keeps supplied order and native placement identity, including repeated document IDs. Expand reads only
-that placement's first page. More appends only its parent's supplied page, including sparse continuation; an
-unavailable read retains revealed siblings and its exact attempted cursor. Collapse retains revealed state and
-reopen makes no duplicate read. A pending explicit read may finish while collapsed, without moving focus. Storage
-is O(revealed rows), with no prefetch, refill, body read or reconstructed whole notebook. Structure replacement
-conceals the outline and requires explicit Restart; permission or lifetime retirement removes all branches, private breadcrumb labels and cursors.
+the selected parent. More appends to that parent. The outline, replacing directory and private copy destination
+[skip empty pages](navigation-window.ts) within four serial reads per group, stopping on the first admitted row,
+a terminal page or a failure. Each read has a 15-second deadline. Further reads wait for visibility and connectivity.
+Previous never follows an empty earlier page forward. A loop cannot claim an empty collection.
+An unavailable read retains revealed siblings and the exact attempted cursor. Collapse lets an issued read
+finish without moving focus. Opening it again resumes an interrupted empty continuation only.
+Storage is O(revealed rows), with no prefetch, body read or reconstructed whole notebook.
+A rejected continuation can restart once under the same filter or copy parent. A changed browsing outline
+discards the old branches and reads the original entry parent once. A second change, an expired return,
+or a new baseline for a reference or export requires a deliberate restart.
+Permission or lifetime retirement removes all branches, private breadcrumb labels and cursors.
 Root omits the native parent parameter; children use placement identity. Direct notebook entry starts at
 root. Document return lasts at most fifteen minutes in one in-memory slot, then requires explicit Restart.
 It stores one supplying frontier, selected document and placement, never rows, and freshly admits that page.
 A missing returned placement falls back to the branch boundary for deliberate keyboard return. An
-acknowledged move or definite structure conflict conceals the browsing outline until explicit Restart,
-without altering the command intent or starting another read.
+acknowledged move or definite structure conflict also refreshes the browsing outline without replaying
+the command or changing the reviewed destination.
 Disclosure, continuation and retry do not replace or remount the editor; document links retain its existing dirty
 and uncertain-command departure protection. Account, credential, exposure, locale and source replacement retire
 all old branch callbacks and pending responses.
@@ -741,7 +747,7 @@ supplying page. The filter and candidate bodies never travel in return state.
 
 The first missed case is a sibling on page two with the same title as the final row on page one.
 The old picker replaced the first page and could only return to root from a child. Each explicit More
-now appends one native page to that branch. The [filter](outline-filter.ts) visits the loaded titles
+appends the first admitted results in a bounded group to that branch. The [filter](outline-filter.ts) visits the loaded titles
 once per change and keeps at most two sets of placement IDs proportional to revealed rows. It reads
 no new pages or bodies. Resolving a duplicate still requires deliberate inspection and confirmation.
 Try [LinkedNotes](../stories/content/knowledge/knowledge-workspace.stories.tsx) with the failed
@@ -760,10 +766,11 @@ Only a focused keyboard page action or deliberate keyboard return requests orien
 Pointer actions and ordinary observations preserve the reader's focus. One ephemeral request is cancelled by
 focus movement, pointer use, another key, window departure, a superseding request or owner replacement. Embedded
 navigation leaves orientation to its caller. More and Retry may orient their own branch result or failure
-boundary; disclosure retains focus on its expanded control;
-no focus request starts a read. The organization-enabled notebook caller shares this ownership while its
-commands, history and native producer keep their existing state contracts. Native page order, sparse continuation, exact-cursor Retry and explicit first-page
-Restart retain their existing contracts and twenty-row bound.
+boundary. Disclosure retains focus on its expanded control. If a refreshed root removes that control,
+a pending keyboard request can orient to the reading boundary. Keep a filter being edited mounted and
+never move focus back from it. A focus request cannot start a read. The organization-enabled notebook caller shares this ownership while its
+commands, history and native producer keep their existing state contracts. Each native page preserves its order and twenty-row bound. A failed read retains its exact address.
+An expired return needs a new disclosure.
 
 A return from a notebook consumes its directory position once. Keep the selected ID, the visible page request,
 its optional Subject label and any distinguishing date or reference in the [same visit](navigation-return.ts)

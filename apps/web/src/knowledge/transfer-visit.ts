@@ -1,5 +1,6 @@
 import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
-import { readWithin } from '../kernel/read-deadline';
+import { resolvedCursorPages } from '../search/read-sparse-windows';
+import { readNavigationWindow } from './navigation-window';
 import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { clickDownloadLink } from '../shell/local-download';
 import type {
@@ -235,46 +236,46 @@ export class KnowledgeTransferVisit {
     this.readingDestination = new AbortController();
     const { signal } = this.readingDestination;
     const current = () => !signal.aborted && this.current(generation);
-    this.pageAddresses = pages ?? (this.navigation === request ? this.pageAddresses : firstCursorPage(request.cursor));
+    const previous = this.pageAddresses;
+    let addresses = pages ?? (this.navigation === request ? previous : firstCursorPage(request.cursor));
+    this.pageAddresses = addresses;
     this.navigation = request;
     this.publish({ page: null, destinationChanged: changed, navigationState: 'preparing' });
-    const read = () => readWithin((active) => this.operations.navigate(this.navigation, active), signal, 15_000);
-    let result: KnowledgeNavigationResult;
+    const read = () =>
+      readNavigationWindow(this.navigation, (request, active) => this.operations.navigate(request, active), signal, {
+        current,
+        prior: addresses.slice(0, -1).map(({ cursor }) => cursor),
+        follow: () => !pages || addresses.length >= previous.length,
+      });
+    let group: Awaited<ReturnType<typeof read>>;
     try {
       if (changed) await nextVisibleRead(signal);
       if (!current()) return;
-      result = await read();
+      group = await read();
       // An expired continuation can restart once at the same parent. Never fall back to a wider destination.
-      if (current() && result.state === 'changed' && request.cursor) {
-        const { cursor: _, ...address } = request;
+      if (current() && group.result.state === 'changed' && group.request.cursor) {
+        const { cursor: _, ...address } = group.request;
         this.navigation = address;
-        this.pageAddresses = firstCursorPage();
+        addresses = firstCursorPage();
+        this.pageAddresses = addresses;
         await nextVisibleRead(signal);
         if (!current()) return;
-        result = await read();
+        group = await read();
       }
     } catch {
       if (current()) this.publish({ navigationState: 'unavailable' });
       return;
     }
     if (!current()) return;
+    this.pageAddresses = resolvedCursorPages(addresses, group.request.cursor);
+    this.navigation = group.request;
+    const { result } = group;
     if (result.state !== 'ready') {
       if (!this.lost(result.state))
         this.publish({ navigationState: result.state === 'changed' ? 'changed' : 'unavailable' });
       return;
     }
-    const { page } = result;
-    if (
-      request.kind !== page.kind ||
-      (request.kind === 'outline' &&
-        (page.kind !== 'outline' ||
-          page.notebookId !== request.notebookId ||
-          page.parentPlacementId !== request.parentPlacementId))
-    ) {
-      this.publish({ navigationState: 'unavailable' });
-      return;
-    }
-    this.publish({ page, navigationState: 'ready' });
+    this.publish({ page: result.page, navigationState: 'ready' });
   }
   chooseNotebook(row: KnowledgeNotebookRow, reference?: string) {
     if (!this.current() || this.locked() || this.value.navigationState === 'preparing') return;

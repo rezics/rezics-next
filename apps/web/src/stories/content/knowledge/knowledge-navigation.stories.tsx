@@ -24,7 +24,17 @@ const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const placementId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
 const documentId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 const structureRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000030';
-type Scenario = 'linked' | 'owned' | 'outline' | 'sparse' | 'changed' | 'unavailable' | 'keyboard-retry';
+type Scenario =
+  | 'linked'
+  | 'owned'
+  | 'outline'
+  | 'sparse'
+  | 'changed'
+  | 'unavailable'
+  | 'keyboard-retry'
+  | 'filtered'
+  | 'moved'
+  | 'rejected';
 
 /** Constructed signed-in examples, not native response recordings or admission evidence. */
 function NavigationExample({ scenario }: { scenario: Scenario }) {
@@ -37,6 +47,7 @@ function NavigationExample({ scenario }: { scenario: Scenario }) {
           ? { kind: 'owned' }
           : { kind: 'outline', notebookId, parentPlacementId: null };
     let continuationAttempts = 0;
+    let moved = false;
     const operations: KnowledgeNavigationOperations = {
       canOpenLinkedPages: true,
       read: async (request): Promise<KnowledgeNavigationResult> => {
@@ -80,6 +91,14 @@ function NavigationExample({ scenario }: { scenario: Scenario }) {
             },
             request,
           );
+        if (scenario === 'moved' && request.parentPlacementId) {
+          await new Promise((resolve) => setTimeout(resolve, 220));
+          moved = true;
+        }
+        if (scenario === 'rejected' && request.cursor) {
+          moved = true;
+          return admitKnowledgeNavigationPage(409, { code: 'stale_cursor' }, request);
+        }
         if (scenario === 'keyboard-retry' && request.cursor && continuationAttempts++ === 0)
           return admitKnowledgeNavigationPage(503, undefined, request);
         return admitKnowledgeNavigationPage(
@@ -87,9 +106,9 @@ function NavigationExample({ scenario }: { scenario: Scenario }) {
           {
             notebookId,
             parentPlacementId: request.parentPlacementId,
-            structureRevisionId,
+            structureRevisionId: moved ? '0192f3a0-6c1e-7b2a-9d4e-000000000031' : structureRevisionId,
             placements:
-              scenario === 'sparse' || request.parentPlacementId
+              scenario === 'sparse' || request.parentPlacementId || (scenario === 'filtered' && !request.cursor)
                 ? []
                 : [
                     {
@@ -97,9 +116,13 @@ function NavigationExample({ scenario }: { scenario: Scenario }) {
                       documentId,
                       parentPlacementId: null,
                       position: '3',
-                      title: request.cursor
-                        ? 'Retry admitted the same native page'
-                        : 'Inspiration: how a character changes through the story',
+                      title: moved
+                        ? 'A new outline after the river crossing'
+                        : scenario === 'filtered'
+                          ? 'The first visible entry'
+                          : request.cursor
+                            ? 'Retry admitted the same native page'
+                            : 'Inspiration: how a character changes through the story',
                     },
                     {
                       placementId: request.cursor ? '0192f3a0-6c1e-7b2a-9d4e-000000000023' : structureRevisionId,
@@ -111,7 +134,7 @@ function NavigationExample({ scenario }: { scenario: Scenario }) {
                     },
                   ],
             next:
-              !request.cursor && (scenario === 'sparse' || scenario === 'keyboard-retry')
+              !request.cursor && !moved && ['sparse', 'keyboard-retry', 'filtered', 'rejected'].includes(scenario)
                 ? 'illustrative-opaque-frontier'
                 : null,
           },
@@ -225,16 +248,16 @@ export const Outline: Story = {
     );
   },
 };
+export const EmptyWindow: Story = { args: { scenario: 'filtered' } };
+export const UpdatedOutline: Story = { args: { scenario: 'moved' } };
+export const RejectedContinuation: Story = { args: { scenario: 'rejected' } };
 export const Sparse: Story = {
   args: { scenario: 'sparse' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const options = { locale: getLocale() };
-    await expect(await canvas.findByRole('status')).toHaveTextContent(m.knowledge_navigation_sparse({}, options));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_navigation_more({}, options) }));
-    await expect(await canvas.findByRole('status')).toHaveTextContent(
-      m.knowledge_navigation_empty_outline({}, options),
-    );
+    await expect(await canvas.findByText(m.knowledge_navigation_empty_outline({}, options))).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_navigation_more({}, options) })).toBeNull();
   },
 };
 export const ChangedReading: Story = {

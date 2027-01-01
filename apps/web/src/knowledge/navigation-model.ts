@@ -1,3 +1,6 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { resolvedCursorPages } from '../search/read-sparse-windows';
+import { readNavigationWindow } from './navigation-window';
 import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { BodyPosition } from './body-read';
 import type { DirectoryPosition } from './directory-scan';
@@ -24,6 +27,7 @@ export type KnowledgeNavigationSnapshot = Readonly<{
   state: 'preparing' | 'ready' | 'denied' | 'unavailable' | 'changed' | 'signed-out' | 'retired';
   frontier: KnowledgeNavigationFrontier;
   page?: KnowledgeNavigationPage;
+  initiatedBy?: KnowledgeNavigationRequest;
   /** While More is in flight, the visible rows still belong to the last successful request. */
   retainedRequest?: KnowledgeNavigationRequest;
 }>;
@@ -36,7 +40,7 @@ export type KnowledgeNavigationReader = (
 export class KnowledgeNavigationReading {
   private snapshot: KnowledgeNavigationSnapshot;
   private listeners = new Set<() => void>();
-  private sequence = 0;
+  private active?: AbortController;
   private pageAddresses: CursorPage[];
   get positions(): readonly CursorPage[] {
     return this.pageAddresses;
@@ -64,9 +68,13 @@ export class KnowledgeNavigationReading {
   }
   async open(frontier: KnowledgeNavigationFrontier = this.snapshot.frontier, pages?: CursorPage[]) {
     if (this.retired || !this.current()) return;
-    const sequence = ++this.sequence;
+    this.active?.abort();
+    this.active = new AbortController();
+    const { signal } = this.active;
+    const current = () => !this.retired && !signal.aborted && this.current();
     const previous = this.snapshot;
-    const addresses =
+    const initiatedBy = frontier.request;
+    let addresses =
       pages ?? (frontier === previous.frontier ? this.pageAddresses : firstCursorPage(frontier.request.cursor));
     const retained =
       previous.page?.kind === 'owned' &&
@@ -81,36 +89,47 @@ export class KnowledgeNavigationReading {
       frontier,
       ...(retained ? { page: retained, retainedRequest: previous.retainedRequest ?? previous.frontier.request } : {}),
     });
-    let result: KnowledgeNavigationResult;
     try {
-      result = await this.read(frontier.request);
+      const read = () =>
+        readNavigationWindow(frontier.request, this.read, signal, {
+          current,
+          revision: frontier.structureRevisionId,
+          prior: addresses.slice(0, -1).map(({ cursor }) => cursor),
+          // A previous page can have lost its rows. Following it forward would undo Back.
+          follow: () => !pages || pages.length >= this.pageAddresses.length,
+        });
+      let group = await read();
+      if (!current()) return;
+      if (group.result.state === 'changed' && group.request.cursor && group.request.kind === 'owned') {
+        // Dropping a rejected position retains the Subject filter and the selected view.
+        const { cursor: _, ...request } = group.request;
+        frontier = { request, breadcrumbs: [] };
+        addresses = firstCursorPage();
+        this.publish({ state: 'preparing', frontier, initiatedBy });
+        await nextVisibleRead(signal);
+        if (!current()) return;
+        group = await read();
+      }
+      if (!current()) return;
+      this.pageAddresses = resolvedCursorPages(addresses, group.request.cursor);
+      const position = {
+        ...frontier,
+        request: group.request,
+        ...(group.revision !== undefined ? { structureRevisionId: group.revision } : {}),
+      };
+      const { result } = group;
+      this.publish({
+        state: result.state,
+        frontier: position,
+        initiatedBy,
+        ...(result.state === 'ready' ? { page: result.page } : {}),
+      });
     } catch (error) {
-      if (this.retired || !this.current() || this.sequence !== sequence) return;
+      if (!current()) return;
       if (isPlatformClosedError(error)) throw error;
       this.pageAddresses = addresses;
-      this.publish({ state: 'unavailable', frontier });
-      return;
+      this.publish({ state: 'unavailable', frontier, initiatedBy });
     }
-    if (this.retired || !this.current() || this.sequence !== sequence) return;
-    this.pageAddresses = addresses;
-    if (result.state !== 'ready') {
-      this.publish({ state: result.state, frontier });
-      return;
-    }
-    const page = result.page;
-    if (
-      page.kind === 'outline' &&
-      frontier.structureRevisionId !== undefined &&
-      frontier.structureRevisionId !== page.structureRevisionId
-    ) {
-      this.publish({ state: 'changed', frontier });
-      return;
-    }
-    this.publish({
-      state: 'ready',
-      page,
-      frontier: { ...frontier, ...(page.kind === 'outline' ? { structureRevisionId: page.structureRevisionId } : {}) },
-    });
   }
   /** Every action closes over its rendered snapshot; a replaced reading cannot be driven by a stale callback. */
   actions(snapshot: KnowledgeNavigationSnapshot) {
@@ -189,7 +208,7 @@ export class KnowledgeNavigationReading {
   retire() {
     this.retired = true;
     this.pageAddresses = firstCursorPage();
-    this.sequence++;
+    this.active?.abort();
     this.publish({ state: 'retired', frontier: { request: { kind: 'owned' }, breadcrumbs: [] } });
     this.listeners.clear();
     this.read = async () => ({ state: 'retired' });

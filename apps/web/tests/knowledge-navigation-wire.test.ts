@@ -92,6 +92,17 @@ test('HTTP boundary rejects malformed addresses, oversized pages and misaddresse
   expect(admitKnowledgeNavigationPage(403, {}, root)).toEqual({ state: 'denied' });
 });
 
+async function settleReading(reader: KnowledgeNavigationReading) {
+  if (reader.getSnapshot().state !== 'preparing') return;
+  await new Promise<void>((resolve) => {
+    const stop = reader.subscribe(() => {
+      if (reader.getSnapshot().state === 'preparing') return;
+      stop();
+      resolve();
+    });
+  });
+}
+
 test('reading preserves native order, retries its attempted cursor, and explicitly restarts changed parents', async () => {
   const calls: unknown[] = [];
   let attempt = 0;
@@ -124,17 +135,17 @@ test('reading preserves native order, retries its attempted cursor, and explicit
   ]);
   const continuation = nextCursorPage(reader.positions, first.page!.next!)!;
   reader.actions(first).turnPage(continuation);
-  await Promise.resolve();
+  await settleReading(reader);
   expect(reader.getSnapshot().page).toBeUndefined();
   expect(reader.getSnapshot().state).toBe('unavailable');
   reader.actions(reader.getSnapshot()).retry();
-  await Promise.resolve();
+  await settleReading(reader);
   expect(calls[1]).toEqual(calls[2]);
   expect(reader.getSnapshot().state).toBe('changed');
   reader.actions(first).turnPage(continuation);
   expect(calls).toHaveLength(3);
   reader.actions(reader.getSnapshot()).restart();
-  await Promise.resolve();
+  await settleReading(reader);
   expect(calls[3]).toEqual(root);
   expect(reader.getSnapshot().state).toBe('ready');
 });
@@ -174,7 +185,16 @@ test('changing the notebook Subject drops the old cursor and retires its delayed
     async (request) => {
       requests.push(request);
       if (request.cursor) return continuation.promise;
-      return { state: 'ready', page: { kind: 'owned', notebooks: [], next: 'next' } };
+      return {
+        state: 'ready',
+        page: {
+          kind: 'owned',
+          notebooks: [
+            { notebookId, subjectId, title: 'Retained study', structureRevisionId, createdAt: '2026-10-01T00:00:00Z' },
+          ],
+          next: 'next',
+        },
+      };
     },
     { request: { kind: 'owned' }, breadcrumbs: [] },
   );
@@ -185,7 +205,7 @@ test('changing the notebook Subject drops the old cursor and retires its delayed
   const stale = reader.actions(reader.getSnapshot());
   stale.filter(subjectId);
   expect(reader.getSnapshot().page).toBeUndefined();
-  await Promise.resolve();
+  await settleReading(reader);
   continuation.resolve({ state: 'denied' });
   await continuation.promise;
   stale.filter(id(43));
@@ -281,8 +301,10 @@ test('a Subject can open a nested private page directly after a sparse window', 
   const reading = new KnowledgeNavigationReading(read, { request, breadcrumbs: [] });
   await reading.open();
   const page = reading.getSnapshot().page;
-  expect(page).toMatchObject({ documents: [], next: 'sparse/+' });
-  expect(await read({ ...request, cursor: page!.next! })).toMatchObject({ page: { documents: [row], next: null } });
+  expect(page).toMatchObject({ documents: [row], next: null });
+  expect(calls).toHaveLength(2);
+  expect(reading.positions).toHaveLength(1);
+  expect(reading.getSnapshot().frontier.request).toEqual({ ...request, cursor: 'sparse/+' });
   expect(Object.fromEntries(new URL(calls[1]!.url).searchParams)).toEqual({
     subjectId,
     view: 'documents',

@@ -413,7 +413,7 @@ function KnowledgeOutlineOwner({
       : undefined;
   }, [operations.organization, reading]);
   useLayoutEffect(() => {
-    const current = new KnowledgeOutlineReading(operations.read, frontier, expired, operations.current);
+    const current = new KnowledgeOutlineReading(operations.read, frontier, expired, operations.current, true);
     const stop = operations.subscribeRetirement?.(() => current.retire());
     setReading(current);
     if (!expired)
@@ -508,7 +508,13 @@ export function KnowledgeOutlineRows({
   const active = snapshot.branches.get(snapshot.activeParent)!;
   const options = { locale: props.locale as never };
   const filter = useMemo(() => outlineFilter(snapshot, query, props.locale), [snapshot, query, props.locale]);
-  const available = root.rows.length > 0 || root.next !== null;
+  // A replacement temporarily hides every row. Keep the field mounted if the reader has moved into it.
+  const replacing = root.state === 'preparing' && root.initiatedBy && root.initiatedBy !== root.frontier.request;
+  const available =
+    root.rows.length > 0 ||
+    root.next !== null ||
+    replacing ||
+    (!!query && (root.state === 'ready' || root.state === 'unavailable'));
   if (!available && query) setQuery('');
   return (
     <div className="min-w-0 space-y-2">
@@ -601,7 +607,7 @@ export function KnowledgeOutlineRows({
               </Button>
             )}
           </div>
-          {filter && (
+          {filter && !replacing && (
             <p role="status" className="text-sm text-muted-foreground">
               {m.knowledge_outline_matches({ count: filter.matches.size }, options)}
             </p>
@@ -635,7 +641,9 @@ function KnowledgeOutlineBranchRows({
   embedded,
   selectedDocumentId,
   canCreateChild,
+  trackRoot,
 }: {
+  trackRoot?: ReturnType<typeof useKnowledgeNavigationOrientation>['trackReplacement'];
   reading: KnowledgeOutlineReading;
   inspectNote?: InspectNote | undefined;
   chooseNote?: ((placementId: string, label: string) => React.ReactNode) | undefined;
@@ -660,7 +668,7 @@ function KnowledgeOutlineBranchRows({
     const latest = reading.getSnapshot();
     return latest.branches.get(root ? latest.root : branchIdentity) ?? branch;
   }, [reading, root, branchIdentity]);
-  const { boundary, selected, activate } = useKnowledgeNavigationOrientation<KnowledgeOutlineBranch>(
+  const { boundary, selected, activate, trackReplacement } = useKnowledgeNavigationOrientation<KnowledgeOutlineBranch>(
     branch,
     getBranch,
     {
@@ -670,6 +678,7 @@ function KnowledgeOutlineBranchRows({
     },
   );
   const actions = reading.actions(parent, branch);
+  const track = trackRoot ?? trackReplacement;
   const placementTitle = placementLabels(branch.rows.map(({ placement }) => placement));
   const RowHeading = embedded ? 'h3' : 'h2';
   return (
@@ -680,18 +689,21 @@ function KnowledgeOutlineBranchRows({
       aria-label={root ? m.knowledge_navigation_reading({}, options) : branch.frontier.breadcrumbs.at(-1)?.title}
       aria-busy={branch.state === 'preparing'}
     >
-      {root && (branch.frontier.request.parentPlacementId !== null || branch.frontier.request.cursor !== undefined) && (
-        <nav aria-label={m.knowledge_navigation_breadcrumbs({}, options)}>
-          <Button
-            variant="ghost"
-            className={knowledgeNavigationControl}
-            disabled={branch.state === 'preparing'}
-            onClick={(event) => activate(event, actions.root)}
-          >
-            {m.knowledge_navigation_root({}, options)}
-          </Button>
-        </nav>
-      )}
+      {root &&
+        (branch.frontier.request.parentPlacementId !== null ||
+          (branch.frontier.request.cursor !== undefined &&
+            (branch.initiatedBy ?? branch.frontier.request).cursor !== undefined)) && (
+          <nav aria-label={m.knowledge_navigation_breadcrumbs({}, options)}>
+            <Button
+              variant="ghost"
+              className={knowledgeNavigationControl}
+              disabled={branch.state === 'preparing'}
+              onClick={(event) => activate(event, actions.root)}
+            >
+              {m.knowledge_navigation_root({}, options)}
+            </Button>
+          </nav>
+        )}
       {root && branch.frontier.breadcrumbs.length > 0 && (
         <p className="text-sm text-muted-foreground">
           {[m.knowledge_navigation_root({}, options), ...branch.frontier.breadcrumbs.map((crumb) => crumb.title)].join(
@@ -817,7 +829,12 @@ function KnowledgeOutlineBranchRows({
                     aria-expanded={expanded}
                     aria-controls={regionId}
                     disabled={branch.frontier.breadcrumbs.length >= 32}
-                    onClick={() => actions.toggle(row)}
+                    onClick={(event) => {
+                      actions.toggle(row);
+                      const opened = reading.getSnapshot().branches.get(row.placementId);
+                      if (opened?.expanded && opened.state === 'preparing' && opened.initiatedBy)
+                        track(event, opened.initiatedBy);
+                    }}
                   >
                     <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
                     <span>
@@ -835,6 +852,7 @@ function KnowledgeOutlineBranchRows({
                 >
                   {expanded && (
                     <KnowledgeOutlineBranchRows
+                      trackRoot={track}
                       filter={filter}
                       inspectNote={inspectNote}
                       chooseNote={chooseNote}

@@ -1,6 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, StrictMode, useState } from 'react';
 import * as start from '../.storybook/react-start';
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installPostReadingDom } from './post-reading-dom';
 import type {
   KnowledgeNavigationAddress,
@@ -216,7 +217,7 @@ test('the embedded outline sends the supplying row to the admitted child-note ro
 });
 
 for (const organization of [false, true]) {
-  test(`two independent branches preserve native order, repeated documents, sparse More and exact Retry (${organization})`, async () => {
+  test(`two independent branches preserve native order, repeated documents, sparse continuation and exact Retry (${organization})`, async () => {
     const calls: KnowledgeNavigationRequest[] = [];
     let attempts = 0;
     const sibling = { ...placement, placementId: id(23), title: 'Second branch', position: '1' };
@@ -247,6 +248,7 @@ for (const organization of [false, true]) {
       rootAddress,
       { organization },
     );
+    const timers = controlledReadTimers(0);
     try {
       expect(calls).toEqual([rootAddress]);
       const document = view.host.querySelector('a[href*="/documents/"]');
@@ -258,9 +260,8 @@ for (const organization of [false, true]) {
       ).toEqual([placementId, sibling.placementId]);
       await view.click('Explore children: Private supplied note');
       await view.click('Explore children: Second branch');
-      expect(view.host.textContent).toContain('No available rows on this page');
       expect(view.host.textContent).toContain('Second branch child');
-      await view.click('More');
+      await timers.fireNext();
       expect(view.host.textContent).toContain('unavailable right now');
       expect(view.host.textContent).toContain('Second branch child');
       await view.click('Retry this page');
@@ -280,10 +281,43 @@ for (const organization of [false, true]) {
       expect(view.host.textContent).toContain('Next private child');
       expect(calls).toHaveLength(5);
     } finally {
+      timers.restore();
       await view.dispose();
     }
   });
 }
+
+test('collapse suspends an empty continuation until the same branch is opened again', async () => {
+  const reads: KnowledgeNavigationRequest[] = [];
+  const view = await mount(async (request) => {
+    reads.push(request);
+    if (request.kind !== 'outline' || !request.parentPlacementId) return outline(request);
+    return outline(
+      request,
+      request.cursor
+        ? {
+            placements: [
+              { ...placement, placementId: id(67), parentPlacementId: placementId, title: 'Private after gap' },
+            ],
+          }
+        : { placements: [], next: 'empty-child' },
+    );
+  });
+  const timers = controlledReadTimers(0);
+  try {
+    await view.click('Explore children');
+    await view.click('Collapse children');
+    await timers.fireNext();
+    expect(reads).toHaveLength(2);
+    await view.click('Explore children');
+    expect(reads[2]).toEqual({ ...rootAddress, parentPlacementId: placementId, cursor: 'empty-child' });
+    expect(view.host.textContent).toContain('Private after gap');
+    expect(reads).toHaveLength(3);
+  } finally {
+    timers.restore();
+    await view.dispose();
+  }
+});
 
 test('branch requests complete independently and collapsed pending pages cannot move focus', async () => {
   const calls: KnowledgeNavigationRequest[] = [];
@@ -417,23 +451,68 @@ for (const organization of [false, true]) {
   });
 }
 
-test('native structure replacement conceals the whole outline until explicit restart', async () => {
+test('a changed branch conceals the old rows and reopens only the admitted root', async () => {
   const calls: KnowledgeNavigationRequest[] = [];
   const view = await mount(async (request) => {
     calls.push(request);
     return calls.length === 2 ? outline(request, { structureRevisionId: id(31) }) : outline(request);
   });
   try {
-    await view.click('Explore children');
-    expect(view.host.textContent).toContain('This reading changed');
-    expect(view.host.querySelectorAll('li')).toHaveLength(0);
-    expect(calls).toHaveLength(2);
-    await view.click('Restart this parent');
+    const timers = controlledReadTimers(0);
+    try {
+      await view.key('Explore children');
+      expect(view.host.querySelectorAll('li')).toHaveLength(0);
+      expect(calls).toHaveLength(2);
+      await timers.fireNext();
+    } finally {
+      timers.restore();
+    }
     expect(calls[2]).toEqual(rootAddress);
+    expect(document.activeElement).toBe(view.boundary());
     expect(view.host.textContent).toContain('Private supplied note');
   } finally {
     await view.dispose();
   }
+});
+
+test('a changed branch keeps an in-progress title filter and yields keyboard focus to it', async () => {
+  const child = Promise.withResolvers<KnowledgeNavigationResult>();
+  const view = await mount(async (request) =>
+    request.kind === 'outline' && request.parentPlacementId ? child.promise : outline(request),
+  );
+  const timers = controlledReadTimers(0);
+  try {
+    await view.key('Explore children');
+    const search = view.host.querySelector<HTMLInputElement>('input[type=search]')!;
+    search.focus();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(search, 'supplied');
+      search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    await act(async () => child.resolve({ state: 'changed' }));
+    expect(document.activeElement).toBe(search);
+    await timers.fireNext();
+    expect(search.value).toBe('supplied');
+    expect(document.activeElement).toBe(search);
+  } finally {
+    timers.restore();
+    await view.dispose();
+  }
+});
+
+test('a changed outline under explicit selection cannot silently replace the review', async () => {
+  const requests: KnowledgeNavigationRequest[] = [];
+  const reader = new KnowledgeOutlineReading(
+    async (request) => {
+      requests.push(request);
+      return outline(request, { structureRevisionId: id(32) });
+    },
+    { request: rootAddress, breadcrumbs: [], structureRevisionId },
+  );
+  await reader.open();
+  expect(requests).toEqual([rootAddress]);
+  expect(reader.getSnapshot().branches.get(null)).toMatchObject({ state: 'changed', rows: [] });
+  reader.retire();
 });
 
 test('the directory retains one page during continuation and conceals it on refusal', async () => {
@@ -544,7 +623,9 @@ for (const configuration of [
       await complete(outline(rootAddress, { next: 'first-frontier' }));
       expect(document.activeElement).toBe(view.elsewhere);
       await view.click('More');
-      await complete(outline(calls.at(-1)!, { placements: [], next: 'sparse-frontier' }));
+      const page = (next: string) =>
+        outline(calls.at(-1)!, { placements: [{ ...placement, placementId: id(60 + calls.length) }], next });
+      await complete(page('sparse-frontier'));
       expect(document.activeElement).not.toBe(view.boundary());
       expect(view.host.textContent).toContain('Private supplied note');
       await view.key('More');
@@ -553,7 +634,7 @@ for (const configuration of [
       await view.key('Retry this page');
       expect(calls.at(-1)).toEqual(calls.at(-2));
       expect(calls.at(-1)?.cursor).toBe('sparse-frontier');
-      await complete(outline(calls.at(-1)!, { placements: [], next: 'continuing-root' }));
+      await complete(page('continuing-' + calls.length));
       expect(document.activeElement === view.boundary()).toBe(!configuration.embedded);
       for (const cancel of [
         () => view.elsewhere.focus(),
@@ -564,7 +645,7 @@ for (const configuration of [
       ]) {
         await view.key('More');
         await cancel();
-        await complete(outline(calls.at(-1)!, { placements: [], next: 'continuing-root' }));
+        await complete(page('continuing-' + calls.length));
         expect(document.activeElement).not.toBe(view.boundary());
       }
       expect(calls).toHaveLength(9);
@@ -634,41 +715,42 @@ for (const organization of [false, true]) {
 
 test('changing the applied Subject keeps the chosen parent and ignores its former continuation', async () => {
   const late = Promise.withResolvers<KnowledgeNavigationResult>();
+  const original: KnowledgeNavigationRequest[] = [];
   const unfiltered: KnowledgeNavigationOperations['read'] = async (request) => {
+    original.push(request);
     if (request.cursor) return late.promise;
     return request.kind === 'outline' && request.parentPlacementId
       ? outline(request, { placements: [], next: 'unfiltered' })
       : outline(request);
   };
   const reading = new KnowledgeOutlineReading(unfiltered, { request: rootAddress, breadcrumbs: [] });
-  await reading.open();
-  const actions = (parent: string | null) => reading.actions(parent, reading.getSnapshot().branches.get(parent)!);
-  actions(null).toggle(placement);
-  await Promise.resolve();
-  actions(placementId).more();
-  const calls: KnowledgeNavigationRequest[] = [];
-  const child = { ...placement, placementId: id(129), parentPlacementId: placementId, title: 'Last ferry' };
-  reading.filter(reading.getSnapshot(), async (request) => {
-    calls.push(request);
-    return outline(request, request.cursor ? { placements: [child] } : { placements: [], next: 'filtered' });
-  });
-  await Promise.resolve();
-  late.resolve({ state: 'denied' });
-  await late.promise;
-  const branch = () => reading.getSnapshot().branches.get(placementId)!;
-  expect(reading.getSnapshot().root).toBe(placementId);
-  expect(branch().frontier.breadcrumbs).toEqual([{ placementId, title: placement.title }]);
-  expect(branch().rows).toHaveLength(0);
-  actions(placementId).more();
-  await Promise.resolve();
-  const request = { ...rootAddress, parentPlacementId: placementId };
-  expect(calls).toEqual([request, { ...request, cursor: 'filtered' }]);
-  expect(branch().rows.map((row) => row.placement)).toEqual([child]);
-  reading.filter(reading.getSnapshot(), unfiltered);
-  await Promise.resolve();
-  expect(branch().frontier.request).toEqual(request);
-  expect(branch().next).toBe('unfiltered');
-  reading.retire();
+  const timers = controlledReadTimers(0);
+  try {
+    await reading.open();
+    await act(async () => reading.actions(null, reading.getSnapshot().branches.get(null)!).toggle(placement));
+    await timers.fireNext();
+    const request = { ...rootAddress, parentPlacementId: placementId };
+    expect(original.at(-1)).toEqual({ ...request, cursor: 'unfiltered' });
+    const calls: KnowledgeNavigationRequest[] = [];
+    const child = { ...placement, placementId: id(129), parentPlacementId: placementId, title: 'Last ferry' };
+    await act(async () =>
+      reading.filter(reading.getSnapshot(), async (request) => {
+        calls.push(request);
+        return outline(request, request.cursor ? { placements: [child] } : { placements: [], next: 'filtered' });
+      }),
+    );
+    late.resolve({ state: 'denied' });
+    await timers.fireNext();
+    const branch = reading.getSnapshot().branches.get(placementId)!;
+    expect(reading.getSnapshot().root).toBe(placementId);
+    expect(branch.frontier.breadcrumbs).toEqual([{ placementId, title: placement.title }]);
+    expect(calls).toEqual([request, { ...request, cursor: 'filtered' }]);
+    expect(branch.rows.map((row) => row.placement)).toEqual([child]);
+    expect(branch.rows[0]!.frontier.request).toEqual({ ...request, cursor: 'filtered' });
+  } finally {
+    timers.restore();
+    reading.retire();
+  }
 });
 
 test('retiring a returned branch discards its private breadcrumb labels and cursor', async () => {
