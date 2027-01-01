@@ -178,6 +178,9 @@ test('Deliberate empty replacement stays explicit beside confirmation and output
     expect(h.output()!.textContent).toContain(m.library_publication_complete({ count: '0' }));
     await h.settle(1, { ok: false, reason: 'stale' });
     expect(h.decision().querySelector('[role="alert"]')!.textContent).toBe(m.library_publication_stale());
+    expect(h.reloads()).toBe(1);
+    expect(h.confirmation().checked).toBe(false);
+    expect(h.button(m.library_publication_publish()).disabled).toBe(true);
     expect(h.output()!.textContent).toContain(m.library_publication_complete({ count: '0' }));
   } finally {
     await h.close();

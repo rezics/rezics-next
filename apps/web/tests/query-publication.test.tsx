@@ -144,7 +144,10 @@ test('returning to publication retries an unacknowledged request, then resumes t
     expect(attempts).toHaveLength(2);
     expect(attempts[1]).toEqual(attempts[0]);
     await remount();
-    await click(m.library_query_publication_status());
+    expect(host.textContent).not.toContain(m.library_query_publication_status());
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
     expect(reads).toEqual([{ collectionId, id }]);
     expect(attempts).toHaveLength(2);
     expect(host.textContent).toContain(m.library_query_publication_complete());

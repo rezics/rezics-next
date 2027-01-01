@@ -98,7 +98,7 @@ export const BuiltinReview: Story = {
     await userEvent.click(publish);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_publication_stale());
     await expect(canvas.queryByRole('button', { name: m.library_publication_retry() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
+    await expect(canvas.queryByRole('button', { name: m.library_collection_reload() })).toBeNull();
     await expect(await canvas.findByRole('checkbox')).not.toBeChecked();
   },
 };

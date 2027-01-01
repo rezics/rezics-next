@@ -176,7 +176,13 @@ function PublicationIntentView({
       ...previous,
       sourceKey,
       // A new read cannot replace a dispatched command, even when its selected IDs disappear.
-      ...(previous.attempt ? {} : { selected: [], confirmed: false, result: null }),
+      ...(previous.attempt
+        ? {}
+        : {
+            selected: [],
+            confirmed: false,
+            result: previous.result?.ok === false && previous.result.reason === 'stale' ? previous.result : null,
+          }),
     }));
   }, [sourceKey]);
   const { selected, confirmed, result, complete, publishedReview, busy } = state;
@@ -191,8 +197,9 @@ function PublicationIntentView({
   const ratio = rowRatio(candidates.map((member) => member.subject));
   // A refusal on a later retry proves nothing about the original dispatch's commit.
   const unknown = state.attempt?.uncertain === true;
-  const refused = result?.ok === false && !unknown;
+  const refused = !!state.attempt && result?.ok === false && !unknown;
   const locked = busy || unknown || refused;
+  const refreshingReview = !state.attempt && result?.ok === false && result.reason === 'stale';
   const base = `/${getLocale()}/collections/${encodeURIComponent(page.address.id)}`;
   const review = isCurrent()
     ? (state.attempt?.review ?? (ready ? publicationReview(source.page, source.revision, selected) : null))
@@ -230,7 +237,7 @@ function PublicationIntentView({
       (!ready && !uncertain) ||
       !origin.confirmed ||
       origin.busy ||
-      (origin.result?.ok === false && !uncertain) ||
+      (origin.attempt && origin.result?.ok === false && !uncertain) ||
       (uncertain && !origin.attempt)
     )
       return;
@@ -268,8 +275,13 @@ function PublicationIntentView({
     if (!active.current || !isCurrent()) return;
     const settle = (outcome: PublicationResult) => {
       if (!active.current || !isOwnerCurrent()) return;
+      if (current.current.attempt?.token !== capturedAttempt.token) return;
+      if (!outcome.ok && outcome.reason === 'stale' && !current.current.attempt.uncertain && onReload && isCurrent()) {
+        update((previous) => ({ ...previous, result: outcome, busy: false, confirmed: false, attempt: null }));
+        onReload();
+        return;
+      }
       update((previous) => {
-        if (previous.attempt?.token !== capturedAttempt.token) return previous;
         if (outcome.ok)
           return {
             ...previous,
@@ -417,7 +429,9 @@ function PublicationIntentView({
           onChange={(event) => {
             if (!isCurrent()) return;
             const confirmed = event.target.checked;
-            update((previous) => (previous.busy || previous.attempt ? previous : { ...previous, confirmed }));
+            update((previous) =>
+              previous.busy || previous.attempt ? previous : { ...previous, confirmed, result: null },
+            );
           }}
         />
         <span className="min-w-0 break-words">
@@ -440,7 +454,7 @@ function PublicationIntentView({
         >
           {unknown ? m.library_publication_retry() : m.library_publication_publish()}
         </Button>
-        {onReload && !busy ? (
+        {onReload && !busy && !refreshingReview ? (
           <Button type="button" variant="outline" className="ui-control text-start" onClick={reload}>
             {m.library_collection_reload()}
           </Button>
@@ -597,6 +611,7 @@ function PublicationIntentView({
       help={mode === 'selected' ? m.collection_workbench_publication_help() : undefined}
       busy={busy}
       sourceKey={sourceKey}
+      refreshingReview={refreshingReview}
       unavailable={unavailable}
       selection={selection}
       review={reviewContent}
