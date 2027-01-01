@@ -14,7 +14,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { startTrail, advanceTrail } from '../search/visited-pages';
+import { useGalleryWindow } from './gallery-parts';
 import { m } from '../paraglide/messages.js';
 import { browserPublicOrigin } from '../shell/origin';
 import { Choice } from '../subject/artwork-controls';
@@ -45,15 +45,14 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
   const [link, paste] = useState('');
   const [draft, edit] = useState('');
   const [query, change] = useState<AtlasQuery>({ scope: 'public' });
-  const [trail, navigate] = useState(() => startTrail(undefined));
   const remote = useAtlasList(query);
   const items = remote.data?.items.filter((card) => card.published && !card.retired && card.visibility !== 'private');
+  const { status, trail, offered } = useGalleryWindow(query, remote, items?.length === 0, change);
   const address = link.trim()
     ? (parseAtlasLink(link, location.origin) ?? parseAtlasLink(link, browserPublicOrigin()))
     : null;
   function search(scope: AtlasQuery['scope']) {
     change({ scope: scope ?? 'public', ...(draft.trim() ? { q: draft.trim() } : {}) });
-    navigate(startTrail(undefined));
   }
   return (
     <div className="grid min-w-0 gap-3">
@@ -109,10 +108,10 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           {m.nav_search()}
         </Button>
       </div>
-      {!items ? (
-        <EmbedStatus remote={remote} />
+      {status !== 'ready' || !items ? (
+        <EmbedStatus remote={{ status, retry: remote.retry }} />
       ) : !items.length ? (
-        <p role="status">{m.atlas_embed_empty()}</p>
+        <p role="status">{offered ? m.search_recovery_sparse() : m.atlas_embed_empty()}</p>
       ) : (
         <ul className="divide-y">
           {items.map((card) => (
@@ -137,15 +136,14 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
       )}
       <VisitedPageNavigation
         current={query.cursor}
-        offered={remote.data?.next}
+        offered={offered}
         trail={trail}
         section={m.atlas_gallery_title()}
-        busy={remote.status === 'loading'}
-        onSelect={(target, move) => {
+        busy={status === 'loading'}
+        onSelect={(target) => {
           const next = { ...query };
           if (target) next.cursor = target;
           else delete next.cursor;
-          navigate(advanceTrail(trail, query.cursor, target, move));
           change(next);
         }}
       />

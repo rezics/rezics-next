@@ -13,6 +13,7 @@ type Page = {
   turn: SparseTurn;
 };
 type Destination =
+  | 'atlas-gallery'
   | 'collection-publication'
   | 'creator-editions'
   | 'footprint-timeline'

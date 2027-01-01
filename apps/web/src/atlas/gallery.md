@@ -9,6 +9,9 @@ filter keeps the current gallery. The header searches titles and descriptions in
 text keeps the exact Subject. Switching to global search opens a blank query. Submitting text, changing
 the Subject or clearing filters starts on the first page. The address records the filters and page for browser
 history. Each page requests up to 20 summaries and previews at most two Subjects per result.
+The gallery and embed picker follow up to three further empty windows. The picker counts only
+published, active options. Back returns to the previous visible group. A remaining gap offers
+another page, and a failed read keeps the failed address for Retry.
 
 Signed-in readers can open [Exploration](progress.md) beside My atlases, including from an empty
 gallery. Returning to the gallery restores the original scope, filters, page and keyboard focus for

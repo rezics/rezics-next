@@ -32,6 +32,7 @@ import {
   link,
   previewDialog,
   previewTitle,
+  useGalleryWindow,
   usePageWindow,
   versionLabel,
 } from './gallery-parts';
@@ -275,20 +276,28 @@ export function GalleryContent({
   const signedOut = !session.reader;
   const needsLogin = signedOut && scope !== 'public';
 
+  const { identity } = useAtlasSession();
+  const { status, trail, offered } = useGalleryWindow(
+    query,
+    remote,
+    remote.data?.items.length === 0,
+    (next) => void router.navigate({ href: atlasListHref(next), replace: true, resetScroll: false }),
+    identity,
+  );
   const result = useMemo(() => remote.data && { query, list: remote.data }, [query, remote.data]);
-  const { page } = usePageWindow(remote.status, result);
+  const { page } = usePageWindow(status, result);
   const peers = identityPeers(
     page?.list.items ?? [],
     (item) => item.id,
     (item) => [item.title, item.revision, item.published, item.retired, date.format(new Date(item.updatedAt))],
   );
-  const pending = remote.status === 'loading';
-  const navigation = useGalleryNavigation(query, remote.status === 'ready');
-  const failed = remote.status === 'error' || remote.status === 'unavailable';
+  const pending = status === 'loading';
+  const navigation = useGalleryNavigation(query, status === 'ready');
+  const failed = status === 'error' || status === 'unavailable';
   const createHref = atlasNewHref(undefined, query.realmId);
   const canCreate =
     (signedOut && scope === 'public') ||
-    (session.writable && (scope !== 'realm' || (remote.status === 'ready' && page?.list.canManageRealm)));
+    (session.writable && (scope !== 'realm' || (status === 'ready' && page?.list.canManageRealm)));
   const change = useCallback<Change>(
     (next, resetScroll = false) => void router.navigate({ href: atlasListHref(next), resetScroll }),
     [router],
@@ -362,7 +371,7 @@ export function GalleryContent({
           !query.subjectId ? null : (
             <Filters query={query} change={change} />
           )}
-          {failed ? <AtlasFailure retry={remote.retry} unavailable={remote.status === 'unavailable'} /> : null}
+          {failed ? <AtlasFailure retry={remote.retry} unavailable={status === 'unavailable'} /> : null}
           {!page && !failed ? <AtlasPending /> : null}
           {page ? (
             <div ref={navigation.root} tabIndex={-1} aria-busy={pending} className="min-w-0">
@@ -401,7 +410,8 @@ export function GalleryContent({
           ) : null}
           <VisitedPageNavigation
             current={pending && page ? page.query.cursor : query.cursor}
-            offered={page?.list.next}
+            offered={offered}
+            trail={trail}
             section={m.atlas_gallery_title()}
             footer
             busy={pending}

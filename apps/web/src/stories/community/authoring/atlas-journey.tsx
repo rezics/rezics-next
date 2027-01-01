@@ -59,6 +59,7 @@ function Results({ items, reader }: { items: AtlasCard[]; reader: string | null 
       (!query.subjectId || item.subjectIds.includes(query.subjectId)) &&
       (item.title + ' ' + item.description).toLowerCase().includes(query.q?.toLowerCase() ?? ''),
   );
+  const gap = query.cursor === 'gap';
   const start = query.cursor ? 20 : 0;
   return (
     <div className="mx-auto w-full max-w-5xl space-y-3 px-3 py-5 sm:px-6">
@@ -68,8 +69,8 @@ function Results({ items, reader }: { items: AtlasCard[]; reader: string | null 
         remote={{
           status: 'ready',
           data: {
-            items: matches.slice(start, start + 20),
-            next: matches.length > start + 20 ? 'more' : null,
+            items: gap ? [] : matches.slice(start, start + 20),
+            next: gap ? 'more' : matches.length > start + 20 ? 'gap' : null,
             canManageRealm: false,
           },
           retry: () => {},
