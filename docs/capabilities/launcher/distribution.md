@@ -62,6 +62,26 @@ Keep unrelated files outside it. This declaration is part of the exact release r
 activation proof contains only platform, architecture, byte count and SHA-256. No declaration or
 `portable: false` keeps backups local. See [player controls](saves.md#publisher-declared-native-saves).
 
+### Manage local storage
+
+Open **Storage** on an installed game. A local review compares each managed file with the verified release.
+The byte estimate uses allocated blocks where available. Copy-on-write and other sharing can reduce space freed.
+Close the game before confirming. Storage actions require a fresh review when the installation changes.
+
+- **Archive** hides a game and keeps its data. Restore it from **Archived instances** without downloading.
+- **Unlink game** removes an external shortcut. The external installation and its saves stay in place.
+  **Relink game** reuses its local record if the executable is still available.
+- **Move game** copies the game folder, including saves, into a separate game directory in the selected
+  location. The local record switches only after verification. Original personal files stay on the old
+  volume. If copying stops, select the same destination to reuse matching files. Move conflicting files
+  aside before retrying. Do not discard the original until the copied saves open correctly.
+- **Uninstall** retains saves, modified files, settings, and history. Only unchanged release files and their
+  verified recovery copies qualify for removal. **Reinstall** in **Archived instances** reviews that exact
+  published version again and restores missing files without overwriting retained data. A withdrawn release
+  cannot be downloaded. Backups and personal files stay on disk.
+- **Finish cleanup** reviews source files left after an interrupted move or uninstall. Unavailable drives
+  must be connected again. Linked paths, modified indexes and mismatched files never authorize removal.
+
 ### Pause and resume
 
 There is no game-specific size or duration limit. Publication, Web handoff and Library use positive

@@ -55,6 +55,8 @@ export const hostDesktopCommands = [
   'applyWorkbenchMods',
   'listInstances',
   'listArchivedInstances',
+  'reviewGameStorage',
+  'applyGameStorage',
   'setLocalGameArchived',
   'overlayStatus',
   'overlayPreferences',

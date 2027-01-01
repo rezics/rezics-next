@@ -22,6 +22,17 @@ export const PausedGames: StoryObj<typeof meta> = {
   },
 };
 
+export const Storage: StoryObj<typeof meta> = {
+  beforeEach: () => {
+    const cleanup = withDesktop('returning', installedVoyage)();
+    window.localStorage.setItem('rezics.library.mode', 'web');
+    return cleanup;
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByText('Voyage to the Outer Islands'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Storage' }));
+  },
+};
 export const InstalledVersions: StoryObj<typeof meta> = {
   beforeEach: () => {
     const cleanup = withDesktop('returning', installedVoyage)();
