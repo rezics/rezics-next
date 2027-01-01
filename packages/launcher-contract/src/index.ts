@@ -2,6 +2,19 @@ import type { PublishedArtifact } from '@rezics/distribution/published-artifact'
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
 
+export const gamePackFolders = { factorio: 'mods', mindustry: 'mods', terraria: 'ResourcePacks' } as const;
+export type PackGame = keyof typeof gamePackFolders;
+export function gamePackVersion(game: PackGame, value: string) {
+  switch (game) {
+    case 'factorio':
+      return /^\d{1,5}\.\d{1,5}\.\d{1,5}$/u.test(value);
+    case 'mindustry':
+      return /^\d{3,5}(?:\.\d{1,4})?$/u.test(value);
+    case 'terraria':
+      return /^1\.4\.\d{1,4}(?:\.\d{1,4})?$/u.test(value) && Number(value.split('.')[2]) >= 2;
+  }
+}
+
 /** A ZIP within budget still needs a local manifest, game and destination review. */
 export const GAME_PACK_FILE_LIMIT = 128 * 1024 ** 2;
 

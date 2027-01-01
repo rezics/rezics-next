@@ -86,6 +86,8 @@ import { OverlayControls, OverlayPreferencePanel, useOverlayStatus } from './ove
 import { LinkFailure, SessionLinks } from './session-links';
 import { InstallHandoff, OpenTaskHub } from './package-install-review';
 import { OpenSourceGames, Packages } from './packages';
+import { supportsPackReview } from '../shared/game-pack';
+import { GamePackInstaller } from './game-pack';
 import { ReleaseActivation } from './release-activation';
 import { RezicsShelf } from './rezics-shelf';
 import { AppearanceProvider, AppearanceSettings } from './appearance';
@@ -1384,6 +1386,22 @@ function GameWorkspace({
         />
       ),
     },
+    ...(supportsPackReview(instance)
+      ? [
+          {
+            id: 'game-packs',
+            label: t('Game packs', '游戏包', '遊戲包'),
+            content: (
+              <GamePackInstaller
+                key={instance.id}
+                api={api}
+                instanceId={instance.id}
+                busy={session !== null || action.pending || automaticBackup.status?.state === 'running'}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       id: 'atlas',
       label: 'Atlas',

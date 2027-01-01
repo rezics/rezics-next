@@ -1,9 +1,9 @@
 # Install a desktop game pack from a verified ZIP
 
 Close the game and any other mod manager. Use the existing game data directory on Windows, Linux or
-macOS. Check the game version, publisher, rights and exact source before installing. The installer has
-no account, network or game discovery access. It takes your choice of game, data directory and version
-as inputs. The game may load a new pack automatically the next time it starts.
+macOS. Check the game version, publisher, rights and exact source before installing. Pack review and installation
+run locally without a shop session or network request. Choose the game, data directory and version
+yourself. The game may load a new pack automatically the next time it starts.
 
 ## Choose the format
 
@@ -38,6 +38,28 @@ For an admitted development shop buyer, the [pack receipt workflow](../../../exa
 carries the ZIP size, digest, source, licence and release into this review. Select the game data
 directory and local file independently. Keep credentials out of Launcher. A local receipt cannot
 grant delivery, prove the current state of an order or bypass compatibility checks.
+
+### In desktop Library
+
+Open the imported local installation and select **Game packs**. If a mod profile is active,
+switch to **Original game** first. Choose the format and enter the installed game version.
+The Library record identifies the installation. It cannot infer the game format, data directory
+or version from the title.
+
+1. Select **Choose receipt and ZIP**. Pick the private JSON receipt from the completed download,
+   its ZIP, then the existing data folder containing `mods` or `ResourcePacks`. A shop preview
+   without a downloaded ZIP has no receipt.
+2. Compare the release, dependencies, ZIP manifest, checksum and licence. Check current access
+   in the shop. The local receipt records the source at download time.
+3. Confirm permission and select **Confirm destination**. Check the executable, order or subscription,
+   both source paths and the new file in the native dialog. Cancel if the installation or folder is wrong.
+   Select **Install pack** to recheck the settings, receipt, source and target before writing.
+
+The host keeps local paths, payment references and file contents out of the pack comparison sent
+to the window. Closing the window or changing the installation requires a new review. Use the
+inventory and removal commands below before reinstalling. Library never starts the game for this step.
+
+### From a terminal
 
 From the workspace root, use the local file, size in bytes and SHA-256 from a
 [reviewed download](../../../examples/assets/README.md#choose-releases-and-inspect-files). The example

@@ -1,9 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buffer } from 'node:stream/consumers';
-import { ZipFile } from 'yazl';
+import { locale, writeGamePack } from './fixtures/game-packs.ts';
 import { applyGamePack, listGamePacks, reviewGamePack, type GamePackTarget } from '../src/game-packs.ts';
 import { fixtureDirectories } from './fixtures/directories.ts';
 
@@ -14,28 +12,12 @@ async function fixture(game: GamePackTarget['game'], gameVersion: string, files:
   const root = await directories.create();
   const directory = join(root, game === 'terraria' ? 'ResourcePacks' : 'mods');
   await mkdir(directory);
-  const zip = new ZipFile();
-  for (const [name, data] of Object.entries(files)) zip.addBuffer(Buffer.from(data), name);
-  zip.end();
-  const bytes = await buffer(zip.outputStream);
   const file = join(root, 'Sunset.zip');
-  await writeFile(file, bytes);
-  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const { bytes, sha256 } = await writeGamePack(file, files);
   const request = { action: 'install' as const, root, game, gameVersion, file, size: bytes.length, sha256 };
   return { directory, request, bytes };
 }
 
-const locale = {
-  'sky/info.json': JSON.stringify({
-    name: 'blue-sky',
-    title: 'Blue sky',
-    author: 'Player',
-    version: '1.0.1',
-    factorio_version: '2.0',
-    dependencies: ['base >= 2.0.12'],
-  }),
-  'sky/locale/en/sky.cfg': '[item-name]\nblue-sky=Blue sky',
-};
 const content = {
   'mod.json': JSON.stringify({ name: 'sunset', minGameVersion: '160.3', version: '1.0.0' }),
   'content/items/sun.json': '{"color":"ffaa33"}',

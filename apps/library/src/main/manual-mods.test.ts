@@ -36,6 +36,7 @@ test('a mod collection opens only its pinned publisher and exports only the curr
     async () => picked,
     async () => output,
     open,
+    async () => false,
   );
   const { handlers } = desktop;
   try {

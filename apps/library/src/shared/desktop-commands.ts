@@ -81,6 +81,8 @@ export const hostDesktopCommands = [
   'setGameAtlas',
   'openGameAtlas',
   'discoverGameAtlases',
+  'chooseGamePack',
+  'finishGamePack',
   ...manualModCommands,
   'setGameTransferPlan',
   'prioritizeGameDownload',
