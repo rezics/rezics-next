@@ -17,7 +17,8 @@ type Options = Readonly<{
   access: Access;
   deadline: number;
   clock?: KernelClock;
-  source: OrderedCollectionSource;
+  /** Without a structural Collection every mutation potentially affects the timeline. */
+  source?: OrderedCollectionSource;
   previous: string | null;
   work: ScopeWork;
   prepared: ReturnType<typeof orderedSelectionInputs>;
@@ -56,8 +57,9 @@ function checkpoint(lineage: string, reader: string, keywordBasis?: string) {
   return (n: bigint) => key + '.' + n;
 }
 
-async function intersects(source: OrderedCollectionSource, work: ScopeWork, ids: string[]) {
+async function intersects(source: OrderedCollectionSource | undefined, work: ScopeWork, ids: string[]) {
   if (!ids.length) return;
+  if (!source) restart();
   const result = await source.affected(ids, work.remaining()).catch((error: unknown) => {
     if (error instanceof Error && 'work' in error && error.work) work.native(error.work as WorkReceipt);
     throw error;
@@ -71,7 +73,7 @@ async function intersects(source: OrderedCollectionSource, work: ScopeWork, ids:
  * Retain only an opening barrier. A visible maximum cannot fence a delayed writer. */
 export async function openCollectionCoverage(options: Options) {
   const { pool, actor, access, clock = systemClock, deadline, work, source, previous, rating, title } = options;
-  const context = { pool, deadline, source, charge: work.consume.bind(work) };
+  const context = { pool, deadline, ...(source && { source }), charge: work.consume.bind(work) };
   const { statements, foreign, keyword } = options.prepared;
   requireAccessDeadline(deadline);
   const reader = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
@@ -132,7 +134,7 @@ export async function openCollectionCoverage(options: Options) {
     if (!opening || (!structural && previous === null) || through <= from) unavailable();
     // Even a visitor turn that only advances change coverage needs a fresh
     // closing reader. It has no owner command and authorizes no candidate.
-    if ('close' in source) await closeReader();
+    if (!source || 'close' in source) await closeReader();
     requireLive();
     throw new CollectionCoverageProgress(structural ? bridge!(through) : token(through), requireLive);
   }

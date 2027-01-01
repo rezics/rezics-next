@@ -286,3 +286,4 @@ export {
   type SelectedEventInput,
   type SelectedEventRead,
 } from './selected-events.ts';
+export { beginEventPopulation, seekEventPopulation } from './event-population.ts';

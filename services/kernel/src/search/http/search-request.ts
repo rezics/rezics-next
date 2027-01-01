@@ -1,4 +1,6 @@
 import { t } from 'elysia';
+import { EVENT_LIMITS } from '@rezics/filter';
+import { EventCriteriaSchema } from '../event-schema.ts';
 import type { Static } from 'typebox';
 import { geoQueryBody, geoScopedClusterRequestSchema } from '../../geo/http-schema.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -123,14 +125,29 @@ export function searchRequest() {
     const children = t.Object({ ...releases, work, childCursor: cursor }, closed);
     const clusters = t.Object({ ...predicates, geo, geoClusters: geoScopedClusterRequestSchema }, closed);
 
-    const searchRequestSchema = t.Union([catalogue, discovery, groups, children, clusters]);
+    const events = t.Object(
+      {
+        representation: t.Literal('events-v1'),
+        events: EventCriteriaSchema,
+        text: predicates.text,
+        languages: predicates.languages,
+        filter: t.Optional(t.Object({ collection: t.Object({ id: t.String({ format: 'uuid' }) }, closed) }, closed)),
+        limit: t.Optional(t.Integer({ minimum: 1, maximum: EVENT_LIMITS.page })),
+        cursor,
+      },
+      closed,
+    );
+    const searchRequestSchema = t.Union([catalogue, discovery, groups, children, clusters, events]);
 
     // Check individual fields at ingress. Search and Geo grants must precede diagnostics about combinations.
     const fields = t.Object(
       {
         ...catalogue.properties,
         ...discovery.properties,
-        representation: t.Optional(t.Union([discovery.properties.representation, releases.representation])),
+        representation: t.Optional(
+          t.Union([discovery.properties.representation, releases.representation, events.properties.representation]),
+        ),
+        events: t.Optional(EventCriteriaSchema),
         work: t.Optional(work),
         childCursor: cursor,
         geoClusters: t.Optional(geoScopedClusterRequestSchema),
@@ -160,6 +177,11 @@ export function searchRequest() {
         throw new ProblemError('unsupported_query', { errors: [{ pointer, code: 'unsupported' }] });
       }
       const keys = Object.keys(input);
+      if (representation === 'events-v1') {
+        if (!input.events) invalid('/events');
+        for (const key of keys) if (!Object.hasOwn(events.properties, key)) unsupported('/' + key);
+        return;
+      }
       if (geoClusters === undefined) {
         if (
           kindPage?.metadataOnly &&

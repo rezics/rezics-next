@@ -13713,6 +13713,9 @@ CREATE INDEX subject_canonical_name_seek ON semantic.subject (((route / 16)), ((
 
 CREATE UNIQUE INDEX subject_erasure_key ON semantic.subject (((route / 16)), erasure_key, route);
 
+-- Arbitrary released type IDs may exceed the btree item size. Every seek also checks the exact type.
+CREATE INDEX subject_type_seek ON semantic.subject (md5(type), subject_id);
+
 CREATE INDEX subject_page_component_witness ON semantic.subject_page_component (route, subject_id, generation, component_kind, component_key) WHERE (shown AND (component_kind <> 'label'::text));
 
 CREATE INDEX subject_page_dependency_component ON semantic.subject_page_dependency (route, subject_id, component_key, owner_kind, owner_route, owner_key) WHERE present;

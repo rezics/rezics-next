@@ -32,7 +32,11 @@ saved and dynamic rules.
 
 ### Search within one Collection
 
-Use `POST /v1/subjects:search` with the ordinary Subject response and no representation selector.
+For [Event timelines](../../../services/kernel/src/search/docs/events.md) use `events-v1` and one
+exact `filter.collection.id`. Keep all timeline refinements in `events` and use the returned
+`next` cursor throughout preparation. The timeline owns its visit and requires no `Search-Visit` header.
+
+For an ordinary Subject response use `POST /v1/subjects:search` and omit the representation selector.
 The [request grammar](../../../packages/filter/README.md#subject-search-within-a-collection)
 requires one positive Collection by itself or along an AND path. For example, a reader can
 request 50 Books ordered by one Realm's standard rating.

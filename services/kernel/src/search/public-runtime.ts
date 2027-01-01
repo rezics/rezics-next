@@ -1,5 +1,5 @@
 import { withBookProjectionDelivery } from '../semantic/book-projection-delivery.ts';
-import { publishedCatalogueProperties } from './catalogue-properties.ts';
+import { DEFAULT_CATALOGUE_PROPERTIES, publishedCatalogueProperties } from './catalogue-properties.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
@@ -1051,11 +1051,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(context);
         const current = await requestMeaning(context);
         if (!current) notReady();
-        // Public Book bands need the same publication after count changes and for exact
-        // points without a double. Explicit catalogue property lists remain authoritative.
+        // Publish the Book band and Event ordering dependencies on the same physical generation.
+        // An explicit list can still omit Event keys. Native keyset preparation then owns the order.
         const properties = publishedCatalogueProperties(
           current.release,
-          config.catalogueProperties ?? ['rezics:characterCount'],
+          config.catalogueProperties ?? DEFAULT_CATALOGUE_PROPERTIES,
         );
         const resolved = await binding.resolve(
           {
