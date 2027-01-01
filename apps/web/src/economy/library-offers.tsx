@@ -1,15 +1,16 @@
 import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useContext, useId, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useContext, useId, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { economyHref } from './address';
-import { LibraryOfferList } from './library-offer-list';
+import { LibraryOfferList, type LibraryOfferPage } from './library-offer-list';
 import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
 import { libraryOffers } from '@rezics/client';
 
-type OfferSource = { locale: string } & (
+type OfferSummary = (page: LibraryOfferPage) => ReactNode;
+type OfferSource = { locale: string; renderSummary?: OfferSummary | undefined } & (
   | { subjects: readonly string[]; credential: string }
   | { subjects: null; credential?: undefined }
 );
@@ -17,7 +18,7 @@ export function AssetOffers(props: OfferSource) {
   return useContext(QueryClientContext) ? <CurrentOffers {...props} /> : null;
 }
 
-function CurrentOffers({ locale, subjects, credential }: OfferSource) {
+function CurrentOffers({ locale, subjects, credential, renderSummary }: OfferSource) {
   const session = useSession();
   const observation = browserObservation(useQueryClient());
   const current = useSyncExternalStore(observation.subscribe, observation.getSnapshot, observation.getServerSnapshot);
@@ -37,6 +38,7 @@ function CurrentOffers({ locale, subjects, credential }: OfferSource) {
       csrf={session.csrfToken}
       locale={locale}
       subjects={subjects}
+      renderSummary={renderSummary}
     />
   );
 }
@@ -46,7 +48,9 @@ function Offers({
   subjects,
   subject,
   csrf,
+  renderSummary,
 }: {
+  renderSummary: OfferSummary | undefined;
   locale: string;
   subjects: readonly string[] | null;
   subject: string;
@@ -129,6 +133,7 @@ function Offers({
           {offerPage ? (
             <>
               {subjects && <p className="text-muted-foreground">{m.library_asset_pricing()}</p>}
+              {renderSummary?.(offerPage)}
               {!offerPage.rows.length ? (
                 <p role="status">{m.library_asset_no_offers()}</p>
               ) : (
