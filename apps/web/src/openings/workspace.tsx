@@ -8,6 +8,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { useSparseNavigation } from '../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 import type { BrowserSession } from '../session/browser-state';
@@ -21,7 +22,12 @@ import { Editor } from './editor';
 import { RequestEditor } from './participant';
 import { action, href, line, link, OpeningLink, type Actions, type Address } from './shared';
 
-type Pending = { command: OpeningCommand; key: string; saved?: (() => void) | undefined; duplicate?: ((id: string) => void) | undefined };
+type Pending = {
+  command: OpeningCommand;
+  key: string;
+  saved?: (() => void) | undefined;
+  duplicate?: ((id: string) => void) | undefined;
+};
 const Standing = lazy(() => import('./standing'));
 const Studio = lazy(() => import('../openings-studio'));
 
@@ -146,19 +152,40 @@ function Workspace({
   });
   const page = read.data?.ok ? read.data.value : undefined;
   const detail = page?.detail;
-  const pending = busy || !!retry;
+  // Directory eligibility and standing matches are checked after the raw page limit.
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    prior: trail.prior,
+    next:
+      !edit &&
+      !read.isFetching &&
+      !read.error &&
+      !busy &&
+      !error &&
+      page &&
+      !page.items.length &&
+      !page.matches?.length &&
+      !page.standingRequests?.length &&
+      !page.history?.length
+        ? page.nextCursor
+        : null,
+    replace(next) {
+      if (reader.current(0)) setPosition({ cursor: next, trail });
+    },
+  });
+  const pending = busy || !!retry || sparse.pending;
   const locked = !reader.allowed[1] || pending || read.isFetching || !!read.error || (!edit && error === 'conflict');
-  const departure = useAuthoringDeparture(pending, pending, 'opening-command');
-  useLoadingFeedback(busy || read.isFetching);
+  const departure = useAuthoringDeparture(busy || !!retry, busy || !!retry, 'opening-command');
+  useLoadingFeedback(busy || read.isFetching || sparse.pending);
   useEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
-    if (error || notice || (restore.current && !read.isPending)) {
+    if (error || notice || (restore.current && !read.isPending && !sparse.pending)) {
       const target = restore.current ? document.getElementById('opening-' + restore.current) : null;
       restore.current = undefined;
       (target ?? status.current)?.focus({ preventScroll: true });
       (target ?? status.current)?.scrollIntoView({ block: 'nearest' });
     }
-  }, [error, notice, read.isPending]);
+  }, [error, notice, read.isPending, sparse.pending]);
 
   async function run(request: Pending) {
     if (operation.current) return;
@@ -230,7 +257,9 @@ function Workspace({
     restore.current = 'start';
   }
 
-  const issue = error ?? (read.data && !read.data.ok ? read.data.reason : read.error ? 'unavailable' : undefined);
+  const issue = sparse.cycle
+    ? 'cursor'
+    : (error ?? (read.data && !read.data.ok ? read.data.reason : read.error ? 'unavailable' : undefined));
   const previous = positions.get(router);
   const back: Address =
     search.id && search.roundId
@@ -302,10 +331,11 @@ function Workspace({
           )
         )}
       </div>
-      {read.isPending ? (
+      {read.isPending || sparse.pending ? (
         <Loading />
       ) : (
         page &&
+        !sparse.cycle &&
         !accessLost && (
           <div className="grid min-w-0 gap-4 scroll-mt-20" id="opening-start" tabIndex={-1}>
             {standing ? (

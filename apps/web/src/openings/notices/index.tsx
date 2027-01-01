@@ -6,6 +6,7 @@ import { RefreshCw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { browserObservation } from '../../session';
@@ -89,10 +90,19 @@ function Panel({
       return deadlines.length ? Math.min(2_147_483_647, ...deadlines) : false;
     },
   });
-  const problem = read.isError ? 'unavailable' : read.data && !read.data.ok ? read.data.reason : issue;
-  const page = !problem && read.data?.ok ? read.data.value : undefined;
+  const failure = read.isError ? 'unavailable' : read.data && !read.data.ok ? read.data.reason : issue;
+  const page = !failure && read.data?.ok ? read.data.value : undefined;
   const notices = page?.notices ?? [];
-  const pending = read.isFetching || busy;
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    prior: trail.prior,
+    next: !read.isFetching && !busy && !notices.length ? page?.nextCursor : null,
+    replace(next) {
+      if (reader.current(0)) setPosition({ cursor: next, trail });
+    },
+  });
+  const problem = sparse.cycle ? 'cursor' : failure;
+  const pending = read.isFetching || busy || sparse.pending;
   useEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
     if (!section.current || pending) return;
@@ -218,7 +228,7 @@ function Panel({
             <NoticeList notices={notices} open={open} dismiss={writable ? dismissNotice : undefined} busy={pending} />
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              {read.isPending
+              {read.isPending || sparse.pending
                 ? m.candidate_loading()
                 : cursor || page?.nextCursor
                   ? m.inbox_triage_no_loaded()
@@ -227,7 +237,7 @@ function Panel({
           )}
           <VisitedPageNavigation
             current={cursor}
-            offered={page?.nextCursor}
+            offered={sparse.pending ? null : page?.nextCursor}
             section={m.opening_title()}
             trail={trail}
             busy={pending}

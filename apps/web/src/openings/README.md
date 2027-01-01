@@ -7,7 +7,10 @@ The [route](../routes/openings.tsx) owns private page policy, strict addresses, 
 entry and authoring departure. The [workspace](workspace.tsx) uses the current reader,
 a bounded trail of page keys and live operation admission. Read again on return. Never put
 a bid, availability reply, roster, secret or command key in an address. Pages are private
-and excluded from public caches.
+and excluded from public caches. Directory, standing-match and notice pages can be
+empty after eligibility and deadline checks. Follow up to three empty continuations while
+the reader remains current, retaining the last visible page for Back. Cycles, expired
+cursors and read failures stop the advance.
 
 ## Follow the reader
 

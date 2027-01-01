@@ -14,7 +14,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const key = (n: number) => '019db901-17dc-7b92-bde8-' + String(n).padStart(12, '0');
-type Example = 'decisions' | 'pages' | 'retry' | 'replaced' | 'denied';
+type Example = 'decisions' | 'pages' | 'sparse' | 'retry' | 'replaced' | 'denied';
 
 function exampleRows() {
   const notices: OpeningNotice[] = [];
@@ -124,8 +124,11 @@ function prepare(example: Example) {
       const start = query.get('cursor') ? 20 : 0;
       return {
         items,
-        notices: notices.slice(start, start + 20).filter((row) => !dismissed.has(row.noticeId)),
-        nextCursor: notices.length > start + 20 ? 'earlier' : null,
+        notices:
+          example === 'sparse' && !start
+            ? []
+            : notices.slice(example === 'sparse' ? 0 : start, start + 20).filter((row) => !dismissed.has(row.noticeId)),
+        nextCursor: (example === 'sparse' && !start) || notices.length > start + 20 ? 'earlier' : null,
       };
     }
     const id = query.get('id');
@@ -197,6 +200,7 @@ function visit(example: Example) {
 
 export const Decisions: Story = { render: visit('decisions') };
 export const Earlier: Story = { render: visit('pages') };
+export const ExpiredWindow: Story = { render: visit('sparse') };
 export const RetryDismissal: Story = { render: visit('retry') };
 export const Replaced: Story = { render: visit('replaced') };
 export const AccessLost: Story = { render: visit('denied') };
