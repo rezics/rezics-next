@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { ArtifactTransferError, ArtifactVerificationError } from '@rezics/distribution/artifacts';
+import { CatalogRequestError } from '@rezics/launcher-core';
 import type { PackageInstallControl } from '@rezics/launcher-contract';
 import { TaskCancelled, TaskHub } from './task-hub';
 
@@ -199,6 +201,23 @@ test('game priority keeps the backup lane free and session rate returns to the s
       expect(restarted.snapshot().tasks.every((task) => !task.release && !task.liveTitle)).toBe(true);
     } finally {
       await restarted.close();
+    }
+  }));
+
+test('a release recheck after staging distinguishes an outage from withdrawal and disk failure', () =>
+  withHub(async (hub) => {
+    for (const [error, issue] of [
+      [new CatalogRequestError(503), 'network'],
+      [new CatalogRequestError(404), 'review'],
+      [new ArtifactTransferError('The artifact transfer stalled.'), 'network'],
+      [new ArtifactVerificationError('Unexpected content'), 'verification'],
+    ] as const) {
+      const result = hub.installGame(async (control) => {
+        control.report?.({ phase: 'staging' });
+        throw error;
+      });
+      await expect(result).rejects.toThrow(error.message);
+      expect(hub.snapshot().tasks[0]?.issue).toBe(issue);
     }
   }));
 

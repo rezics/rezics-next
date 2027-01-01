@@ -1,3 +1,5 @@
+import { ArtifactTransferError, ArtifactVerificationError } from '@rezics/distribution/artifacts';
+import { CatalogRequestError } from '@rezics/launcher-core';
 import { record } from './rpc-values';
 import { setTimeout as wait } from 'node:timers/promises';
 import { type GameTransferPlan, type LocalTask } from '../shared/task-hub';
@@ -30,11 +32,17 @@ export function transferWindow({ fromHour, untilHour }: GameTransferPlan, hour: 
 }
 
 export function gameFailure(error: unknown, phase?: LocalTask['livePhase']): LocalTask['issue'] {
+  if (error instanceof ArtifactTransferError || (error instanceof Error && error.name === 'TimeoutError'))
+    return 'network';
+  if (error instanceof ArtifactVerificationError) return 'verification';
+  if (error instanceof CatalogRequestError)
+    return error.status >= 500 || error.status === 408 || error.status === 429 ? 'network' : 'review';
   const code = (error as NodeJS.ErrnoException | null)?.code;
   const reason = error instanceof Error ? error.message : '';
   if (code === 'ENOSPC' || /space|volume/i.test(reason)) return 'space';
   if (/verify|integrity|digest|checksum|hash/i.test(reason)) return 'verification';
-  if (code === 'EIO' || code === 'EPERM' || code === 'EACCES' || /unable to write/i.test(reason)) return 'disk';
+  if (code === 'EIO' || code === 'EPERM' || code === 'EACCES' || /unable to write|reconnect the drive/i.test(reason))
+    return 'disk';
   if (/release|review|published/i.test(reason)) return 'review';
   if (/network|download|timed out|source|fetch/i.test(reason)) return 'network';
   return phase === 'verifying' ? 'verification' : phase === 'staging' ? 'disk' : 'review';

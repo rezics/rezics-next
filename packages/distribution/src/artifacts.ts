@@ -217,6 +217,9 @@ async function openArtifact(
 /** Verifiers signal a content mismatch with this error. Local staging failures never trigger another request. */
 export class ArtifactVerificationError extends Error {}
 
+/** Retriable source failures are distinct from a failed content digest in task history. */
+export class ArtifactTransferError extends ArtifactVerificationError {}
+
 /** Consumer must finish verifying each attempt before returning. It owns any temporary output across retries. */
 export async function consumeArtifact<T>(
   artifact: PublishedArtifact,
@@ -358,8 +361,8 @@ async function receiveWindow(
       return result;
     } catch {
       options.signal?.throwIfAborted();
-      if (idle.signal.aborted) throw new ArtifactVerificationError('The artifact transfer stalled.');
-      throw new ArtifactVerificationError('The artifact transfer failed.');
+      if (idle.signal.aborted) throw new ArtifactTransferError('The artifact transfer stalled.');
+      throw new ArtifactTransferError('The artifact transfer failed.');
     } finally {
       clearTimeout(timer);
     }
@@ -393,7 +396,7 @@ async function receiveWindow(
       await file.write(next.value, position, source);
       position += next.value.byteLength;
     }
-    if (position !== window.end) throw new ArtifactVerificationError('The artifact transfer is incomplete.');
+    if (position !== window.end) throw new ArtifactTransferError('The artifact transfer is incomplete.');
     if (file.bytes !== position) throw new Error('The download position changed during transfer.');
     return window;
   } finally {
@@ -472,7 +475,7 @@ export async function resumeArtifact(
         if (window && window.end < size) {
           shortRanges = window.end - window.start < 64 * 1024 ? shortRanges + 1 : 0;
           if (shortRanges >= 8) {
-            if (!canRestart) throw new ArtifactVerificationError('The source returned too many short ranges.');
+            if (!canRestart) throw new ArtifactTransferError('The source returned too many short ranges.');
             canRestart = false;
             offset = 0;
           } else offset = window.end;
@@ -485,7 +488,7 @@ export async function resumeArtifact(
           // A mixed prefix failed verification. Try the finishing source alone once.
           if (!window.start) break;
         } else {
-          failure = new ArtifactVerificationError('The source did not return the requested file range.');
+          failure = new ArtifactTransferError('The source did not return the requested file range.');
         }
         if (!canRestart) break;
         canRestart = false;
