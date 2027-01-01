@@ -4,6 +4,10 @@ types:
   wd:Q20631656: 'game release'
   wd:Q209163: 'add-on'
 properties:
+  rezics:gameDistributionOf: "Content edition or bundle"
+  rezics:gameIncludedRelease: "Included release"
+  rezics:gameRequiredRelease: "Required base release"
+  rezics:gameMarket: "Markets"
   rezics:gameAccessStage: "Access stage"
   rezics:gameEligibility: "Who can join"
   rezics:gameApplicationsThrough: "Application deadline"
@@ -48,6 +52,7 @@ properties:
   schema:minValue: minimum value
   wdt:P8646: expansion of
 inverseProperties:
+  rezics:gameDistributionOf: "Releases of this edition or bundle"
   wdt:P144: 'Adaptations'
   schema:game: "Servers for this game"
   schema:gamePlatform: 'Games on this platform'

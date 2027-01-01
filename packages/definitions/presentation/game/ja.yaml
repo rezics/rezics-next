@@ -4,6 +4,10 @@ types:
   wd:Q20631656: 'ゲームのリリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  rezics:gameDistributionOf: "収録版・バンドル"
+  rezics:gameIncludedRelease: "同梱バージョン"
+  rezics:gameRequiredRelease: "必要な本編のバージョン"
+  rezics:gameMarket: "発売地域"
   rezics:gameAccessStage: "提供段階"
   rezics:gameEligibility: "参加条件"
   rezics:gameApplicationsThrough: "応募締切日"
@@ -48,6 +52,7 @@ properties:
   schema:minValue: 最小値
   wdt:P8646: 以下の拡張パック
 inverseProperties:
+  rezics:gameDistributionOf: "この版・バンドルのリリース"
   wdt:P144: '翻案作品'
   schema:game: "このゲームのサーバー"
   schema:gamePlatform: 'このプラットフォームのゲーム'

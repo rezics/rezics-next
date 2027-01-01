@@ -4,6 +4,10 @@ types:
   wd:Q20631656: 'version de jeu'
   wd:Q209163: 'extension'
 properties:
+  rezics:gameDistributionOf: "Édition ou lot"
+  rezics:gameIncludedRelease: "Version incluse"
+  rezics:gameRequiredRelease: "Version de base requise"
+  rezics:gameMarket: "Territoires"
   rezics:gameAccessStage: "Phase d’accès"
   rezics:gameEligibility: "Conditions de participation"
   rezics:gameApplicationsThrough: "Fin des candidatures"
@@ -48,6 +52,7 @@ properties:
   schema:minValue: valeur minimale
   wdt:P8646: extension de
 inverseProperties:
+  rezics:gameDistributionOf: "Versions de cette édition ou de ce lot"
   wdt:P144: 'Adaptations'
   schema:game: "Serveurs de ce jeu"
   schema:gamePlatform: 'Jeux sur cette plateforme'

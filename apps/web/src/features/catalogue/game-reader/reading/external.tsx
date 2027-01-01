@@ -17,7 +17,7 @@ import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channel
 import { useCalendarDay } from '../calendar';
 import { readGameAccess, accessOpen } from '../access';
 import { ReleaseStage } from './stage';
-import { GameLibraryLinks } from './acquire';
+import { GameLibraryLinks, GameWallet } from './acquire';
 import { GamePlayContext, GamePackagesContext } from './lead';
 import { ReleasePackages } from './packages';
 import { action } from './controls';
@@ -177,6 +177,9 @@ export function GameExternalLinks({
                     realm={packages?.realm}
                   />
                   {actions}
+                  {open && !packages?.realm && stage?.state === 'published' && stage.stage === 'full' && (
+                    <GameWallet subject={subject} locale={locale} />
+                  )}
                   {open && !packages?.realm && <GameLibraryLinks subject={subject} locale={locale} />}
                 </>
               ) : null

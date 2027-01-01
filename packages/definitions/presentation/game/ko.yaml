@@ -4,6 +4,10 @@ types:
   wd:Q20631656: '게임 출시판'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gameDistributionOf: "콘텐츠 에디션 또는 묶음"
+  rezics:gameIncludedRelease: "포함 버전"
+  rezics:gameRequiredRelease: "필요한 기본 게임 버전"
+  rezics:gameMarket: "출시 지역"
   rezics:gameAccessStage: "출시 단계"
   rezics:gameEligibility: "참가 조건"
   rezics:gameApplicationsThrough: "신청 마감일"
@@ -48,6 +52,7 @@ properties:
   schema:minValue: 최솟값
   wdt:P8646: 다음의 확장팩임
 inverseProperties:
+  rezics:gameDistributionOf: "이 에디션 또는 묶음의 출시 버전"
   wdt:P144: '각색 작품'
   schema:game: "이 게임의 서버"
   schema:gamePlatform: '이 플랫폼의 게임'

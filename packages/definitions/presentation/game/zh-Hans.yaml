@@ -4,6 +4,10 @@ types:
   wd:Q20631656: '游戏发行版'
   wd:Q209163: '追加内容'
 properties:
+  rezics:gameDistributionOf: "内容版本或合集"
+  rezics:gameIncludedRelease: "包含的发行版本"
+  rezics:gameRequiredRelease: "所需本体版本"
+  rezics:gameMarket: "发行地区"
   rezics:gameAccessStage: "发行阶段"
   rezics:gameEligibility: "参加条件"
   rezics:gameApplicationsThrough: "报名截止日"
@@ -48,6 +52,7 @@ properties:
   schema:minValue: 最小值
   wdt:P8646: 资料片原作
 inverseProperties:
+  rezics:gameDistributionOf: "该版本或合集的发行记录"
   wdt:P144: '衍生作品'
   schema:game: "该游戏的服务器"
   schema:gamePlatform: '此平台的游戏'
