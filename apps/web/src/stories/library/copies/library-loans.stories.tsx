@@ -252,13 +252,24 @@ export const UnknownExactRetry: Story = {
   },
 };
 export const ConflictRecovery: Story = {
-  name: 'Illustrative: conflict, explicit current read and fresh review',
+  name: 'Illustrative: compare a changed loan before starting a fresh review',
+  tags: ['interaction'],
   render: () => <LoansStory mode="conflict" />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await userEvent.click(await main.findByRole('button', { name: m.library_loans_inspect() }));
+    await waitFor(() => expect(main.getByRole('button', { name: m.library_loans_return() })).toBeEnabled());
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
+    await expect(await main.findByText('2026-12-01')).toBeVisible();
+    await expect(main.getByText(m.library_loans_conflict())).toBeVisible();
+    await expect(main.getByRole('button', { name: m.curation_discard_reload() })).toBeEnabled();
+  },
   parameters: {
     docs: {
       description: {
         story:
-          'The first command conflicts with a changed revision. Refresh current loans beside that refusal, then confirm focus reaches the current list heading if you stay with the refresh. Review the changed loan and deliberately choose another operation. This is a new request after a definitive first refusal.',
+          'The first return conflicts with a changed revision. The new due date appears alongside the attempted return. Discard the draft to review current operations. Only a fresh decision can record a return.',
       },
     },
   },
