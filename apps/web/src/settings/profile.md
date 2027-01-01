@@ -12,6 +12,11 @@ Profile and public-view commands share one response-time admission deadline, sep
 deadline; section changes, remounts and local edits cannot shorten it, and expiry only enables deliberate
 recovery.
 
+After a conflict or lost response, the active self or managed editor checks the same account once.
+Use the existing private GET and independent read deadline. Adopt unrelated changes and keep the
+chosen edits. An explicit service failure, revoked access or active delay keeps manual recovery.
+Neither a current read nor a retry timer can send a profile change.
+
 After a Profile command is acknowledged, a failed current read retains that fact and offers deliberate read
 recovery only; a successful read adopts newer native values and preserves only edits outside the command or
 made after it for review.

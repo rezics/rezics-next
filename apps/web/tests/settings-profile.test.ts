@@ -444,8 +444,7 @@ test('profile and activity failure controls honor native delay/date headers whil
       for (const control of reload) expect(/(?:^|\s)disabled(?:=|\s|$)/.test(control[1] ?? '')).toBe(false);
       expect(html.includes(m.settings_retry_wait())).toBe(!!waiting);
       const review = controls.find((control) => control[2]?.includes(m.settings_profile_review_draft()));
-      expect(review).toBeDefined();
-      expect(/\sdisabled(?:=|\s|$)/.test(review?.[1] ?? '')).toBe(false);
+      expect(review).toBeUndefined();
       expect(editor.snapshot().draft?.biography).toBe('Later words');
       expect(calls).toHaveLength(1);
       expect(calls[0]?.body).toEqual(
@@ -459,9 +458,11 @@ test('profile and activity failure controls honor native delay/date headers whil
 
 test('a thrown native save remains unknown and replays the immutable original while a later read failure replaces its delay', async () => {
   const sent: ProfileAttempt[] = [];
+  const { settingsMediaFailure } = await import('../src/settings/adapters/content');
   const editor = new ProfileEditor(
     {
       ambient: settingsAmbient,
+      mediaFailure: settingsMediaFailure,
       read: async () => {
         throw new EditableProfileReadError(403);
       },

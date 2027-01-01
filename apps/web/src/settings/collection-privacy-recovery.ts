@@ -93,6 +93,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     private ambient: SettingsAmbient,
     isCurrent: () => boolean = () => true,
     private canWrite: () => boolean = isCurrent,
+    private canRead: () => boolean = isCurrent,
   ) {
     super(
       {
@@ -297,6 +298,9 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
                 nativeFailure: answer.failure,
               },
         );
+        if (answer.reason === 'conflict' || (answer.reason === 'unavailable' && !answer.failure)) {
+          await this.checkAfterWrite(generation);
+        }
         return;
       }
       const receipt = answer.collection;
@@ -306,7 +310,12 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         receipt.revision !== attempt.revision + 1 ||
         receipt.visibility !== attempt.visibility
       ) {
-        this.update({ phase: this.state.receipt ? 'readback' : 'uncertain', failure: 'unavailable' });
+        this.update({
+          phase: this.state.receipt ? 'readback' : 'uncertain',
+          failure: 'unavailable',
+          outcomeUnknown: !this.state.receipt,
+        });
+        await this.checkAfterWrite(generation);
         return;
       }
       if (!recovering) {
@@ -326,7 +335,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       // A replay receipt is historical. Read current native state without replacing a later draft.
       const originalReceipt = { id: receipt.id, revision: receipt.revision, visibility: receipt.visibility };
       this.commandRetryAt = 0;
-      const readWaiting = this.currentReadWaiting();
+      const readWaiting = this.currentReadWaiting() || !this.canRead();
       this.update({
         desired: this.state.intent ?? receipt.visibility,
         phase: readWaiting ? 'readback' : 'reloading',
@@ -388,11 +397,17 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
           nativeFailure,
           outcomeUnknown: this.state.receipt ? false : true,
         });
+        if (!nativeFailure) await this.checkAfterWrite(generation);
       }
     }
   }
+  private async checkAfterWrite(generation: number) {
+    // Never follow a failed read or replay the command. Check only the original row, under live owner advice.
+    if (!this.live() || this.generation !== generation || this.state.receipt || this.commandWaiting()) return;
+    await this.reload();
+  }
   async reload() {
-    if (!this.live() || this.currentReadWaiting()) return;
+    if (!this.live() || !this.canRead() || this.currentReadWaiting()) return;
     const current = this.state.current ?? this.withheldVersion;
     const attempt = this.state.attempt;
     const collectionId = this.collectionId;

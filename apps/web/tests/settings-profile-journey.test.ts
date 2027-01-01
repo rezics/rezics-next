@@ -192,6 +192,7 @@ test('matching current reads retain the original command until retry acknowledge
         attempts.push(attempt);
         const result = await boundary.io.save(attempt);
         if (lose) {
+          current = { ...attempt.after, biography: 'Another writer' };
           lose = false;
           throw new Error('Response lost');
         }
@@ -205,10 +206,8 @@ test('matching current reads retain the original command until retry acknowledge
   editor.edit({ displayName: 'Submitted name' });
   await submit('profile');
   const original = editor.snapshot().attempt!;
-  current = { ...original.after, biography: 'Another writer' };
   editor.edit({ displayName: 'Later name' });
   editor.edit({ displayName: initial().displayName, biography: 'Later biography' });
-  await editor.reload();
   expect([
     reads,
     editor.snapshot().known?.biography,
@@ -345,7 +344,7 @@ test('late save, retry and reload readbacks retain a newer edit that restores th
     const editor = new ProfileEditor(
       {
         ambient: settingsAmbient,
-        read: () => readback,
+        read: () => (recovery === 'retry' && attempts.length === 1 ? Promise.resolve(initial()) : readback),
         save: async (attempt) => {
           attempts.push(attempt);
           if (recovery === 'retry' && attempts.length === 1) throw new Error('Response lost');
@@ -702,11 +701,11 @@ test('the ten-second Profile deadline releases a stalled command, ignores late a
     expect(editor.snapshot().attempt).toBe(original);
     settle({ ok: true, profile: original!.after });
     await Promise.resolve();
-    expect(reads).toBe(0);
+    expect(reads).toBe(1);
     expect(editor.snapshot().acknowledged).toBe(false);
     await editor.retry();
     expect(sent[1]).toBe(original);
-    expect(reads).toBe(1);
+    expect(reads).toBe(2);
     expect(editor.snapshot()).toMatchObject({
       phase: 'review',
       attempt: null,

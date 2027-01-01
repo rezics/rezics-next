@@ -145,6 +145,10 @@ function CollectionRowView({
 }: OwnedRowProps & { canSave: boolean; canRead: boolean }) {
   const ambient = useSettingsAmbient();
   const mayWrite = () => (owner ? owner.isCurrent() : !!io);
+  const readAdmission = useRef(canRead);
+  useLayoutEffect(() => {
+    readAdmission.current = canRead;
+  }, [canRead]);
   const isCurrent = useSettingsLiveness(owner?.readCurrent ?? (() => !!io));
   const [editor] = useState(
     () =>
@@ -163,6 +167,7 @@ function CollectionRowView({
         ambient,
         isCurrent,
         () => isCurrent() && mayWrite(),
+        () => readAdmission.current,
       ),
   );
   useSettingsDisposal(editor.dispose);
@@ -189,6 +194,11 @@ function CollectionRowView({
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const busy = state.phase === 'saving' || state.phase === 'reloading' || !!pageState?.loading;
   const { current, desired, phase } = state;
+  const showReload =
+    !!state.failure ||
+    (phase === 'review'
+      ? !current?.allowedVisibilityActions.includes(desired)
+      : phase !== 'uncertain' || !editor.hasCurrentUpdateAdvice());
   const changesId = state.attempt || state.intent ? `${id}-changes` : undefined;
   const rowDescription = [`${id}-title`, `${id}-current`, changesId].filter(Boolean).join(' ');
   const saveChoice = (event: MouseEvent<HTMLButtonElement>) => {
@@ -513,19 +523,21 @@ function CollectionRowView({
                   ) : null}
                   {discardAction}
                   {abandonAction}
-                  <Button
-                    className={preferenceActionClassName}
-                    type="button"
-                    variant="outline"
-                    disabled={!canRead || busy || readWaiting}
-                    onClick={() => {
-                      if (!pageState?.loading) void editor.reload();
-                    }}
-                  >
-                    {m.settings_privacy_reload_row()}
-                  </Button>
+                  {showReload ? (
+                    <Button
+                      className={preferenceActionClassName}
+                      type="button"
+                      variant="outline"
+                      disabled={!canRead || busy || readWaiting}
+                      onClick={() => {
+                        if (!pageState?.loading) void editor.reload();
+                      }}
+                    >
+                      {m.settings_privacy_reload_row()}
+                    </Button>
+                  ) : null}
                 </div>
-                {!state.receipt ? (
+                {showReload && !state.receipt ? (
                   <p>
                     {state.attempt ? m.settings_privacy_reload_keeps_original() : m.settings_privacy_reload_discards()}
                   </p>

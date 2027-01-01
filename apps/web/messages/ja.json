@@ -19963,7 +19963,7 @@
   "settings_privacy_stop_tracking": "ローカルで追跡を停止",
   "settings_privacy_text": "コレクションを閲覧できる人を選びます。",
   "settings_privacy_unavailable": "コレクションを利用できません。選択内容と読み込み済みのコレクションは保持されています。",
-  "settings_privacy_uncertain_text": "元の保存が適用されたかどうかは不明です。再読み込みすると最新の公開範囲は表示されますが、その不明な点は解決しません。元の保存を再試行するか、このページでの追跡を停止してください。",
+  "settings_privacy_uncertain_text": "現在の公開範囲だけでは、最初の保存が成功したかどうかは分かりません。もう一度保存するか、ここで追跡を終了できます。",
   "settings_privacy_uncertain_title": "保存結果を確認できません",
   "settings_privacy_unlisted": "限定公開",
   "settings_privacy_unlisted_text": "リンクを知っている人は誰でもこのコレクションを閲覧できます。",

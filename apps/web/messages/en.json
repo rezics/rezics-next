@@ -19963,7 +19963,7 @@
   "settings_privacy_stop_tracking": "Stop tracking locally",
   "settings_privacy_text": "Choose who can see your Collections.",
   "settings_privacy_unavailable": "Collections are unavailable. Your choices and loaded Collections are retained.",
-  "settings_privacy_uncertain_text": "Whether the original save applied is unknown. Reloading shows the latest visibility but does not resolve that. Retry the original save, or stop tracking it on this page.",
+  "settings_privacy_uncertain_text": "Current visibility alone cannot confirm the original save. You can retry it or stop tracking it here.",
   "settings_privacy_uncertain_title": "The save outcome is unknown",
   "settings_privacy_unlisted": "Unlisted",
   "settings_privacy_unlisted_text": "Anyone with the link can see this Collection.",

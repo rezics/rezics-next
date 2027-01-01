@@ -19963,7 +19963,7 @@
   "settings_privacy_stop_tracking": "Lokal nicht weiterverfolgen",
   "settings_privacy_text": "Lege fest, wer deine Sammlungen sehen kann.",
   "settings_privacy_unavailable": "Sammlungen sind nicht verfügbar. Deine Auswahl und geladene Sammlungen bleiben erhalten.",
-  "settings_privacy_uncertain_text": "Ob der ursprüngliche Speichervorgang angewendet wurde, ist unbekannt. Neuladen zeigt die aktuelle Sichtbarkeit, klärt das aber nicht. Wiederhole den ursprünglichen Speichervorgang oder beende die Nachverfolgung auf dieser Seite.",
+  "settings_privacy_uncertain_text": "Anhand der aktuellen Sichtbarkeit lässt sich die ursprüngliche Speicherung nicht bestätigen. Du kannst sie wiederholen oder die Nachverfolgung hier beenden.",
   "settings_privacy_uncertain_title": "Das Ergebnis des Speicherns ist unbekannt",
   "settings_privacy_unlisted": "Nicht gelistet",
   "settings_privacy_unlisted_text": "Jede Person mit dem Link kann diese Sammlung sehen.",

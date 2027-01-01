@@ -98,7 +98,7 @@ export const refusedSaveRecovery: Story = {
     await expect(onSave).not.toHaveBeenCalled();
     await expect(canvas.getByText(m.settings_public_activity_unsaved())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.settings_profile_save_activity() }));
-    await canvas.findByText(m.settings_public_activity_conflict());
+    await canvas.findByText(m.settings_profile_review_needed());
     await expect(reviews).not.toBeChecked();
     await expect(displayName).toHaveValue('Unrelated profile draft');
     await expect(onSave).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ export const refusedSaveRecovery: Story = {
     const firstAttempt = onSave.mock.calls[0]?.[0];
     const editor = onEditor.mock.calls.at(-1)?.[0];
     if (!firstAttempt || !editor) throw new Error('The refused public-activity attempt was not observed.');
-    await expect(editor.snapshot().phase).toBe('refused');
+    await expect(editor.snapshot().phase).toBe('review');
     await expect(editor.snapshot().attempt).toBeNull();
     await expect(firstAttempt).toMatchObject({
       scope: 'views',
@@ -136,7 +136,7 @@ export const refusedSaveRecovery: Story = {
     const release = onPending.mock.calls.at(-1)?.[0];
     if (!release) throw new Error('The pending public-activity save has no release control.');
     release();
-    await waitFor(() => expect(args.onConfirmed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(args.onConfirmed).toHaveBeenCalledTimes(3));
     await expect(args.onConfirmed).toHaveBeenLastCalledWith(
       expect.objectContaining({
         displayName: 'Avery Reader',

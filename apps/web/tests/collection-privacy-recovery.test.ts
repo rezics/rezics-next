@@ -61,7 +61,7 @@ const withControlledTimeout = async (run: (expire: () => void, delay: () => numb
   }
 };
 
-test('A lost Collection visibility save retains the exact attempted revision/input/key and gives an honest retry or current readback without silently losing the chosen visibility', async () => {
+test('A lost Collection visibility save reads the current row once and retains the exact original for explicit retry', async () => {
   const commands: VisibilityAttempt[] = [];
   const readback = deferred<CollectionPrivacyRead<OwnedCollection>>();
   let reads = 0;
@@ -91,9 +91,9 @@ test('A lost Collection visibility save retains the exact attempted revision/inp
     idempotencyKey: expect.any(String),
   });
   expect(Object.isFrozen(original)).toBe(true);
-  expect(editor.snapshot()).toMatchObject({ current: initial, desired: 'public', phase: 'uncertain' });
+  expect(reads).toBe(1);
+  expect(editor.snapshot()).toMatchObject({ current: row('unlisted', 9), desired: 'public', phase: 'uncertain' });
   editor.edit('unlisted');
-  await editor.reload();
   expect(editor.snapshot()).toMatchObject({
     current: { revision: 9, visibility: 'unlisted' },
     desired: 'unlisted',
@@ -367,6 +367,37 @@ test('definite conflict and refusal retain the choice until Use current discards
   }
 });
 
+test('a conflict cannot start a private read once the point-read permission closes', async () => {
+  let allowed = true;
+  let reads = 0;
+  const editor = new CollectionPrivacyEditor(
+    initial,
+    {
+      save: async () => {
+        allowed = false;
+        return { ok: false, reason: 'conflict' };
+      },
+      read: async () => {
+        reads++;
+        return { ok: true, value: row('unlisted', 12) };
+      },
+    },
+    settingsAmbient,
+    () => true,
+    () => true,
+    () => allowed,
+  );
+  editor.edit('public');
+  await editor.submit();
+  await editor.reload();
+  expect(reads).toBe(0);
+  expect(editor.snapshot()).toMatchObject({ current: initial, desired: 'public', phase: 'conflict' });
+  allowed = true;
+  await editor.reload();
+  expect(reads).toBe(1);
+  expect(editor.snapshot()).toMatchObject({ desired: 'public', phase: 'review' });
+});
+
 test('a denied current read keeps the draft and can reload only its exact row', async () => {
   const current = row('unlisted', 12);
   const reads: string[] = [];
@@ -387,7 +418,7 @@ test('a denied current read keeps the draft and can reload only its exact row', 
   );
   editor.edit('public');
   await editor.submit();
-  await editor.reload();
+  expect(reads).toEqual([initial.id]);
   expect(editor.snapshot()).toMatchObject({ current: null, desired: 'public', phase: 'refused' });
   expect(editor.hasCurrentUpdateAdvice()).toBe(false);
   expect(editor.hasDiscardableDraft()).toBe(true);
@@ -408,7 +439,7 @@ test('replay readback keeps a later choice even when it matches the original or 
           commands.push(attempt);
           return commands.length === 1 ? { ok: false, reason: 'unavailable' } : { ok: true, collection: receipt };
         },
-        read: async () => ({ ok: true, value: current }),
+        read: async () => ({ ok: true, value: commands.length === 1 ? initial : current }),
       },
       settingsAmbient,
     );
@@ -453,7 +484,7 @@ test('pending drafting and unavailable or stale recovery reads never claim saved
       initial,
       {
         save: async () => (++calls === 1 ? { ok: false, reason: 'unavailable' } : { ok: true, collection: receipt }),
-        read: async () => read,
+        read: async () => (calls === 1 ? { ok: true, value: initial } : read),
       },
       settingsAmbient,
     );
@@ -675,14 +706,14 @@ test('list restart cannot lose an unknown command or a later choice, and native 
   await saving;
   const attempt = editor.snapshot().attempt;
   editor.edit('unlisted');
-  // Even choosing the last observed value cannot establish that the unknown command had no effect.
+  // Even choosing the original value cannot establish that the unknown command had no effect.
   editor.edit('private');
   await pager.load();
   await pager.restart();
   expect(reads).toEqual([null]);
   expect(pager.snapshot().restartBlocked).toBe(true);
   editor.receive({ ...receipt, title: 'Replacement must not adopt this draft' });
-  expect(editor.snapshot()).toMatchObject({ current: initial, desired: 'private', phase: 'uncertain' });
+  expect(editor.snapshot()).toMatchObject({ current: receipt, desired: 'private', phase: 'uncertain' });
   expect(editor.snapshot().attempt).toBe(attempt);
   editor.edit('unlisted');
   await editor.retry();
@@ -779,7 +810,8 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
         read: async (id) => {
           expect(id).toBe(initial.id);
           reads++;
-          return reads === 1 ? replayRead.promise : { ok: true, value: recovered };
+          if (reads === 1) return { ok: true, value: initial };
+          return reads === 2 ? replayRead.promise : { ok: true, value: recovered };
         },
       },
       settingsAmbient,
@@ -805,11 +837,11 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
       attempt: original,
       outcomeUnknown: true,
     });
-    expect(reads).toBe(0);
+    expect(reads).toBe(1);
     firstSave.resolve({ ok: true, collection: receipt });
     await flushPromiseJobs();
     expect(editor.snapshot()).toMatchObject({ phase: 'uncertain', attempt: original, outcomeUnknown: true });
-    expect(reads).toBe(0);
+    expect(reads).toBe(1);
     expect(commands).toEqual([original]);
 
     const retry = editor.retry();
@@ -826,7 +858,7 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
       outcomeUnknown: false,
       desired: 'public',
     });
-    expect(reads).toBe(1);
+    expect(reads).toBe(2);
 
     await editor.reload();
     expect(editor.snapshot()).toMatchObject({
@@ -842,7 +874,7 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
     await flushPromiseJobs();
     expect(editor.snapshot()).toMatchObject({ current: recovered, desired: 'unlisted', attempt: null, phase: 'saved' });
     expect(commands).toEqual([original, original]);
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
   });
 });
 

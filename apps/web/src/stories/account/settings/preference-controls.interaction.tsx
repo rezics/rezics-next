@@ -204,14 +204,12 @@ export const preferenceControls: Story = {
     await expect(reads()).toHaveLength(initialReads + 4);
     await chooseVisibility(within(conflictRow).getByRole('combobox'), m.settings_privacy_private());
     await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_save_choice() }));
-    await within(conflictRow).findByText(m.settings_privacy_conflict_text());
+    await within(conflictRow).findByText(m.settings_privacy_review_title());
     await comfortableControls(privacyElement);
     await expect(writes()).toHaveLength(7);
     await expect(writes()[6]!.path).toBe('/v1/collections/settings-collection-conflict');
     await expect(JSON.parse(writes()[6]!.body)).toEqual({ revision: 9, visibility: 'private' });
-    await expect(reads()).toHaveLength(initialReads + 4);
-    await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_reload_row() }));
-    await within(conflictRow).findByText(m.settings_privacy_review_title());
+    await expect(within(conflictRow).queryByRole('button', { name: m.settings_privacy_reload_row() })).toBeNull();
     await expect(within(conflictRow).getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
     await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_use_current() }));
     await expect(within(conflictRow).getByRole('combobox')).toHaveTextContent(m.settings_privacy_public());

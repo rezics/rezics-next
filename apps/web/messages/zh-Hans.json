@@ -19963,7 +19963,7 @@
   "settings_privacy_stop_tracking": "在本地停止跟踪",
   "settings_privacy_text": "选择谁可以查看你的收藏集。",
   "settings_privacy_unavailable": "收藏集不可用。你的选择和已加载的收藏集已保留。",
-  "settings_privacy_uncertain_text": "原来的保存是否已生效尚不清楚。重新加载会显示最新的可见性，但不会确定原来的结果。请重试原来的保存，或在此页面停止跟踪。",
+  "settings_privacy_uncertain_text": "仅凭当前可见范围无法确认最初的保存是否成功。你可以重试原来的保存操作，也可以在这里停止跟踪。",
   "settings_privacy_uncertain_title": "保存结果未知",
   "settings_privacy_unlisted": "不公开列出",
   "settings_privacy_unlisted_text": "任何拥有链接的人都可以查看此收藏集。",

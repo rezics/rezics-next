@@ -108,8 +108,10 @@ function Example({ scenario = 'ready' }: { scenario?: Scenario }) {
       read: async () => {
         if (scenario === 'row-refused' || scenario === 'replay-refused') {
           rowReads++;
-          if (rowReads === 1) return { ok: false, reason: 'forbidden' };
-          if (rowReads === 2) return { ok: false, reason: 'unavailable' };
+          if (rowReads === 1)
+            return scenario === 'replay-refused' ? { ok: true, value: first } : { ok: false, reason: 'unavailable' };
+          if (rowReads === 2) return { ok: false, reason: 'forbidden' };
+          if (rowReads === 3) return { ok: false, reason: 'unavailable' };
           return { ok: true, value: withVisibility(first, 'unlisted', commandRevision(first) + 3) };
         }
         return { ok: true, value: current };
@@ -265,10 +267,8 @@ export const ConflictReload: Story = {
   render: () => <Example scenario="conflict" />,
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
-    await view.findByText(m.settings_privacy_conflict_title());
-    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
-    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_reload_row() }));
     await view.findByText(m.settings_privacy_review_title());
+    await expect(view.queryByRole('button', { name: m.settings_privacy_reload_row() })).toBeNull();
     const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_private() });
     await view.findByText(draft);
     const select = view.getByRole('combobox');
@@ -454,7 +454,7 @@ function RetryDelayExample({ scenario }: { scenario: 'first-page' | 'independent
         return { ok: true, collection: withVisibility(row, input.visibility, input.revision + 1) };
       },
       read: async (id) => {
-        if (scenario === 'readback' && rowReads++ === 0)
+        if (scenario === 'readback' && rowReads++ === 1)
           return {
             ok: false,
             reason: 'unavailable',
@@ -759,7 +759,7 @@ export const StandaloneInjectedOriginalRetry: Story = {
     await view.findByText(m.settings_privacy_review_title());
     await expect(select).toHaveTextContent(m.settings_privacy_unlisted());
     await expect(view.getByLabelText('Standalone row writes')).toHaveTextContent('2');
-    await expect(view.getByLabelText('Standalone row reads')).toHaveTextContent('1');
+    await expect(view.getByLabelText('Standalone row reads')).toHaveTextContent('2');
   },
 };
 
