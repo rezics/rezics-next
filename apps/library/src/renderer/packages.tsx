@@ -320,7 +320,12 @@ function PackageList(props: PackagesProps) {
         {instanceId && inventory.total > 0 && <ModFilters inventory={inventory} filter={filter} change={setFilter} />}
         {instanceId && minecraft && target && online.visible && !installed.pending && !installed.error && (
           <ModUpdates
-            key={JSON.stringify(checks.map(({ id, releaseId, enabled }) => [id, releaseId, enabled]))}
+            key={JSON.stringify([
+              instanceId,
+              minecraft.version,
+              minecraft.loader,
+              checks.map(({ id, releaseId, enabled, version }) => [id, releaseId, enabled, version]),
+            ])}
             api={api}
             instanceId={instanceId}
             target={target}

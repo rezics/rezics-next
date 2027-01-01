@@ -7,6 +7,7 @@ import { CatalogInstallReview, ModrinthInstallReview } from '../../renderer/pack
 import type { PackagesApi } from '../../renderer/packages';
 
 type Release = { id: string; version: string };
+type PageProgress = { cursor: string; best: Release | undefined; pages: number };
 type Update = { item: InstalledPackage; release: Release };
 const batch = 20;
 
@@ -23,13 +24,15 @@ function compare(left: string, right: string) {
   return 0;
 }
 
-export async function suggestedUpdate(
+async function updatePage(
   api: Pick<PackagesApi, 'modVersions' | 'listReleases'>,
   instanceId: string,
   gameVersion: string,
   item: InstalledPackage,
+  progress: PageProgress | undefined,
 ) {
-  if (item.source === 'local' || !item.releaseId) return;
+  if (item.source === 'local' || !item.releaseId) throw new Error('Select a provider mod.');
+  let cursor: string | null = null;
   let options: Release[];
   if (item.source === 'modrinth') {
     const project = item.id.slice('modrinth:'.length);
@@ -37,7 +40,11 @@ export async function suggestedUpdate(
       (candidate) => candidate.projectId === project && candidate.channel === 'release',
     );
   } else {
-    options = (await api.listReleases(item.id)).items.filter(
+    const page = await api.listReleases(item.id, progress?.cursor);
+    if (page.nextCursor !== null && (!page.nextCursor || page.nextCursor === progress?.cursor))
+      throw new Error('Release listing stopped. Refresh the mod list and try again.');
+    cursor = page.nextCursor;
+    options = page.items.filter(
       (candidate) =>
         candidate.packageId === item.id &&
         candidate.compatibility.kind === 'minecraft-mod' &&
@@ -45,11 +52,11 @@ export async function suggestedUpdate(
         candidate.compatibility.gameVersion === gameVersion,
     );
   }
-  let best: Release | undefined;
+  let best = progress?.best;
   for (const release of options) {
     if (release.id !== item.releaseId && compare(release.version, best?.version ?? item.version) > 0) best = release;
   }
-  return best;
+  return { best, cursor };
 }
 
 export function ModUpdates({
@@ -71,6 +78,7 @@ export function ModUpdates({
 }) {
   const candidates = items.filter((item) => item.source !== 'local' && item.releaseId);
   const [updates, setUpdates] = useState<Update[]>([]);
+  const [partial, setPartial] = useState<PageProgress>();
   const [count, setCount] = useState(0);
   const [review, setReview] = useState<string>();
   const request = useRef<AbortController | undefined>(undefined);
@@ -81,21 +89,31 @@ export function ModUpdates({
     void action.run(async () => {
       const controller = new AbortController();
       request.current = controller;
-      const start = count === candidates.length ? 0 : count;
-      if (!start) {
+      let index = count;
+      let progress = partial;
+      if (index === candidates.length) {
         setUpdates([]);
         setCount(0);
+        index = 0;
       }
-      for (const item of candidates.slice(start, start + batch)) {
+      for (let calls = 0; calls < batch && index < candidates.length; calls++) {
         if (controller.signal.aborted) return;
-        const release = await suggestedUpdate(api, instanceId, gameVersion, item);
+        const item = candidates[index]!;
+        const { best, cursor } = await updatePage(api, instanceId, gameVersion, item, progress);
         if (controller.signal.aborted) return;
-        if (release) setUpdates((previous) => [...previous, { item, release }]);
-        setCount((before) => before + 1);
+        if (cursor) {
+          progress = { cursor, best, pages: (progress?.pages ?? 0) + 1 };
+          setPartial(progress);
+          continue;
+        }
+        if (best) setUpdates((previous) => [...previous, { item, release: best }]);
+        progress = undefined;
+        setPartial(undefined);
+        setCount(++index);
       }
     });
   }
-  const more = count > 0 && count < candidates.length;
+  const more = !!partial || (count > 0 && count < candidates.length);
   return (
     <div className="grid min-w-0 gap-2">
       <div className="actions">
@@ -120,9 +138,15 @@ export function ModUpdates({
           </p>
         )}
       </div>
+      {partial && (
+        <p role="status" className="wrap-anywhere">
+          Partially checked · {candidates[count]?.title} · {partial.pages} pages.{' '}
+          {action.pending ? 'Checking more releases…' : 'Continue to finish this mod.'}
+        </p>
+      )}
       <p className="muted">
-        Checks up to {batch} visible provider mods at a time. Suggestions use higher numeric versions from stable
-        Modrinth releases and the first REZICS page. Open Versions for other builds.
+        Checks up to {batch} release pages at a time. Suggestions use higher numeric versions from stable Modrinth
+        releases and compatible REZICS builds. Open Versions for other builds.
       </p>
       <Failure error={action.error} />
       {!!updates.length && (
