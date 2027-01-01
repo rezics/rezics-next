@@ -129,6 +129,8 @@ function meetingHistory(): Message[] {
   });
 }
 
+let delayedPage: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+
 function fixture(scenario: Scenario): MessagingPort {
   const meeting = scenario === 'speakers' || scenario === 'speaker-lost';
   let olderRequested = false;
@@ -341,15 +343,16 @@ function fixture(scenario: Scenario): MessagingPort {
         return { kind: 'unavailable' };
       }
       const paged = scenario === 'paged';
-      if (paged && cursor !== null && cursor !== 'older-chats') return { kind: 'invalid' };
+      if (paged && cursor === 'older-gap' && delayedPage) await delayedPage.promise;
+      if (paged && cursor !== null && cursor !== 'older-chats' && cursor !== 'older-gap') return { kind: 'invalid' };
       const visible = racing ? threads.filter((thread) => thread.id !== directId) : threads;
-      const rows = !paged ? visible : cursor ? visible.slice(3) : visible.slice(0, 3);
+      const rows = !paged ? visible : cursor === 'older-gap' ? [] : cursor ? visible.slice(3) : visible.slice(0, 3);
       const directory = rows.map(({ members: _members, requestBody: _body, ...row }) => row);
       return {
         kind: 'ready',
         data: {
           items: structuredClone(directory),
-          next: paged && !cursor ? 'older-chats' : null,
+          next: !paged ? null : !cursor ? 'older-gap' : cursor === 'older-gap' ? 'older-chats' : null,
           viewerAccountId: amber.accountId,
         },
       };
@@ -662,6 +665,32 @@ async function returnToInbox(canvasElement: HTMLElement) {
   back.focus();
   await userEvent.keyboard('{Enter}');
 }
+
+export const ChangedDirectorySearch: Story = {
+  tags: ['interaction'],
+  beforeEach() {
+    delayedPage = Promise.withResolvers<void>();
+    return () => {
+      delayedPage?.resolve();
+      delayedPage = undefined;
+    };
+  },
+  render: () => <MessagingExample path="/messages" scenario="paged" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const search = await page.findByRole('searchbox', { name: m.rwmessagefind_search() });
+    await userEvent.type(search, 'sonja');
+    await userEvent.click(page.getByRole('button', { name: m.messaging_directory_load_more() }));
+    await page.findByRole('button', { name: m.messaging_directory_loading_more() });
+    await userEvent.clear(search);
+    await userEvent.type(search, 'elsewhere');
+    delayedPage!.resolve();
+    await page.findByRole('button', { name: m.messaging_directory_load_more() });
+    await userEvent.clear(search);
+    await expect(page.queryByRole('link', { name: /^Sonja/ })).toBeNull();
+    await expect(search).toHaveFocus();
+  },
+};
 
 export const SameNameContacts: Story = {
   name: 'Two Sam Riveras · history and replies',

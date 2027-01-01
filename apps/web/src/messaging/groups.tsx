@@ -22,6 +22,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { AccountName, accountLabel } from './identity';
 import { MessageBodyField } from './conversation';
 import type { MessagingReturn } from './window';
+import { useDirectoryMore, type DirectoryAdvance } from './directory-more';
 import { MessagingWindowReturn } from './window-return';
 import { messagingBodyLimit, type Conversation, type DirectDestination, type Member, type Recipient } from './model';
 
@@ -218,6 +219,7 @@ export function MessagingStart({
   createGroup,
   invite,
   loadMore,
+  advance,
   returns,
   loadingMore,
   loadError,
@@ -237,6 +239,7 @@ export function MessagingStart({
   createGroup: (title: string, recipients: readonly Recipient[]) => Promise<boolean>;
   invite: Invite;
   loadMore?: (() => void) | undefined;
+  advance?: DirectoryAdvance | undefined;
   returns?: MessagingReturn | undefined;
   loadingMore?: boolean;
   loadError?: boolean;
@@ -264,6 +267,13 @@ export function MessagingStart({
       (group) => group.kind === 'group' && group.membership === 'active' && group.ownerAccountId === viewerAccountId,
     )
     .map((group) => ({ value: group.id, label: group.title }));
+  const more = useDirectoryMore(
+    advance,
+    isInvite && !working ? loadMore : undefined,
+    JSON.stringify([mode, recipient?.accountId, groupId]),
+    choices.map((item) => item.value),
+    !groupId,
+  );
   const validGroup = groupId !== null && choices.some((choice) => choice.value === groupId);
   const invited = isInvite && submission.state === 'saved';
   const takeMoreRecipients = isGroup && picked.length < groupRecipientLimit;
@@ -483,7 +493,7 @@ export function MessagingStart({
                 variant="outline"
                 className="ui-control"
                 disabled={loadingMore || working}
-                onClick={loadMore}
+                onClick={more}
               >
                 {loadingMore
                   ? m.messaging_directory_loading_more()

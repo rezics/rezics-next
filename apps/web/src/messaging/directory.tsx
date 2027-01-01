@@ -11,6 +11,7 @@ import { ConversationName, conversationLabel } from './identity';
 import type { ReplyStatus } from './composition';
 import type { Conversation } from './model';
 import type { MessagingReturn } from './window';
+import { useDirectoryMore, type DirectoryAdvance } from './directory-more';
 import { MessagingWindowReturn } from './window-return';
 
 export function messagingDirectoryCopy() {
@@ -46,6 +47,7 @@ export function MessagingDirectory({
   link,
   newChat,
   loadMore,
+  advance,
   returns,
   loadingMore,
   loadError,
@@ -58,6 +60,7 @@ export function MessagingDirectory({
   link: (conversation: Conversation, props: ListRowLinkProps) => ReactNode;
   newChat: ReactNode;
   loadMore?: (() => void) | undefined;
+  advance?: DirectoryAdvance | undefined;
   returns?: MessagingReturn | undefined;
   loadingMore?: boolean;
   loadError?: boolean;
@@ -94,6 +97,13 @@ export function MessagingDirectory({
       (!!conversation.peerHandle && searchTitle('@' + conversation.peerHandle, locale).includes(term))
     );
   });
+  const more = useDirectoryMore(
+    advance,
+    loadMore,
+    JSON.stringify([query, filter, selectedId, locale]),
+    matches.map((item) => item.id),
+    !filtering && !selectedId,
+  );
   const active = matches.filter((conversation) => conversation.membership === 'active' && conversation.canSend);
   const closed = matches.filter((conversation) => conversation.membership === 'active' && !conversation.canSend);
   const requests = matches.filter((conversation) => conversation.membership !== 'active');
@@ -364,7 +374,7 @@ export function MessagingDirectory({
           className="ui-control w-full"
           disabled={loadingMore}
           focusableWhenDisabled
-          onClick={loadMore}
+          onClick={more}
         >
           {loadingMore ? copy.loadingMore : loadError ? m.messaging_page_retry() : copy.loadMore}
         </Button>

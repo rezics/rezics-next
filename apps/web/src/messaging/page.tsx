@@ -416,6 +416,7 @@ export function MessagingWorkspace({
   const checkingDirect = !!search.to && !!recipient && (!direct.data || direct.data.kind !== 'ready' || !!existingId);
   const targetFault = recipient?.accountId === viewerAccountId;
   const hasConversations = conversations.length > 0;
+  const advance = { ...list.advance, entry: router.state.location.state.__TSR_key };
   const directoryLinks = (
     <div className="flex min-w-0 flex-wrap gap-2">
       <Link
@@ -450,6 +451,7 @@ export function MessagingWorkspace({
           className={`min-w-0 overflow-y-auto overscroll-contain px-1 @3xl:pe-4 ${split ? 'hidden @3xl:block' : ''}`}
         >
           <MessagingDirectory
+            advance={mode === 'invite' ? undefined : advance}
             conversations={conversations}
             replyStatus={(conversation) => compositions.status(conversation)}
             selectedId={conversationId}
@@ -587,6 +589,7 @@ export function MessagingWorkspace({
                   existingDirect={!!collision}
                   loadError={list.olderError}
                   {...(recipient ? { recipient } : {})}
+                  advance={advance}
                   groups={conversations}
                   viewerAccountId={viewerAccountId}
                   groupRecipientLimit={31}

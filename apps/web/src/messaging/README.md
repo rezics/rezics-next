@@ -60,7 +60,10 @@ Directory search matches name, handle (with or without @) or group title in load
 memory for this visit, outside the URL, requests and storage. Unread uses positive unread counts on active
 memberships. To review shows incoming requests and group invitations. Sent requests remain in All. Closed
 conversations follow open ones, with a read-only label where prior history is available. Each section retains
-native ordering. Load more and retry use the native cursor, including with no matches.
+native ordering. Typing and changing filters only narrow the loaded rows. After Load more, follow the
+native cursor while no new matching row appears and all prior pages fit within the four-page window.
+Stop on an edit, a change of visit, a repeat or a failure. An empty first directory or invitation list
+can follow the same path. Never open a conversation, request history or choose a group to fill the list.
 
 Returning from a conversation keeps the query and filter and focuses the original link. If reading or resolving
 a request removed the row, focus returns to the active filter, or to the heading in an unfiltered list.
