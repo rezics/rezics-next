@@ -25,13 +25,17 @@ import {
   type Address,
 } from '../shared';
 
-type Props = Actions & { subjectId?: string | undefined; saved?: StandingRecord | undefined };
+type Props = Actions & {
+  draft?: StandingPreferences | undefined;
+  subjectId?: string | undefined;
+  saved?: StandingRecord | undefined;
+};
 
-export function StandingEditor({ subjectId, saved, send, locked }: Props) {
-  const initial = saved?.preferences;
+export function StandingEditor({ subjectId, saved, send, locked, draft }: Props) {
+  const initial = draft ?? saved?.preferences;
   const chosen = initial?.subjectId ?? subjectId;
   const labels = useSubjectLabels(chosen ? [chosen] : []);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!draft);
   const [error, setError] = useState('');
   const [duplicate, setDuplicate] = useState<string>();
   const conflict = useRef<HTMLDivElement>(null);

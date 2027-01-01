@@ -146,7 +146,7 @@ export function Directory({
   );
 }
 
-function Programme({ detail }: { detail: OpeningDetail }) {
+export function Programme({ detail }: { detail: OpeningDetail }) {
   const { activities, windows, timezone } = detail;
   const labels = useSubjectLabels(activities.flatMap((a) => (a.subjectId ? [a.subjectId] : [])));
   return (
