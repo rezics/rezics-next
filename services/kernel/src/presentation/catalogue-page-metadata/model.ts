@@ -55,6 +55,7 @@ export function cataloguePageMetadata(
     'rezics:AIModelRelease',
     'rezics:AIModel',
     'rezics:AIModelFamily',
+    'schema:Event',
     'schema:MusicEvent',
   ].includes(type);
   const candidate = [
