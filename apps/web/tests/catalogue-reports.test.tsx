@@ -986,8 +986,15 @@ test('a manuscript point inspection rejects a different kind, missing revision, 
 test('a manuscript takedown pins the reported revision, retries only that intent and never fabricates report resolution', async () => {
   const { cache, origin } = await privateCache();
   const { client, requests } = nativeClient((request) => {
-    if (request.method === 'GET')
-      return Response.json({ report: manuscriptReport, inspection: manuscriptInspection(true, false, true) });
+    if (request.method === 'GET') {
+      const resolved = requests.length === 5;
+      return Response.json({
+        report: resolved
+          ? { ...manuscriptReport, outcome: 'actioned', resolvedAt: '2026-10-28T10:00:00.000Z' }
+          : manuscriptReport,
+        inspection: manuscriptInspection(!resolved, false, !resolved),
+      });
+    }
     if (requests.length === 2) throw new Error('Lost response');
     return Response.json({ securityRevision: '41' });
   });
@@ -1002,8 +1009,9 @@ test('a manuscript takedown pins the reported revision, retries only that intent
   const journey = createCatalogueReportsJourney({
     cache,
     initial,
-    readPage: async () => {
-      throw new Error('Duplicate point read');
+    readPage: async (input, check) => {
+      expect(new Headers(check?.headers).has('X-Moderation-Visit')).toBe(true);
+      return readCatalogueReports(client, input, authorization, origin);
     },
     readSubject: async () => {
       throw new Error('Unexpected Subject read');
@@ -1023,7 +1031,12 @@ test('a manuscript takedown pins the reported revision, retries only that intent
       new Promise<void>((resolve) => {
         const stop = journey.subscribe(() => {
           const page = journey.snapshot();
-          if (page.state === 'loaded' && page.action.state === 'sending') return;
+          if (
+            page.state === 'loaded' &&
+            (page.action.state === 'sending' ||
+              (page.action.state === 'confirmed' && page.action.check?.state === 'checking'))
+          )
+            return;
           stop();
           resolve();
         });
@@ -1039,9 +1052,20 @@ test('a manuscript takedown pins the reported revision, retries only that intent
       action: { state: 'confirmed', result: { kind: 'taken-down', securityRevision: '41' } },
       reports: [{ id: reportId, outcome: null }],
     });
-    expect(requests).toHaveLength(3);
+    const lagging = journey.snapshot();
+    if (lagging.state !== 'loaded') throw new Error('Lost report');
+    await journey.checkOutcome(lagging.action);
+    await journey.checkOutcome(lagging.action);
+    expect(journey.snapshot()).toMatchObject({
+      action: { state: 'confirmed' },
+      reports: [{ id: reportId, outcome: 'actioned' }],
+    });
+    expect(requests.slice(3).map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['GET', `/v1/reports/${reportId}`],
+      ['GET', `/v1/reports/${reportId}`],
+    ]);
     expect(requests[1]!.headers.get('idempotency-key')).toBeTruthy();
-    for (const request of requests.slice(1)) {
+    for (const request of requests.slice(1, 3)) {
       expect(request.url.pathname).toBe(`/v1/manuscript-documents/${manuscriptReport.target.id}:takeDown`);
       expect(request.headers.get('idempotency-key')).toBe(requests[1]!.headers.get('idempotency-key'));
       expect(JSON.parse(request.body)).toEqual({

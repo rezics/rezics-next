@@ -56,6 +56,10 @@ let active: { rows: CatalogueReport[]; hidden: Set<string>; scenario: ReviewScen
 
 export function prepareCatalogueReview(scenario: ReviewScenario) {
   const visit = { scenario, rows: structuredClone([...reports, older, accountReport]), hidden: new Set<string>() };
+  if (scenario === 'lost') {
+    visit.rows[1]!.outcome = null;
+    visit.rows[1]!.resolvedAt = null;
+  }
   active = visit;
   return () => {
     if (active === visit) active = undefined;
@@ -63,6 +67,25 @@ export function prepareCatalogueReview(scenario: ReviewScenario) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: new RegExp(`^/v1/reports/(${[...reports, older].map((report) => report.id).join('|')})$`),
+    story: ({ request, match }) => {
+      const report = active?.rows.find((row) => row.id === match?.[1]);
+      if (!report) return;
+      if (!admitted(request)) return unavailable;
+      return {
+        status: 200,
+        report,
+        headers,
+        inspection: {
+          currentTarget: { state: 'withheld', value: null, destination: null },
+          reportedRevision: { state: 'unavailable', value: null, destination: null },
+          viewer: { canDismiss: report.outcome === null, canTakeDown: false },
+        },
+      };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/reports/${accountReport.id}`,

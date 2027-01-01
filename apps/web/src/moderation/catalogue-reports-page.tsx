@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -41,6 +42,8 @@ import {
   type CatalogueSubjectReader,
 } from './catalogue-reports-read';
 import {
+  catalogueActionLocked,
+  catalogueOutcomeDelay,
   canRequestRestore,
   createCatalogueReportsJourney,
   type CatalogueReportsPageState,
@@ -244,7 +247,10 @@ function CatalogueReview({
   const focusReport = useRef<string | null>(null);
   const commandSource = useRef<HTMLButtonElement | null>(null);
   const receipt = useRef<HTMLDivElement>(null);
-  const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const locked = catalogueActionLocked(page.action, page.command, selected);
+  const receiptVisible = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const checking = page.action.state === 'confirmed' && page.action.check;
+  const observing = checking && (checking.state === 'checking' || catalogueOutcomeDelay(page.action) !== null);
   const [appealDetail, setAppealDetail] = useState(false);
   const [appealUnresolved, setAppealUnresolved] = useState(false);
   const unsettled = page.action.state === 'sending' || page.action.state === 'uncertain';
@@ -310,13 +316,15 @@ function CatalogueReview({
     <Button
       ref={refreshButton}
       type="button"
-      className={locked ? control : 'ui-control max-sm:size-11 max-sm:p-0'}
+      className={checking || page.action.state === 'failed' ? control : 'ui-control max-sm:size-11 max-sm:p-0'}
       variant="outline"
       disabled={dirty || appealUnresolved || appealDetail}
       onClick={onRefresh}
     >
       <RefreshCw className="size-4" aria-hidden />
-      <span className={locked ? undefined : 'max-sm:sr-only'}>{m.moderation_queue_refresh()}</span>
+      <span className={checking || page.action.state === 'failed' ? undefined : 'max-sm:sr-only'}>
+        {checking ? m.reporter_status_refresh() : m.moderation_queue_refresh()}
+      </span>
     </Button>
   );
   const continuation = page.next;
@@ -381,7 +389,7 @@ function CatalogueReview({
               </div>
             ) : null
           }
-          actions={!locked ? refresh : null}
+          actions={!receiptVisible || (page.action.state === 'confirmed' && !checking) ? refresh : null}
         />
       </header>
       {page.reports.length === 0 ? (
@@ -474,13 +482,17 @@ function CatalogueReview({
                 commandSource.current = button;
               }}
             >
-              {locked ? (
+              {receiptVisible ? (
                 <div
                   ref={receipt}
                   tabIndex={-1}
                   className="min-w-0 scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <CatalogueReceipt page={page} refresh={refresh} onRetryAction={onRetryAction} />
+                  <CatalogueReceipt
+                    page={page}
+                    refresh={!observing && (checking || page.action.state === 'failed') ? refresh : null}
+                    onRetryAction={onRetryAction}
+                  />
                 </div>
               ) : null}
               <article className="min-w-0 space-y-5" aria-label={m.moderation_queue_submission()}>
@@ -831,6 +843,27 @@ function CatalogueReceipt({
                 })}
         </p>
       ) : null}
+      {page.action.state === 'confirmed' &&
+        page.action.check &&
+        (page.action.check.state === 'unavailable' ? (
+          <p role="alert">{m.report_unavailable()}</p>
+        ) : page.action.check.state === 'checking' ||
+          catalogueOutcomeDelay(page.action) !== null ||
+          page.command?.report.id !== page.selectedId ? (
+          <p className="text-sm" role="status">
+            {page.action.check.state === 'checking' || catalogueOutcomeDelay(page.action) !== null
+              ? m.decision_refreshing()
+              : m.reporter_status_pending()}
+          </p>
+        ) : null)}
+      {page.action.state === 'confirmed' &&
+      page.action.result.kind !== 'dismissed' &&
+      page.command?.report.outcome &&
+      page.command.report.id !== page.selectedId ? (
+        <p className="text-sm" role="status">
+          {m.moderation_queue_submission()} · {outcomeLabel(page.command.report)}
+        </p>
+      ) : null}
       {page.action.state === 'uncertain' ? (
         <p role="alert" className="text-sm text-destructive">
           {m.moderation_queue_uncertain()}
@@ -942,6 +975,10 @@ export function CatalogueReportsCurrent({
   const [original] = useState({ cache, initial, readPage, readSubject, action });
   const journey = useMemo(() => createCatalogueReportsJourney(original), [original]);
   const [page, setPage] = useState(() => journey.snapshot());
+  const receipt = page.state === 'loaded' ? page.action : null;
+  useVisibleRead(receipt, receipt ? catalogueOutcomeDelay(receipt) : null, () => {
+    if (receipt) void journey.checkOutcome(receipt);
+  });
   useEffect(() => {
     const unsubscribe = journey.subscribe(() => setPage(journey.snapshot()));
     setPage(journey.snapshot());
@@ -1020,11 +1057,11 @@ export function CatalogueReportsVisit({
     const controller = new AbortController();
     setVisit(null);
     setReadError(false);
-    const pageReader: CatalogueReportsReader = (input) =>
+    const pageReader: CatalogueReportsReader = (input, check) =>
       prepareCatalogueReportsRead(
         cache,
         input.cursor,
-        async (data) => loadCatalogueReports({ data }),
+        async (data) => loadCatalogueReports({ data, ...check }),
         controller.signal,
         input.reportId,
         input.targetKind,
