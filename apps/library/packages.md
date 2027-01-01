@@ -24,6 +24,8 @@ accounts, going offline or losing access stops reporting. Signing in alone leave
 
 The desktop reports the reviewed package and build IDs, OS, architecture, UTC day and the relevant
 review, download, verification, first successful process start, retry, repair or failure stage.
+For ZIP builds, the final archive starts the downloaded stage when verification begins. Checking
+the index alone does not count. A different host for the archive is normal.
 It omits local folder names, game logs, handoff tickets, play duration and save data. A successful
 process start does not prove a player reached the title screen. Only [daily aggregates](../../services/kernel/src/launcher/README.md#build-insights)
 with at least five consenting accounts per count are visible to approved studio analysts.

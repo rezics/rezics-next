@@ -85,21 +85,30 @@ export function gameInsights(
       const key = JSON.stringify([ref.packageId, ref.releaseId]);
       const stages = new Set<Stage>();
       let failure: Stage = 'download-error';
+      let position: number | undefined;
       let origin: string | undefined;
       try {
         const value = await install({
           ...control,
           report(progress) {
             if (progress.phase === 'downloading') {
-              if (!stages.has('download') && (progress.bytes > 0 || attempted.has(key))) stages.add('retry');
-              if (origin && progress.sourceOrigin && progress.sourceOrigin !== origin) stages.add('retry');
-              origin = progress.sourceOrigin;
+              // A ZIP's index and payload may be on different hosts. Compare retries within one file.
+              if (position !== progress.position) {
+                if (progress.bytes > 0 || attempted.has(key)) stages.add('retry');
+                position = progress.position;
+                origin = undefined;
+              } else if (failure === 'verification-error') {
+                stages.add('verification-error');
+                stages.add('retry');
+              } else if (origin && progress.sourceOrigin && progress.sourceOrigin !== origin) stages.add('retry');
+              origin = progress.sourceOrigin ?? origin;
               stages.add('download');
               failure = 'download-error';
             } else if (progress.phase === 'verifying') {
-              stages.add('downloaded');
+              if (progress.position === progress.total) stages.add('downloaded');
               failure = 'verification-error';
             } else if (progress.phase === 'staging' || progress.phase === 'publishing') {
+              if (stages.has('downloaded')) stages.add('verified');
               failure = 'update-error';
             }
             control.report?.(progress);
