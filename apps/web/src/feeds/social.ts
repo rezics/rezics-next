@@ -127,7 +127,9 @@ export async function readSocialEntries(
         function official(realmId: string) {
           let lookup = designations.get(realmId);
           if (!lookup) {
-            lookup = client.subjects({ id })['community-realms'].get({ query: { realmId }, fetch })
+            lookup = client
+              .subjects({ id })
+              ['community-realms'].get({ query: { realmId }, fetch })
               .then((result) => {
                 const [realm] = result.data?.realms ?? [];
                 return result.status === 200 && realm?.id === realmId && realm.official === true;
@@ -138,8 +140,14 @@ export async function readSocialEntries(
         }
         const items: FeedEntry[] = [];
         for (const row of entries) {
-          if (row.kind !== 'discussion' || row.context.subject.id !== id ||
-              row.context.place.id !== row.thread.placeId || row.thread.kind !== 'discussion') continue;
+          if (
+            row.kind !== 'discussion' ||
+            row.context.subject.id !== id ||
+            row.context.place.id !== row.thread.placeId ||
+            row.thread.kind !== 'discussion' ||
+            row.thread.firstPost.availability !== 'available'
+          )
+            continue;
           const [item] = opening(locale, row.thread, 'discussions', row.publishedAt);
           if (!item) continue;
           const place = row.context.place;
@@ -154,20 +162,33 @@ export async function readSocialEntries(
           };
           // A designated place may also host player conversations. Only a manager's approval
           // of the direct Subject link on this exact opening attests the current text.
-          if (place.kind === 'realm' && realmPlace(place.id) && (row.source === 'direct' || row.source === 'both') && row.thread.firstPost.revisionId) {
+          if (
+            place.kind === 'realm' &&
+            realmPlace(place.id) &&
+            (row.source === 'direct' || row.source === 'both') &&
+            row.thread.firstPost.revisionId
+          ) {
             try {
               const realmId = place.id;
               if (await official(realmId)) {
                 const result = await client.realms({ realmId }).discussionClassifications.get({
-                  query: { threadId: row.thread.id }, fetch,
+                  query: { threadId: row.thread.id },
+                  fetch,
                 });
                 const evidence = result.data;
                 const thread = evidence?.thread;
-                if (result.status === 200 && evidence?.realmId === realmId && thread?.id === row.thread.id &&
-                    thread.boardId === row.thread.boardId && thread.openingRevisionId === row.thread.firstPost.revisionId) {
+                if (
+                  result.status === 200 &&
+                  evidence?.realmId === realmId &&
+                  thread?.id === row.thread.id &&
+                  thread.boardId === row.thread.boardId &&
+                  thread.openingRevisionId === row.thread.firstPost.revisionId
+                ) {
                   for (const field of evidence.fields) {
                     if (field.source !== 'approval') continue;
-                    const option = field.options.find((choice) => choice.subjectId === id && thread.choices.includes(choice.id));
+                    const option = field.options.find(
+                      (choice) => choice.subjectId === id && thread.choices.includes(choice.id),
+                    );
                     if (!option) continue;
                     publication.approved = { field: field.name, choice: option.id };
                     break;

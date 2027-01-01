@@ -1,5 +1,7 @@
 import { t } from 'elysia';
 import {
+  PlayInvitationSchema,
+  PlayInvitationViewSchema,
   PresenceClientSchema,
   PresenceHeartbeatSchema,
   PresencePreferenceStateSchema,
@@ -12,7 +14,8 @@ import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { throwAccessUnavailable, requireAccessDeadline } from '../access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { MESSAGING_GATE } from '../messaging/contract.ts';
-import { createPresenceAuthority } from '../presence/authority.ts';
+import { playInvitation } from '../presence/play.ts';
+import { playPair, createPresenceAuthority } from '../presence/authority.ts';
 import type { PresenceReader } from '../presence/ports.ts';
 import { leasesFor, readPresence, validSelection } from '../presence/service.ts';
 import { presenceStreams } from '../presence/stream.ts';
@@ -166,6 +169,24 @@ export function presenceRoutes(
   }
 
   return app
+    .post(
+      '/v1/presence/invitation',
+      {
+        detail: { ...detail('invitation', true), 'x-exposure': 'gate:messaging' },
+        body: PlayInvitationSchema,
+        response: { 200: PlayInvitationViewSchema, ...problems },
+      },
+      (ctx) =>
+        run(ctx, true, async (reader) => {
+          if (!store?.invitation) throw new ProblemError('dependency_unavailable');
+          return playInvitation(store.invitation, ctx.body, async () => {
+            const pair = await playPair(dependencies, reader, ctx.body);
+            reader.signal.throwIfAborted();
+            requireAccessDeadline(reader.deadline);
+            return pair;
+          });
+        }),
+    )
     .get(
       '/v1/presence/preferences',
       {

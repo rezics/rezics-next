@@ -1,5 +1,6 @@
 import { presenceConnections } from './redis-connection.ts';
 import {
+  changeInvitation,
   commitActor,
   deadlines,
   dueScopes,
@@ -66,6 +67,15 @@ export function createRedisPresenceStore(url: string): PresenceStore {
   }
 
   return {
+    invitation(conversationId, change) {
+      return connections.run((redis) =>
+        changeInvitation(
+          redis,
+          ['rezics:presence:play:' + conversationId],
+          change ? ['change', change.expected, change.kind, change.next] : ['read'],
+        ),
+      );
+    },
     spend(accountId, maximum, seconds) {
       return connections.run((redis) =>
         spendBudget(redis, ['rezics:presence:budget:' + accountId], [maximum, seconds * 1000]),
