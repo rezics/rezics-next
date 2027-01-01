@@ -99,13 +99,13 @@ export const EvidenceAndPublication: Story = {
     await userEvent.click(submit);
     await expect(await view.findByText(m.person_review_admitted())).toBeVisible();
     await expect(comparison.merged).toHaveLength(1);
-    await expect(comparison.publicationReads).toHaveLength(0);
-    const check = view.getByRole('button', { name: m.person_review_check_publication() });
-    await userEvent.click(check);
-    await expect(await view.findByText(m.person_review_publication_pending())).toBeVisible();
-    await userEvent.click(check);
-    await expect(await view.findByText(m.person_review_published())).toBeVisible();
+    await expect(await view.findByText(m.person_review_publication_pending(), {}, { timeout: 5000 })).toBeVisible();
+    await expect(await view.findByText(m.person_review_published(), {}, { timeout: 8000 })).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.person_review_check_publication() })).toBeNull();
+    await expect(comparison.merged).toHaveLength(1);
     await expect(comparison.publicationReads).toHaveLength(2);
+    await expect(view.getByRole('button', { name: m.person_review_edit() })).toBeEnabled();
+    await expect(view.queryByRole('button', { name: m.person_review_confirm() })).toBeNull();
   },
 };
 

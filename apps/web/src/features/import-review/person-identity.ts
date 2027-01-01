@@ -11,6 +11,7 @@ import {
   type ReviewedPersonMerge,
   type ReviewedPersonAdmission,
 } from '@rezics/client';
+import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { providerFailure, type ProviderFailure } from './provider-review-actions';
 
 export type PersonReviewAddress = ReviewedPersonSource & { subject: string };
@@ -24,10 +25,15 @@ export type PersonComparison =
       merge: ReviewedPersonMerge | null;
     };
 export type PersonReviewCommand = { body: ReviewedPersonMerge; key: string };
-export type PersonReviewResult = ProviderFailure | { ok: true; admission: ReviewedPersonAdmission; location: string };
+export type PersonReviewResult =
+  | ProviderFailure
+  | { ok: true; admission: ReviewedPersonAdmission; location: string; retryAt?: number };
 export type PersonPublication =
   | ProviderFailure
-  | ({ ok: true } & ({ state: 'pending' | 'unconfirmed' } | { state: 'published'; read: SubjectRead }));
+  | ({ ok: true; retryAt?: number } & (
+      | { state: 'pending' | 'unconfirmed' }
+      | { state: 'published'; read: SubjectRead }
+    ));
 export type PersonPublicationRequest = { command: PersonReviewCommand; operation: string; location: string };
 export function personPublicationInput(value: unknown): PersonPublicationRequest {
   const v = value as PersonPublicationRequest | null;
@@ -42,7 +48,7 @@ export function personPublicationInput(value: unknown): PersonPublicationRequest
 export type PersonReviewTransport = {
   compare: (pair: PersonReviewPair) => Promise<PersonComparison>;
   merge: (command: PersonReviewCommand) => Promise<PersonReviewResult>;
-  publication: (request: PersonPublicationRequest) => Promise<PersonPublication>;
+  publication: (request: PersonPublicationRequest, signal?: AbortSignal) => Promise<PersonPublication>;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function personReviewPairInput(value: unknown): PersonReviewPair {
@@ -128,6 +134,11 @@ export async function readPersonComparison(
       throw new TypeError('Invalid native reviewed Person identity');
   return personComparison(pair, reads);
 }
+function publicationDeadline(headers: HeadersInit) {
+  const retryAt = parseRetryAfterDeadline(new Headers(headers).get('retry-after'), Date.now());
+  return retryAt === undefined ? {} : { retryAt };
+}
+
 export async function mergePersonComparison(
   client: KernelClient,
   authorization: string,
@@ -143,7 +154,12 @@ export async function mergePersonComparison(
   if (!admission.operation || !uuid.test(admission.operation.id))
     throw new TypeError('Invalid native identity admission');
   const headers = (response as { response?: Response }).response?.headers ?? (response.headers as HeadersInit);
-  return { ok: true, admission, location: identityOperationLocation(headers, admission.operation.id) };
+  return {
+    ok: true,
+    admission,
+    location: identityOperationLocation(headers, admission.operation.id),
+    ...publicationDeadline(headers),
+  };
 }
 
 /** Publication comes from the native job; public facts are then read independently without review credentials. */
@@ -160,7 +176,13 @@ export async function readPersonPublication(
   });
   if (response.status !== 200 || !response.data) return providerFailure(response.status, response.headers);
   const observed = response.data.operation;
-  if (!observed.done) return { ok: true, state: 'pending' };
+  if (observed.id !== operation) throw new TypeError('Mismatched Person publication');
+  if (observed.done === false)
+    return {
+      ok: true,
+      state: 'pending',
+      ...publicationDeadline((response as { response?: Response }).response?.headers ?? response.headers),
+    };
   const originals = command.body.subjects;
   if (
     !originals.includes(observed.result.survivor) ||

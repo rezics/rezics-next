@@ -76,6 +76,7 @@ export function ProviderQueue({
   initialChoice,
   initialReturn,
   onReviewCandidate,
+  activeTab = true,
   hideHeading = false,
   canWrite = true,
   current = providerAlwaysCurrent,
@@ -86,6 +87,7 @@ export function ProviderQueue({
   initialScope?: QueueScope;
   initialChoice?: ProviderContextChoice;
   initialReturn?: ProviderQueueReturnVisit | undefined;
+  activeTab?: boolean;
   hideHeading?: boolean;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
   canWrite?: boolean;
@@ -391,6 +393,7 @@ export function ProviderQueue({
           canWrite={canWrite}
           locale={locale}
           onReviewCandidate={onReviewCandidate}
+          activeTab={activeTab}
           actionHeld={actionHeld}
           onActionHeldChange={setActionHeld}
           onChoiceResolved={(next) => {
@@ -433,6 +436,7 @@ function ProviderQueueResults({
   canWrite,
   locale,
   onReviewCandidate,
+  activeTab,
   actionHeld,
   onActionHeldChange,
   onChoiceResolved,
@@ -449,6 +453,7 @@ function ProviderQueueResults({
   canWrite: boolean;
   locale: string;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
+  activeTab: boolean;
   actionHeld: boolean;
   onActionHeldChange: (held: boolean) => void;
   onChoiceResolved: (choice: ProviderContextChoice) => void;
@@ -895,7 +900,7 @@ function ProviderQueueResults({
                         read={advance}
                         onStop={() => activeProgress.current?.abort()}
                         canRead={() => visit.live() && !running.current && !custodyBusy.current && !actionOwned.current}
-                        suspended={busy || actionHeld || custodyLocked}
+                        suspended={!activeTab || busy || actionHeld || custodyLocked}
                         retryAt={page.retryAt}
                         limit={page.requested ? 8 : 16}
                         delay={page.waiting ? preparationDelay : 0}

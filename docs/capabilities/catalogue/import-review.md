@@ -208,5 +208,6 @@ Use **Staff → Imports → Review Queue** in Storybook to
 or [return from the exact proposal](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--exact-return).
 These use the signed-in route and subject editor with recorded data. **Review Decisions** covers selection,
 confirmation, partial results and explicit retries. **Person Comparison** follows Bangumi and VNDB claim choices,
-independent evidence, reviewer consent and a separate publication read. Use the locale toolbar to review translated
+independent evidence and reviewer consent. An admitted operation checks publication automatically, then verifies
+both public records. Stop and resume these checks without issuing another merge. Use the locale toolbar to review translated
 labels in the same canvas. The older locale-specific review links remain available for repeatable checks.
