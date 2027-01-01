@@ -315,7 +315,11 @@ export type ModrinthPackPreview = {
   update?: ModrinthPackUpdatePreview;
 };
 
+export type GameTracking = 'direct' | 'handoff' | 'confirm';
+
 export type Instance = {
+  /** Omitted for direct process tracking. */
+  tracking?: Exclude<GameTracking, 'direct'>;
   modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
@@ -767,7 +771,7 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string | null): Promise<Session>;
+  launch(instanceId: string, mode?: GameTracking, setupRevision?: string | null): Promise<Session>;
   confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;

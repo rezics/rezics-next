@@ -6,8 +6,8 @@ install the instance first and keep Library open with a signed-in Minecraft acco
 on a running [terminal host](../../../apps/library/games.md#start-and-stop-a-game).
 
 For a [BepInEx game](thunderstore.md#choose-what-play-loads), the shortcut follows the setup
-currently approved for the installation. It uses direct process tracking. If the executable hands
-off to another program, start from Launcher with [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game).
+currently approved for the installation. First choose [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game)
+on the game page and press **Play** if another program starts the game. The shortcut follows the saved choice.
 
 ## Add a shortcut
 
@@ -70,10 +70,13 @@ The shortcut calls `steam-play <instance-id>` on the installed host with the rev
 If REZICS Library or `serve` owns the profile, the command sends `start-game` to that host and returns.
 Steam may then show the shortcut as closed while Launcher is still tracking the game.
 
-With the profile free, the command opens a temporary terminal host, starts the same direct play
+With the profile free, the command opens a temporary terminal host, starts the same game
 session and schedules the host to quit. Leave the terminal open while playing. You can inspect
 `game-status` or send `stop-game` for the exact session ID. The host keeps the profile until the
-game, launch report, automatic backup and Overlay shutdown finish. The temporary host has no access
+game, launch report, automatic backup and Overlay shutdown finish. A tracked session can wait for
+manual confirmation. In that case, close the game and all helpers, check `game-status` for a waiting
+session with PID zero, then run `confirm-game-closed <session-id>` with the exact ID. Never automate
+confirmation based on the starting program exiting. The temporary host has no access
 to desktop credentials. Minecraft sign-in and entitlement checks still apply.
 
 ## Review and recovery

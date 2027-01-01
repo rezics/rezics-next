@@ -1228,11 +1228,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
 
   function launchGame(
     id: string,
-    mode?: 'handoff' | 'confirm',
+    mode?: 'direct' | 'handoff' | 'confirm',
     setupRevision?: string | null,
     serverAddress?: string,
   ): Promise<Session> {
-    if (mode !== undefined && mode !== 'handoff' && mode !== 'confirm') {
+    if (mode !== undefined && mode !== 'direct' && mode !== 'handoff' && mode !== 'confirm') {
       return Promise.reject(new Error('Choose a supported game tracking mode.'));
     }
     return startGame(id, async (instance) => {
@@ -1389,12 +1389,20 @@ export function createLauncher(options: LauncherOptions): Launcher {
             const cwd = preset?.workingDirectory ?? instance.workingDirectory;
             await profiles.beforePlay(instance, setupRevision);
             await runningLease?.verify();
-            if (mode) {
+            // The instance lock covers choosing a tracking policy and starting this exact installation.
+            const tracking = mode ?? (instance.openSource ? undefined : instance.tracking);
+            if (mode && mode !== (instance.tracking ?? 'direct')) {
+              const updated = { ...instance };
+              if (mode === 'direct') delete updated.tracking;
+              else updated.tracking = mode;
+              await instances.write(updated);
+            }
+            if (tracking && tracking !== 'direct') {
               const observation = await handoff.start(
                 instance,
                 sessionId,
                 { executable, cwd, args },
-                mode === 'handoff' ? options.gameObserver : undefined,
+                tracking === 'handoff' ? options.gameObserver : undefined,
               );
               return trackHandoff(observation, snapshot, recording, completeSession, novelSession);
             }

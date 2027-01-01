@@ -79,6 +79,7 @@ export type StoredInstance = LocalInstance | MinecraftInstance;
 
 function resolveStoredInstance(record: StoredInstance): StoredInstance {
   if (record.kind !== 'minecraft') {
+    if (record.tracking !== 'confirm' && record.tracking !== 'handoff') delete record.tracking;
     if (record.installSource !== undefined) {
       try {
         record.installSource = parseInstallSource(record.installSource);
@@ -107,6 +108,7 @@ export function instanceView(record: StoredInstance): Instance {
     name,
     kind,
     ...(subjectId && { subjectId }),
+    ...(kind !== 'minecraft' && !openSource && record.tracking && { tracking: record.tracking }),
     ...(kind !== 'minecraft' && record.installSource && { installSource: record.installSource }),
     ...(kind === 'local' && !openSource && record.modProfile && { modProfile: record.modProfile }),
     ...(minecraft && { minecraft }),
@@ -696,6 +698,7 @@ export class Instances {
     if (patch.name !== undefined) next.name = humanText(patch.name, 120, 'game name');
     if (patch.executable !== undefined) {
       next.executable = await externalPath(patch.executable, 'game executable', false);
+      if (instance.executable !== next.executable) delete next.tracking;
       if (instance.workingDirectory === dirname(instance.executable)) next.workingDirectory = dirname(next.executable);
     }
     if (patch.workingDirectory === null) next.workingDirectory = dirname(next.executable);

@@ -102,8 +102,9 @@ access to the host network, including the LAN. This choice leaves the ordinary t
 ## When another program starts the game
 
 Choose **Game session tracking** beside **Play** for an imported local game or visual novel. This choice
-lasts while that game page is open. It leaves the installation and [launch preset](visual-novel-presets.md)
-unchanged. The terminal host, Minecraft and managed releases keep direct play.
+is saved when you press **Play**. Quick play, the terminal host and Steam shortcuts use the same
+installation preference. Choose **Track game process** and play to clear it. Changing the installed
+executable resets tracking. Minecraft and managed releases keep direct play.
 
 - **Track game process** is the default. Choose it when the selected executable stays open while you play.
   Closing that process ends the session. **Force stop** targets only the exact process Launcher started.
