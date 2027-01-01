@@ -1,5 +1,13 @@
-import { gameChannels, launcherBuildPin, type GameUpdateChannel, type GameChannel } from '@rezics/launcher-contract';
+import {
+  gameChannels,
+  launcherBuildPin,
+  nativeBuildIdentity,
+  sameNativeBuild,
+  type GameUpdateChannel,
+  type GameChannel,
+} from '@rezics/launcher-contract';
 import type {
+  CatalogRelease,
   InstalledOpenSourceRelease,
   LauncherReleaseActivation,
   LauncherReleaseActivationResult,
@@ -11,7 +19,6 @@ import type {
   ReleaseRef,
 } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
-import { nativeBuildIdentity as artifactIdentity, sameNativeBuild as matchesBuild } from '@rezics/launcher-contract';
 import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -57,7 +64,7 @@ function requireActivationReview(
   if (
     reviewed.package.subjectId !== activation.subjectId ||
     reviewed.release.version !== expected.version ||
-    !matchesBuild(reviewed.artifact, expected.artifact)
+    !sameNativeBuild(reviewed.artifact, expected.artifact)
   ) {
     throw new Error('The catalogue no longer matches the exact release from the Web page.');
   }
@@ -86,7 +93,7 @@ export class OpenSourceGames {
     const instance = await this.instances.find(id);
     if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
     const { packageId, releaseId, version, artifact } = instance.openSource;
-    const pinned = artifactIdentity(v.parse(openSourceArtifactSchema, artifact));
+    const pinned = nativeBuildIdentity(v.parse(openSourceArtifactSchema, artifact));
     const installed = { packageId, releaseId, version, artifact: pinned };
     const updateChannel = instance.updateChannel ?? 'stable';
     const signal = AbortSignal.timeout(20_000);
@@ -94,7 +101,7 @@ export class OpenSourceGames {
       .exact({ packageId, releaseId }, signal)
       .catch(catalogueNotFound)
       .catch(() => null);
-    const published = exact && 'artifacts' in exact && exact.artifacts.find((build) => matchesBuild(build, pinned));
+    const published = exact && 'artifacts' in exact && exact.artifacts.find((build) => sameNativeBuild(build, pinned));
     const status =
       exact === null
         ? 'unknown'
@@ -208,7 +215,7 @@ export class OpenSourceGames {
           publisher: pkg.publisher,
           channel: lane,
           ...(release.changes && { changes: release.changes }),
-          artifact: artifactIdentity(build),
+          artifact: nativeBuildIdentity(build),
         };
         if (offer?.releaseId === release.id && lane === channel) items.unshift(entry);
         else items.push(entry);
@@ -292,7 +299,7 @@ export class OpenSourceGames {
         pinned?.packageId !== activation.packageId ||
         pinned.releaseId !== activation.releaseId ||
         pinned.version !== expected.version ||
-        !matchesBuild(pinned.artifact, expected.artifact)
+        !sameNativeBuild(pinned.artifact, expected.artifact)
       ) {
         throw new Error('The installed game receipt differs from the exact release from the Web page.');
       }
@@ -443,7 +450,7 @@ export class OpenSourceGames {
       ) {
         const review = await this.offer(instance.openSource, signal);
         const { artifact: published, release } = review;
-        if (!matchesBuild(published, artifact) || release.version !== instance.openSource.version) {
+        if (!sameNativeBuild(published, artifact) || release.version !== instance.openSource.version) {
           throw new Error('The published build differs from the installed release.');
         }
         return await this.instances.gameDownloads.transfer(review, this.fetcher, installRepair, control, instance.id, {

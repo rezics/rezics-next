@@ -424,8 +424,7 @@ export function createDesktopRpc(
       const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
-        (control) =>
-        metrics.transfer(ref, control, (observed) => core.installOpenSourceRelease(ref, observed)),
+        (control) => metrics.transfer(ref, control, (observed) => core.installOpenSourceRelease(ref, observed)),
         { kind: 'game-install', release: ref },
       );
       if (instance) publishInstalled();
@@ -441,9 +440,9 @@ export function createDesktopRpc(
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
         (control) =>
-        metrics.transfer(activation, control, (observed) =>
-          core.installReleaseActivation(activation, pinned, observed),
-        ),
+          metrics.transfer(activation, control, (observed) =>
+            core.installReleaseActivation(activation, pinned, observed),
+          ),
         { kind: 'game-install', release: activation },
       );
       if (instance) publishInstalled();

@@ -1,6 +1,7 @@
 import {
   minecraftLoaderVersion,
   parseInstallSource,
+  sameNativeBuild,
   rezicsSubjectIdPattern,
   type ArchivedInstance,
   type ArchivedMinecraftInstance,
@@ -43,7 +44,6 @@ import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
 import { managedHome, restoreGameFiles, applyStorage } from './open-source-release/storage.ts';
 export { managedHome } from './open-source-release/storage.ts';
 import { GameDownloads, verifiedGameFile } from './open-source-release/downloads.ts';
-import { sameNativeBuild } from '@rezics/launcher-contract';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
 import { fileInfo, humanText, Locks, pathnameId, reclaimLocalTree, storagePath, writeJson } from './storage.ts';
 import type { SaveRoot } from './saves.ts';
