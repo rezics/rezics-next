@@ -14154,7 +14154,7 @@
   "messaging_back_latest": "Back to latest",
   "messaging_browser_notifications": "Browser notifications",
   "messaging_browser_notifications_blocked": "Allow notifications in your browser to receive alerts.",
-  "messaging_browser_notifications_failed": "Couldn’t save the notification preference.",
+  "messaging_browser_notifications_failed": "Couldn’t confirm your notification setting.",
   "messaging_chat_compose_label": "Message",
   "messaging_chat_compose_placeholder": "Write a message…",
   "messaging_chat_deleted_message": "Message deleted",

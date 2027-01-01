@@ -14154,7 +14154,7 @@
   "messaging_back_latest": "Zurück zu den neuesten Nachrichten",
   "messaging_browser_notifications": "Browser-Benachrichtigungen",
   "messaging_browser_notifications_blocked": "Erlaube Benachrichtigungen in deinem Browser, um Hinweise zu erhalten.",
-  "messaging_browser_notifications_failed": "Die Benachrichtigungseinstellung konnte nicht gespeichert werden.",
+  "messaging_browser_notifications_failed": "Die Benachrichtigungseinstellung konnte nicht bestätigt werden.",
   "messaging_chat_compose_label": "Nachricht",
   "messaging_chat_compose_placeholder": "Nachricht schreiben…",
   "messaging_chat_deleted_message": "Nachricht gelöscht",

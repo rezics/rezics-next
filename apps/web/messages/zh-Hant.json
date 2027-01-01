@@ -14154,7 +14154,7 @@
   "messaging_back_latest": "回到最新訊息",
   "messaging_browser_notifications": "瀏覽器通知",
   "messaging_browser_notifications_blocked": "請在瀏覽器中允許通知，以接收提醒。",
-  "messaging_browser_notifications_failed": "無法儲存通知偏好。",
+  "messaging_browser_notifications_failed": "無法確認通知設定是否已變更。",
   "messaging_chat_compose_label": "訊息",
   "messaging_chat_compose_placeholder": "輸入訊息…",
   "messaging_chat_deleted_message": "訊息已刪除",

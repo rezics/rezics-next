@@ -14154,7 +14154,7 @@
   "messaging_back_latest": "Volver a los últimos mensajes",
   "messaging_browser_notifications": "Notificaciones del navegador",
   "messaging_browser_notifications_blocked": "Permite las notificaciones en tu navegador para recibir avisos.",
-  "messaging_browser_notifications_failed": "No se pudo guardar la preferencia de notificaciones.",
+  "messaging_browser_notifications_failed": "No se pudo confirmar tu preferencia de notificaciones.",
   "messaging_chat_compose_label": "Mensaje",
   "messaging_chat_compose_placeholder": "Escribe un mensaje…",
   "messaging_chat_deleted_message": "Mensaje eliminado",

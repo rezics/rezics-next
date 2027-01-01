@@ -14154,7 +14154,7 @@
   "messaging_back_latest": "최근 메시지로 돌아가기",
   "messaging_browser_notifications": "브라우저 알림",
   "messaging_browser_notifications_blocked": "알림을 받으려면 브라우저에서 알림을 허용하세요.",
-  "messaging_browser_notifications_failed": "알림 설정을 저장하지 못했습니다.",
+  "messaging_browser_notifications_failed": "알림 설정 변경을 확인하지 못했습니다.",
   "messaging_chat_compose_label": "메시지",
   "messaging_chat_compose_placeholder": "메시지 쓰기…",
   "messaging_chat_deleted_message": "삭제된 메시지",

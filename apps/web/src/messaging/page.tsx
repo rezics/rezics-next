@@ -641,14 +641,15 @@ function BrowserAlertChoice({
 }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<'blocked' | 'unavailable' | null>(null);
+  const [problem, setProblem] = useState<{ kind: 'blocked' | 'unavailable'; requested: boolean } | null>(null);
+  if (problem && problem.requested === enabled) setProblem(null);
 
   async function change(next: boolean) {
     setBusy(true);
     setProblem(null);
     try {
       const outcome = await update(next);
-      if (outcome === 'blocked' || outcome === 'unavailable') setProblem(outcome);
+      if (outcome === 'blocked' || outcome === 'unavailable') setProblem({ kind: outcome, requested: next });
     } finally {
       setBusy(false);
     }
@@ -668,7 +669,7 @@ function BrowserAlertChoice({
       </div>
       {problem ? (
         <p id={`${id}-status`} role="status" className="text-sm text-muted-foreground">
-          {problem === 'blocked'
+          {problem.kind === 'blocked'
             ? m.messaging_browser_notifications_blocked()
             : m.messaging_browser_notifications_failed()}
         </p>

@@ -39,7 +39,8 @@ conversation membership separately. A closed or denied read retires the protecte
 
 The optional browser alert uses a generic Messaging title and starts disabled. Enabling the setting requests
 permission from the browser. The workspace suppresses alerts for replayed messages and refreshes the shared
-account preference across devices.
+account preference across devices. After an interrupted save, discard any alert observation started
+before the response settled. A fresh delivery read can confirm the requested setting without another write.
 
 The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README.md) owns API, membership and
 message retention behavior. [Page stories](../../.storybook/coverage/community.md#messages) exercise

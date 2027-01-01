@@ -14154,7 +14154,7 @@
   "messaging_back_latest": "最新のメッセージに戻る",
   "messaging_browser_notifications": "ブラウザー通知",
   "messaging_browser_notifications_blocked": "通知を受け取るには、ブラウザーで通知を許可してください。",
-  "messaging_browser_notifications_failed": "通知設定を保存できませんでした。",
+  "messaging_browser_notifications_failed": "通知設定の変更を確認できませんでした。",
   "messaging_chat_compose_label": "メッセージ",
   "messaging_chat_compose_placeholder": "メッセージを入力…",
   "messaging_chat_deleted_message": "削除されたメッセージ",
