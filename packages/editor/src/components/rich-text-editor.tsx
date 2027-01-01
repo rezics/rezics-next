@@ -15,7 +15,7 @@ import { Fragment, Slice } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEditor } from '@tiptap/react';
-import { ImageIcon, Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronDown, ImageIcon, Maximize2, Minimize2 } from 'lucide-react';
 import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
 import { Popover, PopoverTrigger } from '@rezics/ui/menu-triggers';
 import {
@@ -144,6 +144,8 @@ export interface RichTextEditorProps {
   readOnly?: boolean;
   autoFocus?: boolean;
   toolbar?: 'auto' | 'always' | 'never';
+  /** A host with its own field boundary can place the strip below the borderless writing surface. */
+  toolbarPlacement?: 'top' | 'bottom';
   preset?: EditorPreset;
   /** Full-page hosts can hold one fixed toolbar outside the scrolling document. */
   toolbarStart?: ReactNode;
@@ -197,6 +199,8 @@ export interface RichTextEditorProps {
   renderUpload?: (attachment: UploadAttachment, actions: UploadAttachmentActions, location: ReactNode) => ReactNode;
   /** Synchronous invalidation before the debounced, validated onChange snapshot. */
   onSnapshotPending?: () => void;
+  /** Publish the pending edit synchronously. False while composing, invalid or no longer current. */
+  flushSnapshotRef?: Ref<() => boolean>;
   /** Unnormalized editor nodes for explicit local recovery; never a submit-ready snapshot. */
   onSnapshotError?: (document: DocumentNode) => void;
   /** A stable editor-relative location after an applied document change. */
@@ -367,6 +371,7 @@ export function RichTextEditor({
   readOnly = false,
   autoFocus = false,
   toolbar,
+  toolbarPlacement = 'top',
   preset,
   toolbarStart,
   toolbarEnd,
@@ -404,6 +409,7 @@ export function RichTextEditor({
   onUploadState,
   renderUpload,
   onSnapshotPending,
+  flushSnapshotRef,
   onSnapshotError,
   onEditPosition,
   editPositionRef,
@@ -873,6 +879,12 @@ export function RichTextEditor({
     () => ownsVisit(visit, value.profile, currentMentionGeneration, editor),
     [currentMentionGeneration, editor, ownsVisit, value.profile, visit],
   );
+  const flushSnapshot = useCallback(() => {
+    if (!editor || !isCurrent() || editor.view.composing) return false;
+    flushRef.current(editor);
+    return isCurrent() && lastPublishedDoc.current === editor.state.doc;
+  }, [editor, isCurrent]);
+  useImperativeHandle(flushSnapshotRef, () => flushSnapshot, [flushSnapshot]);
   useImperativeHandle(
     editPositionRef,
     () => (position) => editor !== null && isCurrent() && revealEditPosition(editor, position),
@@ -1492,12 +1504,10 @@ export function RichTextEditor({
       }
       if (editable && editor?.view.hasFocus() && modifier && event.key.toLowerCase() === 's' && latest.current.onSave) {
         event.preventDefault();
-        if (editor.view.composing || !isCurrent()) return;
-        flushRef.current(editor);
-        if (isCurrent() && lastPublishedDoc.current === editor.state.doc) latest.current.onSave?.();
+        if (flushSnapshot()) latest.current.onSave?.();
       }
     },
-    [editor, editable, isCurrent, ownsWorkbench, toolbarHost],
+    [editor, editable, flushSnapshot, ownsWorkbench, toolbarHost],
   );
 
   const handleCompositionEnd = useCallback(() => {
@@ -1554,6 +1564,25 @@ export function RichTextEditor({
       </Button>
     ) : null;
 
+  const bottomToolbar = toolbarPlacement === 'bottom' && !toolbarHost && !reply;
+  const hideKeyboard = touchBarDocked ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="size-11 shrink-0"
+      title={resolvedLabels.hideKeyboard}
+      aria-label={resolvedLabels.hideKeyboard}
+      onClick={(event) => {
+        if (!editor || !isCurrent() || editor.view.composing) return;
+        event.currentTarget.blur();
+        setToolbarFocused(false);
+        editor.commands.blur();
+      }}
+    >
+      <ChevronDown aria-hidden />
+    </Button>
+  ) : null;
   const primaryToolbar =
     editor && showPrimaryToolbar
       ? (moves: readonly EditorProductCommand[]) => (
@@ -1568,12 +1597,13 @@ export function RichTextEditor({
             onTable={openTable}
             upload={hasUpload}
             docked={touchBarDocked && !simpleReply}
-            keyboardVisible={touchBarDocked}
             preset={selectedPreset}
+            coarsePointer={coarsePointer}
+            embedded={bottomToolbar}
+            quickReply={simpleReply}
             dockingHost={toolbarHost}
-            onFocusChange={setToolbarFocused}
             onSheetOpenChange={(open) => {
-              if (isCurrent()) setTouchSheetOpen(open);
+              if (isCurrent()) setTouchSheetOpen(open && touchBarDocked);
             }}
             isCurrent={isCurrent}
           />
@@ -1592,7 +1622,7 @@ export function RichTextEditor({
         type="button"
         variant="ghost"
         size="sm"
-        className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11"
+        className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         aria-label={simpleReply ? reply.fullEditor : reply.quickReply}
         title={simpleReply ? reply.fullEditor : reply.quickReply}
         onPointerDown={(event) => event.preventDefault()}
@@ -1613,9 +1643,12 @@ export function RichTextEditor({
         primaryToolbar={simpleReply ? null : primaryToolbar}
         toolbarStart={toolbarStart}
         toolbarEnd={reply ? replyToggle : toolbarEnd}
+        bottomToolbar={bottomToolbar}
+        hideKeyboard={!simpleReply && hideKeyboard}
+        onFocusChange={(focused) => setToolbarFocused(focused && touchBarDocked)}
         extensions={extensions.actions}
         adjacentMoves={adjacentMoves}
-        docked={touchBarDocked && !toolbarHost}
+        docked={touchBarDocked && !toolbarHost && !simpleReply}
         editor={editor}
         profile={value.profile}
         labels={resolvedLabels}
@@ -1674,6 +1707,7 @@ export function RichTextEditor({
       ref={menuContainer}
       data-slot="rich-text-editor"
       data-editor-preset={selectedPreset}
+      data-toolbar-placement={bottomToolbar ? 'bottom' : undefined}
       data-reply-mode={reply?.mode}
       className={cn(
         'rezics-editor relative min-w-0',
@@ -1696,7 +1730,7 @@ export function RichTextEditor({
         } as CSSProperties
       }
     >
-      {toolbarHost && controls ? createPortal(controls, toolbarHost) : controls}
+      {toolbarHost && controls ? createPortal(controls, toolbarHost) : !bottomToolbar && controls}
       {editor && editable && toolbarMode !== 'hidden' ? (
         <TableControls
           key={`table-${visit}`}
@@ -1743,12 +1777,13 @@ export function RichTextEditor({
         {...(lang === undefined ? {} : { lang })}
         {...(dir === undefined ? {} : { dir })}
         compact={selectedPreset === 'compact' || (!reply && compact)}
-        {...(reply ? { className: 'rounded-2xl border-0 bg-transparent' } : {})}
+        {...(reply || bottomToolbar ? { className: 'rounded-2xl border-0 bg-transparent' } : {})}
         disabled={disabled}
         readOnly={readOnly}
         onKeyDownCapture={handleKeyDown}
         onCompositionEnd={handleCompositionEnd}
       />
+      {bottomToolbar && controls}
       {reply ? (
         <>
           <div
@@ -1792,6 +1827,7 @@ export function RichTextEditor({
                   <div className="@container/reply flex min-w-0 items-center gap-1 pe-1">
                     <div className="min-w-0 flex-1">{primaryToolbar?.([])}</div>
                     {replyToggle}
+                    {hideKeyboard}
                   </div>
                 </LocalPopoverContent>
               </Popover>

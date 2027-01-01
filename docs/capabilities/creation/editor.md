@@ -76,15 +76,18 @@ area can have a quiet background and a static edge. Focusing the title or body l
 The caret, selection and selected object identify the editing position. Keep visible keyboard focus on
 controls, on a focusable read-only document and in forced colors.
 
-The strip combines block style, history, common marks, lists and **Insert**. The middle can scroll
-independently in a narrow pane. **Insert** includes available images, tables, dividers and host insertions.
-On touch, formatting docks above the keyboard. Compact replies lead with marks. The utility actions fit
-beside formatting when there is room and move into **More tools** when space is limited. The popover
-also offers annotations, block actions, formatting, media controls and block Markdown. Pinned commands
-stay in their own group. Tab visits the available actions and Escape returns to the draft. **Commands**
-searches available actions. Selecting text in automatic or floating mode exposes inline formatting and block
-conversion when the touch bar is undocked. The writing surface accepts clicks across its full width while
-the text keeps the configured line measure.
+The strip fits one row in the space left by the host's controls. In a narrow pane, **Aa** opens
+text formats, block styles and history. Quote, Spoiler and Undo stay in the row when they fit.
+**Insert** includes available images, tables, dividers and host insertions. In the smallest fields,
+these choices move into **Aa** too. Compact replies lead with marks after disclosure.
+An embedded field can put the strip below the body inside one boundary. On touch, the whole strip
+docks above the keyboard. **Hide keyboard** returns it to its place in the field.
+Utility actions fit beside formatting when there is room and move into **More tools** when space is
+limited. The popover also offers annotations, block actions, formatting, media controls and block
+Markdown. Pinned commands wrap in their own group. Tab visits the available actions and Escape
+returns to the draft. **Commands** searches available actions. Selecting text in automatic or floating
+mode exposes inline formatting and block conversion when the touch bar is undocked. The writing
+surface accepts clicks across its full width while the text keeps the configured line measure.
 
 Alt+F10 enters the contextual or primary toolbar. In quick reply it reaches **Aa** and when toolbars are
 hidden it reaches **Commands**. Escape returns from the toolbar to the writing surface. The link shortcut
@@ -218,8 +221,9 @@ and host-supplied inspection keep their existing tools.
 
 Use **Move block up** or **Move block down** beside the block picker, or
 Alt+Shift+↑ and Alt+Shift+↓. Notebook pages opt in through `adjacentMoves`.
-Undo and Redo follow the arrows so both directions of a correction fit on
-the docked phone bar. Existing shortcut assignments and disabled bindings take precedence.
+Undo and Redo follow the arrows when they fit. On a narrow phone, open **Aa** for
+any history controls that moved off the strip. Existing shortcut assignments and disabled
+bindings take precedence.
 At a caret or text selection the arrows move the touched top-level blocks,
 including an entire quote. Moving a heading alone leaves its body in place.
 Use **Arrange sections** to take the body too.
@@ -328,8 +332,10 @@ native input method without command interception.
 
 ## Integration and recovery
 
-The editor publishes only validated snapshots and distinguishes pending work from raw local recovery data. A host
-cannot submit a stale acknowledged snapshot while a newer edit is pending. Save state distinguishes dirty, saving,
+The editor publishes only validated snapshots and distinguishes pending work from raw local recovery data.
+Before leaving a draft, a host can flush a pending edit through the same validation path as Save.
+Composition, invalid content and retired visits cannot acknowledge a new snapshot. A host cannot submit
+a stale acknowledged snapshot while a newer edit is pending. Save state distinguishes dirty, saving,
 saved, failed, conflicted and uncertain results where its existing producer supports them. An uncertain save retries
 the same command. Revision restore produces an explicit new draft through the host; editing and preview do not
 publish. Existing hosted-book and account-draft publication reviews remain independent.

@@ -97,6 +97,9 @@ type Props = {
   editor: Editor;
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
+  bottomToolbar: boolean;
+  hideKeyboard: ReactNode;
+  onFocusChange: (focused: boolean) => void;
   extensions: readonly ExtensionAction[];
   primaryToolbar: ((moves: readonly EditorProductCommand[]) => ReactNode) | null;
   adjacentMoves?: ListMoveLabels | undefined;
@@ -143,6 +146,9 @@ export function EditorWorkbench({
   primaryToolbar,
   toolbarStart,
   toolbarEnd,
+  bottomToolbar,
+  hideKeyboard,
+  onFocusChange,
   extensions,
   adjacentMoves,
   docked,
@@ -190,6 +196,7 @@ export function EditorWorkbench({
     return true;
   }, [canInsertMarkdown, editor, isCurrent]);
   const foldUtilities = Boolean(primaryToolbar) && showMore && !readOnly;
+  const foldAll = foldUtilities && bottomToolbar;
   const hostTools = extensions.filter((action) => action.group === 'tools');
   // Floating and hidden formatting still need an insertion point for document-specific pickers.
   const standalone = !primaryToolbar && !toolsCollapsed && !readOnly;
@@ -490,7 +497,7 @@ export function EditorWorkbench({
   return (
     <div
       data-slot="editor-workbench"
-      className={toolsCollapsed ? 'contents' : 'mb-1 flex min-w-0 flex-col gap-1'}
+      className={toolsCollapsed || docked ? 'contents' : cn('flex min-w-0 flex-col gap-1', !bottomToolbar && 'mb-1')}
       onKeyDown={(event) => {
         // These inputs can be nested in a publish form. Native composition still owns its Enter.
         if (
@@ -509,14 +516,31 @@ export function EditorWorkbench({
         ref={tools}
         data-slot="editor-tool-strip"
         data-formatting={primaryToolbar ? '' : undefined}
-        className={
-          toolsCollapsed
-            ? 'hidden'
-            : cn(
-                '@container/utilities flex min-w-0 flex-wrap items-center gap-1',
-                primaryToolbar && 'rounded-lg border border-border bg-popover px-1',
-              )
+        data-docked={docked || undefined}
+        className={cn(
+          '@container/utilities flex min-w-0 items-center gap-1',
+          !primaryToolbar && 'flex-wrap',
+          toolsCollapsed && 'hidden',
+          primaryToolbar &&
+            (docked
+              ? 'fixed inset-x-0 z-40 border-t border-border bg-popover px-2'
+              : bottomToolbar
+                ? 'mx-2.5 border-t border-border'
+                : 'rounded-lg border border-border bg-popover px-1'),
+        )}
+        style={
+          docked
+            ? {
+                bottom: 'max(var(--editor-keyboard-inset, 0px), var(--bottom-nav-height, 0px))',
+                paddingBottom:
+                  'max(0px, calc(env(safe-area-inset-bottom, 0px) - max(var(--bottom-nav-height, 0px), var(--editor-keyboard-inset, 0px))))',
+              }
+            : undefined
         }
+        onFocusCapture={() => onFocusChange(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onFocusChange(false);
+        }}
         onKeyDown={(event) => {
           if (
             event.key !== 'Escape' ||
@@ -540,10 +564,7 @@ export function EditorWorkbench({
       >
         {toolbarStart}
         {primaryToolbar ? (
-          <div
-            data-slot="editor-formats"
-            className={cn('min-w-0 flex-1', docked && '@max-[30rem]/utilities:h-0 @max-[30rem]/utilities:basis-0')}
-          >
+          <div data-slot="editor-formats" className="min-w-0 flex-1">
             {primaryToolbar(adjacentMoves ? presented.filter((action) => isAdjacentMove(action.id)) : [])}
           </div>
         ) : null}
@@ -552,7 +573,7 @@ export function EditorWorkbench({
           className={cn(
             'flex min-w-0 flex-wrap items-center gap-0.5 px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11',
             primaryToolbar ? 'flex-none' : '@container/editor-actions flex-1',
-            foldUtilities && '@max-[52rem]/utilities:hidden focus-within:flex',
+            foldUtilities && (foldAll ? 'hidden' : '@max-[52rem]/utilities:hidden focus-within:flex'),
           )}
         >
           {images.length || inserts.length ? (
@@ -596,7 +617,7 @@ export function EditorWorkbench({
                 aria-label={moreLabel}
                 title={moreLabel}
                 className={cn(
-                  'size-9 px-0 text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                  'size-9 shrink-0 px-0 @max-[30rem]/utilities:size-11 pointer-coarse:size-11',
                   toolbarStart &&
                     '@min-[48rem]/utilities:w-auto @min-[48rem]/utilities:gap-1 @min-[48rem]/utilities:px-2 @min-[48rem]/utilities:text-foreground',
                 )}
@@ -628,7 +649,10 @@ export function EditorWorkbench({
               {foldUtilities && (
                 <div
                   data-slot="folded-utilities"
-                  className="grid w-full grid-cols-2 gap-0.5 border-b pb-1 max-[22rem]:grid-cols-1 @min-[52rem]/utilities:hidden pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11"
+                  className={cn(
+                    'grid w-full grid-cols-2 gap-0.5 border-b pb-1 max-[22rem]:grid-cols-1 pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11',
+                    !foldAll && '@min-[52rem]/utilities:hidden',
+                  )}
                 >
                   {utilities(true)}
                 </div>
@@ -705,13 +729,14 @@ export function EditorWorkbench({
           </Popover>
         ) : null}
         {toolbarEnd}
+        {hideKeyboard}
       </div>
       {pinned.length && !toolsCollapsed && !toolbarHidden && !readOnly ? (
         <TooltipProvider>
           <div
             role="group"
             aria-label={text.pinnedCommands}
-            className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain md:flex-wrap pointer-coarse:[&>button]:min-h-11"
+            className="flex min-w-0 flex-wrap items-center gap-1 [&>button]:max-w-full pointer-coarse:[&>button]:min-h-11"
             onKeyDownCapture={(event) => {
               if (
                 event.key === 'Escape' &&

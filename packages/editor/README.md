@@ -25,6 +25,16 @@ mounted editor per draft. Embedded editors render their controls in place. Full 
 mounted when preview hides the draft. `toolbarStart` and `toolbarEnd` hold document menus and inspector
 triggers. Alt+F10 reaches the same controls when the strip is outside the draft.
 
+Set `toolbarPlacement="bottom"` for a field that supplies its own border around the text and controls.
+The shared strip measures the available width after host controls. In a narrow pane, **Aa** contains
+formatting and history. The complete strip moves above the touch keyboard. Use
+**Editor/Writing/Touch Bar → Embedded Writing** to try the same field at both widths.
+
+For local recovery on departure, call `flushSnapshotRef.current?.()` while the editor is mounted.
+This publishes pending text through `onChange` synchronously and returns true when the current document
+has a validated snapshot. If it returns false, keep the last recoverable copy. The host owns storage
+and decides which fields to recover.
+
 Return `EditorExtensionAction` from `renderExtensionTools` for each host picker. Use a stable ID,
 localized label, icon and optional shortcut hint. The default group is **Insert**. Set `group="tools"`
 for an operation on the current text. The palette and menus share each registered action. Keep the
