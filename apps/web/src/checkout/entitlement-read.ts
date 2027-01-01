@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
+import { prepareExpectedReader } from '../session/expected-reader';
 import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { UUID } from './price';
 import { benefitCreatorName, capturedBenefit } from './benefit';
@@ -24,21 +25,30 @@ export type BuyerEntitlementsCurrentRead<T = BuyerEntitlementsPage> = {
 export type BuyerEntitlementCurrentRead = BuyerEntitlementsCurrentRead<BuyerEntitlementPage>;
 
 async function prepareBuyer(request: Request, sessionEnv: Partial<SessionEnv>) {
+  const expected = request.headers.get('X-Receipt-Buyer');
+  const token = request.headers.get('X-CSRF-Token');
+  if (expected !== null && token !== null) {
+    if (request.headers.has('authorization')) return null;
+    const authorization = await prepareExpectedReader(request, sessionEnv, {
+      expectedReader: expected,
+      expectedCredential: token,
+    });
+    return authorization ? { authorization, subject: expected } : null;
+  }
   if (await prepareSession(request, sessionEnv)) return null;
   const authorization = viewerCredential(request);
   if (!authorization) return null;
   // Snapshot the association consumed by this native call, before IO or optional enrichment.
   // Explicit bearer authority is still supported, but does not identify a browser session.
   const subject = request.headers.has('authorization') ? null : sessionSubject(request) || null;
-  const expected = request.headers.get('X-Receipt-Buyer');
   if (expected !== null && (!subject || subject !== expected)) return null;
   return { authorization, subject };
 }
 
-function failure(status: number): Exclude<BuyerEntitlementsPage, { kind: 'ready' }> {
+function failure(status: number, headers?: HeadersInit): Exclude<BuyerEntitlementsPage, { kind: 'ready' }> {
   if (status === 401 || status === 403 || status === 404) return { kind: 'denied' };
   if (status === 400 || status === 409) return { kind: 'cursor-error' };
-  if (status === 202) return { kind: 'preparing' };
+  if (status === 202 && !new Headers(headers).has('retry-after')) return { kind: 'preparing' };
   return { kind: 'unavailable' };
 }
 
@@ -74,7 +84,7 @@ export async function loadBuyerEntitlementsCurrent(
       headers: { authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
-    if (result.error || result.status !== 200 || !result.data) return finish(failure(result.status));
+    if (result.error || result.status !== 200 || !result.data) return finish(failure(result.status, result.headers));
     const page = result.data;
     if (
       !Array.isArray(page.entitlements) ||
@@ -111,7 +121,7 @@ export async function loadBuyerEntitlementCurrent(
       headers: { authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
-    if (result.error || result.status !== 200 || !result.data) return finish(failure(result.status));
+    if (result.error || result.status !== 200 || !result.data) return finish(failure(result.status, result.headers));
     const row = result.data.entitlement;
     if (row.id !== id || !validRecord(row)) return finish({ kind: 'unavailable' });
     if (input.receiptBuyer !== undefined) return finish({ kind: 'ready', data: row });

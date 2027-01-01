@@ -10,7 +10,7 @@ export const statusPath = `/orders/${id}/status`;
 export const accessPath = `/v1/entitlements/${entitlementId}`;
 
 /** One synthetic receipt. Only a fresh detail read can disclose the existing edition access record. */
-export async function simulateReceiptReads(outcome: 'pending' | 'paid') {
+export async function simulateReceiptReads(outcome: 'pending' | 'paid', preparing = false) {
   const release = await preparePurchasedReader();
   const releaseRequests = prepareStoryServerRequests();
   const previous = window.fetch;
@@ -37,6 +37,10 @@ export async function simulateReceiptReads(outcome: 'pending' | 'paid') {
     if (pathname === accessPath) {
       if (!confirmed) return new Response(null, { status: 404 });
       await access.promise;
+      if (preparing) {
+        preparing = false;
+        return new Response(null, { status: 202 });
+      }
       return previous(input, init);
     }
     const response = await previous(input, init);
