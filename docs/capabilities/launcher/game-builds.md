@@ -5,6 +5,7 @@ Build one directory for the selected system and architecture. Put `play` (Linux)
 `saves` tree for players. Choose content you may redistribute. Use a separate immutable
 release for each independently installable edition, language set or optional expansion.
 A public ZIP cannot enforce private purchase rights.
+To select optional directories at build time, see [language editions and expansions](game-editions.md).
 
 Run from the project root. Choose output files outside the source directory.
 
