@@ -35,6 +35,35 @@ A reader can save a book privately, record progress and remove it from a curated
 without losing progress or disclosing status to visitors. Offer these choices on the work.
 Library owns ongoing management. Home needs no extra controls.
 
+## Finish after the last decision
+
+Ask what new information, choice or permission each step supplies. Once someone has made
+the last decision, **complete the ordinary task without another action from them**.
+Apply this through the [same operation](../architecture/agent-native.md#design-a-complete-operation)
+for people and agents. A reader who searches for a chapter wants the matches. Preparing the
+index, following an empty intermediate window and checking when results are ready belong
+to the search. Choosing to read another page of results belongs to the reader.
+
+- Carry the known target, context and return position. Resolve an unambiguous choice only
+  with complete evidence. A single visible match on the first page may have a namesake
+  on the next. Keep inferred choices easy to correct.
+- Preserve work within the agreed storage and privacy scope. Resume compatible work in
+  context. Leave live edits intact. A local copy grants no permission to upload, publish,
+  share or overwrite a competing version.
+- After a change, update the affected view. Distinguish a confirmed action from the latest
+  state. If only the read failed, retry the read. Reconcile an unknown outcome with its
+  owner before offering another write. Never replay a consequential action on a timer.
+- Follow progress using events or [bounded reads](../architecture/scale.md#bounded-operations).
+  Respect retry delays, coalesce work and provide a stop for long waits. Pause observation
+  when hidden or offline. Retire stale results on a change of actor, access, inputs or target.
+  A stopped observer cannot cancel work already accepted by a service.
+
+Keep routine housekeeping off the screen, including panels, instructional text and success
+notices. Show a meaningful result, quiet progress for a wait, or the specific problem and
+next safe action when blocked. Ask when the answer changes the outcome, including an
+ambiguous match, a new disclosure, material cost, destructive change or conflict.
+Preserve deliberate commands such as publishing a review or saving a named bookmark.
+
 ## Decide what the user needs to choose
 
 Carry the selected work, account, application or record through action, confirmation and

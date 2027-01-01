@@ -36,6 +36,13 @@ and primary action priority. Separate reading from management. Carry the target 
 to the result. Keep guest actions consistent with member actions and request sign-in on use. Follow shared
 changes to another real caller. Open the changed page cold and look for anything that still needs explanation.
 
+[Stop at the last decision](README.md#finish-after-the-last-decision) and observe what happens
+without another click, reload or copied value. Does the requested result arrive and survive
+return? Trace any pause through the owner and other callers, including keyboard and agent
+paths. Try a delayed response, a changed target or an interrupted operation. Check for stale
+results, lost edits, repeated writes and unnecessary reads. A fallback button alone tells
+you little about whether anyone needs to press it.
+
 Review the effect of a control in its caller. For a field, compare its initial label, the changed value and
 what the form submits or the route restores. For a command, check its target and what changes immediately.
 Dismiss it with the keyboard, follow focus and check that cancelling leaves the original state intact.
