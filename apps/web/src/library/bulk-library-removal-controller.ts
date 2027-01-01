@@ -11,6 +11,7 @@ import {
   outcomesForBulkLibraryRemovalTargets,
   readCapturedBulkLibraryRemoval,
   sendCapturedBulkLibraryRemovalConfirmation,
+  type RemovalConflict,
   type BulkLibraryRemovalManifest,
   type BulkLibraryRemovalOperation,
   type BulkLibraryRemovalTargetOutcome,
@@ -36,6 +37,7 @@ export type BulkLibraryRemovalReview = Readonly<{
   outcomes: readonly BulkLibraryRemovalTargetOutcome[];
   phase: BulkLibraryRemovalPhase;
   readError?: boolean;
+  conflict?: RemovalConflict;
 }>;
 
 export type BulkLibraryRemovalControllerOptions = Readonly<{
@@ -218,8 +220,8 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     try {
       const operation = await manifest.sender.preview(manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
-      if (!operation) {
-        updateReview({ ...review, phase: 'stale' });
+      if (!operation || 'changedIds' in operation) {
+        updateReview({ ...review, phase: 'stale', ...(operation ? { conflict: operation } : {}) });
         return;
       }
       updateReview({
@@ -247,8 +249,8 @@ export function useBulkLibraryRemoval(options: BulkLibraryRemovalControllerOptio
     try {
       const operation = await review.manifest.sender.preview(review.manifest.preview);
       if (!reviewCurrent(review, true) || !writeCurrent()) return;
-      if (!operation) {
-        updateReview({ ...review, phase: 'stale' });
+      if (!operation || 'changedIds' in operation) {
+        updateReview({ ...review, phase: 'stale', ...(operation ? { conflict: operation } : {}) });
         return;
       }
       updateReview({

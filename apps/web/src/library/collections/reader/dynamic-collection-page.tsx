@@ -419,6 +419,7 @@ function DynamicCollectionPageLifetime({
               page={current}
               context={{ origin: collectionPublicOrigin(), locale }}
               sessionViewer={viewerId}
+              firstPageHref={firstPageHref}
               laterPage={laterPage}
             />
           </NativeDisclosure>

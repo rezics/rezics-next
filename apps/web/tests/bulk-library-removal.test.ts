@@ -6,6 +6,7 @@ import {
   landedBulkLibraryRemovalEntries,
   outcomesForBulkLibraryRemovalTargets,
   readCapturedBulkLibraryRemoval,
+  removalConflictDetails,
   sendCapturedBulkLibraryRemovalConfirmation,
   type BulkLibraryRemovalCandidate,
   type BulkLibraryRemovalConfirmCall,
@@ -203,4 +204,22 @@ test('lands only authentic removal outcomes and keeps conflicts for changed or r
       outcomes,
     ).map(({ subjectId }) => subjectId),
   ).toEqual([id(1), id(4)]);
+});
+
+test('stale removal identifies changed, recreated and unavailable selections without treating failed reads as missing', async () => {
+  const entries = Array.from({ length: 20 }, (_, index) => entry(index));
+  const captured = captureBulkLibraryRemovalPreview(entries);
+  if (!captured.ok) throw new Error('capture failed');
+  const manifest = createBulkLibraryRemovalManifest(captured, {});
+  const calls: string[] = [];
+  const result = await removalConflictDetails(manifest.preview, async (subjectId) => {
+    calls.push(subjectId);
+    if (subjectId === id(1)) return entry(1, 2);
+    if (subjectId === id(2)) return entry(2, 1, 'replacement');
+    if (subjectId === id(3)) return null;
+    if (subjectId === id(4)) throw new Error('read failed');
+    return entries.find((row) => row.subjectId === subjectId);
+  });
+  expect(calls).toHaveLength(8);
+  expect(result).toEqual({ sampled: 8, changedIds: [id(1), id(2), id(3)] });
 });

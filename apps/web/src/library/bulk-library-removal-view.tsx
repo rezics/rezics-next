@@ -100,6 +100,9 @@ function BulkLibraryRemovalReview({
     });
     return () => cancelAnimationFrame(frame);
   }, [review.manifest]);
+  const changed = review.targets.flatMap((target, index) =>
+    review.conflict?.changedIds.includes(target.subjectId) ? [{ ...target, number: index + 1 }] : [],
+  );
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
@@ -133,6 +136,18 @@ function BulkLibraryRemovalReview({
       {review.phase === 'stale' ? (
         <div role="alert" className="space-y-2">
           <p>{m.library_bulk_entry_remove_review_required()}</p>
+          {review.conflict && changed.length ? (
+            <SelectionReviewList
+              items={changed}
+              peers={review.targets.filter((target) => !review.conflict?.changedIds.includes(target.subjectId))}
+              labelledBy={m.library_bulk_entry_remove_changed_sample({ count: review.conflict.sampled })}
+              summary={
+                <p className="font-medium">
+                  {m.library_bulk_entry_remove_changed_sample({ count: review.conflict.sampled })}
+                </p>
+              }
+            />
+          ) : null}
           <Button className="ui-control" variant="outline" onClick={() => window.location.reload()}>
             {m.library_archive_entry_results_refresh()}
           </Button>
