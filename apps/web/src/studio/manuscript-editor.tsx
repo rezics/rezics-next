@@ -47,7 +47,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DocumentBody } from '../document-body';
 import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
-import { useAuthoringSelection } from './workbench-region';
+import { useAuthoringSelection, visibleWorkbenchTarget } from './workbench-region';
 import { OpeningReaderLink, OpeningReviewContent, openingDecision } from './manuscript-editor-opening';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
@@ -273,9 +273,22 @@ function Editor({
   const id = useId();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
-  const progress = useManuscriptProgress(visit, binding, state);
+  const writing = useRef<HTMLDivElement>(null);
+  const progress = useManuscriptProgress(
+    visit,
+    binding,
+    state,
+    () =>
+      !hit &&
+      !revisionPass &&
+      !(selection.kind === 'chapter' && selection.placement?.sourceJump) &&
+      !state.acknowledged &&
+      !dirty &&
+      !error &&
+      phase === 'editing' &&
+      visibleWorkbenchTarget(writing.current),
+  );
   const passage = useRef<PassageEditReader>(null);
-  const [positionMissing, setPositionMissing] = useState(false);
   const [missed, setMissed] = useState(false);
   const [kept, setKept] = useState(false);
   const [chapterDecision, setChapterDecision] = useState<ChapterDecision>();
@@ -319,11 +332,11 @@ function Editor({
     if (creation.pending.id && saved.subjectIds.includes(creation.pending.id)) creation.dismiss();
     else setPanel('properties');
   }, [creation?.pending, saved]);
-  const { restoreRef } = progress.editPosition;
+  const { restoreRef, attach } = progress.editPosition;
   const pass = useDraftReview(revisionPass, locale, visit, state, restoreRef);
   const revealedPassage = useRef<DraftHit | undefined>(undefined);
   const restorePosition = useMemo(() => {
-    if (!hit) return restoreRef;
+    if (!hit) return attach;
     // The editor attaches its imperative handle once before the editable view exists,
     // then again with the mounted view. Only the current, untouched head can take focus.
     return (restore: typeof restoreRef.current) => {
@@ -352,9 +365,8 @@ function Editor({
         restoreRef.current = null;
       };
     };
-  }, [restoreRef, hit, saved, visit]);
+  }, [restoreRef, attach, hit, saved, visit]);
   const [preview, setPreview] = useState(false);
-  const writing = useRef<HTMLDivElement>(null);
   const caret = useAuthoringSelection(writing, id);
   const restore = useRef(false);
   const previewPanel = useRef<HTMLDivElement>(null);
@@ -876,12 +888,6 @@ function Editor({
     void visit.save();
   };
   const file: MenuEntry[] = [];
-  if (!stale && !busy && !dirty && !state.acknowledged && progress.editPosition.hasPosition)
-    file.push({
-      type: 'item',
-      label: m.studio_workspace_resume_editing({}, options),
-      onSelect: () => setPositionMissing(!progress.editPosition.resume()),
-    });
   if (startNext && !placementDirty && visit.canStartNextChapter(state))
     file.push({
       type: 'item',
@@ -1420,11 +1426,6 @@ function Editor({
                 {missed && !dirty && !state.acknowledged && (
                   <p role="status" className="studio-help">
                     {findCopy[locale].moved}
-                  </p>
-                )}
-                {positionMissing && !previewing && !dirty && (
-                  <p role="status" className="studio-help">
-                    {m.studio_workspace_edit_position_unavailable({}, options)}
                   </p>
                 )}
                 {placement?.translation && saved && !alreadyPinned && !previewing && !dirty && (

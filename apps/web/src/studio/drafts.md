@@ -231,10 +231,10 @@ implementation stays in Content and Studio remains the receiving owner.
 Shared Studio puts the document first; Shell owns its sidebar and phone drawer.
 [Editing language](workspace-language.md) owns localized feedback and evidence.
 
-After admitting the current private draft, Studio offers **Resume editing here**. It retains one stable block ID
+On opening a private draft, Studio returns to the last edited block when it still exists. It retains one stable block ID
 and block-relative caret offset per signed-in account and Post on this device. Only manuscript-editing transactions
-record positions. Resume locates the block in the current editor, clamps the caret to the block if it has shortened,
-and reports if the block is unavailable. A selection-only transaction preserves the manuscript and its undo history.
+record positions. A shorter block takes the caret at its end. An explicit passage or intervening input takes
+priority. A missing or ambiguous block leaves the opening focus alone. A selection-only transaction preserves the manuscript and its undo history.
 
 In Outline and statistics, the writer can set or remove a device-local target of 1 to 1,000,000 words for the
 current private draft. The editor's existing locale-aware count drives progress. The preference belongs to the

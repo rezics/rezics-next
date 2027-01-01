@@ -26,6 +26,7 @@ export function useManuscriptProgress(
   visit: ManuscriptEditorVisit,
   binding: ManuscriptBinding,
   state: ReturnType<ManuscriptEditorVisit['snapshot']>,
+  canResume: () => boolean,
 ) {
   const { viewer, locale } = binding;
   const body = state.working.body;
@@ -52,7 +53,7 @@ export function useManuscriptProgress(
   const catalogueId = target?.catalogueId;
   const documentId = target?.documentId;
   const identity = catalogueId && documentId ? { ...viewer, catalogueId, documentId } : null;
-  const editPosition = useDraftEditPosition(identity, visit.isCurrent);
+  const editPosition = useDraftEditPosition(identity, visit.isCurrent, canResume);
   const wordTarget = useDraftWordTarget(identity, visit.isCurrent);
   const pending = useRef<{ visit: ManuscriptEditorVisit; position: EditorEditPosition } | null>(null);
 

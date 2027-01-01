@@ -137,7 +137,8 @@ the draft.
 
 On **Overview**, choose **Resume draft** beside the last manuscript you opened on this device.
 Studio loads the latest saved text. On a fresh device, you may see a recent chapter from one Book
-instead. **Resume editing here** takes you to your previous edit when the block still exists.
+instead. Studio restores the last edited block automatically unless you targeted a specific passage, started
+interacting or the block is missing.
 In **Outline and statistics**, set a word target for this saved document on this device. Studio keeps
 the position and target separately for each document and account. These preferences cannot restore
 unsaved text. If storage is unavailable, open the Book from **Works**.

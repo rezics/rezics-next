@@ -501,7 +501,6 @@ test('an authorized draft locates a heading issue and reopens with its last edit
     await act(async () => button(first.host, finding).click());
     const view = editorView(first.host);
     expect(view.state.selection.$head.parent.attrs.id).toBe('jump');
-    expect(queryByRole(first.host, 'button', { name: m.studio_workspace_resume_editing() })).toBeNull();
 
     const target = getByRole(first.host, 'textbox', { name: m.studio_word_target_label() });
     await act(async () => {
@@ -522,11 +521,8 @@ test('an authorized draft locates a heading issue and reopens with its last edit
   const saved = fixture.current()!;
   const reopened = await mount(saved);
   try {
-    await waitFor(() => expect(button(reopened.host, m.studio_workspace_resume_editing())).toBeTruthy());
+    await waitFor(() => expect(editorView(reopened.host).state.selection.$head.parent.attrs.id).toBe('last'));
     const view = editorView(reopened.host);
-    expect(view.state.selection.$head.parent.attrs.id).not.toBe('last');
-    await act(async () => button(reopened.host, m.studio_workspace_resume_editing()).click());
-    expect(view.state.selection.$head.parent.attrs.id).toBe('last');
     expect(view.state.selection.$head.parentOffset).toBe('Alpha beta revised'.length);
     await act(async () => button(reopened.host, m.editor_workbench_outline()).click());
     expect(getByRole(reopened.host, 'progressbar').getAttribute('aria-valuetext')).toBe('6 of 7 words');

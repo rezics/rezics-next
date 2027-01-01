@@ -1,5 +1,5 @@
 import { choiceBlock } from '@rezics/narrata';
-import { fromMarkdown, normalizeDocument, withDocumentIds } from '@rezics/document';
+import { fromMarkdown, normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
 
 export function crossingScene(revised = false) {
   const body = fromMarkdown(
@@ -57,7 +57,14 @@ export function scenesInProgress(choice: boolean) {
       'This time, she let the last boat go without her.',
     ].join('\n\n'),
   );
-  const content = [...body.doc.content!];
+  // Opening this same saved revision again must keep its block identities and digest.
+  let block = 0;
+  const stable = (node: DocumentNode): DocumentNode => ({
+    ...node,
+    ...(node.attrs?.id ? { attrs: { ...node.attrs, id: 'northbound-' + ++block } } : {}),
+    ...(node.content ? { content: node.content.map(stable) } : {}),
+  });
+  const content = body.doc.content!.map(stable);
   const dusk = content[6]!;
   content[6] = {
     ...dusk,

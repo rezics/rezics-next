@@ -152,8 +152,8 @@ finds published openings with newer private edits. Check the outline release sep
 
 ## Pick up where you left off
 
-In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
-then **Resume editing here** to return to the passage you edited. If the outline changed,
+In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**
+to return to your last edit when that passage is still present. If the outline changed,
 reselect the placement in the table of contents before replacing it. Inside **Chapter
 drafts**, filter titles on this page or choose **Find in drafts** for saved text across pages.
 
