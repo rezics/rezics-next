@@ -12,7 +12,6 @@ const version = t.String({ minLength: 1, maxLength: 128, pattern: printable });
 export const LAUNCHER_PAGE_SIZE = 25;
 export const LAUNCHER_REQUIRED_RELEASE_LIMIT = 16;
 export const LAUNCHER_TITLE_KEY_BYTES = 1024;
-export const LAUNCHER_ARTIFACT_MAX_BYTES = 2 * 1024 ** 3;
 export const PACKAGE_ID_PATTERN = `^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-]{0,95}${end}`;
 export const RELEASE_ID_PATTERN = `^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}${end}`;
 export const packageId = t.String({ pattern: PACKAGE_ID_PATTERN, maxLength: 160 });
@@ -51,7 +50,7 @@ const compatibility = t.Union([
 ]);
 
 const artifactIdentityFields = {
-  size: t.Integer({ minimum: 1, maximum: LAUNCHER_ARTIFACT_MAX_BYTES }),
+  size: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
   sha256: t.String({ pattern: `^[a-f0-9]{64}${end}` }),
 };
 const artifactFields = {
@@ -236,7 +235,7 @@ export function launcherRouteSchemas() {
       {
         ...releaseFields,
         compatibility,
-        artifact: t.Object(downloadFields, closed),
+        artifact: t.Object({ ...downloadFields, size: t.Integer({ minimum: 1, maximum: 2 * 1024 ** 3 }) }, closed),
         requires: t.Array(releaseReference, { maxItems: LAUNCHER_REQUIRED_RELEASE_LIMIT }),
       },
       closed,

@@ -42,6 +42,7 @@ export const ResumeFromTasks: Story = {
   beforeEach: withDesktop('mod-profiles', () => ({
     readTasks: async () => ({
       revision: 1,
+      gameDownloadsRevision: 0,
       persistent: true,
       tasks: [
         { id: 'verify', kind: 'mod-verify', instanceId: 'game-harbor', state: 'cancelled', updatedAt: 1778217120000 },

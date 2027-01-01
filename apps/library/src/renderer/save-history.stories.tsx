@@ -40,6 +40,7 @@ function interrupted(): Partial<DesktopApi> {
   ];
   const hub: TaskSnapshot = {
     revision: 1,
+    gameDownloadsRevision: 0,
     persistent: true,
     tasks: [
       { id: 'original', instanceId, kind: 'restore', state: 'interrupted', updatedAt: Date.UTC(2026, 4, 15, 13) },

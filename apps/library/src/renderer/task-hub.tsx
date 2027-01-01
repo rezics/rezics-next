@@ -1,3 +1,4 @@
+import { formatSize } from './file-size';
 import type { Instance } from '@rezics/launcher-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -16,6 +17,7 @@ import {
   type TaskState,
 } from '../shared/task-hub';
 import { Failure, Pending, useAction } from './actions';
+import { GameDownloads, type GameDownloadApi, restoreTaskFocus, useGameDownloads } from './game-downloads';
 
 const states: Record<TaskState, string> = {
   queued: 'Queued',
@@ -27,6 +29,15 @@ const states: Record<TaskState, string> = {
   failed: 'Failed',
   interrupted: 'Interrupted',
 };
+
+function taskState({ kind, state, livePhase }: LocalTask) {
+  if (kind === 'game-install' || kind === 'game-repair') {
+    if (state === 'running' && livePhase) return livePhase === 'verifying' ? 'Verifying' : 'Downloading';
+    if (state === 'cancelling') return 'Pausing';
+    if (state === 'cancelled') return 'Stopped';
+  }
+  return states[state];
+}
 
 function notify(title: string, open: () => void) {
   const id: string = toast.add({
@@ -56,7 +67,7 @@ export function useTaskHub(api: TaskApi, open: () => void) {
       received = true;
       setSnapshot((current) => (current && current.revision > next.revision ? current : next));
       setError(undefined);
-      if (finished) notify(taskNames[finished.kind] + ' · ' + states[finished.state], open);
+      if (finished) notify(taskNames[finished.kind] + ' · ' + taskState(finished), open);
     }
     const stop = api.onTasksChanged(receive);
     const notices = new Map<string, string>();
@@ -122,6 +133,9 @@ function TaskRow({
   const save = task.kind === 'backup' || task.kind === 'restore';
   const online = task.kind === 'sync' || task.kind === 'upload' || task.kind === 'download';
   const catalogue = task.kind === 'game-install';
+  const game = catalogue || task.kind === 'game-repair';
+  const stopLabel = game ? (catalogue ? 'Pause download' : 'Pause repair') : 'Cancel';
+  const target = task.liveTitle ?? instance?.name;
   const profiles =
     task.kind === 'mod-setup' ||
     task.kind === 'mod-verify' ||
@@ -131,16 +145,21 @@ function TaskRow({
   const date = new Date(task.updatedAt);
   const review = !active && task.state !== 'completed';
   const progress = task.progress;
-  const bytes = task.kind === 'mod-install' || task.kind === 'game-install' || task.kind === 'package';
+  const bytes = task.kind === 'mod-install' || task.kind === 'package';
 
   return (
     <li className="grid min-w-0 gap-2 rounded-md border bg-card p-3">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <strong className="text-sm wrap-anywhere">
           {taskNames[task.kind]}
-          {instance && ' · ' + instance.name}
+          {target && (
+            <>
+              {' '}
+              · <bdi>{target}</bdi>
+            </>
+          )}
         </strong>
-        <Badge variant={task.state === 'failed' ? 'destructive' : 'secondary'}>{states[task.state]}</Badge>
+        <Badge variant={task.state === 'failed' ? 'destructive' : 'secondary'}>{taskState(task)}</Badge>
         {!active && (
           <time className="text-xs text-muted-foreground" dateTime={date.toISOString()}>
             {date.toLocaleString()}
@@ -148,9 +167,11 @@ function TaskRow({
         )}
       </div>
       {active && progress && (
-        <Progress value={progress.completed} max={progress.total} aria-label={taskNames[task.kind]}>
+        <Progress value={progress.completed} max={progress.total} aria-label={task.liveTitle ?? taskNames[task.kind]}>
           <span className="text-xs tabular-nums">
-            {progress.completed.toLocaleString()} of {progress.total.toLocaleString()}
+            {game
+              ? formatSize(progress.completed) + ' of ' + formatSize(progress.total)
+              : progress.completed.toLocaleString() + ' of ' + progress.total.toLocaleString()}
             {bytes && ' bytes'}
             {profiles && ' files'}
           </span>
@@ -159,15 +180,17 @@ function TaskRow({
       {review && (
         <p className="muted">
           {task.state === 'interrupted' && 'REZICS Library closed before recording the result. '}
-          {online || catalogue
-            ? 'Review the current online state before trying again.'
-            : save
-              ? task.kind === 'restore' && task.state === 'interrupted'
-                ? 'Preview a backup to compare it with current saves. A “Before restore” backup alone does not prove the restore finished.'
-                : 'Check save history before trying again.'
-              : task.kind === 'game-repair'
-                ? 'Repair verifies the installed release and may download files.'
-                : 'Review the current installation before trying again.'}
+          {catalogue
+            ? 'If any files were saved, resume from Paused game downloads. Otherwise, review the release again.'
+            : online
+              ? 'Review the current online state before trying again.'
+              : save
+                ? task.kind === 'restore' && task.state === 'interrupted'
+                  ? 'Preview a backup to compare it with current saves. A “Before restore” backup alone does not prove the restore finished.'
+                  : 'Check save history before trying again.'
+                : task.kind === 'game-repair'
+                  ? 'Repair verifies the installed release and may download files.'
+                  : 'Review the current installation before trying again.'}
         </p>
       )}
       <div className="actions">
@@ -175,14 +198,20 @@ function TaskRow({
           <Button
             size="sm"
             variant="outline"
+            aria-label={game && target ? stopLabel + ' for ' + target : undefined}
             disabled={action.pending}
             onClick={() =>
               void action.run(async () => {
-                if (!(await api.cancelTask(task.id))) throw new Error('This task can no longer be cancelled.');
+                if (!(await api.cancelTask(task.id))) {
+                  throw new Error(
+                    game ? 'This task can no longer be paused.' : 'This task can no longer be cancelled.',
+                  );
+                }
+                if (game) restoreTaskFocus();
               })
             }
           >
-            Cancel
+            {stopLabel}
           </Button>
         )}
         {instance && retryableRepair(task, tasks) && (
@@ -210,10 +239,15 @@ function TaskRow({
             Extensions
           </Button>
         )}
-        {(online || catalogue) &&
-          ((catalogue ? openCatalogue : openOnline) ? (
-            <Button size="sm" variant="outline" onClick={catalogue ? openCatalogue : openOnline}>
-              {catalogue ? 'Open-source games' : 'REZICS online'}
+        {catalogue && openCatalogue && !active && (
+          <Button size="sm" variant="outline" onClick={openCatalogue}>
+            Open-source games
+          </Button>
+        )}
+        {online &&
+          (openOnline ? (
+            <Button size="sm" variant="outline" onClick={openOnline}>
+              REZICS online
             </Button>
           ) : (
             <span className="muted">Sign in to review online activity.</span>
@@ -239,12 +273,13 @@ export function TaskHubPanel({
   hasPreparations,
   ...destinations
 }: Destinations & {
-  api: TaskHubApi & CollectionApi;
+  api: TaskHubApi & CollectionApi & GameDownloadApi;
   hub: ReturnType<typeof useTaskHub>;
   hasPreparations: boolean;
 }) {
   const tasks = hub.snapshot?.tasks ?? [];
   const running = tasks.filter(activeTask);
+  const downloads = useGameDownloads(destinations.api, hub.snapshot);
   const recent = tasks.filter((task) => !activeTask(task));
   function group(label: string, entries: LocalTask[]) {
     if (!entries.length) return null;
@@ -267,11 +302,12 @@ export function TaskHubPanel({
         <Failure error="Could not save task history. New activity is available only until REZICS Library closes." />
       )}
       {group('In progress', running)}
+      <GameDownloads api={destinations.api} downloads={downloads} openGame={destinations.openGame} />
       <ManualModJobs
         api={destinations.api}
         games={destinations.instances}
         openGame={destinations.openGame}
-        empty={!!hub.snapshot && !tasks.length && !hasPreparations}
+        empty={downloads.empty && !!hub.snapshot && !tasks.length && !hasPreparations}
       />
       {group('Recent tasks', recent)}
     </div>

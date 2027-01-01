@@ -191909,7 +191909,7 @@
                             "type": "string"
                           },
                           "size": {
-                            "maximum": 2147483648,
+                            "maximum": 9007199254740991,
                             "minimum": 1,
                             "type": "integer"
                           }
@@ -192799,7 +192799,7 @@
                                       "type": "string"
                                     },
                                     "size": {
-                                      "maximum": 2147483648,
+                                      "maximum": 9007199254740991,
                                       "minimum": 1,
                                       "type": "integer"
                                     },
@@ -193477,7 +193477,7 @@
                                   "type": "string"
                                 },
                                 "size": {
-                                  "maximum": 2147483648,
+                                  "maximum": 9007199254740991,
                                   "minimum": 1,
                                   "type": "integer"
                                 },
@@ -193777,7 +193777,7 @@
                                 "type": "string"
                               },
                               "size": {
-                                "maximum": 2147483648,
+                                "maximum": 9007199254740991,
                                 "minimum": 1,
                                 "type": "integer"
                               },
@@ -194418,7 +194418,7 @@
                                 "type": "string"
                               },
                               "size": {
-                                "maximum": 2147483648,
+                                "maximum": 9007199254740991,
                                 "minimum": 1,
                                 "type": "integer"
                               },
@@ -196009,7 +196009,7 @@
                                 "type": "string"
                               },
                               "size": {
-                                "maximum": 2147483648,
+                                "maximum": 9007199254740991,
                                 "minimum": 1,
                                 "type": "integer"
                               },

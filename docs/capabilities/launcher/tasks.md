@@ -20,11 +20,11 @@ and any pending online changes alone. The existing `downloads` extension slot re
 - [Minecraft preparation](minecraft.md) keeps its own per-instance queue, phase counts, cancellation and
   recovery journal. Open the game from its entry to inspect the current installation, retry a repair or
   review a version change. The host checks whether a preparation already committed before offering recovery.
-- A reviewed [package or game download](distribution.md) reports bytes for the current transfer when known.
-  Open Task Hub directly from a confirmed review to let the installation continue in the background.
-  Leaving the review for another destination still requests cancellation. The original review and Task Hub
-  cancel the same operation. Cancelling stops staging and waits for cleanup.
-  Return to the game, Extensions or Open-source games for a new review if an installation stops.
+- A reviewed [package or game download](distribution.md) reports progress when the file size is known.
+  For a native open-source game, choose **Continue in Task Hub** after confirming the installation.
+  The same attempt keeps running while you use Library. You can pause it from the review or Task Hub
+  until Library starts publishing the installation. Leaving the review for a different destination
+  requests a stop. Mods and extensions keep their existing cancellation and review steps.
 - **Retry repair** starts another verification of the installed open-source release. It can use the network
   to replace damaged files. Only the latest unsuccessful repair for that game is eligible. The host resolves
   the game and checks its installed receipt again.
@@ -38,6 +38,28 @@ and any pending online changes alone. The existing `downloads` extension slot re
   change or backup before another transfer. Cancellation can stop a local request after a remote service
   has already accepted it. Reconcile with the remote state first.
 
+## Resume a game download
+
+Choose **Pause download** to stop a native game installation before publication. **Pause repair**
+stops an active repair. If Library saved useful data, it appears under **Paused game downloads**.
+An interrupted connection or a restart can leave saved data here too. A **Stopped** or **Interrupted**
+history entry alone does not mean any bytes were saved. If no file remains, review the release again.
+
+1. Find the game, version and platform. Check the package and release IDs to distinguish builds
+   with the same version. **Next page** reaches additional saved downloads. **Refresh** rechecks
+   files on this computer. Active transfers stay under **In progress**.
+2. Choose **Resume** to review that exact release online. Check the saved amount and space needed,
+   then choose **Resume download**. If the server cannot continue from the saved position, Library
+   starts the file again. If the full file is saved, choose **Verify and install**. Library checks
+   the complete file before installation and can download it again if verification fails.
+   **Resume repair** rechecks the installed game's receipt and repairs that installation.
+3. Choose **Discard** and confirm to remove just the saved download. This works offline and after
+   a release is withdrawn. Installed games and saves stay in place. **Dismiss** only clears history.
+
+For a game opened from Web, pausing in the original dialog refreshes that release review. Resuming
+later from Task Hub starts a new catalogue review. The saved download grants no permission to install
+and contains no Web ticket. Reviewing online in offline mode leaves Library in offline mode.
+
 ## Host lifetime and data
 
 Electron Main admits up to 24 outstanding tasks including two running operations. Waiting work starts in
@@ -47,7 +69,8 @@ window leaves the host running. Reloading a window detaches its subscriptions. O
 renderer review or an account session can stop when that authority ends.
 
 The profile's `tasks.sqlite` stores generated task IDs, operation kinds, optional local instance IDs,
-states, update times and numeric progress. History keeps the latest 50 outcomes, excluding successful
+states, update times and numeric progress. The active game's download title is shown only during the
+transfer. Saved download records are separate from task history. History keeps the latest 50 outcomes, excluding successful
 Thunderstore checks. Package titles, paths, user labels, payloads, credentials and raw exceptions stay
 out of the journal and task notifications. An unavailable journal shows a warning and allows local work with in-memory history.
 On opening a profile, unfinished records become **Interrupted**. This records an unknown outcome. No

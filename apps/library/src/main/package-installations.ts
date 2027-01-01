@@ -44,7 +44,7 @@ export function createPackageInstallations(
           },
           report(value) {
             if (signal.aborted) return;
-            if ('bytes' in value) progress(value.bytes, value.totalBytes);
+            if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase);
             publish?.(attemptId, value);
           },
         });

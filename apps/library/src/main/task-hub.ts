@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { PackageInstallControl } from '@rezics/launcher-contract';
 import {
   activeTask,
   retryableRepair,
@@ -11,9 +12,10 @@ import {
 } from '../shared/task-hub';
 
 type Request = { kind: TaskKind; instanceId?: string | undefined; signal?: AbortSignal | undefined };
+type RepairGame<T> = (instanceId: string, control: PackageInstallControl) => Promise<T>;
 type TaskControl = {
   signal: AbortSignal;
-  progress(completed: number, total: number): void;
+  progress(completed: number, total: number, liveTitle?: string, phase?: LocalTask['livePhase']): void;
   commit(): void;
 };
 type Pending = {
@@ -38,6 +40,7 @@ export class TaskHub {
   private db?: DatabaseSync;
   private persistent = true;
   private revision = 0;
+  private gameDownloadsRevision = 0;
   private closing = false;
   private readonly pending = new Map<string, Pending>();
   private readonly listeners = new Set<(snapshot: TaskSnapshot, finished?: LocalTask) => void>();
@@ -99,6 +102,7 @@ export class TaskHub {
   snapshot(): TaskSnapshot {
     return {
       revision: this.revision,
+      gameDownloadsRevision: this.gameDownloadsRevision,
       persistent: this.persistent,
       tasks: [...Array.from(this.pending.values(), ({ task }) => ({ ...task })), ...this.history],
     };
@@ -123,7 +127,12 @@ export class TaskHub {
   private record(task: LocalTask) {
     task.updatedAt = Date.now();
     const done = !activeTask(task);
-    if (done) this.pending.delete(task.id);
+    if (done) {
+      if (task.kind === 'game-install' || task.kind === 'game-repair') this.gameDownloadsRevision++;
+      delete task.liveTitle;
+      delete task.livePhase;
+      this.pending.delete(task.id);
+    }
     // Each picker, review and recheck can produce a read. Keep failures and interruptions
     // actionable without letting routine reads displace installations and backups.
     const keep = task.kind !== 'mod-verify' || task.state !== 'completed';
@@ -168,15 +177,38 @@ export class TaskHub {
     this.publish();
   }
 
-  retryRepair(id: string, repair: (instanceId: string, signal: AbortSignal, commit: () => void) => Promise<unknown>) {
+  gameDownloadsChanged() {
+    this.gameDownloadsRevision++;
+    this.publish();
+  }
+
+  installGame<T>(install: (control: PackageInstallControl) => Promise<T>, signal?: AbortSignal) {
+    return this.runGame({ kind: 'game-install', signal }, install);
+  }
+
+  repairGame<T>(instanceId: string, repair: RepairGame<T>, signal?: AbortSignal) {
+    return this.runGame({ kind: 'game-repair', instanceId, signal }, (control) => repair(instanceId, control));
+  }
+
+  private runGame<T>(request: Request, transfer: (control: PackageInstallControl) => Promise<T>) {
+    return this.run(request, ({ signal, commit, progress }) =>
+      transfer({
+        signal,
+        beginCommit: commit,
+        report(value) {
+          if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase);
+        },
+      }),
+    );
+  }
+
+  retryRepair(id: string, repair: RepairGame<unknown>) {
     const task = this.history.find((item) => item.id === id);
     const instanceId = task?.instanceId;
     if (!task || !instanceId || !retryableRepair(task, this.snapshot().tasks)) {
       throw new Error('Review the current operation before trying again.');
     }
-    return this.run({ kind: 'game-repair', instanceId }, async ({ signal, commit }) => {
-      await repair(instanceId, signal, commit);
-    });
+    return this.repairGame(instanceId, repair);
   }
 
   cancel(id: string) {
@@ -231,7 +263,7 @@ export class TaskHub {
       signal.throwIfAborted();
       const result = await work({
         signal,
-        progress: (completed, total) => {
+        progress: (completed, total, liveTitle, phase) => {
           if (
             task.state !== 'running' ||
             !Number.isSafeInteger(completed) ||
@@ -242,8 +274,15 @@ export class TaskHub {
           )
             return;
           task.progress = { completed, total };
+          const previousPhase = task.livePhase;
+          if ((task.kind === 'game-install' || task.kind === 'game-repair') && liveTitle && phase) {
+            // The first progress event means the host has claimed any saved download.
+            if (!previousPhase) this.gameDownloadsRevision++;
+            task.liveTitle = liveTitle;
+            task.livePhase = phase;
+          }
           const now = Date.now();
-          if (now - lastProgress >= 250) {
+          if (task.livePhase !== previousPhase || now - lastProgress >= 250) {
             lastProgress = now;
             this.record(task);
           }

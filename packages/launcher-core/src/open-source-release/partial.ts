@@ -1,0 +1,110 @@
+import { resumeArtifact, type ArtifactSource, type ResumableArtifactFile } from '@rezics/distribution/artifacts';
+import type { OpenSourceArtifact } from '@rezics/launcher-contract';
+import { constants } from 'node:fs';
+import { lstat, open, type FileHandle } from 'node:fs/promises';
+import { hashArtifactFile } from '../artifact.ts';
+import { isMissing } from '../storage.ts';
+
+export type TransferProgress = (phase: 'downloading' | 'verifying', bytes: number, sourceOrigin?: string) => void;
+
+export async function partialInfo(path: string) {
+  const info = await lstat(path, { bigint: true }).catch((error: unknown) => {
+    if (!isMissing(error)) throw error;
+    return undefined;
+  });
+  if (info && (!info.isFile() || info.nlink !== 1n)) throw new Error('The game download is linked or unavailable.');
+  return info;
+}
+
+type PartialInfo = Awaited<ReturnType<typeof partialInfo>>;
+
+// A source can answer a range request with the entire file. Keep matching bytes on disk
+// if that response breaks off before catching up with the retained prefix.
+class PartialGame implements ResumableArtifactFile {
+  private compare?: Buffer;
+  private origin?: string;
+  private lastReport = -Infinity;
+
+  constructor(
+    private readonly handle: FileHandle,
+    private readonly path: string,
+    private readonly artifact: OpenSourceArtifact,
+    public bytes: number,
+    private readonly signal?: AbortSignal,
+    private readonly report?: TransferProgress,
+  ) {}
+
+  async write(data: Uint8Array, position: number, source: ArtifactSource) {
+    if (position > this.bytes || data.byteLength > this.artifact.size - position)
+      throw new Error('Unexpected game download position.');
+    let offset = 0;
+    while (offset < data.byteLength && position < this.bytes) {
+      this.signal?.throwIfAborted();
+      const buffer = (this.compare ??= Buffer.allocUnsafe(64 * 1024));
+      const length = Math.min(this.bytes - position, data.byteLength - offset, buffer.length);
+      const { bytesRead } = await this.handle.read(buffer, 0, length, position);
+      if (!bytesRead) throw new Error('The saved game download changed.');
+      if (!buffer.subarray(0, bytesRead).equals(data.subarray(offset, offset + bytesRead))) {
+        await this.handle.truncate(position);
+        this.bytes = position;
+        break;
+      }
+      position += bytesRead;
+      offset += bytesRead;
+    }
+    while (offset < data.byteLength) {
+      this.signal?.throwIfAborted();
+      const { bytesWritten } = await this.handle.write(data, offset, data.byteLength - offset, this.bytes);
+      if (!bytesWritten) throw new Error('Unable to write the game download.');
+      offset += bytesWritten;
+      this.bytes += bytesWritten;
+    }
+    const now = performance.now();
+    if (this.report && (now - this.lastReport >= 125 || this.bytes === this.artifact.size)) {
+      this.lastReport = now;
+      this.origin = new URL(source.url).origin;
+      this.report('downloading', this.bytes, this.origin);
+    }
+  }
+
+  async verify() {
+    this.signal?.throwIfAborted();
+    this.report?.('verifying', this.bytes, this.origin);
+    await this.handle.sync();
+    return (await hashArtifactFile(this.path, this.artifact.size, 'sha256', this.signal)) === this.artifact.sha256;
+  }
+
+  async reset() {
+    await this.handle.truncate(0);
+    this.bytes = 0;
+    this.lastReport = -Infinity;
+  }
+}
+
+export async function downloadGame(
+  path: string,
+  previous: PartialInfo,
+  artifact: OpenSourceArtifact,
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+  report?: TransferProgress,
+) {
+  signal?.throwIfAborted();
+  const flags = constants.O_RDWR | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const handle = await open(path, previous ? flags : flags | constants.O_CREAT | constants.O_EXCL, 0o600);
+  try {
+    const info = await handle.stat({ bigint: true });
+    if (
+      !info.isFile() ||
+      info.nlink !== 1n ||
+      (previous && (previous.dev !== info.dev || previous.ino !== info.ino || previous.size !== info.size))
+    )
+      throw new Error('The saved game download changed.');
+    const file = new PartialGame(handle, path, artifact, Number(info.size), signal, report);
+    report?.('downloading', file.bytes);
+    await resumeArtifact(artifact, { fetcher, signal }, file);
+    signal?.throwIfAborted();
+  } finally {
+    await handle.close();
+  }
+}

@@ -46,12 +46,31 @@ referrer. Each HTTPS source may redirect within the same origin. A GitHub Releas
 The client follows up to five redirects. Only the original approved source is returned. The request
 never exposes a signed redirect URL in its result or errors.
 
-The shared deadline is five minutes. When several sources are available, a 30-second wait for a
+### Resumable files
+
+Use `resumeArtifact` for [native game builds](../../docs/capabilities/launcher/distribution.md#open-source-games).
+The caller owns an exclusive unpublished file and supplies its current length, positional writer,
+reset and whole-file verifier. The length must fit a positive safe integer byte count. A complete
+local candidate goes straight to verification. Requests for remaining bytes use identity encoding
+and a single [HTTP range](https://www.rfc-editor.org/rfc/rfc9110.html#section-14.2). The wait for
+a response or for more data expires after 30 seconds of inactivity. Progressing transfers have no
+overall deadline. Cancellation and local storage failures stop the transfer.
+
+A partial response must start at the requested byte and report the reviewed total. The next
+request can continue a shorter range. A full response starts at zero. An unsatisfied or invalid
+range allows a fresh request from zero. A second source may pick up a prefix from the first.
+All such bytes remain provisional until the full file matches the reviewed size and SHA-256.
+A digest mismatch discards those bytes. A mixed file gets one clean attempt from the finishing
+source before moving on. Never persist redirect destinations or use one origin's validators for another.
+
+### Bounded add-ons and memory buffers
+
+The shared deadline for `consumeArtifact` is five minutes. When several sources are available, a 30-second wait for a
 response or the next chunk lets the next source proceed. A failed request, invalid redirect, size
 mismatch or failed digest check discards the attempt. Each retry starts at byte zero.
 Cancellation or a local write failure stops the operation. All sources share one reviewed digest.
 `downloadVerifiedBytes` admits 32 MiB by default and a caller can set a memory budget up to 256 MiB.
-The [Launcher staging writer](../launcher-core/src/artifact.ts) uses `consumeArtifact` and hashes
+The [Launcher add-on writer](../launcher-core/src/artifact.ts) uses `consumeArtifact` and hashes
 the stream incrementally. Each callback must consume the whole file, verify its digest and reject
 content failures with `ArtifactVerificationError`. Keep unverified attempts out of the final destination.
 

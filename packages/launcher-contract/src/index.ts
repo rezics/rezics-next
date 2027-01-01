@@ -440,9 +440,21 @@ export type OpenSourceReleaseReview = {
   package: CatalogPackage;
   release: OpenSourceRelease;
   artifact: OpenSourceArtifact;
+  /** Local observations. Neither is part of the publisher's release revision. */
+  retainedBytes?: number;
+  space: PackageInstallSpace;
 };
 
 export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url' | 'mirrors'>;
+/** A local partial has no download location, activation ticket or authority to publish. */
+export type OpenSourceDownload = OpenSourceInstallation & {
+  key: string;
+  revision: string;
+  title: string;
+  artifact: OpenSourceArtifactIdentity;
+  bytes: number;
+  repairInstanceId?: string;
+};
 export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
   publisher: CatalogPackage['publisher'];
   artifact: OpenSourceArtifactIdentity;
@@ -473,12 +485,12 @@ export type PackageInstallControl = {
   report?: (progress: PackageInstallProgress) => void;
 };
 export type CatalogInstallReview = PackageInstallControl & { revision: string };
-export type ModInstallSpace =
+export type PackageInstallSpace =
   | { status: 'ready' | 'insufficient'; requiredBytes: string; availableBytes: string }
   | { status: 'unavailable' | 'different-volume' };
 export type CatalogInstallPreview = ReleaseRef & {
   instanceId?: string;
-  space?: ModInstallSpace;
+  space?: PackageInstallSpace;
   revision: string;
   changes: (ReleaseRef & {
     title: string;
@@ -505,7 +517,7 @@ export type ModrinthVersion = {
 };
 export type ModrinthInstallPreview = {
   revision: string;
-  space?: ModInstallSpace;
+  space?: PackageInstallSpace;
   release: ModrinthVersion;
   changes: (ModrinthVersion & {
     action: 'install' | 'replace' | 'enable' | 'reinstall';
@@ -831,6 +843,8 @@ export interface LauncherApi
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
+  listOpenSourceDownloads(cursor?: string): Promise<Page<OpenSourceDownload>>;
+  discardOpenSourceDownload(key: string, revision: string): Promise<void>;
   openOpenSourceCommit(review: ReleaseRef & { revision: string }): Promise<void>;
   installOpenSourceRelease(
     review: ReleaseRef & { revision: string },

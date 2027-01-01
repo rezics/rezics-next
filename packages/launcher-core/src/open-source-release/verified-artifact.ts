@@ -15,14 +15,14 @@ import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as v from 'valibot';
-import { downloadArtifact, hashArtifactFile, maxArtifactSize, publishedDownload } from '../artifact.ts';
+import { hashArtifactFile } from '../artifact.ts';
 import { CatalogRequestError, openSourceArtifactSchema, type Catalog } from '../catalog.ts';
 import { instanceFolder } from '../instance-files.ts';
 import { reportPackageInstall } from '../installed.ts';
 import { instanceView, type Instances, type StoredInstance } from '../instances.ts';
 import { fileInfo, isMissing, reclaimLocalTree } from '../storage.ts';
+import { verifiedGameFile } from './downloads.ts';
 
-const verifiedGameFile = 'verified-game';
 const repairFolder = '.open-source-repair';
 const releasePageSize = 25;
 const replacementReadConcurrency = 5;
@@ -41,7 +41,6 @@ function hostBuild<Artifact extends OpenSourceArtifactIdentity>(artifacts: Artif
 function buildForThisHost<Artifact extends OpenSourceArtifactIdentity>(artifacts: Artifact[]) {
   const match = hostBuild(artifacts);
   if (!match) throw new Error(`This release has no build for ${process.platform} ${process.arch}.`);
-  if (match.size > maxArtifactSize) throw new Error('The game exceeds the supported download size.');
   return match;
 }
 
@@ -148,7 +147,7 @@ export class OpenSourceGames {
       for (const release of releases) {
         if (!release || !('artifacts' in release)) continue;
         const build = hostBuild(release.artifacts);
-        if (!build || build.size > maxArtifactSize || build.sha256 === artifact.sha256) continue;
+        if (!build || build.sha256 === artifact.sha256) continue;
         items.push({
           id: release.id,
           version: release.version,
@@ -161,7 +160,7 @@ export class OpenSourceGames {
     return replacements;
   }
 
-  async review(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview> {
+  private async offer(ref: ReleaseRef, signal?: AbortSignal) {
     const [pkg, release] = await Promise.all([
       this.catalog.package(ref.packageId, signal),
       this.catalog.exact(ref, signal),
@@ -174,6 +173,11 @@ export class OpenSourceGames {
       .update(JSON.stringify({ package: pkg, release, artifact }))
       .digest('hex');
     return { package: pkg, release, artifact, revision };
+  }
+
+  async review(ref: ReleaseRef, signal?: AbortSignal): Promise<OpenSourceReleaseReview> {
+    const review = await this.offer(ref, signal);
+    return { ...review, ...(await this.instances.gameDownloads.preview(review)) };
   }
 
   async confirm(ref: ReleaseRef & { revision: string }, signal?: AbortSignal) {
@@ -239,28 +243,22 @@ export class OpenSourceGames {
       : await this.confirm(ref, signal);
     if (activation && expected) requireActivationReview(activation, review, expected);
     const { artifact, release, package: pkg } = review;
-    const onTransfer = (phase: 'downloading' | 'verifying', bytes: number, sourceOrigin?: string) =>
-      reportPackageInstall(control, {
-        phase,
-        title: pkg.title,
-        position: 1,
-        total: 1,
-        bytes,
-        totalBytes: artifact.size,
-        ...(sourceOrigin && { sourceOrigin }),
-      });
     return this.instances.installOpenSourceGame(
       instanceId(ref, artifact),
       pkg.title,
       pkg.subjectId,
       { packageId: release.packageId, releaseId: release.id, version: release.version, artifact },
-      async (file) => {
-        const verified = join(dirname(dirname(file)), verifiedGameFile);
-        onTransfer('downloading', 0);
-        await this.download(artifact, verified, signal, onTransfer);
-        reportPackageInstall(control, { phase: 'staging' });
-        await this.stageExecutable(verified, file, artifact, signal);
-      },
+      (file, publish) =>
+        this.instances.gameDownloads.transfer(
+          review,
+          this.fetcher,
+          async (verified) => {
+            reportPackageInstall(control, { phase: 'staging' });
+            await this.stageExecutable(verified, file, artifact, signal);
+            return publish(verified);
+          },
+          control,
+        ),
       control,
       activation?.subjectId,
     );
@@ -284,18 +282,33 @@ export class OpenSourceGames {
     }
   }
 
-  async repair(instance: StoredInstance, signal?: AbortSignal, beginCommit?: () => void) {
+  async repair(instance: StoredInstance, control?: PackageInstallControl) {
+    const signal = control?.signal;
+    reportPackageInstall(control, { phase: 'checking' });
     const { artifact, executable, workingDirectory } = this.executable(instance);
     if (instance.kind !== 'local' || !instance.openSource) throw new Error('Select an installed open-source game.');
     const root = dirname(workingDirectory);
     const staging = join(root, repairFolder);
     const verified = join(root, verifiedGameFile);
     const pending = join(staging, 'play');
+    const installRepair = async (replacement?: string) => {
+      reportPackageInstall(control, { phase: 'staging' });
+      await this.stageExecutable(replacement ?? verified, pending, artifact, signal);
+      signal?.throwIfAborted();
+      await instanceFolder(workingDirectory, true);
+      signal?.throwIfAborted();
+      control?.beginCommit?.();
+      reportPackageInstall(control, { phase: 'publishing' });
+      if (replacement) await rename(replacement, verified);
+      await rename(pending, executable);
+      return instanceView(instance);
+    };
     await reclaimLocalTree(staging);
     await mkdir(staging);
     try {
       if (!(await this.matches(verified, artifact, signal))) {
-        const { artifact: published, release } = await this.review(instance.openSource, signal);
+        const review = await this.offer(instance.openSource, signal);
+        const { artifact: published, release } = review;
         if (
           published.size !== artifact.size ||
           published.sha256.toLowerCase() !== artifact.sha256.toLowerCase() ||
@@ -303,20 +316,9 @@ export class OpenSourceGames {
         ) {
           throw new Error('The published build differs from the installed release.');
         }
-        const replacement = join(staging, verifiedGameFile);
-        await this.download(published, replacement, signal);
-        await this.stageExecutable(replacement, pending, artifact, signal);
-        signal?.throwIfAborted();
-        await rename(replacement, verified);
-      } else {
-        await this.stageExecutable(verified, pending, artifact, signal);
+        return await this.instances.gameDownloads.transfer(review, this.fetcher, installRepair, control, instance.id);
       }
-      signal?.throwIfAborted();
-      await instanceFolder(workingDirectory, true);
-      signal?.throwIfAborted();
-      beginCommit?.();
-      await rename(pending, executable);
-      return instanceView(instance);
+      return await installRepair();
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
@@ -337,15 +339,5 @@ export class OpenSourceGames {
     await copyFile(verified, pending, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
     if (!(await this.matches(pending, artifact, signal))) throw new Error('The recovery copy failed verification.');
     if (artifact.platform !== 'win32') await chmod(pending, 0o700);
-  }
-
-  private async download(
-    artifact: OpenSourceArtifact,
-    file: string,
-    signal?: AbortSignal,
-    onTransfer?: Parameters<typeof downloadArtifact>[4],
-  ) {
-    await downloadArtifact(this.fetcher, publishedDownload(artifact), file, signal, onTransfer);
-    signal?.throwIfAborted();
   }
 }

@@ -1,4 +1,4 @@
-import type { Instance, Session } from '@rezics/launcher-contract';
+import type { Instance, OpenSourceDownload, OpenSourceReleaseReview, Page, Session } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
 import { hostScript, startCommand } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { createLibraryHost } from './host';
 
 test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch))(
-  'installs a verified native release and repairs its original instance and save online and offline through the Host CLI',
+  'resumes a reviewed game after restart, discards a partial repair and preserves saves through the Host CLI',
   async () => {
     const scratch = resolve(import.meta.dir, '../../.temp');
     await mkdir(scratch, { recursive: true });
@@ -74,15 +74,34 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       version: '1.0.1',
       artifacts: [{ ...artifact, arch: process.arch === 'x64' ? 'arm64' : 'x64' }],
     };
+    const large = {
+      ...release,
+      id: 'large-game',
+      artifacts: [{ ...artifact, size: 2 ** 32 + 1 }],
+    };
+    const prefix = intact.subarray(0, 17);
     let body = damaged;
     let providersAvailable = true;
     let catalogueReads = 0;
     const downloads: string[] = [];
-    const fixtureFetch = (async (input) => {
-      const url = new URL(String(input));
+    const ranges: string[] = [];
+    const fixtureFetch = (async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.origin === artifactUrl) {
         downloads.push(url.href);
         if (!providersAvailable) return new Response(null, { status: 503 });
+        const range = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('range');
+        if (range) {
+          ranges.push(range);
+          const rest = body.subarray(prefix.length);
+          return new Response(new Uint8Array(rest), {
+            status: 206,
+            headers: {
+              'content-range': `bytes ${prefix.length}-${artifact.size - 1}/${artifact.size}`,
+              'content-length': String(rest.length),
+            },
+          });
+        }
         if (url.href === artifact.url) return new Response(new Uint8Array(body));
         if (url.href === alternative.url) return new Response(new Uint8Array(other));
       }
@@ -97,6 +116,7 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
           return Response.json({ items: [incompatible, release], nextCursor: null });
         }
         if (url.pathname === `${catalogue}/${pkg.id}/releases/${release.id}`) return Response.json(release);
+        if (url.pathname === `${catalogue}/${pkg.id}/releases/${large.id}`) return Response.json(large);
         if (url.pathname === `${catalogue}/${pkg.id}/releases/${incompatible.id}`) return Response.json(incompatible);
       }
       throw new Error(`Unexpected fixture request to ${url.href}.`);
@@ -154,22 +174,60 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       });
       const reviewCommand = ['review-open-source-release', '-'];
       await rejects(reviewCommand, /no build for/i, { packageId: pkg.id, releaseId: incompatible.id });
+      expect(await cli(reviewCommand, { packageId: pkg.id, releaseId: large.id })).toMatchObject({
+        artifact: { size: 2 ** 32 + 1 },
+      });
       const selected = { packageId: pkg.id, releaseId: release.id };
-      const { revision, ...review } = await cli<{ revision: string }>(reviewCommand, selected);
+      const { revision, space, ...review } = await cli<OpenSourceReleaseReview>(reviewCommand, selected);
       expect(revision).toMatch(/^[a-f0-9]{64}$/u);
+      expect(space).toBeDefined();
       expect(review).toEqual({ package: pkg, release, artifact });
       expect(downloads).toEqual([]);
 
       const install = ['install-open-source-release', '-'];
+      const retained = () => cli<Page<OpenSourceDownload>>(['list-open-source-downloads', '-'], {});
+      const empty = { items: [], nextCursor: null };
       const approved = { ...selected, revision };
       await rejects(install, /published size and digest/i, approved);
+      expect(await retained()).toEqual(empty);
       expect(await cli(['list-installed'])).toEqual([]);
-      const instances = join(dataDir, 'instances');
-      expect(await readdir(instances)).toEqual(['.open-source-staging']);
-      expect(await readdir(join(instances, '.open-source-staging'))).toEqual([]);
 
+      body = prefix;
+      await rejects(install, /incomplete|transfer|published size/i, approved);
+      await host.close();
+      host = undefined;
+      providersAvailable = false;
+      const beforeList = catalogueReads;
+      host = await openHost();
+      const partial = await retained();
+      expect(partial.nextCursor).toBeNull();
+      expect(partial.items).toHaveLength(1);
+      expect(partial.items[0]).toMatchObject({ ...selected, bytes: prefix.length });
+      expect(partial.items[0]?.artifact).not.toHaveProperty('url');
+      expect(await cli(['list-installed'])).toEqual([]);
+      expect(catalogueReads).toBe(beforeList);
+      providersAvailable = true;
+      await rejects(install, /review/i, { ...selected, revision: partial.items[0]!.revision });
+      const resume = await cli<OpenSourceReleaseReview>(reviewCommand, selected);
+      expect(resume.retainedBytes).toBe(prefix.length);
+      const stop = host.tasks.subscribe(({ tasks }) => {
+        const task = tasks[0];
+        if (task?.kind === 'game-install' && task.state === 'running' && task.progress?.completed === prefix.length)
+          host!.tasks.cancel(task.id);
+      });
+      try {
+        await rejects(install, /cancelled/i, { ...selected, revision: resume.revision });
+      } finally {
+        stop();
+      }
+      expect(host.tasks.snapshot().tasks[0]).toMatchObject({ kind: 'game-install', state: 'cancelled' });
+      const fresh = await cli<OpenSourceReleaseReview>(reviewCommand, selected);
+      expect(fresh.retainedBytes).toBe(prefix.length);
+      expect(downloads).toEqual([artifact.url, artifact.url]);
       body = intact;
-      const instance = await cli<Instance>(install, approved);
+      const instance = await cli<Instance>(install, { ...selected, revision: fresh.revision });
+      expect(ranges).toEqual([`bytes=${prefix.length}-`]);
+      expect(await retained()).toEqual(empty);
       expect(await cli(['list-installed'])).toEqual([instance]);
       const instanceRoot = join(dataDir, 'instances', instance.id);
       const record = join(instanceRoot, 'instance.json');
@@ -201,7 +259,7 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       expect(await cli(install, approved)).toEqual(instance);
       expect(await readFile(record)).toEqual(installedRecord);
       expect(await readFile(save, 'utf8')).toBe('created\n');
-      expect(downloads).toEqual([artifact.url, artifact.url]);
+      expect(downloads).toEqual(Array(3).fill(artifact.url));
 
       await host.close();
       host = undefined;
@@ -217,6 +275,24 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       expect(await readFile(save, 'utf8')).toBe('created\n');
 
       const repair = ['repair-open-source-game', instance.id];
+      body = prefix;
+      await rejects(repair, /incomplete|transfer|published size/i);
+      const pending = (await retained()).items[0]!;
+      expect(pending).toMatchObject({ ...selected, bytes: prefix.length, repairInstanceId: instance.id });
+      const snapshot = host.tasks.snapshot();
+      expect(snapshot.tasks[0]).toMatchObject({ kind: 'game-repair', instanceId: instance.id, state: 'failed' });
+      const discard = ['discard-open-source-download', '-'];
+      const { key, revision: repairRevision } = pending;
+      expect((await invoke(discard, { key, revision: '0'.repeat(64) })).code).toBe(1);
+      expect((await retained()).items).toEqual([pending]);
+      expect(host.tasks.snapshot().gameDownloadsRevision).toBe(snapshot.gameDownloadsRevision);
+      expect(await cli(discard, { key, revision: repairRevision })).toEqual({
+        key,
+        revision: repairRevision,
+        status: 'discarded',
+      });
+      expect(host.tasks.snapshot().gameDownloadsRevision).toBe(snapshot.gameDownloadsRevision + 1);
+      expect(await retained()).toEqual(empty);
       body = damaged;
       await rejects(repair, /published size and digest/i);
       expect(await readFile(binary)).toEqual(damaged);
@@ -235,7 +311,8 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       const second = await play();
       expect(second).not.toBe(first);
       expect(await readFile(save, 'utf8')).toBe('created\nresumed\n');
-      expect(downloads).toEqual(Array(4).fill(artifact.url));
+      expect(downloads).toEqual(Array(6).fill(artifact.url));
+      expect(ranges).toHaveLength(1);
 
       await host.close();
       host = undefined;
@@ -258,7 +335,7 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       expect(await play()).not.toBe(second);
       expect(await readFile(save, 'utf8')).toBe('created\nresumed\nresumed\n');
       expect(catalogueReads).toBe(readsBeforeOfflineRepair);
-      expect(downloads).toEqual(Array(4).fill(artifact.url));
+      expect(downloads).toEqual(Array(6).fill(artifact.url));
     } finally {
       const running = await host?.core.currentSession();
       if (running) await host?.core.stopGame(running.sessionId).catch(() => {});

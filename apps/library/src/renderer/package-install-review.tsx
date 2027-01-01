@@ -1,7 +1,8 @@
+import { formatSize } from './file-size';
 import { Dialog, DialogContent } from '@rezics/ui/shadcn/dialog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
-import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
+import type { CatalogInstallPreview, PackageInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,6 +23,7 @@ import { Failure, Pending, useAction, useRemote } from './actions';
 
 // Only navigation to Task Hub hands the confirmed attempt over to the host.
 export const InstallHandoff = createContext<RefObject<boolean> | null>(null);
+export const OpenTaskHub = createContext<(() => void) | null>(null);
 
 type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
@@ -34,7 +36,7 @@ type PackageReviewChange = Pick<
   sourceOrigins?: string[];
   requires?: CatalogInstallPreview['changes'][number]['requires'];
 };
-type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: ModInstallSpace };
+type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: PackageInstallSpace };
 type ReviewControls = { locked: boolean; cancel: () => void; done: () => void; target?: string | undefined };
 type InstallNotifications = Pick<DesktopApi, 'cancelPackageInstall' | 'onPackageInstallProgress'>;
 
@@ -153,11 +155,13 @@ const phaseLabel: Record<PackageInstallProgress['phase'], string> = {
 };
 const number = new Intl.NumberFormat();
 
-function InstallSpace({ space, refresh }: { space: ModInstallSpace; refresh: () => void }) {
+function InstallSpace({ space, refresh, game }: { space: PackageInstallSpace; refresh: () => void; game: boolean }) {
   if ('requiredBytes' in space) {
-    const required = number.format(BigInt(space.requiredBytes));
-    const available = number.format(BigInt(space.availableBytes));
-    const amounts = `Staging needs ${required} bytes. The target volume has ${available} bytes available.`;
+    const amount = (bytes: string) =>
+      game && space.status === 'ready' ? formatSize(Number(bytes)) : number.format(BigInt(bytes)) + ' bytes';
+    const amounts = game
+      ? `The game and recovery copy need ${amount(space.requiredBytes)} of free space. ${amount(space.availableBytes)} available.`
+      : `Staging needs ${amount(space.requiredBytes)}. The target volume has ${amount(space.availableBytes)} available.`;
     return space.status === 'insufficient' ? (
       <Failure error={`There is not enough space. ${amounts}`} retry={refresh} />
     ) : (
@@ -165,7 +169,14 @@ function InstallSpace({ space, refresh }: { space: ModInstallSpace; refresh: () 
     );
   }
   return space.status === 'different-volume' ? (
-    <Failure error="The mod folder and Launcher staging are on different volumes." retry={refresh} />
+    <Failure
+      error={
+        game
+          ? 'The game folder and Launcher staging are on different volumes.'
+          : 'The mod folder and Launcher staging are on different volumes.'
+      }
+      retry={refresh}
+    />
   ) : (
     <p className="text-sm text-muted-foreground">Launcher could not read free space on this volume.</p>
   );
@@ -183,17 +194,20 @@ export function DownloadOrigins({ origins }: { origins: string[] }) {
   );
 }
 
-function InstallProgress({ progress }: { progress: PackageInstallProgress | undefined }) {
+function InstallProgress({ progress, game }: { progress: PackageInstallProgress | undefined; game: boolean }) {
   if (progress?.phase !== 'downloading' && progress?.phase !== 'verifying') {
     return <Pending>{progress ? phaseLabel[progress.phase] : 'Waiting to check reviewed releases…'}</Pending>;
   }
   const { phase, title, position, total, bytes, totalBytes } = progress;
-  const count = `${number.format(bytes)} of ${number.format(totalBytes)} bytes received`;
+  const count = game
+    ? `${formatSize(bytes)} of ${formatSize(totalBytes)} received`
+    : `${number.format(bytes)} of ${number.format(totalBytes)} bytes received`;
   return (
     <div className="grid min-w-0 gap-2">
       <Pending>
         <span className="min-w-0 wrap-anywhere">
-          {phaseLabel[phase]} {title} ({position} of {total})
+          {phaseLabel[phase]} <bdi>{title}</bdi>
+          {!game && ` (${position} of ${total})`}
           {progress.sourceOrigin && (
             <>
               {' '}
@@ -405,6 +419,7 @@ function PackageInstallReview({
 export function PackageInstallControls<T>({
   revision,
   space,
+  gameDownload,
   install,
   stopInstall,
   onProgress,
@@ -414,7 +429,8 @@ export function PackageInstallControls<T>({
   done,
 }: {
   revision: string | undefined;
-  space?: ModInstallSpace;
+  space?: PackageInstallSpace;
+  gameDownload?: { retainedBytes: number; complete: boolean };
   install: (revision: string, attemptId: string) => Promise<T | false>;
   stopInstall: (attemptId: string) => Promise<boolean>;
   onProgress: DesktopApi['onPackageInstallProgress'];
@@ -426,6 +442,8 @@ export function PackageInstallControls<T>({
   const action = useAction();
   const stop = useAction();
   const handoff = useContext(InstallHandoff);
+  const openTasks = useContext(OpenTaskHub);
+  const background = useRef(false);
   const local = useRef<string | undefined>(undefined);
   const attempt = useContext(ReviewAttempt) ?? local;
   const active = useRef(false);
@@ -451,12 +469,13 @@ export function PackageInstallControls<T>({
     active.current = true;
     return () => {
       active.current = false;
-      if (attempt.current && !handoff?.current) void stopInstall(attempt.current).catch(() => {});
+      if (attempt.current && !background.current && !handoff?.current)
+        void stopInstall(attempt.current).catch(() => {});
     };
   }, [stopInstall, handoff, attempt]);
   useEffect(() => {
-    if (status === 'cancelled' && !action.pending) confirm.current?.focus();
-  }, [status, action.pending]);
+    if (status === 'cancelled' && !action.pending && revision) confirm.current?.focus();
+  }, [status, action.pending, revision]);
 
   function cancelInstallation() {
     const id = attempt.current;
@@ -469,18 +488,28 @@ export function PackageInstallControls<T>({
 
   return (
     <>
-      {space && !action.pending && <InstallSpace space={space} refresh={retryReview} />}
+      {gameDownload && gameDownload.retainedBytes > 0 && !action.pending && !action.error && (
+        <p className="text-sm">
+          <strong>{formatSize(gameDownload.retainedBytes)} saved.</strong>{' '}
+          {gameDownload.complete
+            ? 'Library will verify this file before installing. If the check fails, it may download the file again.'
+            : 'If the server cannot resume, Library downloads the whole file again.'}
+        </p>
+      )}
+      {space && !action.pending && <InstallSpace space={space} refresh={retryReview} game={!!gameDownload} />}
       {action.pending &&
         (status === 'cancelling' ? (
-          <Pending>Cancelling installation…</Pending>
+          <Pending>{gameDownload ? 'Pausing download…' : 'Cancelling installation…'}</Pending>
         ) : status === 'finishing' ? (
           <Pending>Finishing installation…</Pending>
         ) : (
-          <InstallProgress progress={progress} />
+          <InstallProgress progress={progress} game={!!gameDownload} />
         ))}
       {status === 'cancelled' && !action.pending && (
         <p className="text-sm text-muted-foreground" role="status">
-          Installation cancelled. You can retry from this review.
+          {gameDownload
+            ? 'Download stopped. Any saved progress is available in Task Hub.'
+            : 'Installation cancelled. You can retry from this review.'}
         </p>
       )}
       {action.error && (
@@ -497,10 +526,24 @@ export function PackageInstallControls<T>({
           focusableWhenDisabled={action.pending}
           onClick={action.pending ? cancelInstallation : cancel}
         >
-          {action.pending ? 'Cancel installation' : 'Cancel'}
+          {action.pending ? (gameDownload ? 'Pause download' : 'Cancel installation') : 'Cancel'}
         </Button>
+        {gameDownload && openTasks && (action.pending || status === 'cancelled' || action.error) && (
+          <Button
+            variant="outline"
+            disabled={stop.pending || (action.pending && status === 'cancelling')}
+            onClick={() => {
+              background.current = true;
+              cancel();
+              openTasks();
+            }}
+          >
+            {action.pending ? 'Continue in Task Hub' : 'Open Task Hub'}
+          </Button>
+        )}
         <Button
           ref={confirm}
+          hidden={!!gameDownload && (action.pending || !revision)}
           disabled={locked || !revision || blockedBySpace || action.pending || Boolean(action.error)}
           onClick={() => {
             if (!revision || blockedBySpace) return;
@@ -512,16 +555,22 @@ export function PackageInstallControls<T>({
               setProgress(undefined);
               try {
                 const result = await install(revision, id);
-                if (!active.current) return;
-                if (result === false) setStatus('cancelled');
-                else done(result);
+                if (!active.current || background.current) return;
+                if (result === false) {
+                  setStatus('cancelled');
+                  if (gameDownload) retryReview();
+                } else done(result);
               } finally {
                 attempt.current = undefined;
               }
             });
           }}
         >
-          Confirm install
+          {gameDownload?.complete
+            ? 'Verify and install'
+            : gameDownload?.retainedBytes
+              ? 'Resume download'
+              : 'Confirm install'}
         </Button>
       </div>
     </>

@@ -1,7 +1,9 @@
+import { formatSize } from './file-size';
 import { artifactSources } from '@rezics/distribution/artifacts';
 import type {
   Instance,
   OpenSourceArtifact,
+  OpenSourceDownload,
   OpenSourceReleaseReview as ReviewedOpenSourceRelease,
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -19,7 +21,6 @@ export type OpenSourceReviewApi = Pick<
   | 'cancelPackageInstall'
   | 'onPackageInstallProgress'
 >;
-const number = new Intl.NumberFormat();
 
 export function openSourceTarget({ platform, arch }: Pick<OpenSourceArtifact, 'platform' | 'arch'>) {
   return `${platform === 'win32' ? 'Windows' : 'Linux'} ${arch}`;
@@ -38,18 +39,43 @@ export function OpenSourceReleaseReview({
   api,
   packageId,
   releaseId,
+  download,
   ...controls
 }: {
   api: OpenSourceReviewApi;
   packageId: string;
   releaseId: string;
+  download?: OpenSourceDownload;
   cancel: () => void;
   done: (instance: Instance) => void;
 }) {
-  const load = useCallback(() => api.reviewOpenSourceRelease({ packageId, releaseId }), [api, packageId, releaseId]);
+  const load = useCallback(async () => {
+    const review = await api.reviewOpenSourceRelease({ packageId, releaseId });
+    const { release, artifact } = review;
+    if (
+      review.package.id !== packageId ||
+      release.packageId !== packageId ||
+      release.id !== releaseId ||
+      (download &&
+        (release.version !== download.version ||
+          artifact.sha256 !== download.artifact.sha256 ||
+          artifact.size !== download.artifact.size ||
+          artifact.platform !== download.artifact.platform ||
+          artifact.arch !== download.artifact.arch))
+    ) {
+      throw new Error('This release has changed. Choose a build from Open-source games or discard the saved download.');
+    }
+    return review;
+  }, [api, packageId, releaseId, download]);
   const review = useRemote(load);
   return (
     <InstallReviewDialog title="Review game installation" cancel={controls.cancel}>
+      {review.error && download && (
+        <p className="text-sm wrap-anywhere">
+          <bdi>{download.title}</bdi> · {download.version} · <bdi>{download.releaseId}</bdi>. You can still discard this
+          download in Task Hub.
+        </p>
+      )}
       <OpenSourceReleaseReviewView
         api={api}
         review={review}
@@ -82,6 +108,7 @@ export function OpenSourceReleaseReviewView({
   }, [focusHeading]);
   const source = useAction();
   const reviewed = review.pending || review.error ? undefined : review.data;
+  const retained = reviewed?.retainedBytes ?? 0;
 
   return (
     <section className="my-2 grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
@@ -92,10 +119,19 @@ export function OpenSourceReleaseReviewView({
       <Failure error={review.error} retry={review.reload} />
       {reviewed && (
         <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+          {focusHeading && (
+            <ReviewDetail label="Game" wide>
+              <strong>
+                <bdi>{reviewed.package.title}</bdi>
+              </strong>
+            </ReviewDetail>
+          )}
           <ReviewDetail label="Publisher">{reviewed.package.publisher}</ReviewDetail>
-          <ReviewDetail label="Release">{reviewed.release.version}</ReviewDetail>
+          <ReviewDetail label="Release">
+            {reviewed.release.version} · <bdi>{reviewed.release.id}</bdi>
+          </ReviewDetail>
           <ReviewDetail label="Compatible build">
-            {openSourceTarget(reviewed.artifact)} · {number.format(reviewed.artifact.size)} bytes
+            {openSourceTarget(reviewed.artifact)} · {formatSize(reviewed.artifact.size)}
           </ReviewDetail>
           <ReviewDetail label="Declared source licence">{reviewed.release.provenance.license}</ReviewDetail>
           <ReviewDetail label="Source repository" wide>
@@ -124,7 +160,7 @@ export function OpenSourceReleaseReviewView({
           <ReviewDetail label="Download locations" wide>
             <DownloadOrigins origins={artifactSources(reviewed.artifact).map((source) => new URL(source.url).origin)} />
           </ReviewDetail>
-          <ReviewDetail label="Artifact SHA-256" wide>
+          <ReviewDetail label={'Artifact SHA-256 · ' + reviewed.artifact.size.toLocaleString() + ' bytes'} wide>
             <code>{reviewed.artifact.sha256}</code>
           </ReviewDetail>
         </dl>
@@ -132,6 +168,8 @@ export function OpenSourceReleaseReviewView({
       <Failure error={source.error} />
       <PackageInstallControls
         revision={reviewed?.revision}
+        {...(reviewed && { space: reviewed.space })}
+        gameDownload={{ retainedBytes: retained, complete: retained > 0 && retained === reviewed?.artifact.size }}
         install={install}
         stopInstall={api.cancelPackageInstall}
         onProgress={api.onPackageInstallProgress}
