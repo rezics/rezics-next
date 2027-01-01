@@ -289,7 +289,7 @@ test('Editorial Context family retains supplied comparison, independent controls
     await click(m.contribution_confirm({}, o));
     const oldRetry = retained(button(m.editorial_retry({}, o)), 'onClick');
     const sealed = structuredClone(sent[0]);
-    expect(buttons(host, m.editorial_revise({}, o))).toHaveLength(0);
+    expect(host.textContent).toContain(m.ctxw_unknown({}, o));
     await click(m.editorial_retry({}, o));
     await until(() => buttons(host, m.editorial_restore({}, o)).length === 1);
     expect(sent[1]).toBe(sent[0]);
@@ -339,7 +339,12 @@ test('Editorial Context family retains supplied comparison, independent controls
       read: async (address) => {
         const result = await partial.transport.read(address);
         if (!result.ok) return result;
-        return { ...result, lifecycle: null, lifecycleUnavailable: true, actions: { kind: 'ready' as const, value: [] } };
+        return {
+          ...result,
+          lifecycle: null,
+          lifecycleUnavailable: true,
+          actions: { kind: 'ready' as const, value: [] },
+        };
       },
     };
     await render(<EditorialContextWorkspace id={partial.id} locale="en" transport={partialTransport} {...links} />);
@@ -479,7 +484,15 @@ test('Editorial Context family retains supplied comparison, independent controls
         await click(m.contribution_confirm({}, o));
         await until(() => host.textContent!.includes(m.editorial_conflict({}, o)));
         expect(host.querySelector('[data-review-entry], a[href^="/exact-review"]')).toBeNull();
-        expect(editorialNativeCalls(sample.calls).map((call) => call.method)).toEqual(['GET', 'DELETE', 'GET', 'POST']);
+        await until(() => host.textContent!.includes(m.editorial_missing({}, o)));
+        expect(buttons(host, m.editorial_retry({}, o))).toHaveLength(0);
+        expect(editorialNativeCalls(sample.calls).map((call) => call.method)).toEqual([
+          'GET',
+          'DELETE',
+          'GET',
+          'POST',
+          'GET',
+        ]);
       }
     }
     for (const scenario of ['invalid', 'conflict'] as const) {
@@ -492,6 +505,8 @@ test('Editorial Context family retains supplied comparison, independent controls
       expect(host.textContent).toContain(
         scenario === 'invalid' ? m.editorial_invalid({}, o) : m.editorial_conflict({}, o),
       );
+      await until(() => !nameField().disabled);
+      expect(buttons(host, m.editorial_retry({}, o))).toHaveLength(0);
       expect(nameField().value).toBe(longName);
       expect(editorialNativeCalls(sample.calls).map((call) => call.method)).toEqual(['POST']);
     }
@@ -505,7 +520,7 @@ test('Editorial Context family retains supplied comparison, independent controls
     expect(input.disabled).toBe(true);
     expect(input.value).toBe(longName);
     expect(selectTrigger(host).disabled).toBe(true);
-    expect(buttons(host, m.editorial_revise({}, o))).toHaveLength(0);
+    expect(host.textContent).toContain(m.ctxw_unknown({}, o));
     const retryCreate = button(m.editorial_retry({}, o));
     retryCreate.focus();
     await act(async () => userEvent.keyboard('{Enter}'));
@@ -750,7 +765,7 @@ test('Editorial Context family retains supplied comparison, independent controls
     const retryDelete = button(m.editorial_retry({}, o));
     await stay();
     expect(button(m.editorial_retry({}, o))).toBe(retryDelete);
-    expect(buttons(host, m.editorial_revise({}, o))).toHaveLength(0);
+    expect(host.textContent).toContain(m.ctxw_unknown({}, o));
     await click(m.editorial_retry({}, o));
     expect(commands[1]).toBe(commands[0]);
     holdRead = true;
@@ -758,13 +773,18 @@ test('Editorial Context family retains supplied comparison, independent controls
     expect(unload()).toBe(false); // Confirmed completion releases even its still-running ordinary read.
     await act(async () => finishRead({ ok: false, reason: 'unavailable' }));
     expect(unload()).toBe(false);
+    expect(buttons(host, m.editorial_restore({}, o))).toHaveLength(0);
+    const deleted = editorialContextFixture('deleted');
+    await click(m.candidate_reload({}, o));
+    await act(async () => finishRead(await deleted.transport.read({ id: deleted.id })));
+    holdRead = false;
     await click(m.editorial_restore({}, o));
     await click(m.contribution_confirm({}, o));
     await act(async () => finishCommand({ ok: false, reason: 'unavailable' }));
     await stay();
     await click(m.editorial_retry({}, o));
     expect(commands[3]).toBe(commands[2]);
-    expect(commands[2]).toMatchObject({ operation: 'restore', id: existing.id, session: 'new-session' });
+    expect(commands[2]).toMatchObject({ operation: 'restore', id: existing.id, session: 'editorial-session' });
     await navigateNext();
     await act(async () => userEvent.click(dialogButton(m.thread_authoring_leave({}, o))));
     await until(() => router.state.location.pathname === '/next');

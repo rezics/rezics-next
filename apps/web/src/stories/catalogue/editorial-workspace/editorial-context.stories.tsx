@@ -4,7 +4,7 @@ import { EditorialContextWorkspace } from '../../../features/catalogue/editorial
 import { editorialContextFixture } from '../../../kernel/fake/editorial-context';
 import { getLocale } from '../../../paraglide/runtime';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { EditorialContextStory } from './editorial-context-story';
 import { m } from '../../../paraglide/messages.js';
 
@@ -203,7 +203,7 @@ export const Conflict: Story = {
     const canvas = await create(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.editorial_conflict());
     await expectPhoneControls(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.editorial_revise() }));
+    await waitFor(() => expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toBeEnabled());
     await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Readers’ choices');
     await expectPhoneControls(canvasElement);
   },
@@ -215,6 +215,8 @@ export const Expired: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.editorial_restore() }));
     await userEvent.click(canvas.getByRole('button', { name: m.contribution_confirm() }));
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.editorial_conflict());
+    await canvas.findByText(m.editorial_missing());
+    expect(canvas.queryByRole('button', { name: m.editorial_retry() })).toBeNull();
     expect(canvas.queryByRole('link', { name: m.editorial_review() })).toBeNull();
   },
 };
@@ -245,9 +247,9 @@ export const RetrySameCreation: Story = {
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     const canvas = await create(canvasElement);
-    expect(await canvas.findByRole('alert')).toHaveTextContent(m.editorial_unavailable());
+    expect(await canvas.findByRole('alert')).toHaveTextContent(m.ctxw_unknown());
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toBeDisabled();
-    expect(canvas.queryByRole('button', { name: m.editorial_revise() })).toBeNull();
+    expect(canvas.queryByRole('button', { name: m.editorial_create() })).toBeNull();
     await expectPhoneControls(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.editorial_retry() }));
     await canvas.findByText(m.editorial_created());

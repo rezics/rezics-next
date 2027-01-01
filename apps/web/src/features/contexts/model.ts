@@ -37,6 +37,14 @@ export type MutationResult =
       created?: ContextDto;
       session?: string;
     };
+// Current state can be checked separately from the outcome of a submitted command.
+// An uncertain creation has no admitted resource address to look up.
+export function contextFailureFollowup(operation: Command['operation'], kind: Failure['kind']) {
+  const uncertain = kind === 'unknown' || kind === 'unavailable';
+  const recheck =
+    kind !== 'signed-out' && kind !== 'denied' && kind !== 'missing' && !(uncertain && operation === 'create');
+  return { uncertain, recheck };
+}
 export const contextId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const unavailable = { kind: 'unavailable' } as const;
 export function directoryInput(input: Record<string, unknown>): DirectoryInput {

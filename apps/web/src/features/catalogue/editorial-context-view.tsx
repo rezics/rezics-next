@@ -25,7 +25,7 @@ import {
   type SettingsPreview,
   type SettingsRead,
 } from './context-settings';
-import { admits, lifecycleOperation } from '../contexts/model';
+import { admits, contextFailureFollowup, lifecycleOperation } from '../contexts/model';
 import type { Actions, Result } from '../contexts/model';
 import { CapturedSettings, ContextLabelRows, SettingsPicker, SettingsReview } from './context-settings-view';
 
@@ -69,7 +69,6 @@ function EditorialContextWorkspaceLive({
   const [failure, setFailure] = useState<EditorialFailure>();
   const [confirmation, setConfirmation] = useState<'delete' | 'restore'>();
   const [notice, setNotice] = useState<EditorialCommand['operation']>();
-  const [restoreBlocked, setRestoreBlocked] = useState(false);
   const running = useRef(false);
   const session = useRef<string | undefined>(undefined);
   const mounted = useRef(true);
@@ -80,13 +79,13 @@ function EditorialContextWorkspaceLive({
   const name = displayedContext && pickText(displayedContext.labels, locale);
   const review = active && !busy && !pending && reviewHref?.(active.id);
   const action = reading?.ok ? lifecycleOperation(reading) : null;
-  const eligibleAttempt = !!action && !restoreBlocked && !!reading?.ok && admits(reading.actions, action);
+  const eligibleAttempt = !!action && !!reading?.ok && admits(reading.actions, action);
   const createAllowed = !!creation && admits(creation, 'create');
   const settingsReady =
     selected === null || (inventory?.kind === 'ready' && !!policyPreview(inventory.snapshot, selected).settings);
   // A control admits only the observation that rendered it. Replay belongs to the
   // unresolved command instead, so later session/read observations cannot re-key it.
-  const observed = { pending, restoreBlocked, reading, creation };
+  const observed = { pending, reading, creation };
   const observation = useRef<typeof observed | undefined>(undefined);
   observation.current = observed;
   function admitted() {
@@ -110,7 +109,7 @@ function EditorialContextWorkspaceLive({
     }
   }
 
-  async function refresh(target = currentId) {
+  async function refresh(target = currentId, preserveRefusal = false) {
     if (!lifetime.active()) return;
     if (!target || running.current) return;
     retireControls();
@@ -119,14 +118,13 @@ function EditorialContextWorkspaceLive({
     // Do not retain private labels or review payloads across a failed current read.
     setReading(undefined);
     setConfirmation(undefined);
-    if (!pending) setFailure(undefined);
+    if (!pending && !preserveRefusal) setFailure(undefined);
     try {
       const next = await transport.read({ id: target, ...(session.current ? { session: session.current } : {}) });
       if (!lifetime.active()) return;
       if (!mounted.current) return;
       session.current = next.session ?? session.current;
       setReading(next);
-      if (next.ok) setRestoreBlocked(false);
     } catch {
       if (!lifetime.active()) return;
       if (mounted.current) setReading({ ok: false, reason: 'unavailable' });
@@ -288,7 +286,7 @@ function EditorialContextWorkspaceLive({
   }
   function retry(command: EditorialCommand) {
     if (!lifetime.active() || !mounted.current || running.current) return;
-    if (observation.current?.pending !== command || observation.current.restoreBlocked) return;
+    if (observation.current?.pending !== command) return;
     void execute(command);
   }
   async function execute(command: EditorialCommand) {
@@ -301,13 +299,23 @@ function EditorialContextWorkspaceLive({
     setConfirmation(undefined);
     setReading(undefined);
     try {
-      const result = await transport.submit(command);
+      const result = await transport
+        .submit(command)
+        .catch((): EditorialFailure => ({ ok: false, reason: 'unavailable' }));
       if (!lifetime.active()) return;
       if (!mounted.current) return;
       session.current = result.session ?? session.current;
       if (!result.ok) {
         setFailure(result);
-        if (command.operation === 'restore' && result.reason === 'conflict') setRestoreBlocked(true);
+        const { uncertain, recheck } = contextFailureFollowup(command.operation, result.reason);
+        if (!uncertain) setPending(undefined);
+        if (command.operation === 'create') {
+          if (recheck) await refreshCreation();
+          else if (!uncertain) setCreation({ kind: 'denied' });
+        } else if (recheck) {
+          running.current = false;
+          await refresh(command.id, true);
+        }
         return;
       }
       // Drop all cached Context content before the ordinary reread. No cascade or cleanup claim.
@@ -441,7 +449,7 @@ function EditorialContextWorkspaceLive({
                 <p>{m.ctxw_restore_help({}, o)}</p>
               </div>
             )}
-            {failure && <p role="alert">{errorText(failure.reason)}</p>}
+            {failure && <p role="alert">{uncertain ? m.ctxw_unknown({}, o) : errorText(failure.reason)}</p>}
             {reading && !reading.ok && (
               <p role="status">
                 {reading.reason === 'unavailable'
@@ -566,7 +574,7 @@ function EditorialContextWorkspaceLive({
             </p>
           </div>
         )}
-        {active && !busy && children?.(active.id)}
+        {active && !busy && !pending && children?.(active.id)}
         {active?.kind === 'global' && <p>{m.editorial_global({}, o)}</p>}
         {active && (
           <CapturedSettings
@@ -606,7 +614,6 @@ function EditorialContextWorkspaceLive({
             reading?.ok &&
             reading.actions.kind === 'ready' &&
             !eligibleAttempt &&
-            !restoreBlocked &&
             (nativeLifecycle?.state === 'deleted' || (active?.kind === 'community' && action)) ? (
               <p role="status">{m.ctxw_no_action({}, o)}</p>
             ) : null}
@@ -629,33 +636,14 @@ function EditorialContextWorkspaceLive({
                       {m.ctxw_reread({}, o)}
                     </Button>
                   ) : null}
-                  {!restoreBlocked && (
-                    <Button
-                      className={actionControlClass}
-                      data-editorial-control
-                      disabled={busy}
-                      onClick={() => retry(pending)}
-                    >
-                      {m.editorial_retry({}, o)}
-                    </Button>
-                  )}
-                  {!uncertain && (
-                    <Button
-                      variant="outline"
-                      className={actionControlClass}
-                      data-editorial-control
-                      disabled={busy}
-                      onClick={() => {
-                        if (!admitted() || uncertain) return;
-                        retireControls();
-                        setPending(undefined);
-                        setFailure(undefined);
-                        if (currentId) void refresh();
-                      }}
-                    >
-                      {m.editorial_revise({}, o)}
-                    </Button>
-                  )}
+                  <Button
+                    className={actionControlClass}
+                    data-editorial-control
+                    disabled={busy}
+                    onClick={() => retry(pending)}
+                  >
+                    {m.editorial_retry({}, o)}
+                  </Button>
                 </>
               ) : (
                 eligibleAttempt && (
