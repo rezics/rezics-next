@@ -572,7 +572,10 @@ function BookReaderView({
         !root.current ||
         readingChoicePending(root.current) ||
         !(event.target instanceof Element) ||
-        (!root.current.contains(event.target) && event.target !== document.body) ||
+        // A route change can leave focus on the shell's main region until the first reader action.
+        (!root.current.contains(event.target) &&
+          event.target !== document.body &&
+          event.target !== root.current.closest('main')) ||
         event.target.closest(
           'input,textarea,select,button,a,summary,audio[controls],video[controls],[data-slot="subject-map"],' +
             '[contenteditable]:not([contenteditable="false"]),[role=button],[role=textbox],[role=slider],[role=combobox],' +
@@ -592,11 +595,13 @@ function BookReaderView({
       if (!paged && (event.repeat || offline || (forward ? active.next : active.previous).state !== 'available'))
         return;
       event.preventDefault();
+      // A spread moves inside the sheet, so window coordinates can stay unchanged.
+      checkpointPosition.cancelRestore();
       turnPage(forward);
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
-  }, [reader, active, paged, offline, stageTurn]);
+  }, [reader, active, paged, offline, stageTurn, checkpointPosition]);
 
   const edgeNotice = edge ? (
     <div

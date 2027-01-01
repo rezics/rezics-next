@@ -469,6 +469,7 @@ test('compact presentation lists disclosed chapter titles and keeps withheld tar
   expect(visible).toContain('Saved chapter 1');
   expect(visible).toContain(`release=${id(201)}`);
   expect(visible).toContain(`occurrence=${id(301)}`);
+  expect(visible).toContain('start=chapter');
   const sparse = renderToStaticMarkup(
     <HostedCheckpointBooksView
       locale="en"

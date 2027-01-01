@@ -22,6 +22,7 @@ import { usePassageNotes } from './passage-notes-view';
 import { noteTarget, type NotePlace } from './passage-notes';
 import { useComparisonNotes } from './comparison-notes-view';
 import { useReadingReport } from '../passage-notebook/report-view';
+import { RemoveDirectoryBookmark } from './remove-directory-bookmark';
 import { ComparePassage, ParallelReading } from './parallel-reading';
 import { useStudyCards, type StudyAction } from './study-cards';
 import { passageId as keyOf } from './study-deck';
@@ -453,6 +454,9 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     returning={returning.current?.origin.target}
                     focusRef={row}
                     retry={retry}
+                    observer={observer}
+                    session={session}
+                    refresh={refresh}
                   />
                 ))}
               </div>
@@ -503,7 +507,11 @@ function PassageGroup({
   returning,
   focusRef,
   retry,
-}: {
+  observer,
+  session,
+  refresh,
+}: Owner & {
+  refresh: () => void;
   pair: Comparison | undefined;
   change: (pair: Comparison | undefined) => void;
   add: ReturnType<typeof useReadingReport>['add'];
@@ -512,7 +520,6 @@ function PassageGroup({
   group: PassagePage['items'][number];
   page: PassagePage;
   showAll: boolean;
-  locale: Locale;
   choice: Choice | undefined;
   select: (target: PassageKey, open?: true) => void;
   opening: boolean;
@@ -543,6 +550,19 @@ function PassageGroup({
           const compared = pair?.findIndex((item) => keyOf(item) === key) ?? -1;
           const detail = selected ? choice?.result : undefined;
           const tied = peers.get(id);
+          const removal = (
+            <RemoveDirectoryBookmark
+              target={target}
+              name={name}
+              publication={publication}
+              reference={shortenIdentifier(id, tied)}
+              locale={locale}
+              observer={observer}
+              session={session}
+              disabled={opening}
+              refresh={refresh}
+            />
+          );
           return (
             <li key={id}>
               <button
@@ -609,12 +629,16 @@ function PassageGroup({
                         {annotations.action({ id, address: detail.address })}
                         {studyAction(target)}
                         {add([{ target, address: detail.address }], '', name)}
+                        {removal}
                       </div>
                     </>
                   ) : (
                     <>
                       {retry(detail, target)}
-                      {detail.state === 'withheld' && add([{ target }], '', name)}
+                      <div className="flex flex-wrap gap-2">
+                        {detail.state === 'withheld' && add([{ target }], '', name)}
+                        {(detail.state === 'withheld' || detail.state === 'unavailable') && removal}
+                      </div>
                     </>
                   )}
                 </div>

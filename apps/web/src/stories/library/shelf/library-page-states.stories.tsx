@@ -227,7 +227,20 @@ function bookmarks(path: string, prepare: () => () => void = preparePassageDirec
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return (
-    <PageStory visitor="Signed In" accountId={reader} credentialMode="session" path={path} prepareFixture={prepare} />
+    <PageStory
+      visitor="Signed In"
+      accountId={reader}
+      credentialMode="session"
+      path={path}
+      prepareFixture={() => {
+        const release = prepareStoryServerRequests();
+        const dispose = prepare();
+        return () => {
+          dispose();
+          release();
+        };
+      }}
+    />
   );
 }
 
@@ -258,7 +271,6 @@ export const ReadingMemo: Story = {
     bookmarks(
       '/library/continue?section=bookmarks',
       () => {
-        const requests = prepareStoryServerRequests();
         const directory = preparePassageDirectory(knowledgeCreateAccount);
         const memos = prepareMemos('recent');
         const notebooks = prepareNotebookDirectory();
@@ -268,7 +280,6 @@ export const ReadingMemo: Story = {
           notebooks();
           memos();
           directory();
-          requests();
         };
       },
       knowledgeCreateAccount,
@@ -280,6 +291,19 @@ export const NoAccountBookmarks: Story = {
     bookmarks('/library/continue?section=bookmarks', () => {
       const dispose = preparePassageDirectory();
       passageScenario().empty = true;
+      return dispose;
+    }),
+};
+
+export const RemoveWithdrawnBookmark: Story = {
+  name: 'Remove one of two named bookmarks after withdrawal and retry a lost reply',
+  render: () =>
+    bookmarks('/library/continue?section=bookmarks', () => {
+      const dispose = preparePassageDirectory();
+      const scenario = passageScenario();
+      scenario.withdrawn = true;
+      scenario.sameName = true;
+      scenario.interruptRemoval = true;
       return dispose;
     }),
 };
