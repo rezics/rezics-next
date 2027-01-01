@@ -23,8 +23,12 @@ export function eventProperties(metadata: ConditionMetadata, locale: string, ter
       properties.set(id, { id, label, targets: [...property.targets] });
     }
   }
+  const validTargets = new Set(Object.keys(metadata.types));
+  for (const definition of Object.values(metadata.types)) {
+    for (const base of definition.bases ?? []) validTargets.add(base);
+  }
   for (const { id, label, targets } of terms) {
-    const admitted = targets.filter((target) => Object.hasOwn(metadata.types, target));
+    const admitted = targets.filter((target) => validTargets.has(target));
     if (admitted.length && !properties.has(id)) properties.set(id, { id, label, targets: admitted });
   }
   return [...properties.values()];

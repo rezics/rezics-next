@@ -16,6 +16,7 @@ type Destination =
   | 'path-roots'
   | 'path-bindings'
   | 'realm-author'
+  | 'event-timeline'
   | 'subject-discussions'
   | 'subject-realms'
   | 'publication-signals'
