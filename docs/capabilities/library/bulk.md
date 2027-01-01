@@ -11,7 +11,11 @@ array of ordered `[subjectId, revision, incarnationId]` tuples with SHA-256, usi
 The manifest transaction compares the same projection of the resolved live rows before writing.
 A missing row, replacement, edit, redirect or collapsed selection requires a fresh review (409).
 The digest adds a fixed 64 hex digits and one field to the request and one linear pass over the
-already selected targets, with no extra reads. Native execution still checks each captured version.
+already selected targets, with no extra admission reads. After a conflict only, Web samples up to
+the first eight original targets in two groups of four owner-authorized BASIC reads. It marks
+replaced, revised or unavailable rows by original title and position. A failed read supplies no
+diagnosis. This sample never updates or confirms a selection. Native execution still checks each
+captured version.
 An ID-only client requesting a new native selection can review current records at preview time.
 Filtered removal captures the native query population independently.
 

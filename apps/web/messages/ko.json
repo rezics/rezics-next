@@ -9660,6 +9660,7 @@
   "library_bulk_entry_remove_removed": "제거됨",
   "library_bulk_entry_remove_retry_confirmation": "같은 확인 다시 시도",
   "library_bulk_entry_remove_retry_preview": "같은 미리보기 다시 시도",
+  "library_bulk_entry_remove_changed_sample": "처음 선택한 {count}개 중 변경되었거나 사용할 수 없는 항목",
   "library_bulk_entry_remove_review_required": "선택 항목이 바뀌었거나 항목이 변경되었습니다. 확인하기 전에 현재 선택 항목을 검토하세요.",
   "library_bulk_entry_remove_review_summary": "개인 기록 {count}개를 라이브러리에서 제거할지 검토하세요.",
   "library_bulk_entry_remove_selection_too_large": "선택 항목이 너무 많습니다. 항목 수를 줄이세요. 한도에 맞추려고 항목을 빼지는 않았습니다.",

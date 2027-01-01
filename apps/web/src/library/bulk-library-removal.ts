@@ -115,7 +115,7 @@ export type BulkLibraryRemovalReadCall = Readonly<{
 }>;
 
 export type BulkLibraryRemovalSender = Readonly<{
-  preview: (call: BulkLibraryRemovalPreviewCall) => Promise<BulkLibraryRemovalOperation | null>;
+  preview: (call: BulkLibraryRemovalPreviewCall) => Promise<BulkLibraryRemovalOperation | RemovalConflict | null>;
   confirm: (call: BulkLibraryRemovalConfirmCall) => Promise<BulkLibraryRemovalOperation>;
   read: (call: BulkLibraryRemovalReadCall) => Promise<BulkLibraryRemovalReadResult>;
 }>;
@@ -219,6 +219,49 @@ function responseData<T>(result: { data: T | null; error: unknown }): T {
   return result.data;
 }
 
+export type RemovalConflict = { changedIds: string[]; sampled: number };
+
+/** Optional conflict detail only. Neither a missing nor an unchanged read authorizes a deletion. */
+export async function removalConflictDetails(
+  call: BulkLibraryRemovalPreviewCall,
+  read: (
+    subjectId: string,
+  ) => Promise<Pick<BulkLibraryRemovalCandidate, 'subjectId' | 'incarnationId' | 'revision'> | null | undefined>,
+): Promise<RemovalConflict> {
+  const sample = call.request.selection.targets.slice(0, 8);
+  const changedIds: string[] = [];
+  try {
+    const versions: unknown = JSON.parse(call.versions);
+    if (!Array.isArray(versions)) return { changedIds, sampled: 0 };
+    for (let offset = 0; offset < sample.length; offset += 4) {
+      const batch = sample.slice(offset, offset + 4);
+      const observed = await Promise.allSettled(batch.map(({ subjectId }) => read(subjectId)));
+      for (const [index, result] of observed.entries()) {
+        const { subjectId } = batch[index]!;
+        const previous = versions[offset + index];
+        if (
+          result.status !== 'fulfilled' ||
+          result.value === undefined ||
+          !Array.isArray(previous) ||
+          previous[0] !== subjectId
+        )
+          continue;
+        const entry = result.value;
+        if (
+          !entry ||
+          entry.subjectId !== subjectId ||
+          entry.revision !== previous[1] ||
+          (entry.incarnationId !== undefined && entry.incarnationId !== previous[2])
+        )
+          changedIds.push(subjectId);
+      }
+    }
+  } catch {
+    // The original conflict is definitive even if optional detail could not be read.
+  }
+  return { changedIds, sampled: sample.length };
+}
+
 const previewNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict: false })
   .validator((data: BulkLibraryRemovalPreviewCall) => data)
   .handler(async ({ data }) => {
@@ -236,7 +279,14 @@ const previewNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict:
         fetch: { cache: 'no-store', redirect: 'manual' },
       },
     );
-    if (result.status === 409 || result.status === 404) return null;
+    if (result.status === 409 || result.status === 404)
+      return removalConflictDetails(data, async (subjectId) => {
+        const current = await client
+          .libraryEntries({ subjectId })
+          .get({ query: { view: 'BASIC' }, fetch: { cache: 'no-store', redirect: 'manual' } });
+        if (current.status === 404) return null;
+        return current.error ? undefined : current.data?.libraryEntry;
+      });
     const preview = responseData(result);
     if (!('operation' in preview)) throw new Error('The native Library removal is still preparing.');
     return preview.operation;

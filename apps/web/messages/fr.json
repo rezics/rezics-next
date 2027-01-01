@@ -9660,6 +9660,7 @@
   "library_bulk_entry_remove_removed": "Supprimée",
   "library_bulk_entry_remove_retry_confirmation": "Réessayer la même confirmation",
   "library_bulk_entry_remove_retry_preview": "Réessayer le même aperçu",
+  "library_bulk_entry_remove_changed_sample": "Entrées modifiées ou indisponibles parmi les {count} premières sélections",
   "library_bulk_entry_remove_review_required": "La sélection ou une entrée a changé. Vérifiez la sélection actuelle avant de confirmer.",
   "library_bulk_entry_remove_review_summary": "Vérifiez la suppression de {count} entrées de suivi personnel de votre bibliothèque.",
   "library_bulk_entry_remove_selection_too_large": "Cette sélection est trop grande. Choisissez moins d’entrées. Aucune entrée n’a été écartée pour la faire tenir.",
