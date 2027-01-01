@@ -1,3 +1,4 @@
+import { launcherBuildPin } from '@rezics/launcher-contract';
 import type {
   CatalogRelease,
   InstalledOpenSourceRelease,
@@ -188,7 +189,13 @@ export class OpenSourceGames {
 
   private async activationBuild(activation: LauncherReleaseActivation, signal?: AbortSignal): Promise<ActivationBuild> {
     const { version, artifacts } = await this.catalog.releaseActivation(activation, signal);
-    return { version, artifact: buildForThisHost(artifacts) };
+    const artifact = buildForThisHost(artifacts);
+    if (activation.build && launcherBuildPin(artifact) !== activation.build) {
+      throw new Error(
+        'The shared build does not match the download for this computer. Choose a compatible build on the release page.',
+      );
+    }
+    return { version, artifact };
   }
 
   private async currentActivationReview(

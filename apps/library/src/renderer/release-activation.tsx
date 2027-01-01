@@ -15,8 +15,8 @@ type ReleaseActivationApi = Pick<
 > &
   OpenSourceReviewApi;
 
-function activationKey({ subjectId, packageId, releaseId, ticket }: LauncherReleaseActivation) {
-  return `${subjectId}/${packageId}/${releaseId}/${ticket}`;
+function activationKey({ subjectId, packageId, releaseId, ticket, build }: LauncherReleaseActivation) {
+  return `${subjectId}/${packageId}/${releaseId}/${ticket}/${build ?? ''}`;
 }
 
 export function ReleaseActivation({
