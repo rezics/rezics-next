@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { valueSchema } from '@rezics/definitions/contract';
 import { rezicsAgent } from '../src/agent/index.ts';
 import { agentAccount } from './agent-token.ts';
@@ -79,6 +80,56 @@ test('a duplicate review spans multiple Types, detects an edited identity and re
     expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(input.key));
     expect(await request.json()).toEqual({ type: identity.typeId, labels: { en: identity.label } });
   }
+});
+
+test('agent creation binds the story work and progress to the duplicate review without promoting a qualifier', async () => {
+  const typeId = 'schema:Event';
+  const work = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
+  const definition = bundledRelease.types[typeId]!;
+  const event = { ...descriptor, typeId, definition, properties: bundledRelease.properties };
+  const fact = {
+    propertyId: 'rezics:storyWork',
+    value: work,
+    qualifiers: [{ propertyId: 'rezics:revealAt', value: { amount: '+19', unit: '1' } }],
+    sourceUrl: 'https://example.org/episodes/19',
+  };
+  const identity = { typeId, language: 'en', label: 'The return', facts: [fact] };
+  const { agent, sent } = tools('publish', [
+    Response.json(event),
+    Response.json(event),
+    Response.json({
+      previews: [{
+        original: work,
+        summary: { id: work, type: 'schema:Book', types: ['schema:CreativeWork'], label: { language: 'en', value: 'Water' } },
+      }],
+    }),
+    Response.json({ subjects: [], next: null }),
+    Response.json({ subject: { ...subject, type: typeId } }, { status: 201 }),
+  ]);
+  await expect(agent.call('subject_create_review', {
+    identity: { ...identity, facts: [{ ...fact.qualifiers[0], sourceUrl: fact.sourceUrl }] },
+  })).rejects.toThrow('unsupported');
+  const review = (await agent.call('subject_create_review', { identity })) as { reviewSha256: string };
+  expect(review).toMatchObject({ targets: [{ id: work, type: 'schema:Book' }] });
+  const input = {
+    duplicatesReviewed: true,
+    permissionConfirmed: true,
+    reviewSha256: review.reviewSha256,
+    key: crypto.randomUUID(),
+  };
+  await expect(agent.call('subject_create', {
+    ...input, identity: { ...identity, facts: [{ ...fact, qualifiers: [{ propertyId: 'rezics:revealAt', value: { amount: '+1', unit: '1' } }] }] },
+  })).rejects.toThrow('Identity changed');
+  await agent.call('subject_create', { ...input, identity });
+  expect(await sent.at(-1)!.json()).toMatchObject({
+    type: typeId,
+    statements: {
+      'rezics:storyWork': [{
+        value: { type: 'value', content: work },
+        qualifiers: [{ property: { id: 'rezics:revealAt' }, value: { content: { amount: '+19', unit: '1' } } }],
+      }],
+    },
+  });
 });
 
 test('failed duplicate discovery cannot produce the digest of a successful empty search', async () => {

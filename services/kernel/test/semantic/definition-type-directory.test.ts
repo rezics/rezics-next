@@ -48,6 +48,15 @@ function release(shard: number, size: number): Release {
         mappings: [],
         datatype: 'string',
         multivalued: true,
+        qualifiers: ['test:where'],
+        value: tagValue(),
+      },
+      'test:where': {
+        iri: 'https://types.example/where',
+        labels: { en: 'Where' },
+        mappings: [],
+        datatype: 'string',
+        multivalued: false,
         qualifiers: [],
         value: tagValue(),
       },
@@ -181,8 +190,11 @@ test('mounted current Type pages and descriptors span releases, survive staging 
       label: '型',
       language: 'ja',
       parents: ['test:T1000'],
-      definition: { facets: ['test:tag'], listPresentation: { imageAspect: 'square' } },
-      properties: { 'test:tag': { datatype: 'string', value: tagValue() } },
+      definition: { properties: ['test:tag'], facets: ['test:tag'], listPresentation: { imageAspect: 'square' } },
+      properties: {
+        'test:tag': { datatype: 'string', qualifiers: ['test:where'], value: tagValue() },
+        'test:where': { datatype: 'string', value: tagValue() },
+      },
     });
     const framePath = '/v1/definitionTypes/test%3AT1001/frame?locale=ja';
     const propertyStatements: string[] = [];

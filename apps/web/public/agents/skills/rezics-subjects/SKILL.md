@@ -495,7 +495,31 @@ Call `subject_create_review` with that shape. Use the real name's language and a
 use `subject_search` with the same label as `text`, the same language and `matches.nextCursor`.
 A failed search leaves discovery unresolved. If an existing Subject fits, use its ID and stop.
 
-Show the proposed identity and any close matches. With explicit permission for this creation and the
+Include up to 16 cited initial assertions in `identity.facts` using the suggestion shape below.
+For a fictional Event, include its story work and disclosure point in the initial review so the new
+entry is never shown as undated history. Verify the work ID, release order and source before use.
+
+```json
+{
+  "identity": {
+    "typeId": "schema:Event",
+    "language": "en",
+    "label": "The return",
+    "facts": [{
+      "propertyId": "rezics:storyWork",
+      "value": "<work>",
+      "qualifiers": [
+        { "propertyId": "rezics:revealAt", "value": { "amount": "+19", "unit": "1" } },
+        { "propertyId": "rezics:storyPosition", "value": { "amount": "+7", "unit": "1" } }
+      ],
+      "sourceUrl": "https://example.org/episodes/19"
+    }]
+  }
+}
+```
+
+Show the proposed identity, initial facts, their linked targets and any close matches.
+With explicit permission for this creation and the
 host's publish grant, call `subject_create` with the unchanged `identity`, returned `reviewSha256`,
 `duplicatesReviewed: true`, `permissionConfirmed: true` and a fresh UUID `key`. Review again if the
 fields change. Inspect the returned ID directly. If the read is unavailable, retain the receipt.

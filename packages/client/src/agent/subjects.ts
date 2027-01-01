@@ -2,13 +2,13 @@ import { Type as t, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezics/composition';
 import { isGameReleaseWorkLink, isProjectedRelation } from '@rezics/definitions/contract';
-import { checkSubjectStructure } from '@rezics/definitions/validate';
+import { checkSubjectRelease, checkSubjectStructure } from '@rezics/definitions/validate';
 import { BOOK_CHARACTER_BANDS, bookCharacterFilter, searchFactKind } from '@rezics/filter';
 import { curie, detail, reviewDigest, statementDetail, statementPreview } from './subject-preview.ts';
 import { subjectReaderTools } from './subject-readers.ts';
 import { descriptor, evidence, propertyMeaning, subjectMeaningTools, subjectRole } from './subject-meaning.ts';
 import { subjectNavigationTools } from './subject-navigation.ts';
-import { subjectLookupTools } from './subject-lookup.ts';
+import { readSubjectPreviews, subjectLookupTools } from './subject-lookup.ts';
 import { subjectEvidenceTools } from './subject-evidence.ts';
 import { subjectDistributionTools } from './subject-distribution.ts';
 import {
@@ -25,7 +25,7 @@ import { subjectEventsTool } from './subject-events.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
 import { subjectCandidateTools } from './subject-candidates.ts';
 import { subjectLifecycleTools } from './subject-lifecycle.ts';
-import { proposalValue, proposalReceipt, subjectProposalTools } from './subject-proposals.ts';
+import { proposal, proposalValue, proposalReceipt, subjectProposalTools, suggestion } from './subject-proposals.ts';
 import { confirmed, reviewSha256 } from './subject-review.ts';
 import { inspectSubject, inspectionFields } from './subject-inspection.ts';
 import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
@@ -44,12 +44,24 @@ const discoveryFilter = t.Optional(
     },
   ),
 );
-const identity = t.Object({ typeId: curie, language, label: term, description: t.Optional(term) }, closed);
-function item({ typeId, language, label, description }: Static<typeof identity>) {
+const identity = t.Object(
+  {
+    typeId: curie,
+    language,
+    label: term,
+    description: t.Optional(term),
+    facts: t.Optional(t.Array(suggestion, { minItems: 1, maxItems: 16 })),
+  },
+  closed,
+);
+function item({ typeId, language, label, description, facts }: Static<typeof identity>) {
+  const statements: Record<string, ReturnType<typeof proposal>[]> = {};
+  for (const fact of facts ?? []) (statements[fact.propertyId] ??= []).push(proposal(fact));
   const body = {
     type: typeId,
     labels: { [language]: label },
     ...(description ? { descriptions: { [language]: description } } : {}),
+    ...(facts && { statements }),
   };
   if (checkSubjectStructure(body).violations.length)
     throw new AgentError('Check the Subject label, language and description.');
@@ -457,15 +469,40 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
     ),
     tool(
       'subject_create_review',
-      'Review a proposed public Subject. Check the exact Type and search across Types for duplicates. Show the user the proposed identity and any matches.',
+      'Review a public Subject with up to 16 cited identity.facts using the same shape as proposal suggestions. Include storyWork and revealAt when creating a story Event. Show the user the identity, any target choices and duplicate matches.',
       t.Object({ identity }, closed),
       async ({ identity }) => {
         const body = item(identity);
         const client = context.kernel();
         const type = await descriptor(client, identity.typeId);
+        const targets = [];
+        if (identity.facts) {
+          // Only definition.properties admits a main assertion. The dictionary also supplies qualifier schemas.
+          const release = { properties: type.properties, types: { [type.typeId]: type.definition } };
+          const checked = checkSubjectRelease(
+            body,
+            release,
+            (property) => property.datatype === 'document' || property.datatype === 'media',
+            false,
+            false,
+            true,
+          );
+          const violation = checkSubjectStructure(body, release).violations[0] ?? checked.violations[0];
+          if (violation) throw new AgentError(`Check initial facts at ${violation.pointer} (${violation.code}).`);
+          if (checked.items.length && !context.allows('subject.previews'))
+            throw new AgentError('This host cannot review initial Subject targets.');
+          const previews = await readSubjectPreviews(client, checked.items.map(({ id }) => id), identity.language);
+          for (const { pointer, id, targets: admitted } of checked.items) {
+            const target = previews.get(id)?.summary;
+            if (!target || target.id !== id || !admitted.some((type) => target.type === type || target.types.includes(type)))
+              throw new AgentError(`Check the linked Subject at ${pointer}.`);
+            targets.push({ pointer, id, type: target.type, label: target.label });
+          }
+        }
         const matches = await search({ text: identity.label, language: identity.language });
         return {
           identity,
+          ...(targets.length && { targets }),
           type: {
             id: type.typeId,
             label: type.label,
@@ -476,7 +513,10 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
           reviewSha256: await reviewDigest(body),
         };
       },
-      { access: 'read', operations: ['definition_types.read', 'subject.search'] },
+      {
+        access: 'read',
+        operations: ['definition_types.read', 'subject.search', ...(context.allows('subject.previews') ? ['subject.previews'] : [])],
+      },
     ),
     tool(
       'subject_create',

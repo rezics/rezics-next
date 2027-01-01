@@ -55,7 +55,7 @@ export function proposalValue(datatype: string, content: unknown) {
   }
 }
 const source = t.String({ maxLength: 1500, pattern: '^https?://[^\\s]+$' });
-const suggestion = t.Object(
+export const suggestion = t.Object(
   {
     propertyId: curie,
     value,
@@ -92,7 +92,7 @@ function snak(property: string, content: Static<typeof value>) {
   return { property: { id: property }, value: { type: 'value' as const, content } };
 }
 
-function proposal({ propertyId, value, sourceUrl, qualifiers, additionalSources }: Static<typeof suggestion>) {
+export function proposal({ propertyId, value, sourceUrl, qualifiers, additionalSources }: Static<typeof suggestion>) {
   if (additionalSources?.includes(sourceUrl)) throw new AgentError('Keep one copy of each citation.');
   return {
     ...snak(propertyId, value),
