@@ -1,7 +1,15 @@
+import canonicalize from 'canonicalize';
+import { createHash } from 'node:crypto';
+import { readSubjectPublicStates } from '../semantic/index.ts';
 import { artifactSources, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import type { ExtensionSubmission } from '@rezics/launcher-contract/registry';
 import { newId, routeOf } from '../route/route.ts';
 import { verifyExtensionSubmission } from './extension-verification.ts';
+import studioApprove from './studio-approve.sql';
+import studioBinding from './studio-binding.sql';
+import studioMember from './studio-member.sql';
+import studioPermission from './studio-permission.sql';
+import gameReview from './game-review.sql';
 import submissionSave from './submission-save.sql';
 import submissionApprove from './submission-approve.sql';
 import reportCreate from './report-create.sql';
@@ -14,6 +22,7 @@ import {
   noEffect,
   runCommand,
   type CommandAuthorization,
+  type CommandTransaction,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import type { Pool } from 'pg';
@@ -28,6 +37,9 @@ import {
   type LauncherRelease,
   type LauncherReleaseReference,
   type PublishLauncherRelease,
+  type StudioMember,
+  type StudioBinding,
+  type StudioSubmission,
 } from './contract.ts';
 import packageReserve from './package-reserve-release.sql';
 import packageWithdraw from './package-withdraw-release.sql';
@@ -47,6 +59,7 @@ function commandOptions(
   context: CommandContext,
   action: 'publish' | 'withdraw' | 'submit' | 'report' | 'moderate' | 'revoke',
   input: unknown,
+  operation = `launcher.release.${action}`,
 ) {
   const { actor, deadline, key, authorization } = context;
   const resource =
@@ -59,7 +72,6 @@ function commandOptions(
     authorization.resource.route !== resource.route
   )
     throw new ProblemError('forbidden');
-  const operation = `launcher.release.${action}`;
   return {
     partition: 0,
     clock: config.clock,
@@ -150,7 +162,21 @@ export function publishLauncherRelease(
   const release = approved?.release ?? ('release' in input ? input.release : undefined);
   if (!release || (!approved && pkg.kind === 'workbench-extension')) throw new ProblemError('invalid_request');
   const titleKey = validatePublication(packageId, { package: pkg, release });
+  const submittedBy = 'submittedBy' in input ? input.submittedBy : undefined;
+  if (submittedBy && (!('artifacts' in release) || !pkg.subjectId)) throw new ProblemError('invalid_request');
   return runCommand(config.pool, commandOptions(config, context, 'publish', input), async (tx, { time }) => {
+    if (!submittedBy && pkg.kind === 'native-game' && pkg.subjectId) await requireGameSubject(tx, pkg.subjectId);
+    if (submittedBy && pkg.subjectId) {
+      if (submittedBy === context.actor.accountId) throw new ProblemError('forbidden');
+      await requireSubmitter(tx, submittedBy, pkg.subjectId, pkg.publisher);
+      const accepted = await studioApprove.run(tx, {
+        account_id: submittedBy,
+        package_id: packageId,
+        digest: studioDigest(pkg, release),
+        at: authoritativeTimeValue(time),
+      });
+      if (!accepted) throw new ProblemError('conflict', { detail: 'The current studio submission does not match.' });
+    }
     if (approved) {
       const { provenance } = approved.release;
       const claimed = await submissionApprove.run(tx, {
@@ -203,6 +229,17 @@ export function publishLauncherRelease(
       published_at: authoritativeTimeValue(time),
     });
     if (!inserted) throw new ProblemError('conflict', { detail: 'The release ID or version already exists.' });
+    if (native) {
+      await gameReview.run(tx, {
+        id: newId(0),
+        package_id: packageId,
+        release_id: native.id,
+        decision: submittedBy ? 'approved' : 'curated',
+        subject_id: pkg.subjectId ?? null,
+        previous_subject_id: null,
+        at: authoritativeTimeValue(time),
+      });
+    }
     return { value: release, events: [releaseEvent('published', { packageId, releaseId: release.id })] };
   });
 }
@@ -322,6 +359,95 @@ export function resolveExtensionReport(
         value: { reportId },
         events: [{ type: 'com.rezics.launcher.report.resolved.v1', subject: PLATFORM_RESOURCE.id, data: { reportId } }],
       };
+    },
+  );
+}
+
+function studioDigest(pkg: LauncherPackage, release: LauncherRelease) {
+  return createHash('sha256')
+    .update(canonicalize({ package: pkg, release })!)
+    .digest('hex');
+}
+
+export async function requireGameSubject(tx: CommandTransaction, subjectId: string) {
+  if (routeOf(subjectId) === null) throw new ProblemError('invalid_request');
+  const [subject] = await readSubjectPublicStates(tx, [subjectId]);
+  if (
+    subject?.visibility !== 'visible' ||
+    !['schema:VideoGame', 'wd:Q209163', 'wd:Q20631656'].includes(subject.type ?? '')
+  )
+    throw new ProblemError('not_found');
+}
+
+async function requireSubmitter(tx: CommandTransaction, accountId: string, subjectId: string, publisher: string) {
+  const grant = await studioPermission.run(tx, { account_id: accountId, subject_id: subjectId, publisher });
+  if (!grant || (grant.role !== 'submitter' && grant.role !== 'producer')) throw new ProblemError('forbidden');
+  await requireGameSubject(tx, subjectId);
+}
+
+function studioEvent(decisionId: string) {
+  return { type: 'com.rezics.launcher.studio.changed.v1', subject: PLATFORM_RESOURCE.id, data: { decisionId } };
+}
+
+export function updateStudioMember(config: CommandConfig, context: CommandContext, input: StudioMember) {
+  if (routeOf(input.accountId) === null || !input.publisher.trim()) throw new ProblemError('invalid_request');
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'publish', input, 'launcher.studio.member'),
+    async (tx) => {
+      if (input.role !== 'remove') await requireGameSubject(tx, input.subjectId);
+      const changed = await studioMember.run(tx, {
+        account_id: input.accountId,
+        subject_id: input.subjectId,
+        publisher: input.publisher,
+        role: input.role,
+      });
+      if (!changed?.changed) throw new ProblemError('conflict');
+      const decisionId = newId(0);
+      return { value: { decisionId }, events: [studioEvent(decisionId)] };
+    },
+  );
+}
+
+export function submitGame(config: CommandConfig, context: CommandContext, input: StudioSubmission) {
+  const { package: pkg, release } = input;
+  validatePublication(pkg.id, input);
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'submit', input, 'launcher.studio.submit'),
+    async (tx, { time }) => {
+      await requireSubmitter(tx, context.actor.accountId, pkg.subjectId, pkg.publisher);
+      await submissionSave.run(tx, {
+        account_id: context.actor.accountId,
+        package_id: pkg.id,
+        digest: studioDigest(pkg, release),
+        at: authoritativeTimeValue(time),
+      });
+      const value = { packageId: pkg.id, releaseId: release.id };
+      return { value, events: [releaseEvent('submitted', value)] };
+    },
+  );
+}
+
+export function bindStudioGame(config: CommandConfig, context: CommandContext, input: StudioBinding) {
+  if (input.previousSubjectId === input.subjectId) throw new ProblemError('invalid_request');
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'publish', input, 'launcher.studio.bind'),
+    async (tx, { time }) => {
+      await requireGameSubject(tx, input.subjectId);
+      const reference = {
+        package_id: input.packageId,
+        release_id: input.releaseId,
+        subject_id: input.subjectId,
+        previous_subject_id: input.previousSubjectId,
+      };
+      const updated = await studioBinding.run(tx, reference);
+      if (!updated)
+        throw new ProblemError('conflict', { detail: 'Check the game, release and expected previous binding.' });
+      const decisionId = newId(0);
+      await gameReview.run(tx, { ...reference, id: decisionId, decision: 'bound', at: authoritativeTimeValue(time) });
+      return { value: { decisionId }, events: [studioEvent(decisionId)] };
     },
   );
 }

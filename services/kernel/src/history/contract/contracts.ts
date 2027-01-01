@@ -404,6 +404,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.definitions.published.v1': nonPersonal,
   'com.rezics.access.private-file.changed.v1': personal('owner'),
   'com.rezics.access.trash.changed.v1': personal('owner'),
+  'com.rezics.launcher.studio.changed.v1': nonPersonal,
   'com.rezics.launcher.release.submitted.v1': nonPersonal,
   'com.rezics.launcher.release.revoked.v1': nonPersonal,
   'com.rezics.launcher.report.created.v1': nonPersonal,

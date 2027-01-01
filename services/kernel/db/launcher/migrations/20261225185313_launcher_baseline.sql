@@ -87,7 +87,30 @@ CREATE TABLE launcher.submission (
     CONSTRAINT submission_pkey PRIMARY KEY (account_id, package_id)
 );
 
+CREATE TABLE launcher.studio_member (
+    route integer DEFAULT 0 NOT NULL CHECK (route = 0),
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    publisher text NOT NULL,
+    role text NOT NULL CHECK (role IN ('submitter','analyst','producer')),
+    PRIMARY KEY (account_id, subject_id)
+);
+
+CREATE TABLE launcher.game_review (
+    id uuid PRIMARY KEY,
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    decision text NOT NULL CHECK (decision IN ('approved','bound','curated')),
+    subject_id uuid,
+    previous_subject_id uuid,
+    reviewed_at timestamptz NOT NULL,
+    FOREIGN KEY (package_id, release_id) REFERENCES launcher.release(package_id, id)
+);
+
 -- Indexes
+CREATE INDEX game_review_history ON launcher.game_review (package_id, release_id, reviewed_at DESC, id DESC);
+CREATE INDEX studio_by_owner ON launcher.studio_member (account_id, route, subject_id);
+
 CREATE INDEX extension_history ON launcher.release (package_id, published_at DESC, id DESC) WHERE (extension IS NOT NULL);
 
 CREATE INDEX package_kind_visible ON launcher.package (kind, id) WHERE (live_count > 0);

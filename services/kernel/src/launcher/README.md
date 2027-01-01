@@ -61,6 +61,33 @@ Exact and browse reads expose the same metadata. Handoff tickets bind just the p
 The client reviews actual origins before installing. Kernel makes no requests to the file hosts.
 Signed workbench extensions retain their separate GitHub identity and signature protocol.
 
+## Studio submissions and binding review
+
+Run `bun run studio help` from `packages/launcher-core`. Set `REZICS_API_ORIGIN` to the trusted API
+origin and `REZICS_TOKEN` for authenticated commands. Use a fresh UUID in `REZICS_COMMAND_KEY`
+for each write. Keep the body and key for uncertain retries. These operations use the existing
+`launcher_distribution` gate.
+
+1. A Global curator with `launcher:publish` inspects the public game work or edition, verifies the studio
+   and runs `member MEMBER_JSON`. The file contains `accountId`, `subjectId`, exact `publisher` and
+   `role`. A `submitter` can propose builds, an `analyst` can review aggregates and a `producer` has both
+   capabilities. Use `remove` to revoke the role, including when the Subject is no longer public.
+2. Prepare a native `{ package, release }` with that exact publisher and Subject ID. For multi-file builds
+   use [the game packer](../../../../packages/launcher-core/package.json) and include its output as a platform
+   artifact. `inspect SUBMISSION_JSON` displays the exact card, build ID, provenance, targets, source locations,
+   byte counts and checksums without submitting. `submit SUBMISSION_JSON` uses the member's own
+   `launcher:submit` access. A submission reserves no name and makes no download public.
+3. A different curator reviews the identical file and runs `approve SUBMISSION_JSON ACCOUNT_ID`.
+   This supplies `submittedBy` to the normal publication endpoint. Approval rechecks the role,
+   publisher, Subject visibility and current proposal digest in the publication transaction. Only
+   the last proposal per account and package is eligible for seven days. `audit PACKAGE_ID RELEASE_ID [CURSOR]`
+   lists private approval and binding decisions. Direct curated publications are marked separately.
+4. Find an existing package with `find TITLE_PREFIX [CURSOR]` and inspect `review PACKAGE_ID RELEASE_ID`.
+   To recover an unbound package or correct a mistake, a curator runs `bind BINDING_JSON` with
+   `packageId`, a reviewed `releaseId`, the intended `subjectId` and `previousSubjectId` (null for unbound).
+   The change applies to the whole package. A stale expected binding fails. Metadata and installed bytes
+   remain immutable. Re-read the package and the old and new Subject lists before issuing a new handoff.
+
 ## Publish a workbench extension
 
 An author and a curator use the [registry CLI](../../../../packages/launcher-core/src/registry-cli.ts).

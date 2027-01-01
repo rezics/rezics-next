@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { createKernelClient } from '@rezics/client';
+import { api, response, transport, UsageError, writeOptions } from './registry-http.ts';
 import { extensionIdPattern } from '@rezics/launcher-contract';
 import {
   extensionRelease,
@@ -26,8 +26,6 @@ const usage = `bun run registry <command>
   resolve REPORT_ID dismissed|withdrawn|revoked
 Sign with REZICS_SIGNING_KEY (PEM path). Online commands use REZICS_API_ORIGIN.
 Authenticated commands need REZICS_TOKEN. Set a fresh UUID in REZICS_COMMAND_KEY for each write.`;
-
-class UsageError extends Error {}
 
 function requireValue(value: string | undefined, pattern?: RegExp): string {
   if (!value || (pattern && !pattern.test(value))) throw new UsageError(usage);
@@ -64,42 +62,6 @@ export async function inspectSubmission(input: ExtensionSubmission, fetcher: typ
   if (!verify(null, Buffer.from(extensionSigningPayload(release)), key, Buffer.from(provenance.signature, 'base64url')))
     throw new UsageError('The publisher signature is invalid.');
   return { package: input.package, release, manifest };
-}
-
-function api(authenticated = true) {
-  const origin = new URL(requireValue(process.env.REZICS_API_ORIGIN));
-  if (
-    origin.username ||
-    origin.password ||
-    origin.pathname !== '/' ||
-    origin.search ||
-    origin.hash ||
-    !(
-      origin.protocol === 'https:' ||
-      (origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))
-    )
-  )
-    throw new UsageError('Choose an HTTPS API origin or a local loopback server.');
-  return createKernelClient(
-    origin.origin,
-    authenticated ? { headers: { authorization: 'Bearer ' + requireValue(process.env.REZICS_TOKEN) } } : {},
-  ).launcher;
-}
-
-function transport() {
-  return { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000) } as const;
-}
-
-function writeOptions() {
-  const key = requireValue(process.env.REZICS_COMMAND_KEY, uuid);
-  return { fetch: transport(), headers: { 'idempotency-key': JSON.stringify(key) } };
-}
-
-async function response(result: PromiseLike<{ status: number; data: unknown }>) {
-  const { status, data } = await result;
-  if (status !== 200 && status !== 201)
-    throw new UsageError(`Registry request failed (HTTP ${status}). Keep the same command key for an uncertain retry.`);
-  return data;
 }
 
 export async function registryCommand([command, a, b, c, d, e, ...rest]: string[]): Promise<unknown> {
