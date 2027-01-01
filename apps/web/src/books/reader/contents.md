@@ -230,7 +230,9 @@ of ten. A type belongs to the placement. Tags and characters must occur on that 
 within a dimension match any by default. **Require all** makes each selected tag or each character necessary
 within the same chapter. An empty result describes the recorded facts within the current disclosure.
 
-A preparing window can advance automatically twice. Continue searching requests one further window.
+While the page is visible and online, a pending or empty window with a fresh cursor advances until
+matches arrive, the search ends or the reader stops. After 64 such reads, resume from the last cursor.
+An interruption or a repeated cursor stops the search. Additional matches still use **Show more**.
 Failures offer retry and leave All chapters accessible. A direct trip to a result keeps one bounded return
 in the current tab for 30 minutes, tied to the work, reader, context, locale and spoiler setting. It holds
 the query, cursor, publication and exact focus coordinates. Labels and reading content come from fresh reads.
@@ -257,7 +259,7 @@ the chosen placement keys in the same tab and rebuilds labels from current rows.
 absent from the restored window, review again before saving.
 
 For one book or edition, **Catch me up** asks for the last printed chapter the reader finished.
-If that number occurs more than once, choose its entry in Contents order. The stop is the exact
+A unique match opens the recap directly. If that number occurs more than once, choose its entry in Contents order. The stop is the exact
 placement, including its statement. The [picker](subject-contents-read.ts) passes only matching
 coordinates to the browser. The recap starts at that placement and lists recorded appearances
 latest first at spoiler level zero. It omits chapter titles, profile summaries, other characters
