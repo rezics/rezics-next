@@ -488,6 +488,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.search.erasure.progress.v1': nonPersonal,
   'com.rezics.search.trending.changed.v1': nonPersonal,
   'com.rezics.search.discovery.credit-position-advanced.v1': nonPersonal,
+  'com.rezics.search.credit-holder-refresh.v1': nonPersonal,
   'com.rezics.search.recent-changed.v1': personal('subject'),
   'com.rezics.semantic.context.created.v1': nonPersonal,
   'com.rezics.semantic.record.deleted.v1': nonPersonal,
