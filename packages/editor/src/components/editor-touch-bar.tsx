@@ -233,7 +233,7 @@ export function EditorTouchBar({
   const remaining = slots - 1 - Number(inlineInsert);
   const shortcuts = moves.length
     ? [...movement, ...historyIds]
-    : [...highlights, ...historyIds.filter((id) => id !== 'redo' || width >= 20)];
+    : [...highlights, ...historyIds.filter((id) => (id === 'redo' ? width >= 20 : !embedded || width >= 15))];
   const folded = quickReply
     ? [...formatIds.slice(0, remaining), 'formatting', ...(inlineInsert ? insert : [])]
     : [...(inlineInsert ? insert : []), 'formatting', ...shortcuts.slice(0, remaining)];
@@ -245,7 +245,7 @@ export function EditorTouchBar({
     [tabStop, defaultEntry].find((id) => id && availableTabStops.includes(id)) ?? availableTabStops[0];
   const roomy = narrow || coarsePointer;
   const controlSize = roomy ? 'size-11' : 'size-9';
-  const extra = narrow ? width - controls.length * touchSize - (controls.length - 1) * 0.25 : width - expandedWidth;
+  const extra = narrow ? width - controls.length * touchSize - (controls.length - 1) * 0.125 : width - expandedWidth;
   const showBlockLabel = !narrow && extra >= 5;
   const showInsertLabel = !narrow && extra >= 10;
   // Picker labels each reserve five rem. Captioned toggles need two rem for icon, padding and gap.

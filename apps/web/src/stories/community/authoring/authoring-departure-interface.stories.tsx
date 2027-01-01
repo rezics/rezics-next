@@ -78,6 +78,7 @@ function DepartureExample({
               </div>
             ) : (
               <PostComposer
+                localDraft={false}
                 titleRequired
                 initialKey={id(10)}
                 boardId={id(2)}

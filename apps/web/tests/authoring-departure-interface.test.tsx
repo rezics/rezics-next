@@ -34,6 +34,9 @@ test('real authoring departure preserves drafts and focus, confirms only the cho
   const { EditionPublicationController, editionCreateNavigationContext } =
     await import('../src/content-editions/edition-create');
   const { PostComposer, InlinePostEditor } = await import('../src/threads/composer');
+  // With device recovery disabled, even plain writing needs a departure decision.
+  const { setBrowserWritingEnabled } = await import('../src/editor/browser-writing-preference');
+  setBrowserWritingEnabled(false);
   const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
   const { sessionQuery } = await import('../src/session/query');
   const { fromPlainText } = await import('@rezics/document');

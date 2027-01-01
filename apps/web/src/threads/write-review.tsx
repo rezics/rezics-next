@@ -11,6 +11,7 @@ import { findJoinedRealm } from '../community/joined-realm-actions';
 import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joined-realm-lookup';
 import { realmChoiceReferences, realmReference } from '../community/realm-place';
 import type { RealmLink } from '../community/realm-page-model';
+import { browserWritingEnabled } from '../editor/browser-writing-preference';
 import { m } from '../paraglide/messages.js';
 import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -165,7 +166,7 @@ function WriteReviewVisitView({
         !writing?.current
       )
         throw new Error('Review destination changed');
-      if (!writing.current.hasWriting) {
+      if (!writing.current.hasWriting || !browserWritingEnabled()) {
         show(null);
         navigate(destination.href);
         return;

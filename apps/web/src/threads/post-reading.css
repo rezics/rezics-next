@@ -685,11 +685,6 @@
     box-shadow: 0 -0.25rem 1.25rem rgb(0 0 0 / 0.08);
   }
 
-  [data-reply-dock] [data-slot='editor-utility-actions'] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
   [data-reply-dock] .rezics-editor:is([data-reply-mode='quick'], [data-reply-mode='formatting']) .ProseMirror {
     padding-inline-end: 3.25rem;
   }

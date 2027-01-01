@@ -44,7 +44,7 @@ function Example({
     account: m.settings_account_safety_text(),
   };
   const sections = settingsNavigationExample(state)
-    .filter((section) => !pending || !['privacy', 'verification'].includes(section.id))
+    .filter((section) => !pending || section.id !== 'verification')
     .map((section) => ({
       ...section,
       label: longLabels && descriptions[section.id] ? `${section.label} · ${descriptions[section.id]}` : section.label,
@@ -105,7 +105,7 @@ export const Closed: Story = {
   render: () => <Example state="closed" />,
   play: async ({ canvasElement }) => {
     const nav = within(within(canvasElement).getByRole('navigation'));
-    await expect(nav.queryByRole('link', { name: m.settings_privacy_heading() })).toBeNull();
+    await expect(nav.getByRole('link', { name: m.settings_privacy_heading() })).toBeVisible();
     await expect(nav.queryByRole('link', { name: m.settings_verification_heading() })).toBeNull();
     await expect(nav.queryByRole('link', { name: m.settings_notifications_heading() })).toBeNull();
   },

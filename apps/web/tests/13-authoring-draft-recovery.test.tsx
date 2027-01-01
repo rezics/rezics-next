@@ -103,7 +103,7 @@ test('a browser publication copy only loads for its exact account and post kind'
   expect(h.store.load(actor, { kind: 'thread', boardId: placeId, subjects: [subjectId] })).toBeNull();
 });
 
-test('explicit choice, one idle save, exact restore/discard, refusal and success keep commands out of browser storage', () => {
+test('one automatic idle save, exact restore/discard, refusal and success keep commands out of browser storage', () => {
   const h = harness();
   let encodes = 0;
   const read = () => {
@@ -111,10 +111,7 @@ test('explicit choice, one idle save, exact restore/discard, refusal and success
     return payload();
   };
   h.draft.load();
-  h.draft.schedule(read);
-  h.tick();
   expect(encodes).toBe(0);
-  h.draft.enable(read);
   for (let n = 0; n < 20; n++) h.draft.schedule(read);
   expect(h.pending()).toBe(true);
   h.tick();
@@ -124,7 +121,7 @@ test('explicit choice, one idle save, exact restore/discard, refusal and success
   expect(h.store.load(actor, writingScope({ containerId: 'replacement-thread' })!)).toBeNull();
   const reload = harness(h.storage);
   reload.draft.load();
-  expect(reload.draft.snapshot().enabled).toBe(false);
+  expect(reload.draft.snapshot().enabled).toBe(true);
   expect(reload.draft.snapshot().preview?.updated).toBeGreaterThan(0);
   expect(reload.draft.restore()?.text).toBe('Private unsent writing');
   expect(reload.draft.beginSubmission()).toBe(true);
@@ -138,7 +135,7 @@ test('explicit choice, one idle save, exact restore/discard, refusal and success
   reload.draft.settle('success');
   expect(reload.store.load(actor, scope)).toBeNull();
   const again = harness(h.storage);
-  again.draft.enable(read);
+  again.draft.schedule(read);
   again.tick();
   again.draft.discard();
   expect(again.store.load(actor, scope)).toBeNull();
@@ -147,9 +144,36 @@ test('explicit choice, one idle save, exact restore/discard, refusal and success
   for (const field of forbidden) expect(raw).not.toContain(field);
 });
 
+test('departure saves the final edit, other scopes leave it alone and an external revision needs review', () => {
+  const h = harness();
+  h.draft.load();
+  const first = payload('Before leaving');
+  h.draft.schedule(() => first);
+  h.draft.flush();
+  expect(h.pending()).toBe(false);
+  expect(h.draft.covers(first)).toBe(true);
+  const original = h.draft.snapshot().saved!;
+  const other = writingScope({ containerId: 'another-thread' })!;
+  saved(h.store.save(actor, other, payload('Different scope'), null));
+  h.draft.storageChanged();
+  expect(h.draft.snapshot().issue).toBeNull();
+  h.draft.schedule(() => payload('New local edit'));
+  const external = saved(h.store.save(actor, scope, payload('Another tab'), original));
+  h.draft.storageChanged();
+  expect(h.pending()).toBe(false);
+  expect(h.draft.snapshot().issue).toBe('changed');
+  h.draft.retry(() => first);
+  expect(h.draft.snapshot().preview?.revision).toBe(external.revision);
+  expect(h.draft.restore()?.text).toBe('Another tab');
+  h.draft.schedule(() => ({ title: '', body: fromPlainText('', 'blocks') }));
+  h.tick();
+  expect(h.store.load(actor, scope)).toBeNull();
+  expect(h.store.load(actor, other)?.payload.text).toBe('Different scope');
+});
+
 test('unknown reloads never produce fresh intent, away/back cancels timers, and exact cleanup preserves replacements', () => {
   const h = harness();
-  h.draft.enable(() => payload());
+  h.draft.schedule(() => payload());
   h.tick();
   expect(h.draft.beginSubmission()).toBe(true);
   h.draft.settle('unknown');
@@ -163,13 +187,13 @@ test('unknown reloads never produce fresh intent, away/back cancels timers, and 
   later.draft.discard();
   expect(later.store.load(actor, scope)).toBeNull();
   const fresh = harness();
-  fresh.draft.enable(() => payload());
+  fresh.draft.schedule(() => payload());
   fresh.retire();
   fresh.tick();
   expect(fresh.storage.writes).toEqual([]);
   expect(fresh.draft.snapshot().preview).toBeNull();
   fresh.draft.load();
-  fresh.draft.enable(() => payload());
+  fresh.draft.schedule(() => payload());
   fresh.tick();
   expect(fresh.storage.writes).toEqual([]);
   const store = new BrowserWritingStore(new MemoryStorage());
@@ -184,7 +208,7 @@ test('storage failures, corrupt/unsupported data, limits and attachment repair p
   const live = payload();
   h.storage.denied = true;
   h.draft.load();
-  h.draft.enable(() => live);
+  h.draft.schedule(() => live);
   h.tick();
   expect(h.draft.snapshot().issue).toBe('storage');
   expect(live.text).toBe('Private unsent writing');
@@ -274,7 +298,7 @@ test('1/8/16 slots and 1/64/128 KiB serialized payloads use indexed O(K) metadat
     }
 });
 
-test('mounted composer saves explicitly, previews after reload, restores with a fresh key, exports and redacts on away/back', async () => {
+test('an admitted reply resumes automatically with a fresh key and clears only on confirmation', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose' });
   const restoreDomGlobals = installReactGlobals(window, {
@@ -288,6 +312,8 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
     scrollTo: window.scrollTo.bind(window),
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
@@ -312,7 +338,6 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
         key={epoch}
         initialKey={`current-visit-${epoch}`}
         containerId="thread-1"
-        initialBody={epoch === 0 ? fromPlainText('Private original', 'blocks') : undefined}
         onSubmit={async (command) => {
           commands.push(command);
           return { ok: true, value: 'confirmed' };
@@ -333,13 +358,6 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
         </QueryClientProvider>,
       );
     });
-  const click = async (label: string) =>
-    act(async () => {
-      const button = [...host.querySelectorAll('button')].find((node) => node.textContent?.trim() === label);
-      expect(button).toBeDefined();
-      expect(button!.disabled).toBe(false);
-      button!.click();
-    });
   const settle = async (predicate: () => boolean) => {
     for (let n = 0; n < 120 && !predicate(); n++)
       await act(async () => {
@@ -349,26 +367,24 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
   };
   try {
     await render();
-    await settle(() => host.textContent!.includes(m.thread_draft_save()));
+    await settle(() => Boolean(host.querySelector('.ProseMirror[contenteditable="true"]')));
     expect(window.localStorage.getItem(writingIndexKey)).toBeNull();
-    await settle(() => Boolean(host.querySelector('[data-reply-formatting]')));
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-reply-formatting]')!.click());
-    await click(m.thread_reply_full_editor());
-    await click(m.thread_draft_save());
+    expect(host.textContent).not.toContain(m.thread_draft_heading());
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      await user.click(host.querySelector<HTMLElement>('.ProseMirror')!);
+      await user.keyboard('Private original');
+      await user.tab();
     });
-    expect(window.localStorage.getItem(writingIndexKey)).not.toBeNull();
+    await settle(
+      () => new BrowserWritingStore(window.localStorage).load(actor, scope)?.payload.text === 'Private original',
+    );
     expect(JSON.stringify(window.localStorage)).not.toContain(session.csrfToken);
     await act(async () => root.render(null));
     epoch++;
     await render();
-    await settle(() => host.textContent!.includes(m.thread_draft_restore()));
-    expect(host.querySelector('.ProseMirror')?.textContent ?? '').not.toContain('Private original');
-    await click(m.thread_draft_restore());
-    await settle(() => host.querySelector('[name="idempotency_key"]')?.getAttribute('value') !== 'current-visit-1');
-    await click(m.thread_draft_export());
-    expect(host.querySelector('textarea')?.value).toBe('Private original');
+    await settle(() => host.querySelector('.ProseMirror')?.textContent === 'Private original');
+    expect(host.textContent).not.toContain(m.thread_draft_heading());
+    expect(host.querySelector('[name="idempotency_key"]')?.getAttribute('value')).not.toBe('current-visit-1');
     await act(async () => {
       host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
@@ -376,7 +392,7 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
     expect(commands[0]!.idempotencyKey).not.toBe('current-visit-1');
     expect(documentText(commands[0]!.body as never)).toBe('Private original');
     expect(new BrowserWritingStore(window.localStorage).load(actor, scope)).toBeNull();
-    // Preview retirement also fences a synchronous away/back cycle before React can batch it away.
+    // A synchronous account switch cannot re-admit the restored editor.
     saved(
       new BrowserWritingStore(window.localStorage).save(actor, scope, payload('Do not reveal after retirement'), null),
     );
@@ -384,10 +400,8 @@ test('mounted composer saves explicitly, previews after reload, restores with a 
     epoch++;
     await render();
     await settle(() => host.textContent!.includes('Do not reveal after retirement'));
-    const privatePreview = host.querySelector('[data-private-writing]')!;
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
-      expect(privatePreview.textContent).toBe('');
       client.setQueryData(sessionQuery.queryKey, session);
     });
     expect(host.textContent).not.toContain('Do not reveal after retirement');

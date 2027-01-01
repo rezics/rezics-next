@@ -350,7 +350,7 @@ export const NewThreadLong: Story = {
 };
 export const NewThreadDeparture: Story = {
   tags: ['interaction'],
-  name: 'New thread / Protect changed writing on departure',
+  name: 'New thread / Save writing on departure',
   render: newThread,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -359,14 +359,7 @@ export const NewThreadDeparture: Story = {
     const destination = within(view.getByRole('article')).getByRole('link', { name: m.board_directory_discussion() });
     await expect(destination).toHaveAttribute('href', `/${getLocale()}/discussions`);
     await userEvent.click(destination);
-    let dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    await expect(dialog).toHaveTextContent(m.thread_authoring_leave_unsaved());
-    await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_stay() }));
-    await waitFor(() => expect(destination).toHaveFocus());
-    await expect(title).toHaveValue('An opening that is not saved yet');
-    await userEvent.click(destination);
-    dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_leave() }));
+    await expect(screen.queryByRole('alertdialog')).toBeNull();
     await view.findByRole('heading', { level: 1, name: m.board_directory_discussion() });
   },
 };

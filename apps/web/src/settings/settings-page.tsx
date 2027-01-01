@@ -53,6 +53,7 @@ import { ReadingNavigation, SettingsNavigationProvider, useSettingsNavigationOwn
 import { DisplayPreferences } from './display-preferences';
 import { SearchPreferences } from './search-preferences';
 import { RecordDefaults } from './record-defaults';
+import { BrowserWritingPrivacy } from './browser-writing-privacy';
 import { EditorPreferencesCard } from './editor-preferences-card';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { NotificationsCard } from './notifications';
@@ -473,9 +474,6 @@ function SettingsSections({
   }, [page, owner]);
   const sections = settingsSections({
     notifications: 'preferences' in page,
-    collections: collectionsAdmitted,
-    recordDefaults: 'preferences' in page,
-    presence: !!PresenceSettings,
     verification: !!verificationAccountId,
     readingState: 'preferences' in page ? undefined : page.state,
   });
@@ -721,6 +719,7 @@ function SettingsSections({
             onVersionChange={io.notifications.confirmed}
           />
         )}
+        <BrowserWritingPrivacy />
         <PrivacySection />
       </div>
     ),

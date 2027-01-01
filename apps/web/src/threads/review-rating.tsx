@@ -59,7 +59,7 @@ export function ReviewRating({
       </Button>
     );
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" inert={disabled}>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 @min-[21rem]:gap-x-3" inert={disabled}>
       <div id={`${id}-score`} className="min-w-0">
         {score.editor ?? (vote && citationScore(vote, undefined, locale))}
       </div>
@@ -68,7 +68,7 @@ export function ReviewRating({
           <Field
             orientation="horizontal"
             data-disabled={disabled || full}
-            className="w-auto min-w-0 gap-3 rounded-lg bg-muted/40 px-3 text-sm"
+            className="w-auto min-w-0 gap-2 rounded-lg bg-muted/40 px-1 text-sm @min-[21rem]:gap-3 @min-[21rem]:px-3"
           >
             <Checkbox
               id={`${id}-consent`}

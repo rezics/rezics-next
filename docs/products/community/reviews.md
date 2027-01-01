@@ -120,12 +120,16 @@ needs five eligible votes for that question and group.
 1. Open **Reviews** on the work and start a review. Choose Global or a Realm you have joined.
    You can review the same work in different places. An existing review in that place
    opens for you to revisit.
-2. Write the review. **Show in review** makes the selected score visible to the review's
-   readers, even if your saved rating is private. Leave it unchecked to keep the score out
-   of the text.
+2. Add a title and write your review. On a phone, use **Aa** for formatting and **+** to insert
+   content. Choose themes and ratings below the editor. **Show in review** makes the selected
+   score visible to readers, even if your saved rating is private. Leave it unchecked to omit the score.
 3. Publish and follow replies in the thread. **Your reviews** finds your writing across
    places. If your opinion changes, edit the review and use **Check current answer** to
    update the quoted score. Changing a rating alone keeps the published quotation intact.
+
+To continue later, reopen the same work and destination in this browser with the same account.
+The title and text return automatically. Choose your themes and rating again. **More tools** offers
+**Export text** and **Clear draft**. On a shared device, check [local draft privacy](posts.md#start-a-thread).
 
 In the sample review, [compare the published 7/10 with the new 8.5/10](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--compare-saved-answer).
 Decide which score readers should see.

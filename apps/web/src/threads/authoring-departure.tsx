@@ -30,6 +30,7 @@ import { useLocaleNavigation } from '../shell/locale-navigation/context';
 type DepartureKind = 'realm-claim' | 'realm-ban' | 'container-lifecycle';
 type Draft = {
   needsDecision: () => boolean;
+  prepare?: () => void;
   unresolved: () => boolean;
   discard: () => void;
   leave?: () => void;
@@ -87,6 +88,9 @@ export class AuthoringDepartureState {
   get suppressFocusReturn() {
     return this.leaving;
   }
+  prepare = () => {
+    if (this.active) for (const draft of this.drafts.values()) draft.prepare?.();
+  };
   needsDecision = () => this.active && [...this.drafts.values()].some((draft) => draft.needsDecision());
   hasRealmClaim = () =>
     this.active && [...this.drafts.values()].some((draft) => draft.kind === 'realm-claim' && draft.needsDecision());
@@ -172,8 +176,10 @@ export class AuthoringDepartureState {
   };
 
   block = (currentContext: string, nextContext: string, focused: HTMLElement | null, local = false) => {
-    if (!this.active || currentContext === nextContext || !this.needsDecision()) return false;
+    if (!this.active || currentContext === nextContext) return false;
     if (this.decision) return true;
+    this.prepare();
+    if (!this.needsDecision()) return false;
     this.focusTarget = focused;
     this.leaving = false;
     return new Promise<boolean>((resolve) => {
@@ -311,6 +317,7 @@ export function AuthoringDepartureProvider({
   useEffect(() => {
     if (!navigation.needsDecision()) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
+      navigation.prepare();
       if (!navigation.needsDecision()) return;
       event.preventDefault();
       event.returnValue = '';
@@ -497,8 +504,9 @@ export function AuthoringDepartureBoundary({
   );
 }
 
-type Protection = boolean | (() => boolean);
-const protectedNow = (value: Protection) => (typeof value === 'function' ? value() : value);
+type Protection = boolean | (() => boolean) | { prepare: () => void; check: () => boolean };
+const protectedNow = (value: Protection) =>
+  typeof value === 'object' ? value.check() : typeof value === 'function' ? value() : value;
 
 export function useAuthoringDeparture(
   needsDecision: Protection,
@@ -541,6 +549,10 @@ export function useAuthoringDeparture(
   useLayoutEffect(() => {
     if (!navigation) return;
     const registered = navigation.register({
+      prepare: () => {
+        const protection = latest.current.needsDecision;
+        if (!latest.current.released && typeof protection === 'object') protection.prepare();
+      },
       needsDecision: () => !latest.current.released && protectedNow(latest.current.needsDecision),
       unresolved: () => protectedNow(latest.current.unresolved),
       discard: () => latest.current.onDiscard?.(),
