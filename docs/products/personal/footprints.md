@@ -51,7 +51,9 @@ The total includes matches on later pages. You may see a different total when yo
 remove the platform filter, even if you always used the same device.
 
 To correct 15 minutes and 20 seconds to 25 minutes and 20 seconds, change only
-**Minutes**. If a save needs a retry, choose **Retry**. The timeline may restart on
+**Minutes**. If another edit reached the same entry first, compare your draft with the current
+record before discarding it. After an interrupted correction the same comparison appears,
+but the save stays unconfirmed. **Retry** sends that exact request. The timeline may restart on
 the first page. Use the page numbers to revisit earlier plays. If you followed a link
 to an older page, choose the first page to start a numbered visit.
 
@@ -60,5 +62,9 @@ to an older page, choose the first page to start a numbered visit.
 Keep a platform's reported total alongside your timeline. A later observation can correct
 it downward. You can page through provider totals while keeping your place in the
 timeline. [Launcher](../applications/launcher.md) can export completed game runs when
-you opt in. Reimporting a run with the same identity keeps a single record. Link time to a
+you opt in. Choosing a file checks it on this device and shows session and title counts.
+**Look up titles** sends the displayed page of title IDs to REZICS. Review and confirm which
+sessions to save privately. Reimporting a run with the same identity keeps a single record.
+If Footprints received a record ID but could not verify its details, **Check current record** reads that entry without
+submitting the session again. Link time to a
 [progress session](progress.md) when relevant. A time entry alone cannot mark a work finished.

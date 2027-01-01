@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -10,7 +11,7 @@ import type { ImportProps } from './launcher-import';
 import { subjectRoles } from './model';
 import { runDifferences, type OnlineEntry } from './run-differences';
 import { sameReader } from './run-timeline';
-import { readLauncherRecord } from './server';
+import { readFootprintRecord } from './server';
 import type { ProgressPickerSubject } from './subject-picker';
 
 type Props = Pick<ImportProps, 'viewer' | 'csrfToken' | 'disabled'> & {
@@ -19,9 +20,8 @@ type Props = Pick<ImportProps, 'viewer' | 'csrfToken' | 'disabled'> & {
   row: Row;
   device: ProgressPickerSubject | undefined;
   software: ProgressPickerSubject | undefined;
-  uncertain: boolean;
 };
-type Reading = Awaited<ReturnType<typeof readLauncherRecord>>;
+type Reading = Awaited<ReturnType<typeof readFootprintRecord>>;
 
 export function interval({ startedAt, endedAt }: Pick<Run, 'startedAt' | 'endedAt'>) {
   const start = startedAt.slice(0, 10);
@@ -103,15 +103,7 @@ function Facts({
   );
 }
 
-function Comparison({
-  reading,
-  row,
-  title,
-  device,
-  software,
-  id,
-  uncertain,
-}: Props & { reading: Reading | undefined }) {
+function Comparison({ reading, row, title, device, software, id }: Props & { reading: Reading | undefined }) {
   const { run } = row;
   const original = { run, deviceId: device?.id, softwareId: software?.id };
   const titles: Record<string, string> = { [run.targetId]: title };
@@ -175,39 +167,71 @@ function Comparison({
           </p>
         )}
       </div>
-      {uncertain && <p className="text-muted-foreground">{m.footprint_run_unconfirmed()}</p>}
     </div>
+  );
+}
+
+export function useCurrentFootprint(viewer: string, csrfToken: string | null, id: string | undefined) {
+  const client = useQueryClient();
+  const [attempt, retry] = useState(0);
+  const target = useMemo(() => ({ viewer, csrfToken, id, attempt }), [viewer, csrfToken, id, attempt]);
+  const [result, set] = useState<{ target: typeof target; reading: Reading }>();
+  useLayoutEffect(() => {
+    const { viewer, csrfToken, id } = target;
+    if (!id || !csrfToken) {
+      set(undefined);
+      return;
+    }
+    const request = new AbortController();
+    const owner = { viewer, csrfToken };
+    void nextVisibleRead(request.signal)
+      .then(() => {
+        if (!sameReader(client, owner)) return null;
+        return readFootprintRecord({
+          data: { viewer, id },
+          headers: { 'X-CSRF-Token': csrfToken },
+          signal: request.signal,
+        });
+      })
+      .catch(() => null)
+      .then((reading) => {
+        if (!request.signal.aborted && sameReader(client, owner))
+          set({ target, reading: reading?.kind === 'ready' && reading.record.id !== id ? null : reading });
+      });
+    return () => request.abort();
+  }, [client, target]);
+  return { reading: result?.target === target ? result.reading : undefined, retry: () => retry((n) => n + 1) };
+}
+
+export function CurrentFootprint({ reading, retry }: ReturnType<typeof useCurrentFootprint>) {
+  if (reading === undefined) return <p role="status">{m.candidate_loading()}</p>;
+  if (!reading)
+    return (
+      <div className="flex items-center gap-2">
+        {m.footprint_unavailable()}
+        <Button className="ui-control" type="button" variant="outline" onClick={retry}>
+          {m.footprint_record_retry()}
+        </Button>
+      </div>
+    );
+  if (reading.kind === 'missing') return <p role="status">{m.footprint_run_missing()}</p>;
+  const { record, titles } = reading;
+  return (
+    <Facts
+      label={m.access_review_current()}
+      entry={record}
+      titles={titles}
+      id={record.id}
+      peers={Object.keys(titles)}
+    />
   );
 }
 
 export function RunComparison(props: Props) {
   const { viewer, csrfToken, id, disabled, row } = props;
-  const client = useQueryClient();
   const trigger = useRef<HTMLButtonElement>(null);
-  const request = useRef<AbortController | null>(null);
   const [open, show] = useState(false);
-  const [reading, set] = useState<Reading>();
-  useLayoutEffect(() => () => request.current?.abort(), [id, viewer, csrfToken]);
-  async function inspect() {
-    if (disabled || request.current || !sameReader(client, props)) return;
-    const next = new AbortController();
-    request.current = next;
-    set(undefined);
-    show(true);
-    const result = await readLauncherRecord({
-      data: { viewer, id },
-      headers: { 'X-CSRF-Token': csrfToken },
-      signal: next.signal,
-    }).catch(() => null);
-    if (next.signal.aborted || !sameReader(client, props)) return;
-    set(result?.kind === 'ready' && result.record.id !== id ? null : result);
-  }
-  function close() {
-    request.current?.abort();
-    request.current = null;
-    show(false);
-    set(undefined);
-  }
+  const { reading, retry } = useCurrentFootprint(viewer, csrfToken, open ? id : undefined);
   const label = m.footprint_run_compare() + ' · ' + m.footprint_run_line({ line: row.line });
   return (
     <>
@@ -219,21 +243,24 @@ export function RunComparison(props: Props) {
         aria-haspopup="dialog"
         disabled={disabled}
         aria-label={label}
-        onClick={() => void inspect()}
+        onClick={() => show(true)}
       >
         {m.footprint_run_compare()}
       </Button>
       <ResponsiveDialog
         open={open}
-        onOpenChange={(value) => {
-          if (!value) close();
-        }}
+        onOpenChange={show}
         title={label}
         description={m.footprint_run_readonly()}
         closeLabel={m.library_destination_close()}
         finalFocus={() => trigger.current ?? false}
       >
         {open && <Comparison {...props} reading={reading} />}
+        {open && reading === null && (
+          <Button className="ui-control" variant="outline" type="button" onClick={retry}>
+            {m.footprint_record_retry()}
+          </Button>
+        )}
       </ResponsiveDialog>
     </>
   );

@@ -18,6 +18,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DurationFields } from './duration';
 import { ActivityMonth } from './period';
+import { CurrentFootprint, useCurrentFootprint } from './run-comparison';
 import { useImportRefresh } from './run-timeline';
 import { LauncherImport } from './launcher-import';
 import { AppliedFilters, roleLabel } from './filters';
@@ -142,6 +143,7 @@ function timestamp(instant: string) {
 function RecordForm({
   heading,
   splitDuration,
+  obsolete,
   current,
   peers,
   initial,
@@ -152,6 +154,7 @@ function RecordForm({
 }: {
   heading: RefObject<HTMLHeadingElement | null>;
   splitDuration: boolean;
+  obsolete: boolean;
   current: Entry | null;
   peers?: readonly string[] | undefined;
   initial: Selection;
@@ -167,6 +170,7 @@ function RecordForm({
   const [invalid, setInvalid] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || obsolete) return;
     const targetId = selection.targetId?.id;
     if (!targetId) {
       if (roles.current) roles.current.open = true;
@@ -334,14 +338,16 @@ function RecordForm({
         </div>
       )}
       {invalid && <p role="alert">{m.footprint_invalid()}</p>}
-      <div className="flex gap-2">
-        <Button className="ui-control" type="submit" disabled={busy}>
-          {m.footprint_save()}
-        </Button>
-        <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onClose}>
-          {m.footprint_cancel()}
-        </Button>
-      </div>
+      {!obsolete && (
+        <div className="flex gap-2">
+          <Button className="ui-control" type="submit" disabled={busy}>
+            {m.footprint_save()}
+          </Button>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onClose}>
+            {m.footprint_cancel()}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
@@ -674,7 +680,7 @@ export function FootprintPage({
   const running = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => running.current?.abort(), []);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<'retryable' | 'rejected' | 'refresh' | null>(null);
+  const [failure, setFailure] = useState<'retryable' | 'rejected' | 'refresh' | 'stale' | null>(null);
   const [superseded, setSuperseded] = useState<NonNullable<Loaded['providers']>['observations'][number]>();
   const providerNotice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -706,6 +712,7 @@ export function FootprintPage({
     setEditor(null);
     // An unacknowledged write still owns its exact retry on the timeline.
     if (failure === 'retryable') return;
+    if (failure === 'stale') void reload().catch(() => setFailure('refresh'));
     if (address.add) void navigate({ ...address, add: undefined });
     setFailure(null);
     setIntent(null);
@@ -713,6 +720,12 @@ export function FootprintPage({
   const busy = pending || failure === 'retryable';
   const browsingDisabled = busy || !!editor;
   const csrfToken = data.csrfToken;
+  const checkId =
+    (failure === 'retryable' || failure === 'stale') &&
+    (intent?.command.action === 'replace' || intent?.command.action === 'retire')
+      ? intent.command.id
+      : undefined;
+  const latest = useCurrentFootprint(data.viewer, csrfToken, checkId);
   function locateCorrection() {
     const target = correctedEdit.current ?? correctedRow.current ?? timeline.current;
     target?.focus({ preventScroll: true });
@@ -803,6 +816,14 @@ export function FootprintPage({
         await reload().catch(() => {
           if (!request.signal.aborted) setFailure('refresh');
         });
+      } else if ('stale' in result && result.stale && command.action === 'replace') {
+        setFailure('stale');
+      } else if ('stale' in result && result.stale && command.action === 'retire') {
+        setIntent(null);
+        setFailure('rejected');
+        await reload().catch(() => {
+          if (!request.signal.aborted) setFailure('refresh');
+        });
       } else {
         setFailure(result.retryable ? 'retryable' : 'rejected');
       }
@@ -866,8 +887,20 @@ export function FootprintPage({
           ? m.footprint_unavailable()
           : failure === 'retryable'
             ? m.footprint_failed_retryable()
-            : m.footprint_failed()}
+            : failure === 'stale'
+              ? m.footprint_stale_record()
+              : m.footprint_failed()}
       </span>
+      {checkId && (
+        <div className="w-full min-w-0 border-y py-2 text-sm">
+          <CurrentFootprint {...latest} />
+        </div>
+      )}
+      {failure === 'stale' && (
+        <Button className="ui-control" type="button" variant="outline" onClick={closeEditor}>
+          {m.curation_discard_reload()}
+        </Button>
+      )}
       {failure === 'refresh' && (
         <Button
           className="ui-control"
@@ -949,7 +982,8 @@ export function FootprintPage({
               current={editor === 'new' ? null : editor}
               peers={editor === 'new' ? undefined : peers.get(editor.id)}
               initial={selected(editor === 'new' ? address : editor, titles)}
-              busy={busy}
+              busy={busy || failure === 'stale'}
+              obsolete={failure === 'stale'}
               {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
               onSave={(command) => void apply(command)}
               onClose={closeEditor}
@@ -1243,7 +1277,12 @@ export function FootprintPage({
             {m.footprint_provider_totals()}
           </h2>
           {superseded && superseded.targetId === address.targetId && (
-            <p role="alert" tabIndex={-1} ref={providerNotice} className="scroll-mt-24 text-sm wrap-anywhere outline-offset-4">
+            <p
+              role="alert"
+              tabIndex={-1}
+              ref={providerNotice}
+              className="scroll-mt-24 text-sm wrap-anywhere outline-offset-4"
+            >
               {m.footprint_stale_provider({
                 previous: [
                   providerLabels[superseded.provider],
@@ -1277,7 +1316,9 @@ export function FootprintPage({
                     <DeleteRecord
                       key={item.observedAt}
                       busy={browsingDisabled}
-                      onDelete={() => void apply({ action: 'remove-provider', id: item.id, observedAt: item.observedAt })}
+                      onDelete={() =>
+                        void apply({ action: 'remove-provider', id: item.id, observedAt: item.observedAt })
+                      }
                     >
                       {providerLabels[item.provider]} · {item.sourceAccount} · {item.externalTitle} ·{' '}
                       {duration(item.durationSeconds)} ·{' '}

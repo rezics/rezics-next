@@ -31,7 +31,7 @@ const timelineFixture = prepareFootprints('timeline');
 const partialFixture = prepareFootprints('partial');
 const emptyFixture = prepareFootprints('empty');
 const readRecoveryFixture = prepareFootprints('read-retry');
-const correctionRecoveryFixture = prepareFootprints('correction-retry');
+const correctionRecoveryFixture = recordFixture('correction-retry');
 
 function usageFixture() {
   const closeSoftware = prepareSoftwareShowcase({ suitability: 'show' });
@@ -63,10 +63,10 @@ export const FromSoftware: Story = {
   ),
 };
 
-function launcherFixture(review?: 'inspect' | 'compare') {
+function recordFixture(...scenario: Parameters<typeof prepareFootprints>) {
   return () => {
     const release = prepareStoryServerRequests();
-    const close = prepareFootprints('launcher', review)();
+    const close = prepareFootprints(...scenario)();
     return () => {
       close();
       release();
@@ -74,7 +74,7 @@ function launcherFixture(review?: 'inspect' | 'compare') {
   };
 }
 
-const importFixture = launcherFixture();
+const importFixture = recordFixture('launcher');
 export const LauncherFile: Story = {
   parameters: {
     docs: {
@@ -106,14 +106,14 @@ export const SecondVolume: Story = {
       type: 'application/x-ndjson',
     });
     await userEvent.upload(canvas.getByLabelText(m.footprint_choose_export()), file);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_import_review() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.footprint_lookup_titles() }));
     await userEvent.click(await canvas.findByText(m.footprint_run_choose()));
     await userEvent.click(canvas.getByText(m.footprint_volume_review(), { exact: false }));
     await waitFor(() => expect(canvas.getByText(m.footprint_volume_scope())).toBeVisible());
   },
 };
 
-const comparisonFixture = launcherFixture('compare');
+const comparisonFixture = recordFixture('launcher', 'compare');
 export const CompareSessions: Story = {
   parameters: {
     docs: {
@@ -128,7 +128,7 @@ export const CompareSessions: Story = {
   ),
 };
 
-const inspectionFixture = launcherFixture('inspect');
+const inspectionFixture = recordFixture('launcher', 'inspect');
 export const InterruptedReview: Story = {
   parameters: {
     docs: {
@@ -272,6 +272,17 @@ export const RetryRead: Story = {
   },
 };
 
+export const ChangedCorrection: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={`/my/footprints?targetId=${footprintStoryBookId}`}
+      credentialMode="session"
+      prepareFixture={recordFixture('stale-record')}
+    />
+  ),
+};
+
 export const RetryCorrection: Story = {
   tags: ['interaction'],
   render: () => (
@@ -296,10 +307,11 @@ export const RetryCorrection: Story = {
 
     const failure = within(await form.findByRole('alert'));
     await expect(failure.getByText(m.footprint_failed_retryable())).toBeVisible();
+    const newDuration = m.footprint_duration({ hours: '0', minutes: '45', seconds: '0' });
+    await expect(await failure.findByText(newDuration, { exact: false })).toBeVisible();
     await expect(canvas.queryByText(m.rwfootlocate_saved())).toBeNull();
     await expect(minutes).toHaveValue(45);
     await userEvent.click(failure.getByRole('button', { name: m.footprint_retry() }));
-    const newDuration = m.footprint_duration({ hours: '0', minutes: '45', seconds: '0' });
     await waitFor(() => {
       const updatedTimeline = within(canvas.getByRole('region', { name: m.footprint_timeline() }));
       expect(updatedTimeline.getByText(newDuration, { exact: false })).toBeVisible();
