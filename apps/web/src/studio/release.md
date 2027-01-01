@@ -167,8 +167,10 @@ operations. `hosted-release-activation-actions.ts` binds the existing injectable
 that transport to `HostedReleasePreparationEntry.activation`. Point publication stays independent.
 One visit retains the exact catalogue, stage, source,
 sealed candidate generation and previous release.
-Each explicit check advances one native page of at most 20 targets; pause retains the candidate, and a native restart
-uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
+Choose **Check next targets** for one page of at most 20 targets or **Check all remaining targets**
+to check one page at a time until ready. Pause lets the issued step finish. Resume continues the
+same pass. Refusal, an unknown result, stalled counts, restart and session changes stop the loop.
+A native restart uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
 The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
 
 Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit

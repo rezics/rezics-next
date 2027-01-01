@@ -260,7 +260,7 @@ async function click(container: HTMLElement, name: string) {
   await act(async () => (getByRole(container, 'button', { name }) as HTMLButtonElement).click());
 }
 
-test('the preparation composition checks one page per action, pauses, and requires explicit activation before exact reader admission', async () => {
+test('the preparation composition offers one page per action and requires explicit activation before exact reader admission', async () => {
   const f = fixture();
   const preparation = new HostedReleasePreparationVisit({
     ...f.options,
@@ -285,10 +285,7 @@ test('the preparation composition checks one page per action, pauses, and requir
     expect(f.calls.map((call) => call.kind)).toEqual(['start']);
     expect(queryByRole(container, 'button', { name: copy.activate })).toBeNull();
     await click(container, copy.next);
-    await click(container, copy.pause);
-    expect(container.textContent).toContain(copy.paused);
-    expect(f.calls).toHaveLength(2);
-    await click(container, copy.resume);
+    expect(queryByRole(container, 'button', { name: copy.remaining })).toBeTruthy();
     expect(f.calls).toHaveLength(2);
     await click(container, copy.next);
     expect(f.calls.map((call) => call.kind)).toEqual(['start', 'advance', 'advance']);
@@ -1104,5 +1101,47 @@ test('a rejected saved position offers a fresh comparison without retrying the r
   expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'expired']);
   expect(reopened.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
   reopened.dispose();
+  f.visit.dispose();
+});
+
+test('a 513 chapter authority pass pauses after its in-flight page and never publishes by itself', async () => {
+  const f = fixture();
+  const keys = new Set<string>();
+  const entered = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const page = (n: number) => ({
+    ...progress(n === 514 ? 'ready' : 'checking', String(n)),
+    totalTargetCount: '514',
+  });
+  let checked = 0;
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: createHostedReleaseActivationTransport({
+      ...f.operations,
+      startHostedPublicationActivation: async () => ({ ok: true, value: page(0) }),
+      advanceHostedPublicationActivationAuthority: async ({ idempotencyKey }) => {
+        keys.add(idempotencyKey);
+        if (checked === 20) {
+          entered.resolve();
+          await finish.promise;
+        }
+        checked = Math.min(514, checked + 20);
+        return { ok: true, value: page(checked) };
+      },
+    }),
+  });
+  await visit.start();
+  const run = visit.checkRemaining();
+  await entered.promise;
+  visit.pause();
+  await visit.checkNext();
+  finish.resolve();
+  await run;
+  expect(visit.snapshot()).toMatchObject({ paused: true, progress: { checkedTargetCount: '40' } });
+  await visit.resume();
+  expect(keys.size).toBe(26);
+  expect(visit.snapshot()).toMatchObject({ phase: 'ready', receipt: null, progress: { checkedTargetCount: '514' } });
+  expect(f.calls).toHaveLength(0);
+  visit.dispose();
   f.visit.dispose();
 });

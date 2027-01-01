@@ -140,7 +140,7 @@ export function HostedReleaseActivationView({
           role={['unknown', 'blocked', 'restart'].includes(state.phase) ? 'alert' : 'status'}
           className="max-w-prose rounded-sm text-pretty outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {state.busy && state.readback !== 'reading' ? preparation.working : status}
+          {state.busy && !state.continuous && state.readback !== 'reading' ? preparation.working : status}
         </p>
         {readback ? (
           <p
@@ -168,16 +168,27 @@ export function HostedReleaseActivationView({
           ) : null}
           {state.phase === 'checking' && !state.paused ? (
             <>
-              <Button className={control} disabled={state.busy} onClick={() => void visit.checkNext()}>
-                {copy.next}
+              <Button
+                className={control}
+                disabled={!state.continuous && state.busy}
+                onClick={() => (state.continuous ? visit.pause() : void visit.checkRemaining())}
+              >
+                {state.continuous ? copy.pause : copy.remaining}
               </Button>
-              <Button className={control} variant="outline" onClick={visit.pause}>
-                {copy.pause}
-              </Button>
+              {!state.continuous && (
+                <Button
+                  className={control}
+                  variant="outline"
+                  disabled={state.busy}
+                  onClick={() => void visit.checkNext()}
+                >
+                  {copy.next}
+                </Button>
+              )}
             </>
           ) : null}
           {state.phase === 'checking' && state.paused ? (
-            <Button className={control} disabled={state.busy} onClick={visit.resume}>
+            <Button className={control} disabled={state.busy} onClick={() => void visit.resume()}>
               {copy.resume}
             </Button>
           ) : null}

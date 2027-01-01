@@ -93,7 +93,8 @@ For a long book, use **Prepare the whole Book** and confirm the draft and releas
 Choose **Start whole-draft preparation** or **Choose chapters across draft pages**. For a
 selection, include every parent part and choose **Freeze stored selection**. When ready,
 choose **Seal private candidate**. The current release stays public. Choose **Check this
-sealed candidate** and finish the checks before choosing **Activate this exact release**.
+sealed candidate** and **Check all remaining targets**. You can pause between batches.
+After checking, choose **Activate this exact release** to publish.
 If you publish a chapter in the meantime, review the new release before preparing again.
 
 ## Release a Gamebook
