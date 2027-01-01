@@ -206,6 +206,12 @@ test('history is capped, stream selection restarts at its first page, and bounda
   });
   while (window.snapshot().pages?.relations?.index) await window.previous('relations');
   expect(window.snapshot().pages?.relations).toMatchObject({ page: 3, index: 0 });
+  // The third native position was empty. Previous must return to its visible replacement.
+  expect(calls.at(-1)?.selection?.relations).toEqual({
+    stream: streams[0]!.key,
+    cursor: streams[0]!.key + '-page-4',
+    reading: hash(4),
+  });
   const beforeBoundary = calls.length;
   await window.previous('relations');
   expect(calls).toHaveLength(beforeBoundary);

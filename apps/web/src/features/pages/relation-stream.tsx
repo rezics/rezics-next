@@ -41,6 +41,8 @@ import { holderItems } from './overview-holder-items';
 import { statementItems } from './overview-statement-items';
 import { admitRelationRetryAt, relationRetryAfterFromCause, relationRetryBlocks } from './relation-retry-admission';
 import { loadRelationGroup, relationGroupKey, type RelationGroupRequest } from './relation-stream-query';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { SUBJECT_VIEW_CURSOR_LIMIT } from './view-cursor';
 import { admitRelationPage } from './relation-page-admission';
 import { RelationEvidenceLink } from './relation-evidence';
 import { RelationHistorySlot } from './subject-history-view';
@@ -527,6 +529,7 @@ function StreamState({
     addressCursors: (string | null)[];
     addressIndex: number;
     pageNumber: number | null;
+    emptySkips?: number;
     returnState?: ReturnType<typeof workCastVisitReturn>;
     pending: boolean;
     error?: { status?: number | undefined; retryAt?: number | undefined } | undefined;
@@ -640,10 +643,28 @@ function StreamState({
   const projected = projectRelationWindow(visiblePage, value);
   const decodedItems = Array.isArray(projected) ? uniqueWindowItems(projected) : undefined;
   const malformedPage = visiblePage?.ok && decodedItems === undefined;
-  const stopped = currentSession ? progress.stopped : undefined;
-  const visiblePending = currentSession && pending;
+  const offered = visiblePage?.ok && !malformedPage ? relationCursor(visiblePage.body) : undefined;
+  const stopped = currentSession
+    ? progress.stopped ||
+      (offered &&
+      (offered.length > SUBJECT_VIEW_CURSOR_LIMIT || addressCursors.slice(0, addressIndex + 1).includes(offered))
+        ? 'cycle'
+        : undefined)
+    : undefined;
   const visibleError = currentSession ? (error ?? (malformedPage ? {} : undefined)) : undefined;
-  const visibleCompletion = currentSession ? completion : undefined;
+  const address = new URL(routeHref, 'https://rezics.invalid');
+  const exact =
+    (!completion &&
+      (returnState ||
+        (address.hash && address.hash !== '#' + anchor && address.hash !== '#' + node) ||
+        address.searchParams.has('evidence'))) ||
+    (!!releaseVisit.arrival && releaseVisit.arrival.cursor === (pageCursor ?? undefined));
+  const follow =
+    !exact && !stopped && !visibleError && value.subject && decodedItems?.length === 0 && (state.emptySkips ?? 0) < 3
+      ? offered
+      : undefined;
+  const visiblePending = currentSession && (pending || !!follow);
+  const visibleCompletion = currentSession && !follow ? completion : undefined;
   const editionPage =
     view === 'editions' &&
     value.readingView === 'editions' &&
@@ -767,12 +788,7 @@ function StreamState({
     visibleError &&
     (visibleError.status === undefined || visibleError.status === 429) &&
     pageCursor === restoreCursor;
-  const cursor =
-    !stopped && !malformedPage && visiblePage?.ok
-      ? relationCursor(visiblePage.body)
-      : retryReturn
-        ? restoreCursor
-        : undefined;
+  const cursor = stopped ? undefined : retryReturn ? restoreCursor : offered;
   const items = decodedItems ?? [];
   const currentView = isView(view) ? view : 'relations';
   const base = value.subject
@@ -864,7 +880,9 @@ function StreamState({
           if (!slot || !value.cacheReader || realm || context !== PAGE_GLOBAL_CONTEXT)
             return { ...evidence, returnTo: via };
           const editor = subjectViewHref(
-            { id: value.subject, label: value.subjectLabel ?? '' }, value.locale, 'relation-edit',
+            { id: value.subject, label: value.subjectLabel ?? '' },
+            value.locale,
+            'relation-edit',
           );
           const address = new URLSearchParams({ ...slot, via });
           return {
@@ -891,6 +909,11 @@ function StreamState({
       void readPage(restoreCursor, null);
   }, [page, pending, error, restoreCursor, owner, readingGeneration]);
 
+  // Replace an admitted empty address. It has no rows to revisit and consumes no visible page number.
+  useVisibleRead(visiblePage, follow && !pending ? 0 : null, () => {
+    if (follow && owner.current(readingGeneration)) void readPage(follow, completion?.trigger ?? null, [], 0, true);
+  });
+
   function more(event: MouseEvent<HTMLAnchorElement>) {
     if (
       event.button !== 0 ||
@@ -908,7 +931,7 @@ function StreamState({
     // reading. Check the live mount and generation when the click arrives.
     if (!currentSession || !owner.current(generation)) return;
     event.preventDefault();
-    void readPage(cursor, event.currentTarget);
+    if (!visiblePending) void readPage(cursor, event.currentTarget, [], !items.length && !retryReturn ? 0 : 1);
   }
 
   function windowRequest(cursor: string): RelationGroupRequest {
@@ -928,7 +951,7 @@ function StreamState({
   }
 
   const scan: EditionFacetScan | undefined =
-    software && editionPage && value.subject && cursor && !visibleError
+    software && editionPage && value.subject && cursor && !visibleError && !visiblePending
       ? {
           cursor,
           async load(target, signal) {
@@ -961,7 +984,13 @@ function StreamState({
         }
       : undefined;
 
-  async function readPage(cursor: string, trigger: HTMLElement | null, skipped: string[] = [], distance = 1) {
+  async function readPage(
+    cursor: string,
+    trigger: HTMLElement | null,
+    skipped: string[] = [],
+    distance = 1,
+    following = false,
+  ) {
     const generation = readingGeneration;
     if (!value.subject || active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
     active.current = true;
@@ -1032,12 +1061,21 @@ function StreamState({
               : { cursors: previous.addressCursors, index: previous.addressIndex },
           );
           const address =
-            next.ok && previous.pageCursor !== cursor ? nextAddress(prior.cursors, prior.index, cursor) : undefined;
+            next.ok && previous.pageCursor !== cursor
+              ? distance === 0
+                ? { cursors: [...prior.cursors.slice(0, prior.index), cursor], index: prior.index }
+                : nextAddress(prior.cursors, prior.index, cursor)
+              : undefined;
           const nextProgress =
             next.ok && !knownPage ? advanceRelationProgress(previous.progress, nextCursor) : previous.progress;
           return {
             ...previous,
-            page: next.ok ? next : undefined,
+            page: next.ok
+              ? next
+              : distance === 0 && (next.status === undefined || next.status === 503)
+                ? previous.page
+                : undefined,
+            emptySkips: following && next.ok ? (previous.emptySkips ?? 0) + 1 : 0,
             pageCursor: next.ok ? cursor : previous.pageCursor,
             ...(address
               ? {
@@ -1057,7 +1095,7 @@ function StreamState({
               : undefined,
           };
         });
-        if (!next.ok && !rateLimited && owner.current(generation)) void router?.invalidate();
+        if (distance !== 0 && !next.ok && !rateLimited && owner.current(generation)) void router?.invalidate();
       }
     } catch (cause) {
       if (owner.current(generation)) {
@@ -1068,13 +1106,15 @@ function StreamState({
           owner.matches(generation)
             ? {
                 ...previous,
-                page: status === undefined || rateLimited ? previous.page : undefined,
+                page:
+                  status === undefined || rateLimited || (distance === 0 && status === 503) ? previous.page : undefined,
                 error: { status, ...(rateLimited && retryAt !== undefined ? { retryAt } : {}) },
                 completion: undefined,
               }
             : previous,
         );
-        if (status !== undefined && !rateLimited && owner.current(generation)) void router?.invalidate();
+        if (distance !== 0 && status !== undefined && !rateLimited && owner.current(generation))
+          void router?.invalidate();
       }
     } finally {
       if (queryKey && ownedKey) {
@@ -1159,7 +1199,8 @@ function StreamState({
             `${base}?${new URLSearchParams({ node, ...(target ? { cursor: target } : {}), ...(realm ? { realm } : {}) })}`,
           onMove: ({ href, trigger }, target, direction) => {
             if (!owner.current(readingGeneration) || active.current) return;
-            if (direction === 'next' && target) return void readPage(target, trigger);
+            if (visiblePending) return;
+            if (direction === 'next' && target) return void readPage(target, trigger, [], !items.length ? 0 : 1);
             if (!software || !editionPage) return false;
             const index = addressCursors.indexOf(target ?? null);
             if (
@@ -1190,7 +1231,7 @@ function StreamState({
       )}
     >
       {!directory && !characterPage && heading}
-      {readerUnavailable ? (
+      {follow && !items.length ? null : readerUnavailable ? (
         <p role="alert">{m.subject_relation_unavailable({}, options)}</p>
       ) : showCast ? (
         <WorkCastWindow
@@ -1279,7 +1320,7 @@ function StreamState({
           />
         )
       ) : null}
-      {editionPage && !items.length && !visibleError && (
+      {editionPage && !items.length && !visibleError && !follow && (
         <p role="status">{cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}</p>
       )}
       <p
@@ -1303,7 +1344,7 @@ function StreamState({
                   : m.relation_window_completed_more({ label: title, count: items.length }, options)
               : null}
       </p>
-      {visibleCompletion?.terminal && ((!characterPage && !editionPage) || stopped) && (
+      {(stopped || (visibleCompletion?.terminal && !characterPage && !editionPage)) && (
         <p
           ref={end}
           tabIndex={-1}

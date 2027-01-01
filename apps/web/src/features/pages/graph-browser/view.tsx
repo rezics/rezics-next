@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ViewPair } from '@rezics/ui/view-menu';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { IdentifierDetail } from '../../../resource-identifier';
@@ -35,6 +36,7 @@ import {
   GRAPH_LIMIT,
   graphContainsEdge,
   matchesEdgeDetail,
+  sameBranch,
   type GraphBrowserTransport,
   type GraphEdge,
   type GraphBrowserRouteState,
@@ -509,6 +511,7 @@ type GraphRequestRecord = {
   route: GraphRoute;
   routeKey: string;
   kind: GraphRequestKind;
+  skipped?: readonly (string | undefined)[];
   query: GraphRequestInput;
   selection?: GraphSelection | undefined;
   baseKeys?: ReadonlySet<string> | undefined;
@@ -556,6 +559,32 @@ function previewTargets(read: GraphSuccess | undefined, record: GraphRequestReco
     if (!base.has(edgeKey)) targets.set(edgeKey, edge);
   }
   return targets;
+}
+
+// A sparse branch can extend only this same request. Keep actual branch choices, a preview
+// and any selected statement or node in the reader's hands.
+function emptyBranch(page: GraphPageState | undefined, added: number) {
+  if (!page || page.status !== 'success' || !page.read || added || hasRequestedSelection(page.route)) return;
+  const { read, record, source } = page;
+  if (record?.pin || record?.preview || record?.restore || read.detail || (record?.skipped?.length ?? 0) >= 3) return;
+  const branch = record?.query.expansion;
+  const { graph, query } = read;
+  if (read.public.subject.id !== source.id) return;
+  if (!branch && (graph.edges.length || graph.nodes.length !== 1 || graph.nodes[0]?.id !== source.id)) return;
+  const candidates = branch ? graph.truncated.filter((entry) => sameBranch(entry, branch)) : graph.truncated;
+  const next = candidates[0];
+  if (
+    candidates.length !== 1 ||
+    !next ||
+    !next.cursor ||
+    next.cursor.length > 8192 ||
+    (!branch && next.node !== source.id) ||
+    !query.property.includes(next.property) ||
+    (query.direction !== 'both' && query.direction !== next.direction) ||
+    !graph.nodes.some((node) => node.id === next.node)
+  )
+    return;
+  return next;
 }
 
 function GraphMeaning({
@@ -1231,6 +1260,15 @@ export function GraphBrowserPage({
           return;
         if (!result.ok) return fail(result);
         if (!matchesRequest(result, record)) return fail({ ok: false, reason: 'stale' });
+        const branch = record.query.expansion;
+        if (
+          branch &&
+          result.graph.truncated.some(
+            (entry) =>
+              sameBranch(entry, branch) && (entry.cursor === branch.cursor || record.skipped?.includes(entry.cursor)),
+          )
+        )
+          return fail({ ok: false, reason: 'stale' });
         if (result.session) sessionRef.current = { source: record.source, token: result.session };
         publish({
           ...pending,
@@ -1314,6 +1352,15 @@ export function GraphBrowserPage({
   const evidenceId = `${inspectorId}-evidence-${selected}`;
   const preview = active?.record?.preview;
   const previews = useMemo(() => previewTargets(read, active?.record), [read, active?.record]);
+  const follow = emptyBranch(active, previews.size);
+  const following = !!follow || (status === 'pending' && !!active?.record?.skipped);
+  useVisibleRead(active, follow ? 0 : null, () => {
+    if (!follow || !active || !read || currentRef.current !== active || sourceRef.current !== source) return;
+    const record = makeRecord(routeForSelection(read.query), 'expansion', { expansion: follow });
+    record.skipped = [...(active.record?.skipped ?? []), active.record?.query.expansion?.cursor];
+    const intent = presentationIntentRef.current;
+    runRecord(record, false, !!active.localOnly, intent?.requestId === active.requestId ? intent : undefined);
+  });
   const selectionConfirmed = active?.status === 'success' && !!selection && (!preview || selection.kind === 'node');
   const applying = status === 'pending' && active?.kind === 'filter';
   const title = pickText(read?.public.subject.labels ?? {}, locale);
@@ -1454,7 +1501,7 @@ export function GraphBrowserPage({
   }
 
   useEffect(() => {
-    if (!active || (active.status !== 'success' && active.status !== 'failure')) return;
+    if (follow || !active || (active.status !== 'success' && active.status !== 'failure')) return;
     const intent = presentationIntentRef.current;
     if (
       !intent ||
@@ -1504,7 +1551,7 @@ export function GraphBrowserPage({
     <article
       ref={pageRef}
       className="mx-auto w-full min-w-0 max-w-5xl space-y-3 lg:space-y-6 [overflow-wrap:anywhere]"
-      aria-busy={status === 'pending'}
+      aria-busy={status === 'pending' || following}
     >
       <header className="space-y-1">
         <a className={`${linkClass} gap-2 text-sm font-medium`} href={publicReturnHref ?? origin.href}>
@@ -1530,8 +1577,8 @@ export function GraphBrowserPage({
           {m.graph_public_address_limit({}, o)}
         </p>
       )}
-      {status === 'pending' && (
-        <p role="status" className={read ? 'sr-only' : 'text-sm text-muted-foreground'}>
+      {(status === 'pending' || following) && (
+        <p role="status" className={read && !following ? 'sr-only' : 'text-sm text-muted-foreground'}>
           {m.graph_explore_loading({}, o)}
         </p>
       )}
@@ -1697,10 +1744,10 @@ export function GraphBrowserPage({
             </p>
           )}
           {!read.relations.length && <p>{m.graph_explore_no_relation({}, o)}</p>}
-          {read.relations.length > 0 && read.graph.edges.length === 0 && (
+          {!following && read.relations.length > 0 && read.graph.edges.length === 0 && (
             <p role="status">{branches.length ? m.graph_explore_sparse({}, o) : m.graph_explore_empty({}, o)}</p>
           )}
-          {branches.length > 0 && (
+          {!following && branches.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-3">
               <p className="text-sm text-muted-foreground" role="status">
                 {m.graph_explore_incomplete({ limit: String(GRAPH_LIMIT) }, o)}
@@ -1865,7 +1912,7 @@ export function GraphBrowserPage({
               </div>
             </>
           )}
-          {branches.length > 0 && (
+          {!following && branches.length > 0 && (
             <GraphBranches
               headingId={branchId}
               onReturn={() => focusHere(branchShortcut.current)}

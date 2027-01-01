@@ -1,4 +1,8 @@
 import type { ConnectionReturnWindow } from './subject-visit-navigation';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { isRecord } from './reading-values';
+import { CONNECTION_LIMIT } from './subject-connections-contract';
+import { relationItemRows } from './relation-item-identity';
 import { advanceCheckpoint, type CursorCheckpoint } from '../../search/visited-pages';
 import type {
   ConnectionAddress,
@@ -44,6 +48,30 @@ const streamKey = /^(in|out):[^\s\u0000-\u001f\u007f]{1,256}$/u;
 
 function validCursor(value: unknown): value is string {
   return typeof value === 'string' && !!value && value.length <= 32768 && !/[\u0000-\u001f\u007f]/u.test(value);
+}
+
+function nextEmpty(current?: ConnectionSection) {
+  if (!current?.reading || !digest.test(current.reading) || !current.section.ok) return;
+  const { body, read } = current.section;
+  if (
+    body.partial ||
+    (isRecord(body.freshness) && body.freshness.caught_up === false) ||
+    !validCursor(body.next) ||
+    (read.kind !== 'links' && read.kind !== 'relations')
+  )
+    return;
+  const rows = relationItemRows(body[read.kind], read.kind);
+  return rows && rows.length <= CONNECTION_LIMIT && rows.every((row) => row.summary === null) ? body.next : undefined;
+}
+
+type Visit = Extract<ConnectionVisit, { ok: true }>;
+
+function sameSource(first: Visit, next: Visit) {
+  return (
+    first.id === next.id &&
+    first.release === next.release &&
+    JSON.stringify(first.context) === JSON.stringify(next.context)
+  );
 }
 
 function validHistory(value: ConnectionWindowResume, selection?: ConnectionSelection): boolean {
@@ -174,7 +202,8 @@ export function createConnectionWindow(
     const selection = selections[group] ?? { stream: current.stream.key };
     // Back, refresh and switching stream begin a new forward walk. No cursor checkpoint is persisted.
     if (move.kind !== 'next') checkpoints.delete(group);
-    if (selection.cursor) checkpoints.set(group, advanceCheckpoint(checkpoints.get(group), selection.cursor));
+    const cursor = ('cursor' in current.section.read && current.section.read.cursor) || selection.cursor;
+    if (cursor) checkpoints.set(group, advanceCheckpoint(checkpoints.get(group), cursor));
     const prior = pages[group];
     const point = (page: number | undefined): ConnectionPageAddress => ({
       ...(current.section.ok && 'cursor' in current.section.read && current.section.read.cursor
@@ -187,7 +216,7 @@ export function createConnectionWindow(
     });
     const begin = () => {
       const address = point(undefined);
-      pages[group] = address.cursor
+      pages[group] = selection.cursor
         ? { stream: current.stream.key, history: [address], index: 0 }
         : { stream: current.stream.key, history: [{ ...address, page: 1 }], index: 0, page: 1 };
     };
@@ -264,8 +293,67 @@ export function createConnectionWindow(
       ...(graph ? { graph } : {}),
     };
     let result: ConnectionVisit;
+    const attempted: Partial<Record<ConnectionGroup, ConnectionSelection>> = {};
     try {
       result = await read(input, controller.signal);
+      // A group can continue only inside the same subject, release, stream and current context.
+      // Each private read checks its own authority. Never skip a fingerprinted row return.
+      if (!graph && result.ok && result.id === address.id && (!snapshot.visit || sameSource(snapshot.visit, result))) {
+        const first = result;
+        const sections = { ...first.sections };
+        for (const name of group ? [group] : (Object.keys(sections) as ConnectionGroup[])) {
+          const initial = first.sections[name];
+          const selected = input.selection[name];
+          if (
+            !initial ||
+            !nextEmpty(initial) ||
+            selected?.reading ||
+            (selected && selected.stream !== initial.stream.key)
+          )
+            continue;
+          const stream = initial.stream.key;
+          const pagesBefore = pages[name];
+          const turn = await readSparseWindows<ConnectionVisit>({
+            cursor: selected?.cursor ?? null,
+            signal: controller.signal,
+            current: () => !retired && requests.get(key) === controller,
+            prior:
+              navigation?.kind === 'next' && pagesBefore
+                ? [
+                    ...pagesBefore.history.slice(0, pagesBefore.index + 1).map((entry) => entry.cursor),
+                    checkpoints.get(name)?.anchor,
+                  ]
+                : [],
+            read: async (cursor, signal) => {
+              if (!cursor || cursor === selected?.cursor) return first;
+              const target = { stream, cursor };
+              attempted[name] = target;
+              const current = await read(
+                {
+                  ...input,
+                  release: first.release,
+                  only: name,
+                  selection: { ...input.selection, [name]: target },
+                },
+                signal,
+              );
+              if (current.ok && (!sameSource(first, current) || current.sections[name]?.stream.key !== stream))
+                return { ok: false, status: 409 };
+              return current;
+            },
+            next: (visit) => (visit.ok ? nextEmpty(visit.sections[name]) : undefined),
+          });
+          if (!turn.value.ok) {
+            result = turn.value;
+            break;
+          }
+          sections[name] =
+            turn.reason === 'cycle'
+              ? { stream: initial.stream, section: { ok: false, status: 409 } }
+              : turn.value.sections[name]!;
+          result = { ...first, sections };
+        }
+      }
     } catch {
       result = { ok: false, status: 503 };
     }
@@ -279,12 +367,7 @@ export function createConnectionWindow(
       return;
     }
     const prior = snapshot.visit;
-    if (
-      prior &&
-      (prior.id !== result.id ||
-        prior.release !== result.release ||
-        JSON.stringify(prior.context) !== JSON.stringify(result.context))
-    ) {
+    if (prior && !sameSource(prior, result)) {
       clear();
       publish({ failure: 409, pending: new Set() });
       return;
@@ -294,7 +377,7 @@ export function createConnectionWindow(
       const pageMove = moves.get(group) ?? navigation ?? { kind: 'direct' as const };
       moves.delete(group);
       if (current?.section.ok) completed(group, current, pageMove);
-      else failed(group, selection, pageMove);
+      else failed(group, attempted[group] ?? selection, pageMove);
     } else if (!group && result.sections) {
       for (const [sectionGroup, current] of Object.entries(result.sections) as [
         ConnectionGroup,
@@ -302,7 +385,10 @@ export function createConnectionWindow(
       ][]) {
         if (!current) continue;
         if (current.section.ok) completed(sectionGroup, current, { kind: 'initial' });
-        else failed(sectionGroup, selections[sectionGroup] ?? { stream: current.stream.key }, { kind: 'initial' });
+        else
+          failed(sectionGroup, attempted[sectionGroup] ?? selections[sectionGroup] ?? { stream: current.stream.key }, {
+            kind: 'initial',
+          });
       }
     }
     for (const [sectionGroup, current] of Object.entries(result.sections)) {
