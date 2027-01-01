@@ -101,8 +101,11 @@ reveals the rest of the received page and its navigation. The reader retains one
 time, with an explicit signed continuation and a 20 or 50 row choice. Pruned coverage is partial and
 pre-install coverage is unknown. An empty page does not establish completeness.
 
-An addressed review
-must still match the visible entry incarnation, revision and selected change before the restore button appears.
+A stale continuation, conflicting restore or changed history reads the same owner Entry once.
+If the incarnation still matches, accept a nonregressing revision, discard the old review and open the
+newest history page. Only an admitted page renews this recovery budget. Never replay the restore.
+A missing record, changed incarnation or failed read leaves an explicit recovery action.
+An addressed review must still match the visible entry incarnation, revision and selected change before the restore button appears.
 Restore sends the reviewed incarnation and current revision with one idempotency key. An uncertain response retains
 that exact command for an explicit retry. A recorded restore receipt remains distinct from the following current-entry
 readback, including when that readback is unavailable. Slot reader, source, entry basis and operation admission retire

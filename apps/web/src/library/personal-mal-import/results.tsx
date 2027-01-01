@@ -26,7 +26,8 @@ function currentVoteLabel(row: MalPreviewRow | undefined, readback?: MalOwnVoteR
     if (readback.kind === 'missing') return m.library_mal_vote_none();
     return m.library_mal_vote_unavailable();
   }
-  if (row?.currentScoreVote === null) return m.library_mal_vote_none();
+  if (row?.currentScoreVote === null)
+    return row.review?.score ? m.library_mal_vote_none() : m.library_mal_vote_unavailable();
   if (row?.currentScoreVote !== undefined) {
     if (row.currentScoreVote.units === null) return m.library_mal_vote_cleared();
     return m.library_mal_vote_present({

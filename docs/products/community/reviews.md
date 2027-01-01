@@ -57,9 +57,11 @@ audience filter on shared questions. Unsaved edits stay in the editor.
 Use **Your reviews** to look across works and places, including reviews without
 a rating. The rating filter does not limit your reviews.
 
-Type part of a title, question, reference or visible paragraph. This narrows the
-page. **Find next matches** looks ahead up to four pages at a time. Keep going
-when an empty page offers another search.
+Type part of a title, question, reference or visible paragraph. If nothing
+matches on this page, the picker searches up to four more pages. A different
+search can find entries on earlier pages. You can pause or change the text
+while it looks. Choose **Find next matches** for another page of results,
+or **Continue searching** if there are more pages to check.
 
 Choose **Preview file** and remove anything you want to keep out. Your current
 answer and a score quoted in a review may differ. Check for private ratings,

@@ -277,7 +277,7 @@ function currentVoteLabel(
 ): string {
   if (readback) return readbackLabel(readback);
   if ((!score || score.question.id === questionId) && row.currentScoreVote !== undefined) {
-    if (row.currentScoreVote === null) return m.library_mal_vote_none();
+    if (row.currentScoreVote === null) return score ? m.library_mal_vote_none() : m.library_mal_vote_unavailable();
     if (row.currentScoreVote.units === null) return m.library_mal_vote_cleared();
     return m.library_mal_vote_present({
       units: row.currentScoreVote.units,

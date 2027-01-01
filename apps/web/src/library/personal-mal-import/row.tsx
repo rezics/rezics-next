@@ -136,7 +136,8 @@ function voteLabel(row: MalPreviewRow, target: string | null, readback?: MalOwnV
   }
   if (target !== (row.review?.target ?? row.target)) return m.library_mal_vote_unavailable();
   if (row.currentScoreVote !== undefined) {
-    if (row.currentScoreVote === null) return m.library_mal_vote_none();
+    if (row.currentScoreVote === null)
+      return row.review?.score ? m.library_mal_vote_none() : m.library_mal_vote_unavailable();
     return row.currentScoreVote.units === null
       ? m.library_mal_vote_cleared()
       : m.library_mal_vote_present({
@@ -190,7 +191,7 @@ export function MalRowReview({
   const base = useId();
   const admitted = admittedFields(row);
   const canTarget = row.match !== 'unavailable';
-  const canChooseQuestion = !!question && !!draft.target && !draft.skip;
+  const canChooseQuestion = !!question && !!standardMalQuestion(question) && !!draft.target && !draft.skip;
   const currentScoreChoice =
     !!question &&
     row.scoreReviewState !== 'stale' &&
