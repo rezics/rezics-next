@@ -4279,7 +4279,7 @@
   "conversation_jump_reply": "转到回复编辑器",
   "conversation_local_preview": "在此设备上预览",
   "conversation_lookup_again": "请重新搜索并选择其他段落。",
-  "conversation_lookup_changed": "这份草稿已更改。请返回私人草稿重新搜索。",
+  "conversation_lookup_changed": "此草稿已更改。请返回私密草稿查看最新匹配结果。",
   "conversation_lookup_choose": "请选择另一份草稿。返回后可保留第一处选择并再次搜索。",
   "conversation_lookup_compare": "比较片段",
   "conversation_lookup_empty": "这份草稿中没有匹配的可见消息。",

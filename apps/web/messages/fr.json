@@ -4279,7 +4279,7 @@
   "conversation_jump_reply": "Aller à l’éditeur de réponse",
   "conversation_local_preview": "Aperçu sur cet appareil",
   "conversation_lookup_again": "Relancez la recherche pour choisir un autre passage.",
-  "conversation_lookup_changed": "Ce brouillon a changé. Retournez aux brouillons privés et relancez la recherche.",
+  "conversation_lookup_changed": "Ce brouillon a changé. Revenez aux brouillons privés pour consulter les résultats à jour.",
   "conversation_lookup_choose": "Choisissez un autre brouillon. Retour conserve le premier choix pour une autre recherche.",
   "conversation_lookup_compare": "Comparer les passages",
   "conversation_lookup_empty": "Aucun message visible ne correspond dans ce brouillon.",

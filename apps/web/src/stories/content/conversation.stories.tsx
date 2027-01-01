@@ -142,6 +142,72 @@ function prepareReading() {
   };
 }
 
+const privateSource = {
+  id: '01930000-0000-7002-8000-000000000007',
+  revisionId: '01930000-0000-7003-8000-000000000007',
+};
+const draftWindows: number[] = [];
+function prepareDrafts() {
+  draftWindows.length = 0;
+  const previous = globalThis.fetch;
+  function read(...[input, init]: Parameters<typeof fetch>) {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    const match = url.pathname.match(/^\/v1\/accounts\/[^/]+\/conversations(?:\/([^/]+))?$/);
+    if (url.origin !== storyKernelOrigin || method !== 'GET' || !match) return previous(input, init);
+    if (match[1] === privateSource.id)
+      return Promise.resolve(
+        Response.json({ ...privateSource, conversation: draft, publicationId: null, publicId: null }),
+      );
+    const page = Number(url.searchParams.get('cursor') ?? 1);
+    draftWindows.push(page);
+    const item =
+      page === 7
+        ? { ...privateSource, title: draft.title, messageCount: draft.messages.length }
+        : {
+            ...privateSource,
+            id: '01930000-0000-7002-8000-00000000000' + page,
+            title: 'Weather notes ' + page,
+            messageCount: 1,
+          };
+    return Promise.resolve(Response.json({ items: [item], nextCursor: page < 7 ? String(page + 1) : null }));
+  }
+  globalThis.fetch = Object.assign(read, { preconnect: previous.preconnect });
+  return () => {
+    if (globalThis.fetch === read) globalThis.fetch = previous;
+  };
+}
+
+export const PrivateDraftTitle: Story = {
+  play: async ({ canvas }) => {
+    await canvas.findByText('Weather notes 1');
+    const title = await canvas.findByLabelText(m.conversation_workspace_find(), { selector: 'input' });
+    await userEvent.type(title, 'ferry{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.search_collection_check_stop() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.search_collection_check_start() }));
+    await canvas.findByText(draft.title, {}, { timeout: 6000 });
+    await expect(draftWindows.slice(-7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_lookup_title() }));
+    await userEvent.click(canvas.getByRole('checkbox'));
+    await userEvent.type(canvas.getByRole('searchbox', { name: m.conversation_archive_text() }), 'Fog');
+    await userEvent.click(canvas.getByRole('button', { name: m.search_submit() + ' (1)' }));
+    const branch = () => canvas.findByRole('button', { name: m.conversation_workspace_branch() + ' #2' });
+    await userEvent.click(await branch());
+    await userEvent.click(await canvas.findByRole('link', { name: m.conversation_workspace_drafts() }));
+    await expect(await branch()).toBeVisible();
+    await expect(draftWindows.slice(-2)).toEqual([7, 7]);
+  },
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId="01930000-0000-7001-8000-000000000001"
+      path="/studio/conversations"
+      prepareFixture={prepareDrafts}
+    />
+  ),
+};
+
 const guestReading = {
   parameters: { routed: true },
   render: () => (

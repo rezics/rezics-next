@@ -4279,7 +4279,7 @@
   "conversation_jump_reply": "Go to reply editor",
   "conversation_local_preview": "Preview on this device",
   "conversation_lookup_again": "Search again to choose a new passage.",
-  "conversation_lookup_changed": "This draft changed. Return to Private drafts and search again.",
+  "conversation_lookup_changed": "This draft changed. Return to Private drafts to review the latest matches.",
   "conversation_lookup_choose": "Choose a different draft. Back keeps your first choice for another search.",
   "conversation_lookup_compare": "Compare passages",
   "conversation_lookup_empty": "No matching visible messages in this draft.",

@@ -4279,7 +4279,7 @@
   "conversation_jump_reply": "Zum Antworteditor",
   "conversation_local_preview": "Vorschau auf diesem Gerät",
   "conversation_lookup_again": "Suche erneut, um eine neue Passage zu wählen.",
-  "conversation_lookup_changed": "Dieser Entwurf hat sich geändert. Kehre zu den privaten Entwürfen zurück und suche erneut.",
+  "conversation_lookup_changed": "Dieser Entwurf wurde geändert. Unter „Private Entwürfe“ kannst du die aktuellen Treffer prüfen.",
   "conversation_lookup_choose": "Wähle einen anderen Entwurf. Zurück behält die erste Auswahl für die nächste Suche bei.",
   "conversation_lookup_compare": "Passagen vergleichen",
   "conversation_lookup_empty": "Keine passenden sichtbaren Nachrichten in diesem Entwurf.",
