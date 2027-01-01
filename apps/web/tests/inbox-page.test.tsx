@@ -1239,6 +1239,7 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
   const requestMute = spyOn(muteTransport, 'requestConversationMute').mockImplementation(async ({ data }) => {
     if (data.muted === true) await muteReceipt.promise;
     muted = data.muted ?? muted;
+    if (data.muted === true) throw new Error('Reply lost after accepting the change');
     return { kind: 'current', muted };
   });
   const savePreferences = spyOn(preferencesTransport, 'saveNotifications').mockImplementation(async () => {
@@ -1287,10 +1288,11 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
     expect(requestMute.mock.calls.map(([request]) => request.data)).toEqual([
       { viewerId: 'alice', threadId },
       { viewerId: 'alice', threadId, muted: true },
+      { viewerId: 'alice', threadId },
       { viewerId: 'alice', threadId, muted: false },
     ]);
     expect(requestMute.mock.calls.map(([request]) => new Headers(request.headers).get('X-CSRF-Token'))).toEqual(
-      Array.from({ length: 3 }, () => 'original-token'),
+      Array.from({ length: 4 }, () => 'original-token'),
     );
     expect(view.host.querySelectorAll('[data-notice-id][data-unread="true"]')).toHaveLength(3);
     expect(acknowledge).not.toHaveBeenCalled();

@@ -65,7 +65,10 @@ function MuteControl({
       active.current = null;
       setOpen(false);
       setChoice((previous) =>
-        previous.kind === 'updating' || previous.kind === 'uncertain' || previous.kind === 'rechecking'
+        previous.kind === 'waiting' ||
+        previous.kind === 'updating' ||
+        previous.kind === 'uncertain' ||
+        previous.kind === 'rechecking'
           ? { kind: 'uncertain' }
           : { kind: 'checking' },
       );
@@ -99,7 +102,7 @@ function MuteControl({
     const controller = new AbortController();
     active.current = controller;
     const admitted = () => active.current === controller && !controller.signal.aborted && isCurrent();
-    const uncertain = muted !== undefined || choice.kind === 'uncertain';
+    const uncertain = muted !== undefined || choice.kind === 'waiting' || choice.kind === 'uncertain';
     let next: Choice = { kind: uncertain ? 'uncertain' : 'unavailable' };
     setChoice({ kind: muted !== undefined ? 'updating' : uncertain ? 'rechecking' : 'checking' });
     try {
@@ -116,8 +119,9 @@ function MuteControl({
         (muted === undefined || result.muted === muted)
       )
         next = result;
+      else if (muted !== undefined && result.kind === 'waiting') next = result;
     } catch {
-      // A lost response never authorizes a retry or an inverse change.
+      if (muted !== undefined) next = { kind: 'waiting' };
     } finally {
       if (admitted()) {
         if (next.kind === 'current') confirmed.current = next;
@@ -133,7 +137,7 @@ function MuteControl({
       onOpenChange={(next) => {
         if (next && (!mounted.current || document.visibilityState === 'hidden' || !isCurrent())) return;
         setOpen(next);
-        if (next && choice.kind !== 'uncertain') void request();
+        if (next && choice.kind !== 'waiting') void request();
       }}
     >
       <DialogTrigger render={<Button type="button" variant="ghost" size="sm" className={actionClass} />}>
@@ -141,7 +145,7 @@ function MuteControl({
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto text-sm wrap-anywhere">
         <DialogTitle className="pe-8">{m.inbox_conversation_mute_options()}</DialogTitle>
-        <DiscussionMuteActions choice={choice} request={request} />
+        <DiscussionMuteActions choice={choice} request={request} visible={open} />
       </DialogContent>
     </Dialog>
   );

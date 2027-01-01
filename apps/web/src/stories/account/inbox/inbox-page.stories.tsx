@@ -87,7 +87,9 @@ export const DiscussionAlerts: Story = {
     await expect(answer.querySelector('a')).toHaveAttribute(
       'href',
       inboxContent.threadHref(getLocale(), {
-        id: recordedThread.thread.id, postId: recordedReply.id, revisionId: recordedReply.revisionId,
+        id: recordedThread.thread.id,
+        postId: recordedReply.id,
+        revisionId: recordedReply.revisionId,
       }),
     );
     const status = list.querySelector<HTMLElement>('[data-kind="status_change"]')!;
@@ -124,7 +126,7 @@ export const NotificationOptionsReturn: Story = {
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
-    await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
+    await waitFor(() => expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible());
     await waitFor(() => expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus());
     await userEvent.tab();
     await expect(
@@ -132,7 +134,14 @@ export const NotificationOptionsReturn: Story = {
         name: `${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`,
       }),
     ).toHaveFocus();
-    await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
+    await userEvent.click(entry.getByRole('button', { name: m.inbox_conversation_mute_options() }));
+    const mute = await entry.findByRole('button', { name: m.inbox_conversation_mute() });
+    await userEvent.click(mute);
+    // The fixture applies the mute and drops its response. Only a status read can expose the inverse.
+    const unmute = await entry.findByRole('button', { name: m.inbox_conversation_unmute() });
+    await expect(entry.getByRole('button', { name: m.thread_mute_check() })).toHaveFocus();
+    await userEvent.click(unmute);
+    await expect(await entry.findByRole('button', { name: m.inbox_conversation_mute() })).toBeEnabled();
     await expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(disclosure).toHaveFocus());

@@ -99,9 +99,9 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
         if (admitted() && result.kind === 'current') {
           current.uncertain = false;
           next = result;
-        }
+        } else if (admitted() && muted !== undefined && result.kind === 'waiting') next = result;
       } catch {
-        // Re-read before offering another write after an uncertain response.
+        if (muted !== undefined) next = { kind: 'waiting' };
       } finally {
         current.pending = false;
         if (admitted()) setChoice(next);
