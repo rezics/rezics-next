@@ -394,7 +394,7 @@ function EditionList({
           {m.game_release_row_changed({}, { locale: props.value.locale as never })}
         </p>
       )}
-      {filters.controls}
+      {items.length > 0 && filters.controls}
       {visible.length > 0 && (
         <CoverList
           {...props}
@@ -1231,7 +1231,7 @@ function StreamState({
       )}
     >
       {!directory && !characterPage && heading}
-      {follow && !items.length ? null : readerUnavailable ? (
+      {follow && !items.length && !editionPage ? null : readerUnavailable ? (
         <p role="alert">{m.subject_relation_unavailable({}, options)}</p>
       ) : showCast ? (
         <WorkCastWindow
