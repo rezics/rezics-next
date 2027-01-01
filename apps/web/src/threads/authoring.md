@@ -248,7 +248,9 @@ saves the review.
 
 On the Reviews page, **Your reviews** finds the author's work across publication places independently of
 public filters. **My ratings** narrows that selection to citations of the original question. Both show the
-publication place and the rating as written. The composer checks
+publication place and every matching published score, including zero. For an edition or game release,
+keep custom scores in their recorded units. Share up to five distinct current question names across the
+ten rows. When a name is unavailable, keep the question reference. The composer checks
 [the same selection](../../../../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
 for the chosen place before starting or copying a draft. An occupied place offers the existing review
 and the option to change destination. Keep any unsent browser copy available for reading at its original

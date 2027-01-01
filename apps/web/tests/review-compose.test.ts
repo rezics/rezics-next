@@ -210,6 +210,7 @@ test('the author can distinguish same-title reviews, including a zero and an unc
   const author = id(1);
   const work = id(2);
   const selected = { questionId: STANDARD_QUESTION_ID, units: 0, revision: 6 };
+  const release = { questionId: id(12), units: 7, revision: 3 };
   function review(index: number, placeId: string, authorId = author) {
     const common = { authorId, availability: 'available', subjectIds: [work] };
     return {
@@ -218,19 +219,23 @@ test('the author can distinguish same-title reviews, including a zero and an unc
       placeId,
       kind: 'review',
       title: 'The harbour',
-      firstPost: { ...common, threadId: id(index), voteCitations: index === 3 ? [] : [selected] },
+      firstPost: { ...common, threadId: id(index), voteCitations: index === 3 ? [] : index === 6 ? [release] : [selected, release] },
     };
   }
-  const threads = [review(3, PAGE_GLOBAL_CONTEXT), review(4, id(7)), review(5, id(8), id(9))];
+  const threads = [review(3, PAGE_GLOBAL_CONTEXT), review(4, id(7)), review(5, id(8), id(9)), review(6, id(10))];
   const client = {
     accounts: () => ({ threads: { get: async () => ({ data: { threads, next: null } }) } }),
   } as unknown as KernelClient;
   const read = (selection: Parameters<typeof ownWorkReviews>[5]) =>
     ownWorkReviews(client, 'Bearer viewer', author, work, new AbortController().signal, selection);
-  expect((await read({})).rows.map((row) => row.id)).toEqual([id(3), id(4)]);
+  expect((await read({})).rows.map((row) => row.citations)).toEqual([
+    [],
+    [{ ...selected, currentLabel: null }, { ...release, currentLabel: null }],
+    [{ ...release, currentLabel: null }],
+  ]);
   expect((await read({ placeId: PAGE_GLOBAL_CONTEXT })).rows.map((row) => row.id)).toEqual([id(3)]);
   expect((await read({ questionId: selected.questionId })).rows).toEqual([
-    { id: id(4), title: 'The harbour', placeId: id(7), citation: selected },
+    { id: id(4), title: 'The harbour', placeId: id(7), citations: [{ ...selected, currentLabel: null }] },
   ]);
 });
 
