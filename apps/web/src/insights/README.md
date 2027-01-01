@@ -32,7 +32,11 @@ highest number marks the furthest available page in this visit. A direct cursor 
 a known position or private choices. It offers a return to the start and any available continuation.
 Following a continuation adds a way back to the prior position. Restarting at page one restores numbering.
 
-A page change carries the title search and filters, even across an empty page. Keyboard navigation
+A page change carries the title search and filters. When a page has no disclosed openings,
+follow up to three more admitted positions. Replace each empty address so Back returns to the last
+visible group. A rejected position returns to page one once, retaining the kind, order and private
+choices of this visit. A repeated position or a requested wait stops the turn.
+Keyboard navigation
 focuses the first matching title or the empty result unless the reader moved on. Keep these choices
 in memory for up to eight recent history entries, bound to the reader, locale, kind, order and exact
 entry. A change of UTC day retires a relative publication window.
@@ -44,7 +48,8 @@ and a withheld or missing observation stay unconfirmed.
 
 `/insights/conversations` accepts an optional `kind=discussion|review`, `order=newest|oldest` and an opaque
 `cursor`. The server takes the author from its prepared session and reads one authenticated page of up to
-20 openings via `author_threads.list`. Each new visit or browser restoration requires a fresh read.
+20 openings via `author_threads.list` per address. Each new address checks the same reader before
+the native request and checks the returned origin again. Browser restoration requires a fresh read.
 This observation provides no individual reply target, read status, audience or record of who answered.
 The publication and moderation periods below do not apply to this page.
 
@@ -135,8 +140,8 @@ evidence, reporter identity, chapter body or native command enters the analytics
 ## Acceptance
 
 In Studio → Replies to my writing, `ResumedArchive` starts on a sparse page with an opaque cursor.
-Check that the continuation and return use the original addresses and that restarting reveals page
-numbers. `ArchiveReturn` checks the title filter, an empty page and Back from a thread.
+Check that the first visible page is unnumbered and returning to the start restores page numbers.
+`ArchiveReturn` checks the title filter and keyboard focus across an empty page and Back from a thread.
 
 Run `bun run --cwd apps/web test src/insights/activity.test.ts src/insights/native.test.ts src/insights/visit.test.ts src/insights/view.test.tsx`
 after integrating the workspace navigation host, entry points and generated routes and messages. In Storybook,

@@ -189,7 +189,8 @@ export async function readParticipation(
       fetch,
     });
     signal.throwIfAborted();
-    if (page.status !== 200 || page.error) return failure(page.status, page.error?.value, cursor !== null);
+    if (page.status !== 200 || page.error)
+      return failure(page.status, page.error?.value, cursor !== null && !page.response?.headers.has('Retry-After'));
     if (!page.data) return unavailable;
     const projection = project(page.data, selection, observedAt);
     const final = await manager();

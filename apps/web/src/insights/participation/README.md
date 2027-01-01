@@ -66,8 +66,11 @@ Only a terminal first page with dates for all eligible discussions can show zero
 An undated opening and an incomplete page have separate explanations. Either makes both counts minimums,
 with Unknown for an empty sample. The two bars compare exact counts against the larger count. Omit both
 bars for partial coverage or two empty periods. Continuations replace the page and never add observations together.
-A sparse page can continue. An expired cursor requires starting again. The comparison never estimates
-membership trends, response rates, readership or reach.
+When neither period has an eligible discussion and no opening is undated in the full 56-day window,
+Web follows up to three additional admitted positions. It replaces the empty addresses and reads each
+with the same period and Realm. A later page still shows lower bounds. An invalid continuation
+automatically returns to the first page once. A repeated cursor, changed access or a service wait stops
+the turn. The comparison never estimates membership trends, response rates, readership or reach.
 
 Use [numbered links](../../../../../docs/design/lists.md#moving-through-a-list) for known positions
 and the offered continuation. An ellipsis accepts a page number within the retained range. Each
@@ -84,7 +87,9 @@ locale and Realm. Refusal or closure clears this manager’s history for the Rea
 ## Admission and cost
 
 The signed-in route has a private, non-indexed head and no private loader or query payload. Each server read
-uses one prepared credential, one ten-second deadline and at most three native requests. Read the exact
+uses one prepared credential, one ten-second deadline and at most three native requests. The browser
+checks the visit before each address and binds the prepared reader to the Realm, locale and cursor.
+Each of up to four visible reads requires its own admission. Read the exact
 [Realm settings](../../../../../services/kernel/src/community/docs/settings.md#operation-readrealmsettingspage)
 before and after the discussion read. Both require current readership and management of the active, owned,
 writable Realm. A changed head, identity or refusal withholds the observation. These are independent reads.
@@ -115,5 +120,5 @@ Verify both manager-only entries, reports-only denial, keyboard focus and read r
 modified clicks, thread Back and the original named Realm return. In `PreviousWindow`, follow a direct
 cursor, change the period and duration, then return to the prior address. Check that Back restores
 the initiating link and Forward rereads the selected page. In `Sparse`, check numbered links on an
-empty page and keyboard focus during a delayed replacement. Check revocation during refresh,
+intermediate empty page and keyboard focus after the automatic replacement. Check revocation during refresh,
 expired pages, long titles and retry.

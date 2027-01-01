@@ -1,3 +1,4 @@
+import { insightHeaders } from '../reader-visit';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
@@ -95,7 +96,8 @@ function Visit({
     void observeConversations(
       client,
       selection,
-      () => loadCreatorConversations({ data: selection, signal }),
+      async () =>
+        loadCreatorConversations({ data: selection, signal, headers: await insightHeaders(client, selection, signal) }),
       signal,
     ).then(accept, () => accept({ kind: 'unavailable' }));
     return () => {
@@ -112,6 +114,7 @@ function Visit({
     <ConversationView
       owner={owner}
       pagingScope={JSON.stringify([origin.id, generation, revision, selection.locale, selection.kind, selection.order])}
+      cursor={selection.cursor}
       order={selection.order}
       kind={selection.kind}
       result={applied?.result ?? null}
