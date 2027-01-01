@@ -141,6 +141,7 @@ export function SecurityEmailChangeView({
     if (sending.current) return;
     lease.current?.finish();
     lease.current = null;
+    reviewedApplyId.current = null;
     setReview(null);
     setState(null);
     setOpen(false);
@@ -157,8 +158,26 @@ export function SecurityEmailChangeView({
     setBusy(true);
     setReview(null);
     setMessage('');
-    const result = await performEmailChange(request, held.signal, source, protectedAccount);
+    let result = await performEmailChange(request, held.signal, source, protectedAccount);
     if (!held.isCurrent() || held.signal.aborted) return;
+    const observing = request.action !== 'status' && (result.kind === 'unknown' || result.kind === 'refused');
+    if (observing) {
+      const notice =
+        result.kind === 'refused' ? m.auth_security_email_change_refused() : m.auth_security_email_change_unknown();
+      const scope =
+        request.action === 'start' && !request.operationId
+          ? { newEmail: request.newEmail }
+          : { operationId: request.operationId };
+      setMessage(notice);
+      setState(null);
+      result = await performEmailChange(
+        { ...target, action: 'status', ...scope },
+        held.signal,
+        source,
+        protectedAccount,
+      );
+      if (!held.isCurrent() || held.signal.aborted) return;
+    }
     sending.current = false;
     setBusy(false);
 
@@ -190,11 +209,11 @@ export function SecurityEmailChangeView({
         return;
       case 'invalid':
         setMessage(
-          request.action === 'prove'
+          !observing && request.action === 'prove'
             ? m.auth_security_email_change_invalid_code()
             : m.auth_security_email_change_refused(),
         );
-        if (request.action !== 'prove') setNeedsStatus(true);
+        if (observing || request.action !== 'prove') setNeedsStatus(true);
         return;
       case 'refused':
       case 'denied':

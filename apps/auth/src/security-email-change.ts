@@ -12,7 +12,7 @@ export const emailChangeProofLimit = 43;
 export type EmailChangeTarget = { accountId: string; sessionId: string };
 export type EmailChangePurpose = 'current' | 'new';
 type EmailChangeCommand =
-  | { action: 'status' }
+  | { action: 'status'; operationId?: string; newEmail?: string }
   | { action: 'start'; newEmail: string; operationId?: string }
   | { action: 'prove'; operationId: string; purpose: EmailChangePurpose; proof: string }
   | { action: 'apply'; operationId: string };
@@ -34,7 +34,18 @@ export type EmailChangeState =
 
 export type EmailChangeResult =
   | EmailChangeState
-  | { kind: 'step-up' | 'signed-out' | 'invalid' | 'denied' | 'refused' | 'unavailable' | 'unknown' | 'failure' };
+  | {
+      kind:
+        | 'step-up'
+        | 'signed-out'
+        | 'invalid'
+        | 'denied'
+        | 'refused'
+        | 'unavailable'
+        | 'unknown'
+        | 'deferred'
+        | 'failure';
+    };
 export type EmailChangeTransport = (request: EmailChangeRequest, signal: AbortSignal) => Promise<EmailChangeResult>;
 
 const responseByteLimit =
@@ -88,8 +99,14 @@ function readRequest(value: unknown): EmailChangeRequest {
   ) {
     const target = { accountId: value.accountId, sessionId: value.sessionId };
     const keys = ['action', 'accountId', 'sessionId'];
-    if (value.action === 'status' && exact(value, keys)) return { ...target, action: 'status' };
     const { newEmail, operationId } = value;
+    if (value.action === 'status') {
+      if (exact(value, keys)) return { ...target, action: 'status' };
+      if (uuid(operationId) && exact(value, [...keys, 'operationId']))
+        return { ...target, action: 'status', operationId };
+      if (isEmailChangeAddress(newEmail) && exact(value, [...keys, 'newEmail']))
+        return { ...target, action: 'status', newEmail };
+    }
     if (value.action === 'start' && isEmailChangeAddress(newEmail)) {
       if (exact(value, [...keys, 'newEmail'])) return { ...target, action: 'start', newEmail };
       if (uuid(operationId) && exact(value, [...keys, 'newEmail', 'operationId'])) {
@@ -121,7 +138,17 @@ function readRequest(value: unknown): EmailChangeRequest {
 
 function parseState(value: unknown, command: EmailChangeCommand): EmailChangeState | null {
   if (!record(value)) return null;
-  if (value.kind === 'idle' && command.action === 'status' && exact(value, ['kind'])) return { kind: 'idle' };
+  if (command.action === 'status') {
+    // Scope the automatic read on both sides of the page transport. A new address has no operation ID yet.
+    if (
+      command.newEmail &&
+      (value.kind !== 'pending' ||
+        typeof value.new_email !== 'string' ||
+        value.new_email.toLowerCase() !== command.newEmail.toLowerCase())
+    )
+      return null;
+    if (!command.operationId && value.kind === 'idle' && exact(value, ['kind'])) return { kind: 'idle' };
+  }
   if (
     !uuid(value.operation_id) ||
     ('operationId' in command && command.operationId !== undefined && command.operationId !== value.operation_id)
@@ -179,9 +206,14 @@ export async function receiveEmailChangeResponse(
   response: Response,
   signal: AbortSignal,
 ): Promise<EmailChangeResult> {
+  const deferred = response.status === 429 || response.headers.has('Retry-After');
+  const interrupted = (): EmailChangeResult =>
+    command.action !== 'status' && (deferred || response.status === 401 || response.status === 403)
+      ? { kind: 'deferred' }
+      : unconfirmed(command);
   try {
     const body = await readJsonBounded(response, responseByteLimit, signal);
-    if (response.status === 200) return parseState(body, command) ?? unconfirmed(command);
+    if (response.status === 200) return parseState(body, command) ?? interrupted();
     if (
       response.status === 401 &&
       exact(body, ['error', 'effect_status']) &&
@@ -201,12 +233,12 @@ export async function receiveEmailChangeResponse(
       body.error === 'authentication_denied' &&
       body.code === 'stale_review'
     ) {
-      return { kind: 'refused' };
+      return deferred ? interrupted() : { kind: 'refused' };
     }
   } catch {
-    return unconfirmed(command);
+    return interrupted();
   }
-  return unconfirmed(command);
+  return interrupted();
 }
 
 const requestEmailChange = createServerFn({ method: 'POST' })
@@ -233,7 +265,7 @@ const requestEmailChange = createServerFn({ method: 'POST' })
             return { ...result, sessionEnded: true };
           }
         } else if (cookies.length > 0) {
-          return unconfirmed(data);
+          return data.action === 'status' ? { kind: 'unavailable' as const } : { kind: 'deferred' as const };
         }
         return result;
       });
@@ -261,6 +293,7 @@ function receivePageReply(value: unknown, command: EmailChangeCommand): EmailCha
       case 'invalid':
       case 'denied':
       case 'refused':
+      case 'deferred':
         return { kind: value.kind };
     }
   }
