@@ -105,7 +105,7 @@ browser storage. The [connection window](../../../../docs/capabilities/launcher/
 is independent. Closing or disconnecting one window ends its permission and leaves other windows alone.
 
 The active personal Account panel needs the current session, CSRF token and `game_save.read`.
-Entering Settings makes no game data requests. Each deliberate action sends one same-origin, uncached
+Entering Settings makes no game data requests. Each operation sends one same-origin, uncached
 POST to `/api/game-saves` with redirects disabled. The game origin is a value to verify, never a
 destination. Denial or a missing registration removes both the registry and slot details. Leaving the
 panel, losing read access or retiring the session discards this review and ignores late replies.
@@ -116,8 +116,12 @@ displayed game's cloud saves to [Trash](#trash) and advances the deletion revisi
 local copies and connection permissions remain unchanged. A connected writer can save again after
 reading the new version. Stale writes cannot restore withdrawn slots or overwrite a replacement.
 
-Only a matching receipt acknowledges deletion. A conflict, unexpected receipt or ten-second timeout
-requires an explicit reload and a new review before another deletion. Reload reads current state and
+Only a matching receipt acknowledges deletion and offers a direct link to personal Trash. Following it
+opens or refreshes that list without interrupting any review. A conflict, unexpected receipt or ten-second timeout
+starts one separate list POST for that same game and origin, subject to the current viewer, permission,
+rate limit and retry deadline. Hide a replaced generation or older listing. Closing the disclosure cancels
+this check. Reopening it resumes the metadata read. Keep an uncertain deletion distinct from an empty
+list. Another deletion always requires a fresh review and confirmation. Reload reads current state and
 never resends a command. [Transport scenarios](../../tests/settings-game-saves.test.ts) and the
 [Account interactions](../stories/account/security/game-saves.stories.tsx) cover these controls.
 

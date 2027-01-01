@@ -459,6 +459,7 @@ function SettingsSections({
   const collectionsAdmitted = collectionsAdmission === 'available';
   const verificationAdmitted = useSettingsOperation('agent_verification.request');
   const gameSavesPanel = useRef<HTMLDetailsElement>(null);
+  const [trashVisit, setTrashVisit] = useState(1);
   function openGameSaves() {
     const panel = gameSavesPanel.current;
     if (!panel) return;
@@ -845,7 +846,34 @@ function SettingsSections({
                   requested={hash === 'contribution-progress'}
                 />
                 {gameSavesAdmitted && owner.isCurrent() && (
-                  <GameSaveSettings owner={owner} disclosure={gameSavesPanel} />
+                  <GameSaveSettings
+                    owner={owner}
+                    disclosure={gameSavesPanel}
+                    trashLink={
+                      <Link
+                        to="/settings"
+                        hash="trash"
+                        preload={false}
+                        className="ui-control inline-flex items-center text-sm font-medium underline underline-offset-4"
+                        onClick={(event) => {
+                          if (!owner.isCurrent()) event.preventDefault();
+                          else if (
+                            hash === 'trash' &&
+                            !event.altKey &&
+                            !event.ctrlKey &&
+                            !event.metaKey &&
+                            !event.shiftKey &&
+                            event.button === 0
+                          ) {
+                            event.preventDefault();
+                            setTrashVisit((visit) => visit + 1);
+                          }
+                        }}
+                      >
+                        {m.trash_title()}
+                      </Link>
+                    }
+                  />
                 )}
               </>
             )}
@@ -866,7 +894,7 @@ function SettingsSections({
             {selected === 'account' && owner.isCurrent() && (
               <Fragment key={page.accountId}>
                 <SyncSelection owner={page.accountId} openGameSaves={gameSavesAdmitted ? openGameSaves : undefined} />
-                <TrashPanel owner={owner} requested={hash === 'trash'} />
+                <TrashPanel owner={owner} requested={hash === 'trash' ? trashVisit : 0} />
               </Fragment>
             )}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
