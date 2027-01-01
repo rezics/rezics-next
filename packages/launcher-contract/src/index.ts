@@ -466,6 +466,8 @@ export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   /** When present, the build is a stored ZIP and this file indexes its members and reusable byte ranges. */
   payload?: PublishedArtifact;
 };
+/** Maximum UTF-8 JSON metadata for a four-target game proposal, including ZIP indexes and mirrors. */
+export const maxGameSubmissionBytes = 128 * 1024;
 export const gameChannels = ['stable', 'preview', 'test'] as const;
 export type GameChannel = (typeof gameChannels)[number];
 export type GameUpdateChannel = GameChannel | 'pinned';

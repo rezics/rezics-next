@@ -273,6 +273,7 @@ export const gameChannel = t.Object(
     revision: t.Integer({ minimum: 1 }),
     paused: t.Boolean(),
     previousReleaseId: t.Optional(releaseId),
+    previousCompatibilityNotes: t.Optional(channelTarget.compatibilityNotes),
   },
   closed,
 );

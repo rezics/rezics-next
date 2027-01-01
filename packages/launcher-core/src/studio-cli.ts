@@ -1,3 +1,4 @@
+import { maxGameSubmissionBytes } from '@rezics/launcher-contract';
 import { readFileSync, statSync } from 'node:fs';
 import { api, response, transport, UsageError, writeOptions } from './registry-http.ts';
 
@@ -20,7 +21,7 @@ Set a fresh UUID in REZICS_COMMAND_KEY for each write. Inspect the exact submiss
 type Launcher = ReturnType<typeof api>;
 type Submission = Parameters<Launcher['studio']['submissions']['post']>[0];
 function load<T>(file: string): T {
-  if (statSync(file).size > 16_384) throw new UsageError('The metadata file is too large.');
+  if (statSync(file).size > maxGameSubmissionBytes) throw new UsageError('The metadata file is too large.');
   return JSON.parse(readFileSync(file, 'utf8')) as T;
 }
 
