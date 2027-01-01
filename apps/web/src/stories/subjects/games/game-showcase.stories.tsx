@@ -1257,17 +1257,25 @@ export const GameRelease: Story = {
   name: 'Game release with downloads',
   args: { entry: 'download' },
 };
+async function openGameRelease(canvasElement: HTMLElement, id: string) {
+  const page = within(canvasElement);
+  const wait = { timeout: 15_000 };
+  const releases = await page.findByRole('link', { name: m.game_choose_release() }, wait);
+  await userEvent.click(releases);
+  const title = gameSummary(id, getLocale()).label.value;
+  const release = () => page.getByRole('link', { name: (name) => name.startsWith(title) });
+  const row = await waitFor(release, wait);
+  await expect(row.getAttribute('href')).toContain('/subjects/' + id + '/');
+  await userEvent.click(row);
+  return release;
+}
+
 export const DownloadRelease: Story = {
   tags: ['!dev', 'interaction'],
   name: 'Signed-out work to release downloads',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
-    const locale = getLocale();
-    const id = gameReleases[0]!.id;
-    const address = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale);
-    const card = () => canvasElement.querySelector<HTMLAnchorElement>('[data-slot="game-edition-preview"] a');
-    await waitFor(() => expect(card()).toHaveAttribute('href', address.href), { timeout: 15_000 });
-    await userEvent.click(card()!);
+    await openGameRelease(canvasElement, gameReleases[0]!.id);
     const group = await waitFor(
       () => {
         const element = canvasElement.querySelector<HTMLElement>('[data-slot="game-external-links"]');
@@ -1295,19 +1303,7 @@ export const StoreRelease: Story = {
   name: 'Buy from the exact game release',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
-    const release = gameReleases[1]!.id;
-    const address = subjectHref({ id: release, label: gameSummary(release, getLocale()).label.value }, getLocale());
-    const card = await waitFor(
-      () => {
-        const link = canvasElement.querySelector<HTMLAnchorElement>(
-          `[data-slot="game-edition-preview"] a[href="${address.href}"]`,
-        );
-        if (!link) throw new Error('Waiting for the card release');
-        return link;
-      },
-      { timeout: 15_000 },
-    );
-    await userEvent.click(card);
+    const row = await openGameRelease(canvasElement, gameReleases[1]!.id);
     const buy = await within(canvasElement).findByRole('button', { name: m.offer_buy() }, { timeout: 15_000 });
     await expect(canvasElement.querySelector('a[href^="https://store.north-quay.example/"]')).toBeNull();
     await userEvent.click(buy);
@@ -1318,6 +1314,10 @@ export const StoreRelease: Story = {
     await expect(store).toHaveAttribute('href', 'https://store.north-quay.example/harbour/card');
     const source = chooser.getAllByRole('link').find((item) => item.getAttribute('href') === gameSource);
     await expect(source).toHaveTextContent(m.subject_source());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(buy).toHaveFocus());
+    await userEvent.click(within(canvasElement).getByRole('link', { name: m.recording_reader_return() }));
+    await waitFor(() => expect(row()).toHaveFocus(), { timeout: 15_000 });
   },
 };
 

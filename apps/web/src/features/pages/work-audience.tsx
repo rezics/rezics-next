@@ -16,7 +16,7 @@ import { useWorkspaceAdmission } from '../../session/reader';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { accountLookupHref } from '../../subject/subject-href';
 import { readAudiencePage, readWorkAudience, type AudiencePerson } from './work-audience-action';
-import { audienceLabel, type AudienceGroup } from './work-audience-label';
+import { audienceLabel, isPlayingGroup, type AudienceGroup } from './work-audience-label';
 
 type Props = { subjectId: string; title: string; locale: string; profile: LibraryProfile };
 type AudienceWindow = {
@@ -214,7 +214,7 @@ function AudienceStrip({
       <ResponsiveDialog
         open={!!selection}
         title={heading}
-        description={title}
+        description={isPlayingGroup(profile, selection) ? `${title} · ${m.work_audience_playing_scope({}, options)}` : title}
         closeLabel={m.library_entry_reading_close({}, options)}
         onOpenChange={(open) => {
           if (!open) setPage(undefined);

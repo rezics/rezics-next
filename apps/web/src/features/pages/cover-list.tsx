@@ -359,6 +359,7 @@ export function CoverList({
     | {
         link?: RowValue['link'];
         release?: ReleaseCardVisit;
+        returnTo?: string | undefined;
         holder?: string;
         details?: ReactNode;
         href?: string;
@@ -473,7 +474,7 @@ export function CoverList({
         {...(visit?.link ? { link: visit.link } : {})}
         {...(visit?.release ? { releaseVisit: visit.release } : {})}
         {...(visit?.href ? { destinationHref: visit.href } : {})}
-        returnTo={returnTo}
+        returnTo={visit?.returnTo ?? returnTo}
         credit={credits}
         creditLinkLabel={visit?.linkLabel}
         creditRole={creditRole}

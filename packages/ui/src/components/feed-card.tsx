@@ -125,7 +125,7 @@ export function FeedCard({
       primaryLinkProps={{
         ...primaryLinkProps,
         draggable: false,
-        className: cn('data-select-text:active:contents', primaryLinkProps?.className),
+        className: cn('z-[1] data-select-text:active:contents', primaryLinkProps?.className),
         onPointerDown(event) {
           primaryLinkProps?.onPointerDown?.(event);
           if (!event.defaultPrevented) selectableLink.onPointerDown(event);

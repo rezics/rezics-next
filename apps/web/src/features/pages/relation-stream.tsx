@@ -27,6 +27,7 @@ import { contextHref } from './context-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import type { ReleaseCardVisit } from '../catalogue/game-reader/reading/release-card';
 import { CoverList, isExactEdition } from './cover-list';
+import { gameItemFragment, gameItemReturn } from '../catalogue/game-content-visit';
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
 import { storyArcType } from '../catalogue/contract/media-types';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
@@ -269,9 +270,14 @@ function EditionList({
   visit: ReturnType<typeof useNativeReleaseVisit>;
   currentReading(): boolean;
 }) {
-  const target = useReleaseRowFocus();
+  const target = useReleaseRowFocus<HTMLElement>();
   const cursor = pageCursor ?? undefined;
-  const saved = visit.arrival;
+  const fragment = software && props.value.currentHref
+    ? gameItemReturn(new URL(props.value.currentHref, 'https://rezics.invalid').hash)
+    : undefined;
+  const saved = visit.arrival ?? (fragment?.group === 'release' && !fragment.cursor
+    ? { ...fragment, cursor, selection: undefined }
+    : undefined);
   const arrival =
     saved &&
     saved.cursor === cursor &&
@@ -315,7 +321,7 @@ function EditionList({
       notes: [...(release?.publication ?? filters.notes(item)), ...item.notes],
     };
   });
-  function releaseVisit(item: Item): { release: ReleaseCardVisit } | undefined {
+  function releaseVisit(item: Item): { release: ReleaseCardVisit; returnTo?: string | undefined } | undefined {
     const statement = item.statement;
     if (
       !statement ||
@@ -336,7 +342,11 @@ function EditionList({
       }),
       representation.populationId,
     );
+    // The cursor belongs to the validated list address. Only the public membership identifies the row.
+    const returnTo = props.returnTo?.split('#', 1)[0];
+    const rowReturn = returnTo && returnTo + gameItemFragment({ group: 'release', holder: item.id, statement });
     return {
+      returnTo: rowReturn,
       release: {
         contextual:
           !!props.value.realm ||
@@ -344,7 +354,9 @@ function EditionList({
           representation.context !== PAGE_GLOBAL_CONTEXT,
         current: currentReading,
         primary: {
-          ref: arrival?.holder === item.id && arrival.statement === statement ? target : undefined,
+          ref: arrival?.holder === item.id && arrival.statement === statement
+            ? (node) => { target.current = node; }
+            : undefined,
           onClick: (event) => {
             if (!currentReading()) event.preventDefault();
             else visit.open(event, row, filters.selection);
@@ -352,7 +364,7 @@ function EditionList({
         },
         inspect: () =>
           visit.inspect(
-            props.returnTo ? withSubjectVisitReturn(detail, props.returnTo, props.value.locale) : detail,
+            rowReturn ? withSubjectVisitReturn(detail, rowReturn, props.value.locale) : detail,
             row,
             filters.selection,
           ),
@@ -361,6 +373,11 @@ function EditionList({
   }
   return (
     <Fragment key={pageKey}>
+      {saved && saved.cursor === cursor && !arrival && (
+        <p ref={(node) => { target.current = node; }} tabIndex={-1} className="scroll-mt-32 text-sm text-muted-foreground">
+          {m.game_release_row_changed({}, { locale: props.value.locale as never })}
+        </p>
+      )}
       {filters.controls}
       {visible.length > 0 && (
         <CoverList

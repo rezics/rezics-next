@@ -14,6 +14,7 @@ import { gameExternalReading } from '../external';
 import { gameReleaseType } from '../../work-release-cards';
 import { GameStoreContext, SubjectPurchaseSlot } from '../../../pages/subject-slots';
 import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channels';
+import { GameLibraryLinks } from './acquire';
 import { GamePlayContext, GamePackagesContext } from './lead';
 import { ReleasePackages } from './packages';
 import { action } from './controls';
@@ -153,7 +154,12 @@ export function GameExternalLinks({
     <>
       {children && (
         <GameStoreContext value={{ subjectId: subject.id, stores }}>
-          <GamePlayContext value={inLead ? actions : null}>
+          <GamePlayContext value={inLead ? (
+            <>
+              {actions}
+              {!packages?.realm && <GameLibraryLinks subject={subject} locale={locale} />}
+            </>
+          ) : null}>
             <GamePackagesContext
               value={
                 packages && (

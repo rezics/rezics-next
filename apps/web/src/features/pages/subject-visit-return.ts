@@ -1113,6 +1113,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && !subject[2] && stepAt(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
+      !(subject?.[2] === 'editions' && gameItemReturn(fragment)?.group === 'release') &&
       !(subject?.[2] === 'characters' && characterReturn(fragment)) &&
       !(subject && (!subject[2] || subject[2] === 'contents') && gameItemReturn(fragment)) &&
       fragment !== '#manga-reader' &&

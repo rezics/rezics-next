@@ -1174,7 +1174,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             : []),
         ]}
       />
-      <ReleaseActivation api={api} onInstalled={reloadInstances} openGame={openGame} />
+      <ReleaseActivation api={api} instances={instances} onInstalled={reloadInstances} openGame={openGame} />
     </div>
   );
   return <OpenTaskHub.Provider value={openTasks}>{desktop}</OpenTaskHub.Provider>;

@@ -26,7 +26,7 @@ format, terms and version history even when it ships with the game.
 
 ## Is a translation included?
 
-On the game page, open **Releases** and choose your platform and language.
+On the game page, open **Choose a release** and choose your platform and language.
 The list shows languages recorded for each release. To look for a separate translation,
 use **Show all languages** and keep your platform selected. Open your exact release and
 expand **Patches, language packs and other packages**.
@@ -51,6 +51,16 @@ play log to find an earlier session or start a new one. Your shortlist and estim
 are temporary. They leave your recorded minutes and shelf status alone.
 
 ## Which copy do I have?
+
+Use **Find downloads** on the game or a release for packages linked to that exact entry.
+Check the platform and build before choosing an installation. A store listing, download or trial
+does not establish ownership.
+
+On Windows with REZICS Library installed, **Find copies in Library** opens a local chooser.
+Choose by installation name, platform or version and local ID. Library opens the chosen installation
+for review before you start it. A game link matches copies linked to the work itself. For a copy
+linked to a particular release, open the chooser from that release. The site receives no list of
+files or installations. The chooser works offline.
 
 - Record a store purchase in [Library](../personal/library.md), even on a device where
   the game is absent. For transferable REZICS assets, check [Inventory](../economy/inventory.md).

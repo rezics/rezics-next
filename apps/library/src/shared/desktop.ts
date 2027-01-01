@@ -16,6 +16,7 @@ import type {
   LaunchReport,
   LaunchIssue,
   LauncherReleaseActivation,
+  LibraryActivation,
   LauncherReleaseActivationResult,
   LocalInstanceInput,
   LocalGameSettingsPatch,
@@ -280,7 +281,7 @@ export type DesktopApi = GameServerApi &
     onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
     onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
     onLaunchReportChanged(listener: (instanceId: string) => void): () => void;
-    onReleaseActivation(listener: (activation: LauncherReleaseActivation) => void): () => void;
+    onReleaseActivation(listener: (activation: LibraryActivation) => void): () => void;
     onInstalledChanged(listener: (archivedInstanceIds?: readonly string[]) => void): () => void;
     onSaveHistoryChanged(listener: (instanceId: string) => void): () => void;
     onModFolderChanged(listener: (instanceId: string) => void): () => void;
