@@ -142,7 +142,7 @@ function CharacterWorkAppearance({
       {kind === 'performance' && !performer && (
         <p className="text-sm text-muted-foreground">{m.character_work_qualification_unavailable({}, o)}</p>
       )}
-      <nav className="flex min-w-0 flex-wrap gap-3" aria-label={m.character_work_original({}, o)}>
+      <div role="group" className="flex min-w-0 flex-wrap gap-3" aria-label={m.character_work_original({}, o)}>
         {chapters && (
           <WorkLink className={action} href={chapters}>
             {m.book_chapter_search_appearances({}, o)}
@@ -175,7 +175,7 @@ function CharacterWorkAppearance({
         <WorkLink className={action} href={`${sources.pathname}${sources.search}`}>
           {m.subject_sources({}, o)}
         </WorkLink>
-      </nav>
+      </div>
       {row.original && (
         <details className="min-w-0 space-y-2">
           <NativeDisclosureSummary className={`${action} cursor-pointer`}>

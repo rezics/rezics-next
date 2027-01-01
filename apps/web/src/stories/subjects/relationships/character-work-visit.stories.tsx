@@ -1,3 +1,6 @@
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import release from '../../../../../../packages/definitions/release/rezics.json';
@@ -65,12 +68,22 @@ function CharacterVisit({
               ? { ok: false, status: 503 }
               : {
                   ok: true,
-                  read: { kind: 'links', id: id(1), property: stream.property, limit: 12 },
+                  read: {
+                    kind: 'links',
+                    id: id(1),
+                    property: stream.property,
+                    limit: 12,
+                    ...(address.selection?.[stream.group]?.cursor
+                      ? { cursor: address.selection[stream.group]!.cursor }
+                      : {}),
+                  },
                   body: {
                     ...(stale && index ? { partial: true } : {}),
                     freshness: { consistency: 'eventual', target_seconds: 10, caught_up: !stale },
                     links: (paged && stream.group === 'characters'
-                      ? address.selection?.characters?.cursor === 'appearance-page-3'
+                      ? !address.selection?.characters?.cursor ||
+                        address.selection?.characters?.cursor === 'undisclosed' ||
+                        address.selection?.characters?.cursor === 'appearance-page-3'
                         ? []
                         : address.selection?.characters?.cursor === 'appearance-page-2'
                           ? [3]
@@ -119,7 +132,11 @@ function CharacterVisit({
                           ? null
                           : address.selection?.characters?.cursor === 'appearance-page-2'
                             ? 'appearance-page-3'
-                            : 'appearance-page-2'
+                            : address.selection?.characters?.cursor === 'undisclosed'
+                              ? 'appearance-page-2'
+                              : address.selection?.characters?.cursor
+                                ? 'undisclosed'
+                                : 'visible'
                         : 'opaque-next',
                   },
                 },
@@ -167,7 +184,23 @@ type Story = StoryObj<typeof meta>;
 export const CurrentWindow: Story = {};
 export const IndependentCreditFailure: Story = { args: { failed: true } };
 /** The selected appearance stream exposes Previous, Next, page status and an empty terminal page. */
-export const BoundedPages: Story = { args: { paged: true } };
+export const BoundedPages: Story = {
+  args: { paged: true },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const area = await view.findByRole('region', { name: m.character_work_appearances() });
+    const appearances = within(area);
+    await expect(appearances.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    const next = await appearances.findByRole('button', { name: visitedPageName(2) });
+    await expect(area.querySelector(`[data-work-statement="${id(10)}"]`)).toBeVisible();
+    await userEvent.click(next);
+    const previous = await appearances.findByRole('button', { name: visitedPageName('previous') });
+    await expect(area.querySelector(`[data-work-statement="${id(13)}"]`)).toBeVisible();
+    await userEvent.click(previous);
+    await expect(await appearances.findByRole('button', { name: visitedPageName(2) })).toBeVisible();
+    await expect(area.querySelector(`[data-work-statement="${id(10)}"]`)).toBeVisible();
+  },
+};
 export const PartialFreshness: Story = { args: { stale: true } };
 export const LongJapanese: Story = { args: { locale: 'ja' } };
 export const LongChinese: Story = { args: { locale: 'zh-Hant' } };

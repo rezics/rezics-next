@@ -23,6 +23,10 @@ Rate limits, refused or malformed results and repeated positions stop the turn. 
 after the bound remains available as a deliberate next step.
 
 The [Connections window](subject-connections-window.ts) keeps eight addresses per group.
+One visible turn can follow three concealed-only addresses per group. At most three groups can be open.
+Each successor is an ordinary bounded read for that group. It checks the same Subject, release,
+stream and Context before using a new cursor. A fingerprinted return, a partial source or a failure
+stays at the requested address. Numbering counts the admitted visible pages.
 For an uninterrupted forward walk it also stores one cursor checkpoint per group to detect
 cycles longer than that history. Invalid continuations offer a restart for their own stream.
 A [numbered page](../../../../../docs/design/lists.md#moving-through-a-list) can reopen any retained
