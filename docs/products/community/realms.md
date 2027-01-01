@@ -354,6 +354,11 @@ Publish the Post, then choose **Attach this exact revision**. Publishing an edit
 the current rules in place until you attach the new version. Earlier reports keep the
 version each reader cited.
 
+If the settings changed, the editor checks the Realm once. Compare the attached
+revision with the one you published. Keep the current settings or attach your revision
+to them. That choice preserves the latest Realm images. An interrupted save keeps
+the original request for retry even if the current revision matches.
+
 The first public release targets Realm participation, management and
 [moderation](moderation.md). A [Zone](../knowledge/zones.md) can direct visitors to a
 Realm while the Realm keeps control of membership.
