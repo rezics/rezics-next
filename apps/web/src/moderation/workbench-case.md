@@ -114,8 +114,16 @@ report-review and appeal navigation contexts.
 Decision: retry a selected appeal inside its mounted workbench owner with the identical captured search; do not
 invalidate the route or refresh a pending or uncertain resolution. A keyboard retry returns focus to the next
 recovery control or admitted workbench boundary. Pointer input, moved focus, departure or session retirement cancels
-that handoff. Refresh is explicit and remains disabled until the original resolution settles; uncertain recovery
-continues to use only the original frozen command and sender.
+that handoff. A pending or uncertain resolution blocks refresh and retry reads. Uncertain recovery continues
+to use only the original frozen command and sender.
+
+A definitive resolution conflict starts one read of the same selected appeal under its original browser visit,
+reader, scope and cursor. Check the exact decision, target, submission, source partition and epoch against
+the prior inspection. The read has a ten-second deadline. A failed read offers an explicit read retry.
+Show the rejected choice and statement apart from any independently observed resolution. If the same appeal
+still admits a decision, restore the text as a draft. Only a fresh choice can send it with the new inspection's
+native session and a new key. A resolved command already supplies the outcome. A refusal of access and an
+uncertain command never start this read.
 
 ## Composed generated binding
 
@@ -209,5 +217,7 @@ An unresolved exact inspection with explicit `canResolve` and current browser co
 `AppealResolution` form and `POST /v1/moderation-appeals/{appealId}:resolve`. Drafts and pending or uncertain
 commands prevent replacing the report or appeal. The shared departure prompt protects route changes. An uncertain
 result retains the original statement, sender, opaque native session and idempotency key for explicit retry.
+The same conflict rule applies here with the report's browser visit, document, cursor, selected appeal,
+decision and revision. The projection independently checks native provenance on each admission.
 Return reads the same queue cursor again. Replacing the report or browser session retires the selection and fences
 late responses.

@@ -15,6 +15,7 @@ import { realmHomePath } from '../../community/realm-destination';
 import { PageHeading } from '../../shell/page-heading';
 import type { BulkOutcome, ReportsBulkAction } from '../reports-bulk-action';
 import type { ReportQueueAction } from '../reports-view-action';
+import type { AppealConflictProps } from '../appeal-resolution';
 import { WorkbenchAppeal } from '../workbench-appeal';
 import { returnFromWorkbenchHistory, WorkbenchHistory } from '../workbench-history';
 import { WorkbenchReportSelect, WorkbenchSelection } from '../workbench-selection';
@@ -84,6 +85,7 @@ export type WorkbenchViewProps = {
   onAction?: ReportQueueAction;
   onRefresh?: (keyboard?: boolean) => Promise<void>;
   isCurrent?: () => boolean;
+  appealConflict?: AppealConflictProps;
   onUnresolvedAppealChange?: (unresolved: boolean) => void;
   refreshBlocked?: boolean;
   historyWindow?: WorkbenchWindowView;
@@ -202,6 +204,7 @@ export function WorkbenchView({
   onAction,
   onRefresh,
   isCurrent,
+  appealConflict,
   onUnresolvedAppealChange,
   refreshBlocked,
   historyWindow,
@@ -608,6 +611,7 @@ export function WorkbenchView({
                 {...(onRetry ? { onRetry } : {})}
                 {...(onRestart ? { onRestart } : {})}
                 {...(onReturnAppeal ? { onReturn: onReturnAppeal } : {})}
+                {...(appealConflict ? { conflict: appealConflict } : {})}
                 {...(onUnresolvedAppealChange ? { onUnresolvedChange: onUnresolvedAppealChange } : {})}
               />
               {onRefresh ? (

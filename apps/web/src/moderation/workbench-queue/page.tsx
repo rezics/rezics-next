@@ -13,6 +13,9 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { QueryClientContext } from '@tanstack/react-query';
 import { csrfHeaders } from '../../session/browser-state';
+import { readWithin } from '../../kernel/read-deadline';
+import { appealTarget, type Appeal } from '../appeals-read';
+import type { RejectedResolution } from '../appeal-resolution';
 import { actionOnReport } from '../actions';
 import { createPrivateReaderLifetime, privateReaderSessionSource } from '../private-reader-lifetime';
 import type { ReportQueueAction } from '../reports-view-action';
@@ -41,6 +44,25 @@ const nativeReportAction: ReportQueueAction = (data) => actionOnReport({ data, h
 
 const nativeWorkbenchRead: WorkbenchReader = (search, signal, headers) =>
   loadWorkbench({ data: search, ...(signal ? { signal } : {}), ...(headers ? { headers } : {}) });
+
+type AppealConflict = { attempt: RejectedResolution; inspection: string };
+
+function inspectionKey(appeal: Appeal | null | undefined) {
+  if (!appeal?.source) return;
+  const target = appealTarget(appeal);
+  if (!target) return;
+  return JSON.stringify([
+    appeal.id,
+    appeal.decisionId,
+    appeal.createdAt,
+    appeal.decision.revisionId,
+    appeal.decision.postRestriction,
+    target.kind,
+    target.id,
+    appeal.source.partition,
+    appeal.source.epoch,
+  ]);
+}
 
 export function WorkbenchPage({
   page,
@@ -81,7 +103,11 @@ export function WorkbenchPage({
     windowHistory?.snapshot ?? (() => 0),
     () => 0,
   );
-  const [replacement, setReplacement] = useState<{ original: WorkbenchRead; page: WorkbenchRead }>();
+  const [replacement, setReplacement] = useState<{
+    original: WorkbenchRead;
+    page: WorkbenchRead;
+    conflict?: AppealConflict;
+  }>();
   const [lastBatch, setLastBatch] = useState<{ original: WorkbenchRead; items: BulkOutcome[] }>();
   const [reading, setReading] = useState(false);
   const readingRef = useRef(false);
@@ -91,6 +117,8 @@ export function WorkbenchPage({
   const boundary = useRef<HTMLDivElement>(null);
   const recovery = useRef<{ cancel: () => void; focus: boolean } | null>(null);
   const data = replacement?.original === page ? replacement.page : page;
+  const previousConflict = replacement?.original === page ? replacement.conflict : undefined;
+  const inspection = inspectionKey(data.selectedAppeal);
   const owner = useMemo(() => {
     if (typeof window === 'undefined' || !client) return undefined;
     return createPrivateReaderLifetime(client, page, workbenchReadKey(search), navigation);
@@ -346,13 +374,13 @@ export function WorkbenchPage({
   }
   async function retryInspection(
     event?: MouseEvent<HTMLButtonElement>,
-    batch?: { keyboard: boolean; origin: NonNullable<WorkbenchRead['readerOrigin']> },
+    followUp?: { keyboard: boolean; origin: NonNullable<WorkbenchRead['readerOrigin']>; conflict?: AppealConflict },
   ) {
     if (!isCurrent() || unresolved.current || readingRef.current) return;
     recovery.current?.cancel();
     const control = event?.currentTarget;
     const handoff = {
-      focus: batch?.keyboard ?? (event?.detail === 0 && document.activeElement === control),
+      focus: followUp?.keyboard ?? (event?.detail === 0 && document.activeElement === control),
       cancel() {
         handoff.focus = false;
         document.removeEventListener('pointerdown', cancel, true);
@@ -385,15 +413,15 @@ export function WorkbenchPage({
     setReading(true);
     try {
       const next =
-        batch && client
+        followUp && client
           ? await prepareWorkbenchRead(
               client,
               input,
               async (address, signal) => {
-                const headers = await privateReaderHeaders(batch.origin, workbenchReadKey(address));
+                const headers = await privateReaderHeaders(followUp.origin, workbenchReadKey(address));
                 signal?.throwIfAborted();
                 if (!isCurrent() || !owner?.owns(ticket!)) throw new Error('Retired queue');
-                return read(address, signal, headers);
+                return readWithin((deadline) => read(address, deadline, headers), signal, 10_000);
               },
               controller.signal,
             )
@@ -402,6 +430,9 @@ export function WorkbenchPage({
       if (!isCurrent() || (owner && !owner.owns(ticket!))) return;
       if (
         next.readerBinding?.retired ||
+        (followUp?.conflict &&
+          next.state === 'ready' &&
+          (!next.nativeSession || inspectionKey(next.selectedAppeal) !== followUp.conflict.inspection)) ||
         next.readKey !== workbenchReadKey(input) ||
         (next.locale !== undefined && next.locale !== locale.current) ||
         (owner && !(await owner.accepts(next)))
@@ -411,12 +442,18 @@ export function WorkbenchPage({
         return;
       }
       controller.signal.throwIfAborted();
-      if (batch && next.generation === data.generation) throw new Error('Reused queue');
-      if (isCurrent() && (!owner || owner.owns(ticket!))) setReplacement({ original: page, page: next });
+      if (followUp && next.generation === data.generation) throw new Error('Reused queue');
+      if (isCurrent() && (!owner || owner.owns(ticket!)))
+        setReplacement({
+          original: page,
+          page: next,
+          ...(followUp?.conflict && next.state !== 'denied' ? { conflict: followUp.conflict } : {}),
+        });
     } catch {
       if (!controller.signal.aborted && isCurrent() && (!owner || owner.owns(ticket!)))
         setReplacement({
           original: page,
+          ...(followUp?.conflict ? { conflict: followUp.conflict } : {}),
           page: {
             ...data,
             state: data.directory ? 'ready' : 'unavailable',
@@ -527,6 +564,7 @@ export function WorkbenchPage({
     recovery.current = null;
     if (focus) {
       const target =
+        boundary.current?.querySelector<HTMLElement>('[data-appeal-change]') ??
         boundary.current?.querySelector<HTMLElement>('[data-bulk-receipt]') ??
         boundary.current?.querySelector<HTMLButtonElement>('[data-workbench-retry]') ??
         (view.state === 'ready' ? boundary.current?.querySelector<HTMLElement>('article') : null);
@@ -592,12 +630,37 @@ export function WorkbenchPage({
             {...(windowHistory && windowVisitId ? { onWindowMove: windowMove } : {})}
             {...(queueWindow?.retry ? { retryWindow: queueWindow.retry, onRetryWindow: retryWindow } : {})}
             onUnresolvedAppealChange={unresolvedChanged}
+            {...(owner && client && page.readerOrigin && inspection && view.nativeSession && !retired
+              ? {
+                  appealConflict: {
+                    ...(previousConflict ? { previousAttempt: previousConflict.attempt } : {}),
+                    onConflict: (attempt: RejectedResolution, keyboard: boolean) =>
+                      void retryInspection(undefined, {
+                        keyboard,
+                        origin: page.readerOrigin!,
+                        conflict: { attempt, inspection },
+                      }),
+                  },
+                }
+              : {})}
             refreshBlocked={refreshBlocked}
             onRestart={() => onSearch(workbenchWithoutContinuation(search))}
             {...(!reading &&
             ((search.queue === 'appeals' && search.case) ||
               (view.directory && view.directory.state !== 'ready' && view.directory.state !== 'stale'))
-              ? { onRetry: (event?: MouseEvent<HTMLButtonElement>) => void retryInspection(event) }
+              ? {
+                  onRetry: (event?: MouseEvent<HTMLButtonElement>) =>
+                    void retryInspection(
+                      event,
+                      previousConflict && page.readerOrigin
+                        ? {
+                            keyboard: event?.detail === 0 && document.activeElement === event.currentTarget,
+                            origin: page.readerOrigin,
+                            conflict: previousConflict,
+                          }
+                        : undefined,
+                    ),
+                }
               : !reading && onRetry
                 ? {
                     onRetry: () => {

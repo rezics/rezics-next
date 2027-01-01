@@ -12,6 +12,11 @@ import { moderationControl } from '../presentation';
 
 export type { ResolutionCommand } from './intent';
 export type ResolveAppeal = (input: ResolutionCommand) => Promise<AppealResolutionResult>;
+export type RejectedResolution = Pick<ResolutionCommand, 'statement' | 'outcome'>;
+export type AppealConflictProps = {
+  previousAttempt?: RejectedResolution;
+  onConflict?: (attempt: RejectedResolution, keyboard: boolean) => void;
+};
 type Resolution = { outcome: 'upheld' | 'reversed'; statement: string };
 
 const resolveAppeal: ResolveAppeal = (data) => actionOnAppeal({ data, headers: csrfHeaders() });
@@ -24,7 +29,7 @@ const resolveAppeal: ResolveAppeal = (data) => actionOnAppeal({ data, headers: c
  * The queue waits for pending or uncertain intent to settle before refreshing its native generation.
  * Unknown-session injected fixtures remain usable without granting the default action browser admission.
  */
-type AppealResolutionProps = {
+type AppealResolutionProps = AppealConflictProps & {
   appealId: string;
   mayResolve: boolean;
   nativeSession?: string;
@@ -54,6 +59,8 @@ function ResolutionForm({
   onUnresolvedChange,
   onDraftChange,
   onReceiptChange,
+  previousAttempt,
+  onConflict,
 }: AppealResolutionProps) {
   const [intent] = useState(() => createAppealResolutionIntent(appealId, nativeSession));
   const [, redraw] = useReducer((version: number) => version + 1, 0);
@@ -116,6 +123,8 @@ function ResolutionForm({
     focusScope.current = { appealId, viewer, admitted };
   }
   intent.synchronize(appealId, viewer, admitted);
+  const draft = useRef(mayResolve && !resolution ? previousAttempt?.statement : undefined);
+  if (draft.current && intent.edit(draft.current)) draft.current = undefined;
   // The page owner connects after the first empty render. Private state requires its current admission;
   // callbacks below also check it before accepting the first input or command.
   if ((intent.statement !== '' || intent.phase !== 'draft') && isCurrent?.() === false) {
@@ -246,6 +255,11 @@ function ResolutionForm({
     } finally {
       if (current()) {
         onUnresolvedChange?.(intent.unresolved);
+        if (intent.result?.state === 'conflict' && onConflict) {
+          const focus = pendingFocus.current?.command === command;
+          cancelFocusHandoff();
+          onConflict({ statement: command.statement, outcome: command.outcome }, focus);
+        }
         redraw();
       }
     }

@@ -15,6 +15,9 @@ export type ManuscriptAppealInput = {
   cursor?: string;
   selection?: { id: string; decisionId: string };
 };
+export function manuscriptAppealReadKey({ documentId, cursor, selection }: ManuscriptAppealInput) {
+  return JSON.stringify(['manuscript.appeals', documentId, cursor, selection?.id, selection?.decisionId]);
+}
 export type PendingManuscriptAppeal = Pick<AppealReview, 'id' | 'decisionId' | 'createdAt'>;
 export type ManuscriptAppealRead = {
   readerOrigin: PrivateReaderOrigin | null;
@@ -187,7 +190,7 @@ export const loadManuscriptAppeals = createServerFn({ method: 'GET' })
     try {
       await prepareSession(request, env as Partial<SessionEnv>);
       const credential = viewerCredential(request);
-      const origin = await preparedPrivateReaderOrigin(request, credential);
+      const origin = await preparedPrivateReaderOrigin(request, credential, manuscriptAppealReadKey(data));
       if (!credential || !origin) return { ...address, state: 'closed' };
       return readManuscriptAppeals(kernelClient(), data, credential, origin, request.signal);
     } catch {

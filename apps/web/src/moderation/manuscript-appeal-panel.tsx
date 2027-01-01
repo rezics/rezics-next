@@ -31,11 +31,11 @@ export default function ManuscriptAppealPanel({
           readerOrigin,
           ...(onUnresolvedChange ? { onUnresolvedChange } : {}),
         },
-        (data, signal) => loadManuscriptAppeals({ data, signal }),
+        (data, signal, headers) => loadManuscriptAppeals({ data, signal, ...(headers ? { headers } : {}) }),
       ),
     [cache, reportId, documentId, readerOrigin, onUnresolvedChange],
   );
-  const { page, generation, address, pages, locked } = useSyncExternalStore(
+  const { page, generation, address, pages, locked, conflict } = useSyncExternalStore(
     visit.subscribe,
     visit.snapshot,
     visit.snapshot,
@@ -49,6 +49,7 @@ export default function ManuscriptAppealPanel({
   }, [inspecting, onDetailChange]);
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef<string | undefined>(undefined);
+  const focusChange = useRef(false);
   const rowButton = useRef<HTMLButtonElement>(null);
   function navigate(trigger: HTMLButtonElement, keyboard: boolean, run: () => unknown, returnId?: string) {
     returning.current = undefined;
@@ -59,7 +60,14 @@ export default function ManuscriptAppealPanel({
     void run();
   }
   useLayoutEffect(() => {
-    if (page.state === 'loading' || !returning.current) return;
+    if (page.state === 'loading') return;
+    if (focusChange.current && document.activeElement === heading.current)
+      heading.current
+        ?.closest('section')
+        ?.querySelector<HTMLElement>('[data-appeal-change], [data-appeal-retry]')
+        ?.focus();
+    focusChange.current = false;
+    if (!returning.current) return;
     if (page.state === 'ready' && document.activeElement === heading.current) rowButton.current?.focus();
     returning.current = undefined;
   }, [page]);
@@ -77,6 +85,7 @@ export default function ManuscriptAppealPanel({
     <section
       aria-label={m.moderation_appeals_heading()}
       onPointerDownCapture={() => {
+        focusChange.current = false;
         returning.current = undefined;
       }}
       className="min-w-0 space-y-4 border-t pt-5"
@@ -101,6 +110,14 @@ export default function ManuscriptAppealPanel({
           isCurrent={() => visit.canCommand(generation)}
           onUnresolvedChange={lock}
           onDraftChange={lock}
+          conflict={{
+            ...(conflict ? { previousAttempt: conflict.attempt } : {}),
+            onConflict: (attempt, keyboard) => {
+              focusChange.current = keyboard;
+              if (keyboard) heading.current?.focus();
+              void visit.afterConflict(generation, attempt);
+            },
+          }}
         />
       ) : page.state === 'ready' ? (
         <>
@@ -158,7 +175,11 @@ export default function ManuscriptAppealPanel({
             </Button>
           ) : null}
           {page.state === 'unavailable' ? (
-            <Button {...action} onClick={(event) => navigate(event.currentTarget, event.detail === 0, visit.refresh)}>
+            <Button
+              data-appeal-retry
+              {...action}
+              onClick={(event) => navigate(event.currentTarget, event.detail === 0, visit.refresh)}
+            >
               {m.moderation_appeals_read_retry()}
             </Button>
           ) : null}

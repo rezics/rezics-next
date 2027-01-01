@@ -212,21 +212,23 @@ export const ReviewAppeals: Story = {
   },
 };
 
+const inspectedPage = {
+  ...emptyPage,
+  boards: [{ id: placeId, title: 'Community help and discussion' }],
+  search: workbenchSearch({
+    place: placeId,
+    queue: 'appeals',
+    case: selectedAppeal.id,
+    cursor: 'native-appeal-window',
+  }),
+  appeals: [],
+  selectedAppeal,
+  nativeSession: 'private-illustrative-appeal-session',
+};
+
 export const SelectedAppeal: Story = {
   args: {
-    page: {
-      ...emptyPage,
-      boards: [{ id: placeId, title: 'Community help and discussion' }],
-      search: workbenchSearch({
-        place: placeId,
-        queue: 'appeals',
-        case: selectedAppeal.id,
-        cursor: 'native-appeal-window',
-      }),
-      appeals: [],
-      selectedAppeal,
-      nativeSession: 'private-illustrative-appeal-session',
-    },
+    page: inspectedPage,
     isCurrent: () => true,
   },
   play: async ({ canvasElement }) => {
@@ -264,6 +266,33 @@ export const SelectedAppeal: Story = {
     await expect(view.getByRole('textbox', { name: m.moderation_statement_label() })).toHaveValue(reason);
     if (!window.matchMedia('(max-width: 767px)').matches)
       await userEvent.click(view.getByRole('button', { name: m.shell_expand_navigation() }));
+  },
+};
+
+export const IndependentlyResolvedAppeal: Story = {
+  args: {
+    page: {
+      ...inspectedPage,
+      selectedAppeal: {
+        ...selectedAppeal,
+        canResolve: false,
+        resolution: {
+          outcome: 'reversed',
+          statement: 'The address is the public event contact.',
+          resolvedAt: '2026-10-19T10:30:00.000Z',
+        },
+      },
+    },
+    appealConflict: {
+      previousAttempt: { outcome: 'uphold', statement: 'The address may belong to a private individual.' },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(view.getByText(m.moderation_appeal_intent_conflict_recovery())).toBeVisible();
+    await expect(view.getByText('The address may belong to a private individual.')).toBeVisible();
+    await expect(view.getByText('The address is the public event contact.')).toBeVisible();
+    await expect(view.queryByRole('textbox', { name: m.moderation_statement_label() })).toBeNull();
   },
 };
 

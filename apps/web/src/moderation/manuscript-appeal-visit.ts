@@ -1,19 +1,30 @@
 import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ManuscriptAppealsProps } from './manuscript-appeals';
-import type { ManuscriptAppealInput, ManuscriptAppealRead } from './manuscript-appeal-read';
+import { readWithin } from '../kernel/read-deadline';
+import type { RejectedResolution } from './appeal-resolution';
+import {
+  manuscriptAppealReadKey,
+  type ManuscriptAppealInput,
+  type ManuscriptAppealRead,
+} from './manuscript-appeal-read';
 import { preparePrivateReaderRead, privateReaderSessionSource } from './private-reader-lifetime';
-import { samePrivateReader } from './private-reader-origin';
+import { privateReaderHeaders, samePrivateReader } from './private-reader-origin';
 
 type View = {
   generation: number;
   address: ManuscriptAppealInput;
   pages: CursorPage[];
   locked: boolean;
+  conflict?: { attempt: RejectedResolution; createdAt: string; revisionId?: string };
   page: ManuscriptAppealRead | { state: 'loading' | 'closed' | 'unavailable' };
 };
 
-type Reader = (input: ManuscriptAppealInput, signal: AbortSignal) => Promise<ManuscriptAppealRead>;
+type Reader = (
+  input: ManuscriptAppealInput,
+  signal: AbortSignal,
+  headers?: HeadersInit,
+) => Promise<ManuscriptAppealRead>;
 
 /** The report owns the address. A replacement browser session ends this visit,
  * even if the same account comes back before an outstanding request finishes. */
@@ -61,7 +72,7 @@ export function manuscriptAppealVisit(
       page: { state: 'closed' },
     });
   };
-  async function load(address: ManuscriptAppealInput, pages = view.pages) {
+  async function load(address: ManuscriptAppealInput, pages = view.pages, conflict?: View['conflict']) {
     if (!current() || view.locked) return;
     const generation = view.generation + 1;
     request?.abort();
@@ -74,7 +85,13 @@ export function manuscriptAppealVisit(
       const page = await preparePrivateReaderRead(
         cache,
         key,
-        () => read(address, controller.signal),
+        async () => {
+          if (!conflict) return read(address, controller.signal);
+          if (!readerOrigin) throw new Error('Missing reader');
+          const headers = await privateReaderHeaders(readerOrigin, manuscriptAppealReadKey(address));
+          if (!sameRequest()) throw new Error('Retired inspection');
+          return readWithin((signal) => read(address, signal, headers), controller.signal, 10_000);
+        },
         controller.signal,
       );
       if (!sameRequest()) return;
@@ -88,12 +105,32 @@ export function manuscriptAppealVisit(
         (page.state === 'selected' &&
           (page.appeal.id !== address.selection?.id ||
             page.appeal.decisionId !== address.selection.decisionId ||
+            (conflict &&
+              (conflict.createdAt !== page.appeal.createdAt ||
+                conflict.revisionId !== page.appeal.decision.revisionId)) ||
             !page.nativeSession))
       )
         return close();
-      publish({ generation, address, pages, locked: false, page });
+      const restore =
+        !!conflict && page.state === 'selected' && page.appeal.canResolve === true && page.appeal.resolution === null;
+      publish({
+        generation,
+        address,
+        pages,
+        locked: restore,
+        page,
+        ...(conflict && (page.state === 'selected' || page.state === 'unavailable') ? { conflict } : {}),
+      });
     } catch {
-      if (sameRequest()) publish({ generation, address, pages, locked: false, page: { state: 'unavailable' } });
+      if (sameRequest())
+        publish({
+          generation,
+          address,
+          pages,
+          locked: false,
+          page: { state: 'unavailable' },
+          ...(conflict ? { conflict } : {}),
+        });
     }
   }
   function queue() {
@@ -121,7 +158,15 @@ export function manuscriptAppealVisit(
       };
     },
     restart: () => load({ documentId }, firstCursorPage()),
-    refresh: () => load(view.address),
+    refresh: () => load(view.address, view.pages, view.page.state === 'unavailable' ? view.conflict : undefined),
+    afterConflict(generation: number, attempt: RejectedResolution) {
+      if (!current() || view.generation !== generation || view.page.state !== 'selected') return;
+      const {
+        createdAt,
+        decision: { revisionId },
+      } = view.page.appeal;
+      return load(view.address, view.pages, { attempt, createdAt, ...(revisionId ? { revisionId } : {}) });
+    },
     queue,
     turn(generation: number, pages: CursorPage[]) {
       const { page } = view;
