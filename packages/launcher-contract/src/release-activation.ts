@@ -14,13 +14,18 @@ const ticket = /^[A-Za-z0-9_-]{1,4052}\.[A-Za-z0-9_-]{43}(?![\s\S])/u;
 const prefix = `${launcherReleaseActivationScheme}://release/v1/`;
 
 // A shared selection can only narrow the ticket's compatible builds.
-export function launcherBuildPin({ platform, arch, size, sha256 }: OpenSourceArtifactIdentity) {
-  return [platform, arch, size, sha256].join('.');
+export function launcherBuildPin({ platform, arch, size, sha256, payload }: OpenSourceArtifactIdentity) {
+  return [platform, arch, size, sha256, ...(payload ? [payload.size, payload.sha256] : [])].join('.');
 }
 
 export function isLauncherBuildPin(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const pin =
+    /^(?:win32|linux)\.(?:x64|arm64)\.([1-9][0-9]{0,15})\.[0-9a-f]{64}(?:\.([1-9][0-9]{0,15})\.[0-9a-f]{64})?(?![\s\S])/u.exec(
+      value,
+    );
   return (
-    typeof value === 'string' && /^(win32|linux)\.(x64|arm64)\.[1-9][0-9]{0,15}\.[0-9a-f]{64}(?![\s\S])/u.test(value)
+    !!pin && Number.isSafeInteger(Number(pin[1])) && (pin[2] === undefined || Number.isSafeInteger(Number(pin[2])))
   );
 }
 

@@ -43,7 +43,11 @@ test('cold process arguments and warm single-instance data resolve the same exac
 });
 
 test('a copied build selection survives both launch paths without accepting a second target', () => {
-  const build = launcherBuildPin({ platform: 'win32', arch: 'arm64', size: 123, sha256: 'f'.repeat(64) });
+  const artifact = { platform: 'win32', arch: 'arm64', size: 123, sha256: 'f'.repeat(64) } as const;
+  const payload = { size: 45, sha256: '9'.repeat(64) };
+  const build = launcherBuildPin({ ...artifact, payload });
+  expect(build).not.toBe(launcherBuildPin(artifact));
+  expect(build).not.toBe(launcherBuildPin({ ...artifact, payload: { ...payload, sha256: '8'.repeat(64) } }));
   const pinned = { ...activation, build };
   const link = launcherReleaseActivationHref(pinned)!;
   expect(releaseActivationArgument([link])?.activation).toEqual(pinned);

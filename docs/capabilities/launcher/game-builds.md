@@ -58,6 +58,9 @@ uncompressed file. The sum of all ranges includes headers and the central direct
 The reviewed release pins both files independently. Paths in the ZIP and file list
 must agree exactly. Only a verified regular file can enter an empty installation
 stage. A device checks the complete package and every extracted file before publication.
+Copying the release link for a specific computer carries the sizes and digests of
+both files. The recipient requests a new installation review for that exact pair.
+Changing either file invalidates the shared selection.
 
 ## Updating and recovering
 
