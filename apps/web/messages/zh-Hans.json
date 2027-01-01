@@ -6677,7 +6677,6 @@
   "feeds_issuefind_options": "搜索选项",
   "feeds_issuefind_scope": "在 {author} 的帖子中搜索“{phrase}”",
   "feeds_issuefind_words": "标题关键词，顺序不限",
-  "feeds_issues_continue": "继续查找下一篇",
   "feeds_issues_done": "已读到最新一篇。",
   "feeds_issues_first": "第一篇",
   "feeds_issues_inbox": "接着读",

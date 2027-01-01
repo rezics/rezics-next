@@ -1,9 +1,18 @@
+import { SearchProgress } from '../search/search-window/progress';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import type { SidebarSettings } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { Bookmark, ChevronRight } from 'lucide-react';
-import { useContext, useLayoutEffect, useReducer, useRef, type MouseEvent } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  type MouseEvent,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -26,7 +35,7 @@ type Props = {
   choose: (id: string) => void;
   places: PlaceControls;
   position: InboxPosition;
-  move: (next: InboxPosition) => void;
+  move: Dispatch<SetStateAction<InboxPosition>>;
   returnTo: string | undefined;
   remember: (visit: InboxVisit) => void;
   refresh: () => void;
@@ -65,7 +74,7 @@ export function IssueInbox(props: Props) {
           const author = authors.find((row) => row.id === accountId);
           return (
             <li key={accountId} className="grid min-w-0 py-2 wrap-anywhere">
-              <h2 className="min-w-0">
+              <h2 className="min-w-0" id={'author-' + accountId}>
                 <Button
                   variant="link"
                   className="ui-control gap-2 px-0 text-start text-base font-semibold"
@@ -133,6 +142,7 @@ function NextOpening({
   });
   const result = query.isError ? undefined : query.data;
   const checking = query.isFetching || query.isPaused;
+  const sparse = result?.state === 'continue' ? result.scan : query.isPending ? scan : undefined;
   useLayoutEffect(() => {
     if (!checking) return;
     adjustPending(1);
@@ -142,8 +152,12 @@ function NextOpening({
   const place = result && 'place' in result ? result.place : undefined;
 
   function advance(scan: Scan | undefined) {
-    moving.current = true;
-    move({ ...position, scans: { ...position.scans, [accountId]: scan ? { marker: threadId, scan } : undefined } });
+    if (!scan) moving.current = true;
+    // Two writers can receive a continuation together. Never replace the sibling's frontier.
+    move((current) => {
+      if (current.offset !== position.offset || current.scans[accountId] !== checkpoint) return current;
+      return { ...current, scans: { ...current.scans, [accountId]: scan ? { marker: threadId, scan } : undefined } };
+    });
   }
 
   function open(event: MouseEvent<HTMLAnchorElement>, issue: Issue) {
@@ -156,18 +170,30 @@ function NextOpening({
 
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || query.isFetching || busy) return;
+    if (!list || query.isFetching || busy || sparse) return;
     if (returnTo === accountId) restoreHistoryReturnFocus(router, 'home-feed', list, owner);
     if (!moving.current) return;
     moving.current = false;
     if (document.activeElement !== document.body && !list.contains(document.activeElement)) return;
     (list.querySelector<HTMLElement>('h3 a') ?? list.querySelector<HTMLElement>('button, a') ?? list).focus();
-  }, [accountId, returnTo, router, owner, query.isFetching, busy, scan, threadId]);
+  }, [accountId, returnTo, router, owner, query.isFetching, busy, scan, threadId, sparse]);
 
   return (
     <div className="grid min-w-0 gap-1" ref={root} tabIndex={-1} data-history-return-heading>
       {places.notice(subscription)}
-      {query.isPending ? (
+      {sparse ? (
+        <div className="flex flex-wrap items-center gap-2 py-1 text-sm text-muted-foreground">
+          <SearchProgress
+            key={JSON.stringify([owner, accountId, threadId])}
+            describedBy={'author-' + accountId}
+            progress={<p role="status">{m.discovery_loading()}</p>}
+            receipt={sparse.cursor}
+            suspended={busy || checking || result?.state !== 'continue'}
+            limit={8}
+            read={() => advance(sparse)}
+          />
+        </div>
+      ) : query.isPending ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : !result || result.state === 'unavailable' ? (
         <Retry
@@ -190,10 +216,6 @@ function NextOpening({
         </div>
       ) : result.state === 'missing' ? (
         <p role="status">{m.feeds_issues_missing()}</p>
-      ) : result.state === 'continue' ? (
-        <Button variant="outline" className="ui-control w-fit" disabled={busy} onClick={() => advance(result.scan)}>
-          {m.feeds_issues_continue()}
-        </Button>
       ) : next ? (
         <>
           <div className="flex items-center justify-between gap-2">

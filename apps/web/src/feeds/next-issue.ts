@@ -1,10 +1,16 @@
+import { advanceCheckpoint, type CursorCheckpoint } from '../search/visited-pages';
 import type { readAuthorUpdates } from './social';
 import type { loadAuthorUpdates } from './actions';
 
 type Selection = Parameters<typeof readAuthorUpdates>[3];
 type Page = Awaited<ReturnType<typeof loadAuthorUpdates>>;
 export type Issue = Exclude<Page, 'expired' | null>['items'][number];
-export type Scan = { cursor: string; recent: string[]; candidate: string | undefined };
+export type Scan = {
+  cursor: string;
+  checkpoint?: CursorCheckpoint | undefined;
+  recent: string[];
+  candidate: string | undefined;
+};
 type Result =
   | { state: 'unavailable' | 'expired' | 'missing' }
   | { state: 'continue'; scan: Scan; place: Issue | undefined }
@@ -23,9 +29,13 @@ export async function nextIssue(
   }
   let cursor = scan?.cursor ?? null;
   const recent = [...(scan?.recent ?? [])];
+  let checkpoint = scan?.checkpoint;
   let candidate: Issue | undefined;
   for (let page = 0; page < 3; page++) {
-    if (cursor) recent.push(cursor);
+    if (cursor) {
+      recent.push(cursor);
+      checkpoint = advanceCheckpoint(checkpoint, cursor);
+    }
     const result = await read({ order: threadId ? 'newest' : 'oldest', cursor });
     if (!result) return { state: 'unavailable' };
     if (result === 'expired') return { state: 'expired' };
@@ -42,13 +52,19 @@ export async function nextIssue(
     }
     cursor = result.next;
     if (!cursor) return threadId ? { state: 'missing' } : { state: 'ready', next: undefined, place: undefined };
-    if (recent.includes(cursor)) return { state: 'expired' };
+    if (recent.includes(cursor) || checkpoint?.anchor === cursor) return { state: 'expired' };
+    if (typeof document !== 'undefined' && (document.hidden || navigator.onLine === false))
+      return {
+        state: 'continue',
+        place: undefined,
+        scan: { cursor, checkpoint, recent: recent.slice(-8), candidate: candidate?.threadId ?? scan?.candidate },
+      };
   }
   const place = threadId ? await exact(threadId) : undefined;
   if (threadId && !place) return { state: 'missing' };
   return {
     state: 'continue',
     place,
-    scan: { cursor: cursor!, recent: recent.slice(-8), candidate: candidate?.threadId ?? scan?.candidate },
+    scan: { cursor: cursor!, checkpoint, recent: recent.slice(-8), candidate: candidate?.threadId ?? scan?.candidate },
   };
 }

@@ -4,6 +4,7 @@ import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { requestLanguages } from '../kernel/languages';
+import { useSparseFeed } from './sparse-feed';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchFeedRowIds, useSearchFeedDiscovery } from '../search/feed-discovery';
@@ -104,6 +105,14 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
     else setPosition(target);
   }
 
+  const sparse = useSparseFeed({
+    owner,
+    position,
+    next: current && data.recovery?.status === 'sparse' ? data.recovery.next : undefined,
+    preparing: data.recovery?.status === 'collection-preparing',
+    busy: query.isFetching || query.isPaused,
+    move,
+  });
   const reading = useFeedContinuity({
     scope: current ? scope : undefined,
     root,
@@ -138,7 +147,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
   const paging = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || busy || !current || data.recovery?.status === 'collection-preparing') return;
+    if (!list || busy || !current || sparse.progress || data.recovery?.status === 'collection-preparing') return;
     if (resume && returns.get(router) === resume) {
       returns.delete(router);
       restoreHistoryReturnFocus(
@@ -156,7 +165,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
     const target = list.querySelector<HTMLElement>('[data-search-hit] a[href], [data-search-recovery] button') ?? list;
     target.focus({ preventScroll: true });
     list.scrollIntoView({ block: 'start' });
-  }, [busy, current, resume, router, owner, locale, data]);
+  }, [busy, current, resume, router, owner, locale, data, sparse.progress]);
 
   if (!current) return null;
   const edit = (href: string) => {
@@ -201,6 +210,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
         hrefForState={(next) => discoverySearchHref(locale, next)}
         fixedSearch={{
           href: path,
+          progress: sparse.progress,
           restart: () => move(firstPosition()),
           toolbar: (coverage, sort) => (
             <>
@@ -225,7 +235,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
           ),
         }}
       />
-      {next && (next === position.cursor || position.trail.prior.includes(next)) && (
+      {(sparse.stalled || (next && (next === position.cursor || position.trail.prior.includes(next)))) && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.search_window_repeated()}
         </p>

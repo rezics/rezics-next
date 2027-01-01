@@ -6677,7 +6677,6 @@
   "feeds_issuefind_options": "Opciones de búsqueda",
   "feeds_issuefind_scope": "«{phrase}» de {author}",
   "feeds_issuefind_words": "Palabras del título en cualquier orden",
-  "feeds_issues_continue": "Seguir buscando la siguiente publicación",
   "feeds_issues_done": "Estás al día.",
   "feeds_issues_first": "Primera publicación",
   "feeds_issues_inbox": "Ponte al día",

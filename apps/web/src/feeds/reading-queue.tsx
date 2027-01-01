@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -109,7 +110,8 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const [scan, setScan] = useState<Scan>();
   const stopped = scan === 'stopped';
   const running = stopped ? undefined : scan;
-  const stopButton = useRef<HTMLButtonElement>(null);
+  // Back, a numbered page and a retry reopen exactly what the reader requested.
+  const [pausedAt, pauseAt] = useState<Position | undefined>(returned ? position : undefined);
   const origin = useReaderCurrentOrigin('queue-marks', operations);
   const reader = origin.current(0, false) ? origin.subject : null;
   const adapter = useMemo(() => (isPublicationScopeId(reader) ? issueMarkAdapter(reader) : null), [reader]);
@@ -212,7 +214,8 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const next = writer && !expired && !unavailable.length && !result?.rows.length ? result?.next : undefined;
   const number = position.trail.page ?? 1;
 
-  function move(next: Queue) {
+  function move(next: Queue, exact = false) {
+    pauseAt(exact ? next.position : undefined);
     setScan(undefined);
     setOpened(undefined);
     moving.current = true;
@@ -220,6 +223,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   }
 
   function retryPage() {
+    pauseAt(position);
     moving.current = true;
     if (stopped) setScan(undefined);
     else void query.refetch();
@@ -242,33 +246,33 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     void router.navigate({ href: item.href });
   }
 
-  // Reuse the normal page read and its admission checks at each step.
-  // Only a settled, fully available empty page can spend another step.
+  // A fresh single-writer search includes one bounded continuation. Never spend a further
+  // allowance after Stop, Back, a partial page or a change to the writer under the same ID.
+  const advance =
+    !!next &&
+    !!writer &&
+    !opened &&
+    !stopped &&
+    !active &&
+    !reviewing &&
+    !busy &&
+    !query.isPaused &&
+    (running ? running.step < scanLimit && writer === running.handle : position !== pausedAt);
+  const checking = !!running || advance;
+  useVisibleRead(queue, advance ? 200 : null, () => {
+    if (!next || !writer || !origin.current(0)) return;
+    setScan({ handle: writer, step: (running?.step ?? 0) + 1 });
+    show({ ...queue, position: targetPosition(position, next, 'next') });
+  });
   useLayoutEffect(() => {
-    if (!running) return;
-    if (document.hidden || query.isPaused) {
-      setScan('stopped');
-      return;
-    }
-    if (busy) {
-      const interrupt = () => setScan('stopped');
-      document.addEventListener('visibilitychange', interrupt);
-      window.addEventListener('offline', interrupt);
-      if (running.step === 1) stopButton.current?.focus({ preventScroll: true });
-      return () => {
-        document.removeEventListener('visibilitychange', interrupt);
-        window.removeEventListener('offline', interrupt);
-      };
-    }
-    if (next && writer === running.handle && running.step < scanLimit) {
-      setScan({ ...running, step: running.step + 1 });
-      show({ ...queue, position: targetPosition(queue.position, next, 'next') });
-    } else setScan(undefined);
-  }, [running, busy, query.isPaused, next, writer, queue]);
+    if (!running || busy || query.isPaused || advance) return;
+    pauseAt(position);
+    setScan(undefined);
+  }, [running, busy, query.isPaused, advance, position]);
 
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || running || query.isFetching || query.isPaused) return;
+    if (!list || checking || query.isFetching || query.isPaused) return;
     if (resume) restoreHistoryReturnFocus(router, 'home-feed', list, owner);
     if (!moving.current) return;
     moving.current = false;
@@ -292,7 +296,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     queue,
     active,
     owner,
-    running,
+    checking,
     stopped,
     query.isFetching,
     query.isPaused,
@@ -458,7 +462,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         )}
         {sync}
       </div>
-      {reader && result && !expired && !scan && !reviewing && (
+      {reader && result && !expired && !scan && !advance && !reviewing && (
         <PullToRefresh root={root} busy={busy} onRefresh={restart} />
       )}
       {data?.outside && !running && (
@@ -483,12 +487,21 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           )}
         </section>
       )}
-      {running ? (
+      {checking ? (
         <div className="flex flex-wrap items-center gap-3 py-2">
           <span role="status">
-            {m.feeds_sparseissue_progress({ page: number, step: running.step, limit: scanLimit })}
+            {running
+              ? m.feeds_sparseissue_progress({ page: number, step: running.step, limit: scanLimit })
+              : m.discovery_loading()}
           </span>
-          <Button ref={stopButton} variant="outline" className="ui-control" onClick={() => setScan('stopped')}>
+          <Button
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              pauseAt(position);
+              if (running) setScan('stopped');
+            }}
+          >
             {m.feeds_sparseissue_stop()}
           </Button>
         </div>
@@ -601,7 +614,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
               busy={busy}
               section={m.feeds_queue_title()}
               onSelect={(cursor, direction) =>
-                move({ ...queue, position: targetPosition(position, cursor, direction) })
+                move({ ...queue, position: targetPosition(position, cursor, direction) }, true)
               }
             />
           </>
@@ -609,7 +622,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       )}
       {!!sequence.items.length && (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t bg-background py-2">
-          <Button className="ui-control" disabled={!!scan} onClick={() => play(sequence.index)}>
+          <Button className="ui-control" disabled={!!scan || advance} onClick={() => play(sequence.index)}>
             <ListOrdered aria-hidden /> {m.feeds_lettersdesk_title()} ({sequence.items.length}/{pickLimit})
           </Button>
           <span role="status" className="min-w-0 flex-1 basis-40 text-sm text-muted-foreground">

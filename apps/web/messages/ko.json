@@ -6677,7 +6677,6 @@
   "feeds_issuefind_options": "검색 옵션",
   "feeds_issuefind_scope": "{author}의 글에서 “{phrase}” 검색",
   "feeds_issuefind_words": "제목 단어 순서 무관",
-  "feeds_issues_continue": "다음 게시물 계속 찾기",
   "feeds_issues_done": "최신 게시물까지 읽었어요.",
   "feeds_issues_first": "첫 게시물",
   "feeds_issues_inbox": "이어서 읽기",
