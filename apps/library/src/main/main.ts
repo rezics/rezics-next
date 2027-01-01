@@ -22,6 +22,7 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron';
+import { gameText } from '../shared/game-text';
 import { installWindowPicker } from './window-picker';
 import type { RpcResult } from '../shared/desktop';
 import {
@@ -36,6 +37,7 @@ import {
   modFolderChangedChannel,
   overlayPreferencesChannel,
   overlayStatusChannel,
+  windowPickerLocaleChannel,
   releaseActivationChannel,
   rpcChannel,
   saveHistoryChangedChannel,
@@ -194,18 +196,24 @@ async function start() {
   let closing = false;
   let quitting = false;
   let quitRequest: { confirmed: boolean } | undefined;
-  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => libraryWindow, {
-    catalogUrl,
-    dataDir,
-    secretStorage,
-    issuer: process.env.REZICS_AUTH_URL,
-    locale: app.getLocale(),
-    ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
-    openExternal: async (url) => {
-      if (hiddenCheck) refuseTestNetwork();
-      await shell.openExternal(url);
+  let pickerText = gameText(app.getLocale());
+  const { handlers: handle, abandonRendererRequests } = createDesktopRpc(
+    host,
+    () => libraryWindow,
+    {
+      catalogUrl,
+      dataDir,
+      secretStorage,
+      issuer: process.env.REZICS_AUTH_URL,
+      locale: app.getLocale(),
+      ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
+      openExternal: async (url) => {
+        if (hiddenCheck) refuseTestNetwork();
+        await shell.openExternal(url);
+      },
     },
-  });
+    (...labels) => pickerText(...labels),
+  );
   const stopSession = core.subscribe((value) => {
     if (libraryWindow && !libraryWindow.webContents.isDestroyed())
       libraryWindow.webContents.send(sessionChannel, value);
@@ -250,7 +258,16 @@ async function start() {
   });
 
   registerRendererRoutes();
-  installWindowPicker(session.defaultSession, () => (hiddenCheck || closing ? null : libraryWindow), rendererUrl);
+  ipcMain.on(windowPickerLocaleChannel, (event, language: unknown) => {
+    if (launcherFrame(event) && (language === 'en' || language === 'zh-Hans' || language === 'zh-Hant'))
+      pickerText = gameText(language);
+  });
+  installWindowPicker(
+    session.defaultSession,
+    () => (hiddenCheck || closing ? null : libraryWindow),
+    rendererUrl,
+    () => pickerText,
+  );
   ipcMain.on(releaseActivationChannel, (event, acknowledged: unknown) => {
     const frame = launcherFrame(event);
     if (!frame || closing) return;

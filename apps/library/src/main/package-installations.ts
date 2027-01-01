@@ -52,7 +52,8 @@ export function createPackageInstallations(
             report(value) {
               if (signal.aborted) return;
               if (value.phase === 'staging' && target.kind === 'game-install') staging();
-              if ('bytes' in value) progress(value.bytes, value.totalBytes, value.title, value.phase);
+              if ('bytes' in value)
+                progress(value.bytes, value.totalBytes, value.title, value.phase, value.reusedBytes);
               publish?.(attemptId, value);
             },
           });

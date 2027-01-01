@@ -160,22 +160,60 @@ function InstallSpace({ space, refresh, game }: { space: PackageInstallSpace; re
   const t = useGameText();
   if ('requiredBytes' in space) {
     const amount = (bytes: string) =>
-      game && space.status === 'ready'
-        ? formatSize(Number(bytes))
-        : number.format(BigInt(bytes)) + t(' bytes', ' 字节', ' 位元組');
-    const amounts = game
-      ? t(
-          `The game and recovery copy need ${amount(space.requiredBytes)} of free space. ${amount(space.availableBytes)} available.`,
-          `游戏和恢复副本需要 ${amount(space.requiredBytes)} 可用空间。目前可用 ${amount(space.availableBytes)}。`,
-          `遊戲和復原副本需要 ${amount(space.requiredBytes)} 可用空間。目前可用 ${amount(space.availableBytes)}。`,
-        )
-      : `Staging needs ${amount(space.requiredBytes)}. The target volume has ${amount(space.availableBytes)} available.`;
+      game ? formatSize(Number(bytes)) : number.format(BigInt(bytes)) + t(' bytes', ' 字节', ' 位元組');
+    if (game && space.status === 'insufficient') {
+      const shortage = (drive: { requiredBytes: string; availableBytes: string }, name: string) => {
+        const bytes = BigInt(drive.requiredBytes) - BigInt(drive.availableBytes);
+        if (bytes <= 0n) return '';
+        const missing = formatSize(Number(bytes));
+        return t(
+          `Free about ${missing} on ${name}. ${amount(drive.requiredBytes)} needed, ${amount(drive.availableBytes)} available.`,
+          `${name}还差约 ${missing}。需要 ${amount(drive.requiredBytes)}，可用 ${amount(drive.availableBytes)}。`,
+          `${name}還差約 ${missing}。需要 ${amount(drive.requiredBytes)}，可用 ${amount(drive.availableBytes)}。`,
+        );
+      };
+      const message = [
+        shortage(
+          space,
+          space.destination ? t('the staging drive', '暂存盘', '暫存磁碟') : t('the game drive', '安装盘', '安裝磁碟'),
+        ),
+        space.destination && shortage(space.destination, t('the original game drive', '原安装盘', '原安裝磁碟')),
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return <Failure error={message} retry={refresh} />;
+    }
+    const amounts =
+      game && space.destination
+        ? t(
+            `Staging needs ${amount(space.requiredBytes)} with ${amount(space.availableBytes)} available. The original game drive needs ${amount(space.destination.requiredBytes)} with ${amount(space.destination.availableBytes)} available.`,
+            `暂存盘需要 ${amount(space.requiredBytes)}，可用 ${amount(space.availableBytes)}。原安装盘需要 ${amount(space.destination.requiredBytes)}，可用 ${amount(space.destination.availableBytes)}。`,
+            `暫存磁碟需要 ${amount(space.requiredBytes)}，可用 ${amount(space.availableBytes)}。原安裝磁碟需要 ${amount(space.destination.requiredBytes)}，可用 ${amount(space.destination.availableBytes)}。`,
+          )
+        : game
+          ? t(
+              `The game and recovery copy need ${amount(space.requiredBytes)} of free space. ${amount(space.availableBytes)} available.`,
+              `游戏和恢复副本需要 ${amount(space.requiredBytes)} 可用空间。目前可用 ${amount(space.availableBytes)}。`,
+              `遊戲和復原副本需要 ${amount(space.requiredBytes)} 可用空間。目前可用 ${amount(space.availableBytes)}。`,
+            )
+          : `Staging needs ${amount(space.requiredBytes)}. The target volume has ${amount(space.availableBytes)} available.`;
     return space.status === 'insufficient' ? (
       <Failure error={t('There is not enough space. ', '空间不足。', '空間不足。') + amounts} retry={refresh} />
     ) : (
       <p className="text-sm text-muted-foreground">{amounts}</p>
     );
   }
+  if (space.status === 'disconnected')
+    return (
+      <Failure
+        error={t(
+          'Reconnect the original game drive to reinstall.',
+          '请接入原安装盘后重装。',
+          '請連接原安裝磁碟後再重新安裝。',
+        )}
+        retry={refresh}
+      />
+    );
   return space.status === 'different-volume' ? (
     <Failure
       error={
@@ -239,9 +277,9 @@ function InstallProgress({ progress, game }: { progress: PackageInstallProgress 
   const { phase, title, position, total, bytes, totalBytes } = progress;
   const count = game
     ? t(
-        `${formatSize(bytes)} of ${formatSize(totalBytes)} received`,
-        `已接收 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
-        `已接收 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
+        `${formatSize(bytes)} of ${formatSize(totalBytes)} saved`,
+        `已保存 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
+        `已儲存 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
       )
     : `${number.format(bytes)} of ${number.format(totalBytes)} bytes received`;
   return (
@@ -249,6 +287,13 @@ function InstallProgress({ progress, game }: { progress: PackageInstallProgress 
       <Pending>
         <span className="min-w-0 wrap-anywhere">
           {status[phase]} <bdi>{title}</bdi>
+          {game &&
+            total === 2 &&
+            ' · ' +
+              (position === 1 ? t('File index', '文件索引', '檔案索引') : t('Game files', '游戏文件', '遊戲檔案'))}
+          {game &&
+            !!progress.reusedBytes &&
+            ' · ' + formatSize(progress.reusedBytes) + ' ' + t('reused', '已复用', '已重用')}
           {!game && ` (${position} of ${total})`}
           {progress.sourceOrigin && (
             <>
@@ -509,7 +554,8 @@ export function PackageInstallControls<T>({
   const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
   const [progress, setProgress] = useState<PackageInstallProgress>();
   const finishing = status === 'finishing' || progress?.phase === 'publishing';
-  const blockedBySpace = space?.status === 'insufficient' || space?.status === 'different-volume';
+  const blockedBySpace =
+    space?.status === 'insufficient' || space?.status === 'different-volume' || space?.status === 'disconnected';
 
   useEffect(
     () =>

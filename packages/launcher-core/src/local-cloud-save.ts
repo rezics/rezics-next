@@ -1,15 +1,11 @@
+import { nativeBuildIdentity, type OpenSourceInstallation } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import {
-  managedHome,
-  managedSaveDirectory,
-  pathOverlaps,
-  type LocalInstance,
-  type StoredInstance,
-} from './instances.ts';
+import { managedHome, pathOverlaps, type LocalInstance, type StoredInstance } from './instances.ts';
+import { managedSaveDirectory } from './open-source-release/receipt.ts';
 import { localSaveNames } from './local-save-names.ts';
 import { checkSaveLocation } from './plugins/local-game-plugin.ts';
 import { pathnameId, storagePath } from './storage.ts';
@@ -32,6 +28,30 @@ function digest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
+// A portable release can use different directories on different platforms.
+// Local-only builds can still export a backup for recovery on that exact build.
+export function nativeSaveScope(release?: OpenSourceInstallation, saves = release?.saves) {
+  if (!release || !saves?.portable) return null;
+  return digest([release.packageId, release.releaseId, release.version, saves.format]);
+}
+
+export function managedBackupScope(game?: LocalInstance) {
+  const release = game?.openSource;
+  if (!release) return;
+  const { saves } = release.artifact;
+  return (
+    nativeSaveScope(release, saves) ??
+    digest([
+      release.packageId,
+      release.releaseId,
+      release.version,
+      nativeBuildIdentity(release.artifact),
+      saves?.format,
+      saves?.directory,
+    ])
+  );
+}
+
 // Only an explicit, existing save directory can opt in. The persistent fingerprint stays on this PC.
 // The review additionally binds the live directory identities so replacing a folder expires consent.
 export async function localSaveFolder(
@@ -41,7 +61,7 @@ export async function localSaveFolder(
   if (!context) return;
   const { game, dataDir } = context;
   const { id, executable, workingDirectory, openSource } = game;
-  const declared = managedSaveDirectory(game);
+  const declared = managedSaveDirectory(openSource?.artifact);
   if (
     openSource &&
     (!declared ||
@@ -81,13 +101,11 @@ export async function localSaveFolder(
         return [info.dev.toString(), info.ino.toString()];
       }),
     );
-    const source = digest([
-      id,
-      executable,
-      workingDirectory,
-      path,
-      ...(openSource ? [openSource.packageId, openSource.releaseId, openSource.artifact.saves?.format] : []),
-    ]);
+    // A verified move may change the managed home. Keep the original release's
+    // backups eligible, but bind every pending review to the live location below.
+    const source = openSource
+      ? digest([id, managedBackupScope(game), declared])
+      : digest([id, executable, workingDirectory, path]);
     return { path, source, revision: digest([game, identities]) };
   } catch {
     return;

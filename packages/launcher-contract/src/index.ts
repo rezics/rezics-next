@@ -2,6 +2,19 @@ import type { PublishedArtifact } from '@rezics/distribution/published-artifact'
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
 
+export const gamePackFolders = { factorio: 'mods', mindustry: 'mods', terraria: 'ResourcePacks' } as const;
+export type PackGame = keyof typeof gamePackFolders;
+export function gamePackVersion(game: PackGame, value: string) {
+  switch (game) {
+    case 'factorio':
+      return /^\d{1,5}\.\d{1,5}\.\d{1,5}$/u.test(value);
+    case 'mindustry':
+      return /^\d{3,5}(?:\.\d{1,4})?$/u.test(value);
+    case 'terraria':
+      return /^1\.4\.\d{1,4}(?:\.\d{1,4})?$/u.test(value) && Number(value.split('.')[2]) >= 2;
+  }
+}
+
 /** A ZIP within budget still needs a local manifest, game and destination review. */
 export const GAME_PACK_FILE_LIMIT = 128 * 1024 ** 2;
 
@@ -344,7 +357,7 @@ export type ModrinthPackPreview = {
 
 export type GameTracking = 'direct' | 'handoff' | 'confirm';
 
-export type GameStorageAction = 'unlink' | 'move' | 'uninstall' | 'cleanup';
+export type GameStorageAction = 'unlink' | 'move' | 'export' | 'uninstall' | 'cleanup';
 export type GameStorageReview = {
   instanceId: string;
   title: string;
@@ -501,17 +514,46 @@ export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
 export type OpenSourceInstallation = ReleaseRef & { version: string; saves?: NativeSaveDeclaration };
 export type OpenSourceReleaseReview = {
   local?: 'archived' | 'uninstalled' | 'cleanup';
+  /** The original managed location for a reinstall with retained saves. */
+  restoreDirectory?: string;
   revision: string;
   package: CatalogPackage;
   release: OpenSourceRelease;
   artifact: OpenSourceArtifact;
-  /** Local observations. Neither is part of the publisher's release revision. */
+  /** Local observations are independent of the publisher's release revision. */
   retainedBytes?: number;
+  retainedIndexBytes?: number;
   space: PackageInstallSpace;
 };
 
 export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'> & {
   payload?: Pick<PublishedArtifact, 'size' | 'sha256'>;
+};
+
+export type GameFileCheck = 'verified' | 'missing' | 'changed' | 'blocked';
+export type GameVerificationProgress = {
+  phase: 'index' | 'files' | 'recovery';
+  checked: number;
+  total: number;
+  problems: number;
+};
+export type GameVerificationControl = {
+  signal?: AbortSignal | undefined;
+  report?: (progress: GameVerificationProgress) => void;
+};
+export type GameVerification = ReleaseRef & {
+  instanceId: string;
+  version: string;
+  artifact: OpenSourceArtifactIdentity;
+  /** Installed file counts exclude the recovery artifact and its optional index. */
+  checked: number;
+  missing: number;
+  changed: number;
+  blocked: number;
+  examples: { path: string; status: Exclude<GameFileCheck, 'verified'> }[];
+  index?: GameFileCheck;
+  recovery: GameFileCheck;
+  next: 'none' | 'repair-local' | 'repair-online' | 'check-access';
 };
 
 export function nativeBuildIdentity({
@@ -541,6 +583,8 @@ export type OpenSourceDownload = OpenSourceInstallation & {
   title: string;
   artifact: OpenSourceArtifactIdentity;
   bytes: number;
+  /** Bytes present in the separately resumable file list. */
+  indexBytes?: number;
   repairInstanceId?: string;
 };
 export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance' | 'channel' | 'changes'> & {
@@ -570,6 +614,8 @@ export type PackageInstallProgress =
       reusedBytes?: number;
     };
 export type PackageInstallControl = {
+  /** A host-selected export folder. Valid only for the current confirmed native install. */
+  gameSourceFolder?: string;
   /** Host backpressure for bytes from game download responses, before writing or comparing them. */
   receiveBytes?: (bytes: number) => Promise<void>;
   signal?: AbortSignal;
@@ -578,8 +624,13 @@ export type PackageInstallControl = {
 };
 export type CatalogInstallReview = PackageInstallControl & { revision: string };
 export type PackageInstallSpace =
-  | { status: 'ready' | 'insufficient'; requiredBytes: string; availableBytes: string }
-  | { status: 'unavailable' | 'different-volume' };
+  | {
+      status: 'ready' | 'insufficient';
+      requiredBytes: string;
+      availableBytes: string;
+      destination?: { requiredBytes: string; availableBytes: string };
+    }
+  | { status: 'unavailable' | 'different-volume' | 'disconnected' };
 export type CatalogInstallPreview = ReleaseRef & {
   instanceId?: string;
   space?: PackageInstallSpace;
@@ -950,6 +1001,7 @@ export interface LauncherApi
     review: ReleaseRef & { revision: string },
     control?: PackageInstallControl,
   ): Promise<Instance>;
+  verifyOpenSourceGame(instanceId: string, control?: GameVerificationControl): Promise<GameVerification>;
   repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;

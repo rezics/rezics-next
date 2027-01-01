@@ -4,11 +4,12 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatEconomyAmount, parseEconomyAmount } from '../../economy/amount';
 import type { ShopPage } from '../../economy/asset-shop';
 import { m } from '../../paraglide/messages.js';
 import { useAdvancedSearch } from '../../search/advanced-admission';
+import { LANGUAGE_CODE } from '../../subject/language';
 import { gameRelease, gameWork } from '../playlog';
 import { isAssetShelf } from '../asset-shelf';
 import { subscribe } from './device';
@@ -19,6 +20,8 @@ export function alertName(rule: AlertCondition, locale: string) {
   if (rule.kind === 'price')
     return [
       rule.offerId,
+      rule.version,
+      shortenIdentifier(rule.targetId),
       rule.license,
       rule.region,
       m.library_alert_limit(),
@@ -65,6 +68,7 @@ export function WishAlertEditor(props: Props) {
 
 function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { game: boolean }) {
   const advanced = useAdvancedSearch();
+  const saving = useRef(false);
   const [kind, select] = useState(game ? 'release' : 'price');
   const [language, setLanguage] = useState(locale);
   const [hours, setHours] = useState(24);
@@ -103,6 +107,9 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
             kind: 'price',
             identity: offer.identity,
             offerId: offer.id,
+            productId: offer.productId,
+            targetId: offer.targetId,
+            version: offer.version,
             assetId: offer.assetId,
             license: offer.license,
             scale: shop.scale,
@@ -110,19 +117,21 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
           }
         : undefined
       : kind === 'language'
-        ? advanced && /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(language)
+        ? advanced && LANGUAGE_CODE.test(language)
           ? { kind: 'language', language }
           : undefined
         : (!needsSearch || advanced) && (kind === 'release' || kind === 'demo')
           ? { kind }
           : undefined;
   const save = async () => {
-    if (!condition || status === 'saving' || !isCurrent()) return;
+    if (!condition || saving.current || !isCurrent()) return;
+    saving.current = true;
     setStatus('saving');
     try {
-      await subscribe(viewer, target, condition, hours);
+      await subscribe(viewer, target, condition, hours, isCurrent);
       if (isCurrent()) setStatus('saved');
     } catch {
+      saving.current = false;
       if (isCurrent()) setStatus('failed');
     }
   };
@@ -143,6 +152,7 @@ function AlertForm({ viewer, csrf, target, locale, game, isCurrent }: Props & { 
               <Input
                 value={language}
                 placeholder="en, ja, zh-Hans"
+                aria-invalid={!LANGUAGE_CODE.test(language)}
                 maxLength={40}
                 onChange={(event) => setLanguage(event.target.value)}
               />

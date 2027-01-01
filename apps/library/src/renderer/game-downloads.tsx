@@ -142,6 +142,12 @@ export function GameDownloads({
                         <Progress value={bytes} max={artifact.size} aria-label={target} aria-valuetext={saved}>
                           <span className="text-xs tabular-nums">{saved}</span>
                         </Progress>
+                        {!!download.indexBytes && artifact.payload && (
+                          <span className="muted text-xs tabular-nums">
+                            {t('File index', '文件索引', '檔案索引')} · {formatSize(download.indexBytes)} /{' '}
+                            {formatSize(artifact.payload.size)}
+                          </span>
+                        )}
                       </div>
                       <div className="actions">
                         {repairInstanceId ? (
@@ -184,7 +190,7 @@ export function GameDownloads({
                           }
                           description={
                             t('This removes ', '将从此设备移除 ', '將從這部裝置移除 ') +
-                            formatSize(bytes) +
+                            formatSize(bytes + (download.indexBytes ?? 0)) +
                             t(
                               ' from this device. Installed games and saves stay in place.',
                               '。保留已安装的游戏和存档。',

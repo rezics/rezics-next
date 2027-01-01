@@ -1,13 +1,10 @@
-import { isPortableFilename, isProviderPath } from '@rezics/launcher-contract';
+import { gamePackVersion, isPortableFilename, isProviderPath, type PackGame } from '@rezics/launcher-contract';
 import { crc32 } from 'node:zlib';
 import { satisfies } from 'semver';
 import * as v from 'valibot';
 import { fromBufferPromise } from 'yauzl';
 import { filenameKey } from './extensions/mod-files.ts';
 import { readZipEntry } from './zip-read.ts';
-
-export const gamePackFolders = { factorio: 'mods', mindustry: 'mods', terraria: 'ResourcePacks' } as const;
-export type PackGame = keyof typeof gamePackFolders;
 
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(140), v.regex(/^[^\p{Cc}\p{Cf}]+$/u));
 const id = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/u));
@@ -36,7 +33,7 @@ const terraria = v.object({
 });
 
 function build(version: string) {
-  if (!/^\d{3,5}(?:\.\d{1,4})?$/u.test(version)) throw new Error('Enter the Mindustry build number.');
+  if (!gamePackVersion('mindustry', version)) throw new Error('Enter the Mindustry build number.');
   const [major, minor = 0] = version.split('.').map(Number);
   return major * 10000 + minor;
 }
@@ -47,7 +44,7 @@ function describe(game: PackGame, version: string, metadata: unknown, source: st
     const dependency = info.dependencies?.[0] ?? 'base';
     const match = /^base(?:\s*(<=|>=|=|<|>)\s*(\d+\.\d+\.\d+))?$/u.exec(dependency);
     if (
-      !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/u.test(version) ||
+      !gamePackVersion(game, version) ||
       version.split('.').slice(0, 2).join('.') !== info.factorio_version ||
       info.version.split('.').some((part) => Number(part) > 65535) ||
       !match ||
@@ -65,7 +62,7 @@ function describe(game: PackGame, version: string, metadata: unknown, source: st
     return { title: info.name, version: info.version, name: info.name.toLowerCase() + '.zip' };
   }
   const info = v.parse(terraria, metadata);
-  if (!/^1\.4\.\d{1,4}(?:\.\d{1,4})?$/u.test(version) || Number(version.split('.')[2]) < 2) {
+  if (!gamePackVersion(game, version)) {
     throw new Error('Choose a desktop Terraria 1.4 installation from 1.4.2 onward.');
   }
   return { title: info.Name, version: info.Version.major + '.' + info.Version.minor, name: source };

@@ -139,7 +139,10 @@ bun --no-env-file examples/assets/shop.ts pack --id "$ID" --stamp "$STAMP" --sha
 bun --no-env-file examples/assets/shop.ts pack --id "$ID" --stamp "$STAMP" --sha256 "$SHA256" --order "$ORDER" --output "$PACK" > "$RECEIPT"
 ```
 
-In a separate shell without shop credentials, specify the intended game, installed version and
+In [desktop Library](../../docs/capabilities/launcher/game-packs.md#in-desktop-library), open the
+imported installation and choose **Game packs** to compare the saved receipt and ZIP locally.
+
+For a terminal review, in a separate shell without shop credentials specify the intended game, installed version and
 data directory. Compare the private receipt with the expected licence and the exact local path
 in the preview. A receipt is local comparison material. It grants no access and makes no online
 claim about continued eligibility. Keep it private. It cannot select a path or execute commands.

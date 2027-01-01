@@ -84,6 +84,11 @@ of run recording and activity uploads. Only record a window you have permission 
    Reopen it in Clips or [select it in Studio](../../../apps/web/src/studio/video/README.md#use-a-library-clip).
    Withdrawing a publication leaves the saved file on your device.
 
+Recording and Remote play use [one window at a time](../../../apps/library/src/renderer/window-capture.ts).
+While a picker is open or a track is live, a second request leaves the first one alone.
+Stop recording or cancel sharing before switching. A new request always needs a fresh choice.
+An existing recording is never reused for sharing. You can still edit a file during a remote preview.
+
 The [window picker](../../../apps/library/src/main/window-picker.ts) runs in the desktop process.
 It restricts the display handler to the current Library main frame, a user gesture and
 one selected window. There is no microphone or system audio. The [local editor](../../../apps/library/src/renderer/clips/)

@@ -2,6 +2,7 @@ import { useGameText } from './game-text';
 import { formatSize } from './file-size';
 import { artifactSources } from '@rezics/distribution/artifacts';
 import { sameNativeBuild } from '@rezics/launcher-contract';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import type {
   Instance,
   OpenSourceArtifact,
@@ -10,7 +11,7 @@ import type {
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { DownloadOrigins, InstallReviewDialog, PackageInstallControls } from './package-install-review';
@@ -81,7 +82,9 @@ export function OpenSourceReleaseReview({
       <OpenSourceReleaseReviewView
         api={api}
         review={review}
-        install={(revision, attemptId) => api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId)}
+        install={(revision, attemptId, transfer) =>
+          api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId, transfer)
+        }
         {...controls}
       />
     </InstallReviewDialog>
@@ -98,7 +101,7 @@ export function OpenSourceReleaseReviewView({
 }: {
   api: Pick<OpenSourceReviewApi, 'openOpenSourceCommit' | 'cancelPackageInstall' | 'onPackageInstallProgress'>;
   review: { data?: ReviewedOpenSourceRelease; error?: string; pending: boolean; reload: () => void };
-  install: (revision: string, attemptId: string) => Promise<Instance | false>;
+  install: (revision: string, attemptId: string, fromTransfer?: boolean) => Promise<Instance | false>;
   cancel: () => void;
   done: (instance: Instance) => void;
   focusHeading?: boolean;
@@ -112,6 +115,8 @@ export function OpenSourceReleaseReviewView({
   const reviewed = review.pending || review.error ? undefined : review.data;
   const t = useGameText();
   const retained = reviewed?.retainedBytes ?? 0;
+  const [transferRevision, setTransferRevision] = useState<string>();
+  const [installing, setInstalling] = useState(false);
 
   return (
     <section className="my-2 grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
@@ -153,7 +158,13 @@ export function OpenSourceReleaseReviewView({
             {reviewed.artifact.saves ? (
               <>
                 {reviewed.artifact.saves.directory} · {reviewed.artifact.saves.format} ·{' '}
-                {reviewed.artifact.saves.portable ? t('Optional private backups for matching builds', '可选择为匹配的版本备份私人存档', '可選擇為相符的版本備份私人存檔') : t('Local only', '仅保存在本机', '僅儲存在本機')}
+                {reviewed.artifact.saves.portable
+                  ? t(
+                      'Optional private backups for matching builds',
+                      '可选择为匹配的版本备份私人存档',
+                      '可選擇為相符的版本備份私人存檔',
+                    )
+                  : t('Local only', '仅保存在本机', '僅儲存在本機')}
               </>
             ) : (
               t('Local only', '仅保存在本机', '僅儲存在本機')
@@ -201,9 +212,34 @@ export function OpenSourceReleaseReviewView({
           >
             <code>{reviewed.artifact.sha256}</code>
           </ReviewDetail>
+          {reviewed.artifact.payload && (
+            <ReviewDetail
+              wide
+              label={
+                t('ZIP file index', 'ZIP 文件索引', 'ZIP 檔案索引') + ' · ' + formatSize(reviewed.artifact.payload.size)
+              }
+            >
+              <DownloadOrigins
+                origins={artifactSources(reviewed.artifact.payload).map((source) => new URL(source.url).origin)}
+              />
+              <code>SHA-256 · {reviewed.artifact.payload.sha256}</code>
+              {!!reviewed.retainedIndexBytes && (
+                <div>
+                  {t('Saved on this device', '已保存在本机', '已儲存在本機')} ·{' '}
+                  {formatSize(reviewed.retainedIndexBytes)}
+                </div>
+              )}
+            </ReviewDetail>
+          )}
         </dl>
       )}
       <Failure error={source.error} />
+      {reviewed?.restoreDirectory && (
+        <p className="min-w-0 text-sm wrap-anywhere">
+          {t('Original installation', '原安装位置', '原安裝位置')} ·{' '}
+          <bdi className="select-text">{reviewed.restoreDirectory}</bdi>
+        </p>
+      )}
       {reviewed?.local && (
         <p role="status">
           {reviewed.local === 'archived'
@@ -225,11 +261,44 @@ export function OpenSourceReleaseReviewView({
                 )}
         </p>
       )}
+      {reviewed &&
+        !installing &&
+        reviewed.local !== 'archived' &&
+        reviewed.local !== 'cleanup' &&
+        retained < reviewed.artifact.size && (
+          <label className="flex min-h-11 items-start gap-2 text-sm">
+            <Checkbox
+              checked={transferRevision === reviewed.revision}
+              onCheckedChange={(selected) => setTransferRevision(selected ? reviewed.revision : undefined)}
+            />
+            <span>
+              <strong>{t('Use a copy from another device', '使用另一台设备的副本', '使用另一台裝置的副本')}</strong>
+              <span className="block text-muted-foreground">
+                {t(
+                  'After confirming, select the matching game folder in REZICS Transfers. Missing or damaged content downloads from the listed sources.',
+                  '确认后，选择 REZICS Transfers 内对应的游戏目录。缺失或损坏的内容会从上方来源下载。',
+                  '確認後，選取 REZICS Transfers 內對應的遊戲資料夾。缺少或損壞的內容會從上方來源下載。',
+                )}
+              </span>
+            </span>
+          </label>
+        )}
       <PackageInstallControls
         revision={reviewed?.local === 'archived' || reviewed?.local === 'cleanup' ? undefined : reviewed?.revision}
         {...(reviewed && { space: reviewed.space })}
         gameDownload={{ retainedBytes: retained, complete: retained > 0 && retained === reviewed?.artifact.size }}
-        install={install}
+        install={async (revision, attempt) => {
+          setInstalling(true);
+          try {
+            return await install(
+              revision,
+              attempt,
+              revision === transferRevision && !!reviewed && retained < reviewed.artifact.size,
+            );
+          } finally {
+            setInstalling(false);
+          }
+        }}
         stopInstall={api.cancelPackageInstall}
         onProgress={api.onPackageInstallProgress}
         retryReview={review.reload}

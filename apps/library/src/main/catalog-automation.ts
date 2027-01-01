@@ -79,13 +79,15 @@ export const catalogCommands = {
   },
   'install-open-source-release': {
     input: 'json',
-    description: 'Install or resume with packageId, releaseId and a confirmed review-open-source-release revision.',
+    description:
+      'Install or resume with packageId, releaseId and a confirmed review-open-source-release revision. Optional gameSourceFolder selects the exact exported game directory.',
     async run(core, argument, signal, { tasks }) {
       const fields = record(argument);
       const revision = reviewRevision(fields.revision, 'open-source release');
       const review = { ...releaseReference(fields), revision };
+      const folder = fields.gameSourceFolder === undefined ? undefined : text(fields.gameSourceFolder, 32_767);
       const value = await tasks.installGame(
-        (control) => core.installOpenSourceRelease(review, control),
+        (control) => core.installOpenSourceRelease(review, folder ? { ...control, gameSourceFolder: folder } : control),
         signal,
         review,
       );
@@ -95,7 +97,8 @@ export const catalogCommands = {
   'repair-open-source-game': {
     input: 'text',
     argument: 'instance-id',
-    description: 'Repair or resume repair of the pinned executable for an installed open-source game.',
+    description:
+      'Replace publisher files with the pinned build after approval. Use verify-game-files for a read-only offline check.',
     async run(core, argument, signal, { tasks }) {
       const value = await tasks.repairGame(text(argument), core.repairOpenSourceGame, signal);
       return { value, installedChanged: true };

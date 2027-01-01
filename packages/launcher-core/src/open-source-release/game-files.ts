@@ -1,7 +1,7 @@
 import { isPortableFilename, type OpenSourceArtifact } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { chmod, mkdir, open, rename } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, open, rename, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -145,6 +145,21 @@ export async function* gameBlocks(index: string, artifact: OpenSourceArtifact, s
   for await (const record of indexRecords(index, artifact, signal)) if ('offset' in record) yield record;
 }
 
+/** One allocation per regular file and one initial block for each distinct directory. */
+export async function gameAllocation(index: string, artifact: OpenSourceArtifact, unit: bigint, signal?: AbortSignal) {
+  let blocks = 1n;
+  let previous: string[] = [];
+  for await (const file of indexRecords(index, artifact, signal)) {
+    if (!('path' in file)) continue;
+    const directory = file.path.split('/').slice(0, -1);
+    let common = 0;
+    while (common < directory.length && directory[common] === previous[common]) common++;
+    blocks += BigInt(directory.length - common) + (BigInt(file.size) + unit - 1n) / unit;
+    previous = directory;
+  }
+  return blocks * unit;
+}
+
 export async function* gameFiles(home: string, artifact: OpenSourceArtifact, signal?: AbortSignal) {
   if (!artifact.payload) {
     yield { path: gameEntryName(artifact.platform), size: artifact.size, sha256: artifact.sha256 };
@@ -164,16 +179,53 @@ async function memberPath(directory: string, path: string, create = false) {
   return join(parent, leaf);
 }
 
+type InstalledTree = { home: string; artifact: OpenSourceArtifact };
+
+// Compare the sorted indices in one pass. Consider only publisher files present in
+// both manifests. No recursive scan of player files or the saves directory is needed.
+async function* previousMembers(source?: InstalledTree, signal?: AbortSignal) {
+  if (!source?.artifact.payload || !constants.COPYFILE_FICLONE_FORCE) return;
+  try {
+    if (!(await instanceFolder(source.home)) || !(await instanceFolder(join(source.home, 'game')))) return;
+    yield* gameFiles(source.home, source.artifact, signal);
+  } catch {
+    // The old release may have been moved or removed while downloading.
+    signal?.throwIfAborted();
+  }
+}
+
+function pathOrder(path: string) {
+  return path.toLowerCase().replaceAll('/', '\0');
+}
+
+async function cloneMember(source: InstalledTree, file: GameFile, output: string, signal?: AbortSignal) {
+  try {
+    const old = await memberPath(join(source.home, 'game'), file.path, false);
+    if (!old || (await partialInfo(old))?.size !== BigInt(file.size)) return false;
+    await copyFile(old, output, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE_FORCE);
+  } catch {
+    return false;
+  }
+  await chmod(output, 0o600);
+  if (await matchesGameFile(output, file, signal)) return true;
+  // A local edit must never become part of a new release.
+  await unlink(output);
+  return false;
+}
+
 export async function stageGameArchive(
   verified: string,
   home: string,
   artifact: OpenSourceArtifact,
   signal?: AbortSignal,
+  previous?: InstalledTree,
 ) {
   const directory = join(home, 'game');
   await instanceFolder(directory, true);
   await withZipFile(verified, async (zip) => {
     const entries = zip.eachEntry();
+    const old = previousMembers(previous, signal);
+    let candidate: GameFile | undefined;
     let lastEnd = 0;
     const central = Number(zip.readEntryCursor);
     try {
@@ -194,23 +246,36 @@ export async function stageGameArchive(
         lastEnd = header.fileDataStart + file.size;
         const output = join(directory, file.path);
         await mkdir(dirname(output), { recursive: true });
-        const target = await open(output, 'wx', 0o600);
-        try {
-          const hash = createHash('sha256');
-          await pipeline(
-            await zip.openReadStreamPromise(entry),
-            new Transform({
-              transform(data, _encoding, done) {
-                hash.update(data);
-                done(null, data);
-              },
-            }),
-            target.createWriteStream(),
-            { signal },
-          );
-          if (hash.digest('hex') !== file.sha256) throw invalidIndex();
-        } finally {
-          await target.close();
+        let cloned = false;
+        if (previous && file.size >= blockBytes) {
+          const key = pathOrder(file.path);
+          while (!candidate || pathOrder(candidate.path) < key) {
+            const row = await old.next();
+            if (row.done) break;
+            candidate = row.value;
+          }
+          if (candidate?.path === file.path && candidate.sha256 === file.sha256 && candidate.size === file.size)
+            cloned = await cloneMember(previous, file, output, signal);
+        }
+        if (!cloned) {
+          const target = await open(output, 'wx', 0o600);
+          try {
+            const hash = createHash('sha256');
+            await pipeline(
+              await zip.openReadStreamPromise(entry),
+              new Transform({
+                transform(data, _encoding, done) {
+                  hash.update(data);
+                  done(null, data);
+                },
+              }),
+              target.createWriteStream(),
+              { signal },
+            );
+            if (hash.digest('hex') !== file.sha256) throw invalidIndex();
+          } finally {
+            await target.close();
+          }
         }
         if (
           artifact.platform !== 'win32' &&
@@ -220,6 +285,7 @@ export async function stageGameArchive(
       }
       if (!(await entries.next()).done) throw invalidIndex();
     } finally {
+      await old.return(undefined);
       await entries.return?.();
     }
   });

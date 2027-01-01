@@ -2,6 +2,8 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
+import { fetchGuideRelease } from '../../features/catalogue/definition-guide';
+import { LANGUAGE_CODE } from '../../subject/language';
 import { kernelClient } from '../../kernel/client';
 import { SEARCH_CURSOR_LIMIT } from '../../search/visited-pages';
 import { prepareExpectedReader, validExpectedReader } from '../../session/expected-reader';
@@ -19,7 +21,7 @@ const input = v.strictObject({
     v.strictObject({ kind: v.picklist(['release', 'demo']) }),
     v.strictObject({
       kind: v.literal('language'),
-      language: v.pipe(v.string(), v.maxLength(40), v.regex(/^[A-Za-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/)),
+      language: v.pipe(v.string(), v.maxLength(40), v.regex(LANGUAGE_CODE)),
     }),
   ]),
   cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(SEARCH_CURSOR_LIMIT))),
@@ -50,6 +52,8 @@ export const readReleaseAlert = createServerFn({ method: 'POST' })
     };
     const original = await read(target.id);
     if (original?.type !== target.type) return failed;
+    const definitions =
+      condition.kind === 'language' ? undefined : await fetchGuideRelease(client, original.release, {}, request.signal);
     let next: string | null = null;
     let candidates = [original];
     if (condition.kind === 'language' || target.type !== 'wd:Q20631656') {
@@ -82,11 +86,21 @@ export const readReleaseAlert = createServerFn({ method: 'POST' })
       candidates = rows.filter((row) => row !== undefined);
       if (rows.length && !candidates.length) return failed;
     }
+    const available = (row: NonNullable<typeof original>) =>
+      row.release === original.release &&
+      releaseEvidence(target, condition, row, new Date().toISOString().slice(0, 10), definitions);
+    const current = candidates.find(available);
+    if (current) {
+      // The target or match can be withdrawn while the candidate window is being hydrated.
+      const [source, match] = await Promise.all([
+        read(target.id),
+        current.id === target.id ? undefined : read(current.id),
+      ]);
+      if (source?.type !== target.type || source.release !== original.release) return failed;
+      const latest = current.id === target.id ? source : match;
+      if (!latest || !available(latest)) return failed;
+    }
     if ((await prepareExpectedReader(request, env, data)) !== authorization) return failed;
-    const today = new Date().toISOString().slice(0, 10);
-    const current = candidates.find(
-      (row) => row.release === original.release && releaseEvidence(target, condition, row, today),
-    );
     if (current) return { status: 'matched', subjectId: current.id };
     return { status: 'waiting', ...(next && { cursor: next }) };
   });

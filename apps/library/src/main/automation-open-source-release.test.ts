@@ -337,6 +337,14 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       providersAvailable = false;
       const readsBeforeOfflineRepair = catalogueReads;
       host = await openHost();
+      expect(await cli(['verify-game-files', instance.id])).toMatchObject({
+        instanceId: instance.id,
+        checked: 1,
+        changed: 1,
+        recovery: 'verified',
+        next: 'repair-local',
+      });
+      expect(await readFile(binary)).toEqual(damaged);
       await rejects(['start-game', instance.id], /repair|damaged/i);
       expect(await cli(repair)).toEqual(instance);
       expect(await cli(['list-installed'])).toEqual([instance]);
@@ -350,6 +358,16 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       expect(await readFile(save, 'utf8')).toBe('created\nresumed\nresumed\n');
       const directory = join(root, 'other-volume');
       await mkdir(directory);
+      const exported = await cli<GameStorageReview>(['review-game-storage', '-'], {
+        instanceId: instance.id,
+        action: 'export',
+        directory,
+      });
+      expect(exported.copyBytes).toBe(intact.length);
+      expect(exported.allocatedBytes).toBe(0);
+      await cli(['apply-game-storage', '-'], exported);
+      expect(await readdir(exported.destination!)).toEqual(['verified-game']);
+      expect(await readFile(join(exported.destination!, 'verified-game'))).toEqual(intact);
       const change = await cli<GameStorageReview>(['review-game-storage', '-'], {
         instanceId: instance.id,
         action: 'move',

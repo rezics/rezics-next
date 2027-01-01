@@ -1,3 +1,5 @@
+import { expect, userEvent, within } from 'storybook/test';
+import { requestVideoWindow } from '../window-capture';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LocalClips } from './index';
 
@@ -66,3 +68,20 @@ const meta = {
 } satisfies Meta<typeof LocalClips>;
 export default meta;
 export const WindowRecording: StoryObj<typeof meta> = {};
+
+/** Use an isolated canvas as the existing remote preview. No peer or media permission is involved. */
+export const RemotePreviewOpen: StoryObj<typeof meta> = {
+  play: async ({ canvasElement }) => {
+    const preview = await requestVideoWindow('remote', harbor);
+    try {
+      const page = within(canvasElement);
+      await userEvent.click(
+        await page.findByRole('button', { name: /Choose window to record|选择录制窗口|選取錄製視窗/u }),
+      );
+      await expect(await page.findByRole('alert')).toHaveTextContent(/Remote play|远程游玩|遠端遊玩/u);
+      await expect(preview.active).toBe(true);
+    } finally {
+      preview.getTracks().forEach((track) => track.stop());
+    }
+  },
+};

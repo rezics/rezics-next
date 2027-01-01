@@ -1,19 +1,7 @@
 import { useLocale } from '@rezics/ui/locale';
 
-export type GameText = (english: string, simplified: string, traditional: string) => string;
-
-const english: GameText = (text) => text;
-const simplified: GameText = (_, text) => text;
-const traditional: GameText = (_, __, text) => text;
-
-export function gameText(locale: string): GameText {
-  if (!/^zh(?:-|$)/iu.test(locale)) return english;
-  return /-Hans(?:-|$)/iu.test(locale)
-    ? simplified
-    : /-(Hant|TW|HK|MO)(?:-|$)/iu.test(locale)
-      ? traditional
-      : simplified;
-}
+import { gameText, type GameText } from '../shared/game-text';
+export { gameText, type GameText };
 
 export function useGameText() {
   return gameText(useLocale().locale);
@@ -21,6 +9,14 @@ export function useGameText() {
 
 // Translate known host diagnostics only. Preserve unknown provider and operating-system wording verbatim.
 const recovery = new Map<string, [string, string]>([
+  [
+    'Could not save Overlay settings. Try again.',
+    ['无法保存 Overlay 设置，请重试。', '無法儲存 Overlay 設定，請再試一次。'],
+  ],
+  [
+    'Wait for the current Overlay settings to save.',
+    ['请等待当前的 Overlay 设置保存完毕。', '請等候目前的 Overlay 設定儲存完畢。'],
+  ],
   ['This exact release is no longer published.', ['此版本已下架。', '此版本已下架。']],
   ['That game release is already queued.', ['此版本已在下载队列中。', '此版本已在下載佇列中。']],
   [

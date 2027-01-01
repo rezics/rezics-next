@@ -10,8 +10,15 @@ export const voyage: OpenSourceDownload = {
   releaseId: 'voyage-may',
   version: '1.4.2',
   title: 'Voyage to the Outer Islands',
-  artifact: { platform: 'win32', arch: 'x64', size: 18 * gigabyte, sha256: 'abcd'.repeat(16) },
+  artifact: {
+    platform: 'win32',
+    arch: 'x64',
+    size: 18 * gigabyte,
+    sha256: 'abcd'.repeat(16),
+    payload: { size: 1732608, sha256: '98ef'.repeat(16) },
+  },
   bytes: 7 * gigabyte,
+  indexBytes: 1732608,
   key: '1'.repeat(64),
   revision: '2'.repeat(64),
 };
@@ -22,6 +29,7 @@ export function voyageReview(bytes: number, saved = voyage): OpenSourceReleaseRe
   const url = 'https://downloads.example.org/voyage' + (payload ? '.zip' : '.exe');
   const artifact = { ...build, url, ...(payload && { payload: { ...payload, url: url + '.index' } }) };
   return {
+    ...(saved.indexBytes && { retainedIndexBytes: saved.indexBytes }),
     package: { id: packageId, title, publisher: 'Tidewater Studio', summary: '', kind: 'native-game' },
     release: {
       packageId,
@@ -91,6 +99,7 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
         updatedAt: Date.now(),
         ...(!index && {
           networkBytes: 3 * gigabyte,
+          reusedBytes: 4 * gigabyte,
           bytesPerSecond: 1024 ** 2,
           etaSeconds: 11400,
           progress: { completed: 7 * gigabyte, total: 18 * gigabyte },
@@ -118,11 +127,12 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
     publish();
     return true;
   }
-  function start(saved: OpenSourceDownload, id: string, stop: () => void) {
+  function start(saved: OpenSourceDownload, id: string, stop: () => void, fromTransfer = false) {
     const { artifact, repairInstanceId } = saved;
     const title = saved.title + ' · ' + saved.version + ' · ' + saved.packageId + ' / ' + saved.releaseId;
     const total = artifact.size;
     const bytes = Math.min(saved.bytes + gigabyte, total);
+    const additionalBytes = bytes - saved.bytes;
     const phase = bytes === total ? 'verifying' : 'downloading';
     saved.bytes = bytes;
     saved.revision = crypto.randomUUID().replaceAll('-', '').repeat(2);
@@ -136,9 +146,21 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
       state: 'running',
       updatedAt: Date.now(),
       progress: { completed: bytes, total },
+      ...(fromTransfer ? { reusedBytes: additionalBytes } : { networkBytes: additionalBytes }),
     });
     publish();
-    if (!repairInstanceId) progress?.(id, { phase, title, position: 1, total: 1, bytes, totalBytes: total });
+    if (!repairInstanceId) {
+      const position = artifact.payload ? 2 : 1;
+      progress?.(id, {
+        phase,
+        title,
+        position,
+        total: position,
+        bytes,
+        totalBytes: total,
+        ...(fromTransfer && { reusedBytes: additionalBytes }),
+      });
+    }
   }
 
   return {
@@ -191,11 +213,11 @@ export function interruptedGames(queued = false): Partial<DesktopApi> {
       if (!saved || saved.packageId !== voyage.packageId) throw new Error('This release is no longer available.');
       return voyageReview(saved.bytes, saved);
     },
-    async installOpenSourceRelease(ref, id) {
+    async installOpenSourceRelease(ref, id, fromTransfer) {
       const saved = downloads.find((item) => item.releaseId === ref.releaseId);
       if (!saved || ref.revision !== voyageReview(saved.bytes, saved).revision)
         throw new Error('Review the release again.');
-      return new Promise<false>((settle) => start(saved, id, () => settle(false)));
+      return new Promise<false>((settle) => start(saved, id, () => settle(false), fromTransfer));
     },
     async repairOpenSourceGame(instanceId) {
       const saved = downloads.find((item) => item.repairInstanceId === instanceId);

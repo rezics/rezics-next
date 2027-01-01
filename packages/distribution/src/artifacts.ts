@@ -315,6 +315,7 @@ export type ResumableArtifactFile = {
   verify(): Promise<boolean>;
   reset(): Promise<void>;
 };
+type ArtifactWindow = Pick<ResumableArtifactFile, 'bytes' | 'write' | 'reset'>;
 
 function responseWindow(response: Response, offset: number, size: number, stop?: number) {
   // HTTP ranges count representation bytes. Fetch may otherwise transparently decode them.
@@ -342,7 +343,7 @@ async function receiveWindow(
   source: ArtifactSource,
   size: number,
   offset: number,
-  file: ResumableArtifactFile,
+  file: ArtifactWindow,
   options: ArtifactRequest,
   end?: number,
 ) {
@@ -407,7 +408,7 @@ async function receiveWindow(
 export async function fillArtifactGap(
   artifact: PublishedArtifact,
   options: ArtifactRequest,
-  file: ResumableArtifactFile,
+  file: ArtifactWindow,
   end: number,
 ) {
   if (

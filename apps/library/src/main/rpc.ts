@@ -1,4 +1,5 @@
 import { gameInsights } from './game-insights';
+import type { GameText } from '../shared/game-text';
 import { manualModDesktop } from './manual-mods';
 import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
@@ -20,6 +21,7 @@ import {
   rezicsDeviceChannel,
   modFolderChangedChannel,
   installedChangedChannel,
+  gameVerificationProgressChannel,
   packageInstallProgressChannel,
   type Picker,
 } from '../shared/desktop';
@@ -80,8 +82,10 @@ export function createDesktopRpc(
   }: Pick<LibraryHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels' | 'resources'>,
   getWindow: () => BrowserWindow | null,
   shelfOptions: DeviceOptions,
+  t: GameText,
 ) {
   const selected = new Map<Picker, string>();
+  let verification: { attempt: string; abort: AbortController; settled: Promise<void> } | undefined;
   const packageInstalls = createPackageInstallations(tasks, (attemptId, progress) => {
     const contents = getWindow()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(packageInstallProgressChannel, attemptId, progress);
@@ -116,6 +120,19 @@ export function createDesktopRpc(
   function publishInstalled() {
     const contents = getWindow()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(installedChangedChannel);
+  }
+
+  async function transferFolder(fromTransfer: boolean | undefined) {
+    if (fromTransfer === undefined || fromTransfer === false) return undefined;
+    if (fromTransfer !== true) throw new Error('Choose a game transfer source.');
+    return pick({
+      title: t(
+        'Choose the exported game folder inside REZICS Transfers',
+        '选择 REZICS Transfers 内导出的游戏目录',
+        '選取 REZICS Transfers 內匯出的遊戲資料夾',
+      ),
+      properties: ['openDirectory', 'noResolveAliases'],
+    });
   }
 
   async function importInstance(value: unknown) {
@@ -163,7 +180,7 @@ export function createDesktopRpc(
     },
     device.authorize,
   );
-  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal);
+  const manualMods = manualModDesktop(core, pick, savePath, shelfOptions.openExternal, approve, t);
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
   const steam = steamShortcutDesktop(
     core.steamShortcuts,
@@ -197,7 +214,7 @@ export function createDesktopRpc(
     if (!window || window.isDestroyed() || !window.isVisible()) return false;
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',
-      buttons: ['Cancel', accept],
+      buttons: [t('Cancel', '取消', '取消'), accept],
       defaultId: 0,
       cancelId: 0,
       message,
@@ -266,8 +283,18 @@ export function createDesktopRpc(
     async reviewGameStorage(id, action) {
       storage = undefined;
       const folder =
-        action === 'move'
-          ? await pick({ title: 'Choose a folder for the game', properties: ['openDirectory', 'noResolveAliases'] })
+        action === 'move' || action === 'export'
+          ? await pick({
+              title:
+                action === 'export'
+                  ? t(
+                      'Choose a shared folder or removable drive',
+                      '选择共享文件夹或移动硬盘',
+                      '選取共用資料夾或卸除式磁碟',
+                    )
+                  : t('Choose a folder for the game', '选择游戏存放目录', '選取遊戲存放資料夾'),
+              properties: ['openDirectory', 'noResolveAliases'],
+            })
           : undefined;
       if (folder === null) return null;
       return (storage = await core.reviewGameStorage(text(id), action, folder));
@@ -419,12 +446,17 @@ export function createDesktopRpc(
         revision: reviewRevision(fields.revision, 'open-source release'),
       });
     },
-    async installOpenSourceRelease(review, attempt) {
+    async installOpenSourceRelease(review, attempt, fromTransfer) {
       const fields = record(review);
       const ref = { ...releaseReference(fields), revision: reviewRevision(fields.revision, 'open-source release') };
+      const folder = await transferFolder(fromTransfer);
+      if (folder === null) return false;
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
-        (control) => metrics.transfer(ref, control, (observed) => core.installOpenSourceRelease(ref, observed)),
+        (control) =>
+          metrics.transfer(ref, control, (observed) =>
+            core.installOpenSourceRelease(ref, folder ? { ...observed, gameSourceFolder: folder } : observed),
+          ),
         { kind: 'game-install', release: ref },
       );
       if (instance) publishInstalled();
@@ -434,19 +466,52 @@ export function createDesktopRpc(
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       return metrics.impression(activation, () => core.resolveReleaseActivation(activation));
     },
-    async installReleaseActivation(activation, revision, attempt) {
+    async installReleaseActivation(activation, revision, attempt, fromTransfer) {
       if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       const pinned = reviewRevision(revision, 'open-source release');
+      const folder = await transferFolder(fromTransfer);
+      if (folder === null) return false;
       const instance = await packageInstalls.runWithResult(
         text(attempt, 64),
         (control) =>
           metrics.transfer(activation, control, (observed) =>
-            core.installReleaseActivation(activation, pinned, observed),
+            core.installReleaseActivation(
+              activation,
+              pinned,
+              folder ? { ...observed, gameSourceFolder: folder } : observed,
+            ),
           ),
         { kind: 'game-install', release: activation },
       );
       if (instance) publishInstalled();
       return instance;
+    },
+    async verifyOpenSourceGame(id, attemptId) {
+      const instanceId = text(id),
+        attempt = text(attemptId, 64);
+      if (verification) throw new Error('Wait for the current file check to finish.');
+      const abort = new AbortController();
+      const done = Promise.withResolvers<void>();
+      verification = { attempt, abort, settled: done.promise };
+      const contents = getWindow()?.webContents;
+      try {
+        return await core.verifyOpenSourceGame(instanceId, {
+          signal: abort.signal,
+          report(progress) {
+            if (!abort.signal.aborted && contents && !contents.isDestroyed())
+              contents.send(gameVerificationProgressChannel, attempt, progress);
+          },
+        });
+      } catch (error) {
+        if (abort.signal.aborted) return null;
+        throw error;
+      } finally {
+        verification = undefined;
+        done.resolve();
+      }
+    },
+    async cancelGameVerification(attemptId) {
+      if (verification?.attempt === text(attemptId, 64)) verification.abort.abort();
     },
     async repairOpenSourceGame(id) {
       const instanceId = text(id);
@@ -527,6 +592,7 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      verification?.abort.abort();
       selected.clear();
       library.reset();
       resources.reset();
@@ -543,6 +609,7 @@ export function createDesktopRpc(
         steam.abandonRendererRequests(),
         manualMods.abandon(),
         cloud.abandonRendererRequests(),
+        verification?.settled,
         packageInstalls.abandon(),
         shelf.abandonRendererRequests(),
         device.abandonRendererRequests(),

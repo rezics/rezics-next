@@ -18,6 +18,7 @@ test('published originals offer stable builds separately, respecting pin, test o
   const instances = new Instances(root);
   const packageId = 'studio.voyage';
   const id = 'game-voyage-first';
+  const saves = { directory: 'saves/linux', format: 'voyage-v1', portable: true };
   const artifact = {
     platform: process.platform,
     arch: process.arch,
@@ -25,6 +26,7 @@ test('published originals offer stable builds separately, respecting pin, test o
     sha256: '1'.repeat(64),
     size: 100,
     payload: { url: 'https://example.org/play.index', size: 32, sha256: '1'.repeat(64) },
+    saves,
   } as const;
   const releases = [3, 2, 1].map((n) => ({
     packageId,
@@ -85,4 +87,10 @@ test('published originals offer stable builds separately, respecting pin, test o
   await games.setChannel(id, 'pinned');
   expect((await games.readInstalledRelease(id)).recommendation).toBeUndefined();
   expect((await instances.list())[0]?.openSource?.releaseId).toBe('release-1');
+  // Identical program bytes cannot silently redirect a pinned game's progress.
+  releases.at(-1)!.artifacts[0]!.saves = { ...saves, directory: 'saves/other' };
+  const changed = await games.readInstalledRelease(id);
+  expect(changed.status).toBe('metadata-changed');
+  expect(changed.installed.saves).toEqual(artifact.saves);
+  expect(changed.installed.artifact).not.toHaveProperty('saves');
 });

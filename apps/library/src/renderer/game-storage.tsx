@@ -25,6 +25,7 @@ export function GameStorage({
   const [review, setReview] = useState<GameStorageReview>();
   const action = useAction();
   const labels: Record<GameStorageAction, string> = {
+    export: t('Copy to another device', '复制到另一台设备', '複製到另一台裝置'),
     move: t('Move game', '移动游戏', '移動遊戲'),
     uninstall: t('Uninstall', '卸载', '解除安裝'),
     unlink: t('Unlink game', '解除关联', '取消連結'),
@@ -33,7 +34,7 @@ export function GameStorage({
   const choices: GameStorageAction[] = instance.storageCleanup
     ? ['cleanup']
     : instance.openSource
-      ? ['move', 'uninstall']
+      ? ['move', 'export', 'uninstall']
       : ['unlink'];
   const close = () => {
     if (!action.pending) {
@@ -70,9 +71,11 @@ export function GameStorage({
                 <bdi>{review.destination}</bdi>
               </p>
             )}
-            <strong>
-              {t('Estimated space freed', '预计释放空间', '預計釋放空間')} · {formatSize(review.allocatedBytes)}
-            </strong>
+            {review.action !== 'export' && (
+              <strong>
+                {t('Estimated space freed', '预计释放空间', '預計釋放空間')} · {formatSize(review.allocatedBytes)}
+              </strong>
+            )}
             {review.action === 'move' && (
               <p>
                 {t(
@@ -82,7 +85,15 @@ export function GameStorage({
                 )}
               </p>
             )}
-            {review.action === 'unlink' ? (
+            {review.action === 'export' ? (
+              <p>
+                {t(
+                  'Only the verified release files are copied. Saves, personal files and account data stay here. On the other device, review this release and choose the folder inside REZICS Transfers.',
+                  '只复制已验证的发行文件，存档、个人文件和账号数据留在本机。请在另一台设备上打开同一版本的安装确认页，选择 REZICS Transfers 内的游戏目录。',
+                  '只複製已驗證的發行檔案，存檔、個人檔案和帳號資料留在本機。請在另一台裝置上開啟同一版本的安裝確認頁，選取 REZICS Transfers 內的遊戲資料夾。',
+                )}
+              </p>
+            ) : review.action === 'unlink' ? (
               <p>
                 {t(
                   'Remove only this Library shortcut. The external game, its files and all backups stay in place. Relink it in Archived instances.',

@@ -152,29 +152,35 @@ export const CompletedRestore: StoryObj<typeof meta> = {
     };
   }),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Task Hub|任务中心|工作中心)$/ }));
   },
 };
 
 export const InterruptedRestore: StoryObj<typeof meta> = {
   beforeEach: withDesktop('returning', interrupted),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Task Hub|任务中心|工作中心)$/ }));
   },
 };
 
 export const ControllerRestore: StoryObj<typeof meta> = {
   tags: ['interaction'],
-  beforeEach: withDesktop('returning', interrupted),
+  beforeEach: async () => {
+    const cleanup = withDesktop('returning', interrupted)();
+    await window.library.updateOverlayPreferences({ controller: { primary: 'east', large: true, overlay: false } });
+    return cleanup;
+  },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: 'Task Hub' }));
-    const act = (action: ControllerAction) => navigateController(action, { primary: 'south', back: () => {} });
+    await userEvent.click(await canvas.findByRole('button', { name: /^(Task Hub|任务中心|工作中心)$/ }));
+    const { controller } = await window.library.overlayPreferences();
+    const primary = controller?.primary ?? 'south';
+    const act = (action: ControllerAction) => navigateController(action, { primary, back: () => {} });
     function moveTo(button: HTMLElement) {
       for (let n = 0; n < 30 && button !== document.activeElement; n++) act('down');
       expect(button).toHaveFocus();
-      act('south');
+      act(primary);
     }
-    moveTo(await canvas.findByRole('button', { name: 'Save history' }));
+    moveTo(await canvas.findByRole('button', { name: /^(Save history|存档历史|存檔紀錄)$/ }));
     for (let attempt = 0; attempt < 2; attempt++) {
       // A closed disclosure immediately before the first preview must not trap focus.
       const previews = await canvas.findAllByRole('button', { name: /Preview restore/ });

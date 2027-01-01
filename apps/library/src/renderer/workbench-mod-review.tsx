@@ -72,6 +72,7 @@ function ImportedFiles({ review }: { review: ModReview }) {
 
 function headline(change: ModAction | undefined) {
   if (!change) return 'Review mod import';
+  if (change.action === 'order') return 'Apply the complete mod order?';
   if (change.action === 'restore') return 'Restore the previous configuration?';
   if (change.action === 'toggle') return (change.enabled ? 'Enable ' : 'Disable ') + change.name + '?';
   return 'Move ' + change.name + ' ' + change.direction + '?';

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { cloudWorldId, decodeCloudSave, encodeCloudSave } from '../src/cloud-save.ts';
 import { Saves } from '../src/saves.ts';
+import { nativeSaveScope } from '../src/local-cloud-save.ts';
 import { fixtureDirectories } from './fixtures/directories.ts';
 
 const directories = fixtureDirectories('cloud-world-');
@@ -100,10 +101,7 @@ test('a local archive needs exactly one selected root and cannot be relabeled as
   await expect(encodeCloudSave(await make('local'), local, signal)).rejects.toThrow('scope');
   const source = await make('selected');
   const native = { ...local, nativeScope: 'a'.repeat(64) };
-  const portable = await buffer((await encodeCloudSave(source, native, signal)).content());
-  await unpack(portable, native);
-  await expect(unpack(portable, local)).rejects.toThrow('scope');
-  await expect(unpack(portable, { ...native, nativeScope: 'b'.repeat(64) })).rejects.toThrow('scope');
+  await expect(encodeCloudSave(source, native, signal)).rejects.toThrow('scope');
   const encoded = await encodeCloudSave(source, local, signal);
   const bytes = await buffer(encoded.content());
   expect(encoded.files).toEqual([{ name: 'slot.sav', bytes: 12 }]);
@@ -139,6 +137,88 @@ test('a local archive needs exactly one selected root and cannot be relabeled as
     const unsafe = await encodeCloudSave(await make('selected'), local, signal);
     await expect(buffer(unsafe.content())).rejects.toThrow('credentials');
   }
+});
+
+async function nativeGame(platform: 'linux' | 'win32', format = 'journey-1', releaseId = 'stable', portable = true) {
+  const dataDir = await directories.create();
+  const id = 'game-journey-' + platform;
+  const home = join(dataDir, 'instances', id);
+  const workingDirectory = join(home, 'game');
+  const executable = join(workingDirectory, 'play');
+  const saves = { directory: 'saves/' + platform, format, portable };
+  const path = join(workingDirectory, saves.directory);
+  const slot = join(path, 'slot.sav');
+  await mkdir(path, { recursive: true });
+  await writeFile(executable, 'game');
+  await writeFile(slot, platform);
+  const release = { packageId: 'games.journey', releaseId, version: '1' };
+  const artifact = {
+    platform,
+    arch: 'x64',
+    size: 4,
+    sha256: 'a'.repeat(64),
+    url: 'https://example.org/play',
+    saves,
+  } as const;
+  const game = {
+    id,
+    kind: 'local',
+    name: 'Journey',
+    workingDirectory,
+    executable,
+    openSource: { ...release, artifact },
+  } as const;
+  const roots = [{ id: 'selected', path }];
+  const store = new Saves(home, async () => roots, 'local', undefined, { game, dataDir, activeGames: async () => [] });
+  const save = await store.create(roots, undefined);
+  const folder = await store.exportSnapshot(save.id, dataDir);
+  return { folder, store, roots, slot, nativeScope: nativeSaveScope({ ...release, saves }) };
+}
+
+test('private and offline native bundles keep the release and format across platform-specific folders', async () => {
+  const source = await nativeGame('linux');
+  const target = await nativeGame('win32');
+  const local = { profileId: randomUUID(), kind: 'local-save', worldId: null } as const;
+  const archive = await encodeCloudSave(source.folder, { ...local, nativeScope: source.nativeScope }, signal);
+  const bytes = await buffer(archive.content());
+  await expect(unpack(bytes, local)).rejects.toThrow('scope');
+  for (const mismatch of [
+    await nativeGame('win32', 'journey-2'),
+    await nativeGame('win32', 'journey-1', 'test'),
+    await nativeGame('linux', 'journey-1', 'stable', false),
+  ]) {
+    await expect(unpack(bytes, { ...local, nativeScope: mismatch.nativeScope })).rejects.toThrow('scope');
+    await expect(mismatch.store.importSnapshot(source.folder, 'local', async () => mismatch.roots)).rejects.toThrow(
+      'save format',
+    );
+    expect(await mismatch.store.list()).toHaveLength(1);
+  }
+  const { roots, slot, store } = target;
+  const downloaded = await unpack(bytes, { ...local, nativeScope: target.nativeScope });
+  const { folder } = await store.localCloudHistory();
+  const incoming = await store.importSnapshot(downloaded, 'local', async () => roots, {
+    revision: folder!.revision,
+    signal,
+    beforeCommit: async () => {},
+  });
+  expect(await readFile(slot, 'utf8')).toBe('win32');
+  async function restore(id: string) {
+    const preview = await store.preview(id, roots);
+    return store.restore(id, undefined, undefined, { review: preview.review!, allowedRoots: roots });
+  }
+  const first = await restore(incoming.id);
+  expect(await readFile(slot, 'utf8')).toBe('linux');
+  await writeFile(slot, 'another session');
+  const second = await restore(incoming.id);
+  expect(second.recoverySnapshotId).not.toBe(first.recoverySnapshotId);
+  const stale = await store.preview(second.recoverySnapshotId!, roots);
+  await writeFile(slot, 'latest session');
+  await expect(
+    store.restore(second.recoverySnapshotId!, undefined, undefined, { review: stale.review!, allowedRoots: roots }),
+  ).rejects.toThrow();
+  expect(await readFile(slot, 'utf8')).toBe('latest session');
+  await restore(second.recoverySnapshotId!);
+  expect(await readFile(slot, 'utf8')).toBe('another session');
 });
 
 test('explicitly selected native slots travel with their exact companions and still undergo content review', async () => {

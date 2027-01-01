@@ -1,7 +1,8 @@
 # Watch a game on the local network
 
 In a Games workspace, use **Settings → Remote play · Watch a game** on both computers.
-Leave Offline mode and keep Library visible. The computers must have similar clocks, support
+Leave Offline mode and keep Library visible. Finish any local recording in **Clips** first.
+Recording and remote viewing share a single window picker. Only one capture can be active. The computers must have similar clocks, support
 WebRTC and be able to connect directly on a trusted local network. No account grant is
 transferred. The guest receives a silent view. The game and its controls stay on the host.
 
@@ -15,8 +16,8 @@ transferred. The guest receives a silent view. The game and its controls stay on
    Send this reply to the host privately. The host checks who sent the reply, pastes it into
    **Guest reply** and chooses **Approve guest and start**.
 4. To end the connection, choose **Stop sharing** on the host or **Leave session** as a guest.
-   Closing the source, hiding Library, leaving Settings or losing the connection also ends
-   sharing. Start a new invitation to reconnect. The game continues independently.
+   You can focus the game with Library visible beside it. Restore the source window if video pauses.
+   Closing the source, hiding or minimizing Library, leaving Settings or losing the connection ends sharing. Start a new invitation to reconnect. The game continues independently.
 
 Invitations expire after two minutes. One guest can watch for up to ten minutes per session.
 Library requests video from one window only. It has no remote keyboard or mouse path. A

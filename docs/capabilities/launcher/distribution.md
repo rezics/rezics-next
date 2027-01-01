@@ -115,10 +115,17 @@ explicit choice per installation. **Pin this version** turns off suggestions. Br
 These choices never install an update. A page without compatible builds can still have a next page.
 The host exposes `installed-game-releases` and `set-game-update-channel` for the same decisions.
 
+Close the game and choose **Verify game files** to check every publisher file and the recovery copy
+against the installed build offline. The check skips saves and personal files. It requires a matching
+file index for ZIP builds and reports a missing or damaged ZIP separately. You can cancel even while
+checking a large file. The report groups missing, changed and blocked files and shows up to five
+examples. Move links or conflicting folders aside before checking again.
+
 Play checks the pinned executable before starting a process. A missing or damaged executable leads from Logs
-to Repair game. Repair verifies the local recovery copy before replacing the executable, so it works offline
-and after the release is withdrawn. If the copy is unusable, Launcher can fetch the exact still-published build
-with the same pinned size and SHA-256. The instance ID, save history, current saves and independent files
+to **Repair game**. Back up edits to publisher files before confirming repair. Repair verifies the local
+recovery copy before replacing publisher files, so it works offline and after the release is withdrawn
+when the recovery data is intact. If the copy is unusable, Launcher can fetch the exact still-published
+build with the same pinned size and SHA-256. The instance ID, save history, current saves and independent files
 remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
 repair commands.
 

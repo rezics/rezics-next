@@ -18,7 +18,7 @@ import type {
   ProfileReview,
   ProfileSelection,
 } from '../shared/profiles-cloud';
-import { nativeSaveScope } from './save-transfer';
+import { nativeSaveScope } from '@rezics/launcher-core';
 import { privateSaveKind } from '../shared/saves-cloud';
 import type { CloudContext } from './cloud-context';
 import { readBindings, writeBindings, type Binding } from './profile-bindings';
@@ -201,7 +201,10 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetche
           if (
             !expected ||
             !snapshots.some(
-              (item) => item.profileId === id && item.kind === expected && item.nativeScope === nativeSaveScope(game),
+              (item) =>
+                item.profileId === id &&
+                item.kind === expected &&
+                item.nativeScope === nativeSaveScope(game.openSource),
             )
           )
             throw new ReviewError('Choose an available backup for this game type and save format.');
