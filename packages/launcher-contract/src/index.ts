@@ -661,6 +661,7 @@ export interface LauncherApi
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
   exportFootprints(destination: string, replace?: boolean): Promise<void>;
   listInstances(): Promise<Instance[]>;
+  restoreInstallationRecord(instanceId: string, revision: string): Promise<Instance>;
   listArchivedInstances(): Promise<ArchivedInstance[]>;
   setLocalGameArchived(instanceId: string, archived: boolean): Promise<LocalGameArchiveChange>;
   importInstance(input: LocalInstanceInput): Promise<Instance>;

@@ -411,3 +411,37 @@ test('reclaims only controlled interrupted stages and hides a failed duplication
   expect(await contents(restarted.gamePath(original.id), world)).toBe('source game data');
   expect(((await restarted.find(original.id)) as MinecraftInstance).minecraft).toMatchObject(selection);
 });
+
+test('one broken installation stays recoverable without hiding later games or changing save data', async () => {
+  const { instances } = await fixture();
+  for (let i = 1; i <= 100; i++) {
+    await instances.write({
+      kind: 'minecraft',
+      id: 'game-' + i,
+      name: 'Game ' + i,
+      minecraft: { ...selection, prepared: false },
+    });
+  }
+  const folder = instances.directory('game-2');
+  await put(folder, 'game/saves/two/level.dat', 'preserve');
+  await put(folder, 'instance.json', '{');
+  const issues: import('@rezics/launcher-contract').InstallationIssue[] = [];
+  const games = await instances.activeRecords(issues);
+  expect(games.length).toBe(99);
+  expect(games.some((game) => game.id === 'game-99')).toBeTrue();
+  expect(issues.map(({ id }) => id)).toEqual(['game-2']);
+  const stale = issues[0]!.recovery!.revision;
+  await put(folder, 'instance.json', 'changed');
+  await expect(instances.restoreRecord('game-2', stale)).rejects.toThrow('Review');
+  issues.length = 0;
+  await instances.activeRecords(issues);
+  await instances.restoreRecord('game-2', issues[0]!.recovery!.revision);
+  expect((await instances.find('game-2')).name).toBe('Game 2');
+  expect(await contents(folder, 'game/saves/two/level.dat')).toBe('preserve');
+  expect(
+    await contents(
+      folder,
+      (await readdir(folder)).find((name) => name.startsWith('instance-damaged-'))!,
+    ),
+  ).toBe('changed');
+});

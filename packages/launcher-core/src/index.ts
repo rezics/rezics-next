@@ -1542,6 +1542,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
     }),
     workbench,
     listInstances: () => instances.list(),
+    restoreInstallationRecord: (id, revision) =>
+      locks.run(instanceLock(id), () => {
+        closed(id);
+        return instances.restoreRecord(id, revision);
+      }),
     async installationIdentity(id, minecraft, world) {
       const active = await instances.findActiveInstallation(id);
       if (!active || ((minecraft || world !== undefined) && active.kind !== 'minecraft')) return false;
