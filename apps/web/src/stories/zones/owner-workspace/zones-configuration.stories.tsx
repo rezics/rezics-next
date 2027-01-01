@@ -2,6 +2,11 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
+import { prepareEventPickers } from '../../../kernel/fake/zone-candidates/events/pickers';
+import { mathematicsExample } from '../../../kernel/fake/zone-candidates/events/mathematics';
+import { indexExample } from '../../../kernel/fake/zone-candidates/events/index-series';
+import type { Example } from '../../../kernel/fake/zone-candidates/events/catalogue';
 import { zoneEditorFixture } from './zone-editor-fixture';
 import { ZoneEditorSession } from '../../../features/zones/editor/model';
 import { EditorLoading, ZoneConfigurationEditor } from '../../../features/zones/editor/view';
@@ -15,7 +20,12 @@ const meta = {
   id: 'pages-community-zone-configuration',
   parameters: {
     layout: 'fullscreen',
-    docs: { description: { component: 'Contract-shaped fake API outcomes. Native and visual review remain pending.' } },
+    docs: {
+      description: {
+        component:
+          'Edit a local Zone, save it for this visit and preview the resulting page. Storybook uses API fixtures and does not publish changes.',
+      },
+    },
   },
 } satisfies Meta;
 export default meta;
@@ -37,9 +47,9 @@ type Mode =
   | 'unknown'
   | 'stale-target';
 
-function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
+function EditorStory({ mode = 'ready', example }: { mode?: Mode; example?: Example }) {
   const [session] = useState(() => {
-    const fixture = zoneEditorFixture('private', mode === 'timeline');
+    const fixture = zoneEditorFixture('private', example ?? mode === 'timeline', getLocale());
     if (mode === 'missing' || mode === 'denied') {
       fixture.initial.resource = {
         kind: 'failure',
@@ -131,7 +141,34 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
 
 export const Configuration: Story = { render: () => <EditorStory /> };
 
+function editTimeline(example: Example): Story {
+  return {
+    parameters: { admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'] },
+    beforeEach: prepareEventPickers,
+    render: () => <EditorStory example={example} />,
+    play: async ({ canvasElement }) => {
+      const view = within(canvasElement);
+      const picker = await view.findByRole('combobox', { name: m.zone_editor_page() });
+      const routes = ['', ...example.timelines.map((page) => page.route)].sort();
+      await chooseSelectValue(picker, String(routes.indexOf('timeline')));
+      const source = await view.findByRole('combobox', { name: m.zone_event_source() });
+      source.closest('fieldset')?.scrollIntoView({ block: 'start' });
+    },
+  };
+}
+
+export const MathematicsTimeline: Story = {
+  name: 'Edit history of mathematics',
+  ...editTimeline(mathematicsExample),
+};
+
+export const StoryTimeline: Story = {
+  name: 'Edit A Certain Magical Index',
+  ...editTimeline(indexExample),
+};
+
 export const EventTimeline: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Add a Collection timeline to a new page',
   render: () => <EditorStory mode="timeline" />,
   play: async ({ canvasElement }) => {

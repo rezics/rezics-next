@@ -96,6 +96,35 @@ index to the same Subject. Her Messenger tag also leads to the pilot Sora Nagi a
 The work, character and term keep their own labels, descriptions, citations and relationships. Only
 the community's introductions, article and choice of lists live in the Zone.
 
+## Build a history or a story timeline
+
+Use the [timeline settings](configuration.md#add-an-event-timeline) in the Zone editor or
+supply the same configuration with [eventTimelineZoneConfiguration](../../../apps/web/src/kernel/fixtures/configured-zones/event-timelines.ts).
+The [two examples](../../../apps/web/src/kernel/fake/zone-candidates/events/configuration.ts)
+supply a static introduction and two addressable pages per Zone.
+
+| Example | Reader | Owner |
+| --- | --- | --- |
+| History of mathematics | `zones-discovery-mathematics--home` and `zones-discovery-mathematics--fermat` | `pages-community-zone-configuration--mathematics-timeline` |
+| A Certain Magical Index | `zones-encyclopedia-index--home`, `zones-encyclopedia-index--episode-nineteen` and `zones-encyclopedia-index--publication` | `pages-community-zone-configuration--story-timeline` |
+
+The [mathematics index](../../../apps/web/src/kernel/fake/zone-candidates/events/mathematics.ts)
+collects Events with the Mathematics topic. Its second page restricts the same topic to a
+mounted Collection and requires the local **Problem studied** predicate.
+Try adding this approved relation on the automatic page in the editor, choose
+Fermat’s Last Theorem, save and preview. Removing that relation leaves the broader topic intact.
+The [story index](../../../apps/web/src/kernel/fake/zone-candidates/events/index-series.ts)
+uses one season as the Work. Its separate calendar page selects the novel series through
+the related Work. Dates in the story never supply publication dates.
+
+To adapt an example, replace every page, Subject, Context and Collection ID. Publish dated
+facts on the Event Subjects with citations. The [example creation drafts](../../../apps/web/src/kernel/fake/zone-candidates/events/identity.ts)
+show how to encode precision, a span, a participant's role and story qualifiers. Keep local
+terms in their Context and use the existing editorial workflow to approve them.
+Mount the Collection in the private configuration operation. Its ID stays out of public blocks.
+The release, selected assertions, source access and projection determine which rows a reader gets.
+Storybook uses a finite bilingual fixture and retains editor changes for that visit only.
+
 ## Check the result
 
 First check the saved private site as its owner. Check a second reader with and without

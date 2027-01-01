@@ -183,6 +183,13 @@ A return to the Zone requires a separately verified origin. Neither direct link 
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
+| apps/web/src/routes/zones/$id_.$.tsx | Filter BCE dates and inspect a source | member or guest | apps/web/src/stories/zones/discovery/mathematics.stories.tsx#Home |
+| apps/web/src/routes/zones/$id_.$.tsx | Follow a curated history of a proof | member or guest | apps/web/src/stories/zones/discovery/mathematics.stories.tsx#Fermat |
+| apps/web/src/routes/zones/$id_.$.tsx | Start at the first episode | member or guest | apps/web/src/stories/zones/encyclopedia/a-certain-magical-index.stories.tsx#Home |
+| apps/web/src/routes/zones/$id_.$.tsx | Compare reveal order and story order through episode 19 | member or guest | apps/web/src/stories/zones/encyclopedia/a-certain-magical-index.stories.tsx#EpisodeNineteen |
+| apps/web/src/routes/zones/$id_.$.tsx | Follow the publication dates of the novels | member or guest | apps/web/src/stories/zones/encyclopedia/a-certain-magical-index.stories.tsx#Publication |
+| apps/web/src/routes/my/zones/$id/edit.tsx | Edit a topic scope or a curated page and preview the saved result | signed in | apps/web/src/stories/zones/owner-workspace/zones-configuration.stories.tsx#MathematicsTimeline |
+| apps/web/src/routes/my/zones/$id/edit.tsx | Choose a story Work, unit and limit | signed in | apps/web/src/stories/zones/owner-workspace/zones-configuration.stories.tsx#StoryTimeline |
 | apps/web/src/routes/zones/$id_.$.tsx | open the configured guide | signed in | apps/web/src/stories/zones/reader/zone.stories.tsx#Subject |
 | apps/web/src/routes/zones/$id_.$.tsx | open an unknown configured path | anonymous | apps/web/src/stories/zones/reader/zone.stories.tsx#Preparing |
 | apps/web/src/routes/zones/$id_.$.tsx | read unavailable on a configured subpage (503) | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#GuideUnavailable |
