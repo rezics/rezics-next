@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Catalog } from '../src/catalog.ts';
 import { Instances } from '../src/instances.ts';
@@ -10,6 +10,47 @@ import { fixtureDirectories } from './fixtures/directories.ts';
 
 const directories = fixtureDirectories('native-game-zip-');
 afterEach(directories.cleanup);
+
+test('restart during extraction and again before publication recovers both verified files', async () => {
+  const root = await directories.create();
+  const content = join(root, 'content');
+  await mkdir(content);
+  await writeFile(join(content, 'play'), 'game');
+  const archive = join(root, 'build.zip');
+  const url = 'https://games.example.invalid/build.zip';
+  const artifact = await packGame(content, archive, 'linux', 'x64', url, url + '.index');
+  const install = { packageId: 'studio.light', releaseId: 'one', version: '1', artifact };
+  const offer = {
+    package: { id: install.packageId, kind: 'native-game' as const, publisher: 'Studio', title: 'Light', summary: '' },
+    release: {
+      id: install.releaseId,
+      packageId: install.packageId,
+      version: install.version,
+      compatibility: { kind: 'native-game' as const },
+      provenance: { repository: 'https://github.com/studio/light', commit: '1'.repeat(40), license: 'MIT' as const },
+      artifacts: [artifact],
+      requires: [] as [],
+    },
+    artifact,
+  };
+  let requests = 0;
+  const fetcher = (async (input) => {
+    requests++;
+    return new Response(await readFile(archive + (String(input) === url ? '' : '.index')));
+  }) as typeof fetch;
+  const reopen = () => new Instances(join(root, 'profile')).gameDownloads;
+  for (const archiveInStage of [false, true]) {
+    const downloads = reopen();
+    const stage = await downloads.createStage(install);
+    await downloads.transfer(offer, fetcher, async (file) => {
+      await rename(file + '.index', join(stage, 'verified-game.index'));
+      if (archiveInStage) await rename(file, join(stage, 'verified-game'));
+    });
+    const paused = await reopen().list();
+    expect(paused.items).toMatchObject([{ bytes: artifact.size, indexBytes: artifact.payload!.size }]);
+    expect(requests).toBe(2);
+  }
+});
 
 test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch))(
   'a resized asset keeps later blocks reusable, repairs from a pinned ZIP and never replaces saves',

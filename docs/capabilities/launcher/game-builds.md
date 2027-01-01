@@ -86,7 +86,9 @@ stage while copying verified files back. Review the space for both copies, inclu
 the original game volume when you moved the installation to another drive.
 
 Pause or reopen the [download](tasks.md#resume-a-game-download) to reuse its retained
-prefix. If the complete archive fails verification, Library compares ranges with
+prefix. An interrupted installation recovers both the ZIP and its index from staging.
+Publishing the installation consumes both files together.
+If the complete archive fails verification, Library compares ranges with
 the pinned index, requests adjacent damaged ranges together, and repeats the full
 digest check. It can fall back to a full download when range recovery fails.
 The old installation remains independent. Repair can work offline from the

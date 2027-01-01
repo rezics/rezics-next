@@ -114,11 +114,16 @@ export class GameDownloads {
     // A crash between moving the verified file here and publishing the directory
     // must leave the complete download available for another review.
     const verified = join(path, verifiedGameFile);
+    const partial = this.file(basename(path));
     if (await partialInfo(verified)) {
-      const partial = this.file(basename(path));
       await instanceFolder(this.directory, true);
       if (!(await fileInfo(partial))) await rename(verified, partial);
     }
+    // The index enters the stage before extraction. An interrupted install can
+    // leave its archive on either side of the move, including during recovery.
+    const index = join(path, gameIndex);
+    if ((await partialInfo(partial)) && (await partialInfo(index)) && !(await fileInfo(partial + '.index')))
+      await rename(index, partial + '.index');
     await reclaimLocalTree(path);
   }
 

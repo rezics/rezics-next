@@ -357,11 +357,9 @@ export class OpenSourceGames {
             reportPackageInstall(control, { phase: 'staging' });
             if (artifact.payload) {
               const home = dirname(dirname(file));
-              await copyFile(
-                verified + '.index',
-                join(home, gameIndex),
-                constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
-              );
+              // Publish both files with the directory. A crash after the move
+              // cannot leave a second index listed as a paused download.
+              await rename(verified + '.index', join(home, gameIndex));
               await stageGameArchive(verified, home, artifact, signal, previous?.transfer ? undefined : previous);
             } else await this.stageExecutable(verified, file, artifact, signal);
             return publish(verified);
