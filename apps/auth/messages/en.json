@@ -28,7 +28,7 @@
   "auth_account_delete_prerequisites_description": "Finish these requirements before deletion. This list does not show whether you can delete the account.",
   "auth_account_delete_prerequisites_heading": "Before you can delete this account",
   "auth_account_delete_privacy_contact": "To get a copy of your data, before or after deletion, contact {contact}.",
-  "auth_account_delete_recovery_description": "The earlier deletion request may have completed. Refreshing checks the review again and does not send a deletion. If the review allows it, confirm the same request again by typing the phrase.",
+  "auth_account_delete_recovery_description": "Checking the current requirements won’t send another deletion request. To repeat the same request, you must type the confirmation phrase again.",
   "auth_account_delete_recovery_precision": "After you return, only a saved hint that it was submitted is available. This page cannot tell how far the deletion went.",
   "auth_account_delete_recovery_refresh": "Refresh deletion review",
   "auth_account_delete_recovery_refreshing": "Refreshing the deletion review…",

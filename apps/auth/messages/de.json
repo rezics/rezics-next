@@ -28,7 +28,7 @@
   "auth_account_delete_prerequisites_description": "Erledige diese Anforderungen vor der Löschung. Diese Liste zeigt nicht, ob du das Konto löschen kannst.",
   "auth_account_delete_prerequisites_heading": "Vor der Kontolöschung",
   "auth_account_delete_privacy_contact": "Für eine Kopie deiner Daten, vor oder nach der Löschung, wende dich an {contact}.",
-  "auth_account_delete_recovery_description": "Die frühere Löschanfrage könnte bereits abgeschlossen sein. Beim Aktualisieren wird die Prüfung erneut ausgeführt; es wird keine Löschung gesendet. Wenn die Prüfung es erlaubt, bestätige dieselbe Anfrage erneut, indem du den Bestätigungstext eingibst.",
+  "auth_account_delete_recovery_description": "Die Prüfung der aktuellen Voraussetzungen sendet keinen weiteren Löschantrag. Für denselben Antrag musst du den Bestätigungstext erneut eingeben.",
   "auth_account_delete_recovery_precision": "Nach der Rückkehr ist nur ein gespeicherter Hinweis verfügbar, dass die Anfrage übermittelt wurde. Diese Seite kann nicht feststellen, wie weit die Löschung fortgeschritten ist.",
   "auth_account_delete_recovery_refresh": "Prüfung zur Kontolöschung aktualisieren",
   "auth_account_delete_recovery_refreshing": "Die Löschprüfung wird aktualisiert…",
