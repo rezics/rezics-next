@@ -450,11 +450,7 @@ export function OwnVotesWorkspace({
     });
   }
 
-  function removeAfterAcknowledgement(
-    active: OwnVoteIntent,
-    beforeRemoval?: Element | null,
-    message?: OwnVoteFeedback,
-  ) {
+  function removeAfterObservation(active: OwnVoteIntent, beforeRemoval?: Element | null, message?: OwnVoteFeedback) {
     const document = workspace.current?.ownerDocument;
     const focused = document?.activeElement;
     // The row and its controls are about to disappear. Leave a different live focus alone.
@@ -497,7 +493,7 @@ export function OwnVotesWorkspace({
             readback.units === active.body.units &&
             readback.audience === active.body.audience;
           if (audience && readback.audience !== audience) {
-            removeAfterAcknowledgement(
+            removeAfterObservation(
               active,
               beforeRemoval,
               matchesChange
@@ -526,14 +522,14 @@ export function OwnVotesWorkspace({
           return;
         }
         if (readback.kind === 'missing' || (readback.kind === 'cleared' && active.method === 'DELETE')) {
-          removeAfterAcknowledgement(active, beforeRemoval);
+          removeAfterObservation(active, beforeRemoval);
           return;
         }
         setFeedback({ kind: 'readback-unavailable' });
         return;
       }
       if (result.kind === 'conflict' && !unresolved) {
-        // Keep the exact pair for observation. A new clear requires a fresh decision.
+        // Observe only the exact pair. Saving this draft or clearing the newer answer requires a new decision.
         setFeedback({ kind: 'conflict' });
         return;
       }
@@ -594,8 +590,13 @@ export function OwnVotesWorkspace({
       if (result.kind === 'current' && matchesVoteObservation(activeEntry, result)) {
         // Retain the unresolved intent until its replay settles, even if the current row moved to another tab.
         if (audience && result.audience !== audience) {
+          if (conflict && active.method === 'PUT') {
+            // Keep the unsaved edit visible until dismissed. Do not retarget it across audience tabs.
+            setFeedback({ kind: 'conflict', departed: { units: result.units, audience: result.audience } });
+            return;
+          }
           if (!unresolved) {
-            removeAfterAcknowledgement(active, beforeRemoval, {
+            removeAfterObservation(active, beforeRemoval, {
               kind: 'review-current',
               refused: conflict,
               value: voteDisplayScale(activeEntry.question).value(result.units),
@@ -617,8 +618,9 @@ export function OwnVotesWorkspace({
       }
       if (result.kind === 'missing' || result.kind === 'cleared') {
         if (unresolved) setFeedback({ ...feedback, reading: { kind: 'ready', units: null } });
+        else if (conflict && active.method === 'PUT') setFeedback({ kind: 'conflict', departed: null });
         else
-          removeAfterAcknowledgement(
+          removeAfterObservation(
             active,
             beforeRemoval,
             conflict ? { kind: 'review-missing', refused: true } : undefined,
@@ -633,9 +635,13 @@ export function OwnVotesWorkspace({
     }
   }
 
-  useVisibleRead(intent, feedback?.kind === 'conflict' && !feedback.failed && !busy ? 75 : null, () => {
-    if (intent && intentRef.current === intent) void reviewOriginal();
-  });
+  useVisibleRead(
+    intent,
+    feedback?.kind === 'conflict' && feedback.departed === undefined && !feedback.failed && !busy ? 75 : null,
+    () => {
+      if (intent && intentRef.current === intent) void reviewOriginal();
+    },
+  );
 
   const removalMessage =
     !selectedPair && feedback?.kind === 'saved'
@@ -833,6 +839,25 @@ export function OwnVotesWorkspace({
                     onDraft={setDraft}
                     onSave={() => startIntent('PUT', draftUnits)}
                     onCancel={() => {
+                      if (
+                        feedback?.kind === 'conflict' &&
+                        feedback.departed !== undefined &&
+                        intent?.method === 'PUT'
+                      ) {
+                        if (selectedCurrent())
+                          removeAfterObservation(
+                            intent,
+                            selectedFocus(),
+                            feedback.departed
+                              ? {
+                                  kind: 'review-current',
+                                  refused: true,
+                                  value: voteDisplayScale(activeEntry.question).value(feedback.departed.units),
+                                }
+                              : { kind: 'review-missing', refused: true },
+                          );
+                        return;
+                      }
                       setEditing(false);
                       setDraft('');
                       if (feedback?.kind !== 'saved') setFeedback(null);

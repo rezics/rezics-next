@@ -118,6 +118,12 @@ score and audience from the original command, or the clear request. Put checking
 A separate observation has its own value and audience. Keep the original retry available even when the
 observed score matches. Acknowledged writes with unavailable readback offer only a new check.
 
+Both an edit and a clear can conflict with a newer answer. Check the selected work and question
+once, retain the draft score and audience, and require another deliberate command against the current
+revision. If the answer disappeared or left the selected audience, show that outcome alongside the draft
+until the reader dismisses the edit or chooses to leave. A refused retry of an earlier uncertain request
+cannot confirm the original outcome.
+
 Inspect describes the exact work, question and current value to assistive technology. Editing focuses the
 score field. The standard answer uses 0–10 and half-point steps in the list, editor, verification and clear confirmation.
 Convert it back to stored units only for comparison, validation and submission. Custom questions retain the exact minimum, maximum and step. Enter submits a valid

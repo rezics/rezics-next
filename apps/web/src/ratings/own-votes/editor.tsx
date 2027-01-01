@@ -30,7 +30,7 @@ export type OwnVoteFeedback =
   | { kind: 'cleared' | 'rejected' | 'readback-unavailable' }
   | { kind: 'review-missing'; refused?: boolean }
   | { kind: 'review-current'; value: number; refused?: boolean }
-  | { kind: 'conflict'; failed?: boolean }
+  | { kind: 'conflict'; failed?: boolean; departed?: Answer | null }
   | { kind: 'uncertain'; body: OwnVoteIntent['body']; reading: RatingAnswerRecovery };
 
 export function OwnVoteEditor({
@@ -185,7 +185,30 @@ export function OwnVoteEditor({
           <p ref={check} tabIndex={-1} role="status">
             {m.rating_conflict_notice()}
           </p>
-          {feedback.failed ? (
+          {editing && (
+            <p className="text-sm font-medium tabular-nums">
+              {m.library_my_ratings_unsaved()} · {draft} · {audienceLabel(audience)}
+            </p>
+          )}
+          {feedback.departed !== undefined ? (
+            <>
+              <p>
+                {feedback.departed ? (
+                  <>
+                    {m.library_my_ratings_review_current({
+                      value: new Intl.NumberFormat(locale).format(scale.value(feedback.departed.units)),
+                    })}{' '}
+                    · {audienceLabel(feedback.departed.audience)}
+                  </>
+                ) : (
+                  m.library_my_ratings_review_missing()
+                )}
+              </p>
+              <Button type="button" className="ui-control" variant="outline" onClick={onCancel}>
+                {m.library_my_ratings_cancel()}
+              </Button>
+            </>
+          ) : feedback.failed ? (
             <>
               <p role="alert">{m.subject_rating_control_unavailable()}</p>
               <Button type="button" className="ui-control" disabled={busy} onClick={onReview}>

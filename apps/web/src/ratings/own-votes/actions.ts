@@ -165,7 +165,7 @@ async function currentCommand(intent: OwnVoteIntent): Promise<OwnVoteCommandResu
       intent.method === 'PUT'
         ? await vote.put(intent.body, { headers })
         : await vote.delete(undefined, { headers, query: intent.query });
-    if (intent.method === 'DELETE' && response.status === 409) return { kind: 'conflict' };
+    if (response.status === 409) return { kind: 'conflict' };
     const outcome = commandOutcome(response.status, response.error);
     if (outcome !== 'acknowledged') return { kind: outcome };
     const readback = await readOriginalOwnVote(
