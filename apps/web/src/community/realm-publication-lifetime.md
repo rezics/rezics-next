@@ -34,11 +34,16 @@ With no current head, only Publish here is eligible. A published work offers wit
 Historical heads lead with publication and keep remaining admitted commands under Other decisions. The Book
 editor fixes the work, offers just publication or withdrawal, and links to the Realm shelf after confirmation.
 
-**Find shelves in this partition** reads one [same-home inventory page](../../../../services/kernel/src/community/docs/book-placements.md#book-editor-same-home-placement-inventory).
-Use **Next page of shelves** even on an empty page. The last examined Realm may be concealed.
-Retry a failed page from the same private position or start again after expiry. Keep one page per
-Book, reader, credential and editor revision. Choosing a shelf always prepares that exact destination
-again. Known Realm IDs and addresses remain available independently of this list.
+The visible signed-in Book editor reads its [same-home inventory](../../../../services/kernel/src/community/docs/book-placements.md#book-editor-same-home-placement-inventory)
+on entry and after a confirmed placement change. Up to three automatic successors can pass concealed
+Realms. A prepared page always stops at a visible shelf. **Next page of shelves** remains for more results
+and the bounded fallback. Each turn permits up to eight checks of the same-home `state: preparing`
+response, with one-, two-, four- then eight-second intervals and any longer native delay. The
+`allRealms` field only describes coverage. The reader may stop and resume checking. Hidden or offline
+visits suspend follow-up reads. A change in Book, reader, credential or editor revision cancels the read.
+A pending decision pauses the list. Expired positions restart deliberately, and an unavailable page
+retries from its private cursor. Choosing a shelf prepares only that destination. A returned list never
+changes a typed address, chooses a Realm or submits a placement decision.
 
 ## Installed caller
 

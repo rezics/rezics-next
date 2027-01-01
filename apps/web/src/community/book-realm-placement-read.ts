@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { problemCode } from '../kernel/problem-code';
 
 const common = { scope: v.literal('same-home'), allRealms: v.literal('preparing') };
@@ -16,7 +17,7 @@ const responseSchema = v.variant('state', [
 type BookRealmHome = v.InferOutput<typeof responseSchema>;
 
 export type BookRealmHomeRead =
-  | { kind: 'read'; reader: string; value: BookRealmHome }
+  | { kind: 'read'; reader: string; value: BookRealmHome; retryAt?: number }
   | { kind: 'denied' | 'unavailable' | 'stale' };
 
 export async function readBookRealmHome(
@@ -54,7 +55,11 @@ export async function readBookRealmHome(
       const ids = parsed.output.items.map(({ realmId }) => realmId.toLowerCase());
       if (new Set(ids).size !== ids.length || parsed.output.next === cursor) return { kind: 'unavailable' };
     }
-    return { kind: 'read', reader, value: parsed.output };
+    const retryAt =
+      parsed.output.state === 'preparing'
+        ? parseRetryAfterDeadline(response.headers.get('retry-after'), Date.now())
+        : undefined;
+    return { kind: 'read', reader, value: parsed.output, ...(retryAt === undefined ? {} : { retryAt }) };
   } catch {
     return { kind: 'unavailable' };
   }
