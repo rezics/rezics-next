@@ -82,11 +82,13 @@ export function ErasureProgressView({
   reload,
   returnTo,
   sessionRecovery = false,
+  following = false,
 }: {
   page: Page;
   reload?: (() => void) | undefined;
   returnTo?: string | undefined;
   sessionRecovery?: boolean;
+  following?: boolean;
 }) {
   // An instance owns its targets even when another view shows the same account.
   // IDs describe UI relationships only; they never supply account authority.
@@ -106,6 +108,7 @@ export function ErasureProgressView({
           {page.status === 'ready' && (
             <AccountReference label={m.erasure_account()} id={page.value.accountId} otherId={page.viewerId} />
           )}
+          {following && <p className="text-sm text-muted-foreground">{m.erasure_following()}</p>}
           {page.status !== 'signed-out' && reload && (
             <Button
               className="ui-control scroll-mt-24"

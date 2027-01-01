@@ -6330,6 +6330,7 @@
   "erasure_completed_at": "La eliminación habitual de datos terminó",
   "erasure_denied": "Actualmente no tienes permiso para ver el progreso de eliminación de esta cuenta. Esto no indica si se han terminado de eliminar los datos.",
   "erasure_details": "Detalles técnicos del estado",
+  "erasure_following": "Se buscan cambios mientras esta página está abierta.",
   "erasure_frontier_no": "No se informa de que siga pendiente ninguna tarea iniciada antes de la eliminación.",
   "erasure_frontier_yes": "Algunas tareas de los servicios iniciadas antes de la eliminación aún deben terminar o confirmarse.",
   "erasure_late_no": "No se informa de elementos encontrados después de la eliminación que estén pendientes de eliminar.",

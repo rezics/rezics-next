@@ -6330,6 +6330,7 @@
   "erasure_completed_at": "例行資料移除已完成",
   "erasure_denied": "你目前沒有權限查看此帳號的刪除進度。這無法說明資料移除是否已完成。",
   "erasure_details": "技術狀態詳情",
+  "erasure_following": "此頁面開啟期間會自動檢查進度。",
   "erasure_frontier_no": "在刪除前開始的工作，都沒有被回報為仍待處理。",
   "erasure_frontier_yes": "部分在刪除前開始的服務工作仍需完成，或確認其完成情況。",
   "erasure_late_no": "在刪除後發現的項目，都沒有被回報為待移除。",

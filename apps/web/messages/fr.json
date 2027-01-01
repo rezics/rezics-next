@@ -6330,6 +6330,7 @@
   "erasure_completed_at": "Fin de la suppression courante des données",
   "erasure_denied": "Vous n’avez actuellement pas l’autorisation de suivre la suppression de ce compte. Cela ne permet pas de savoir si les données ont fini d’être supprimées.",
   "erasure_details": "Détails techniques du statut",
+  "erasure_following": "Le suivi se met à jour tant que cette page reste ouverte.",
   "erasure_frontier_no": "Aucun travail commencé avant la suppression n’est signalé comme encore en attente.",
   "erasure_frontier_yes": "Certaines tâches des services commencées avant la suppression doivent encore se terminer ou être confirmées.",
   "erasure_late_no": "Aucun élément découvert après la suppression n’est signalé comme en attente de suppression.",

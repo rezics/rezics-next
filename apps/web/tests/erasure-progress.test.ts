@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
@@ -324,6 +325,7 @@ test('Default erasure page recovers an unavailable session through explicit read
     act(async () => {
       await Bun.sleep(5);
     });
+  const follow = controlledReadTimers(4_000);
   const button = () => host.querySelector('button')!;
   try {
     await router.load();
@@ -395,11 +397,11 @@ test('Default erasure page recovers an unavailable session through explicit read
     await closeResourceDetails(panel);
     expect(host.textContent).toContain(m.erasure_participant_auth());
 
-    await act(async () => {
-      button().click();
-    });
+    expect(host.textContent).toContain(m.erasure_following());
+    expect(host.textContent).not.toContain(m.erasure_reload());
+    await follow.fireNext();
     expect(nativeCalls).toHaveLength(2);
-    concealed();
+    expect(host.textContent).toContain(m.erasure_pending());
     const changed = deferred<Identity>();
     nativeSession = () => changed.promise;
     let changing!: Promise<unknown>;
@@ -456,6 +458,7 @@ test('Default erasure page recovers an unavailable session through explicit read
     expect(sessionQuery.retry).toBe(false);
     expect(sessionQuery.staleTime).toBe(Infinity);
   } finally {
+    follow.restore();
     await dispose();
   }
 });

@@ -3,7 +3,7 @@
 `/platform/accounts/$accountId/erasure` selects a known immutable ID, without a directory, public profile lookup
 or deletion command. The signed-in session binds each server function to the current viewer. The real transport
 uses only configured `KERNEL_ORIGIN`, never the development fake client. Each read is private, no-store and sends
-one authenticated `GET /v1/accounts/{accountId}/erasureStatus`, with no body. An explicit reload repeats current
+one authenticated `GET /v1/accounts/{accountId}/erasureStatus`, with no body. Every follow-up repeats current
 native authorization. Native Access owns exact direct-Global `account:read_erasure`, `gate:account_erasure` and the
 full scope/principal/assignment/floor/denial formula. This consumer adds no scope, grant or alternate authority.
 
@@ -20,12 +20,17 @@ Only a current observation supplies a target reference. Give it the same expand 
 account lookup, and keep the exact ID in the progress details. Lead with the reported state,
 then both timestamps and the remaining work and retention observations. Keep unknown participant codes
 visible beside their fallback label so distinct services remain distinguishable.
-Put one explicit refresh beside the account reference above the result. Show the deletion and routine
-cleanup times before the participant list so a long list cannot push the distinction out of reach.
-Refreshing requests a fresh observation. Expanding the ID and reading details stay local.
+Show the deletion and routine cleanup times before the participant list. Expanding the ID and
+reading details stay local.
 
-The view drops its old observation before every read, on failures and on viewer/session changes. Generation
-fencing ignores late responses. It has no background polling, local persistence, mutation or account analytics.
+On pending removal, read again after 4, 8, 15, 30 and 60 seconds of visible online time. Count each
+interval from the previous answer. The same authorized pending view stays readable during these checks.
+Stop on a failure, refusal, missing record, sign-out, retention or completion. After the last pending
+check, on retention or after a failed read, offer another bounded check beside the account reference.
+A completed observation needs no refresh. Explicit retries clear previous data before dispatch.
+
+Clear private data on failed checks and on viewer or session changes. Generation fencing ignores late
+responses. No background polling, local persistence, mutation or account analytics.
 Stories are explicitly illustrative consumer states, not recordings or native participant proof. Native source
 installation, original whole erasure closure, external/backup erasure and later Web visual review remain separate.
 
