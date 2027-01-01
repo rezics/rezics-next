@@ -24,6 +24,7 @@ import {
   realmReadingScheduleHeading,
 } from './realm-reading-return';
 import { ReadingAgendaPreview } from './reading-schedule-copy-preview';
+import { useRealmEditorCheck, RealmEditorComparison } from './realm-management/editor-recovery';
 import { RepeatMeetings } from './reading-schedule-repeat';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
@@ -418,12 +419,13 @@ function meetingDraft({
 const feedback = {
   saved: m.realm_reading_schedule_saved,
   invalid: m.realm_reading_schedule_invalid,
-  conflict: m.realm_reading_schedule_conflict,
+  conflict: m.realm_appearance_conflict,
   denied: m.realm_reading_schedule_denied,
   unavailable: m.realm_reading_schedule_unknown,
 } satisfies Record<ReadingScheduleSave, () => string>;
 
 type ScheduleEditorProps = {
+  active: boolean;
   application: CommunityVisitApplication;
   realmId: string;
   head: string;
@@ -436,7 +438,14 @@ export function ReadingScheduleEditor(props: ScheduleEditorProps) {
   return <ScheduleForm key={JSON.stringify(owner)} {...props} />;
 }
 
-function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorProps) {
+function ScheduleForm({
+  active,
+  application,
+  realmId,
+  head: initialHead,
+  schedule: initialSchedule,
+}: ScheduleEditorProps) {
+  const [{ head, schedule }, setBase] = useState({ head: initialHead, schedule: initialSchedule });
   const heading = useId();
   const lifetime = useRealmPageLifetime();
   const router = useRouter();
@@ -504,7 +513,12 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     };
   }, []);
 
-  const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
+  const current = () => mounted.current && (lifetime?.current() ?? true);
+  const recovery = useRealmEditorCheck('schedule', realmId, subject, active, current);
+  const observed = recovery.observation;
+  const latest = observed?.kind === 'schedule' ? observed : undefined;
+  const denied = result === 'denied' || observed?.kind === 'denied';
+  const locked = busy || result === 'conflict' || result === 'saved' || denied || result === 'unavailable';
   const ready = draft.every(
     (row) =>
       row.date &&
@@ -512,7 +526,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
       validReadingAssignment(row.reading) &&
       linkFields.every((field) => !row[field].trim() || row.references[field]),
   );
-  const changed =
+  const differs = (schedule: ReadingScheduleEntry[]) =>
     draft.length !== schedule.length ||
     draft.some((row, index) => {
       const original = schedule[index] && meetingDraft(schedule[index]);
@@ -525,9 +539,10 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         linkFields.some((field) => row[field] !== original[field])
       );
     });
+  const changed = differs(schedule);
   useAuthoringDeparture(
-    changed && result !== 'saved' && result !== 'denied',
-    busy || result === 'unavailable',
+    changed && result !== 'saved' && !denied,
+    !denied && (busy || result === 'unavailable'),
     JSON.stringify([realmId, head, subject]),
     undefined,
     () => {
@@ -546,8 +561,6 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     setRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
     setResult(null);
   }
-
-  const current = () => mounted.current && (lifetime?.current() ?? true);
 
   const editable = () => current() && !locked && !writing.current && !pending.current && !refreshing.current;
 
@@ -638,7 +651,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (writing.current || refreshing.current || !current() || !csrfToken || !subject) return;
+    if (!active || denied || writing.current || refreshing.current || !current() || !csrfToken || !subject) return;
     let command = pending.current;
     if (!command) {
       if (locked || !ready || !changed) return;
@@ -657,6 +670,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
       };
       pending.current = command;
     }
+    recovery.reset();
     setNotice('');
     writing.current = true;
     setBusy(true);
@@ -678,11 +692,26 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     setBusy(false);
     setResult(outcome);
     if (outcome === 'saved') void refresh();
+    if (outcome === 'conflict' || outcome === 'unavailable') recovery.check();
   }
+
+  function resolve(keep: boolean) {
+    if (!latest || !active || !current() || pending.current || writing.current || result !== 'conflict') return;
+    setBase({ head: latest.head, schedule: latest.schedule });
+    if (!keep) {
+      setRows(latest.schedule.map(meetingDraft));
+      setRemoved([]);
+    }
+    setResult(null);
+    recovery.reset();
+    document.getElementById(heading)?.focus();
+  }
+
+  if (denied) return <p role="alert">{m.access_denied()}</p>;
 
   return (
     <form aria-labelledby={heading} className="min-w-0 space-y-4" onSubmit={save}>
-      <h2 id={heading} className="font-semibold">
+      <h2 id={heading} tabIndex={-1} className="font-semibold">
         {m.realm_reading_schedule_edit()}
       </h2>
       <p role="status" aria-atomic="true" className="sr-only">
@@ -860,35 +889,61 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        {result === 'conflict' || result === 'saved' ? (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={readback === 'loading'}
-            onClick={() => void refresh()}
-          >
-            {result === 'conflict' ? m.rm_calendar_discard_reload() : m.realm_reading_schedule_reload()}
+        <RealmEditorComparison
+          state={observed}
+          check={recovery.check}
+          matches={!!latest && !differs(latest.schedule)}
+          resolve={result === 'conflict' ? resolve : undefined}
+        >
+          {latest && (
+            <ol className="space-y-2">
+              {latest.schedule.length === 0 && <li>{m.realm_reading_schedule_meeting()} · 0</li>}
+              {latest.schedule.map(meetingDraft).map(({ id, date, edition, reading, ...links }) => (
+                <li key={id}>
+                  <time dateTime={date}>{format.format(new Date(date + 'T12:00:00Z'))}</time> ·{' '}
+                  <bdi>{edition?.title ?? m.realm_reading_schedule_edition_unavailable()}</bdi>
+                  {edition && <ResourceIdentifier value={edition.id} />}
+                  {reading && <p className="whitespace-pre-wrap">{reading}</p>}
+                  {linkFields.map((field) =>
+                    links[field] ? (
+                      <p key={field}>
+                        <bdi>{links[field]}</bdi>
+                      </p>
+                    ) : null,
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </RealmEditorComparison>
+        {result === 'saved' && readback === 'failed' ? (
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void refresh()}>
+            {m.realm_reading_schedule_reload()}
           </Button>
         ) : (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              disabled={locked || full}
-              onClick={() => add()}
-            >
-              {m.realm_reading_schedule_add()}
-            </Button>
-            <Button
-              className="ui-control"
-              type="submit"
-              disabled={busy || !csrfToken || !subject || (result !== 'unavailable' && (locked || !changed || !ready))}
-            >
-              {result === 'unavailable' ? m.realm_reading_schedule_retry() : m.realm_reading_schedule_save()}
-            </Button>
-          </>
+          result !== 'conflict' &&
+          result !== 'saved' && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                disabled={locked || full}
+                onClick={() => add()}
+              >
+                {m.realm_reading_schedule_add()}
+              </Button>
+              <Button
+                className="ui-control"
+                type="submit"
+                disabled={
+                  busy || !csrfToken || !subject || (result !== 'unavailable' && (locked || !changed || !ready))
+                }
+              >
+                {result === 'unavailable' ? m.realm_reading_schedule_retry() : m.realm_reading_schedule_save()}
+              </Button>
+            </>
+          )
         )}
       </div>
     </form>

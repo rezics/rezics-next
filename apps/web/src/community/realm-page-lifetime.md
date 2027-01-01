@@ -284,7 +284,9 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
 - The schedule editor retains up to twelve unsaved removals in the current form. Undo restores
   the meeting ID, date, selected Edition and reading text in place. Removed meetings do not count
   toward the twelve scheduled meetings. Sending the edit clears Undo, including when the delivery
-  outcome is unknown. A retry reuses the original command.
+  outcome is unknown. A retry reuses the original command. Check a conflicted or interrupted
+  save against the [current schedule](realm-management/README.md#compare-an-interrupted-or-conflicting-edit)
+  without reloading the route or replacing other editors.
 - [Reading assignments](reading-schedule.ts) use the Kernel limit of 300 Unicode code points.
   Keep a [long paste](../stories/realms/readers-across-languages/readers-across-languages-settings.stories.tsx)
   intact and block saving until corrected or removed. Undo restores the same error.

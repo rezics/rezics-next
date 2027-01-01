@@ -74,7 +74,7 @@ function dayButton(grid: HTMLElement, value: string): HTMLButtonElement {
 }
 
 async function openField(user: ReturnType<typeof visitor>, label: string) {
-  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(screen.getByLabelText(label, { selector: 'button' }));
   const dialog = await screen.findByRole('dialog', { name: label });
   return { dialog, grid: within(dialog).getByRole('grid') };
 }
@@ -169,7 +169,7 @@ describe('CalendarDayField', () => {
     const onChange = mock(() => {});
     const enabled = <CalendarDayField id="date" label="Date" value="2024-02-29" onChange={onChange} />;
     const { rerender } = await render(enabled);
-    const trigger = screen.getByRole('button', { name: 'Date' });
+    const trigger = screen.getByLabelText('Date', { selector: 'button' });
     await openField(user, 'Date');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Date' })).toBeNull();

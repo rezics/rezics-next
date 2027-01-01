@@ -14,7 +14,7 @@ visit an app and whether to authorize it separately.
 
 The management visit supplies the viewer, writable governance state, native management advice,
 Realm head and ordered selection. Only opening Settings resolves existing IDs. Browsing requests
-one directory page at a time, including manual continuation across empty pages. Hidden panels
+one directory page at a time. Skip up to three empty pages with advancing cursors per turn. Hidden panels
 stop outstanding directory reads. The current visit retains its draft across sections and drops it
 when the account or admission changes.
 
@@ -26,8 +26,19 @@ body, rechecks management authority and writable governance, and compares the or
 
 After an uncertain save, retry repeats the original selection, revision and idempotency key.
 Matching IDs on a newer Realm head alone cannot confirm the write. Kernel must return the matching
-receipt. A conflicting change requires a fresh Realm read. Refreshing the page discards the local
-draft and retry key and cannot undo a completed save.
+receipt.
+
+## Compare an interrupted or conflicting edit
+
+The app and reading schedule editors check the current Realm once after an interrupted or
+conflicting save. The visible editor requests only its own selection. The Web read binds the
+viewer, verifies the exact Realm and management grant on native Home and returns the current
+revision and approved field only. An access denial hides the editor. A failed check leaves the
+draft in place with a separate read retry. Matching values cannot settle an interrupted request.
+
+After a conflict choose **Continue editing my draft** to work against the current version, or
+**Discard draft** to use the displayed selection. Neither choice sends a command. The next
+reviewed save uses a new key. A delayed comparison cannot consume or replace an uncertain retry.
 
 ## Accepted answers
 
