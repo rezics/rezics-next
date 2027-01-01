@@ -9,7 +9,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import { subjectHref } from '../../subject/subject-href';
-import { alertPage, cancel, commit, noticesChanged } from './device';
+import { alertPage, cancel, commit, watchAlerts } from './device';
 import { alertName, Frequency } from './editor';
 import type { Rule } from './rules';
 
@@ -49,12 +49,10 @@ function Alerts({ owner }: { owner: string }) {
         });
     }
     read();
-    window.addEventListener(noticesChanged, read);
-    window.addEventListener('focus', read);
+    const stop = watchAlerts(read);
     return () => {
       active = false;
-      window.removeEventListener(noticesChanged, read);
-      window.removeEventListener('focus', read);
+      stop();
     };
   }, [owner, after, reload]);
   if ((!rows?.length && !after && !failure) || !globalThis.indexedDB) return null;

@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
-import { libraryOffers, priceDrops, sellerSummary, wishRows, wishlistPrices, type KernelClient, type ShopPage } from '@rezics/client';
-import { checkOffer, settle, type PriceRule, type Rule } from '../src/library/wish-alerts/rules';
+import {
+  libraryOffers,
+  priceDrops,
+  sellerSummary,
+  wishRows,
+  wishlistPrices,
+  type KernelClient,
+  type ShopPage,
+} from '@rezics/client';
+import { checkOffer, applyObservation, type PriceRule, type Rule } from '../src/library/wish-alerts/rules';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Terms } from '../src/economy/asset-shop-offers';
@@ -185,6 +193,9 @@ test('a threshold on wish 2001 uses exact terms and delivers once even on retry'
     kind: 'price',
     identity: price.identity,
     offerId: price.id,
+    productId: price.productId,
+    targetId: price.targetId,
+    version: price.version,
     license: price.license,
     scale: 0,
     assetId: price.assetId,
@@ -201,10 +212,28 @@ test('a threshold on wish 2001 uses exact terms and delivers once even on retry'
     next: 0,
   };
   const event = checkOffer(target, condition, prices, 0);
-  const recorded = settle(pending, event, 12);
+  const recorded = applyObservation(pending, pending, event, 12)!;
   expect(recorded.delivered).toEqual({ at: 12, subjectId: 'version', amount: '103' });
-  expect(settle(recorded, event, 20)).toBe(recorded);
+  // A second visible tab, cancellation, account replacement or a frequency change during lookup.
+  expect(applyObservation(recorded, pending, event, 20)).toBeUndefined();
+  expect(applyObservation(undefined, pending, event, 20)).toBeUndefined();
+  expect(applyObservation({ ...pending, owner: 'other' }, pending, event, 20)).toBeUndefined();
+  expect(applyObservation(applyObservation(pending, pending, 6, 15), pending, event, 20)).toBeUndefined();
+  for (const change of [{ productId: 'other' }, { targetId: 'different' }, { offerId: 'new' }, { license: 'another' }])
+    expect(checkOffer(target, { ...condition, ...change }, prices, 0).status).toBe('unavailable');
   expect(checkOffer(target, { ...condition, region: 'JP' }, prices, 0).status).toBe('unavailable');
+  const switched = wishRows({ ...portfolio, offers: [{ ...offer, kind: 'package' }] }, ['version'], startsAt);
+  expect(checkOffer(target, condition, switched, 0).status).toBe('unavailable');
+  const repriced = wishRows(
+    { ...portfolio, offers: [{ ...offer, stamp: 'c'.repeat(64), price: '84', sale: null }] },
+    ['base'],
+    startsAt,
+  );
+  expect(checkOffer({ id: 'base', type: 'rezics:Asset' }, condition, repriced, 0)).toEqual({
+    status: 'matched',
+    subjectId: 'version',
+    amount: '84',
+  });
   const changed = { ...offer, license: { ...offer.license, seats: 2 } };
   const other = wishRows({ ...portfolio, offers: [changed] }, ['version'], startsAt);
   expect(checkOffer(target, condition, other, 0).status).toBe('unavailable');
