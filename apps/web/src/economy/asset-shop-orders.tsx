@@ -1,6 +1,7 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
+import { sellerSummary } from '@rezics/client';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -311,6 +312,30 @@ function OrderSupport({
   );
 }
 
+export function SellerReport({ page, locale }: { page: ShopPage; locale: string }) {
+  const summary = sellerSummary(page);
+  const units = (value: string) => formatEconomyAmount(locale, value, page.scale);
+  return (
+    <NativeDisclosure label={m.economy_shop_report() + ' · ' + summary.assetId}>
+      <div className="space-y-2 text-sm">
+        <p>{m.economy_shop_projection()}</p>
+        <EconomyFacts
+          entries={[
+            [m.economy_shop_discount(), units(summary.discount)],
+            [m.economy_shop_paid(), units(summary.paid)],
+            [m.economy_shop_refunded(), units(summary.refunded)],
+            [m.economy_shop_net(), units(summary.net)],
+            [m.economy_market_fee(), units(summary.fee)],
+            [m.economy_auction_seller_proceeds(), units(summary.proceeds)],
+            [m.economy_shop_share() + ' · ' + m.economy_settlement_pending(), units(summary.projectedShare)],
+            [m.economy_shop_share() + ' · ' + m.economy_settled(), units(summary.settledShare)],
+          ]}
+        />
+      </div>
+    </NativeDisclosure>
+  );
+}
+
 export function ShopReceipt({
   order,
   offers,
@@ -386,6 +411,7 @@ export function ShopReceipt({
               : []),
             [m.economy_shop_paid(), units(order.paid)],
             [m.economy_shop_refunded(), units(order.refunded)],
+            [m.economy_shop_net(), units(String(remaining))],
             [m.economy_market_fee(), units(order.fee)],
             [m.economy_auction_seller_proceeds(), units(order.proceeds)],
             ...(order.ownShare === null ? [] : ([[m.economy_shop_share(), units(order.ownShare)]] as const)),

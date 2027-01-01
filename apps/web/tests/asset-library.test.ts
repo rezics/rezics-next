@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
+import { libraryOffers, priceDrops, sellerSummary, wishRows, type ShopPage } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Terms } from '../src/economy/asset-shop-offers';
@@ -115,4 +115,46 @@ test('the same wish can drop in price while a replacement license starts a separ
   ]);
   expect(priceDrops(before, snapshot({ ...offer, license: { ...offer.license, seats: 2 } }, startsAt))).toEqual([]);
   expect(priceDrops(before, snapshot({ ...offer, owned: true }, startsAt))).toEqual([]);
+});
+
+test('a refunded component and held sale do not count toward settled seller payouts', () => {
+  const row: ShopPage['orders'][number] = {
+    orderId: 'locale',
+    revision: 2,
+    createdAt: startsAt,
+    offer: { ...offer, price: '120' },
+    paid: '108',
+    discount: '12',
+    promotion: 'QUAY10',
+    refunded: '108',
+    fee: '0',
+    proceeds: '0',
+    ownShare: '0',
+    status: 'refunded',
+    downloadable: false,
+    transactions: [],
+  };
+  const held = {
+    ...row,
+    orderId: 'kit',
+    status: 'held' as const,
+    refunded: '8',
+    fee: '10',
+    proceeds: '90',
+    ownShare: '63',
+  };
+  const settled = { ...held, orderId: 'sound', status: 'settled' as const, transactions: ['payout'] };
+  expect(
+    sellerSummary({ assetId: 'test', orders: [row, held, settled], offers: [], feeBps: 1000, next: 'more' }),
+  ).toMatchObject({
+    orders: 3,
+    paid: '324',
+    discount: '36',
+    refunded: '124',
+    net: '200',
+    fee: '20',
+    proceeds: '180',
+    projectedShare: '63',
+    settledShare: '63',
+  });
 });

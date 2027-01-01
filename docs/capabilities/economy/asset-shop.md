@@ -229,6 +229,32 @@ Buyers review the original subtotal, savings, net amount and terms. Resubmit the
 checkout. When a code is invalid, exhausted or worse than the automatic discount, get a fresh
 quote without it. A returned order never replenishes the campaign budget.
 
+### Compare market proposals and reconcile sales
+
+From `services/kernel`, compare up to eight independently authored test definitions offline.
+Each named directory must contain its own private `store.json` with the intended unit, prices
+and campaigns. Use the same release, files, licence and dependencies in every definition.
+Each price is expressed in that definition's minor units.
+
+```sh
+bun scripts/asset-shop-pricing.ts --market TW="$TW_STOCK" --market DE="$DE_STOCK" \
+  --id festival-kit --code QUAY10 --return quay-locale --at 2027-01-01T00:00:00.000Z
+```
+
+The preview uses the native package and promotion rules. Repeat `--owned OFFER` for existing
+licences and `--sale OFFER,BASIS_POINTS,UTC_START,UTC_END` to simulate scheduled prices.
+Use millisecond UTC timestamps. The initial buyer has unused campaign limits and no membership.
+A simulated full line return reports the paid units and requotes the original selection without
+a code, preserving the remaining licences and campaign use. An invalid code or conflicting
+selection blocks the comparison. The output omits a checkout token.
+
+The labels have no authority to route buyers or infer residence. A configured shop still settles
+in exactly one unit. No conversion, FX rate or campaign capacity is reserved by the preview.
+For actual seller orders, open **Sales on this page** or read the CLI `sales` page summary.
+Check list price less discount against paid units, then subtract refunds to reconcile the fee and
+creator proceeds. Check settled shares against each order's own Wallet payouts. Held shares are
+projections. Only sales on the current page are included. Paid membership periods are separate.
+
 ## Manage subscriptions
 
 Open **Subscriptions** in the Wallet shop or use the [typed commands](../../../examples/assets/SHOP.md#subscribe-and-claim-a-release).

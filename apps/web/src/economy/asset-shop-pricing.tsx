@@ -1,3 +1,4 @@
+import { scheduledShopPrice } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
@@ -113,6 +114,16 @@ export function Listing({
               />
             </div>
           </div>
+          {sale && price && price.length <= 15 && (
+            <p className="text-sm">
+              {m.economy_shop_sale_example({
+                price:
+                  economyAmountInput(locale, scheduledShopPrice(price, sale.bps), currency.scale) +
+                  ' ' +
+                  currency.assetId,
+              })}
+            </p>
+          )}
           {invalid && <p className="text-sm text-muted-foreground">{m.economy_shop_sale_help()}</p>}
         </>
       )}
