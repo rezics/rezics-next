@@ -1,12 +1,7 @@
-import {
-  hasOpeningTime,
-  isStandingPreferences,
-  type StandingPreferences,
-  type StandingRecord,
-} from '@rezics/openings';
+import { hasOpeningTime, isStandingPreferences, type StandingPreferences, type StandingRecord } from '@rezics/openings';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SubjectField } from '../../subject/choice-field';
@@ -39,6 +34,10 @@ export function StandingEditor({ subjectId, saved, send, locked }: Props) {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [duplicate, setDuplicate] = useState<string>();
+  const conflict = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (duplicate) conflict.current?.scrollIntoView({ block: 'center' });
+  }, [duplicate]);
   const [currency, setCurrency] = useState(initial?.currency ?? 'CNY');
   const [exponent, setExponent] = useState(initial?.exponent ?? 2);
   const zone = initial?.timezone ?? localZone();
@@ -184,9 +183,14 @@ export function StandingEditor({ subjectId, saved, send, locked }: Props) {
           </p>
         )}
         {duplicate && (
-          <div role="alert" className={line}>
+          <div role="alert" className={line} ref={conflict}>
             {m.opening_standing_duplicate()}
-            <a className={link} href={href({ view: 'standing', standingId: duplicate })} target="_blank" rel="noopener noreferrer">
+            <a
+              className={link + ' underline'}
+              href={href({ view: 'standing', standingId: duplicate })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               {m.lifecycle_review()}
             </a>
             <span className={help}>{m.guide_new_tab()}</span>

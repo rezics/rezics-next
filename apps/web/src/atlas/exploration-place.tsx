@@ -45,7 +45,7 @@ export function ExplorationPlace({
           })
         : null;
   return (
-    <div className="space-y-1 text-sm wrap-anywhere">
+    <div className="space-y-1 border-s-2 ps-3 text-sm wrap-anywhere">
       <div className="flex flex-wrap items-center gap-x-3" aria-live="polite">
         {choice && detail && (
           <span>
@@ -67,7 +67,7 @@ export function ExplorationPlace({
         ) : href && place ? (
           <a
             href={href}
-            className={links}
+            className={links + ' underline'}
             onClick={(event) => {
               if (!session.store.edit(session.book, selectRun(session.book, run))) event.preventDefault();
             }}
@@ -87,16 +87,20 @@ export function ExplorationPlace({
         )}
       </div>
       {choices.length > 1 && (
-        <CataloguePageNavigation
-          page={current}
-          pages={choices.length}
-          labels={{
-            navigation: m.atlas_studio_find(),
-            previous: m.library_my_logs_previous(),
-            next: m.library_my_logs_next(),
-          }}
-          onPageChange={setPage}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground">{m.atlas_reader_sheets()}</span>
+          <CataloguePageNavigation
+            className="mx-0 w-auto py-0"
+            page={current}
+            pages={choices.length}
+            labels={{
+              navigation: m.atlas_reader_sheets(),
+              previous: m.library_my_logs_previous(),
+              next: m.library_my_logs_next(),
+            }}
+            onPageChange={setPage}
+          />
+        </div>
       )}
     </div>
   );
