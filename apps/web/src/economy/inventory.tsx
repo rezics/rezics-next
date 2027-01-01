@@ -58,8 +58,9 @@ export function InventoryCopies({
   const preview = useContext(EconomyPreviewContext);
   const [returned, setReturned] = useState(chooser ? preview?.value : undefined);
   const [query, setQuery] = useState<string | null>(null);
-  const inspecting = query !== null;
-  const needle = query?.trim().toLowerCase();
+  const exact = items.length === 1 && !!items[0]?.transfers;
+  const inspecting = !exact && query !== null;
+  const needle = inspecting ? query.trim().toLowerCase() : null;
   const peers = identityPeers(
     items,
     (row) => row.itemId,
@@ -96,33 +97,35 @@ export function InventoryCopies({
 
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 pt-1 text-sm">
-        <Button
-          type="button"
-          className="ui-control-sm"
-          variant="ghost"
-          size="sm"
-          ref={opener}
-          aria-expanded={inspecting}
-          aria-controls={id + '-list'}
-          onClick={() => {
-            if (inspecting) close();
-            else {
-              setReturned(undefined);
-              setQuery('');
-            }
-          }}
-        >
-          {inspecting ? <ArrowLeft aria-hidden className="rtl:rotate-180" /> : <Search aria-hidden />}
-          {inspecting ? m.economy_back() : m.economy_inventory_compare()}
-        </Button>
-        <span role="status" className="text-muted-foreground">
-          {inspecting &&
-            (matches.length
-              ? m.favorites_filter_count({ shown: matches.length, total: items.length })
-              : m.paths_no_matches())}
-        </span>
-      </div>
+      {!exact && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 pt-1 text-sm">
+          <Button
+            type="button"
+            className="ui-control-sm"
+            variant="ghost"
+            size="sm"
+            ref={opener}
+            aria-expanded={inspecting}
+            aria-controls={id + '-list'}
+            onClick={() => {
+              if (inspecting) close();
+              else {
+                setReturned(undefined);
+                setQuery('');
+              }
+            }}
+          >
+            {inspecting ? <ArrowLeft aria-hidden className="rtl:rotate-180" /> : <Search aria-hidden />}
+            {inspecting ? m.economy_back() : m.economy_inventory_compare()}
+          </Button>
+          <span role="status" className="text-muted-foreground">
+            {inspecting &&
+              (matches.length
+                ? m.favorites_filter_count({ shown: matches.length, total: items.length })
+                : m.paths_no_matches())}
+          </span>
+        </div>
+      )}
       {inspecting && (
         <div className="grid gap-1.5 py-2">
           <FieldLabel htmlFor={id}>{m.rw_collections_find()}</FieldLabel>
@@ -170,7 +173,7 @@ export function InventoryCopies({
             >
               <div className="min-w-0 flex-1 basis-40">
                 <h3 className="flex min-h-6 flex-wrap items-center gap-x-2 font-semibold">
-                  {inspecting ? (
+                  {inspecting || exact ? (
                     <>
                       {itemName !== item.itemId && <bdi>{itemName}</bdi>}
                       <ResourceIdentifier full value={item.itemId} label={m.economy_auction_item()} locale={locale} />
@@ -201,7 +204,7 @@ export function InventoryCopies({
                             return (
                               <li key={transfer.generation}>
                                 {transfer.received ? m.economy_inventory_received() : m.economy_inventory_sent()} ·{' '}
-                                {transfer.generation}
+                                {m.economy_auction_generation()} {transfer.generation}
                                 {Number.isFinite(time.getTime()) && (
                                   <>
                                     {' '}
