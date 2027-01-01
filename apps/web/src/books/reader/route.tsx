@@ -22,6 +22,7 @@ import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, BookOpen, LogIn, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
@@ -404,6 +405,46 @@ function useAdmittedVisit(
   return useSyncExternalStore(session.subscribe, current, () => true) ? visit : retiredVisit;
 }
 
+function SparsePublication({
+  locale,
+  count,
+  stalled,
+  advance,
+  retry,
+}: {
+  locale: Locale;
+  count: number;
+  stalled: boolean;
+  advance: () => Promise<void>;
+  retry: () => void;
+}) {
+  const [stopped, setStopped] = useState(count > 0 && count % 32 === 0);
+  const [failed, setFailed] = useState(false);
+  const options = { locale };
+  useVisibleRead(count, stopped || stalled || failed ? null : 200, () => {
+    void advance().catch(() => setFailed(true));
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      {stalled || failed ? (
+        <>
+          <p role="status">{m.book_reader_unavailable({}, options)}</p>
+          <Button variant="outline" onClick={retry}>
+            {m.book_reader_retry({}, options)}
+          </Button>
+        </>
+      ) : (
+        <>
+          {!stopped && <p role="status">{m.subject_relation_loading({}, options)}</p>}
+          <Button variant="outline" onClick={() => setStopped(!stopped)}>
+            {stopped ? m.search_collection_check_start({}, options) : m.search_collection_check_stop({}, options)}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** One production visit, using the retained native source and document reader. No body cache in the router. */
 export function HostedBookVisitView({
   visit: prepared,
@@ -490,20 +531,21 @@ export function HostedBookVisitView({
     ? JSON.stringify([catalogueScope.subjectId, locale, session.publicReadSnapshot()])
     : null;
   const observedCatalogueCursor = visit.state === 'catalogues' ? chooser?.cursor : undefined;
+  const sparseCursor = visit.state === 'catalogues' && !visit.page.items.length ? visit.page.nextCursor : null;
   useLayoutEffect(() => {
     if (catalogueIdentity === null) {
       coordinates.catalogues.retire();
       return;
     }
     if (coordinates.catalogues.bind(catalogueIdentity)) coordinates.cancelFocus();
-    if (observedCatalogueCursor !== undefined) coordinates.catalogues.observe(observedCatalogueCursor);
-  }, [catalogueIdentity, coordinates, observedCatalogueCursor, visit]);
+    if (observedCatalogueCursor !== undefined) coordinates.catalogues.observe(observedCatalogueCursor, !!sparseCursor);
+  }, [catalogueIdentity, coordinates, observedCatalogueCursor, sparseCursor, visit]);
   const catalogueHeading = useRef<HTMLHeadingElement>(null);
   const catalogueRegion = useRef<HTMLElement>(null);
   const catalogueFocus = coordinates.catalogueFocusOnRead();
   const catalogueGeneration = coordinates.catalogues.generation();
   useLayoutEffect(() => {
-    if (!chooser || !catalogueFocus) return;
+    if (!chooser || !catalogueFocus || sparseCursor) return;
     const frame = requestAnimationFrame(() => {
       if (
         coordinates.catalogues.generation() !== catalogueGeneration ||
@@ -519,7 +561,16 @@ export function HostedBookVisitView({
       (row ?? catalogueHeading.current)?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [visit, locale, coordinates, catalogueFocus, catalogueGeneration, chooser?.subjectId, chooser?.cursor]);
+  }, [
+    visit,
+    locale,
+    coordinates,
+    catalogueFocus,
+    catalogueGeneration,
+    chooser?.subjectId,
+    chooser?.cursor,
+    sparseCursor,
+  ]);
   useEffect(
     () => () => {
       if (!navigation) coordinates.retire();
@@ -593,13 +644,14 @@ export function HostedBookVisitView({
     const page = visit.state === 'catalogues' ? visit.page : null;
     const trail = coordinates.catalogues.trailForVisit(catalogueIdentity, chooser.cursor, page !== null);
     const longPage = (page?.items.length ?? 0) > 8;
+    const sparse = sparseCursor && coordinates.catalogues.sparseVisit(chooser.cursor, sparseCursor);
     const navigation = (footer = false) => (
       <VisitedPageNavigation
         section={m.book_reader_catalogues_heading({}, options)}
         footer={footer}
         locale={locale}
         current={chooser.cursor ?? undefined}
-        offered={page?.nextCursor}
+        offered={sparse ? null : page?.nextCursor}
         trail={trail}
         href={(cursor) => hostedBookSubjectHref(chooser.subjectId, locale, cursor, workReturn)}
         onMove={({ href, keyboard }, cursor, move) => {
@@ -638,7 +690,25 @@ export function HostedBookVisitView({
         {longPage && navigation()}
         {page ? (
           <>
-            {page.items.length === 0 ? (
+            {sparse && sparseCursor ? (
+              <SparsePublication
+                key={JSON.stringify([catalogueIdentity, chooser.cursor, sparseCursor])}
+                locale={locale}
+                count={sparse.count}
+                stalled={sparse.stalled || trail.prior.includes(sparseCursor)}
+                advance={async () => {
+                  if (!coordinates.catalogues.bound(catalogueIdentity) || !sparse.stage()) return;
+                  const href = hostedBookSubjectHref(chooser.subjectId, locale, sparseCursor, workReturn);
+                  if (replaceChapter) await replaceChapter(href);
+                  else navigate(href);
+                }}
+                retry={() => {
+                  if (!coordinates.catalogues.bound(catalogueIdentity)) return;
+                  coordinates.catalogues.stage(chooser.cursor);
+                  reload();
+                }}
+              />
+            ) : page.items.length === 0 ? (
               <p role="status" className="max-w-prose text-muted-foreground">
                 {!chooser.cursor && !page.nextCursor
                   ? m.book_reader_catalogues_none({}, options)

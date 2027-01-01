@@ -2229,7 +2229,6 @@
   "book_catalogue_bind_hint": "Pega el enlace copiado del lector de REZICS. Esta versión se citará en la propuesta.",
   "book_catalogue_earlier": "Capítulos anteriores",
   "book_catalogue_empty": "Aún no hay capítulos en el índice.",
-  "book_catalogue_find": "Buscar capítulos contiguos",
   "book_catalogue_jump": "Ir al capítulo",
   "book_catalogue_missing": "La entrada original del índice no está disponible.",
   "book_catalogue_next": "Ficha siguiente",

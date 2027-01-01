@@ -1,4 +1,14 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { BookOpen, ListTree } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -6,7 +16,9 @@ import type { BookReader } from './reader-state';
 import type { BookDestination } from './hosted-book-reader';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
 import { ContentsPagination } from './contents-pagination';
-import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
+import { BOOK_OUTLINE_WINDOW_SIZE, type BookOutlineBranch } from './outline-state';
+import { ContentsProgress } from './contents-progress';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 import { sameSelection, type BookContentsAddress, type BookPage, type BookSelection } from './source';
 
 const control = 'ui-control-sm text-start';
@@ -19,6 +31,17 @@ type OutlineProps = {
   registerRow: (id: string, element: HTMLElement | null) => void;
 };
 type BranchAction = (parent: string | null, action: () => void, keyboard: boolean, rowIndex?: number) => void;
+
+// A repeated occurrence belongs to its first window, including when a continuation repeats every row.
+function sparseBranch(reader: BookReader, branch: BookOutlineBranch) {
+  const page = branch.page;
+  return (
+    (branch.state === 'loading' || branch.state === 'ready') &&
+    page?.continuation.state === 'more' &&
+    branch.visibleStart + BOOK_OUTLINE_WINDOW_SIZE >= branch.rows.length &&
+    page.rows.every((row) => reader.outline.origin(row.occurrenceId) !== page.address)
+  );
+}
 
 export function BookOutlineView({ reader, locale, page, selection, destination, registerRow }: OutlineProps) {
   const outline = reader.outline;
@@ -82,6 +105,8 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
           intent.current = null;
           return;
         }
+        // Preserve the original requester through an empty reply. More must focus the first new row.
+        if (sparseBranch(reader, branch)) return;
         const active = document.activeElement;
         if (active !== pending.owner && !(active === document.body && !pending.owner?.isConnected)) return;
         const offset = pending.before - branch.visibleStart;
@@ -167,6 +192,45 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
   );
 }
 
+function SparseContents({ reader, branch, locale }: { reader: BookReader; branch: BookOutlineBranch; locale: string }) {
+  const [history, setHistory] = useState<CursorHistory>();
+  const continuation = branch.page?.continuation;
+  if (continuation?.state !== 'more') return null;
+  const { cursor } = continuation;
+  const parent = branch.address.parentOccurrenceId;
+  const busy = branch.state === 'loading';
+  if (!busy && seenCursor(history, cursor)) {
+    const options = { locale: locale as never };
+    return (
+      <div className="flex flex-wrap items-center gap-2 px-2 text-sm text-muted-foreground">
+        <p role="status">{m.book_reader_unavailable({}, options)}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setHistory(undefined);
+            reader.retryBranch(parent);
+          }}
+        >
+          {m.book_reader_retry({}, options)}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <ContentsProgress
+      locale={locale}
+      cursor={cursor}
+      pending={busy}
+      read={() => {
+        if (!reader.current() || reader.outline.branch(parent) !== branch) return;
+        setHistory(rememberCursor(history, cursor));
+        reader.moreBranch(parent);
+      }}
+    />
+  );
+}
+
 const OutlineBranch = memo(function BookOutlineBranchView({
   reader,
   locale,
@@ -197,6 +261,7 @@ const OutlineBranch = memo(function BookOutlineBranchView({
   const visibleEnd = visibleStart + BOOK_OUTLINE_WINDOW_SIZE;
   const visible = branch.rows.slice(visibleStart, visibleEnd);
   const cachedNext = visibleEnd < branch.rows.length;
+  const scanning = sparseBranch(reader, branch);
   const retry =
     !cachedNext && (failed || more?.state === 'unavailable' || (branch.state === 'idle' && !!branch.attempt));
   const showWindow = (start: number, keyboard: boolean) =>
@@ -270,13 +335,12 @@ const OutlineBranch = memo(function BookOutlineBranchView({
           );
         })}
       </ChapterContentsList>
-      {busy ? (
+      {scanning ? (
+        <SparseContents reader={reader} branch={branch} locale={locale} />
+      ) : busy ? (
         <p role="status" className="px-2 text-sm text-muted-foreground">
           {m.book_reader_loading({}, options)}
         </p>
-      ) : null}
-      {!busy && branch.rows.length === 0 && more?.state === 'more' ? (
-        <p className="px-2 text-sm text-muted-foreground">{m.book_reader_empty({}, options)}</p>
       ) : null}
       {retry ? (
         <div className="grid justify-items-start gap-1 px-2">
@@ -298,7 +362,7 @@ const OutlineBranch = memo(function BookOutlineBranchView({
         read={
           retry
             ? (keyboard) => request(parent, () => reader.retryBranch(parent), keyboard)
-            : !cachedNext && more?.state === 'more'
+            : !scanning && !cachedNext && more?.state === 'more'
               ? (keyboard) => request(parent, () => reader.moreBranch(parent), keyboard)
               : undefined
         }

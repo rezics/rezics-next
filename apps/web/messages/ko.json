@@ -2229,7 +2229,6 @@
   "book_catalogue_bind_hint": "REZICS 뷰어에서 복사한 링크를 붙여 넣으세요. 이 버전이 제안에 인용됩니다.",
   "book_catalogue_earlier": "앞부분 보기",
   "book_catalogue_empty": "아직 등록된 장이 없습니다.",
-  "book_catalogue_find": "앞뒤 장 찾기",
   "book_catalogue_jump": "장으로 이동",
   "book_catalogue_missing": "기존 목차 항목을 볼 수 없습니다.",
   "book_catalogue_next": "다음 항목",

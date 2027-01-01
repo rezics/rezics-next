@@ -14,6 +14,7 @@ import { BookPublicationsList, PublicationChoices } from './book-publications-li
 import { withBookCatalogueReturn } from './catalogue-navigation';
 import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
+import { ContentsProgress } from './contents-progress';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 import { useChapterEntry } from './reading-link';
 import type { HostedFailure, HostedOccurrence, HostedRead } from './native-api';
@@ -41,9 +42,15 @@ type ContentsState<T extends SubjectContentsItem> = {
   phase: HostedFailure['state'] | 'loading' | 'ready';
   data: SubjectContentsRows<T> | null;
   visible: number;
+  sparse?: boolean;
 };
 
-function useContentsRows<T extends SubjectContentsItem>(read: ReadContents<T>) {
+function useContentsRows<T extends SubjectContentsItem>(
+  read: ReadContents<T>,
+  publication?: { omit: string | undefined; resume: string | undefined },
+) {
+  const omit = publication?.omit;
+  const resume = publication?.resume;
   const initial = useMemo<ContentsState<T>>(() => ({ read, phase: 'loading', data: null, visible: 0 }), [read]);
   const [stored, setStored] = useState(initial);
   const current = stored.read === read ? stored : initial;
@@ -65,16 +72,20 @@ function useContentsRows<T extends SubjectContentsItem>(read: ReadContents<T>) {
         setStored({ ...current, phase: 'unavailable' });
         return;
       }
+      // A search return can point past the eight-row preview in its exact twenty-row publication page.
+      const requested =
+        !data && resume ? next.rows.findIndex(({ item }) => 'catalogueId' in item && item.catalogueId === resume) : -1;
       setStored({
         read,
         phase: 'ready',
         data: next,
-        visible: Math.min(next.rows.length, visible + contentsPreviewSize),
+        sparse: result.value.items.every((item) => !!omit && 'catalogueId' in item && item.catalogueId === omit),
+        visible: Math.min(next.rows.length, Math.max(visible + contentsPreviewSize, requested + 1)),
       });
     };
     void read(data?.nextCursor ?? null, controller.signal).then(accept, () => accept({ state: 'unavailable' }));
     return () => controller.abort();
-  }, [current, data, initial, pending, read, visible]);
+  }, [current, data, initial, pending, read, visible, omit, resume]);
 
   const rows = data?.rows.slice(0, visible) ?? [];
   const canReveal = data && (visible < data.rows.length || data.nextCursor !== null);
@@ -90,6 +101,7 @@ function useContentsRows<T extends SubjectContentsItem>(read: ReadContents<T>) {
     rows,
     phase,
     pending,
+    scanning: current.sparse && (phase === 'ready' || pending) ? data?.nextCursor : null,
     hasStoryRoute: data?.hasStoryRoute,
     retry,
     empty: phase === 'ready' && !rows.length && !canReveal,
@@ -123,7 +135,8 @@ function ContentsControls({
   locale: Locale;
   controls: string;
 }) {
-  const { phase, pending, rows, retry, onMore, onLess } = contents;
+  const { phase, pending, rows, retry, onMore, onLess, scanning } = contents;
+  if (scanning) return <ContentsProgress locale={locale} cursor={scanning} pending={pending} read={retry} />;
   return (
     <>
       {phase !== 'ready' && (!pending || rows.length === 0) && (
@@ -303,7 +316,10 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery, oth
     () => (cursor: string | null, signal: AbortSignal) => source.discover(subjectId, cursor ?? from, signal),
     [source, subjectId, from],
   );
-  const publications = useContentsRows<HostedSubjectCatalogue>(read);
+  const publications = useContentsRows<HostedSubjectCatalogue>(read, {
+    omit: otherThan?.catalogueId,
+    resume: resume?.source.kind === 'hosted' ? resume.source.catalogueId : undefined,
+  });
   const [selection, setSelection] = useState<HostedSubjectCatalogue>();
   const options = { locale };
   const preferred = resume?.source;

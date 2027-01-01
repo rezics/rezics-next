@@ -2229,7 +2229,6 @@
   "book_catalogue_bind_hint": "粘贴从 REZICS 阅读器复制的链接，提案将引用该版本。",
   "book_catalogue_earlier": "前面的章节",
   "book_catalogue_empty": "暂无章节。",
-  "book_catalogue_find": "查找相邻章节",
   "book_catalogue_jump": "跳转到章节",
   "book_catalogue_missing": "原目录条目已不可用。",
   "book_catalogue_next": "下一条目",
