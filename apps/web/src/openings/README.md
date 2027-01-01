@@ -29,7 +29,10 @@ cursors and read failures stop the advance.
 [Inbox notices](notices/) are an independent panel on the existing Inbox visit. They read
 `view=notices`, distinct from the venue list filtered by `view=inbox`. Return to the same
 Inbox entry to recover its filter and keyboard position. Dismissing an update leaves the
-underlying decision untouched.
+underlying decision untouched. A replaced notice reopens its current page automatically.
+If confirmation is lost, show that page and the uncertainty together. Retain the
+original notice ID and key for **Try again** even after a refresh. A replacement must
+never inherit the old dismissal.
 
 Both forms use the [date preference](date-preference.tsx). A whole month starts at
 local midnight and ends at the next month's local midnight, including across year
