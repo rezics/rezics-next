@@ -39,7 +39,10 @@ It opens the private naming step. **Create Zone** still offers every starter.
   with the current account, purpose, filter and limit. A filter change starts over.
   Malformed or rebound cursors return `400 invalid_cursor`. Stale positions return
   `409 stale_cursor`. Offer a first-page link in either case. An empty window describes
-  that page only. Never derive totals or list delegated grants here.
+  that page only. For an active owner browsing an empty window, follow up to three
+  supplied successors while visible and online. Replace the empty addresses, keep
+  the admitted cursor on editor links and stop for a repeated cursor, an error, a
+  pending command or a lifecycle result. Never derive totals or list delegated grants here.
 - **Active** rows show the saved version, visibility, disclosed page count and first
   three paths. Include the Zone ID for missing or ambiguous names and paths. The title opens
   the editor. **View site** checks independent reader authority. Carry the source ID and

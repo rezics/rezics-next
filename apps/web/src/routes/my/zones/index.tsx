@@ -2,6 +2,7 @@ import { requireSignedIn } from '../../../session/guard';
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSession } from '../../../session/query';
+import { listHref } from '../../../features/zones/manage/model';
 import { ZonesOwnerWorkspace } from '../../../features/zones/manage/workspace';
 import { changeMyZone, duplicateMyZone, listInput, readMyZones } from '../../../features/zones/manage/actions';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -61,6 +62,10 @@ function MyZonesRoute() {
       input={input}
       outcome={sessionState === 'signed-out' ? visibleOutcome : currentRead ? visibleOutcome : null}
       owner={lifetime}
+      replaceEmpty={(cursor) => {
+        if (router.state.status === 'pending') return;
+        void router.navigate({ href: listHref(locale, { ...input, cursor }), replace: true, resetScroll: false });
+      }}
       onChange={(command, capture) => {
         if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' as const });
         return changeMyZone({

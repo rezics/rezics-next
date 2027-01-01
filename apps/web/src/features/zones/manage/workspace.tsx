@@ -1,4 +1,5 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useAdmittedWindow } from '../../../search/use-admitted-page-trail';
 import { pathManagerHref } from '../../../paths/address';
 import { websiteSignInHref } from '../../../session/return-target';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -48,6 +49,7 @@ export type WorkspaceProps = {
   owner?: OwnerLifetime;
   onChange: (command: LifecycleCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
   onReload: () => void | Promise<void>;
+  replaceEmpty?: (cursor: string) => void;
   duplicateLayout?: {
     submit: (command: DuplicateCommand, capture?: OwnerCapture) => Promise<CommandOutcome>;
     navigate: (href: string) => void;
@@ -152,7 +154,16 @@ export function ZonesOwnerWorkspace(props: WorkspaceProps) {
   return <OwnerVisit key={snapshot?.incarnation ?? 'fixture'} {...props} />;
 }
 
-function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplicateLayout }: WorkspaceProps) {
+function OwnerVisit({
+  locale,
+  input,
+  outcome,
+  owner,
+  onChange,
+  onReload,
+  replaceEmpty,
+  duplicateLayout,
+}: WorkspaceProps) {
   const options = { locale: locale as never };
   const settlementFocus = useSettlementFocus();
   const [busy, setBusy] = useState(false);
@@ -237,6 +248,29 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
   }
 
   const zones = visibleOutcome?.kind === 'ready' ? visibleOutcome.page.zones : [];
+  const { pending: following, cycle } = useAdmittedWindow(
+    JSON.stringify([locale, input.deleted, capture?.sessionSignature]),
+    input.cursor,
+    visibleOutcome?.kind === 'ready' ? visibleOutcome.page.next : null,
+    visibleOutcome?.kind === 'ready' ? 'ready' : visibleOutcome ? 'reset' : 'pending',
+    replaceEmpty ? 'owned-zones' : undefined,
+    // A lifecycle result or retained command still belongs to this address.
+    replaceEmpty &&
+      owner &&
+      capture &&
+      !zones.length &&
+      !busy &&
+      !result &&
+      !attempted &&
+      !duplicate &&
+      !reloadFailure &&
+      !pending
+      ? (cursor) => {
+          if (owner.isCurrent(capture) && owner.owns(visibleOutcome?.ownerObservation) && !inFlight.current)
+            replaceEmpty(cursor);
+        }
+      : undefined,
+  );
   const currentZones = zones.filter((zone) => result?.kind !== 'saved' || zone.id !== result.zone.id);
   const names = currentZones.map((item) => pickZoneName(item, locale));
   const identifiers = currentZones.map((item) => item.id);
@@ -472,7 +506,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           onRetry={() => void refresh()}
         />
       ) : null}
-      {!visibleOutcome ? (
+      {!visibleOutcome || following ? (
         <div role="status" className="space-y-4">
           <span className="sr-only">{m.zones_owner_loading({}, options)}</span>
           <Skeleton className="h-16 w-full" />
@@ -488,7 +522,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
         />
       ) : currentZones.length === 0 && (input.cursor || visibleOutcome.page.next) ? (
         <p role="status" className="py-4 text-muted-foreground">
-          {m.zone_directory_empty_page({}, options)}
+          {cycle ? m.search_window_repeated({}, options) : m.zone_directory_empty_page({}, options)}
         </p>
       ) : currentZones.length === 0 ? (
         <section className="space-y-3">
@@ -691,7 +725,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           })}
         </ul>
       )}
-      {visibleOutcome?.kind === 'ready' && visibleOutcome.page.next ? (
+      {visibleOutcome?.kind === 'ready' && visibleOutcome.page.next && !cycle && !following ? (
         <a
           className={cn(buttonVariants({ variant: 'outline' }), ownerControlClassName)}
           href={listHref(locale, { deleted: input.deleted, cursor: visibleOutcome.page.next })}
