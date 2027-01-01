@@ -7,15 +7,19 @@ import type {
 } from './native';
 import type { MemberPageRead, MemberSelectionRead, RealmMembersSource } from './source';
 
-type NativeReader = (input: RealmMembersReadInput) => Promise<NativeRealmMembersRead>;
+type NativeReader = (input: RealmMembersReadInput, signal?: AbortSignal) => Promise<NativeRealmMembersRead>;
 
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function browserRealmMembersSource(viewerId: string | null | undefined, csrfToken: string | null) {
   return nativeRealmMembersSource(
     viewerId,
-    async (data) =>
+    async (data, signal) =>
       csrfToken
-        ? (await import('./transport')).readRealmMembers({ data, headers: { 'X-CSRF-Token': csrfToken } })
+        ? (await import('./transport')).readRealmMembers({
+            data,
+            ...(signal && { signal }),
+            headers: { 'X-CSRF-Token': csrfToken },
+          })
         : { kind: 'denied' },
     {
       ...(viewerId && csrfToken ? { admissions: browserAdmissions(viewerId, csrfToken) } : {}),
@@ -56,6 +60,7 @@ function pageFailure(read: Exclude<NativeRealmMembersRead, { kind: 'ready' }>): 
 function selectionFailure(read: Exclude<NativeRealmMembersRead, { kind: 'ready' }>): MemberSelectionRead {
   switch (read.kind) {
     case 'preparing':
+      return { kind: 'preparing' };
     case 'unavailable':
       return { kind: 'unavailable' };
     case 'denied':
@@ -95,9 +100,13 @@ export function nativeRealmMembersSource(
 ): RealmMembersSource {
   let pageBound = 0;
 
-  async function request(input: Omit<RealmMembersReadInput, 'viewerId'>): Promise<NativeRealmMembersRead> {
+  async function request(
+    input: Omit<RealmMembersReadInput, 'viewerId'>,
+    signal?: AbortSignal,
+  ): Promise<NativeRealmMembersRead> {
     if (typeof viewerId !== 'string' || !idPattern.test(viewerId)) return { kind: 'unavailable' };
-    return reader({ ...input, viewerId });
+    signal?.throwIfAborted();
+    return reader({ ...input, viewerId }, signal);
   }
 
   return {
@@ -105,11 +114,15 @@ export function nativeRealmMembersSource(
     get pageBound() {
       return pageBound;
     },
-    readPage: async (address) => {
-      const read = await request({
-        realmId: address.realmId,
-        ...(address.cursor === null ? {} : { cursor: address.cursor }),
-      });
+    readPage: async (address, signal) => {
+      const read = await request(
+        {
+          realmId: address.realmId,
+          ...(address.cursor === null ? {} : { cursor: address.cursor }),
+        },
+        signal,
+      );
+      signal?.throwIfAborted();
       if (read.kind !== 'ready') return pageFailure(read);
       pageBound = read.page.pageBound;
       if (read.page.state === 'preparing') return { kind: 'preparing' };
@@ -134,12 +147,14 @@ export function nativeRealmMembersSource(
         },
       };
     },
-    readSelected: async (address) => {
+    readSelected: async (address, signal) => {
       const expectedBound = pageBound;
-      const read = await request({ realmId: address.realmId, accountId: address.accountId });
+      const target = { realmId: address.realmId, accountId: address.accountId };
+      const read = await request(target, signal);
+      signal?.throwIfAborted();
       if (read.kind !== 'ready') return selectionFailure(read);
       if (expectedBound < 1 || read.page.pageBound !== expectedBound) return { kind: 'changed' };
-      if (read.page.state === 'preparing') return { kind: 'unavailable' };
+      if (read.page.state === 'preparing') return { kind: 'preparing' };
       if (read.page.realmId !== address.realmId || read.page.viewer.accountId !== viewerId) return { kind: 'failed' };
       const selected = read.page.selected;
       if (!selected || selected.accountId !== address.accountId) return { kind: 'changed' };

@@ -21,14 +21,11 @@ function windowPage(cursor: string | null, windows = 3): MemberPage {
   return {
     realm: { id: 'realm', label: 'Realm' },
     authority: 'grant',
-    rows: [],
+    rows: page().rows,
     next: index + 1 < windows ? `w${index + 1}` : null,
   };
 }
-const settle = async () => {
-  await Promise.resolve();
-  await Promise.resolve();
-};
+const settle = () => Bun.sleep(0);
 
 test('selection uses exact account and interval, and a replacement page requires a fresh selection', async () => {
   let current = page();

@@ -19,8 +19,8 @@ import {
 } from './realm-participation';
 import { changeRealmMembership } from './realm-actions';
 import { readRealmJoinAdvice } from './realm-membership-actions';
+import { membershipDelays } from './membership-progress';
 import {
-  membershipDelays,
   realmMembershipQuery,
   refreshJoinedRealmFollow,
   refreshRealmMembership,
