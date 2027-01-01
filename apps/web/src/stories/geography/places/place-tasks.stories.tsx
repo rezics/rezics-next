@@ -134,6 +134,7 @@ function SubscriptionVisit({
   manyChoices = false,
   changed = false,
   uncertainPause = false,
+  conflictingRadius = false,
   failDetail = false,
   retryList = false,
 }: {
@@ -141,11 +142,12 @@ function SubscriptionVisit({
   manyChoices?: boolean;
   changed?: boolean;
   uncertainPause?: boolean;
+  conflictingRadius?: boolean;
   failDetail?: boolean;
   retryList?: boolean;
 }) {
   const [fixture] = useState(() => {
-    const visit = subscriptionFixture({ populated, uncertainPause, failDetail });
+    const visit = subscriptionFixture({ populated, uncertainPause, conflictingRadius, failDetail });
     if (manyChoices) {
       const lookup = visit.port.areas;
       visit.port.areas = async (viewer, locale, ids, signal) => {
@@ -327,7 +329,7 @@ export const ReopenSavedRadius: Story = {
   render: () => (
     <PatternStory path="/geography/subscriptions" visitor="Signed In">
       <AppShell>
-        <SubscriptionVisit failDetail />
+        <SubscriptionVisit failDetail conflictingRadius />
       </AppShell>
     </PatternStory>
   ),
@@ -342,6 +344,12 @@ export const ReopenSavedRadius: Story = {
     const latitude = canvas.getByLabelText(m.geo_subscription_latitude());
     await userEvent.clear(latitude);
     await userEvent.type(latitude, '0');
+    await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
+    const comparison = await canvas.findByRole('alert');
+    expect(comparison).toHaveTextContent(m.geo_subscription_changed());
+    expect(comparison).toHaveTextContent('2,250');
+    expect(canvas.getByLabelText(m.geo_subscription_latitude())).toHaveValue(0);
+    expect(canvas.getByLabelText(m.geo_subscription_radius_meters())).toHaveValue(1500);
     await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
     await canvas.findByText(
       m.geo_subscription_distance_from({ distance: '1,500', latitude: '0', longitude: '121.5654' }),

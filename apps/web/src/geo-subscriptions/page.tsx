@@ -2,7 +2,10 @@ import { classifySubjectInput } from '../subject/pasted-reference';
 import { ResourceIdentifier } from '../resource-identifier';
 import { entityPickerDistinction } from '@rezics/ui/entity-picker';
 import { identityPeers, shortenIdentifier, type identifierPreview } from '@rezics/ui/short-identifier';
-import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { readerSessionSource } from '../reader/lifetime';
+import { readWithin } from '../kernel/read-deadline';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -57,12 +60,16 @@ import {
 } from './server';
 
 type Intent = { command: GeoSubscriptionCommand; key: string };
+type Attempt = { intent: Intent; row: GeoSubscription | undefined };
+type Review = {
+  reason: 'gone' | 'conflict' | 'uncertain';
+  original: Pick<GeoSubscription, 'id' | 'revision'> | undefined;
+  state: 'failed' | 'changed' | 'gone';
+};
 type Notice =
   | 'saved'
-  | 'conflict'
   | 'invalid'
   | 'uncertain'
-  | 'gone'
   | 'area_unavailable'
   | { failure: 'detail' | 'boundary'; id: string }
   | null;
@@ -472,10 +479,11 @@ function ConditionEditor({
 
 export type SubscriptionPort = {
   areas(viewer: string, locale: string, ids: string[], signal: AbortSignal): Promise<Map<string, AreaMatch>>;
-  list(accountId: string): Promise<GeoSubscriptionRead>;
+  list(accountId: string, csrfToken: string, signal: AbortSignal): Promise<GeoSubscriptionRead>;
   detail(
     accountId: string,
     id: string,
+    csrfToken: string,
   ): Promise<{ kind: 'ready'; subscription: GeoSubscription } | { kind: 'denied' | 'gone' | 'unavailable' }>;
   write(accountId: string, csrfToken: string, intent: Intent): Promise<GeoSubscriptionWrite>;
 };
@@ -497,8 +505,10 @@ const nativePort: SubscriptionPort = {
     }
     return matches;
   },
-  list: (accountId) => readGeoSubscriptions({ data: { accountId } }),
-  detail: (accountId, id) => readGeoSubscription({ data: { accountId, id } }),
+  list: (accountId, csrfToken, signal) =>
+    readGeoSubscriptions({ data: { accountId }, headers: { 'x-csrf-token': csrfToken }, signal }),
+  detail: (accountId, id, csrfToken) =>
+    readGeoSubscription({ data: { accountId, id }, headers: { 'x-csrf-token': csrfToken } }),
   write: (accountId, csrfToken, intent) =>
     writeGeoSubscription({ data: { accountId, ...intent }, headers: { 'x-csrf-token': csrfToken } }),
 };
@@ -507,6 +517,8 @@ type PageProps = { initial: GeoSubscriptionRead; area?: string | undefined };
 
 export function GeoSubscriptionsPage(props: PageProps) {
   const session = useSession();
+  const source = readerSessionSource(useQueryClient());
+  const generation = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const reader = useGeoAdmission();
   const router = useRouter();
   const { initial } = props;
@@ -533,7 +545,8 @@ export function GeoSubscriptionsPage(props: PageProps) {
   return (
     <SubscriptionInventory
       {...props}
-      key={session.subject}
+      key={session.subject + ':' + generation}
+      current={() => source.snapshot() === generation && source.read()?.state === 'signed-in'}
       port={nativePort}
       areaQuery={
         reader.state === 'ready' && reader.subject === session.subject
@@ -553,11 +566,13 @@ export function SubscriptionInventory({
   port,
   viewer,
   credential,
+  current = () => true,
   canReadNames = true,
   areaQuery,
 }: PageProps & {
   areaQuery?: AreaQuery | undefined;
   canReadNames?: boolean;
+  current?: () => boolean;
   port: SubscriptionPort;
   viewer: string;
   credential: string;
@@ -570,7 +585,14 @@ export function SubscriptionInventory({
   const [draft, setDraft] = useState<Draft | null>(area ? { kind: 'create', area } : null);
   const edit = draft?.kind === 'edit' ? draft.record : undefined;
   const [deleteTarget, setDeleteTarget] = useState<GeoSubscription | null>(null);
-  const [pending, setPending] = useState<Intent | null>(null);
+  const [pending, setPending] = useState<Attempt | null>(null);
+  const [review, setReview] = useState<Review>();
+  const visit = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    visit.current = controller;
+    return () => controller.abort();
+  }, [viewer, credential]);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const newButton = useRef<HTMLButtonElement>(null);
@@ -583,16 +605,19 @@ export function SubscriptionInventory({
   const full = page.kind === 'ready' && page.subscriptions.length >= GEO_SUBSCRIPTION_LIMIT;
   const matchesOrigin = (row: GeoSubscription) => row.condition.kind === 'area' && row.condition.areaSubjectId === area;
   const existing = page.kind === 'ready' && page.subscriptions.find(matchesOrigin);
-  const editing = draft !== null && (draft.kind === 'edit' || (!full && !(draft.area && existing)));
+  const editing =
+    draft !== null && (draft.kind === 'edit' || !!review || !!pending || (!full && !(draft.area && existing)));
   const disabled = busy || pending !== null;
-  const stale = notice === 'conflict' || notice === 'gone';
+  const stale = review?.state === 'failed';
+  const latest =
+    edit && review?.state === 'changed' && page.kind === 'ready'
+      ? page.subscriptions.find((row) => row.id === edit.id)
+      : undefined;
+  const blocked = stale || (!!edit && review?.state === 'gone') || (!edit && full);
   const failedRow = notice && typeof notice === 'object' ? notice : undefined;
   const hideActions = editing || stale || pending !== null;
-  const pendingCommand = pending?.command;
-  const pendingRow =
-    page.kind === 'ready' && (pendingCommand?.kind === 'delete' || pendingCommand?.kind === 'state')
-      ? page.subscriptions.find((row) => row.id === pendingCommand.id)
-      : undefined;
+  const pendingCommand = pending?.intent.command;
+  const pendingRow = pendingCommand?.kind === 'delete' || pendingCommand?.kind === 'state' ? pending?.row : undefined;
   const origin = page.kind === 'ready' ? area : undefined;
   const areas =
     page.kind === 'ready'
@@ -622,21 +647,22 @@ export function SubscriptionInventory({
     if (busy) return;
     const opening = editing && draft !== opened.current;
     opened.current = draft;
-    if (notice) message.current?.focus();
+    if (notice || review) message.current?.focus();
     else if (opening && opener.current) editor.current?.focus();
     else if (opener.current && !editing) {
       (opener.current.isConnected ? opener.current : saved.current)?.focus();
       opener.current = null;
     }
-  }, [busy, draft, editing, notice]);
+  }, [busy, draft, editing, notice, review]);
 
   function closeEditor() {
     setDraft(null);
-    if (!stale) setNotice(null);
+    setNotice(null);
+    if (!stale) setReview(undefined);
   }
 
   async function run(action: () => Promise<void>) {
-    if (occupied.current) return;
+    if (occupied.current || !current()) return;
     occupied.current = true;
     setBusy(true);
     try {
@@ -647,40 +673,81 @@ export function SubscriptionInventory({
     }
   }
 
+  function retire() {
+    setPage({ kind: 'denied' });
+    setDraft(null);
+    setPending(null);
+    setReview(undefined);
+    setDeleteTarget(null);
+    setNotice(null);
+  }
+
+  async function inventory(): Promise<GeoSubscriptionRead> {
+    const signal = visit.current?.signal;
+    if (!signal || signal.aborted || !current()) return { kind: 'denied' };
+    const result = await readWithin((read) => port.list(viewer, credential, read), signal, 10_000).catch(() => ({
+      kind: 'unavailable' as const,
+    }));
+    if (
+      signal.aborted ||
+      !current() ||
+      (result.kind === 'ready' && (result.accountId !== viewer || result.csrfToken !== credential))
+    )
+      return { kind: 'denied' };
+    return result;
+  }
+
+  async function compare({ reason, original }: Pick<Review, 'reason' | 'original'>) {
+    const result = await inventory();
+    if (result.kind === 'denied') return retire();
+    const row =
+      original && result.kind === 'ready' ? result.subscriptions.find((item) => item.id === original.id) : undefined;
+    // Never bind a new Save to an old revision returned by a lagging inventory.
+    const behind =
+      row &&
+      original &&
+      (reason === 'gone' ||
+        row.revision < original.revision ||
+        (reason === 'conflict' && row.revision === original.revision));
+    if (result.kind !== 'ready' || behind) {
+      setReview({ reason, original, state: 'failed' });
+      return;
+    }
+    setPage(result);
+    setReview({ reason, original, state: original && !row ? 'gone' : 'changed' });
+  }
+
   function reload() {
     void run(async () => {
-      try {
-        const result = await port.list(viewer);
-        setPage(result);
-      } catch {
-        setPage({ kind: 'unavailable' });
-      }
+      if (review?.state === 'failed') return compare(review);
+      const result = await inventory();
+      if (result.kind === 'denied') return retire();
+      setPage(result);
       if (page.kind === 'ready') setDraft(null);
+      setReview(undefined);
       setNotice(null);
     });
   }
 
   function open(id: string) {
     if (page.kind !== 'ready') return;
-    const accountId = page.accountId;
+    const { accountId, csrfToken } = page;
     void run(async () => {
+      setReview(undefined);
+      setDraft(null);
       try {
-        const result = await port.detail(accountId, id);
+        const result = await port.detail(accountId, id, csrfToken);
+        if (!current()) return retire();
         if (result.kind === 'ready') {
           setDraft({ kind: 'edit', record: result.subscription });
           setNotice(null);
           return;
         }
         if (result.kind === 'gone') {
-          setNotice('gone');
-          return;
-        }
-        if (result.kind === 'denied') {
-          setPage({ kind: 'denied' });
-          setDraft(null);
           setNotice(null);
-          return;
+          return compare({ reason: 'gone', original: page.subscriptions.find((row) => row.id === id) });
         }
+        if (result.kind === 'denied') return retire();
       } catch {
         // Keep the current list and let the reader reopen or refresh it.
       }
@@ -688,53 +755,72 @@ export function SubscriptionInventory({
     });
   }
 
-  function submit(intent: Intent) {
+  function submit(attempt: Attempt) {
     if (page.kind !== 'ready') return;
     const { accountId, csrfToken } = page;
+    const { intent, row } = attempt;
     void run(async () => {
-      setPending(intent);
+      if (intent.command.kind === 'state' || intent.command.kind === 'delete') setDraft(null);
+      setPending(attempt);
       setNotice(null);
+      let result: GeoSubscriptionWrite;
       try {
-        const result = await port.write(accountId, csrfToken, intent);
-        if (result.kind === 'uncertain') {
-          setNotice('uncertain');
-          return;
-        }
-        setPending(null);
-        if (result.kind === 'saved') {
-          setPage(result.observation);
-          setDraft(null);
-          opener.current = null;
-          setNotice('saved');
-        } else if (result.kind === 'denied') {
-          setPage({ kind: 'denied' });
-          setDraft(null);
-        } else {
-          if (result.kind === 'area_unavailable' && intent.command.kind === 'state') {
-            setNotice({ failure: 'boundary', id: intent.command.id });
-          } else setNotice(result.kind);
-        }
+        result = await port.write(accountId, csrfToken, intent);
       } catch {
-        setNotice('uncertain');
+        result = { kind: 'uncertain' };
       }
+      if (!current() || result.kind === 'denied') return retire();
+      if (result.kind === 'uncertain') {
+        setNotice('uncertain');
+        return compare({ reason: 'uncertain', original: row });
+      }
+      setPending(null);
+      if (result.kind === 'saved') {
+        const { observation } = result;
+        if (
+          observation.kind === 'denied' ||
+          (observation.kind === 'ready' && (observation.accountId !== viewer || observation.csrfToken !== credential))
+        )
+          return retire();
+        setPage(observation);
+        setReview(undefined);
+        setDraft(null);
+        opener.current = null;
+        setNotice('saved');
+      } else if (result.kind === 'gone' || result.kind === 'conflict') {
+        return compare({ reason: result.kind, original: row });
+      } else if (result.kind === 'area_unavailable' && intent.command.kind === 'state') {
+        setNotice({ failure: 'boundary', id: intent.command.id });
+      } else setNotice(result.kind);
     });
   }
 
   function write(command: GeoSubscriptionCommand) {
-    submit({ command, key: crypto.randomUUID() });
+    if (page.kind !== 'ready') return;
+    const row =
+      command.kind === 'create'
+        ? undefined
+        : command.kind === 'edit'
+          ? (latest ?? edit)
+          : page.subscriptions.find((item) => item.id === command.id);
+    submit({ intent: { command, key: crypto.randomUUID() }, row });
   }
 
   const noticeText =
     typeof notice === 'string'
       ? {
           saved: m.settings_saved,
-          conflict: m.geo_subscription_conflict,
           invalid: m.geo_subscription_invalid,
           uncertain: m.geo_subscription_uncertain,
-          gone: m.geo_subscription_conflict,
           area_unavailable: m.geo_subscription_area_unavailable,
         }[notice]()
-      : null;
+      : !notice && review
+        ? {
+            failed: m.geo_subscription_conflict,
+            changed: m.geo_subscription_changed,
+            gone: m.geo_subscription_gone,
+          }[review.state]()
+        : null;
 
   return (
     <section
@@ -771,15 +857,25 @@ export function SubscriptionInventory({
               </>
             )}
             <span>{noticeText}</span>
+            {latest && !pending && (
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <ConditionSummary matches={matches} condition={latest.condition} />
+                <Badge variant="outline">
+                  {latest.state === 'active' ? m.access_active() : m.library_state_paused()}
+                </Badge>
+              </div>
+            )}
+            {pending && stale && <p>{m.geo_subscription_unavailable()}</p>}
+            {editing && !edit && full && <p>{m.geo_subscription_limit()}</p>}
           </div>
           {pending && notice === 'uncertain' && (
             <Button className="ui-control" type="button" disabled={busy} onClick={() => submit(pending)}>
               {m.guide_retry()}
             </Button>
           )}
-          {stale && (
+          {stale && !pending && (
             <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={reload}>
-              {m.settings_reload()}
+              {m.guide_retry()}
             </Button>
           )}
         </div>
@@ -809,12 +905,12 @@ export function SubscriptionInventory({
                 onChangeDraft={() => {
                   if (notice === 'invalid' || notice === 'area_unavailable') setNotice(null);
                 }}
-                stale={stale}
+                stale={blocked}
                 disabled={disabled}
                 onSave={(condition) =>
                   write(
                     edit
-                      ? { kind: 'edit', id: edit.id, expectedRevision: edit.revision, condition }
+                      ? { kind: 'edit', id: edit.id, expectedRevision: (latest ?? edit).revision, condition }
                       : { kind: 'create', condition },
                   )
                 }
@@ -825,7 +921,7 @@ export function SubscriptionInventory({
               />
             </section>
           )}
-          <section aria-labelledby="geo-current-heading" hidden={editing && page.subscriptions.length === 0}>
+          <section aria-labelledby="geo-current-heading" hidden={stale || (editing && page.subscriptions.length === 0)}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
               <h2 id="geo-current-heading" tabIndex={-1} ref={saved} className="scroll-mt-24 text-lg font-semibold">
                 {m.geo_subscription_saved_heading()}
@@ -851,6 +947,7 @@ export function SubscriptionInventory({
                     disabled={busy || hideActions}
                     onClick={(e) => {
                       opener.current = e.currentTarget;
+                      setReview(undefined);
                       setDraft({ kind: 'create' });
                       setNotice(null);
                     }}
