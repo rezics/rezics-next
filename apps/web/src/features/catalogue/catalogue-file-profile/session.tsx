@@ -1,5 +1,6 @@
 import { CorrectionSubject, type CorrectionSubjectIdentity } from '../correction-subject';
-import { SpecialistSignIn, specialistPage, specialistHeading, specialistLink } from '../specialist-profile';
+import { SpecialistSignIn } from '../specialist-profile';
+import { specialistPage, specialistHeading, specialistLink } from '../specialist-layout';
 import { ViewHeading } from '../../pages/view-heading';
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';

@@ -1,5 +1,6 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, UnfilledFields, specialistHeading, specialistPage } from './specialist-profile';
+import { ProfileTask, UnfilledFields } from './specialist-profile';
+import { specialistHeading, specialistPage } from './specialist-layout';
 import { FactRows } from '../pages/fact-rows';
 import { CurrentFacts, CurrentFactRow } from './current-facts';
 import {

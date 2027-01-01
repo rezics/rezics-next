@@ -1,6 +1,6 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
-import { specialistPage, specialistTitle } from '../features/catalogue/specialist-profile';
+import { specialistPage, specialistTitle } from '../features/catalogue/specialist-layout';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
