@@ -45,7 +45,10 @@ alongside the request and any newer draft. The title opens the collection, and B
 admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
 
 Presence, record preferences and the Collection inventory each make Privacy available independently.
-Record defaults have a separate Save and departure decision. A default applies to a future action.
+Record defaults have a separate Save and departure decision. A lost reply checks the same account’s
+current preferences once when visible. Show the confirmed audience next to each submitted choice.
+Even a match cannot confirm the write. Keep its exact key for an explicit retry. A failed check
+offers a read retry first. Respect a refusal or requested wait. A default applies to a future action.
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
 does not update any future default. From Privacy, open earlier public records
 in the owner’s list with the appropriate filter. Keep the departure decision for unsaved settings.

@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { selectSettingsCategory } from './category-navigation';
 import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -259,6 +260,33 @@ function ActualSessionPage() {
     </>
   );
 }
+
+export const LostDefaultReply: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PatternStory visitor="Signed In" path="/settings#privacy">
+      <StrictMode>
+        <ActualSessionPage />
+      </StrictMode>
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(await canvas.findByRole('main'));
+    const follow = await page.findByRole('combobox', { name: m.library_follow_visibility() });
+    await chooseSelectOptionByName(follow, new RegExp(m.library_visibility_public()));
+    await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
+    await expect(
+      await page.findByText(m.settings_privacy_current({ visibility: m.library_visibility_public() })),
+    ).toBeVisible();
+    await expect(canvas.getByLabelText('Preference dispatches')).toHaveTextContent('1');
+    await expect(canvas.getByLabelText('Preference reads')).toHaveTextContent('1');
+    await expect(page.getByText(m.settings_visibility_retry())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.settings_shelf_retry() }));
+    await expect(await page.findByText(m.settings_saved(), { exact: true })).toBeVisible();
+    await expect(canvas.getByLabelText('Preference dispatches')).toHaveTextContent('2');
+  },
+};
 
 export const RetainedSessionCannotReviveEditors: Story = {
   render: () => (
